@@ -1,0 +1,50 @@
+package org.unitego.lobecorp.client.render;
+
+import net.neoforged.fml.ModList;
+import net.irisshaders.iris.api.v0.IrisApi;
+import net.irisshaders.iris.vertices.ImmediateState;
+
+/// 可选Iris依赖边界；原生离屏绘制期间恢复所有临时状态。
+public class IrisRenderBridge {
+	public static boolean active() {
+		return ModList.get().isLoaded("iris") && Access.active();
+	}
+
+	public static boolean shadowPass() {
+		return ModList.get().isLoaded("iris") && Access.shadowPass();
+	}
+
+	public static void nativeDraw(Runnable draw) {
+		if (ModList.get().isLoaded("iris")) {
+			Access.nativeDraw(draw);
+		} else {
+			draw.run();
+		}
+	}
+
+	private static class Access {
+		private static boolean active() {
+			return IrisApi.getInstance().isShaderPackInUse();
+		}
+
+		private static boolean shadowPass() {
+			return IrisApi.getInstance().isRenderingShadowPass();
+		}
+
+		private static void nativeDraw(Runnable draw) {
+			boolean bypass = ImmediateState.bypass;
+			boolean extended = ImmediateState.renderWithExtendedVertexFormat;
+			boolean multiply = ImmediateState.safeToMultiply;
+			try {
+				ImmediateState.bypass = true;
+				ImmediateState.renderWithExtendedVertexFormat = false;
+				ImmediateState.safeToMultiply = false;
+				draw.run();
+			} finally {
+				ImmediateState.safeToMultiply = multiply;
+				ImmediateState.renderWithExtendedVertexFormat = extended;
+				ImmediateState.bypass = bypass;
+			}
+		}
+	}
+}

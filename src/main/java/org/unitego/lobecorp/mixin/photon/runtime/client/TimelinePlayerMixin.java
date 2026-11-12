@@ -31,7 +31,6 @@ import java.util.*;
 public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 	@Unique
 	private final Map<FXObject, PhotonAuthoringPose[]> lobecorp$authoredPoses = new IdentityHashMap<>();
-	@Unique
 	@Shadow
 	@Final
 	private FXRuntime runtime;

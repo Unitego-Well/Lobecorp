@@ -279,3 +279,10 @@ Level 和对象可用性，不迁移绑定到另一个世界。客户端世界�
 ## 女皇激光与星束代码接入（2026-10-18）
 
 四个定义用完整 data 模型/动画包装 aim/aim2，显式拥有 up_body 俯仰并关联特效。阶段与时长复用实例参数和现有动画同步，无新载荷；客户端本地动画覆盖也合并代码拥有的绝对姿态。无代码姿态覆盖时保留原采样路径。技能完成/取消停止动画，动画快照移除驱动特效释放，原五个技能特效事件入口已移除。具体接口、预备缓存和未验收项见[女皇技能特效](../effects/queen-beam-skill-effects.md#同步与清理)。
+
+
+## 2026-11-12 动画命中框接入
+
+通过 `api.hitbox.AnimationHitboxes.bind` 显式绑定已有命中框到动画骨骼／定位点，复用 `LcAnimationAnchor` 与 `instance.attach` 的空间写入权及播放生命周期。该入口拥有命中框结束清理；原通用附着的release不删除目标语义保持不变。`AnimationHitboxBinding` 提供 `switchAnchor` 和幂等 `close`。窗口、扫掠精度与命中规则见[命中框](../entities/hitbox.md#2026-11-12-动画绑定与扫掠)。
+
+`LcAnimationInstance.timelineRevision` 和 `loopCycle` 只读暴露连续检测边界，不改变播放与同步协议。动画绑定维护顺序为空间附着写入→窗口／生命周期→命中框扫掠结算。

@@ -23,6 +23,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxLevelData;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 
 import java.util.Map;
+import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 
 /// NeoForge 数据附件
 public interface LcAttachmentTypes {
@@ -34,6 +35,9 @@ public interface LcAttachmentTypes {
 			"lc_resources", () -> AttachmentType.builder(LcDamageUtil::fullResources)
 					.serialize(LcResourceState.CODEC.fieldOf("resources"))
 					.sync(LcResourceState.STREAM_CODEC).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecoveryState>> RESOURCE_RECOVERY = REGISTER.register(
+			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new).build());
 
 	/// 固定四色护盾容量与剩余量持久化并同步，死亡重生不复制。
 	DeferredHolder<AttachmentType<?>, AttachmentType<LcShieldState>> LC_SHIELDS = REGISTER.register(

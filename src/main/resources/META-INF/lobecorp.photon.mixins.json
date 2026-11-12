@@ -21,7 +21,6 @@
 		"photon.editor.client.FXProjectLosslessMixin",
 		"photon.editor.client.FXPacksMixin",
 		"photon.editor.client.FXEditorMixin",
-		"photon.editor.client.ModelSceneViewMixin",
 		"photon.runtime.client.FXRuntimeMixin",
 		"photon.runtime.client.FXHelperMixin",
 		"photon.runtime.client.PhotonOwnedDeviceMixin",

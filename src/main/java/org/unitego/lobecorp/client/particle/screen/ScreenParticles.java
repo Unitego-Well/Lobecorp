@@ -29,7 +29,7 @@ public class ScreenParticles {
 	private static ClientLevel level;
 	private static long clientTick;
 
-	/// 本人近战仅首次从屏幕中心定位，随后固定世界锚点；合并始终比较实际命中位置。
+	/// 本人近战仅首次从屏幕中心定位；所有近战通知独立显示，不进入合并索引。
 	public static void receive(DamageParticlePayload payload) {
 		Objects.requireNonNull(payload);
 		if (levelUnavailable() || !DamageParticleConfig.ENABLED.get()
@@ -45,9 +45,10 @@ public class ScreenParticles {
 		var key = new MergeKey(payload.attacker(), payload.target(), payload.damageType(), payload.feedbackKind());
 		int lifetime = DamageParticleConfig.LIFETIME_TICKS.get();
 		boolean mergeEnabled = DamageParticleConfig.MERGE_ENABLED.get();
+		boolean canMerge = mergeEnabled && !payload.melee();
 		if (!mergeEnabled) {
 			clearMergeIndex();
-		} else if (tryMerge(key, payload, lifetime)) {
+		} else if (canMerge && tryMerge(key, payload, lifetime)) {
 			return;
 		}
 
@@ -57,7 +58,7 @@ public class ScreenParticles {
 		entry.lastHitTick = clientTick;
 		updateDamageRatio(entry, payload.maxHealth());
 		updateDamageContent(entry);
-		if (mergeEnabled) {
+		if (canMerge) {
 			entry.mergeKey = key;
 			MERGED.computeIfAbsent(key, _ -> new ArrayList<>()).add(entry);
 		}

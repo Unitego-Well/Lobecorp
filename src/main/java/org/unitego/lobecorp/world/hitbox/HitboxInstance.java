@@ -9,6 +9,7 @@ import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
+import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
 import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
 
 import java.util.HashMap;
@@ -47,6 +48,9 @@ public class HitboxInstance {
 	private boolean inheritsSourceRotation;
 	private boolean followsHeadYaw;
 	private boolean active;
+	private boolean swept;
+	@Nullable
+	private Pose sweepHistory;
 	private boolean exhausted;
 	private boolean removed;
 	@Nullable
@@ -241,9 +245,38 @@ public class HitboxInstance {
 		this.lineOfSightMode = lineOfSightMode;
 	}
 
+	/// 显式启用动画姿态扫掠；切换时不连接旧轨迹。
+	public void setSwept(boolean swept) {
+		if (this.swept != swept) {
+			this.swept = swept;
+			resetSweepHistory();
+		}
+	}
+
+	public boolean isSwept() {
+		return swept;
+	}
+
+	/// 切锚、跳转或动画不连续时调用，不清除成功命中记录。
+	public void resetSweepHistory() {
+		sweepHistory = null;
+	}
+
+	@Nullable
+	public Pose sweepHistory() {
+		return sweepHistory;
+	}
+
+	public void captureSweepHistory() {
+		sweepHistory = swept && active ? HitboxGeometry.Pose.of(this) : null;
+	}
+
 	/// 使实例从下一次 Level Tick Post 开始处理命中。
 	public void activate() {
 		if (!exhausted) {
+			if (!active) {
+				resetSweepHistory();
+			}
 			active = true;
 		}
 	}
@@ -251,6 +284,7 @@ public class HitboxInstance {
 	/// 停止命中处理，同时保留实例、寿命和历史。
 	public void deactivate() {
 		active = false;
+		resetSweepHistory();
 	}
 
 	/// @return 当前是否处于伤害阶段

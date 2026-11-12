@@ -126,6 +126,15 @@ public class LcAnimationInstance {
 		return definition;
 	}
 
+	/// 显式跳转或内容替换的版本，用于丢弃外部连续检测历史。
+	public long timelineRevision() {
+		return timelineRevision;
+	}
+
+	public long loopCycle() {
+		return clip.looping() && clip.durationSeconds() > 0 ? (long) Math.floor(timeSeconds / clip.durationSeconds()) : 0;
+	}
+
 	public double timeSeconds() {
 		return timeSeconds;
 	}

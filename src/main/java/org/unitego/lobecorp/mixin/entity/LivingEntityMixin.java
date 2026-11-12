@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 
@@ -42,6 +43,12 @@ public abstract class LivingEntityMixin implements ILivingEntityExpand {
 	@Unique
 	@Nullable
 	private LcDamageContext lobecorp$damageContext;
+
+	/// 在原版遍历脏属性前刷新四德派生值，防止遍历过程中向脏集合加入元素。
+	@Inject(method = "refreshDirtyAttributes", at = @At("HEAD"))
+	private void lobecorp$refreshChangedVirtues(CallbackInfo ci) {
+		VirtueUtil.refreshChanged((LivingEntity) (Object) this);
+	}
 
 	@Override
 	public boolean lobecorp$isShieldBlocked() {

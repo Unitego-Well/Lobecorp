@@ -8,6 +8,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
@@ -27,6 +28,7 @@ public class WorldTickEvents {
 			LcServerAnimations.finishTick(serverLevel);
 			LcAttachedItems.tick(serverLevel);
 			LcAttachments.tick(serverLevel);
+			AnimationHitboxes.tick(serverLevel);
 		}
 
 		HitboxEvents.onLevelTick(event);
@@ -45,9 +47,11 @@ public class WorldTickEvents {
 		LcServerAnimations.prune(event.getServer()).forEach(LcAnimationSync::clear);
 		LcAttachments.prune(event.getServer()).forEach(level -> {
 			LcAttachedItems.clear(level);
+			AnimationHitboxes.clear(level);
 			LcAnimationSync.clear(level);
 		});
 		LcAttachedItems.prune(event.getServer());
+		AnimationHitboxes.prune(event.getServer());
 	}
 
 	@SubscribeEvent
@@ -55,6 +59,7 @@ public class WorldTickEvents {
 		try {
 			LcServerAnimations.clear(event.getServer());
 		} finally {
+			AnimationHitboxes.clear(event.getServer());
 			LcAttachments.clear(event.getServer());
 			LcAttachedItems.clear(event.getServer());
 			LcAnimationSync.clear(event.getServer());

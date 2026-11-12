@@ -5,6 +5,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.client.hud.ContainerHudRenderer;
 import org.unitego.lobecorp.client.hud.TextureHudRenderer;
 import org.unitego.lobecorp.client.hud.status.bar.PanelStatusBar;
@@ -59,6 +63,16 @@ public class PlayerStatusPanelHud extends ContainerHudRenderer {
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
 		prepare(delta);
 		super.render(graphics, x, y);
+		var player = Minecraft.getInstance().player;
+		if (player != null && player.hasEffect(LcShieldUtil.effect(LcDamageType.THE_SOUL))) {
+			float maximum = LcDamageUtil.getMaxTheSoul(player);
+			float shield = player.getData(LcAttachmentTypes.LC_SHIELDS).soul().amount();
+			float ratio = maximum > 0 ? Math.clamp(shield / maximum, 0, 1) : 0;
+			int alpha = Math.round(127 * ratio);
+			if (alpha > 0) {
+				graphics.lobecorp$fill(x, y, x + AVATAR_SIZE, y + AVATAR_SIZE, (alpha << 24) | 0xA6DFFF);
+			}
+		}
 	}
 
 	public void prepare(float delta) {

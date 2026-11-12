@@ -2,6 +2,9 @@ package org.unitego.lobecorp.events;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import org.unitego.lobecorp.util.entity.damage.ResourceRecoveryUtil;
+import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -20,6 +23,11 @@ import org.unitego.lobecorp.world.horde.HordeRuntime;
 public class ConductorGameplayEvents {
 	@SubscribeEvent
 	public static void onEntityJoin(EntityJoinLevelEvent event) {
+		if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
+			ResourceRecoveryUtil.initialize(living, event.loadedFromDisk());
+			VirtueUtil.refresh(living);
+		}
+
 		if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
 			if (HordeParticipant.isEvent(mob)) {
 				if (!HordeRuntime.get(level.getServer()).join(mob)) {

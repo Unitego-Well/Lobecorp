@@ -12,6 +12,8 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillHolder;
 
+import java.util.List;
+
 public interface EntityAttributeCreation {
 	static void registry(EntityAttributeCreationEvent event) {
 		register(event, LcEntityTypes.ENTITY_CORPSE.get(), EntityCorpse.class, EntityCorpse.createAttributes());
@@ -38,6 +40,22 @@ public interface EntityAttributeCreation {
 	static void addCommonAttributes(EntityAttributeModificationEvent event) {
 		event.getTypes().forEach(type -> event.add(type, LcAttributes.DAMAGE_TAKEN_MULTIPLIER));
 		for (var type : event.getTypes()) {
+			for (var attribute : List.of(LcAttributes.RATIONALITY_RECOVERY_AMOUNT, LcAttributes.RATIONALITY_RECOVERY_INTERVAL,
+					LcAttributes.RATIONALITY_RECOVERY_DELAY, LcAttributes.SOUL_RECOVERY_AMOUNT, LcAttributes.SOUL_RECOVERY_INTERVAL,
+					LcAttributes.SOUL_RECOVERY_DELAY)) {
+				if (!event.has(type, attribute)) {
+					event.add(type, attribute);
+				}
+			}
+
+			if (type == EntityType.PLAYER) {
+				for (var attribute : List.of(LcAttributes.FORTITUDE_POINTS, LcAttributes.PRUDENCE_POINTS, LcAttributes.TEMPERANCE_POINTS, LcAttributes.JUSTICE_POINTS)) {
+					if (!event.has(type, attribute)) {
+						event.add(type, attribute);
+					}
+				}
+			}
+
 			if (!event.has(type, LcAttributes.MAX_RATIONALITY)) {
 				event.add(type, LcAttributes.MAX_RATIONALITY);
 			}

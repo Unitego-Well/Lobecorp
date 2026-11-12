@@ -16,6 +16,7 @@ import org.unitego.lobecorp.network.tc.HitboxUpdatePayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
+import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -112,6 +113,7 @@ public final class HitboxManager {
 			if (instance.isActive() && !instance.isExhausted()) {
 				processHits(instance);
 			}
+			instance.captureSweepHistory();
 
 			if (instance.isRemoved()) {
 				continue;
@@ -129,7 +131,10 @@ public final class HitboxManager {
 		}
 
 		ServerLevel level = instance.level();
-		AABB broadBounds = HitboxGeometry.boundingBox(instance);
+		var currentPose = HitboxGeometry.Pose.of(instance);
+		var previousPose = instance.isSwept() ? instance.sweepHistory() : null;
+		AABB broadBounds = previousPose == null ? HitboxGeometry.boundingBox(instance)
+				: HitboxSweep.bounds(previousPose, currentPose);
 		List<Entity> candidates = level.getEntities(instance.source(), broadBounds, instance::accepts);
 		candidates.sort(Comparator.comparingDouble(target -> target.getBoundingBox().getCenter()
 				.distanceToSqr(instance.position())));
@@ -139,7 +144,8 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!HitboxGeometry.intersects(instance, target.getBoundingBox())) {
+			if (!(previousPose == null ? HitboxGeometry.intersects(instance, target.getBoundingBox())
+					: HitboxSweep.intersects(previousPose, currentPose, target.getBoundingBox()))) {
 				continue;
 			}
 

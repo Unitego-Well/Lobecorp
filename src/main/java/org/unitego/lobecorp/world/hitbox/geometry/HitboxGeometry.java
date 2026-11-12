@@ -23,6 +23,10 @@ public final class HitboxGeometry {
 	/// @param bounds   目标实体的世界 AABB
 	/// @return 两个凸体是否相交
 	public static boolean intersects(HitboxInstance instance, AABB bounds) {
+		return intersects(Pose.of(instance), bounds);
+	}
+
+	public static boolean intersects(Pose instance, AABB bounds) {
 		if (!boundingBox(instance).intersects(bounds)) {
 			return false;
 		}
@@ -67,11 +71,48 @@ public final class HitboxGeometry {
 		return false;
 	}
 
+	/// 凸体与线段的 Minkowski 和；保持姿态不变的连续平移查询。
+	public static boolean intersectsTranslation(Pose pose, Vec3 displacement, AABB bounds) {
+		Vec3 direction = bounds.getCenter().subtract(pose.position());
+		if (direction.lengthSqr() <= DIRECTION_EPSILON_SQUARED) {
+			direction = new Vec3(1, 0, 0);
+		}
+		var simplex = new ArrayList<Vec3>(4);
+		Vec3 point = translationSupport(pose, displacement, bounds, direction);
+		simplex.add(point);
+		direction = point.reverse();
+		for (int iteration = 0; iteration < MAXIMUM_GJK_ITERATIONS; iteration++) {
+			if (direction.lengthSqr() <= DIRECTION_EPSILON_SQUARED) {
+				return true;
+			}
+			point = translationSupport(pose, displacement, bounds, direction);
+			if (point.dot(direction) < 0) {
+				return false;
+			}
+			simplex.addFirst(point);
+			var result = updateSimplex(simplex);
+			if (result.containsOrigin()) {
+				return true;
+			}
+			direction = result.direction();
+		}
+		return false;
+	}
+
+	private static Vec3 translationSupport(Pose pose, Vec3 displacement, AABB bounds, Vec3 direction) {
+		Vec3 point = minkowskiSupport(pose, bounds, direction);
+		return displacement.dot(direction) > 0 ? point.add(displacement) : point;
+	}
+
 	/// 计算旋转形状的世界轴对齐外包围盒。
 	///
 	/// @param instance 判断框实例
 	/// @return 可用于候选实体粗筛的 AABB
 	public static AABB boundingBox(HitboxInstance instance) {
+		return boundingBox(Pose.of(instance));
+	}
+
+	public static AABB boundingBox(Pose instance) {
 		Vec3 positiveX = support(instance, new Vec3(1.0, 0.0, 0.0));
 		Vec3 negativeX = support(instance, new Vec3(-1.0, 0.0, 0.0));
 		Vec3 positiveY = support(instance, new Vec3(0.0, 1.0, 0.0));
@@ -100,11 +141,11 @@ public final class HitboxGeometry {
 		return rotateX(rotated, -Math.toRadians(rotation.x));
 	}
 
-	private static Vec3 minkowskiSupport(HitboxInstance instance, AABB bounds, Vec3 direction) {
+	private static Vec3 minkowskiSupport(Pose instance, AABB bounds, Vec3 direction) {
 		return support(instance, direction).subtract(aabbSupport(bounds, direction.reverse()));
 	}
 
-	private static Vec3 support(HitboxInstance instance, Vec3 worldDirection) {
+	private static Vec3 support(Pose instance, Vec3 worldDirection) {
 		Vec3 localDirection = inverseRotate(worldDirection, instance.rotation());
 		Vec3 localPoint = localSupport(instance.size(), localDirection);
 		Vec3 worldPoint = rotate(localPoint, instance.rotation().x, instance.rotation().y, instance.rotation().z);
@@ -133,7 +174,7 @@ public final class HitboxGeometry {
 		);
 	}
 
-	private static AABB localBounds(HitboxInstance instance, AABB bounds) {
+	private static AABB localBounds(Pose instance, AABB bounds) {
 		Vec3 position = instance.position();
 		Vec3 rotation = instance.rotation();
 		double minX = Double.POSITIVE_INFINITY;
@@ -409,6 +450,13 @@ public final class HitboxGeometry {
 		double cosine = Math.cos(angle);
 		double sine = Math.sin(angle);
 		return new Vec3(vector.x * cosine - vector.y * sine, vector.x * sine + vector.y * cosine, vector.z);
+	}
+
+	/// 不可变空间快照，几何查询不会修改真实实例。
+	public record Pose(IHitboxSize size, Vec3 position, Vec3 rotation) {
+		public static Pose of(HitboxInstance instance) {
+			return new Pose(instance.size(), instance.position(), instance.rotation());
+		}
 	}
 
 	private record SimplexResult(boolean containsOrigin, Vec3 direction) {

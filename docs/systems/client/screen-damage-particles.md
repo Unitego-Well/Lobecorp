@@ -48,6 +48,10 @@ Java源码旧八参构造保留默认普通伤害；线格式最后用VarInt打�
 
 所有作用域都在 `finally`／try-with-resources 中释放；取消、无敌、反弹、未扣血或异常路径都不等待 Post 来清理，因此不会污染下一次伤害。
 
+## 2026-11-12：近战数字独立显示
+
+客户端收到 melee=true 的通知时，每次创建独立数字，不查询或加入合并索引；适用于本人及其他攻击者，不以是否屏幕居中判断。近战通知不会清除已有非近战合并索引，后续非近战也不会并入近战数字。本人近战继续沿用现有横向并排布局，非近战保留合并开关、距离与分类规则；活跃上限和实例回收规则保持。未改网络格式或伤害结算。
+
 ## 合并与配置
 
 [DamageParticleConfig](../../../src/main/java/org/unitego/lobecorp/config/client/DamageParticleConfig.java) 为独立 NeoForge CLIENT 配置，默认文件为 `config/lobecorp-client.toml`，字段位于 `[damageParticles]`。配置在各客户端生效，不联网。

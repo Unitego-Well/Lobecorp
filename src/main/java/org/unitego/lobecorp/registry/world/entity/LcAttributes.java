@@ -54,6 +54,27 @@ public interface LcAttributes {
 	DeferredHolder<Attribute, RangedAttribute> DAMAGE_TAKEN_MULTIPLIER = registerRanged(
 			"damage_taken_multiplier", 1.0, 0.0, 1024.0, attribute -> attribute.setSyncable(true));
 
+	DeferredHolder<Attribute, MinAttribute> RATIONALITY_RECOVERY_AMOUNT = registerMin(
+			"rationality_recovery_amount", "Rationality Recovery Amount", "精神恢复量", 1.0, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, MinAttribute> RATIONALITY_RECOVERY_INTERVAL = registerMin(
+			"rationality_recovery_interval", "Rationality Recovery Interval", "精神恢复间隔（秒）", 0.5, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, MinAttribute> RATIONALITY_RECOVERY_DELAY = registerMin(
+			"rationality_recovery_delay", "Rationality Recovery Delay", "精神受损暂停（秒）", 10.0, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, MinAttribute> SOUL_RECOVERY_AMOUNT = registerMin(
+			"soul_recovery_amount", "Soul Recovery Amount", "灵魂恢复量", 1.0, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, MinAttribute> SOUL_RECOVERY_INTERVAL = registerMin(
+			"soul_recovery_interval", "Soul Recovery Interval", "灵魂恢复间隔（秒）", 0.5, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, MinAttribute> SOUL_RECOVERY_DELAY = registerMin(
+			"soul_recovery_delay", "Soul Recovery Delay", "灵魂受损暂停（秒）", 10.0, 0.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> FORTITUDE_POINTS = registerRanged(
+			"fortitude_points", "Fortitude Points", "勇气点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> PRUDENCE_POINTS = registerRanged(
+			"prudence_points", "Prudence Points", "谨慎点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> TEMPERANCE_POINTS = registerRanged(
+			"temperance_points", "Temperance Points", "自律点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> JUSTICE_POINTS = registerRanged(
+			"justice_points", "Justice Points", "正义点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+
 	static <T extends Attribute> @NonNull DeferredHolder<Attribute, T> register(
 			String id, Function<String, T> factory, Consumer<T> configurator
 	) {

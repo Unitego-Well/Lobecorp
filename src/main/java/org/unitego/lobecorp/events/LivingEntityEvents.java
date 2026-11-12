@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -13,6 +14,10 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.virtue.VirtueType;
+import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
+import org.unitego.lobecorp.util.entity.damage.ResourceRecoveryUtil;
+import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.conductor.data.ConductorData;
@@ -35,6 +40,27 @@ import org.unitego.lobecorp.world.horde.HordeRuntime;
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
 	@SubscribeEvent
+	public static void onPlayerClone(PlayerEvent.Clone event) {
+		for (var type : VirtueType.values()) {
+			var old = event.getOriginal().getAttribute(type.attribute());
+			var next = event.getEntity().getAttribute(type.attribute());
+			if (old != null && next != null) {
+				next.setBaseValue(old.getBaseValue());
+				for (var modifier : old.getPermanentModifiers()) {
+					next.addOrReplacePermanentModifier(modifier);
+				}
+			}
+		}
+
+		VirtueUtil.refresh(event.getEntity());
+	}
+
+	@SubscribeEvent
+	public static void onResourceChange(LivingResourceChangeEvent event) {
+		ResourceRecoveryUtil.changed(event);
+	}
+
+	@SubscribeEvent
 	public static void onLivingKnockBack(LivingKnockBackEvent event) {
 		if (event.getEntity().lobecorp$isShieldBlocked()) {
 			event.setCanceled(true);
@@ -48,6 +74,7 @@ public class LivingEntityEvents {
 				return;
 			}
 			LcDamageUtil.refreshResources(livingEntity);
+			ResourceRecoveryUtil.tick(livingEntity);
 			LcShieldUtil.tick(livingEntity);
 			IEntitySkillAccess access = IEntitySkillAccess.get(livingEntity);
 

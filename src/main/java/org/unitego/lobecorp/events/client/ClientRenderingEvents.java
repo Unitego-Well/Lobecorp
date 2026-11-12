@@ -56,6 +56,7 @@ public class ClientRenderingEvents {
 	@SubscribeEvent
 	public static void onHordeShaderSky(RenderLevelStageEvent.AfterLevel event) {
 		MidnightCleanupSky.draw(event, true);
+		EntityForegroundParticles.renderAfterLevel(event.getModelViewMatrix());
 	}
 
 	@SubscribeEvent
@@ -70,7 +71,7 @@ public class ClientRenderingEvents {
 
 	@SubscribeEvent
 	public static void onTranslucentFeatures(RenderLevelStageEvent.AfterTranslucentFeatures event) {
-		EntityForegroundParticles.render();
+		EntityForegroundParticles.renderWorldStage();
 	}
 
 	@SubscribeEvent

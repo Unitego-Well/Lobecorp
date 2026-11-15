@@ -6,7 +6,7 @@ import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.config.photon.VisualQualitySettings;
 
-public class LcPhotonEditorSettings {
+public interface LcPhotonEditorSettings {
 	public static void register(FXEditor editor) {
 		register((Editor) editor);
 	}

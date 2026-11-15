@@ -6,8 +6,8 @@ import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResourceReloadListener;
 
-public class LcClientAnimationResourceRegistration {
-	private static final Identifier RELOAD_ID = Lobecorp.id("client_animation_resources");
+public interface LcClientAnimationResourceRegistration {
+	Identifier RELOAD_ID = Lobecorp.id("client_animation_resources");
 
 	public static void registerReload(AddClientReloadListenersEvent event) {
 		event.addListener(RELOAD_ID, new LcClientAnimationResourceReloadListener());

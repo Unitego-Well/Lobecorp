@@ -7,7 +7,7 @@ import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 
-public class RegisterRenderStateModifiers {
+public interface RegisterRenderStateModifiers {
 	public static void onRegister(RegisterRenderStateModifiersEvent event) {
 		event.registerEntityModifier(new TypeToken<EntityCorpseRenderer<EntityCorpse<?>>>(EntityCorpseRenderer.class) {
 		}, (entity, renderState) -> {

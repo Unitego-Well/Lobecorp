@@ -22,7 +22,7 @@ import org.unitego.lobecorp.world.horde.HordeStopMode;
 import java.util.ArrayList;
 import java.util.UUID;
 
-public class HordeCommand {
+public interface HordeCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var start = Commands.literal("start")
 				.then(Commands.argument("profile", IdentifierArgument.id())

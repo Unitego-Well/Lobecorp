@@ -14,12 +14,12 @@ import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
 
 import java.util.Set;
 
-public class CannedEnkephalinAnimationDefinitions {
+public interface CannedEnkephalinAnimationDefinitions {
 	public static final Identifier RIGHT = Lobecorp.id("item/canned_enkephalin");
 	public static final Identifier LEFT = Lobecorp.id("item/canned_enkephalin_left");
-	private static final Identifier MODEL = LcPlayerRig.MODEL_ID;
-	private static final Identifier RIGHT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin");
-	private static final Identifier LEFT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin_left");
+	Identifier MODEL = LcPlayerRig.MODEL_ID;
+	Identifier RIGHT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin");
+	Identifier LEFT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin_left");
 
 	public static void init() {
 		LcAnimationDefinitions.register(RIGHT, () -> create(RIGHT_ANIMATION));

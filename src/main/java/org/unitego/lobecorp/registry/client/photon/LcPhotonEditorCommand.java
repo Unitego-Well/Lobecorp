@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 
-public class LcPhotonEditorCommand {
+public interface LcPhotonEditorCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		LcPhotonProfileCommand.register(dispatcher);
 		dispatcher.register(Commands.literal(Lobecorp.NAMESPACE)

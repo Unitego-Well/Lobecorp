@@ -30,4 +30,12 @@ public interface EgoCurioSlots {
 	static String identifier(String slot) {
 		return PREFIX + slot;
 	}
+
+	static String identifierTranslation(String slot) {
+		return IDENTIFIER_TRANSLATION_PREFIX + identifier(slot);
+	}
+
+	static String modifierTranslation(String slot) {
+		return MODIFIER_TRANSLATION_PREFIX + identifier(slot);
+	}
 }

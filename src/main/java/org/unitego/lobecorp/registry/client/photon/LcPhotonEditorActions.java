@@ -13,7 +13,7 @@ import org.unitego.lobecorp.util.photon.editor.PhotonEditorShortcutUtil;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
-public class LcPhotonEditorActions {
+public interface LcPhotonEditorActions {
 	public static void register(Editor editor, BiPredicate<String, KeymapContext> available, Consumer<String> handler) {
 		for (String action : PhotonEditorSettings.DEFAULT_KEYS.keySet().stream().sorted().toList()) {
 			int specificity = action.equals("solo") || action.equals("cancel")

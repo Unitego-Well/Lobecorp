@@ -16,8 +16,8 @@ import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.M
 
 import java.util.Locale;
 
-public class LcPhotonProfileCommand {
-	private static final String LABEL = PhotonPerformanceCapture.WORLD_LABEL;
+public interface LcPhotonProfileCommand {
+	String LABEL = PhotonPerformanceCapture.WORLD_LABEL;
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var root = Commands.literal(PhotonPerformanceCapture.COMMAND_NAME);

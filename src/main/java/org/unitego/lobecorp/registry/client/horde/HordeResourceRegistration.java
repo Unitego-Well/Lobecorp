@@ -12,8 +12,8 @@ import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
 
 import java.util.List;
 
-public class HordeResourceRegistration {
-	private static final Identifier RELOAD_ID = Lobecorp.id("horde_resource_prewarm");
+public interface HordeResourceRegistration {
+	Identifier RELOAD_ID = Lobecorp.id("horde_resource_prewarm");
 
 	public static void registerReload(AddClientReloadListenersEvent event) {
 		event.addListener(RELOAD_ID, new HordeResourcePrewarm(HordeResourceRegistration::visuals));

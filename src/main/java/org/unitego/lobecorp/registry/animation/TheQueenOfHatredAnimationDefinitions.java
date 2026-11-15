@@ -11,17 +11,17 @@ import org.unitego.lobecorp.attachment.LcTransform;
 
 import java.util.Set;
 
-public class TheQueenOfHatredAnimationDefinitions {
+public interface TheQueenOfHatredAnimationDefinitions {
 	public static final Identifier LASER = Lobecorp.id("the_queen_of_hatred/laser");
 	public static final Identifier LASER_PHASE_TWO = Lobecorp.id("the_queen_of_hatred/laser_phase_two");
 	public static final Identifier STAR_BEAM = Lobecorp.id("the_queen_of_hatred/star_beam");
 	public static final Identifier STAR_BEAM_PHASE_TWO = Lobecorp.id("the_queen_of_hatred/star_beam_phase_two");
 	public static final String UPPER_BODY = "up_body";
-	private static final Identifier RESOURCE = Lobecorp.id("entity/the_queen_of_hatred");
-	private static final Identifier LASER_EFFECT = Lobecorp.id("the_queen_of_hatred/laser_spell");
-	private static final Identifier STAR_EFFECT = Lobecorp.id("the_queen_of_hatred/star_beam_spell");
-	private static final String AIM_PITCH = "q.head_x_rotation";
-	private static final Set<Identifier> BEAMS = Set.of(LASER, LASER_PHASE_TWO, STAR_BEAM, STAR_BEAM_PHASE_TWO);
+	Identifier RESOURCE = Lobecorp.id("entity/the_queen_of_hatred");
+	Identifier LASER_EFFECT = Lobecorp.id("the_queen_of_hatred/laser_spell");
+	Identifier STAR_EFFECT = Lobecorp.id("the_queen_of_hatred/star_beam_spell");
+	String AIM_PITCH = "q.head_x_rotation";
+	Set<Identifier> BEAMS = Set.of(LASER, LASER_PHASE_TWO, STAR_BEAM, STAR_BEAM_PHASE_TWO);
 
 	public static void init() {
 		LcAnimationDefinitions.register(LASER, () -> create("aim", LASER_EFFECT));

@@ -5,7 +5,7 @@ import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTrans
 
 import java.util.List;
 
-public class PhotonAnimationTranslationKeys {
+public interface PhotonAnimationTranslationKeys {
 	/// 编辑器入口与辅助功能的统一开关。
 	public static final String FEATURE = "named_animations";
 	/// 本系统标签和悬浮说明的翻译前缀。
@@ -591,9 +591,9 @@ public class PhotonAnimationTranslationKeys {
 	public static final String ENUM_STOPPED = TranslationRegistry.register(key("enum.STOPPED"),
 			"Stopped", "已停止");
 	/// 向量参数使用 XYZW；原生三分量绑定沿用 XYZ。
-	private static final List<String> VECTOR_COMPONENTS = List.of("component.x", "component.y", "component.z", "component.w");
+	List<String> VECTOR_COMPONENTS = List.of("component.x", "component.y", "component.z", "component.w");
 	/// 颜色分量包含透明度 Alpha，供参数与绑定选择器共用。
-	private static final List<String> COLOR_COMPONENTS = List.of("component.r", "component.g", "component.b", "component.a");
+	List<String> COLOR_COMPONENTS = List.of("component.r", "component.g", "component.b", "component.a");
 
 	public static String key(String suffix) {
 		return PREFIX + suffix;

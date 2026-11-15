@@ -13,6 +13,17 @@ import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAimSkill;
 import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAttackSkill;
 
 public interface EgoEquipmentSkills {
+	String EQUIPMENT_PREFIX = "equipment/";
+	String ATTACK_SUFFIX = "/attack";
+	String AIM_SUFFIX = "/aim";
+
+	static String attackPath(String id) {
+		return EQUIPMENT_PREFIX + id + ATTACK_SUFFIX;
+	}
+
+	static String aimPath(String id) {
+		return EQUIPMENT_PREFIX + id + AIM_SUFFIX;
+	}
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> LIFE_FOR_A_DAREDEVIL = LcEntitySkills.register(
 			"equipment/life_for_a_daredevil", "Life for a Daredevil", "决死之心·连击", LifeForADaredevilSkill::new,
 			p -> p
@@ -37,7 +48,7 @@ public interface EgoEquipmentSkills {
 	}
 
 	static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> weapon(String id) {
-		return LcEntitySkills.REGISTER.register("equipment/" + id + "/attack", key -> {
+		return LcEntitySkills.REGISTER.register(attackPath(id), key -> {
 			var settings = new EntitySkill.Properties().id(key)
 					.group(LcEntitySkillGroups.WEAPON).allowsConcurrentInstances()
 					.effects(new SkillEffectEntry("started", Lobecorp.id("weapon"), 1),
@@ -49,7 +60,7 @@ public interface EgoEquipmentSkills {
 	}
 
 	static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> aim(String id) {
-		return LcEntitySkills.REGISTER.register("equipment/" + id + "/aim", key -> {
+		return LcEntitySkills.REGISTER.register(aimPath(id), key -> {
 			var settings = new EntitySkill.Properties().id(key).group(LcEntitySkillGroups.PASSIVE).durationTicks(-1);
 			return settings.wrap(new WeaponAimSkill(settings));
 		});

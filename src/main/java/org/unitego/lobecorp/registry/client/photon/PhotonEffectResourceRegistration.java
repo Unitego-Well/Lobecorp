@@ -8,15 +8,18 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamResourcePreparation;
 
-public class PhotonEffectResourceRegistration {
+public interface PhotonEffectResourceRegistration {
+	Identifier OWNED_EFFECT_RESOURCES = Lobecorp.id("photon_owned_effect_resources");
+	Identifier FX_CACHE = Identifier.fromNamespaceAndPath("photon", "fx_cache");
+	Identifier SHADER_RELOAD = Identifier.fromNamespaceAndPath("photon", "shader_reload");
 
 	public static void registerReload(AddClientReloadListenersEvent event) {
 		PhotonOwnedLaser.register();
 		QueenBeamResourcePreparation.register();
-		var owned = Lobecorp.id("photon_owned_effect_resources");
+		var owned = OWNED_EFFECT_RESOURCES;
 		event.addListener(owned, new PhotonOwnedEffectResources());
-		event.addDependency(Identifier.fromNamespaceAndPath("photon", "fx_cache"), owned);
-		event.addDependency(Identifier.fromNamespaceAndPath("photon", "shader_reload"), owned);
+		event.addDependency(FX_CACHE, owned);
+		event.addDependency(SHADER_RELOAD, owned);
 		event.addDependency(VanillaClientListeners.TEXTURES, owned);
 		event.addDependency(VanillaClientListeners.ATLASES, owned);
 		event.addDependency(VanillaClientListeners.SHADERS, owned);

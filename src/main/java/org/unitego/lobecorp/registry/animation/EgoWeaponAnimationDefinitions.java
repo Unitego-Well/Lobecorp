@@ -11,8 +11,8 @@ import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
 import java.util.List;
 import java.util.Set;
 
-public class EgoWeaponAnimationDefinitions {
-	private static final Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID;
+public interface EgoWeaponAnimationDefinitions {
+	Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID;
 
 	public static void init() {
 		registerImported("solemn_lament", "single_fire_1", "double_fire_1");

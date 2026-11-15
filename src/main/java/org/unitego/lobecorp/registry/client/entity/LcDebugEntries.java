@@ -16,7 +16,7 @@ import org.unitego.lobecorp.client.horde.HordeDebugRenderer;
 
 import static org.unitego.lobecorp.Lobecorp.id;
 
-public class LcDebugEntries {
+public interface LcDebugEntries {
 	/// 清道夫浪潮区域框，复用原版调试条目。
 	public static final Identifier HORDE_RANGES = id("horde_ranges");
 	/// 实体状态调试项标识符。

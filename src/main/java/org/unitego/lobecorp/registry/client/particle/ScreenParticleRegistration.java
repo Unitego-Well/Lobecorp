@@ -10,10 +10,10 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticleHud;
 import org.unitego.lobecorp.client.particle.screen.ScreenTextContent;
 
-public class ScreenParticleRegistration {
+public interface ScreenParticleRegistration {
 
-	private static final Identifier LAYER_ID = Lobecorp.id("screen_particles");
-	private static final Identifier RELOAD_ID = Lobecorp.id("screen_particle_contents");
+	Identifier LAYER_ID = Lobecorp.id("screen_particles");
+	Identifier RELOAD_ID = Lobecorp.id("screen_particle_contents");
 
 	public static void register(RegisterGuiLayersEvent event) {
 		event.registerAbove(VanillaGuiLayers.AFTER_CAMERA_DECORATIONS, LAYER_ID, ScreenParticleHud.INSTANCE);

@@ -15,7 +15,7 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.SlownessSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarfallSkill;
 
-public class RegisterConductorAbilities {
+public interface RegisterConductorAbilities {
 	public static void register(RegisterConductorAbilitiesEvent event) {
 		event.register(OrdealEntityTypes.SWEEPER.get(), SweeperSkills.ATTACK.getId(),
 				() -> new EntitySkillConductorAbility(SweeperSkills.ATTACK.get()));

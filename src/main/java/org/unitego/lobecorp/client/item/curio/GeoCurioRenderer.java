@@ -21,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
+import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
@@ -76,7 +77,8 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 		}
 
 		boolean head = switch (item.slot()) {
-			case "headwear", "head", "hindbrain", "eye", "face", "cheek", "mask", "mouth" -> true;
+			case EgoCurioSlots.HEADWEAR, EgoCurioSlots.HEAD, EgoCurioSlots.HINDBRAIN, EgoCurioSlots.EYE,
+					EgoCurioSlots.FACE, EgoCurioSlots.CHEEK, EgoCurioSlots.MASK, EgoCurioSlots.MOUTH -> true;
 			default -> false;
 		};
 		var data = new RenderData(stack, head ? EquipmentSlot.HEAD : EquipmentSlot.CHEST, context.entity(), model);

@@ -13,7 +13,7 @@ import org.unitego.lobecorp.registry.translation.CommandTranslationKeys;
 
 import java.util.List;
 
-public class LcPlayerCompositeCommand {
+public interface LcPlayerCompositeCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var name = Commands.argument("name", StringArgumentType.word())
 				.executes(context -> export(context.getSource(), StringArgumentType.getString(context, "name"), List.of()));

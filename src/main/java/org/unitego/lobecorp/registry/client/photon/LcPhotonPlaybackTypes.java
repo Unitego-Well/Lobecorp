@@ -17,7 +17,7 @@ import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 
 import java.io.IOException;
 
-public class LcPhotonPlaybackTypes {
+public interface LcPhotonPlaybackTypes {
 	@LDLRegisterClient(name = "lobecorp_child_animation", registry = "photon:timeline_track")
 	public static final TrackType CHILD = new TrackType(PhotonChildTrack.class, PhotonChildTrack::new, new PhotonChildTrackEditor());
 	@LDLRegisterClient(name = "lobecorp_animation_call", registry = "photon:timeline_track")

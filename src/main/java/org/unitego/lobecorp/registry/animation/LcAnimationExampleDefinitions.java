@@ -12,8 +12,8 @@ import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.Map;
 
-public class LcAnimationExampleDefinitions {
-	private static final String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
+public interface LcAnimationExampleDefinitions {
+	String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
 
 	public static void init() {
 		LcAnimationDefinitions.register(LcAnimationDemo.DEFINITION_ID, LcAnimationExampleDefinitions::create);

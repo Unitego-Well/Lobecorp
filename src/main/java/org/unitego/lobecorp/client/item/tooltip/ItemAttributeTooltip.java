@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.item.tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.unitego.lobecorp.registry.translation.EgoEquipmentTranslationKeys;
+import org.unitego.lobecorp.registry.translation.EgoCurioTranslationKeys;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +12,7 @@ import java.util.Set;
 public class ItemAttributeTooltip {
 	private static final List<MergeRule> RULES = new ArrayList<>(List.of(
 			new MergeRule("item.modifiers.mainhand", "item.modifiers.offhand", EgoEquipmentTranslationKeys.MAIN_OFF_HAND),
-			new MergeRule("curios.modifiers.ego_curios_left_back", "curios.modifiers.ego_curios_right_back", EgoEquipmentTranslationKeys.BACK)));
+			new MergeRule(EgoCurioTranslationKeys.MODIFIERS_LEFT_BACK, EgoCurioTranslationKeys.MODIFIERS_RIGHT_BACK, EgoEquipmentTranslationKeys.BACK)));
 	private static final List<ISectionAdapter> ADAPTERS = new ArrayList<>(List.of(
 			new StandardAdapter("item.modifiers."), new StandardAdapter("curios.modifiers.")));
 	private static final Set<String> LINE_KEYS = Set.of("attribute.modifier.equals.0", "neoforge.modifier.plus", "neoforge.modifier.take");

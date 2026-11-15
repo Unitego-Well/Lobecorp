@@ -474,10 +474,10 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), custom.normalId()));
 					innate.add(ItemSkillEntry.preset(Lobecorp.id("secondary"), custom.specialId()));
 				} else {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), Lobecorp.id("equipment/" + id + "/attack")));
+					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), Lobecorp.id(EgoEquipmentSkills.attackPath(id))));
 				}
 				if (delivery instanceof RangedAttackDefinition ranged && ranged.aiming()) {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("aim"), Lobecorp.id("equipment/" + id + "/aim")));
+					innate.add(ItemSkillEntry.preset(Lobecorp.id("aim"), Lobecorp.id(EgoEquipmentSkills.aimPath(id))));
 				}
 				for (var trigger : savedTriggeredSkills.entrySet()) {
 					var key = trigger.getKey();

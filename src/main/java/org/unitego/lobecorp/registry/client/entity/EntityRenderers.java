@@ -9,7 +9,7 @@ import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 
-public class EntityRenderers {
+public interface EntityRenderers {
 	public static void onRegister(EntityRenderersEvent.RegisterRenderers event) {
 		event.registerEntityRenderer(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get(), TheQueenOfHatredRenderer::new);
 		event.registerEntityRenderer(AbnormalitieEntityTypes.MAGIC_NORMAL_STAR.get(), MagicStarRenderer::new);

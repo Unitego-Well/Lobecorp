@@ -12,7 +12,7 @@ import org.unitego.lobecorp.config.client.HealthBarStyle;
 import org.unitego.lobecorp.config.client.PlayerHudConfig;
 import org.unitego.lobecorp.registry.client.encounter.hud.EncounterHudRegistration;
 
-public class PlayerHudRegistration {
+public interface PlayerHudRegistration {
 	public static void register(RegisterGuiLayersEvent event) {
 		WeaponHudRegistration.register(event);
 		EncounterHudRegistration.register();

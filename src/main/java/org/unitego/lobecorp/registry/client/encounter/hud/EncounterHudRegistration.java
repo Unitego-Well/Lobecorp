@@ -13,8 +13,8 @@ import org.unitego.lobecorp.registry.client.encounter.EncounterDisplays;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
-public class EncounterHudRegistration {
-	private static final Identifier EVENT_STACK_WRAPPER = Lobecorp.id("event_hud/top_left/events");
+public interface EncounterHudRegistration {
+	Identifier EVENT_STACK_WRAPPER = Lobecorp.id("event_hud/top_left/events");
 
 	public static void register() {
 		EncounterDisplays.register(MidnightCleanupEncounter.ID, new MidnightCleanupDisplay());

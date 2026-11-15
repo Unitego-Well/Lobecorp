@@ -10,10 +10,10 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.particle.text.TextParticleGroup;
 
-public class TextParticleRegistration {
+public interface TextParticleRegistration {
 
 	public static final ParticleRenderType TYPE = new ParticleRenderType(Lobecorp.id("text").toString());
-	private static final Identifier RELOAD_ID = Lobecorp.id("text_particle_layouts");
+	Identifier RELOAD_ID = Lobecorp.id("text_particle_layouts");
 
 	public static void register(RegisterParticleGroupsEvent event) {
 		event.register(TYPE, TextParticleGroup::new);

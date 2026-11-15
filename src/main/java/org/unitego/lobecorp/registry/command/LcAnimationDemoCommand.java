@@ -11,12 +11,12 @@ import net.neoforged.neoforge.server.command.EnumArgument;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemoSession;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
-public class LcAnimationDemoCommand {
-	private static final String ATTACHMENT_COMMAND = "attachment";
-	private static final String ITEM_COMMAND = "item";
-	private static final String PLAY_COMMAND = "play";
-	private static final String ANCHOR_COMMAND = "anchor";
-	private static final String ANCHOR_ARGUMENT = "anchor";
+public interface LcAnimationDemoCommand {
+	String ATTACHMENT_COMMAND = "attachment";
+	String ITEM_COMMAND = "item";
+	String PLAY_COMMAND = LcPlayerAnimationDemoCommand.PLAY_COMMAND;
+	String ANCHOR_COMMAND = "anchor";
+	String ANCHOR_ARGUMENT = ANCHOR_COMMAND;
 
 	public static LiteralArgumentBuilder<CommandSourceStack> attachment(CommandBuildContext context) {
 		var command = Commands.literal(ATTACHMENT_COMMAND).then(Commands.literal(PLAY_COMMAND)

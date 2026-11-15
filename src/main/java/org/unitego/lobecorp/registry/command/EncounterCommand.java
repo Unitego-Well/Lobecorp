@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public class EncounterCommand {
+public interface EncounterCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("lobecorp").then(Commands.literal("encounter")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))

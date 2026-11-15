@@ -7,7 +7,7 @@ import org.unitego.lobecorp.client.particle.equipment.ButterflyParticle;
 import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 
-public class RegisterParticleProviders {
+public interface RegisterParticleProviders {
 	public static void registry(RegisterParticleProvidersEvent event) {
 		event.registerSpecial(LcParticleTypes.HORDE_CLEANUP.get(), (_, _, x, y, z, _, _, _, _) -> {
 			MidnightCleanupAmbient.queueCleanup(x, y, z);

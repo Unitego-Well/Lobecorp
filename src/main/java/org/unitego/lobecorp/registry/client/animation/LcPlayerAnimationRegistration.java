@@ -11,7 +11,7 @@ import org.unitego.lobecorp.client.attachment.LcPlayerRenderAnchors;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorProviders;
 import org.unitego.lobecorp.client.entity.player.renderer.LcPlayerFirstPersonRenderer;
 
-public class LcPlayerAnimationRegistration {
+public interface LcPlayerAnimationRegistration {
 	public static void registerFirstPerson(EntityRenderersEvent.AddLayers event) {
 		LcRenderAnchorProviders.register(LcPlayerRenderAnchors.PROVIDER, (reference, context) -> context.node(reference.node()));
 		for (var skin : event.getSkins()) {

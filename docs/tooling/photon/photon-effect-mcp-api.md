@@ -6,7 +6,7 @@
 
 ## 2026-11-07 原生材质与模型来源发现
 
-女皇工作区使用 Photon `26.1.2.10`。`effect_capabilities` 新增 `materialTypes` 与 `modelSourceTypes`，分别直接读取原生材质和模型来源注册表；可与已有 `emitterTypes`、`timelineTypes` 共同确定实际可用类型。材质值通过现有 `set_model_renderer` 的 SNBT、完整模型资产的材质槽或原生对象参数事务传入，不把注册类型可见解释为所有资源与运行表现已验收。未新增桥接工具，命令名、revision 与写入保护保持。版本与未验证边界见[依赖升级](../../records/photon/photon-dependency-upgrade.md#2026-11-07-女皇工作区升级)。
+`effect_capabilities` 的 `materialTypes` 与 `modelSourceTypes` 分别读取原生材质和模型来源注册表，可与 `emitterTypes`、`timelineTypes` 一起确定可发现的类型。类型可发现不代表相应资源或运行表现已验收。版本历史见[依赖升级](../../records/photon/photon-dependency-upgrade.md#2026-11-07-女皇工作区升级)。
 
 核对日期：2026-10-23，范围仅为 photon 工作区当前源码。入口由 [LcPhotonMcpCommands](../../../src/main/java/org/unitego/lobecorp/registry/client/photon/LcPhotonMcpCommands.java) 注册，[PhotonEffectAutomation](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/automation/PhotonEffectAutomation.java) 调度。桥接只消费 [lib 制品](../minecraft-mcp/minecraft-mcp-artifacts.md)，没有本地 MCP 源码子项目。本页补齐原先缺失的接口索引，不声称恢复了旧版 API 文档或完成了运行验收。
 
@@ -36,11 +36,11 @@
 
 能力响应包含 `operations`、`animationOperations`、`emitterTypes`、`timelineTypes`、`timelineTemplates`、`allowedRoots` 及请求／批次／定位预算。类型的 writable 状态与工程保护由实际内容决定。
 
-当前源码给出 `namedAuthoringAvailable=true`、`namedRuntimeAvailable=true`、`modelAuthoringAvailable=true`、`modelProjectsAvailable=true`，同时明确 `modelFileAcceptancePending=true`、`modelFileSupport=validated_embedded_v1`、`customRuntimeAvailable=false`。这些字段说明接线及门禁，不能解释为全部旧资源兼容或 G1 通过。
+当前源码给出 `namedAuthoringAvailable=true`、`namedRuntimeAvailable=true`、`modelAuthoringAvailable=false`、`modelProjectsAvailable=false` 和 `customRuntimeAvailable=false`。实际连接时以能力响应为准。
 
 ## 批量操作与参数
 
-普通批次的 schema 由能力接口返回：对象增删、已有参数 JSON Pointer、时间轴、模型完整资产／局部补丁／数值、模型播放、OBJ、原生 renderer SNBT 及原始工程数据。按 projectKind 与 objectId 要求操作，不向不存在的字段写入猜测路径。列表整体替换时由调用方保留需要的未知条目；完整原树替换必须精确往返。
+普通批次的操作及 schema 由能力接口返回，包含对象、参数和时间轴编辑。按实际返回的字段和对象身份操作，不向不存在的字段写入猜测路径。列表整体替换时由调用方保留需要的未知条目；完整原树替换必须精确往返。
 
 当前请求上限 2 MiB、排队等待 8 秒、普通粒子定位上限 1200 tick，具体预算仍以能力响应为准。后台文件准备只有一个工作线程、最多八个排队请求；提交阶段再次检查工程、revision、运行身份与路径。准备成功不等于提交成功。
 
@@ -57,10 +57,6 @@
 - 命名 seek 的能力说明为 `authored_cursor_without_particle_resimulation`，不能把它当作普通粒子从零重新模拟。运行控制不写制作定义或工程历史。
 - runtimeId 变化、工程关闭、控制器不匹配、句柄过期或 revision 冲突必须重新读状态；不能通过删掉身份检查重试覆盖。
 - 工程测试定义不进入发布 FX。编写态与预览态隔离属于最新 WIP，F11／F12 原生复现尚待验证，见 [未完成记录](../../records/photon/photon-workspace.md)。
-
-## 模型状态去重与视角保持
-
-模型工程由 [PhotonModelProject](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelProject.java) 保留制作数据，原生 FX 承担预览。MCP 的数据编辑、会话历史、场景重建与视角恢复沿当前 [PhotonEffectProjectUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectProjectUtil.java) 和 [PhotonEffectViewUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectViewUtil.java) 接口执行。旧文档中的 snapshotIncluded 或旧模型类名须先对照当前响应，不作为固定协议承诺。
 
 ## 生命周期、文件与依赖
 

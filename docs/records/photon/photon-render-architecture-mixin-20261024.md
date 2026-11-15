@@ -1,5 +1,7 @@
 # Photon 渲染架构优化报告（含 Mixin 方案）
 
+已删除模型实现的类名及行号保留为历史定位，原路径见[历史源码定位](README.md#历史源码定位)。
+
 编写时间：2026-10-24（北京时间）。基线 `6ae3093c`（法线缓存 `bd29ff62`＋内嵌模型准备复用 `fba6713a`）。原始方案轮只做设计；后续审查、M7 局部实现和实际结果见第九节，当前问题以唯一清单为准。
 
 依据：[真实激光架构级诊断与优化方案](../../design/photon/photon-laser-architecture-20261024.md)、[激光测试报告](photon-laser-optimization-20261024.md)、[性能审查](photon-performance-audit.md)，以及 Photon 26.1.2.3 的 jar 字节码与着色器（`assets/photon/shaders`）核对。当前问题状态仍以 [唯一问题表](../../issues.md) 为准。
@@ -7,7 +9,7 @@
 ## 一、结论先行
 
 1. **不能用光影轮的一组 inclusive 样本推断所有场景的优化上限。** 1044 个渲染样本中的 write 3.0%、sample 8.8%、Iris 36.8%（阴影 31.5%）是该轮栈命中比例，彼此可能重叠；不是 CPU／GPU 时间分摊，也未隔离光束与女皇／世界成本。法线与内容准备复用的稳定收益仍未证明，不能据此断言一定无效或架构迁移必有数量级收益。
-2. **真正的架构问题是：光束被当作“粒子模型即时提交”在每帧展开。** [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java#L431-L452) 每帧把三角形展开成 4 角 QUADS 写进 `VertexConsumer`，原生 `PhotonWorldRenderState.drain` 再消费上传；没有持久网格、没有实例化、没有 GPU 形变。
+2. **真正的架构问题是：光束被当作“粒子模型即时提交”在每帧展开。** 历史 `PhotonModelOutput` 第 431–452 行每帧把三角形展开成 4 角 QUADS 写进 `VertexConsumer`，原生 `PhotonWorldRenderState.drain` 再消费上传；没有持久网格、没有实例化、没有 GPU 形变。
 3. **Photon 本身已经有两套更合适的原生路径，只是没有用上：**
    - **实例化模型**：`InstancedVariant.MODEL / MODEL_TANGENT / MODEL_VAT*`，基网格可在内容与设备代次有效时复用（重载／失效仍需重建），每实例按变体传 `iPos / iScale / iRot / iColor / iLight`，顶点着色器计算 `world = R · (aPos · iScale) + iPos`；`MODEL_VAT` 用一张按顶点×帧烘焙的纹理把动画也放到 GPU（`VertexAnimationBake`）。
    - **实例化光束**：`BeamEmitter` 在 `renderer.isUseGPUInstance()` 为真时直接走 `bakeInstancedGroup(..., InstancedVariant.BEAM, PhotonWorldRenderState.beamQuad(), ...)`；每实例只传 `iStart(含半宽) / iEnd / iColor / iUV / iLight`，一次提取按该 emitter 的实例生成按材质拆分的 Job；不保证跨 emitter 一个 draw。

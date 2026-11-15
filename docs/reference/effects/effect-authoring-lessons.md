@@ -29,7 +29,7 @@
 
 ## 当前 Lobecorp 案例与证据边界
 
-当前工程见[女皇星束资产](../../systems/effects/queen-star-beam.md)：`src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/queen_star_beam.fxproj`；运行 ID 为 `lobecorp:the_queen_of_hatred/queen_star_beam`，命名动画为 `queen_star_beam`。保留 31 对象、17 图及 200 tick 时序。案例使用 length／width／intensity／enabled；这些名称和数值不是所有引擎的固定规范。
+以下为 2026-10-15 的[女皇星束案例](../../systems/effects/queen-star-beam.md)：当时工程为 `src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/queen_star_beam.fxproj`，运行 ID 为 `lobecorp:the_queen_of_hatred/queen_star_beam`，命名动画为 `queen_star_beam`，包含 31 对象、17 图及 200 tick 时序。案例参数 length／width／intensity／enabled 及数值不是当前资产清单或所有引擎的固定规范。
 
 目录迁移时，开发环境直读源码 assets／fxpacks，发行加载保留资源管理器流程，本机布局仍在 run。144 文件备份核对、原生包 18 文件且 warnings=[]、31 对象及 17 图读取成功已有记录；完整发行 JAR 和迁移后的视觉复验未执行，最近项目路径最后同步受 Debug 会话断开阻断。
 
@@ -45,4 +45,4 @@
 
 ## 使用入口
 
-复用方法使用全局 `game-vfx-authoring` 技能；在本项目制作时再读 Lobecorp 制作入口（入口缺失：`../../.codex/skills/lobecorp-effect-authoring/SKILL.md`）。仅阅读当前问题对应的参考，不将本案例全参数或历史采样注入每次任务。
+复用方法按需选择实际可用的 `game-vfx-authoring` 技能；本项目的制作工具从[Photon 工具入口](../../tooling/photon/README.md)定位。仅阅读当前问题对应的参考，不将本案例全参数或历史采样注入每次任务。

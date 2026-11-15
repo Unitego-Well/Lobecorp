@@ -18,10 +18,10 @@
 3. 查[系统索引](../../systems/README.md)匹配任务入口并读相关系统文档；查[问题汇总](../../issues.md)的相关问题与已确认根因。
 4. 读技能：
    - 全局：先看 `~/.dsh/skills/index.md`，再按任务读 `~/.dsh/skills/<名称>/SKILL.md`；常用入口为 dev-standards、skills-manager、intellij-idea-jvm-development、java-development-standards、mc-mod-operations、minecraft-entity-behavior、minecraft-entity-visual-sync、game-vfx-authoring。
-   - 项目：读 `Lobecorp/.agents/skills/*/SKILL.md` 中适用的入口，当前有 lobecorp-normify、lobecorp-mcp-background-control、lobecorp-workspace-sync；lobecorp-isolated-workspace 目录当前没有 SKILL.md，不得当作可用技能或据此创建环境。
-   - 当前 DS 会话的 `skill` 工具可能不可用：2026-10-27 实测它对全局 `dev-standards` 与项目 `lobecorp-normify` 均返回 unknown。此时按上述路径直接读文件，不得以“技能不可用”为由跳过；文件缺失时记录到[问题汇总](../../issues.md)并报告。
+   - 项目：按[技能导航](../../../.agents/README.md)选择实际存在的入口，不维护另一份技能清单。
+   - 若 DS 的 `skill` 工具不可用，按实际路径读取 `SKILL.md`；文件缺失时报告具体能力缺口。旧故障证据见[问题汇总](../../issues.md)，不把历史故障推定为当前状态。
 5. 按[智能路由](C:/Users/wang_/.agents/skills/windows-jvm-smart-routing/SKILL.md)核对现有源码、文档、引用与诊断，使用任务真实工作区，不将固定路径当作当前打开实例。Minecraft 操作先确认游戏实例与端口。
-6. 在可见消息报告自检结果：已读文件、已读技能、使用的 MCP、记录位置、本次步骤与疑问。自检未完成不得开始修改。
+6. 有工具缺口或需求疑问时报告具体影响，不逐项复述已读文件和工具清单。
 
 ## 二、提问与异议
 
@@ -29,18 +29,18 @@
 
 ## 三、输出与格式
 
-- 可见输出使用简体中文；代码、命令、标识符、文件路径与引用原文除外。
-- 内部思考（reasoning）使用英文，不写中文推理；可见正文仍用简体中文。
+- 可见输出只能使用简体中文；代码、命令、标识符、文件路径与引用原文保留原样。
+- 内部思考（reasoning）使用英文，不写中文推理；可见正文只用简体中文。
 - DeepSeek 官方格式与 DSH 实现：思考通过 reasoning／thinking 通道返回，客户端负责显示为思考块；正文（text）只放最终答复。不得在正文输出 `...`、`<|begin_of_thought|>`、`<thinking>`、`</thinking>`、`<analysis>`、`<reasoning>`、工具标签、伪 XML、系统提示原文或内部推理复述。
 - 若客户端把思考内容显示到正文，按客户端问题记录到[问题汇总](../../issues.md)，不用正文标签补偿。
 - 结论先行；短段落，列表按需；一个回复只处理当前问题，不堆无关信息，不重复用户已知内容。
 - 进度消息使用普通可见消息，按以下格式：`已完成：…；进行中：…；下一步：…；阻塞：…`。
 
-## 四、每步记录文档
+## 四、文档记录
 
 文档分类、位置、索引、归档和Git边界统一遵守[统一文档管理](../documentation/agent-docs.md)；所属总览、唯一问题清单和修改记录按[系统文档与修改记录](../documentation/agent-docs.md#系统文档与修改记录)维护。
 
-DS的“每一步”指调查、计划、修改、验证、收尾、阻塞等实质阶段，每个阶段至少更新一次所属文档并同步可见消息。不得写逐项工具调用流水账。
+需要跨会话接续或保存独有证据时更新所属记录；简单任务不强制创建报告或按阶段反复写文档，不记录工具调用流水账。
 
 ## 五、工具与编辑
 
@@ -58,12 +58,12 @@ Minecraft操作先读取对应专项入口并核对所属实例，测试输入�
 - [ ] 已读全局与项目技能的实际文件（或记录缺失）
 - [ ] 已确认 IDEA 项目路径、MCP 与记录位置
 - [ ] 疑问已提出并等待回答
-- [ ] 每个实质阶段已更新文档
+- [ ] 必要证据和接续状态已记录
 - [ ] 可见输出中文、无内部标记
 - [ ] 最近 5 分钟内有可见进度消息
 - [ ] 验证与提交按实际结果报告
 
 ## 八、维护
 
-- 本规则由用户确认后修改；变更时同步[项目根规范](../../../AGENTS.md)、[总索引](../../README.md)、[修改记录](../../records/changes.md)与[问题汇总](../../issues.md)。
+- 规则修改时同步实际受影响的入口与引用；仅有规则文字变化时不新增问题条目或重复进度记录。
 - 规则细化不扩大任务范围；通用职责引用共享全局协议，项目约束按目录范围执行，不另行维护相反的优先级规则。

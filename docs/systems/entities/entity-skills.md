@@ -1,10 +1,36 @@
 # 实体技能
 
+## 2026-11-15 玩家出招朝向与决死之心连击
+
+玩家当前执行组和武器组的技能开始时，以当时的水平视角为身体朝向推入 `lock_body_yaw` 状态；服务端状态同步到追踪客户端，前摇和持续期间固定身体，不限制头部与视角。进入后摇、取消或结束时释放对应句柄；连续出招重新采集当时的视角。被动组不自动锁定身体，实体技能的状态栈允许多个来源独立释放。
+
+决死之心普攻使用五段 `attack` 至 `attack4`。动画原始 tick 的命中窗口依次为 `[4,6)`、`[6,8)`、`[6,9)` 与 `[16,18)`、`[9,13)`、`[6,12)`；第三段保持持续阶段直到第二个窗口结束。进入后摇后允许续段；收到水平移动输入时提前完成后摇并释放动画。命中框尺寸为 `0.4 × 0.4 × 1.9` 格，局部 Z 偏移 `0.65` 格，原有后端保持不变、前端延长 `0.3` 格。特殊技能仍使用 `special_attack` 及其既有窗口。
+
+相关状态机和动画按攻速缩放，前摇以第一伤害窗口为边界，动画采样推进后以最后窗口结束进入后摇；后摇固定基础 4 tick，移动可提前完成。第三至五段动画资源尾部已延长至覆盖指定窗口。实际游戏中的视角、伤害时刻、两段间隔、移动取消与多人同步仍需运行验收。
+
+## 2026-11-15 近战起手一次性靠近
+
+非远程武器的普攻（`isBasicAttack` 或通用 `WeaponAttackSkill`）成功启动时，`cast` 与 `castEntry` 共用靠近入口。`MeleeApproachUtil` 按本次输入的水平视角，在正前方 45 度、3 格水平距离内挑选夹角最小且视线可达的目标，只有本次操作包带前进键时才执行。靠近量按包围盒表面间隙折算，默认移动速度下最多 1.1 格并随当前水平速度比例提升至 2.5 倍，停在目标表面外 0.05 格；距离不足或已贴身时不出手。缓存输入保存自己的前进键与朝向，避免释放攻击或其他输入覆盖它。
+
+服务端选定目标及朝向目标的一次水平速度，通过 `MeleeApproachPayload` 发给操作者；客户端在下一次 `Entity.move(SELF, …)` 将它加到该次移动速度向量，随后立即消费，不写坐标，也不改变后续惯性。它不再依赖多 tick 摩擦衰减补足距离，不受根运动先前覆盖速度字段影响；既有移动仍会叠加，合成后允许越过目标。合成向量继续经过抓取限制和原版碰撞，实际玩家位置由原版移动包交回服务端并同步旁观者。空中起手、骑乘或不可见目标不触发，队列超过 2 tick 未消费即丢弃。
+
+## 2026-11-14 动作逻辑与动态包装
+
+`ISkillAction` 提供动作过程、条件、控制与运行快照；`EntitySkill` 是现有动作实现的基类，不保存冷却、分组等配置。`ConfiguredSkill` 实现对外的 `IEntitySkill`，组合动作、`SkillSettings`、纯数据 `SkillParameters` 和效果。注册阶段构造动作后包装，注册项不保存单次运行状态。
+
+物品技能使用 `LcDataComponents.ITEM_SKILLS`，值为不可变的 `ItemSkills`，含天生、常规两个列表。`ItemSkillEntry` 保存稳定条目标识、安装身份、修订、逻辑 ID、参数、效果及动态接法；天生通过专用接口修改，常规增删不改变天生列表。缺失注册引用的条目保持数据但不能执行。动态配置在启动时固定，进行中的动作不会回读新配置；缓存目标发生实质修改则失效。
+
+伤害、治疗和武器结算由已注册的 `SkillEffects` 执行；动作报告 `SkillFact`，命中框通过 `SkillContactUtil` 将接触交给包装结算。普通武器、决死之心及女皇/清道夫的主要直接命中结算已接入此路径；独立飞行对象保存自己的来源与配置，不持有手持动作以继续操纵。
+
+触发、条件与动作过程双端处理；操作者先执行可撤回表现，服务端确认同一输入，不重播启动。权威世界效果只在服务端执行；其他客户端通过权威动作与基线运行。实体 AI 直接请求包装，无须模拟按键。具体操作、测试物品和 HUD 见[装备迁移](../core/equipment-migration.md#动态技能物品操作与测试物品)，网络身份见[同步契约](../core/network.md)。
+
+多段整套冷却配置归包装的 `SkillSettings.sequenceCooldown`；激光和光柱的完成/取消冷却、清道夫清理技能的取消冷却由注册包装决定。技能动作仍报告接触、成功和结束事实，不自行读写这些冷却规则。
+
 ## 2026-10-28 资格查询与状态机整理
 
 EntitySkillUtil 的 canCast 与 cast 复用所有权、冷却、互斥和分组资格判定；事件回调后的眩晕/容量复验和 isCurrent 检查保留。EntitySkillAttachmentAccess.canCast 先调用可覆盖的 supports，再进入状态机，保留扩展判定和初始化顺序。
 
-查询会初始化技能附件、推进已有冷却，可能同步变化，不能称为无副作用；但不注册施放实例、取消技能或启动本次施放冷却。当前所有入口均未把请求目标传入 canUse 候选，目标只在真正 cast 提交时参与；这是现有局限，本轮没有改成带目标预检。
+查询会初始化必要附件与分组，但不推进冷却、不注册施放实例或取消已有动作。带目标及物品来源的请求使用 `canRequest` 预检，提交仍会复验；`canCast(skill)` 是无目标入口。
 
 > 核对日期：2026-10-05。本文按 IDEA 读取的迁移前源码说明实际实现，不代表游戏运行验收。
 > 包迁移按[已批准方案](../../records/java-package-organization-plan.md)完成，链接已按实际源码路径核对；结果见[修改记录](../../records/changes.md)。
@@ -27,14 +53,14 @@ EntitySkillUtil 的 canCast 与 cast 复用所有权、冷却、互斥和分组�
 | 生命周期同步         | [EntitySkillSyncPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/EntitySkillSyncPayload.java)                                                                                                                                         |
 | 服务端推进与卸载清理 | [LivingEntityEvents](../../../src/main/java/org/unitego/lobecorp/events/LivingEntityEvents.java)                                                                                                                                                     |
 
-`Properties` 集中配置 ID、前摇、持续、后摇、冷却、技能组、互斥、替换和移动限制。注册配置只保存一次，不在实现类重复保存生命周期数值。注册阶段引用使用延迟获取，避免绑定完成前解引用注册项。
+`EntitySkill.Properties` 在注册阶段构造外包装的 ID、生命周期、冷却、技能组、互斥、替换和移动限制。逻辑实例不保存这份配置；动态条目可以覆盖自己的参数与效果。物品构造只读取延迟注册引用的 ID，不在绑定前调用 `get()`。
 
 技能定义是共享的配置与行为；`EntitySkillRuntime` 是一次施放的数据，保存实体、技能、运行
 ID、阶段计时、目标、成功标记、连段序号和类型化附加数据。活动实例及续段状态不序列化，不作为跨世界迁移数据。
 
 ## 开始施放与时间推进
 
-当前阶段枚举只有 `WINDUP → ACTIVE → RECOVERY`。冷却是独立的到期时间，不是第四个活动阶段；历史注释中的 COOLDOWN 不能作为当前状态机依据。
+当前阶段枚举只有 `WINDUP → ACTIVE → RECOVERY`。冷却是独立的剩余 tick，不是第四个活动阶段。
 
 开始施放的顺序：
 
@@ -56,7 +82,7 @@ ID、阶段计时、目标、成功标记、连段序号和类型化附加数据
 | 导航锁定  | 停止导航；不等同于所有实体运动钩子         |
 | 移动锁定  | 工具入口限制运动，实体自身移动钩子仍需配合 |
 
-默认冷却在成功开始施放时，以游戏时间和冷却倍率计算到期时间，和三个阶段同时推进。失败、瞄准中或事件拒绝不启动默认冷却；完成和取消不重启它。显式的本次施放冷却覆盖在终止路径单独应用，不能把覆盖和默认冷却混为一谈。
+默认冷却在成功开始时应用倍率并登记剩余 tick，和动作阶段同时推进。失败、瞄准中或事件拒绝不启动真实冷却；完成和取消不重启默认冷却。包装明确声明的完成或取消覆盖单独应用。预测被拒时以服务端完整冷却快照纠正客户端镜像。
 
 ### 冷却速度（2026-10-07）
 
@@ -66,9 +92,9 @@ ID、阶段计时、目标、成功标记、连段序号和类型化附加数据
 
 自动补齐不再使用 `LivingEntity` 构造 Mixin。NeoForge 属性事件仅提供实体类型，`EntityType.getBaseClass()` 固定返回 `Entity.class`，不能用于识别技能接口；新增项目实体需在属性注册辅助方法中提供实际实体类，不在注册阶段构造实体或提前读取注册对象。
 
-[EntitySkillCooldownClock](../../../src/main/java/org/unitego/lobecorp/world/entity/skill/EntitySkillCooldownClock.java) 保存上次游戏时间、上次速度及各技能的小数余量，仅持久化、不同步。原 `ENTITY_SKILL_COOLDOWNS` 仍保存技能到 Long 到期时间的映射，沿用原存档 Codec，改由技能数据包同步变化条目；服务端 tick、查询和设置冷却先推进，到期时间向上取整，小数余量避免逐 tick 取整损失。同 tick 查询不会重复推进；重新设置或显式覆盖冷却只重置该技能的余量。
+[EntitySkillCooldownClock](../../../src/main/java/org/unitego/lobecorp/world/entity/skill/EntitySkillCooldownClock.java) 仅保存本次加载的去重 tick 与小数余量，不持久化。`ENTITY_SKILL_COOLDOWNS` 保存冷却键到剩余 tick 的映射；查询不递减，实体 tick 每轮最多推进一次，卸载间隔不补算。玩家死亡重生复制剩余冷却，运行与输入会话不复制。新格式不读取旧的到期时间数据。
 
-旧存档缺少计时附件时，以加载后的当前游戏时间建立基准并沿用原到期时间；已有计时附件按保存速度补算未加载时间。普通卸载保留冷却和计时附件，`clearTemporaryState` 同时清除二者。客户端沿用同步到期时间显示，不重复按速度推进。
+实体技能默认以注册 ID 为冷却键；物品技能默认以物品类型与具体逻辑为键，显式 `cooldownGroup` 可声明共享/独立身份。安装身份与参数修订不参与冷却键；悬钟的不同招式显式区分。设置、清除和到期同步变化，倒计时镜像在客户端推进并周期校正，不每 tick 重发全部数据。
 
 三级及以上眩晕在施放检查、事件通过后的复查和阶段推进入口拒绝新技能，并立即强制取消已有技能；保留技能自身取消清理及显式冷却覆盖规则。眩晕的统一动作判定为 `StunMobEffect.preventsActions`，不要仅依赖 AI 暂停或 HUD 灰显。飞扑的接触伤害及独立抓取见[实体抓取](entity-grab.md)。
 
@@ -103,11 +129,11 @@ Mob 当前有效攻击目标，没有目标时保持当前朝向。它不重启�
 
 ## 独立轻量技能效果
 
-[EntitySkillEffect](../../../src/main/java/org/unitego/lobecorp/world/entity/skill/effect/EntitySkillEffect.java)是由
-ServerLevel 管理的效果实例，拥有自己的位置、寿命和可选来源。它不是 Minecraft 实体，不注册 EntityType，不写入世界存档，也不是命中框。
+2026-11-14 起迁为注册类型驱动的[虚拟实体](virtual-entities.md)。[VirtualEntity](../../../src/main/java/org/unitego/lobecorp/world/virtualentity/VirtualEntity.java)
+拥有自己的位置、寿命和可选来源，使用 Level 数据附件及增量数据包，同时支持服务端权威对象和纯客户端对象。它不注册 Minecraft EntityType，不写入存档，也不等同于命中框。
 
-[EntitySkillEffectManager](../../../src/main/java/org/unitego/lobecorp/world/entity/skill/effect/EntitySkillEffectManager.java)
-统一添加、推进与移除。寿命可为正数或无限标记；来源不可用时的移除绑定，与技能运行结束时的移除绑定分别控制。移除时调用效果自身清理并解除运行绑定。
+[VirtualEntities](../../../src/main/java/org/unitego/lobecorp/api/virtualentity/VirtualEntities.java)
+统一添加、推进与移除；技能侧使用 [SkillVirtualEntities](../../../src/main/java/org/unitego/lobecorp/api/virtualentity/SkillVirtualEntities.java) 绑定清理。来源失效与施放结束分别控制，移除回调幂等。旧效果容器和位置适配器已删除，虚拟实体直接支持空间变换。
 
 [WorldTickEvents](../../../src/main/java/org/unitego/lobecorp/events/WorldTickEvents.java)在 LevelTick.Post
 先推进技能效果，再推进命中框，使效果能够在本刻结算前更新或创建命中框。新增效果应组合既有命中框及快照能力，不另建平行伤害遍历。

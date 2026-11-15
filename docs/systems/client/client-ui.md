@@ -1,5 +1,11 @@
 # 客户端表现与 UI
 
+## 2026-11-15 武器提示与玩家骨骼调试
+
+武器技能和操作／连招提示不绘制背景与标题；左侧内容靠左，右侧内容逐行靠右。玩家骨骼黄色框与坐标轴使用独立的 F3+F6 条目 `lobecorp:player_bones` 控制，不再随原版实体碰撞框一起启用。
+
+调试绘制按模型 JSON 内容复用骨架及几何解析结果，在绘制前裁剪视锥外玩家，并省略零厚度方块的重合边。以当前公共玩家骨架估算，每个可见动画实例仍需处理 10 个骨骼、30 个坐标轴箭头和最多 152 条黄色边；这些是源码调用数量，不是帧率或实测耗时。调试关闭时不注册该绘制器，未进行游戏内性能采样。
+
 > 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [ConductorTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/ConductorTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
 
 > 源码核对日期：2026-10-05。通过 IDEA 核对客户端注册与事件、实体模型/Renderer、通用 GeckoLib

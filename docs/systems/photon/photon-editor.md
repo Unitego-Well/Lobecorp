@@ -1,5 +1,7 @@
 # Photon 粒子编辑器
 
+> 自建模型工程与专用编辑器已于 2026-11-12 移除；下文关于模型标签、模型工作区及其编辑接口的内容仅作历史记录。普通 FX 编辑器和命名动画的实际能力以当前源码及[工具接口](../../tooling/photon/photon-effect-mcp-api.md)为准。
+
 > 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [PhotonTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
 
 ## 归属通知、即时样式与发布刷新（2026-11-01）

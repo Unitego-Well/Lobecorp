@@ -1,5 +1,9 @@
 # Photon 当前能力与恢复入口
 
+> 历史工作区记录：以下进度、工作区和恢复步骤按各自日期阅读，不代表现行状态。自建模型实现已移除，见[移除记录](../../systems/photon/photon-model-effects.md#2026-11-12自有模型扩展已移除)；当前入口见[Photon 系统](../../systems/photon/README.md)。
+
+已移除模型类型的原路径见[历史源码定位](README.md#历史源码定位)。
+
 ## 2026-11-06 旧测试工件清理
 
 当前本地证据仅保留正式r3六局与控制回执，最终报告为工作区.agent/reports/20261106-architecture-standard-test.md（本地忽略文件，未随Git发布）。旧批次/辅助报告已按用户要求移除，本文历史章节的旧路径只作溯源。当前运行入口见[标准测试说明](../../../tools/photon/performance/README.md#2026-11-06-标准延迟首次施法入口)，数据完整性复核通过；性能问题仍以[问题汇总](../../issues.md)为准。
@@ -300,7 +304,7 @@ P22/P23开放：普通/光影激光最坏377.598/309.489ms；普通空白最坏2
 
 2026-10-25 极端场景优化计划：新增 [最坏情况优化计划](../../design/photon/photon-extreme-optimization-plan-20261025.md) 与 [GPT 执行文档](../../design/photon/photon-extreme-execution-gpt-20261025.md)，定义 E0～E4 场景、CPU/GPU/P99/首帧/内存目标、P0～P6 路线、WP0～WP7 执行包、M1～M9 Mixin 目标与 G0～G7 门槛；明确先做提交缓冲和实例化，不用全局阴影跳过或默认降画质。本文只写计划，未改代码或新增采样。
 
-2026-10-25 稳定帧几何快照（第一阶段）：按用户授权修改 [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java)，对姿态输入未变化的稳定帧记录并回放最终顶点，动画帧保持原路径；新增逐顶点快照一致性测试。BenchMod 8 场景 PASSED，16 静态 JFR 中 `write` 不再居首、`ByteBufferBuilder.reserve` 30.94%；光影激光动画路径 9879 帧、9.110／26.597／835.600 ms，未证明收益。Iris 配置已恢复，未改动画／LOD／资源／技能；后续仍需原生实例化覆盖动画帧。详见 [changes](../changes.md) 与 [性能审查复测节](photon-performance-audit.md)。
+2026-10-25 稳定帧几何快照（第一阶段）：按用户授权修改历史 `PhotonModelOutput`，对姿态输入未变化的稳定帧记录并回放最终顶点，动画帧保持原路径；新增逐顶点快照一致性测试。BenchMod 8 场景 PASSED，16 静态 JFR 中 `write` 不再居首、`ByteBufferBuilder.reserve` 30.94%；光影激光动画路径 9879 帧、9.110／26.597／835.600 ms，未证明收益。Iris 配置已恢复，未改动画／LOD／资源／技能；后续仍需原生实例化覆盖动画帧。详见 [changes](../changes.md) 与 [性能审查复测节](photon-performance-audit.md)。
 
 2026-10-25 BenchMod＋光影激光复测（阴性）：用户授权按测试结果优化；BenchMod 8 场景 PASSED，光影激光基线 11033 帧、8.158／15.519／764.657 ms、窗口 8.841／8.017／7.846 ms。JFR 静态 16 的 `write` self 33.3%、`List12.get` 12.3%。尝试几何热循环、模型输出阴影跳过、Photon drain 阴影跳过三项候选，均无收益或更差（8.528／8.866 ms），全部回退，源码恢复 HEAD；Iris 配置已恢复，证据与结论写入 [性能审查复测节](photon-performance-audit.md)。下一步应转向原生实例化／分 pass 结构，不再用微调或跳过阴影换数字。
 
@@ -350,10 +354,10 @@ P22/P23开放：普通/光影激光最坏377.598/309.489ms；普通空白最坏2
 | 功能 | 当前入口 | 能力与限制 |
 |---|---|---|
 | 扩展编辑器 | [PhotonEffectEditor](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonEffectEditor.java)、[编辑器说明](../../systems/photon/photon-editor.md) | `/lobecorp photon_editor` 为扩展窗口，`/photon_editor` 保留原生入口；两者的工程枚举与扩展加载有隔离 |
-| 模型工程 | [PhotonModelProject](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelProject.java)、[PhotonModelWorkspace](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelWorkspace.java) | 原生 FX 承担预览；模型工程保留原始容器、meta、data 与未知字段；当前模型格式为 .mfxproj／.mfx／.mfxpack |
-| 模型输出与轨道 | [LcPhotonModelOutputTypes](../../../src/main/java/org/unitego/lobecorp/registry/client/photon/LcPhotonModelOutputTypes.java)、[PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java) | `lobecorp_model_emitter` 与 `lobecorp_model_animation` 已注册；动态属性和模型采样由当前 model 包承担，旧专用渲染器不可据此视为恢复 |
-| 高级网格 WIP | [PhotonModelWorkspaceMesh](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelWorkspaceMesh.java)、[PhotonModelEditUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/model/editor/PhotonModelEditUtil.java) | 选择、变换、挤出、复制、删除、UV、拓扑、环切及几何创建接私有候选和会话提交；与旧备份完整对齐及人工交互仍未验收 |
-| 材质、骨骼与动画 | [PhotonModelWorkspaceResources](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelWorkspaceResources.java)、[PhotonModelPoseSampler](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelPoseSampler.java) | 材质副本显式应用、骨骼／morph 和蒙皮采样存在；不声明材质视觉、全部资产或完整编辑行为通过 |
+| 历史模型工程 | `PhotonModelProject`、`PhotonModelWorkspace` | 当时原生 FX 承担预览；模型工程保留原始容器、meta、data 与未知字段，格式为 .mfxproj／.mfx／.mfxpack |
+| 历史模型输出与轨道 | `LcPhotonModelOutputTypes`、`PhotonModelOutput` | 当时登记 `lobecorp_model_emitter` 与 `lobecorp_model_animation`，动态属性和模型采样由 model 包承担 |
+| 历史高级网格 WIP | `PhotonModelWorkspaceMesh`、`PhotonModelEditUtil` | 选择、变换、挤出、复制、删除、UV、拓扑、环切及几何创建接私有候选和会话提交；当时与旧备份完整对齐及人工交互仍未验收 |
+| 历史材质、骨骼与动画 | `PhotonModelWorkspaceResources`、`PhotonModelPoseSampler` | 当时存在材质副本显式应用、骨骼／morph 和蒙皮采样；不声明材质视觉、全部资产或完整编辑行为通过 |
 | 命名制作与播放 | [PhotonNamedController](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedController.java)、[PhotonNamedRuntime](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedRuntime.java)、[PhotonNamedAuthoringSession](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonNamedAuthoringSession.java) | 控制器保存制作定义，所属 FXRuntime 持有运行态；草稿、原树事务、句柄、轨道及测试预览接当前 playback 实现 |
 | 子特效／发射器发射器 | [LcPhotonSpawnTypes](../../../src/main/java/org/unitego/lobecorp/registry/client/photon/LcPhotonSpawnTypes.java)、[PhotonChildSpawner](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/spawn/PhotonChildSpawner.java) | 保留类型 ID `lobecorp_emitter_spawner`，由当前调度器创建独占原生 FX；最多准备下一份未发射实例，来源变化或关闭时销毁 |
 | 女皇技能表现 | [QueenBeamEffects](../../../src/main/java/org/unitego/lobecorp/client/photon/runtime/QueenBeamEffects.java)、[技能边界](../../systems/effects/queen-beam-skill-effects.md) | 消费权威动画快照，帧回调更新锚点／参数；瞬时星束为已见蓄力的实例补一次呈现，伤害与时序仍由服务端技能决定 |

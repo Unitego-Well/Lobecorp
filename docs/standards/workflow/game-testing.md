@@ -12,6 +12,7 @@
 - 对已核对 PID／窗口句柄的本轮游戏，仅允许一次非激活最大化和不抢焦点的防最小化；不得调用 SetForegroundWindow、glfwFocusWindow 或循环 ShowWindow／restore 维持前台，不得移动、捕获、隐藏或居中系统实体鼠标。不能无副作用实现的能力须报告，不以抢焦点循环代替。
 - 不因失焦次数、瞬时 focused 状态或曾失焦一票否决、拒绝测量或丢弃整轮。实际前后台与失焦时间线据实记录，不伪称全程聚焦；性能测量的负载、采样与证据完整性检查继续保留。
 - 调用前按接口实现、文档或已有证据核对实体输入及窗口副作用；不能通过实际抢占实体鼠标来试验。本条只调整当前已授权任务的测试方法，不扩大业务、安装、重启或跨工作区写入范围，各工作同步自己的子代理和接续记录。
+- 每轮游戏测试截图归档并给出查看路径；焦点时间线、失败轮及其他证据由所属工作的 BenchMod 与问题清单记录。性能测试中 Spark 从进入测试持续到结束，停止后等待上传链接或输出落盘再关闭客户端；Sodium 保持加载。
 
 
 ## 测试场景保护
@@ -21,6 +22,8 @@
 ## 测试窗口原生最大化
 
 窗口边界遵循[共享原生最大化规则](C:/Users/wang_/.agents/standards/runtime-cleanup.md#测试窗口的原生最大化)。本节只维护Lobecorp启动契约。
+
+常规 Client 不自动放大窗口或限制最小化，也不启用 `lobecorp.developmentWindowTestPolicy`；Gradle bench 入口显式启用测试策略。Photon 等编辑器嵌入游戏窗口，按游戏主窗口核对状态。
 
 启动时设置`-Dlobecorp.developmentWindowTestPolicy=true -Dlobecorp.developmentWindowTestMode=native`，并在本轮独立gameDir的`config/fml.toml`预先写`earlyWindowControl=false`，保持窗口模式、不要启用全屏。这只关闭该测试目录的NeoForge早期加载窗口，不修改用户原目录或全局配置。
 

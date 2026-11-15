@@ -5,7 +5,6 @@
 | 分类 | 入口 |
 |---|---|
 | 变更 | [系统修改记录](changes.md) |
-| 导航经验 | [历史证据补充](navigation-notes.md) |
 | Java 迁移 | [批准清单及阶段证据](java-package-organization-plan.md) |
 | Photon | [阶段报告、交接和旧状态](photon/README.md) |
 | Horde | [阶段报告、交接和旧分支问题](horde/README.md) |

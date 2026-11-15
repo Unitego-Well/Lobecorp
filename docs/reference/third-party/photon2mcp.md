@@ -11,6 +11,6 @@
 - `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectProjectUtil.java`
 - `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectViewUtil.java`
 - `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectResourceUtil.java`
-- `modules/minecraft-mcp/packages/common/src/main/java/xyz/langyo/minecraft/mcp/common/ScreenshotHelper.java`
+- 历史桥接源码 `modules/minecraft-mcp/packages/common/src/main/java/xyz/langyo/minecraft/mcp/common/ScreenshotHelper.java`；当前项目按[外部制品模式](../../tooling/minecraft-mcp/minecraft-mcp-artifacts.md)消费，不将该旧模块路径作为本检出入口。
 
-后续维护以这些本地适配后的文件为准；上游版本与案例运行结果不构成本地运行验收证据。
+以上保留移植时的文件来源；后续维护先核对当前适配源码与外部桥接仓库，上游版本与案例运行结果不构成本地运行验收证据。

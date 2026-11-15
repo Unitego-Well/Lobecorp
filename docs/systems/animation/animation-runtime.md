@@ -1,5 +1,17 @@
 # 服务端动画、根运动与空间附着
 
+## 2026-11-15 原生求值与逻辑根变换
+
+`LcAnimationClip` 使用 GeckoLib 烘焙和原生关键帧求值，客户端玩家采样共用同一 `LcGeckoPoseEvaluator`。求值上下文提供明确的 partial tick 和查询数据，不调用读取客户端 `Minecraft` 的默认 `GeoRenderState` 方法。`hold_on_last_frame` 保持末帧直至显式停止，不再作为普通单次片段自动结束。
+
+生物的逻辑根变换使用脚底位置、身体 yaw 与实体缩放，不把视角 pitch 旋转到整套骨架；头部或上半身俯仰由动画及代码姿态修正负责。非生物目标仍保留原俯仰行为。
+
+`boneMatrix/locatorMatrix` 保留完整父子链矩阵，`boneTransform/locatorTransform` 是用于 TRS 消费者的转换入口；非均匀缩放下后者不能表达所有剪切。骨骼可视化使用完整矩阵；矩形命中框继续消费中心和旋转，不改变原尺寸和伤害窗口。
+
+## 2026-11-15 运行失败处理
+
+客户端误调用、失效宿主或世界清理期间的新播放请求返回空结果，调用方跳过本次操作。播放更新、启动及终止回调的运行异常会清理对应实例并记录原因与播放身份；注册和资源定义校验仍保留异常。服务器动画内容损坏时丢弃本次内容，并按连接内版本去重记录诊断，断开连接后重置。
+
 ## 2026-10-28 物品会话创建失败的首因
 
 LcItemAnimationSession.create 在绑定或动画准备失败时仍先关闭本次会话；若 close 也抛出 RuntimeException/Error，清理异常作为 suppressed 附加到原始失败，再重抛原异常。成功创建、淡出时钟、暂停、绑定释放与动画停止顺序保持。编译和 Data 不代替实际失败清理或游戏内过渡验收。
@@ -37,8 +49,8 @@ LcItemAnimationSession.create 在绑定或动画准备失败时仍先关闭本�
 
 服务端按正常数据包优先级读取完整 JSON 对象，资源位置为：
 
-- 模型：`data/<namespace>/animation/models/<path>.geo.json`。
-- 动画：`data/<namespace>/animation/animations/<path>.animation.json`。
+- 模型：`data/<namespace>/geckolib/models/<path>.geo.json`。
+- 动画：`data/<namespace>/geckolib/animations/<path>.animation.json`。
 
 对应资源 ID 为 `<namespace>:<path>`，不带上述目录前缀与文件后缀。模组内置默认内容放在相同的 `data` 目录，外部数据包可覆盖同
 ID 内容；读取入口是 `AnimationResourceEvents` 登记的保留型服务端重载监听器。资源是完整 GeoJSON

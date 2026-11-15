@@ -1,11 +1,21 @@
 # 网络协议与同步
 
-核对日期：2026-10-13。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前
-NETWORK_VERSION 为 23；本文不代表联机测试通过。
+核对日期：2026-11-15。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前
+NETWORK_VERSION 为 43；本文不代表联机测试通过。
+
+协议 43 新增 S2C `MeleeApproachPayload`，仅向操作者发送服务端算出的单次水平速度分量。客户端在下一次自身移动中消费，不回传自定义坐标；实际位置及旁观者同步沿用原版移动协议。C2S 操作包的 `forward` 与朝向在缓存攻击中保留各自快照。
+
+2026-11-15：伤害数字通知新增服务端确认的 `damageChannel`，避免仅凭注册伤害类型丢失动态四色标签。新增反馈类别 7 区分非伤害理智减少；反馈数值允许零。客户端合并键增加通道，且零值独立显示；其余维度、来源、目标和固定发生点规则保持。
 
 2026-10-18 女皇整数阶段与战斗关系重写同步更新协议版本，指挥家继续复用既有目录／实体附件快照，没有新增战斗关系 Payload；存档边界见[战斗关系](../entities/combat.md)。
 
 ## 方向与入口
+
+2026-11-14 武器重构改用 `ItemOperationPayload`，服务端验证手别、来源、会话与操作阶段；旧 `EgoWeaponAttackPayload` 退役。`WEAPON_USE` 只提供蓄力显示，攻击计时由技能执行。虚拟实体状态按维度及接收者修订同步，独立瞬时事件不要求镜像已存在。新协议需双端一致，详情见[装备框架](equipment-migration.md)及[虚拟实体](../entities/virtual-entities.md)。
+
+动态输入携带按压、输入序号、来源身份、客户端手势和对应边沿的潜行/朝向。服务端不按收包间隔重新判短长按，也不据此补算蓄力收益。`ItemOperationResultPayload` 区分收到、等待、接受、拒绝与失效；拒绝或等待时同步权威冷却，清理错误预测。客户端确认处理放在 `client.item.equipment`，载荷在专服注册时不执行客户端逻辑。
+
+`EntitySkillSyncPayload` 携带输入关联、来源身份、条目配置快照、阶段、动作附加状态与已过 tick。操作者将确认关联到预测实例，不重播启动；旁观者和中途追踪者接收当前基线。旁观者追踪变化不终止操作者会话。真实伤害、资源和权威对象由服务端决定，客户端执行可撤回表现。
 
 [IToPayload](../../../src/main/java/org/unitego/lobecorp/network/IToPayload.java) 使用 context.enqueueWork
 把处理转入正确线程。network.ts
@@ -92,3 +102,8 @@ remove 载荷不注销独立模型／物品显示；重追踪后可恢复原登�
 检查 LcPayloads 的版本和登记方向、具体
 TYPE/STREAM_CODEC、双方处理器、发送点、缓存失效和世界卸载。变更结构或协议需按大型修改验证，并同步 [注册与数据](registration-data.md)
 、对应业务页及 [修改记录](../../records/changes.md)。包迁移只改变 Java 类型位置，协议 ID 和编码保持不变。
+
+
+## 2026-11-12 持续伤害同步
+
+协议版本升为34，新增C2S `DamageActionPayload`，只报告行为Identifier、详情标识与数量，不包含目标、伤害量或文本。持续伤害状态使用NeoForge附件内置数据包与脏合并，初始追踪自动全量同步，没有另建自定义S2C合并队列。持久化及行为口径见[持续伤害](../entities/continuous-damage.md)。

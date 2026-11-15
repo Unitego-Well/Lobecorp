@@ -1,5 +1,7 @@
 # 仓库内本地 MCP 资料
 
+> 历史快照：下文中的内嵌路径和能力不代表当前可用；现行入口见[Minecraft MCP](../../tooling/minecraft-mcp/README.md)。
+
 本章只整理仓库中已经存在的 `minecraft-mod-mcp` 资料，不联网核对其上游状态，也不把它当作 Lobecorp 的 Gradle 子模块。
 
 ## 快照位置

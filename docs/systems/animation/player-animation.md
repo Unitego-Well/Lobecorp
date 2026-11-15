@@ -1,5 +1,9 @@
 # 玩家动画
 
+## 2026-11-15 玩家定位点解析修复
+
+公共玩家骨架的左右手定位点采用对象格式，必须同时提供 `offset` 和 `rotation` 数组。GeckoLib 5.5.2 对象格式不会把缺失的 `rotation` 默认为零：缺失时客户端模型加载报错，服务端开始决死之心动画时也会因骨架解析失败而崩溃。两处均显式填写 `[0,0,0]`，保持无固定旋转；改动后应通过实际 GeckoLib 模型解析验证，而不能仅检查 JSON 语法。
+
 核对日期：2026-10-12。本文说明玩家姿态接入；实际检查与运行证据见[修改记录](../../records/changes.md)。
 
 ## 范围与入口
@@ -11,7 +15,18 @@
 - [LcAnimationInstance](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcAnimationInstance.java) 的 `setPlayerPolicy` 修改本次策略，可由原有 `at/onTick` 驱动。
 - [LcPlayerAnimationRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/animation/LcPlayerAnimationRegistration.java) 复用唯一客户端 render-state 注册事件；[LcPlayerAnimationRuntime](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationRuntime.java) 在状态提取阶段冻结本帧输入。
 
-未声明玩家接入的资源播放不会接管玩家姿态。第一人称默认执行完整原版手臂与持物流程；只有本帧存在 `firstPersonArms=true` 且策略 `weight>0` 的动画层时才启用独立双臂路径。无动画、未声明或权重为 0 时均沿用原版布局。已启用玩家动画时，默认完全覆盖且不混入原版或外部姿态。只有明确声明的来源参与混合。
+未声明玩家接入的资源播放不会接管玩家姿态。第一人称默认执行完整原版手臂与持物流程；只有本帧存在 `firstPersonArms=true` 且策略 `weight>0` 的动画层时才启用独立双臂路径。无动画、未声明或权重为 0 时均沿用原版布局。已启用玩家动画时，仅覆盖当前片段实际编排且策略允许的通道，缺失通道保留下层；头部仅旋转通道叠加视线，平移和缩放按权重覆盖，显式配置视线来源时不再重复叠加。显式 `ADDITIVE` 混合对头部同样只叠加旋转，其他骨骼仍保留原有叠加规则。
+
+## 2026-11-15 统一求值与坐标
+
+- 玩家采样与服务端 `LcAnimationClip` 共用 `LcGeckoPoseEvaluator`，直接使用 GeckoLib 的关键帧定位和 `AnimationProcessor.findAnimationPointValue`。服务端使用显式 partial tick 上下文，不调用默认渲染查询；静态骨骼旋转仍由骨架层组合。
+- 客户端按连续播放时钟采样，不能外推后再与上一 tick 的时间混合。`query.anim_time` 使用本次采样时间，不能被旧网络快照中的同名值固定。
+- 层按注册权重、层 ID、层内优先级、实例身份稳定排序。片段拥有的骨骼／通道从实际轨道获取，显式零值仍算拥有；代码姿态覆盖声明的骨骼拥有全部通道。
+- EGO 持物增量由物品骨骼相对父骨骼的动画矩阵与绑定矩阵之差推导，经原版持物握持矩阵换算到物品局部空间。第一、第三人称使用同一计算；使用层权重与淡入淡出进度，收招回到单位增量。脑啡肽专用持物接入保持原规则。
+- 完整骨骼矩阵通过 `LcSkeleton.boneMatrix/locatorMatrix` 获取。带非均匀缩放的父子链可能产生剪切，不应提前往返分解为 TRS；需要模型部件 TRS 或旋转框时才在边界转换。
+- 绝死之心恢复动画定位器命中框；玩家动画不再重复触发不存在对应骨骼的物品 Geo 动画。命中框调试从服务端内容求值，不受客户端本地模型覆盖改变；玩家模型表现仍允许本地资源覆盖。
+
+上述契约不代表第三方姿态与服务端一致，也不代替客户端视觉验收。独立无头场景为 `lobecorp.animation-alignment`。
 
 ## 代码策略与原版来源
 
@@ -130,7 +145,13 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 玩家最终模型的背部／双手可作为[通用空间附着](attachments.md)的客户端视觉提供器，第三人称未播放自定义玩家动画时也能使用原版最终姿态。第一人称最终手节点仅在上述显式双臂路径启用时发布，附着登记本身不会启用该路径；客户端独立绑定仍可登记及推进。第一人称只绘制可见手节点附着，第三人称使用原版层入口。
 
-资源位于 `data/lobecorp/animation/models/example/player_pose.geo.json` 与 `animation/animations/example/player_pose.animation.json`，使用原版皮肤绘制，不提供独立方块白模或替换玩家纹理。
+公共玩家骨架位于 `data/lobecorp/geckolib/models/entity/player/player.geo.json`，资源 ID 为 `lobecorp:entity/player/player`。庄严哀悼、爱与恨、魔弹、决死之心、悬铃、脑啡肽与玩家演示共用这份骨架；各自动画独立放在 `geckolib/animations/entity/player/`，玩家演示动画为 `entity/player/example/player_pose`。动画定义 ID 保留原值，模型 ID 与动画资源 ID 分开声明。
+
+骨架采用根枢轴 `[0,0,0]`、腿枢轴 X `±2`、持物骨骼与同名定位点 `[±6,14.25,-2]`，移除右手定位点的固定 `-52.5°` 旋转，保留动画自身旋转。三件导入武器原代理骨架的根枢轴为 `[0,12,0]`；本次统一根枢轴会改变含根旋转动画的旋转中心，不能据静态迁移声称视觉结果不变。
+
+模型顶层 `lobecorp:player` 保存 `body_bones`、`model_parts`、`model_height`、握持变换、背部深度及 `logical_anchors`。`model_parts` 的路径从原版玩家模型根节点开始，空字符串表示根本身，衣袖等外层部件使用嵌套路径；Java 只负责按路径取得原版 `ModelPart` 并应用姿态。`model_height` 使用格，握持偏移、背部深度和逻辑挂点使用像素，握持旋转使用度。数据随完整模型 JSON 同步并计入内容版本；客户端视觉仍遵循已有本地资源覆盖语义，资源代次变化后清理映射缓存。
+
+`LcPlayerRig` 解析映射和附件基准；`LcPlayerPoseBridge` 消费骨骼名单及原点转换高度，`LcPlayerItemTransform` 与 `LcPlayerRenderAnchors` 共用握持数据。客户端附件继续读取原版模型最终姿态，服务端无动画时的近似挂点读取资源中的 `logical_anchors`。公共资源包含调试方块，但不会替换原版玩家几何、皮肤或模型。
 
 IDEA 诊断、编译、Data 与用户要求的 MCP + Debug 验证结果须以本轮修改记录为准。尚未完成的画面、多人、第一人称或第三方兼容场景不得据静态检查宣称通过。
 

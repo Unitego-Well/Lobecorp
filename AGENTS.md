@@ -8,9 +8,12 @@
 
 涉及项目时，先定位当前问题，只读取下表与当前动作直接相关的正文或章节；表格是可选导航，不是开工清单。仅在实施开发且需要对应约束时，读取实际可用的 dev-standards 和[项目薄技能](.agents/skills/lobecorp-development-rules/SKILL.md)中的相关内容。文档编辑不自动加载 Java、游戏、特效或 DS 流程；简单操作不额外生成计划、报告或交接。
 
+根据任务意图主动发现并使用匹配的技能和工具，无需用户记忆或点名；只加载当前任务需要的入口，并按实际可用性选择。
+
 | 当前任务 | 适用正文 |
 |---|---|
 | 功能定位、当前契约与项目工具链 | [系统索引](docs/systems/README.md)、[工具手册](docs/tooling/README.md)及其中匹配入口；[智能路由](C:/Users/wang_/.agents/skills/windows-jvm-smart-routing/SKILL.md) |
+| 符号和调用关系、架构分析或工具选择 | [工具选择](docs/tooling/README.md#按任务选择工具)；架构建图及增量维护另读 [Normify 技能](.agents/skills/lobecorp-normify/SKILL.md) |
 | Java、接口、常量、包分类、注册、翻译、Bench/Mixin 边界 | [Java 与包规范](docs/standards/development/java-and-packages.md)；Java 语法和注释另读 [Java 25 专项](docs/standards/development/java-25-language-and-comments.md) |
 | Encounter、Horde、具体玩法归属、玩法常量与翻译登记 | [Encounter 结构规范](docs/standards/development/encounter-structure.md) |
 | 工作树、外部制品、测试场景、模型格式、资源命名、接口复用、项目收尾 | [工作流程](docs/standards/workflow/README.md)中的对应专项章节 |
@@ -22,7 +25,5 @@
 | 子代理配置与项目分工 | [子代理模型、渠道与最低推理档位](docs/standards/collaboration/subagents.md)及[工作区入口](docs/tooling/workspaces/workspace-layout.md) |
 
 项目共用报告、经验及分支专属材料按代理文档正文归属；原始项目只链接各工作入口，不复制其他工作的进度与问题。公共规范随 Git 提交同步，保留分支专属补充与冲突；共享协议及专项工具能力以当前实际入口为准。
-
-本次规范重整状态（2026-11-10）：结构与迁移后的源码契约见[Encounter 与 Horde API](docs/systems/encounters/encounters.md)，验证结果以实际任务报告为准；女皇子分支当前动画、激光及 Photon 实现不在本次业务整理范围。
 
 已知目标路径时直接读取所需正文；仅在无法定位时使用[文档总览](docs/README.md)或[技能导航](.agents/README.md)查找匹配入口，找到即停止展开。不要递归读取链接、默认加载全部技能，或为“准备可能用到”而预加载历史、记忆和参考。

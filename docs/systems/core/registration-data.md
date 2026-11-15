@@ -78,3 +78,18 @@ Codec、同步策略与默认构造器。注册对象在构造、字段初始化
 ## 2026-11-11：迁跃锚物品数据组件
 
 LcDataComponents.WARP_ANCHOR登记lobecorp:warp_anchor，保存可选固定锚点、一次性返记录、anchor_editable和clearing。使用不可变WarpAnchor与Destination record，Codec持久化并配置StreamCodec网络同步，默认附加于迁跃锚。停止使用CUSTOM_DATA，不迁移旧数据。具体操作与验证见[迁跃锚](warp-anchor.md#独立数据组件与往返2026-11-11)。
+
+
+## 2026-11-12 持续伤害注册与附件
+
+新增同步注册表 `continuous_damage_type`、`damage_action_type`。`DamageTypeStack`以所属模板注册表的Holder名称Codec保存模板引用，来源仅保存伤害类型键与实体UUID。`CONTINUOUS_DAMAGE`附件持久化实例Map及剩余时间／冷却；死亡清理，不复制到重生玩家。使用NeoForge附件原生同步，详情见[持续伤害](../entities/continuous-damage.md)。
+
+## 2026-11-13：装备数据组件与实体等级附件
+
+- `LcDataComponents` 登记 `danger_level`、`virtue_requirements`、`weapon_damage_types`、`equipment_pending`，均有持久化与网络编解码；分别保存等级、明确比较语义的使用要求、固定／同时／随机伤害类型与待实现翻译键。
+- 业务等级读写统一 `DangerLevelUtil`；物品用组件，实体用同名 `danger_level` 附件。附件保存初始化标志与可空等级，显式清空不会被类型声明覆盖。类型声明由 `EntityDangerLevels` 集中管理，不补ZAYIN。
+- `weapon_use` 是非持久化同步状态，只在开始／重置／清除时替换；`ego_synergy` 是不持久化的装备变更脏状态。
+- 原 `ego_equipment` 附件ID和 `equipment` 外层字段保留，内容收敛为当日奖励的 `smile_day`／`smile_kills`，不再混合瞄准、联动与动画。
+- 注册期间不能通过 `Item.components()` 读取其他物品的最终组件，26.1在该阶段尚未完成绑定。剑／斧适配直接构造对应原版Tool／Weapon数据；运行时才委派已注册原版物品的使用行为。
+
+用户已确认旧档不回填实体等级，仅初始化新实体。上述改动未执行旧存档或联机验收，完整接口与缺口见[装备框架](equipment-migration.md)。

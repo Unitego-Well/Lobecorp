@@ -2,9 +2,13 @@
 
 范围：本目录所属正文；维护：2026-11-10。仅在追溯旧备份、来源和历史链接时读取，不默认加载。
 
-| 分类 | 入口 |
+| 留存依据 | 入口 |
 |---|---|
-| 正文 | [原始项目总索引](project-overview-before-20261110.md) |
-| 正文 | [系统文档索引](system-index-before-20261110.md) |
+| 旧工作区、保留位置与迁移来源 | [原始项目总索引](project-overview-before-20261110.md) |
+| 整理前系统入口与历史分类 | [系统文档索引](system-index-before-20261110.md) |
 
-| 迁移证据 | [历史失效引用处理](reference-migration-20261110.md) |
+| 旧引用与缺失目标的来源映射 | [历史失效引用处理](reference-migration-20261110.md) |
+
+## 已退役导航
+
+2026-11-14 移除 `docs/records/navigation-notes.md`：网络、动画、实体、指挥家及测试入口已由[系统索引](../../systems/README.md)和各系统正文维护，通用修改流程已由[工作流程](../../standards/workflow/README.md)维护；旧版本号与模型测试入口不再适用。独有的运行证据原本就指向[修改记录](../changes.md)，没有随导航页删除。原页可在提交 `df34d9a0` 的同路径追溯。

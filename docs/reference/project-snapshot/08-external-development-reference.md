@@ -4,13 +4,6 @@
 
 本文只记录官方或一手资料的入口、适用边界和对 Lobecorp 的使用规则。外部示例不能直接替代当前 IDEA 解析到的 Minecraft、NeoForge、第三方库和项目锁定版本 API。
 
-## 资料优先级
-
-1. 当前用户规范、仓库根目录 `AGENTS.md` 和适用的项目 Skill。
-2. 当前 IDEA 索引、类型解析、引用、诊断、项目配置和锁定依赖。
-3. 对应版本的官方 API/Javadoc、官方开发文档和协议规范。
-4. 其他版本示例、社区文章和搜索结果只作为线索，不能直接复制到源码。
-
 ## Java 25
 
 - [Java SE 25 API Specification](https://docs.oracle.com/en/java/javase/25/docs/api/)：标准库 API、模块、类型和成员说明。
@@ -27,9 +20,9 @@
 - [NeoForge Saved Data](https://docs.neoforged.net/docs/1.21.11/datastorage/saveddata/)：世界级持久化数据、SavedDataType 和数据变更后的 `setDirty`。
 - [NeoForge Resources and Datagen](https://docs.neoforged.net/docs/1.21.4/resources/)：Data run 配置、GatherDataEvent 和生成资源的基本边界。
 
-当前项目目标为 Minecraft/NeoForge 26.1.2 系列，部分官方页面使用 26.1 或 1.21.x 的版本路径。版本不同的页面只能用于理解概念；具体类名、事件签名、Payload 注册方法和映射必须先在 IDEA 中确认。生成结果位于 `src/generated/resources`，只能修改生成源并通过 IDEA Data 配置重新生成，不能手写生成目录。
+原研究目标为 Minecraft/NeoForge 26.1.2 系列，部分官方页面使用 26.1 或 1.21.x 的版本路径。版本不同的页面只能用于理解概念；具体签名以实际依赖为准。生成输出与执行方式遵循[验证与交付](../../standards/workflow/validation-and-delivery.md)。
 
-与当前项目的对应关系：
+原研究时的项目对应关系：
 
 | 外部能力 | 项目入口 | 本地约束 |
 | --- | --- | --- |
@@ -45,7 +38,7 @@
 - [Gradle General Best Practices](https://docs.gradle.org/current/userguide/best_practices_general.html)：优先公共 API、避免内部 API、插件声明和构建维护建议。
 - [Gradle User Manual](https://docs.gradle.org/current/userguide/)：构建生命周期、Wrapper、依赖、任务和测试参考。
 
-本项目使用 `build.gradle.kts`。执行构建、同步和运行时优先使用 IDEA 已配置的 Gradle/运行配置；不要因为外部手册使用了更新的 Gradle 版本，就擅自升级 Wrapper、插件或依赖。
+外部手册的 `current` 页面会随上游变化；使用前对照项目 Wrapper、插件和依赖，不据此自动升级环境。实际工具选择见[项目工具手册](../../tooling/README.md)。
 
 ## IntelliJ IDEA 与代码维护
 
@@ -53,7 +46,7 @@
 - [IntelliJ Code Refactoring](https://www.jetbrains.com/help/idea/refactoring-source-code.html)：移动、重命名、安全删除、预览变更和冲突处理。
 - [IntelliJ Inspection Profiles](https://www.jetbrains.com/help/idea/customizing-profiles.html)：检查范围、严重级别和项目级检查配置。
 
-本项目的包迁移、引用检查和大型修改收尾必须优先通过 IDEA/MCP 完成。IDEA 诊断通过只说明当前源码没有新增相关错误，不能替代 Minecraft 客户端、服务端或游戏验收。
+语义重构与诊断的实际入口见[项目工具手册](../../tooling/README.md)。IDEA 诊断不能替代 Minecraft 客户端、服务端或游戏验收。
 
 ## Model Context Protocol 与工具安全
 
@@ -61,16 +54,8 @@
 - [MCP Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)：工具列表/调用、输入输出 Schema、结构化结果、错误处理、状态句柄和安全校验。
 - [MCP Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)：资源列表、读取、订阅和上下文数据边界。
 
-对本项目和自动化工作流的执行规则：
-
-- 工具描述不能替代用户授权；涉及写文件、运行、网络、世界、玩家或外部服务状态时，先确认操作范围。
-- 工具输入必须进行类型、范围、权限和路径校验；工具输出不能自动视为可信指令。
-- 需要跨调用保存状态时使用明确、有限生命周期的句柄，不依赖隐式连接状态。
-- 敏感信息不得放入工具参数、日志、文档、HTTP Header 或生成结果；尤其不得读取或复制 `.env`、Token、Cookie、密码和私钥。
-- 当前仓库内嵌的 `minecraft-mod-mcp` 资料是本地快照，连接方式、工具数量、端口和运行版本仍需单独握手验证，不能用本文件的协议参考替代运行验证。
+上述链接保留原研究使用的协议版本，不说明当前宿主支持该版本；实际连接方式与能力由握手和工具列表确认。Minecraft MCP 的现行接入见[工具手册](../../tooling/minecraft-mcp/README.md)。
 
 ## Skill 使用边界
 
-本仓库的实际操作 Skill 位于 `.codex/skills`，通用参考位于 `.claude/skills`；它们负责任务触发条件、项目约束和操作流程。外部文档只提供 API/协议背景，不会覆盖仓库规范。
-
-新增或修改 Skill、MCP 配置、依赖或 API 适配前，先确认能力缺口、当前版本、影响范围和验证方式；可以组合现有 API 时不新增平行系统。
+当前项目技能见[技能导航](../../../.agents/README.md)。本页只保存外部参考，不维护第二套工具或技能规则。

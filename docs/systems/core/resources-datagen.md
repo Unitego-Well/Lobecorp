@@ -1,5 +1,13 @@
 # 资源、翻译与数据生成
 
+## 玩家骨架与贴图归位（2026-11-15）
+
+公共玩家骨架统一为 `data/lobecorp/geckolib/models/entity/player/player.geo.json`；庄严哀悼、爱与恨、魔弹等玩家动画各自独立位于 `data/lobecorp/geckolib/animations/entity/player/`，不再从 `equipment/player_animator_proxy`、决死之心或脑啡肽私有模型读取公共骨架。模型中的 `lobecorp:player` 保存客户端映射和服务端逻辑挂点，完整说明见[玩家动画](../animation/player-animation.md)。
+
+通用图标、GUI、粒子与状态效果归 `assets/lobecorp/textures/`，按用途划分；GeckoLib 专用模型贴图归 `assets/lobecorp/geckolib/textures/`。装备图标保留 `textures/item/weapon/`、`textures/item/armor/`，HUD 保留 `textures/gui/sprites/equipment/hud_bar/`，蝴蝶粒子保留 `textures/particle/equipment/solemn_lament/`，同内容旧副本在校验 SHA256 后移除。其余旧 `textures/equipment/` 资源按 `entity`、`gui/sprites/equipment`、`particle/equipment` 等用途归位。
+
+`example/attachment_draw` 与 `example/item_pose` 的白模和动画仍供现有命令与物品附着流程使用，不因目录名而删除。Photon 材质 NBT、特效工程及包继续保留各自资源地址，未按内容相同直接去重。
+
 ## 音效与其余结构化资源统一 DataGen（2026-11-10）
 
 范围：上一轮盘点的声音定义、伤害类型、伤害标签、实体技能标签与粒子描述；原21份手写JSON已由生成源接管并移除，输出仅通过Data任务写入 `src/generated/resources`。维护依据：本轮用户明确授权及当前NeoForge源码、实际生成结果。
@@ -75,14 +83,14 @@ TranslationKeys.init 在生成入口初始化集中翻译定义；LangHandler.cr
 
 ## 服务端模型与动画内容
 
-新的服务端动画内容仓库读取 `data/<namespace>/animation/models/<path>.geo.json` 与 `data/<namespace>/animation/animations/<path>.animation.json`，对应 ID 为 `<namespace>:<path>`。模组内置默认内容位于相同 data 路径，外部数据包按标准优先级覆盖；完整 GeoJSON 与动画 JSON 按内容版本同步，运行中实例保留开始时的版本，只有显式 `editContent` 修改本实例。
+新的服务端动画内容仓库读取 `data/<namespace>/geckolib/models/<path>.geo.json` 与 `data/<namespace>/geckolib/animations/<path>.animation.json`，对应 ID 为 `<namespace>:<path>`。模组内置默认内容位于相同 data 路径，外部数据包按标准优先级覆盖；完整 GeoJSON 与动画 JSON 按内容版本同步，运行中实例保留开始时的版本，只有显式 `editContent` 修改本实例。
 
 现有 `assets/<namespace>/geckolib/models`、`assets/<namespace>/geckolib/animations` 与纹理资源不迁移。本地相同 ID 的模型／动画可覆盖客户端视觉，不改变服务端位置和命中；纹理仍由客户端资源提供，不加入新增内容传输。仓库、代码包装、独立显示登记与重载边界见[服务端动画、根运动与空间附着](../animation/animation-runtime.md)。本轮未新增对应 Data Provider，不直接写 generated 输出。
 
 独立接入示例使用 ID `lobecorp:example/attachment_draw`，新增三份手写输入：
 
-- [完整模型](../../../src/main/resources/data/lobecorp/animation/models/example/attachment_draw.geo.json)：`data/lobecorp/animation/models/example/attachment_draw.geo.json`。
-- [服务端动画](../../../src/main/resources/data/lobecorp/animation/animations/example/attachment_draw.animation.json)：`data/lobecorp/animation/animations/example/attachment_draw.animation.json`。
+- [完整模型](../../../src/main/resources/data/lobecorp/geckolib/models/example/attachment_draw.geo.json)：`data/lobecorp/geckolib/models/example/attachment_draw.geo.json`。
+- [服务端动画](../../../src/main/resources/data/lobecorp/geckolib/animations/example/attachment_draw.animation.json)：`data/lobecorp/geckolib/animations/example/attachment_draw.animation.json`。
 - [客户端动画覆盖](../../../src/main/resources/assets/lobecorp/geckolib/animations/example/attachment_draw.animation.json)：`assets/lobecorp/geckolib/animations/example/attachment_draw.animation.json`。
 
 示例没有同名 assets 模型，客户端直接使用同步模型，并复用原版白混凝土纹理。两份动画均长 6 秒，客户端版本只增加 2.25 秒手部抬高并加倍头部摆动频率，保留 1.5／3 秒交接端点和根运动消费契约；数据包仍可覆盖服务端同 ID 底稿。以上文件不是 Data 输出，未新增纹理传输或 Provider；示例资源契约见 [LcAnimationDemo](../../../src/main/java/org/unitego/lobecorp/animation/demo/LcAnimationDemo.java)，命令与代码包装见[动画接口](../animation/animation-runtime.md)，物品显示与清理见[显式登记独立模型与物品显示](../animation/animation-runtime.md#显式登记独立模型与物品显示)。

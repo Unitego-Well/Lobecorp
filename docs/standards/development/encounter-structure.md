@@ -2,7 +2,7 @@
 
 范围：Lobecorp 的具体玩法、通用 Horde API、玩法登记、客户端展示和翻译。维护归属：项目结构规范；来源：用户本次明确确认的分类方案。更新：2026-11-10。
 
-状态：本文件规定目标结构，当前已进入迁移实施，实际结构见[Encounter 契约](../../systems/encounters/encounters.md)；未记录的验证不得视为通过。女皇子分支当前动画、激光及 Photon 实现排除在本次业务整理范围外。
+本文件维护结构约束，实际结构与实施状态见[Encounter 契约](../../systems/encounters/encounters.md)；未记录的验证不得视为通过。
 
 通用授权与执行使用[共享全局工作协议](C:/Users/wang_/.agents/AGENTS.md)；Java、接口及各职责入口使用[Java 与包规范](java-and-packages.md)。
 

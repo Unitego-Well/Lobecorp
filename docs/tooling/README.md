@@ -18,7 +18,20 @@
 
 外部终端常用读查与语义操作入口见[通用开发脚本](dev-scripts.md)，实际可用范围与受阻能力在手册中分别标明。
 
-本项目的开发与验收工具链固定为下列五项，各自环节不得用其他方式替代：
+## 按任务选择工具
+
+先判断任务需要的证据，再选择工具；项目工具是否注册、连接和指向当前工作区须以实际结果为准。工具不可用时说明缺口，不把文本搜索、编译或历史结果冒充语义分析或运行验收。
+
+| 任务 | 优先入口 |
+|---|---|
+| 文件、文本、Git 和普通补丁 | CLI；需要批量有界查询时使用[通用开发脚本](dev-scripts.md) |
+| 类型、引用、调用关系、语义重构、IDE 诊断或未保存文档 | IDEA MCP；按[智能路由](C:/Users/wang_/.agents/skills/windows-jvm-smart-routing/SKILL.md)选具体能力 |
+| 架构模块、依赖分析和图谱维护 | [Normify 技能](../../.agents/skills/lobecorp-normify/SKILL.md)；先确认当前仓库已有结构数据，缺失时不能将空结果当成架构结论。生成或更新数据按实际任务范围执行 |
+| 运行、截图和交互 | [Minecraft MCP](minecraft-mcp/README.md)；涉及游戏测试时遵循[窗口与输入边界](../standards/workflow/game-testing.md#后台输入与测试边界) |
+| 游戏场景验证、性能或调试 | 分别选择 [BenchMod](benchmod.md)、spark、IDEA Debug；仅在相应场景和验证范围需要时使用 |
+| Photon 编辑或资源接口 | [Photon 工具](photon/README.md)，先查询实际能力响应 |
+
+下列工具各司其职：
 
 - **spark**：性能剖析基线，`lib/spark-1.10.172-neoforge.jar`。用于帧耗时、GPU 阶段与热点采样；剖析链接与本地 profile 分别记录，本地文件不能冒充已上传链接，不代表任意第三方模组组合。
 - **BenchMod**：项目内基准夹具（`src/bench`），通过 IDEA 的 `BenchClient`、`BenchServer`、`BenchPairedServer`、`BenchRemoteClient` 运行配置启动；场景、门禁与历史数据见 [BenchMod](benchmod.md)。

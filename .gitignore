@@ -1,6 +1,7 @@
 ### Local worktrees and retained drafts ###
 /.workspace/
 /.local/
+/.tmp/
 
 ### Gradle ###
 .gradle

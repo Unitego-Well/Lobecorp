@@ -19,12 +19,12 @@
 | 原版粒子      | Lobecorp 注册 ParticleType、客户端 Provider，使用 SingleQuadParticle/QuadParticleRenderState 等渲染 | 粒子引擎推进 tick，粒子自身寿命或绑定条件结束；不承担伤害                           |
 | Photon        | 编辑 .fx 效果、对象层级、发射器、材质、时间轴；FXRuntime 为独立播放实例                             | emit 后由 Photon 引擎驱动；通过实例参数、停止/清理控制                              |
 | ParticleStorm | 资源驱动的粒子和当前 GeckoLib 粒子关键帧处理                                                        | 本项目复用其关键帧入口、locator 及重载流程                                          |
-| Lobecorp 桥接 | PhotonGeoEffects 将带 photon: 前缀的关键帧交给 Photon，并跟随 GeckoLib locator                      | 按 manager/controller/effect/locator 管理独立绑定；非 Photon 标记回原 ParticleStorm |
+| Lobecorp 表现 | [PhotonGeoEffect](../../../src/main/java/org/unitego/lobecorp/client/photon/runtime/PhotonGeoEffect.java) 管理原生 FX 运行实例，具体锚点由调用方更新 | 实例与所属世界、宿主代次及租约绑定，关闭时释放 |
 
 服务端技能、实体状态和命中框决定伤害、施放及结束。客户端粒子只表现同步后的结果，不再遍历目标结算第二份伤害。编辑器扩展见[Photon 编辑器](../photon/photon-editor.md)
 ，不把编辑器临时预览状态当作多人游戏协议。
 
-新增的单模型特效发射器、局部伸长、固定端点和 CPU 形状键／骨骼动画见 [Photon 模型特效](../photon/photon-model-effects.md)。它复用 Photon 材质与生命周期，原粒子发射器及 OBJ／glTF 路径保持。
+项目自建的模型特效发射器和模型动画扩展已移除，范围见[移除记录](../photon/photon-model-effects.md#2026-11-12自有模型扩展已移除)；原生 Photon 模型能力不属于此次移除对象。
 
 ## 实体前景粒子（2026-11-12）
 

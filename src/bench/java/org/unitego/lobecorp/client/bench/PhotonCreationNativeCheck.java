@@ -3,57 +3,45 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.lowdraglib2.math.Transform;
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.math.Transform;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.photon.PhotonRegistries;
-import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
-import com.lowdragmc.photon.client.gameobject.FXObjectType;
 import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
+import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObject;
+import com.lowdragmc.photon.client.gameobject.FXObjectType;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.particle.TileParticle;
-import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.CollectionTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
+import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Definition;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Lease;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Mode;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
+import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
 import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
 
-import java.lang.reflect.Field;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /// 主窗口归档后的真实客户端契约探针；不发射、不推进生产时钟、不清理其他实例。
@@ -753,7 +741,7 @@ public class PhotonCreationNativeCheck {
 		after.forEach((key, value) -> delta.put(key, value - countersBefore.getOrDefault(key, 0L)));
 		report.add("post_archive_fixture_counter_delta", counters(delta));
 		context.artifacts().write(label + "-" + report.get("artifact_id").getAsString()
-				+ "-creation-native.json", "application/json", report.toString());
+				+ "-creation-native.json", "application/json", report);
 		finished = true;
 	}
 

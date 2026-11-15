@@ -2,28 +2,18 @@ package org.unitego.lobecorp.util.photon.playback;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertIterableEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonSpawnSnapshotUtilTest {
 	@Test
 	public void matchesLegacyUuidListLookupAndIterationOrder() {
 		var instances = new LinkedHashMap<UUID, String>();
-		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000004"), new String("fourth"));
-		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000001"), new String("first"));
-		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000003"), new String("third"));
-		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000002"), new String("second"));
+		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000004"), "fourth");
+		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000001"), "first");
+		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000003"), "third");
+		instances.put(UUID.fromString("00000000-0000-0000-0000-000000000002"), "second");
 
 		var legacy = new HashMap<UUID, String>();
 

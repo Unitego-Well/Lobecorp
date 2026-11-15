@@ -1,13 +1,6 @@
 package org.unitego.lobecorp.util.photon.compat;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
@@ -15,15 +8,13 @@ import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.util.Objects;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -230,7 +221,6 @@ public class PhotonResourceReaderTest {
 		Files.write(path, nbt(project, false));
 		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
 	}
-
 
 
 	@Test
@@ -518,7 +508,6 @@ public class PhotonResourceReaderTest {
 		config.put("colorOverLifetime", uv);
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 	}
-
 
 
 	@Test

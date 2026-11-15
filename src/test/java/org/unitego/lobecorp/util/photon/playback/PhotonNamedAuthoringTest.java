@@ -1,21 +1,20 @@
 package org.unitego.lobecorp.util.photon.playback;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
+import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
+import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
-import net.minecraft.nbt.FloatTag;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedAuthoringUtil.Document;
 
 import java.io.IOException;
-import java.util.UUID;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -137,13 +136,13 @@ public class PhotonNamedAuthoringTest {
 		var tracks = new ListTag();
 		tracks.add(track("lobecorp_model_animation"));
 		definition.put("tracks", tracks);
-        assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 		tracks.clear();
 		tracks.add(track("audio"));
-        assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-        tracks.clear();
-        tracks.add(track("unsupported_future_track"));
-        assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		tracks.clear();
+		tracks.add(track("unsupported_future_track"));
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 		definition.remove("tracks");
 		data.putString("lobecorp$future", "unsupported");
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));

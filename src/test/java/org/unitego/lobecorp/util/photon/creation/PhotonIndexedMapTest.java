@@ -2,15 +2,7 @@ package org.unitego.lobecorp.util.photon.creation;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.AbstractMap;
-import java.util.ArrayList;
-import java.util.ConcurrentModificationException;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Random;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -376,7 +368,7 @@ public class PhotonIndexedMapTest {
 					case 1 -> map.computeIfAbsent(keys.getLast(), _ -> "unused");
 					case 2 -> map.computeIfPresent(keys.getLast(), (_, _) -> "after");
 					case 3 -> map.merge(keys.getLast(), "after", String::concat);
-					case 4 -> map.putAll(Map.of(keys.getLast(), "after"));
+					case 4 -> map.put(keys.getLast(), "after");
 					case 5 -> map.computeIfAbsent(new UUID(99, 99), _ -> null);
 				}
 			}
@@ -420,7 +412,7 @@ public class PhotonIndexedMapTest {
 		assertEquals(nativeHeld, held);
 		ai.remove();
 		ei.remove();
-		assertEquals(expected.keySet().remove(keys.getFirst()), actualKeys.remove(keys.getFirst()));
+		assertEquals(expected.remove(keys.getFirst()), actualKeys.remove(keys.getFirst()));
 		assertEquals(expected.entrySet().remove(new AbstractMap.SimpleEntry<UUID, String>(keys.get(1), null)),
 				actualEntries.remove(new AbstractMap.SimpleEntry<UUID, String>(keys.get(1), null)));
 		assertEquals(new ArrayList<>(expected.values()), new ArrayList<>(actualValues));

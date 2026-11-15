@@ -2,17 +2,14 @@ package org.unitego.lobecorp.client.photon.playback;
 
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Blend;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Completion;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Parameter;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.ParameterType;
+import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.*;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PhotonNamedHandleTest {
 	@Test

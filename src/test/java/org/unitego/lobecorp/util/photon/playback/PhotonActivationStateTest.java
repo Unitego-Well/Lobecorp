@@ -3,10 +3,10 @@ package org.unitego.lobecorp.util.photon.playback;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
-import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions.StartBehavior;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions.EndBehavior;
-import org.unitego.lobecorp.util.photon.playback.PhotonActivationStateUtil.Window;
+import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions.StartBehavior;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
+import org.unitego.lobecorp.util.photon.playback.PhotonActivationStateUtil.Window;
 
 import java.util.List;
 

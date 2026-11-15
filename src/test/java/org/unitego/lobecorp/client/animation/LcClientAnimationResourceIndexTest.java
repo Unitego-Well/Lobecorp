@@ -2,23 +2,20 @@ package org.unitego.lobecorp.client.animation;
 
 import com.geckolib.cache.BakedAnimationCache;
 import com.geckolib.cache.BakedModelCache;
+import com.geckolib.loading.loader.GeckoLibGsonLoader;
+import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
+import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /// 验证本地、内容与实例隔离使用不同键，并覆盖真实批量解析与内容发布语义。
 public class LcClientAnimationResourceIndexTest {
@@ -67,6 +64,30 @@ public class LcClientAnimationResourceIndexTest {
 			}
 			""";
 	private static final ILcAnimationQueries QUERIES = _ -> 0;
+
+	@Test
+	public void sharedPlayerModelParsesForServerAndClient() throws Exception {
+		var path = "data/lobecorp/geckolib/models/entity/player/player.geo.json";
+		try (var input = getClass().getClassLoader().getResourceAsStream(path)) {
+			assertNotNull(input);
+			var json = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+			var skeleton = LcSkeleton.parse(json);
+			assertNotNull(skeleton.playerRig());
+			for (var name : new String[]{"right_item", "left_item"}) {
+				var locator = skeleton.bones().get(name).locators().get(name);
+				assertNotNull(locator);
+				assertEquals(14.25 / 16, locator.position().y, 1e-9);
+				assertEquals(0, locator.rotation().x, 1e-9);
+				assertEquals(0, locator.rotation().y, 1e-9);
+				assertEquals(0, locator.rotation().z, 1e-9);
+				assertEquals(1, locator.rotation().w, 1e-9);
+			}
+
+			var model = new GeckoLibGsonLoader().bakeGeckoLibModelFile(LcPlayerRig.MODEL_ID,
+					JsonParser.parseString(json).getAsJsonObject());
+			assertNotNull(model.boneLookup().get());
+		}
+	}
 
 
 	@Test

@@ -1,11 +1,12 @@
 package org.unitego.lobecorp.config.bench;
 
+import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
-import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 
 public class LobecorpBenchConfig {
 	public static final String PROVIDER_ID = "lobecorp";
@@ -160,6 +161,7 @@ public class LobecorpBenchConfig {
 			throw new IllegalArgumentException("无法读取基准属性文件 " + file.toAbsolutePath(), failure);
 		}
 	}
+
 	public static final int CLIENT_ENTITY_ID_BASE = -1_000_000;
 	public static final int CAMERA_HEIGHT = 14;
 	public static final int CAMERA_DISTANCE = 24;

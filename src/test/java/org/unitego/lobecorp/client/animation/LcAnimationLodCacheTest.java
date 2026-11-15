@@ -1,27 +1,25 @@
 package org.unitego.lobecorp.client.animation;
 
 import com.geckolib.animation.state.AnimationPoint;
-import com.geckolib.animation.state.ControllerState;
 import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.GeoLocator;
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
-
-import java.util.function.BiConsumer;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import org.junit.jupiter.api.Test;
 
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

@@ -3,9 +3,6 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.lowdraglib2.configurator.annotation.Configurable;
-import com.lowdragmc.lowdraglib2.utils.LDLibExtraCodecs;
-import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXHelper;
@@ -19,33 +16,24 @@ import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.Gradient
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.curve.Curve;
 import com.sun.management.ThreadMXBean;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ByteArrayTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
-
-import java.util.concurrent.atomic.AtomicInteger;
-
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
+import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimeCopyUtil;
 
 import java.lang.management.ManagementFactory;
-import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -77,15 +65,15 @@ public class PhotonRuntimeCopyNativeCheck {
 		costReport.addProperty("baseline", "each object uses original encodeStart.result.flatMap(CODEC.parse.result); identical timeline.copy and list collection");
 		costReport.addProperty("order", "ABBA; A=native full-wrapper round-trip, B=current deepCopy; 128 repetitions per block");
 		costReport.add("blocks", check.costs);
-        context.artifacts().write(label + "-runtime-copy-native.json", "application/json", report.toString());
-        context.artifacts().write(label + "-runtime-copy-cost.json", "application/json", costReport.toString());
-        // UUID保证接续执行不会覆盖上一次逐对象原件；旧artifact名称和verify签名保持不变。
-        if (Boolean.getBoolean(PhotonRuntimeCopyLedger.ENABLED_PROPERTY)) {
-            var ledger = new PhotonRuntimeCopyLedger().collect();
-            context.artifacts().write(label + "-runtime-copy-ledger-" + UUID.randomUUID() + ".json", "application/json", ledger.toString());
-        }
+		context.artifacts().write(label + "-runtime-copy-native.json", "application/json", report);
+		context.artifacts().write(label + "-runtime-copy-cost.json", "application/json", costReport);
+		// UUID保证接续执行不会覆盖上一次逐对象原件；旧artifact名称和verify签名保持不变。
+		if (Boolean.getBoolean(PhotonRuntimeCopyLedger.ENABLED_PROPERTY)) {
+			var ledger = new PhotonRuntimeCopyLedger().collect();
+			context.artifacts().write(label + "-runtime-copy-ledger-" + UUID.randomUUID() + ".json", "application/json", ledger.toString());
+		}
 
-        if (!check.failures.isEmpty()) {
+		if (!check.failures.isEmpty()) {
 			var failure = new IllegalStateException("runtime_copy_native_check_failed:" + check.failures.size());
 			check.failures.forEach(failure::addSuppressed);
 			throw failure;
@@ -386,24 +374,6 @@ public class PhotonRuntimeCopyNativeCheck {
 			}
 		});
 	}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 	private void realFx(Identifier id) {

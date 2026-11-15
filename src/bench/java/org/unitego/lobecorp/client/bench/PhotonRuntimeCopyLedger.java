@@ -7,13 +7,11 @@ import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.sun.management.ThreadMXBean;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
-import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -305,9 +303,6 @@ public class PhotonRuntimeCopyLedger {
 		return IFXObject.CODEC.encodeStart(NbtOps.INSTANCE, source).result()
 				.flatMap(tag -> IFXObject.CODEC.parse(NbtOps.INSTANCE, tag).result()).orElse(null);
 	}
-
-
-
 
 
 	private static class Totals {

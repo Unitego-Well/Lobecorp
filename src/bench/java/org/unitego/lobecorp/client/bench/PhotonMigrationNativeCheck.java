@@ -1,45 +1,34 @@
 package org.unitego.lobecorp.client.bench;
 
-import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import com.google.gson.JsonObject;
+import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.FXHelper;
-import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedMap;
-
-import java.io.IOException;
-import java.util.UUID;
-import java.util.Objects;
-
-import net.minecraft.client.Minecraft;
-
-import java.util.ConcurrentModificationException;
-
+import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXInstanceObject;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
-import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.gui.editor.FXProject;
+import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import org.unitego.lobecorp.client.photon.editor.PhotonCompositionProjectAccess;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
+import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.photon.editor.PhotonCompositionProjectAccess;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
+import org.unitego.lobecorp.util.photon.creation.PhotonIndexedMap;
+import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnTemplateUtil;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import org.joml.Vector3f;
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-
+import java.io.IOException;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /// 仅归档后推进，屏障取真实tick与完成帧。
@@ -167,7 +156,7 @@ public class PhotonMigrationNativeCheck implements AutoCloseable {
 		report.addProperty("project_source_isolation", "PASSED: managed PROJECT scopes, inherited private resolver and reused live-state reset");
 		report.addProperty("project_reset_verified", projectResetVerified);
 		report.addProperty("natural_drain_verified", naturalDrainVerified);
-		context.artifacts().write(label + "_migration-contracts.json", "application/json", report.toString());
+		context.artifacts().write(label + "_migration-contracts.json", "application/json", report);
 		close();
 		return true;
 	}

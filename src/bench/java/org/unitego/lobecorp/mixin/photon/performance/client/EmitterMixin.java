@@ -25,49 +25,49 @@ import java.util.List;
 
 @Mixin(Emitter.class)
 public class EmitterMixin {
-    @WrapMethod(method = "bakeJob")
-    private void lobecorp$observeCpuSubmission(List<DrawJob> out, RenderType renderType, VertexFormat.Mode mode,
-                                               Camera camera, float partialTicks, PhotonStage stage, int orderInLayer,
-                                               @Nullable Vector3fc sortOrigin, @Coerce Object baker,
-                                               @Nullable MaskWrite mask, boolean backFacesFirst,
-                                               @Nullable CpuRecords records, Operation<Void> original) {
-        var submission = PhotonSubmissionDiagnostics.beginSubmission(false);
+	@WrapMethod(method = "bakeJob")
+	private void lobecorp$observeCpuSubmission(List<DrawJob> out, RenderType renderType, VertexFormat.Mode mode,
+	                                           Camera camera, float partialTicks, PhotonStage stage, int orderInLayer,
+	                                           @Nullable Vector3fc sortOrigin, @Coerce Object baker,
+	                                           @Nullable MaskWrite mask, boolean backFacesFirst,
+	                                           @Nullable CpuRecords records, Operation<Void> original) {
+		var submission = PhotonSubmissionDiagnostics.beginSubmission(false);
 
-        if (submission == null) {
-            original.call(out, renderType, mode, camera, partialTicks, stage, orderInLayer, sortOrigin, baker, mask, backFacesFirst, records);
-            return;
-        }
+		if (submission == null) {
+			original.call(out, renderType, mode, camera, partialTicks, stage, orderInLayer, sortOrigin, baker, mask, backFacesFirst, records);
+			return;
+		}
 
-        int start = out.size();
-        boolean completed = false;
+		int start = out.size();
+		boolean completed = false;
 
-        try {
-            original.call(out, renderType, mode, camera, partialTicks, stage, orderInLayer, sortOrigin, baker, mask, backFacesFirst, records);
-            completed = true;
-        } finally {
-            PhotonSubmissionDiagnostics.endSubmission(submission, out, start, completed);
-        }
-    }
+		try {
+			original.call(out, renderType, mode, camera, partialTicks, stage, orderInLayer, sortOrigin, baker, mask, backFacesFirst, records);
+			completed = true;
+		} finally {
+			PhotonSubmissionDiagnostics.endSubmission(submission, out, start, completed);
+		}
+	}
 
-    @WrapMethod(method = "bakeInstancedGroup")
-    private boolean lobecorp$observeInstancedSubmission(PhotonViewSettings settings, List<DrawJob> out, Camera camera,
-                                                        RendererSetting.Runtime renderer, AdditionalGPUDataSetting setting,
-                                                        PhotonPipelines.InstancedVariant variant, @Coerce Object mesh,
-                                                        int instanceFloatCapacity, int pointFloatCapacity,
-                                                        Vector3f positionOffset, @Coerce Object filler,
-                                                        Operation<Boolean> original) {
-        if (!PhotonSubmissionDiagnostics.enabled()) {
-            return original.call(settings, out, camera, renderer, setting, variant, mesh,
-                    instanceFloatCapacity, pointFloatCapacity, positionOffset, filler);
-        }
+	@WrapMethod(method = "bakeInstancedGroup")
+	private boolean lobecorp$observeInstancedSubmission(PhotonViewSettings settings, List<DrawJob> out, Camera camera,
+	                                                    RendererSetting.Runtime renderer, AdditionalGPUDataSetting setting,
+	                                                    PhotonPipelines.InstancedVariant variant, @Coerce Object mesh,
+	                                                    int instanceFloatCapacity, int pointFloatCapacity,
+	                                                    Vector3f positionOffset, @Coerce Object filler,
+	                                                    Operation<Boolean> original) {
+		if (!PhotonSubmissionDiagnostics.enabled()) {
+			return original.call(settings, out, camera, renderer, setting, variant, mesh,
+					instanceFloatCapacity, pointFloatCapacity, positionOffset, filler);
+		}
 
-        int start = out.size();
+		int start = out.size();
 
-        try {
-            return original.call(settings, out, camera, renderer, setting, variant, mesh,
-                    instanceFloatCapacity, pointFloatCapacity, positionOffset, filler);
-        } finally {
-            PhotonSubmissionDiagnostics.observeInstancedJobs(out, start, false);
-        }
-    }
+		try {
+			return original.call(settings, out, camera, renderer, setting, variant, mesh,
+					instanceFloatCapacity, pointFloatCapacity, positionOffset, filler);
+		} finally {
+			PhotonSubmissionDiagnostics.observeInstancedJobs(out, start, false);
+		}
+	}
 }

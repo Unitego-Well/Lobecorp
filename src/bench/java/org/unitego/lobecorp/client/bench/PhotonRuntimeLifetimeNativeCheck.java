@@ -43,7 +43,7 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		check.report.add("cases", check.cases);
 		check.report.addProperty("passed", check.failures.isEmpty());
 		check.report.addProperty("end_nano_time", System.nanoTime());
-		context.artifacts().write(label + "-runtime-lifetime-native.json", "application/json", check.report.toString());
+		context.artifacts().write(label + "-runtime-lifetime-native.json", "application/json", check.report);
 
 		if (!check.failures.isEmpty()) {
 			var failure = new IllegalStateException("runtime_lifetime_check_failed:" + check.failures.size());
@@ -75,7 +75,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		QueenBeamEffects.clear();
 		equal(state, QueenBeamEffects.retentionStatistics());
 	}
-
 
 
 	private void runtimes() {
@@ -110,7 +109,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 			throw new AssertionError("owned runtime objects still reachable after destroy:" + (state.references.size() - collected));
 		}
 	}
-
 
 
 	private static FX effect() {
@@ -166,8 +164,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		result.addProperty("gc_count", value.gcCount());
 		return result;
 	}
-
-
 
 
 	private void runCase(String name, CaseBody body) {

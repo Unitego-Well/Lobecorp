@@ -41,7 +41,7 @@ public class PhotonPersistedMetadataNativeCheck {
 		report.addProperty("passed", check.failures.isEmpty());
 		report.addProperty("end_nano_time", System.nanoTime());
 		report.addProperty("end_epoch_millis", System.currentTimeMillis());
-		context.artifacts().write(label + "-persisted-metadata-native.json", "application/json", report.toString());
+		context.artifacts().write(label + "-persisted-metadata-native.json", "application/json", report);
 
 		if (!check.failures.isEmpty()) {
 			var failure = new IllegalStateException("persisted_metadata_native_check_failed:" + check.failures.size());

@@ -1,11 +1,9 @@
 package org.unitego.lobecorp.client.bench;
 
 import com.google.gson.JsonObject;
-import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.compat.iris.IrisCompat;
+import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXRuntime;
-import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
@@ -16,14 +14,12 @@ import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.mixin.photon.editor.client.FXPackExporterAccessor;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
-import java.util.UUID;
-import java.util.Set;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /// 独立正确性场景，不采样性能，不改旧场景的世界或负载。
@@ -142,7 +138,7 @@ public class PhotonWorkspaceReviewScenario implements BenchClientScenario {
 		backend.root.transform().localPosition(new Vector3f((float) player.getX(), (float) player.getY() + 1, (float) player.getZ()));
 		var level = Objects.requireNonNull(context.minecraft().level, "review_level_missing");
 		backend.emit(() -> level);
-		((ParticleEmitter) backend.objects.get(targetId)).setSelfActive(false);
+		backend.objects.get(targetId).setSelfActive(false);
 		owner = (PhotonChildSpawner) backend.objects.get(ownerId);
 		owner.source(backend, Set.of());
 		require(owner.emitNow(1) == 1 && owner.getParticleAmount() == 1, "review_child_not_started");
@@ -163,7 +159,6 @@ public class PhotonWorkspaceReviewScenario implements BenchClientScenario {
 	}
 
 
-
 	private static byte[] triangle(int x) {
 		return ("v 0 0 0\nv " + x + " 0 0\nv 0 1 0\nf 1 2 3\n").getBytes(StandardCharsets.UTF_8);
 	}
@@ -180,7 +175,7 @@ public class PhotonWorkspaceReviewScenario implements BenchClientScenario {
 		report.addProperty("native_pack_walk_file_snapshot", true);
 		report.addProperty("unknown_fields_preserved", true);
 		report.addProperty("pid", ProcessHandle.current().pid());
-		context.artifacts().write(label + "_workspace_review.json", "application/json", report.toString());
+		context.artifacts().write(label + "_workspace_review.json", "application/json", report);
 	}
 
 	@Override

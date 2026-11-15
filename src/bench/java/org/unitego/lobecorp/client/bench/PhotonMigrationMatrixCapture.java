@@ -6,56 +6,42 @@ import com.google.gson.JsonObject;
 import com.lowdragmc.photon.client.compat.iris.IrisCompat;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
+import jdk.jfr.FlightRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.ClockTimeMarkers;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
+import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
+import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
+import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
-
-import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
-import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
-import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
-import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
-
-import java.util.List;
-import java.util.Map;
-
-import net.neoforged.fml.ModList;
-
-import java.util.concurrent.CopyOnWriteArrayList;
-
-import net.minecraft.world.entity.LivingEntity;
-import jdk.jfr.FlightRecorder;
+import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.*;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /// 独立混合场景；可见世界render HEAD为零点，五秒生成，按场景自然采集二十五或四十五秒。
@@ -1034,7 +1020,7 @@ public class PhotonMigrationMatrixCapture {
 			var result = archivedReport.deepCopy();
 			result.addProperty("native_contracts_verified", true);
 			result.addProperty("archived", true);
-			context.artifacts().write(label + "_migration26129.json", "application/json", result.toString());
+			context.artifacts().write(label + "_migration26129.json", "application/json", result);
 			archived = true;
 			Lobecorp.LOGGER.info("MIGRATION_MATRIX runId={} phase=archived label={} verified={}", runId, label, verified);
 		}
@@ -1068,7 +1054,7 @@ public class PhotonMigrationMatrixCapture {
 				loading.append(i).append(',').append(loadingHeads[i]).append(',').append(loadingHeads[i] - installedNs)
 						.append(',').append(i == 0 ? "" : Long.toString(loadingHeads[i] - loadingHeads[i - 1])).append('\n');
 			}
-			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading.toString());
+			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading);
 			rawArchived = true;
 		}
 
@@ -1089,7 +1075,7 @@ public class PhotonMigrationMatrixCapture {
 			}
 			var result = report();
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_failure.json", "application/json", result.toString());
+			context.artifacts().write(label + "_failure.json", "application/json", result);
 		}
 	}
 }

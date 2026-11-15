@@ -5,10 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /// 只读索引的回归：用真实资源验证对象分类、子特效链接与失败隔离，不创建FX运行态。
 public class PhotonEffectInventoryUtilTest {
@@ -38,7 +35,7 @@ public class PhotonEffectInventoryUtilTest {
 		assertTrue(entries.stream().anyMatch(entry -> entry.id().equals("the_queen_of_hatred/laser")),
 				"扫描结果必须包含激光定义。");
 		assertTrue(entries.stream().allMatch(entry -> entry.file() != null
-						&& entry.file().toString().endsWith(".fx")), "扫描结果只应包含 .fx 文件。");
+				&& entry.file().toString().endsWith(".fx")), "扫描结果只应包含 .fx 文件。");
 		assertTrue(entries.stream().allMatch(entry -> !entry.id().isEmpty()), "每条记录都必须有ID。");
 	}
 

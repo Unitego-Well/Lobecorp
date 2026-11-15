@@ -12,11 +12,11 @@ import javax.annotation.Nullable;
 /// 此入口在 setup 成功后逐项发出一个 OpenGL draw，避免把跳过的 RenderPass 请求计为绘制。
 @Mixin(targets = "com.mojang.blaze3d.opengl.GlCommandEncoder")
 public class GlCommandEncoderMixin {
-    @WrapMethod(method = "drawFromBuffers")
-    private void lobecorp$observeDrawDispatch(@Coerce Object renderPass, int baseVertex, int firstIndex,
-                                              int drawCount, @Nullable VertexFormat.IndexType indexType,
-                                              @Coerce Object pipeline, int instanceCount, Operation<Void> original) {
-        original.call(renderPass, baseVertex, firstIndex, drawCount, indexType, pipeline, instanceCount);
-        PhotonSubmissionDiagnostics.drawDispatched(indexType != null, drawCount, instanceCount);
-    }
+	@WrapMethod(method = "drawFromBuffers")
+	private void lobecorp$observeDrawDispatch(@Coerce Object renderPass, int baseVertex, int firstIndex,
+	                                          int drawCount, @Nullable VertexFormat.IndexType indexType,
+	                                          @Coerce Object pipeline, int instanceCount, Operation<Void> original) {
+		original.call(renderPass, baseVertex, firstIndex, drawCount, indexType, pipeline, instanceCount);
+		PhotonSubmissionDiagnostics.drawDispatched(indexType != null, drawCount, instanceCount);
+	}
 }

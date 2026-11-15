@@ -35,7 +35,7 @@ public class NativeMaterialPreparationCheck {
 		snapshot.addProperty("nano_time", System.nanoTime());
 		snapshot.addProperty("eager_builtin_control", Boolean.getBoolean(PhotonMaterialPreparationUtil.EAGER_BUILTIN_PROPERTY));
 		snapshot.addProperty("scope", "cumulative production counters through archive; excludes subsequent native checks");
-		context.artifacts().write(label + "-material-preparation-main-window.json", "application/json", snapshot.toString());
+		context.artifacts().write(label + "-material-preparation-main-window.json", "application/json", snapshot);
 	}
 
 	public static void verify(BenchClientContext context, String label) throws Exception {
@@ -56,7 +56,7 @@ public class NativeMaterialPreparationCheck {
 		check.report.addProperty("end_nano_time", System.nanoTime());
 		check.report.addProperty("scope", "native provider contracts and NBT; no GL compile, rendering or FPS measurement");
 		check.report.addProperty("reload_scope", "opt-in native PackResourceManager invalidation hook; not a full Minecraft resource reload");
-		context.artifacts().write(label + "-material-preparation-native.json", "application/json", check.report.toString());
+		context.artifacts().write(label + "-material-preparation-native.json", "application/json", check.report);
 		if (!check.failures.isEmpty()) {
 			var failure = new IllegalStateException("material_preparation_native_check_failed:" + check.failures.size());
 			check.failures.forEach(failure::addSuppressed);

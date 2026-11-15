@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -55,8 +55,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalObjectsRemainDifferentRuntimeIdentities() {
 		PhotonPerformanceTraceUtil.start("identities", Mode.DETAIL);
-		var first = new String("same");
-		var second = new String("same");
+		var first = "same";
+		var second = "same";
 		int firstId = PhotonPerformanceTraceUtil.node(first);
 		int secondId = PhotonPerformanceTraceUtil.node(second);
 		assertNotEquals(firstId, secondId);
@@ -371,8 +371,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalScopedDefinitionsStillUseObjectIdentity() {
 		PhotonPerformanceTraceUtil.start("scoped_identity", Mode.DETAIL);
-		var first = new String("equal");
-		var second = new String("equal");
+		var first = "equal";
+		var second = "equal";
 		var description = new PhotonPerformanceTraceUtil.Node(0, 0, "track", "track", "", "");
 		int firstId = PhotonPerformanceTraceUtil.node(first, description, 0);
 		int secondId = PhotonPerformanceTraceUtil.node(second, description, 0);

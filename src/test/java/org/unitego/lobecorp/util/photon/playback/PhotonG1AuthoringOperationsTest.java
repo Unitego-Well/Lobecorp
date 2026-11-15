@@ -1,25 +1,17 @@
 package org.unitego.lobecorp.util.photon.playback;
 
 import com.google.gson.JsonParser;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
-import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.util.photon.compat.PhotonLosslessNbtUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonProjectNbtUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDependencyUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceLimits;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
-
-import java.io.IOException;
-import java.util.UUID;
-
-import org.unitego.lobecorp.util.photon.compat.PhotonInactiveLegacyFieldUtil;
+import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.util.photon.compat.*;
 import org.unitego.lobecorp.util.photon.runtime.PhotonLifetimeCycleUtil;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -59,7 +51,6 @@ public class PhotonG1AuthoringOperationsTest {
 		assertEquals(20, first.getIntOr("value", 0));
 		assertEquals(raw, PhotonLosslessNbtUtil.changed(raw, before, before));
 	}
-
 
 
 	@Test
@@ -108,7 +99,6 @@ public class PhotonG1AuthoringOperationsTest {
 		assertEquals("keep", copy.getCompoundOrEmpty("data").getStringOr("target", ""));
 		assertEquals(id, ((CompoundTag) source.getCompoundOrEmpty("data").getListOrEmpty("clips").getFirst()).getStringOr("id", ""));
 	}
-
 
 
 	@Test

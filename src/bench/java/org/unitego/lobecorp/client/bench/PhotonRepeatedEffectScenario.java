@@ -1,27 +1,25 @@
 package org.unitego.lobecorp.client.bench;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
+import net.neoforged.fml.ModList;
+import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
+import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectAssets;
 import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectTrial;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
-import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
-import net.neoforged.fml.ModList;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
-
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-import java.util.concurrent.TimeUnit;
 import java.nio.file.StandardOpenOption;
-
-import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectAssets;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /// Bench 仅负责外部诊断与归档；工作负载和帧采集全部由 main 中的共用核心持有。
 public class PhotonRepeatedEffectScenario implements BenchClientScenario {
@@ -109,7 +107,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 
 		status.addProperty("adapter_failure", failure.toString());
 		status.addProperty("cleanup_unconfirmed", pending);
-		context.artifacts().write(label + "-failure.json", "application/json", status.toString());
+		context.artifacts().write(label + "-failure.json", "application/json", status);
 		throw failure;
 	}
 
@@ -190,7 +188,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		}
 
 		snapshot.addProperty("decode_counter_scope", "observed diagnostic stage counts; absent stages are unobserved, not zero");
-		context.artifacts().write(label + "-creation-statistics.json", "application/json", snapshot.toString());
+		context.artifacts().write(label + "-creation-statistics.json", "application/json", snapshot);
 		creationStatistics.add("deserialize", snapshot.get("deserialize") == null
 				? new JsonObject() : snapshot.get("deserialize").deepCopy());
 	}
@@ -255,9 +253,9 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		frontend.add("bench_artifacts", mappings);
 		PhotonRepeatedEffectTrial.recordFrontendDiagnostics(label, frontend);
 		Files.writeString(directory.resolve("bench-artifacts.json"), mappings.toString(), StandardOpenOption.CREATE_NEW);
-		context.artifacts().write(label + "-archive-manifest.json", "application/json", mappings.toString());
+		context.artifacts().write(label + "-archive-manifest.json", "application/json", mappings);
 		context.artifacts().write(label + "-trial.json", "application/json", Files.readString(directory.resolve("trial.json")));
-		context.artifacts().write(label + "-status.json", "application/json", PhotonRepeatedEffectTrial.status(label).toString());
+		context.artifacts().write(label + "-status.json", "application/json", PhotonRepeatedEffectTrial.status(label));
 		archived = true;
 		NativeMaterialPreparationCheck.captureMainWindowCounters(context, label);
 	}
@@ -290,7 +288,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		try {
 			if (started) {
 				PhotonRepeatedEffectTrial.cancel(label);
-				context.artifacts().write(label + "-teardown.json", "application/json", PhotonRepeatedEffectTrial.status(label).toString());
+				context.artifacts().write(label + "-teardown.json", "application/json", PhotonRepeatedEffectTrial.status(label));
 			}
 		} finally {
 			try {

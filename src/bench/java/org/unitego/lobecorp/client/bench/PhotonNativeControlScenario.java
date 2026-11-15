@@ -5,19 +5,11 @@ import com.google.gson.JsonObject;
 import com.lowdragmc.photon.client.compat.iris.IrisCompat;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.gameobject.emitter.IParticleEmitter;
-import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.TextureMaterial;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.UIResourceMaterial;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientPose;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import com.zhongbai233.bench.api.neoforge.client.BenchPoseHold;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
+import com.zhongbai233.bench.api.neoforge.client.*;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.ClockTimeMarkers;
@@ -28,10 +20,10 @@ import net.neoforged.fml.ModList;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
+import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
 import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
-import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.util.photon.compat.PhotonInactiveLegacyFieldUtil;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceInspection;
 
@@ -454,7 +446,7 @@ public class PhotonNativeControlScenario implements BenchClientScenario {
 		try {
 			var report = report();
 			report.addProperty("failure", failure.toString());
-			context.artifacts().write(label + "-failure.json", "application/json", report.toString());
+			context.artifacts().write(label + "-failure.json", "application/json", report);
 		} catch (Exception cleanup) {
 			failure.addSuppressed(cleanup);
 		}
@@ -492,7 +484,7 @@ public class PhotonNativeControlScenario implements BenchClientScenario {
 
 			report.addProperty("real_workload_verified", true);
 		} finally {
-			context.artifacts().write(label + "-workload.json", "application/json", report.toString());
+			context.artifacts().write(label + "-workload.json", "application/json", report);
 		}
 	}
 

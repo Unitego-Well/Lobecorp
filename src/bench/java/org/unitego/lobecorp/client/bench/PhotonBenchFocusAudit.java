@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.client.bench;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 
 /// 只读记录当前游戏窗口焦点变化，不据此拒绝样本。

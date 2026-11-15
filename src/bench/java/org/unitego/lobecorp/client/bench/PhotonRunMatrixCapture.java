@@ -8,11 +8,6 @@ import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
-import net.neoforged.fml.ModList;
-import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
-import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.ClockTimeMarkers;
@@ -23,16 +18,21 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.lwjgl.glfw.GLFW;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
+import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
+import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /// 独立 Run 负载与完整 renderFrame 入口采样，不启动剖析器或操作系统焦点。
@@ -51,7 +51,7 @@ public class PhotonRunMatrixCapture {
 		private final String label;
 		private final int seconds;
 
-		private Variant(String label, int seconds) {
+		Variant(String label, int seconds) {
 			this.label = label;
 			this.seconds = seconds;
 		}
@@ -494,7 +494,7 @@ public class PhotonRunMatrixCapture {
 						.append(',').append(frame.height).append(',').append(frame.focused).append(',')
 						.append(frame.iconified).append(',').append(frame.maximized).append('\n');
 			}
-			var artifact = context.artifacts().write(label + "_frames.csv", "text/csv", csv.toString());
+			var artifact = context.artifacts().write(label + "_frames.csv", "text/csv", csv);
 			var report = new JsonObject();
 			report.addProperty("schema", "photon-run/1");
 			report.addProperty("runId", runId);
@@ -546,7 +546,7 @@ public class PhotonRunMatrixCapture {
 			synchronized (actions) {
 				report.add("actions", actions.deepCopy());
 			}
-			context.artifacts().write(label + "_result.json", "application/json", report.toString());
+			context.artifacts().write(label + "_result.json", "application/json", report);
 			archived = true;
 		}
 	}

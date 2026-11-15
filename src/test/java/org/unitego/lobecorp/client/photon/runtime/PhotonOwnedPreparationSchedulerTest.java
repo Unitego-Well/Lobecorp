@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.Kind;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.State;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.Task;
 
 import java.util.List;
@@ -125,8 +126,8 @@ public class PhotonOwnedPreparationSchedulerTest {
 		assertFalse(PhotonOwnedPreparationScheduler.current(old, key.revision()));
 		assertFalse(PhotonOwnedPreparationScheduler.hasWork(100));
 		assertTrue(PhotonOwnedPreparationScheduler.ready(Kind.DEVICE, 100).isEmpty());
-		assertThrows(IllegalStateException.class,
-				() -> PhotonOwnedPreparationScheduler.enqueue(Kind.DEVICE, key, key.revision()));
+		assertEquals(State.CLOSED,
+				PhotonOwnedPreparationScheduler.enqueue(Kind.DEVICE, key, key.revision()).state());
 
 		PhotonOwnedPreparationScheduler.reset();
 		var next = PhotonOwnedPreparationScheduler.enqueue(Kind.DEVICE, key, key.revision());

@@ -7,37 +7,16 @@ import com.zhongbai233.bench.api.neoforge.client.BenchClientProvider;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientRegistrar;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerProvider;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerRegistrar;
-
-import org.unitego.lobecorp.client.bench.SweeperRenderScenario;
-import org.unitego.lobecorp.client.bench.Sweeper30RenderScenario;
-import org.unitego.lobecorp.client.bench.HordeEncounterPerformanceScenario;
-import org.unitego.lobecorp.client.bench.HordeCameraDiagnosticScenario;
-import org.unitego.lobecorp.client.bench.HordeTideAcceptanceScenario;
-import org.unitego.lobecorp.client.bench.CorpseRenderScenario;
-import org.unitego.lobecorp.client.bench.RandomCorpseRenderScenario;
-import org.unitego.lobecorp.client.bench.PhotonLogicRegressionScenario;
-import org.unitego.lobecorp.client.bench.PhotonWorkspaceContractScenario;
-import org.unitego.lobecorp.client.bench.PhotonBridgeContractScenario;
-import org.unitego.lobecorp.client.bench.PhotonMigrationLaserScenario;
-import org.unitego.lobecorp.client.bench.PhotonWorkspaceReviewScenario;
-import org.unitego.lobecorp.client.bench.PhotonHybridQueenScenario;
-import org.unitego.lobecorp.client.bench.PhotonHybridLaserScenario;
-import org.unitego.lobecorp.client.bench.PhotonHybridBlankScenario;
-import org.unitego.lobecorp.client.bench.PhotonQuietControlScenario;
-import org.unitego.lobecorp.client.bench.PhotonRunControlScenario;
-import org.unitego.lobecorp.client.bench.PhotonRunMatrixCapture;
-import org.unitego.lobecorp.client.bench.PhotonQuietMatrixCapture;
-import org.unitego.lobecorp.client.bench.PhotonQuietVisualScenario;
-import org.unitego.lobecorp.client.bench.PhotonGlobalContractScenario;
-import org.unitego.lobecorp.client.bench.PhotonQueenEntryScenario;
-import org.unitego.lobecorp.client.bench.PhotonEntryBlankScenario;
-import org.unitego.lobecorp.client.bench.PhotonNativeControlScenario;
-import org.unitego.lobecorp.client.bench.PhotonRepeatedEffectScenario;
+import org.unitego.lobecorp.animation.bench.GeckoEvaluationFixtures;
+import org.unitego.lobecorp.client.bench.*;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
+import org.unitego.lobecorp.world.entity.bench.AnimationAlignmentScenario;
+import org.unitego.lobecorp.world.entity.bench.DynamicWeaponScenario;
+import org.unitego.lobecorp.world.entity.bench.GeckoEvaluationScenario;
 import org.unitego.lobecorp.world.entity.bench.SweeperAiScenario;
 
-import java.util.Set;
 import java.time.Duration;
+import java.util.Set;
 
 public class LobecorpBenchProvider implements BenchServerProvider, BenchClientProvider {
 	@Override
@@ -52,6 +31,29 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 
 	@Override
 	public void registerServer(BenchServerRegistrar registrar) {
+		if (AnimationAlignmentScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(AnimationAlignmentScenario.ID, "动画原生求值与坐标对齐",
+					Set.of("server", "animation", "alignment"), Duration.ofMinutes(3)), _ -> new AnimationAlignmentScenario());
+			return;
+		}
+		if (GeckoEvaluationFixtures.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(GeckoEvaluationFixtures.ID, "Gecko服务端求值隔离验证",
+					Set.of("server", "animation", "probe"), Duration.ofMinutes(3)), _ -> new GeckoEvaluationScenario());
+			return;
+		}
+		if (DynamicWeaponScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(DynamicWeaponScenario.ID, "动态技能与悬钟无头验收",
+							Set.of("server", "weapon", "dynamic-skill"), Duration.ofMinutes(3)),
+					_ -> new DynamicWeaponScenario());
+			return;
+		}
+		if (org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(
+							org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario.ID, "武器技能与虚拟实体无头验收",
+							Set.of("server", "weapon", "virtual-entity"), Duration.ofMinutes(6)),
+					_ -> new org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario());
+			return;
+		}
 		registrar.register(new ScenarioDescriptor(
 						LobecorpBenchConfig.SERVER_SCENARIO, "Sweeper AI workload",
 						Set.of("server", "sweeper", "ai"), LobecorpBenchConfig.PHASE_TIMEOUT),
@@ -61,16 +63,21 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 	@Override
 	public void registerClient(BenchClientRegistrar registrar) {
 		var selectedProperty = System.getProperty("modBench.scenarios", "");
+		if (GeckoEvaluationFixtures.ID.equals(selectedProperty)) {
+			registrar.register(new ScenarioDescriptor(GeckoEvaluationFixtures.ID, "Gecko两端骨骼数值对照",
+					Set.of("client", "animation", "probe"), Duration.ofMinutes(3)), _ -> new GeckoEvaluationClientScenario());
+			return;
+		}
 		if (HordeCameraDiagnosticScenario.ID.equals(selectedProperty)) {
 			registrar.register(new ScenarioDescriptor(HordeCameraDiagnosticScenario.ID, "开幕右摆帧耗时诊断",
-					Set.of("client", "horde", "camera", "diagnostic"), Duration.ofMinutes(6)),
+							Set.of("client", "horde", "camera", "diagnostic"), Duration.ofMinutes(6)),
 					_ -> new HordeCameraDiagnosticScenario());
 			return;
 		}
 		var run = PhotonRunMatrixCapture.Variant.selected();
 		if (run != null) {
 			registrar.register(new ScenarioDescriptor(run.id(), "轻量 Run 矩阵",
-					Set.of("client", "photon", "run"), Duration.ofSeconds(180)),
+							Set.of("client", "photon", "run"), Duration.ofSeconds(180)),
 					_ -> new PhotonRunControlScenario(run));
 			return;
 		}
@@ -148,8 +155,6 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 							Set.of("client", "photon", "repeat", "performance"), Duration.ofSeconds(300)),
 					_ -> new PhotonRepeatedEffectScenario());
 		}
-
-
 
 
 		registrar.register(new ScenarioDescriptor(

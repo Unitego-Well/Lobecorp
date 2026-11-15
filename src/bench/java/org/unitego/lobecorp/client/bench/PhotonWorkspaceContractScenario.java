@@ -6,11 +6,12 @@ import com.lowdragmc.lowdraglib2.editor.ui.EditorWindow;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import org.unitego.lobecorp.client.photon.acceptance.PhotonLogicWorkspaceCheck;
 import org.unitego.lobecorp.Lobecorp;
-import java.io.StringWriter;
-import java.io.PrintWriter;
+import org.unitego.lobecorp.client.photon.acceptance.PhotonLogicWorkspaceCheck;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
 
 /// 独立排查组合契约；不将本场景结果代替完整矩阵。
 public class PhotonWorkspaceContractScenario implements BenchClientScenario {
@@ -80,7 +81,7 @@ public class PhotonWorkspaceContractScenario implements BenchClientScenario {
 			report.addProperty("failure_stack", stack.toString());
 			Lobecorp.LOGGER.error("组合契约检查失败", failure);
 		}
-		context.artifacts().write("workspace-contract.json", "application/json", report.toString());
+		context.artifacts().write("workspace-contract.json", "application/json", report);
 	}
 
 	@Override

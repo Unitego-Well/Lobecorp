@@ -17,18 +17,8 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
+import org.junit.jupiter.api.*;
+import org.objectweb.asm.*;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -37,13 +27,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /// 使用依赖中真实 parser 对照，仅替换编码和解码的四处枚举指令，不重写原生算法。
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -504,7 +488,7 @@ public class PhotonPersistedMetadataRegressionTest {
 		private int configOnly;
 		@Persisted
 		@Configurable(persisted = false)
-		private int ignored = -1;
+		private final int ignored = -1;
 		@Persisted(subPersisted = true)
 		private final NestedFixture nested = new NestedFixture();
 		@Configurable(subConfigurable = true)
@@ -518,8 +502,8 @@ public class PhotonPersistedMetadataRegressionTest {
 		private boolean failAdditional;
 		private boolean failEncodeAfter;
 		@Persisted
-		private static int staticValue = 91;
-		private int unannotated = 92;
+		private static final int staticValue = 91;
+		private final int unannotated = 92;
 		private boolean skipHidden;
 		private boolean failDecodeAdditional;
 		private boolean failDecodeAfter;

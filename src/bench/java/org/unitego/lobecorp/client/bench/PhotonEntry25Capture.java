@@ -14,14 +14,14 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 
@@ -33,11 +33,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /// 独立进入世界采集；首个可见世界render HEAD为零点，服务端按墙钟五秒生成，二十五秒自然结束。
@@ -716,7 +712,7 @@ public class PhotonEntry25Capture {
 			result.addProperty("archived", true);
 			result.addProperty("scope", "world-visible render HEAD zero; 5s scheduled server spawn; independent 25s cleanup; natural frame DURATION");
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_entry25.json", "application/json", result.toString());
+			context.artifacts().write(label + "_entry25.json", "application/json", result);
 			archived = true;
 			Lobecorp.LOGGER.info("ENTRY25 runId={} phase=archived label={} verified={}", runId, label, verified);
 		}
@@ -750,7 +746,7 @@ public class PhotonEntry25Capture {
 				loading.append(i).append(',').append(loadingHeads[i]).append(',').append(loadingHeads[i] - installedNs)
 						.append(',').append(i == 0 ? "" : Long.toString(loadingHeads[i] - loadingHeads[i - 1])).append('\n');
 			}
-			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading.toString());
+			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading);
 			rawArchived = true;
 		}
 
@@ -771,7 +767,7 @@ public class PhotonEntry25Capture {
 			}
 			var result = report();
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_failure.json", "application/json", result.toString());
+			context.artifacts().write(label + "_failure.json", "application/json", result);
 		}
 	}
 }

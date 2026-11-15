@@ -1,15 +1,13 @@
 package org.unitego.lobecorp.client.photon.render;
 
-import org.junit.jupiter.api.Test;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.lowdragmc.photon.client.render.PhotonPipelines;
-import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderPipelines;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonIrisPipelineAccessTest {
 	@Test
@@ -26,8 +24,8 @@ public class PhotonIrisPipelineAccessTest {
 				value.set(enabled);
 			}
 		};
-		PhotonIrisPipelineAccess.withBypass(bridge, () -> assertEquals(true, value.get()));
-		assertEquals(false, value.get());
+		PhotonIrisPipelineAccess.withBypass(bridge, () -> assertTrue(value.get()));
+		assertFalse(value.get());
 
 		var enabled = new AtomicBoolean(true);
 		var enabledBridge = new PhotonIrisPipelineAccess.Bypass() {
@@ -45,13 +43,13 @@ public class PhotonIrisPipelineAccessTest {
 				() -> PhotonIrisPipelineAccess.withBypass(enabledBridge, () -> {
 					throw new IllegalStateException("draw failed");
 				}));
-		assertEquals(true, enabled.get());
+		assertTrue(enabled.get());
 	}
 
 	@Test
 	public void onlyPhotonOwnedPipelinesBypassIrisOverride() {
-		assertEquals(true, PhotonIrisPipelineAccess.isPhotonPipeline(PhotonPipelines.mask(
+		assertTrue(PhotonIrisPipelineAccess.isPhotonPipeline(PhotonPipelines.mask(
 				PhotonPipelines.InstancedVariant.TILE, VertexFormat.Mode.QUADS)));
-		assertEquals(false, PhotonIrisPipelineAccess.isPhotonPipeline(RenderPipelines.SOLID_BLOCK));
+		assertFalse(PhotonIrisPipelineAccess.isPhotonPipeline(RenderPipelines.SOLID_BLOCK));
 	}
 }

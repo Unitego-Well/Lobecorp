@@ -1,10 +1,10 @@
 package org.unitego.lobecorp.util.photon.performance;
 
 import org.junit.jupiter.api.Test;
-
-import java.util.HashSet;
 import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil.Ledger;
 import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil.Stage;
+
+import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 

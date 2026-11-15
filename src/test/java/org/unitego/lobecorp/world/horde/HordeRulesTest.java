@@ -1,18 +1,18 @@
 package org.unitego.lobecorp.world.horde;
 
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 
-import java.util.UUID;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class HordeRulesTest {
 	private static HordeRules rules() {
-        return new HordeRules(6000, 64, 8, 1, 3, 100, 100, 100,
+		return new HordeRules(6000, 64, 8, 1, 3, 100, 100, 100,
 				40, 20, 5, 20, 8, 40, 4);
 	}
 
@@ -155,19 +155,19 @@ public class HordeRulesTest {
 		assertFalse(original.save().contains("column_spacing"));
 	}
 
-    @Test
-    public void openPathKeepsEndpointsAndRejectsCoincidentAnchors() {
-        var end = new Vec3(48, 4, 32);
-        var path = HordeSamplingUtil.path(List.of(Vec3.ZERO, Vec3.ZERO, new Vec3(32, 2, 0), end));
-        assertEquals(Vec3.ZERO, path.getFirst());
-        assertEquals(end, path.getLast());
-        assertNotEquals(path.getFirst(), path.getLast());
-        assertTrue(path.stream().allMatch(point -> Double.isFinite(point.lengthSqr())));
-        assertThrows(IllegalArgumentException.class, () -> HordeSamplingUtil.path(List.of(Vec3.ZERO, Vec3.ZERO)));
-    }
+	@Test
+	public void openPathKeepsEndpointsAndRejectsCoincidentAnchors() {
+		var end = new Vec3(48, 4, 32);
+		var path = HordeSamplingUtil.path(List.of(Vec3.ZERO, Vec3.ZERO, new Vec3(32, 2, 0), end));
+		assertEquals(Vec3.ZERO, path.getFirst());
+		assertEquals(end, path.getLast());
+		assertNotEquals(path.getFirst(), path.getLast());
+		assertTrue(path.stream().allMatch(point -> Double.isFinite(point.lengthSqr())));
+		assertThrows(IllegalArgumentException.class, () -> HordeSamplingUtil.path(List.of(Vec3.ZERO, Vec3.ZERO)));
+	}
 
-    @Test
-    public void automaticLoopClosesAndHasNoZeroLengthSegments() {
+	@Test
+	public void automaticLoopClosesAndHasNoZeroLengthSegments() {
 		var loop = HordeSamplingUtil.loop(List.of(Vec3.ZERO, new Vec3(300, 0, 0)), 128);
 		assertEquals(loop.getFirst(), loop.getLast());
 		double length = 0;

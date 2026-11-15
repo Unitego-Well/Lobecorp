@@ -5,9 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// 仅验证纯分块重组，不初始化客户端或代替内容 ready 集成验收。
 public class LcClientAnimationContentsTest {
@@ -47,22 +45,21 @@ public class LcClientAnimationContentsTest {
 	}
 
 	@Test
-	public void rejectsCountMismatchWithoutChangingPendingChunks() {
+	public void dropsCountMismatchAndAllowsFreshAssembly() {
 		var pending = new LcClientAnimationContents.Reassembly();
 		assertNull(pending.receive("v", 0, 2, bytes("a")));
-		var error = assertThrows(IllegalArgumentException.class,
-				() -> pending.receive("v", 1, 3, bytes("wrong")));
-		assertEquals("v", error.getMessage());
-		assertArrayEquals(bytes("ab"), pending.receive("v", 1, 2, bytes("b")));
+		assertNull(pending.receive("v", 1, 3, bytes("wrong")));
+		assertNull(pending.receive("v", 1, 2, bytes("b")));
+		assertArrayEquals(bytes("ab"), pending.receive("v", 0, 2, bytes("a")));
 	}
 
 	@Test
 	public void rejectsInvalidCountsAndIndices() {
 		var pending = new LcClientAnimationContents.Reassembly();
-		assertThrows(IllegalArgumentException.class, () -> pending.receive("v", 0, 0, bytes("x")));
-		assertThrows(IllegalArgumentException.class, () -> pending.receive("v", 0, -1, bytes("x")));
-		assertThrows(IllegalArgumentException.class, () -> pending.receive("v", -1, 2, bytes("x")));
-		assertThrows(IllegalArgumentException.class, () -> pending.receive("v", 2, 2, bytes("x")));
+		assertNull(pending.receive("v", 0, 0, bytes("x")));
+		assertNull(pending.receive("v", 0, -1, bytes("x")));
+		assertNull(pending.receive("v", -1, 2, bytes("x")));
+		assertNull(pending.receive("v", 2, 2, bytes("x")));
 		assertArrayEquals(bytes("ok"), pending.receive("v", 0, 1, bytes("ok")));
 	}
 

@@ -244,7 +244,7 @@ neoForge {
         configureEach {
             systemProperty("forge.logging.markers", "REGISTRIES")
             logLevel = org.slf4j.event.Level.DEBUG
-            if (name.startsWith("bench")) {
+            if (name.startsWith("bench") && !name.contains("Server")) {
                 systemProperty("lobecorp.developmentWindowTestPolicy", "true")
                 programArguments.addAll("--mixin", "META-INF/lobecorp.bench.mixins.json")
             }
@@ -421,13 +421,17 @@ modBench {
 }
 
 tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
-    expectedScenarioIds.set(listOf("lobecorp.sweeper-ai"))
-    expectedMetricNames.set(listOf("server.tick.duration", "lobecorp.sweeper_ai.loaded_entities"))
+    val dynamicWeapon = providers.gradleProperty("benchScenarios").orElse("").get() == "lobecorp.dynamic-weapon-skills"
+    val weaponScenario = providers.gradleProperty("benchScenarios").orElse("").get() == "lobecorp.weapon-virtual-entities"
+    val scenarioId = if (dynamicWeapon) "lobecorp.dynamic-weapon-skills" else if (weaponScenario) "lobecorp.weapon-virtual-entities" else "lobecorp.sweeper-ai"
+    expectedScenarioIds.set(listOf(scenarioId))
+    expectedMetricNames.set(listOf("server.tick.duration",
+        if (dynamicWeapon) "lobecorp.dynamic_weapon.verified" else if (weaponScenario) "lobecorp.weapon_virtual.verified" else "lobecorp.sweeper_ai.loaded_entities"))
     expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "modbench_runtime"))
     expectedArtifactPaths.set(
         listOf(
-            "artifacts/samples/lobecorp.sweeper-ai.jsonl",
-            "artifacts/jfr/lobecorp.sweeper-ai.jfr"
+            "artifacts/samples/$scenarioId.jsonl",
+            "artifacts/jfr/$scenarioId.jfr"
         )
     )
 }

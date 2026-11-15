@@ -3,7 +3,6 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.lowdraglib2.utils.virtuallevel.TrackedDummyWorld;
 import com.lowdragmc.photon.PhotonRegistries;
 import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXRuntime;
@@ -14,21 +13,13 @@ import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.fx.timeline.property.PositionPropertyType;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObject;
-import com.lowdragmc.photon.gui.editor.FXProjectEffectExecutor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
-import org.unitego.lobecorp.client.photon.playback.PhotonNamedPlan;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedRuntime;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Event;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /// B 命名执行真实契约检查；必须在已初始化 Minecraft/Photon 注册表的客户端 bench 环境执行。
 public final class PhotonNamedExecutionContractCheck {
@@ -112,9 +103,6 @@ public final class PhotonNamedExecutionContractCheck {
 	}
 
 
-
-
-
 	private void run(String name, Body body) {
 		try {
 			body.run();
@@ -159,10 +147,6 @@ public final class PhotonNamedExecutionContractCheck {
 			failures.add("runtime.destroy: " + failure);
 		}
 	}
-
-
-
-
 
 
 	private static CompoundTag namedDefinition(EmptyFXObject target, String name, int priority, float positionX, String signal, double time) {

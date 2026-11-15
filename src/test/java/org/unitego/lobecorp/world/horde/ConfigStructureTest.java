@@ -1,21 +1,14 @@
 package org.unitego.lobecorp.world.horde;
 
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import com.electronwill.nightconfig.core.file.CommentedFileConfig;
-
-import java.nio.file.Path;
-
-import org.unitego.lobecorp.config.client.ClientConfig;
-import org.unitego.lobecorp.config.client.DamageParticleConfig;
-import org.unitego.lobecorp.config.client.HealthBarStyle;
-import org.unitego.lobecorp.config.client.HordeVisualConfig;
-import org.unitego.lobecorp.config.client.HudStyle;
-import org.unitego.lobecorp.config.client.PlayerHudConfig;
+import org.unitego.lobecorp.config.client.*;
 import org.unitego.lobecorp.config.server.HordeConfig;
 import org.unitego.lobecorp.config.server.ServerConfig;
 import org.unitego.lobecorp.config.server.ShieldConfig;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;

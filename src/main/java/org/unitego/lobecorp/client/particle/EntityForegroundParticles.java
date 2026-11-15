@@ -4,12 +4,11 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
-import org.unitego.lobecorp.client.render.IrisRenderBridge;
-import org.joml.Matrix4fc;
-
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import org.joml.Matrix4fc;
+import org.unitego.lobecorp.client.render.IrisRenderBridge;
 
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -71,6 +70,7 @@ public class EntityForegroundParticles {
 			RenderSystem.outputDepthTextureOverride = previousDepth;
 		}
 	}
+
 	/// 光影最终合成会覆盖世界阶段颜色，使用相同世界矩阵延后绘制。
 	public static void renderAfterLevel(Matrix4fc modelView) {
 		if (!IrisRenderBridge.active() || IrisRenderBridge.shadowPass()) {
@@ -92,6 +92,7 @@ public class EntityForegroundParticles {
 			IrisRenderBridge.nativeDraw(EntityForegroundParticles::render);
 		}
 	}
+
 	private static void render() {
 		try {
 			if (!captured || STATE.isEmpty()) {

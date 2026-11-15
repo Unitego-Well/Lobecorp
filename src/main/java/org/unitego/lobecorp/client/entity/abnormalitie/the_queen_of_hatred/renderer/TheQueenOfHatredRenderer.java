@@ -13,7 +13,6 @@ import org.unitego.lobecorp.client.conductor.render.ConductorGeoOutlineLayer;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.model.TheQueenOfHatredModel;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
-import org.unitego.lobecorp.util.animation.LcModelLodUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 
 public class TheQueenOfHatredRenderer extends GeoEntityRenderer<TheQueenOfHatred, LivingEntityRenderState> {
@@ -24,7 +23,6 @@ public class TheQueenOfHatredRenderer extends GeoEntityRenderer<TheQueenOfHatred
 
 	@Override
 	public void addRenderData(TheQueenOfHatred animatable, Void relatedObject, LivingEntityRenderState renderState, float partialTick) {
-		LcModelLodUtil.capture(animatable, renderState);
 		renderState.addGeckolibData(LcDataTickets.QUEEN_PHASE, animatable.getPhase());
 		renderState.addGeckolibData(LcDataTickets.QUEEN_BEAM_ANIMATION, LcClientAnimations.hasEntityAnimation(animatable.getId(),
 				snapshot -> TheQueenOfHatredAnimationDefinitions.isBeam(snapshot.definitionId())));

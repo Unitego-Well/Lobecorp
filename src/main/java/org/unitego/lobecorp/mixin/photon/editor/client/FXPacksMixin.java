@@ -11,7 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.RepositorySource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,10 +20,7 @@ import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 
 
@@ -48,12 +44,7 @@ public abstract class FXPacksMixin {
 		}
 		original.call(tag, zip, referenced, visited);
 	}
-
-
 
-
-
-
 
 	@ModifyReturnValue(method = "getFxPacksDir", at = @At("RETURN"))
 	private static File lobecorp$sourcePacks(File original) {

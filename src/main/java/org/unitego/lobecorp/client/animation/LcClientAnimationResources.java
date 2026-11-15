@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
@@ -29,6 +30,8 @@ public class LcClientAnimationResources {
 	private static final Map<LcClientAnimationResourceIndex.LocalClipKey,
 			LcClientAnimationResourceIndex.LocalClipBatch> LOCAL_CLIP_BATCHES = new HashMap<>();
 	private static final Map<LcClientAnimationResourceIndex.LocalSkeletonKey, LcSkeleton> SKELETONS = new HashMap<>();
+	private static final Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID.withPath(
+			MODEL_PREFIX + LcPlayerRig.MODEL_ID.getPath() + ".geo.json");
 	private static final Map<String, LcClientAnimationResourceIndex.ContentPreparation> CONTENT_PREPARATIONS =
 			new HashMap<>();
 	private static volatile @Nullable LcClientAnimationResourceIndex index;
@@ -36,6 +39,8 @@ public class LcClientAnimationResources {
 	private static @Nullable BakedAnimationCache observedAnimations;
 	private static long latestRequestedRevision;
 	private static long lastPublishedRevision;
+	private static @Nullable LcPlayerRig playerRig;
+	private static boolean playerRigLoaded;
 
 	public static BakedGeoModel model(LcAnimationContent content) {
 		refresh();
@@ -135,6 +140,21 @@ public class LcClientAnimationResources {
 				_ -> LcSkeleton.parse(local));
 	}
 
+	/// 读取玩家模型随资源声明的映射与附件基准；资源代次变化时重新解析。
+	public static @Nullable LcPlayerRig playerRig() {
+		refresh();
+		if (playerRigLoaded) {
+			return playerRig;
+		}
+
+		var json = LOCAL_MODELS.computeIfAbsent(PLAYER_MODEL, LcClientAnimationResources::read).orElse(null);
+		if (json != null) {
+			playerRig = LcPlayerRig.parse(json);
+		}
+		playerRigLoaded = true;
+		return playerRig;
+	}
+
 	private static @Nullable String localModel(LcAnimationContent content) {
 		var file = localModelFile(content);
 		return LOCAL_MODELS.computeIfAbsent(file, LcClientAnimationResources::read).orElse(null);
@@ -216,6 +236,8 @@ public class LcClientAnimationResources {
 			LOCAL_ANIMATIONS.clear();
 			LOCAL_CLIP_BATCHES.clear();
 			SKELETONS.clear();
+			playerRig = null;
+			playerRigLoaded = false;
 		}
 	}
 
@@ -237,6 +259,8 @@ public class LcClientAnimationResources {
 		LOCAL_ANIMATIONS.clear();
 		LOCAL_CLIP_BATCHES.clear();
 		SKELETONS.clear();
+		playerRig = null;
+		playerRigLoaded = false;
 	}
 
 	/// 当前已发布的本地资源代次，供只读诊断和测试观察。
@@ -256,6 +280,8 @@ public class LcClientAnimationResources {
 		LOCAL_CLIP_BATCHES.clear();
 		SKELETONS.clear();
 		CONTENT_PREPARATIONS.clear();
+		playerRig = null;
+		playerRigLoaded = false;
 		index = null;
 		observedModels = null;
 		observedAnimations = null;

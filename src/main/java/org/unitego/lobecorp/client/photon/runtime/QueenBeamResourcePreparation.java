@@ -99,6 +99,9 @@ public class QueenBeamResourcePreparation {
 			GATE.complete(stamp);
 		} catch (RuntimeException invalid) {
 			failure = invalid.toString();
+			if (invalid instanceof UnsupportedEffect) {
+				throw invalid;
+			}
 			GATE.fail(stamp, now + RETRY_DELAY_NANOS);
 			Lobecorp.LOGGER.warn("技能静态资源准备失败，未建立预热运行树", invalid);
 		}
@@ -112,6 +115,18 @@ public class QueenBeamResourcePreparation {
 	private static void prepare(Identifier id, Set<Identifier> visited) {
 		if (!visited.add(id)) {
 			return;
+		}
+		var location = id.withPath(FXHelper.FX_PATH + id.getPath() + FX.SUFFIX);
+		var resource = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(location);
+		if (resource.isPresent()) {
+			try (var stream = resource.get().open()) {
+				var tag = net.minecraft.nbt.NbtIo.readCompressed(stream, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+				if (org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil.containsTag(tag)) {
+					throw new UnsupportedEffect(location + " (" + resource.get().sourcePackId() + ")");
+				}
+			} catch (java.io.IOException failure) {
+				throw new java.io.UncheckedIOException(failure);
+			}
 		}
 		// 原生预加载已递归准备子效果；这里只核对定义并准备本模组的可选编译模式。
 		FX fx = FXHelper.getFX(id);
@@ -189,5 +204,11 @@ public class QueenBeamResourcePreparation {
 
 	private record PreparationStamp(long revision, PhotonRuntimeFactory.Mode mode, String device,
 	                                List<Identifier> resources, String value) {
+	}
+
+	static final class UnsupportedEffect extends IllegalArgumentException {
+		UnsupportedEffect(String source) {
+			super("技能特效含有运行时不支持的数据：" + source);
+		}
 	}
 }

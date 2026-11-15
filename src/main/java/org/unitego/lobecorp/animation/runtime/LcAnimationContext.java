@@ -131,7 +131,7 @@ public class LcAnimationContext implements ILcAnimationQueries {
 			case "q.body_y_rotation" -> entity instanceof LivingEntity living ? living.yBodyRot : 0;
 			case "q.head_y_rotation" -> entity instanceof LivingEntity living ? living.getYHeadRot() : 0;
 			case "q.head_x_rotation" -> entity == null ? 0 : entity.getXRot();
-			default -> throw new IllegalArgumentException(UNKNOWN_QUERY + name);
+			default -> 0;
 		};
 	}
 
@@ -140,7 +140,7 @@ public class LcAnimationContext implements ILcAnimationQueries {
 		String query = normalize(name);
 
 		if (!query.startsWith("v.") && !query.startsWith("t.")) {
-			throw new IllegalArgumentException(READ_ONLY_QUERY + name);
+			return;
 		}
 
 		variables.put(query, value);

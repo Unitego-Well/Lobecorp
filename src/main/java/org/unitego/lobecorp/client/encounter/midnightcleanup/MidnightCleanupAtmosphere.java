@@ -12,16 +12,18 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeIrisShadows;
 import org.unitego.lobecorp.client.visual.sky.DirectionalSkyCoverage;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
+import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /// 事件走廊中的持续氛围；标题寿命、当地尾波与全屏后期请求彼此独立。
 public class MidnightCleanupAtmosphere {

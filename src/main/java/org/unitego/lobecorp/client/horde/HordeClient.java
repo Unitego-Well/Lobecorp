@@ -419,6 +419,7 @@ public class HordeClient {
 		private AABB routeBounds;
 		private long sequence;
 		private int nodeCount;
+
 		private ClientHorde(UUID id) {
 			this.id = id;
 		}

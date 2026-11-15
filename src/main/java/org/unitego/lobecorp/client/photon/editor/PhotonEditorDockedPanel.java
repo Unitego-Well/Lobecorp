@@ -24,6 +24,7 @@ public class PhotonEditorDockedPanel extends View {
 	private boolean closed;
 	private Object group;
 	private boolean ownsGroup;
+
 	public PhotonEditorDockedPanel(String title, Slot slot) {
 		super(title);
 		this.slot = slot;

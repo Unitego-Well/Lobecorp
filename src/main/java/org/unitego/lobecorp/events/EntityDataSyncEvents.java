@@ -52,6 +52,11 @@ public class EntityDataSyncEvents {
 
 	private static void sendInitial(ServerPlayer player, LivingEntity entity) {
 		EntitySkillDataSyncUtil.sendInitial(player, entity);
+		for (var runtime : org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.getActiveSkills(entity)) {
+			net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+					org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.snapshot(runtime,
+							org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback.SNAPSHOT));
+		}
 		ConductorAttachmentUtil.sendInitial(player, entity);
 	}
 }

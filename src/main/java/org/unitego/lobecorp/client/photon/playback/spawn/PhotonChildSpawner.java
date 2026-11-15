@@ -403,16 +403,25 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 				remove(false);
 			}
 		} catch (RuntimeException invalid) {
-			failure = invalid.toString();
-			stopped = true;
+			fail(invalid);
 		}
+	}
+
+	private void fail(RuntimeException invalid) {
+		if (!stopped) {
+			Lobecorp.LOGGER.warn("子特效发射失败，已停止后续发射：对象={}，资源={}",
+					id(), config.fxLocation, invalid);
+		}
+		failure = invalid.toString();
+		stopped = true;
 	}
 
 	public void emitConfigured() {
 		double count = function("count").get(getRandomSource(), getT()).doubleValue();
 
 		if (!Double.isFinite(count) || count < 0) {
-			throw new IllegalArgumentException("子发射数量无效。");
+			fail(new IllegalArgumentException("子发射数量无效：" + count));
+			return;
 		}
 
 		emitNow((int) Math.min(Integer.MAX_VALUE, count));
@@ -467,6 +476,9 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 						templateNs += System.nanoTime() - phaseStarted;
 					}
 				}
+				if (template == null) {
+					break;
+				}
 				PhotonSpawnInstance instance;
 				try {
 					phase = "create";
@@ -481,14 +493,22 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 					phase = "start";
 					phaseStarted = diagnostic ? System.nanoTime() : 0;
 					try {
-						instance.start();
+						if (!instance.start()) {
+							continue;
+						}
 					} finally {
 						if (diagnostic) {
 							startNs += System.nanoTime() - phaseStarted;
 						}
 					}
 				} catch (RuntimeException invalid) {
-					template.close(true);
+					try {
+						template.close(true);
+					} catch (RuntimeException cleanup) {
+						if (cleanup != invalid) {
+							invalid.addSuppressed(cleanup);
+						}
+					}
 					throw invalid;
 				}
 
@@ -499,6 +519,9 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 			}
 
 			completed = true;
+			return emitted;
+		} catch (RuntimeException invalid) {
+			fail(invalid);
 			return emitted;
 		} finally {
 			if (diagnostic) {

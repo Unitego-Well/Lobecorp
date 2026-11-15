@@ -38,10 +38,10 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.*;
 import org.unitego.lobecorp.conductor.control.ConductorWork;
+import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.animation.LcAnimationControllerUtil;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -92,6 +92,7 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	private long lastCombatGameTime;
 	@Nullable
 	private Entity entityTarget;
+
 	public Sweeper(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
 		setPathfindingMalus(PathType.LAVA, -1);

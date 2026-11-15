@@ -2,13 +2,10 @@ package org.unitego.lobecorp.client.animation.player;
 
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.AnimationController;
-import com.geckolib.animation.AnimationProcessor;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.AnimationTimeline;
-import com.geckolib.animation.state.BoneSnapshot;
-import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.constant.DataTickets;
@@ -27,9 +24,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.adapter.geckolib.LcGeckoPoseEvaluator;
 import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangParser;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
@@ -37,7 +34,6 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 
 import java.io.IOException;
 import java.util.*;
@@ -45,8 +41,6 @@ import java.util.*;
 /// 按服务端快照时间使用 GeckoLib 5.5.2 原生时间线与骨骼处理器求值，不推进独立时钟或回放关键帧事件。
 @SuppressWarnings("UnstableApiUsage")
 public class LcPlayerAnimationSampler {
-	// 公共姿态以格为单位，GeckoLib 骨骼增量使用模型像素。
-	private static final double MODEL_UNITS_PER_BLOCK = 16;
 	private static final double TICKS_PER_SECOND = 20;
 	private static final String ANIMATION_PREFIX = "geckolib/animations/";
 	private static final String ANIMATION_SUFFIX = ".animation.json";
@@ -64,7 +58,7 @@ public class LcPlayerAnimationSampler {
 	public static LcSkeletalPose sample(LcAnimationSnapshot snapshot, double timeSeconds, Player player,
 	                                    AvatarRenderState state, float partialTick, LcSkeletalPose poseOverrides) {
 		if (!Double.isFinite(timeSeconds) || timeSeconds < 0) {
-			throw new IllegalArgumentException(INVALID_TIME);
+			return LcSkeletalPose.empty();
 		}
 
 		var clip = clip(snapshot.content(), snapshot.animationName());
@@ -77,19 +71,7 @@ public class LcPlayerAnimationSampler {
 		renderState.addGeckolibData(DataTickets.IS_MOVING, player.getDeltaMovement().horizontalDistanceSqr() > 0);
 		var controller = new SnapshotController(point, time, snapshot.speed());
 		var queries = queries(clip.parser(), snapshot, player, renderState, controller, time, partialTick);
-		var nativeState = new ControllerState(point, null, -1, 0, false, null, renderState, queries.nativeValues());
-		var bones = new LinkedHashMap<String, BoneSnapshot>();
-		var model = LcClientAnimationResources.model(snapshot.content());
-
-		for (var boneAnimation : animation.boneAnimations()) {
-			model.getBone(boneAnimation.boneName()).ifPresent(bone ->
-					bones.put(bone.name(), BoneSnapshot.create(bone)));
-		}
-
-		return clip.parser().evaluate(queries, () -> {
-			AnimationProcessor.createBoneSnapshots(nativeState, name -> Optional.ofNullable(bones.get(name)));
-			return finish(snapshot, bones, poseOverrides);
-		});
+		return finish(snapshot, LcGeckoPoseEvaluator.sample(point, clip.parser(), queries, partialTick), poseOverrides);
 	}
 
 	private static NativeClip clip(LcAnimationContent content, String name) {
@@ -144,8 +126,7 @@ public class LcPlayerAnimationSampler {
 	                                     double time, float partialTick) {
 		var values = new HashMap<String, Double>();
 		snapshot.parameters().forEach((name, value) -> values.put(normalize(name), value));
-		// 查询以权威快照为准；原生采样时间只为缺少快照值的查询提供默认值。
-		values.putIfAbsent(MolangQueries.ANIM_TIME, time);
+		values.put(MolangQueries.ANIM_TIME, time);
 		values.putIfAbsent(MolangQueries.CONTROLLER_SPEED, snapshot.speed());
 		var nativeValues = new Reference2DoubleOpenHashMap<Variable>();
 		var nativeQueries = new LinkedHashSet<Variable>();
@@ -188,20 +169,10 @@ public class LcPlayerAnimationSampler {
 		return name;
 	}
 
-	private static LcSkeletalPose finish(LcAnimationSnapshot snapshot, Map<String, BoneSnapshot> samples,
+	private static LcSkeletalPose finish(LcAnimationSnapshot snapshot, LcSkeletalPose samples,
 	                                     LcSkeletalPose poseOverrides) {
-		var bones = new LinkedHashMap<String, LcTransform>();
-		var angles = new LinkedHashMap<String, Vec3>();
-
-		samples.forEach((name, bone) -> {
-			var position = new Vec3(bone.getTranslateX() / MODEL_UNITS_PER_BLOCK,
-					bone.getTranslateY() / MODEL_UNITS_PER_BLOCK, -bone.getTranslateZ() / MODEL_UNITS_PER_BLOCK);
-			var rotation = new Vec3(-bone.getRotX(), bone.getRotY(), -bone.getRotZ());
-			var scale = new Vec3(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
-			bones.put(name, new LcTransform(position,
-					new Quaternionf().rotationZYX((float) rotation.z, (float) rotation.y, (float) rotation.x), scale));
-			angles.put(name, rotation);
-		});
+		var bones = new LinkedHashMap<>(samples.bones());
+		var angles = new LinkedHashMap<>(samples.eulerRotations());
 
 		// 同步代码声明拥有的骨骼绝对姿态，不在客户端执行回调。
 		poseOverrides.bones().forEach((name, transform) -> {
@@ -279,7 +250,7 @@ public class LcPlayerAnimationSampler {
 					}
 				}
 
-				throw new IllegalArgumentException(UNKNOWN_QUERY + name);
+				return 0;
 			}
 
 			return 0;

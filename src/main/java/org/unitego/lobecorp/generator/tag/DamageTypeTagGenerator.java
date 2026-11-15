@@ -6,6 +6,7 @@ import net.minecraft.data.tags.DamageTypeTagsProvider;
 import net.minecraft.tags.DamageTypeTags;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
+import org.unitego.lobecorp.registry.world.tag.ContinuousDamageTags;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +18,9 @@ public class DamageTypeTagGenerator extends DamageTypeTagsProvider {
 
 	@Override
 	protected void addTags(HolderLookup.Provider registries) {
+		tag(ContinuousDamageTags.CONTINUOUS);
+		tag(org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags.MANAGED_ATTACK);
+		tag(org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags.NATIVE_ATTACK);
 		tag(LcDamageTypeTags.PHYSICS);
 		tag(LcDamageTypeTags.SPIRIT);
 		tag(LcDamageTypeTags.EROSION);

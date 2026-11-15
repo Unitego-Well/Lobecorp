@@ -119,7 +119,9 @@ public final class HitboxManager {
 				continue;
 			}
 
-			send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance)));
+			if (!instance.clientResolved()) {
+				send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance)));
+			}
 			instance.advanceLifetime();
 		}
 	}
@@ -133,8 +135,15 @@ public final class HitboxManager {
 		ServerLevel level = instance.level();
 		var currentPose = HitboxGeometry.Pose.of(instance);
 		var previousPose = instance.isSwept() ? instance.sweepHistory() : null;
+		var samples = instance.sampledSweep();
 		AABB broadBounds = previousPose == null ? HitboxGeometry.boundingBox(instance)
 				: HitboxSweep.bounds(previousPose, currentPose);
+		if (!samples.isEmpty()) {
+			broadBounds = HitboxGeometry.boundingBox(samples.getFirst());
+			for (var sample : samples) {
+				broadBounds = broadBounds.minmax(HitboxGeometry.boundingBox(sample));
+			}
+		}
 		List<Entity> candidates = level.getEntities(instance.source(), broadBounds, instance::accepts);
 		candidates.sort(Comparator.comparingDouble(target -> target.getBoundingBox().getCenter()
 				.distanceToSqr(instance.position())));
@@ -144,7 +153,8 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!(previousPose == null ? HitboxGeometry.intersects(instance, target.getBoundingBox())
+			if (!(!samples.isEmpty() ? samples.stream().anyMatch(sample -> HitboxGeometry.intersects(sample, target.getBoundingBox()))
+					: previousPose == null ? HitboxGeometry.intersects(instance, target.getBoundingBox())
 					: HitboxSweep.intersects(previousPose, currentPose, target.getBoundingBox()))) {
 				continue;
 			}
@@ -217,11 +227,11 @@ public final class HitboxManager {
 		);
 	}
 
-	private static void send(HitboxInstance instance,
-	                         CustomPacketPayload payload) {
+	public static void send(HitboxInstance instance,
+	                        CustomPacketPayload payload) {
 		Entity source = instance.source();
 		if (source != null) {
-			PacketDistributor.sendToPlayersTrackingEntity(source, payload);
+			PacketDistributor.sendToPlayersTrackingEntityAndSelf(source, payload);
 			return;
 		}
 

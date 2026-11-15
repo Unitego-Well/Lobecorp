@@ -23,6 +23,13 @@ public interface LcAttributes {
 	double LC_DAMAGE_ATTRIBUTE_LIMIT = 1024.0;
 	double DEFAULT_RESOURCE_MAXIMUM = 20.0;
 
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_SPEED_MAIN_HAND = registerRanged(
+			"attack_speed_main_hand", "Main Hand Attack Speed", "主手攻击速度", 1.0, -1024.0, 1024.0,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_SPEED_OFF_HAND = registerRanged(
+			"attack_speed_off_hand", "Off Hand Attack Speed", "副手攻击速度", 1.0, -1024.0, 1024.0,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+
 	DeferredHolder<Attribute, RangedAttribute> PHYSICS_VULNERABLE = registerRanged(
 			"physics_vulnerable", "Physical Damage Multiplier", "物理承伤系数", 1.0, -LC_DAMAGE_ATTRIBUTE_LIMIT, LC_DAMAGE_ATTRIBUTE_LIMIT, attribute -> attribute.setSyncable(true));
 	DeferredHolder<Attribute, RangedAttribute> SPIRIT_VULNERABLE = registerRanged(

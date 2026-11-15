@@ -18,7 +18,6 @@ import org.unitego.lobecorp.client.entity.ordeal.indigo.model.SweeperModel;
 import org.unitego.lobecorp.client.renderer.AutoGlowingRenderLayer;
 import org.unitego.lobecorp.client.renderer.DynamicCubeGeoLayer;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
-import org.unitego.lobecorp.util.animation.LcModelLodUtil;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 
@@ -71,7 +70,6 @@ public class SweeperRenderer extends GeoEntityRenderer<Sweeper, LivingEntityRend
 
 	@Override
 	public void addRenderData(Sweeper animatable, @Nullable Void relatedObject, LivingEntityRenderState renderState, float partialTick) {
-		LcModelLodUtil.capture(animatable, renderState);
 		renderState.addGeckolibData(LcDataTickets.SWEEPER_VARIANT, animatable.getVariant());
 		renderState.addGeckolibData(LcDataTickets.SWEEPER_BIOMASS_RATIO,
 				animatable.getBiomass() / animatable.getBiomassCapacity());

@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import org.unitego.lobecorp.mixin.input.client.ClientInputAccessor;
+import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -86,7 +87,8 @@ public class PlayerInteractionControl {
 
 	public static void movement(MovementInputUpdateEvent event) {
 		prune();
-		if (requests.values().stream().noneMatch(request -> request.policy().movement())) {
+		if (!EntityStateTypes.BLOCK_MOVE_INPUT.resolve(event.getEntity())
+				&& requests.values().stream().noneMatch(request -> request.policy().movement())) {
 			return;
 		}
 

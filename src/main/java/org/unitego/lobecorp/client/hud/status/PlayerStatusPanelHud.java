@@ -6,9 +6,6 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.client.hud.ContainerHudRenderer;
 import org.unitego.lobecorp.client.hud.TextureHudRenderer;
 import org.unitego.lobecorp.client.hud.status.bar.PanelStatusBar;
@@ -16,6 +13,9 @@ import org.unitego.lobecorp.client.hud.widget.PlayerAvatar;
 import org.unitego.lobecorp.config.client.HealthBarStyle;
 import org.unitego.lobecorp.config.client.HudStyle;
 import org.unitego.lobecorp.config.client.PlayerHudConfig;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 
 /// 事件上方的玩家头像与状态条框。
 @NullMarked

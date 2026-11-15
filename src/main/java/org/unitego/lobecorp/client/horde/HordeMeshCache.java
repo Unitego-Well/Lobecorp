@@ -16,8 +16,8 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.client.animation.LcAnimationBoneAdapter;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
-import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.config.HordePathVariant;
+import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
 
 import java.io.IOException;

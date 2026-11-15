@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
@@ -34,6 +35,14 @@ import java.util.Stack;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin implements ILivingEntityExpand {
+	@Shadow
+	public float zza;
+	@Shadow
+	public float xxa;
+	@Shadow
+	public float yBodyRot;
+	@Shadow
+	public float yBodyRotO;
 	@Shadow
 	protected Stack<DamageContainer> damageContainers;
 	@Unique
@@ -168,7 +177,7 @@ public abstract class LivingEntityMixin implements ILivingEntityExpand {
 		float physics = context.getPhysicsDamage();
 		float remainingPhysics = physics > 0.0F ? original.call(damageSource, physics) : 0.0F;
 		context.setPhysicsAfterArmor(remainingPhysics);
-		return remainingPhysics + context.getErosionDamage();
+		return remainingPhysics + context.getErosionDamage() + context.getResourceHealthDamage();
 	}
 
 	@WrapOperation(
@@ -182,7 +191,7 @@ public abstract class LivingEntityMixin implements ILivingEntityExpand {
 	@Inject(method = "stabAttack", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$preventStunnedStabAttack(EquipmentSlot weaponSlot, Entity target, float baseDamage,
 	                                               boolean dealsDamage, boolean dealsKnockback, boolean dismounts, CallbackInfoReturnable<Boolean> cir) {
-		if (StunMobEffect.preventsActions((LivingEntity) (Object) this)) {
+		if (StunMobEffect.preventsActions((LivingEntity) (Object) this) || ResourceBreakUtil.preventsCombat((LivingEntity) (Object) this)) {
 			cir.setReturnValue(false);
 		}
 	}
@@ -220,5 +229,34 @@ public abstract class LivingEntityMixin implements ILivingEntityExpand {
 	private boolean lobecorp$allowStunnedMobTravel(boolean effectiveAi) {
 		LivingEntity entity = (LivingEntity) (Object) this;
 		return effectiveAi || entity instanceof Mob mob && LcMobEffects.STUN.get().isAiDisabledMob(mob);
+	}
+
+	/// 只清除步行输入驱动，保留按键、重力、击退和主动位移。
+	@Inject(method = "aiStep", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/LivingEntity;applyInput()V", shift = At.Shift.AFTER))
+	private void lobecorp$blockMoveInput(CallbackInfo callback) {
+		LivingEntity entity = (LivingEntity) (Object) this;
+		if (!entity.isPassenger() && org.unitego.lobecorp.world.entity.state.EntityStateTypes.BLOCK_MOVE_INPUT.resolve(entity)) {
+			zza = 0;
+			xxa = 0;
+		}
+	}
+
+	/// 出招时固定身体朝向，其他状态仍可要求身体对齐头部。
+	@Inject(method = "tick", at = @At("TAIL"))
+	private void lobecorp$alignBodyToHead(CallbackInfo callback) {
+		LivingEntity entity = (LivingEntity) (Object) this;
+		float lockedYaw = org.unitego.lobecorp.world.entity.state.EntityStateTypes.LOCK_BODY_YAW.resolve(entity);
+		if (!entity.isPassenger() && !Float.isNaN(lockedYaw)) {
+			yBodyRot = lockedYaw;
+			yBodyRotO = lockedYaw;
+			entity.setYBodyRot(lockedYaw);
+			return;
+		}
+		if (!entity.isPassenger() && org.unitego.lobecorp.world.entity.state.EntityStateTypes.ALIGN_BODY_TO_HEAD.resolve(entity)) {
+			float head = entity.getYHeadRot();
+			yBodyRot = head;
+			entity.setYBodyRot(head);
+		}
 	}
 }

@@ -3,9 +3,9 @@ package org.unitego.lobecorp.client.horde;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import org.unitego.lobecorp.config.HordePathVariant;
 
 import java.util.Objects;
-import org.unitego.lobecorp.config.HordePathVariant;
 import java.util.function.IntUnaryOperator;
 
 /// RGBA8保存原始32位字；整数直接提交，不经过可能改变NaN位模式的浮点转换。

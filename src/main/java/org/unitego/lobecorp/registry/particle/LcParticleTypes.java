@@ -51,5 +51,6 @@ public interface LcParticleTypes {
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
+		EgoEquipmentParticleTypes.init(iEventBus);
 	}
 }

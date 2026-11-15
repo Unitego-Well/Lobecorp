@@ -9,7 +9,7 @@ import org.unitego.lobecorp.client.hud.TextureLayer;
 import org.unitego.lobecorp.client.hud.status.StatusBarComponent;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 
-/// 理智条按比例切换高低纹理，归零时改用独立动态纹理。
+/// 理智条按比例切换高低纹理，达到负上限时改用独立动态纹理。
 @NullMarked
 public class RationalityBarComponent extends StatusBarComponent {
 	private static final float HIGH_RATIO = 0.7F;
@@ -25,6 +25,14 @@ public class RationalityBarComponent extends StatusBarComponent {
 	public static int textureRow(float value, float maximum) {
 		float ratio = maximum > 0 ? value / maximum : 1;
 		return ratio >= HIGH_RATIO ? 0 : ratio < LOW_RATIO ? 1 : 2;
+	}
+
+	public static float mappedValue(float value, float maximum) {
+		return value + maximum;
+	}
+
+	public static float mappedMaximum(float maximum) {
+		return maximum * 2;
 	}
 
 	private static TextureLayer bottom(String name) {
@@ -55,8 +63,18 @@ public class RationalityBarComponent extends StatusBarComponent {
 	}
 
 	@Override
+	protected float gaugeValue(float value, float maximum) {
+		return mappedValue(value, maximum);
+	}
+
+	@Override
+	protected float gaugeMaximum(float maximum) {
+		return mappedMaximum(maximum);
+	}
+
+	@Override
 	protected void updateAppearance() {
-		String next = switch (textureRow(gauge.getRenderedValue(), maximumValue)) {
+		String next = switch (textureRow(gauge.getRenderedValue() - maximumValue, maximumValue)) {
 			case 0 -> "rationality_tall";
 			case 1 -> "rationality_low";
 			default -> "rationality";
@@ -69,13 +87,15 @@ public class RationalityBarComponent extends StatusBarComponent {
 
 	@Override
 	protected void renderGauge(GuiGraphicsExtractor graphics, float x, float y) {
-		boolean dynamic = maximumValue > 0 && currentValue <= 0;
+		boolean dynamic = maximumValue > 0 && currentValue <= -maximumValue;
 		if (dynamic) {
 			graphics.lobecorp$blitSprite(RenderPipelines.GUI_TEXTURED, DYNAMIC, x - 3, y - 1, 98, 14);
-			return;
+		} else {
+			super.renderGauge(graphics, x, y);
 		}
 
-		super.renderGauge(graphics, x, y);
+		int zeroX = Math.round(x + 14 + 39);
+		graphics.fill(zeroX, Math.round(y + 2), zeroX + 1, Math.round(y + 9), 0xBBFFFFFF);
 	}
 
 	@Override

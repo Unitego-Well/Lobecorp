@@ -97,6 +97,7 @@ public class PhotonRepeatedEffectTrial {
 	private Scene scene;
 	private CompletableFuture<Void> cleanup;
 	private CompletableFuture<JsonObject> archive;
+
 	private PhotonRepeatedEffectTrial(Kind kind, Mode mode, String label, BooleanSupplier fullReady) throws Exception {
 		if (!label.matches("[a-z0-9_]{1,80}")) {
 			throw new IllegalArgumentException("repeat_label");

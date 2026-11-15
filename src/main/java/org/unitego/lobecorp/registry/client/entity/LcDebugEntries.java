@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
 import net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent;
+import org.unitego.lobecorp.client.animation.player.PlayerBoneDebugRenderer;
 import org.unitego.lobecorp.client.entity.skill.debug.EntitySkillDebugRenderer;
 import org.unitego.lobecorp.client.entity.skill.effect.debug.EntitySkillEffectDebugRenderer;
 import org.unitego.lobecorp.client.entity.state.debug.EntityStateDebugRenderer;
@@ -24,8 +25,7 @@ public class LcDebugEntries {
 	public static final Identifier ENTITY_SKILLS = id("entity_skills");
 	/// 技能实体调试项标识符。
 	public static final Identifier SKILL_EFFECT_ENTITIES = id("skill_effect_entities");
-	/// 判断框调试项标识符。
-	public static final Identifier HITBOXES = id("hitboxes");
+	public static final Identifier PLAYER_BONES = id("player_bones");
 	/// 原版总调试渲染开关标识符。
 	public static final Identifier DEBUG_ENABLED = id("mc_debug_enabled");
 	/// 原版寻路调试项标识符。
@@ -44,7 +44,7 @@ public class LcDebugEntries {
 		event.register(ENTITY_STATES, new DebugEntryNoop());
 		event.register(ENTITY_SKILLS, new DebugEntryNoop());
 		event.register(SKILL_EFFECT_ENTITIES, new DebugEntryNoop());
-		event.register(HITBOXES, new DebugEntryNoop());
+		event.register(PLAYER_BONES, new DebugEntryNoop());
 		event.register(DEBUG_ENABLED, new DebugEntryNoop());
 		event.register(DEBUG_PATHFINDING, new DebugEntryNoop());
 		event.register(DEBUG_GOAL_SELECTOR, new DebugEntryNoop());
@@ -67,8 +67,12 @@ public class LcDebugEntries {
 			event.register(EntitySkillEffectDebugRenderer::new);
 		}
 
-		if (Minecraft.getInstance().debugEntries.isCurrentlyEnabled(HITBOXES)) {
+		if (isEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
 			event.register(HitboxDebugRenderer::new);
+		}
+
+		if (isEnabled(PLAYER_BONES)) {
+			event.register(PlayerBoneDebugRenderer::new);
 		}
 
 		boolean localServerHitboxesEnabled = isDebugRenderingEnabled(DEBUG_SHOW_LOCAL_SERVER_ENTITY_HIT_BOXES);

@@ -51,6 +51,7 @@ public interface AbnormalitieEntityTypes {
 	//endregion
 
 	static void init(IEventBus iEventBus) {
+
 		REGISTER.register(iEventBus);
 	}
 }

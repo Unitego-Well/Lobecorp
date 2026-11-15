@@ -396,7 +396,6 @@ public class PhotonEditorProjectGuardUtil {
 	}
 
 
-
 	/// 仅接受当前控制器包装和可保留的原生轨道库，未恢复的内部扩展继续阻断。
 	private static boolean requiresNamedAdapter(CompoundTag wrapper, int depth) {
 		if (!Set.of("type", "data").containsAll(wrapper.keySet())

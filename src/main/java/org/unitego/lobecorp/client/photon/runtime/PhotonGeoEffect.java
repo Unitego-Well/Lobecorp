@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 
 /// 一个权威表现快照拥有一个原生FX运行实例；宿主失效或世界切换时显式销毁。
@@ -77,10 +78,20 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 
 	@Override
 	public void close() {
-		if (!closed) {
+		if (closed) {
+			return;
+		}
+		try {
 			stop(true);
+		} catch (RuntimeException failure) {
+			Lobecorp.LOGGER.warn("特效停止失败，继续释放租约：租约={}", lease.id(), failure);
+		} finally {
 			closed = true;
+		}
+		try {
 			lease.close(true);
+		} catch (RuntimeException failure) {
+			Lobecorp.LOGGER.warn("特效租约释放失败：租约={}", lease.id(), failure);
 		}
 	}
 }

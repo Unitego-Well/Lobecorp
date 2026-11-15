@@ -35,7 +35,7 @@ public class HordeGpuPacking {
 	private static int height(float value) {
 		int encoded = Math.round(value * HEIGHT_SCALE);
 		if (!Float.isFinite(value) || encoded < Short.MIN_VALUE || encoded > Short.MAX_VALUE) {
-			throw new IllegalArgumentException("群体相对地形高度超出压缩范围：" + value);
+			return Float.isFinite(value) ? Math.clamp(encoded, Short.MIN_VALUE, Short.MAX_VALUE) : 0;
 		}
 
 		return encoded;

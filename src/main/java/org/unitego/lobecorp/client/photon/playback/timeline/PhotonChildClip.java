@@ -16,6 +16,7 @@ public class PhotonChildClip extends Clip {
 	public double playbackDuration = -1;
 	public List<Input> inputs = List.of();
 	private CompoundTag source = new CompoundTag();
+
 	public PhotonChildClip(double start, double duration, float speed) {
 		super(start, duration, speed);
 	}

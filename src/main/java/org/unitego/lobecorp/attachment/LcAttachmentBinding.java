@@ -13,10 +13,6 @@ import java.util.function.Supplier;
 /// 世界引用由来源与目标借出，绑定只负责释放自身引用，不关闭世界。
 @SuppressWarnings("resource")
 public class LcAttachmentBinding {
-	private static final String DIFFERENT_LEVEL = "Attachment anchor and target must belong to the same level";
-	private static final String UNAVAILABLE = "Attachment anchor or target is unavailable";
-	private static final String RELEASED = "Attachment binding has been released";
-	private static final String SINGULAR_TRANSFORM = "Attachment continuity requires invertible transforms";
 	private final UUID id = UUID.randomUUID();
 	private final Level level;
 	private final ILcTransformTarget target;
@@ -31,12 +27,22 @@ public class LcAttachmentBinding {
 	private boolean released;
 
 	public LcAttachmentBinding(ILcTransformTarget target, ILcAttachmentAnchor anchor) {
+		this(target, anchor, true);
+	}
+
+	private LcAttachmentBinding(ILcTransformTarget target, ILcAttachmentAnchor anchor, boolean active) {
 		this.target = Objects.requireNonNull(target);
 		this.level = target.level();
 		this.anchor = Objects.requireNonNull(anchor);
-		requireSource(anchor);
-		LcAttachments.register(this);
+		if (!active || !validSource(anchor) || !LcAttachments.tryRegister(this)) {
+			released = true;
+			return;
+		}
 		LcAttachmentDebugUtil.binding(Event.BOUND, this);
+	}
+
+	public static LcAttachmentBinding inactive(ILcTransformTarget target, ILcAttachmentAnchor anchor) {
+		return new LcAttachmentBinding(target, anchor, false);
 	}
 
 	public UUID id() {
@@ -57,8 +63,10 @@ public class LcAttachmentBinding {
 
 	/// 轨迹由调用方自己的时钟采样，通用绑定不创建或推进动画。
 	public void setTrajectory(Supplier<LcTransform> sampler) {
-		requireActive();
-		trajectory = Objects.requireNonNull(sampler);
+		if (released || sampler == null) {
+			return;
+		}
+		trajectory = sampler;
 		revision++;
 	}
 
@@ -68,16 +76,19 @@ public class LcAttachmentBinding {
 
 	/// 视觉局部偏移相对最终渲染节点，不重复叠加逻辑骨骼或实体锚点偏移。
 	public void setRenderAnchor(@Nullable LcRenderAnchorReference source, LcTransform offset) {
-		requireActive();
+		if (released || offset == null) {
+			return;
+		}
 		renderAnchor = source;
-		visualOffset = Objects.requireNonNull(offset);
+		visualOffset = offset;
 		revision++;
 		LcAttachmentDebugUtil.binding(Event.RENDER_SOURCE_CHANGED, this);
 	}
 
 	public void switchAnchor(ILcAttachmentAnchor next, boolean preserveWorldTransform) {
-		requireActive();
-		requireSource(next);
+		if (released || next == null || !validSource(next)) {
+			return;
+		}
 		var nextCorrection = LcTransform.identity();
 		if (preserveWorldTransform) {
 			var sampled = trajectory.get();
@@ -85,7 +96,7 @@ public class LcAttachmentBinding {
 			var localMatrix = sampled.matrix();
 			if (!Double.isFinite(nextMatrix.determinant()) || nextMatrix.determinant() == 0
 					|| !Double.isFinite(localMatrix.determinant()) || localMatrix.determinant() == 0) {
-				throw new IllegalArgumentException(SINGULAR_TRANSFORM);
+				return;
 			}
 
 			nextCorrection = LcTransform.fromMatrix(nextMatrix.invert()
@@ -143,19 +154,7 @@ public class LcAttachmentBinding {
 				revision, preserveWorldTransform, renderOffset);
 	}
 
-	private void requireActive() {
-		if (released) {
-			throw new IllegalStateException(RELEASED);
-		}
-	}
-
-	private void requireSource(ILcAttachmentAnchor source) {
-		if (source.level() != level || target.level() != level) {
-			throw new IllegalArgumentException(DIFFERENT_LEVEL);
-		}
-
-		if (!source.isAvailable() || !target.isAvailable()) {
-			throw new IllegalArgumentException(UNAVAILABLE);
-		}
+	private boolean validSource(ILcAttachmentAnchor source) {
+		return source.level() == level && target.level() == level && source.isAvailable() && target.isAvailable();
 	}
 }

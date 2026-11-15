@@ -22,7 +22,7 @@ public class HordeRoute {
 	private static final int MAX_NODES = 8192;
 	// 固定XZ线路的查询包围组；高度更新不影响二维距离下界。
 	private static final int SEARCH_NODE_STRIDE = 32;
-	private List<SearchBounds> searchBounds;
+	private final List<SearchBounds> searchBounds;
 	private long geometryRevision;
 	private final List<Node> nodes;
 	private final double length;

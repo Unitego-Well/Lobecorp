@@ -67,8 +67,16 @@ public abstract class StatusBarComponent extends ContainerHudRenderer {
 		maximumValue = maximum;
 		currentValue = value;
 		frameDelta = deltaTicks(delta);
-		gauge.advance(currentValue, maximumValue, frameDelta, visibleForFrame());
+		gauge.advance(gaugeValue(currentValue, maximumValue), gaugeMaximum(maximumValue), frameDelta, visibleForFrame());
 		updateAppearance();
+	}
+
+	protected float gaugeValue(float value, float maximum) {
+		return value;
+	}
+
+	protected float gaugeMaximum(float maximum) {
+		return maximum;
 	}
 
 	protected float deltaTicks(float delta) {

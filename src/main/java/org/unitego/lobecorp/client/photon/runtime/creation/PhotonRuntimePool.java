@@ -5,6 +5,7 @@ import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.IParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
+import org.unitego.lobecorp.Lobecorp;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -73,6 +74,7 @@ public class PhotonRuntimePool {
 	private long tick;
 	private long frame;
 	private boolean clearing;
+	private boolean clockWarning;
 
 	public PhotonRuntimePool() {
 		this(object -> object.getClass() == EmptyFXObject.class || object.getClass() == ParticleEmitter.class);
@@ -155,9 +157,15 @@ public class PhotonRuntimePool {
 
 	public void pulse(long hostTick, long completedFrame) {
 		if (hostTick < tick || completedFrame < frame) {
-			throw new IllegalArgumentException("pool clock moved backwards");
+			if (!clockWarning) {
+				clockWarning = true;
+				Lobecorp.LOGGER.warn("忽略特效运行池倒退时钟：tick={}，frame={}，当前tick={}，当前frame={}",
+						hostTick, completedFrame, tick, frame);
+			}
+			return;
 		}
 
+		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
 		for (var entry : new ArrayList<>(groups.entrySet())) {
@@ -216,6 +224,9 @@ public class PhotonRuntimePool {
 					} catch (RuntimeException | Error problem) {
 						if (failure == null) {
 							failure = problem;
+						} else if (problem instanceof Error && !(failure instanceof Error)) {
+							problem.addSuppressed(failure);
+							failure = problem;
 						} else if (failure != problem) {
 							failure.addSuppressed(problem);
 						}
@@ -229,7 +240,7 @@ public class PhotonRuntimePool {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			throw exception;
+			Lobecorp.LOGGER.warn("特效运行池清理失败，已清除全部分组", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;

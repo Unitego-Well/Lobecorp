@@ -7,12 +7,12 @@ import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarfallSkill;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffect;
+import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 
 import java.util.List;
 
 /// 固定区域内独立持续生成星星；来源死亡、卸载或离开当前世界时清除。
-public class QueenStarfallEffect extends EntitySkillEffect {
+public class QueenStarfallEffect extends SkillVirtualEntity {
 	/// 星星生成高度上下界，单位为格。
 	private static final double MINIMUM_HEIGHT = 12.0;
 	/// 落星效果的最大生成高度，单位为方块。
@@ -26,8 +26,16 @@ public class QueenStarfallEffect extends EntitySkillEffect {
 	private final TheQueenOfHatred queen;
 	private final int intervalTicks;
 
+	public QueenStarfallEffect(org.unitego.lobecorp.world.virtualentity.VirtualEntityType<?> type,
+	                           net.minecraft.world.level.Level level) {
+		super(type, level);
+		queen = null;
+		intervalTicks = StarfallSkill.SPAWN_INTERVAL_TICKS;
+	}
+
 	public QueenStarfallEffect(ServerLevel level, Vec3 position, TheQueenOfHatred queen, boolean phaseTwo) {
-		super(level, position, StarfallSkill.EFFECT_TICKS, queen, true, null, false);
+		super(org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.QUEEN_STARFALL.get(),
+				level, position, StarfallSkill.EFFECT_TICKS, queen, true, null, false);
 		this.queen = queen;
 		this.intervalTicks = phaseTwo ? StarfallSkill.SPAWN_INTERVAL_TICKS / 2 : StarfallSkill.SPAWN_INTERVAL_TICKS;
 	}
@@ -48,6 +56,6 @@ public class QueenStarfallEffect extends EntitySkillEffect {
 		star.configure(queen, MagicStarProjectile.StarSize.MEDIUM, MagicStarProjectile.StarVariant.A,
 				destination.add(0.0, height, 0.0), new Vec3(0.0, -1.0, 0.0));
 		star.setFlightParameters(STAR_LIFETIME_TICKS, DAMAGE_MULTIPLIER, BURST_RADIUS);
-		level().addFreshEntity(star);
+		serverLevel().addFreshEntity(star);
 	}
 }

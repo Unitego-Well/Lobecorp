@@ -8,10 +8,10 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.client.horde.*;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
 import java.util.ArrayList;

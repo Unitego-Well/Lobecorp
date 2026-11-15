@@ -8,9 +8,12 @@ import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /// 一层自身的不可变姿态操作；过渡起点不包含其他控制器的合成结果。
 public abstract class LcPlayerPoseContribution {
@@ -27,8 +30,15 @@ public abstract class LcPlayerPoseContribution {
 
 	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
 	                                          @Nullable LcPlayerPoseContribution previous) {
+		return of(pose, policy, previous, null);
+	}
+
+	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
+	                                          @Nullable LcPlayerPoseContribution previous,
+	                                          @Nullable Map<String, Set<Channel>> channels) {
 		var direct = previous instanceof Transition transition ? transition.target : previous;
-		return new Direct(pose, policy, direct instanceof Direct old && old.policy.equals(policy) ? old.sample : null);
+		return new Direct(pose, policy, channels, direct instanceof Direct old && old.policy.equals(policy)
+				&& Objects.equals(old.channels, channels) ? old.sample : null);
 	}
 
 	public static LcPlayerPoseContribution blend(LcPlayerPoseContribution origin, LcPlayerPoseContribution target,
@@ -100,11 +110,14 @@ public abstract class LcPlayerPoseContribution {
 	private static class Direct extends LcPlayerPoseContribution {
 		private final LcPlayerModelPose pose;
 		private final LcPlayerAnimationPolicy policy;
+		private final @Nullable Map<String, Set<Channel>> channels;
 		private final LcPlayerModelPose.@Nullable BlendSample sample;
 
-		private Direct(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy, LcPlayerModelPose.@Nullable BlendSample sample) {
+		private Direct(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
+		               @Nullable Map<String, Set<Channel>> channels, LcPlayerModelPose.@Nullable BlendSample sample) {
 			this.pose = pose;
 			this.policy = policy;
+			this.channels = channels;
 			this.sample = sample;
 		}
 
@@ -116,19 +129,33 @@ public abstract class LcPlayerPoseContribution {
 		public Evaluation evaluate(LcPlayerModelPose base, LcPlayerModelPose reference) {
 			var target = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE
 					? pose.addedTo(reference, base) : pose;
+			if (additive("head")) {
+				var parts = new LinkedHashMap<>(target.parts());
+				var head = pose.parts().get("head");
+				var rotated = (policy.transitions().blendType() == LcControllerBlendType.ADDITIVE
+						? target : pose.addedTo(reference, base)).parts().get("head");
+				if (head != null && rotated != null) {
+					parts.put("head", new PartPose(head.x(), head.y(), head.z(),
+							rotated.xRot(), rotated.yRot(), rotated.zRot(),
+							head.xScale(), head.yScale(), head.zScale()));
+				}
+				target = new LcPlayerModelPose(parts);
+			}
 			var next = base.blend(target, this::weight, policy.transitions().rotationTransitionMode(), sample);
-			var displayed = new Direct(pose, policy, next);
+			var displayed = new Direct(pose, policy, channels, next);
 			return new Evaluation(next.pose(), displayed, displayed);
 		}
 
 		@Override
 		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
 			var result = new LinkedHashMap<String, Factors>();
-			boolean additive = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE;
 			reference.parts().forEach((bone, initial) -> {
+				boolean additive = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE
+						&& !bone.equals("head");
+				boolean additiveRotation = additive(bone);
 				var target = pose.parts().getOrDefault(bone, initial);
 				double position = additive ? 1 : 1 - weight(bone, Channel.TRANSLATION);
-				double rotation = additive ? 1 : 1 - weight(bone, Channel.ROTATION);
+				double rotation = additiveRotation ? 1 : 1 - weight(bone, Channel.ROTATION);
 				double scale = weight(bone, Channel.SCALE);
 				var scales = additive ? new Vec3(scaleFactor(initial.xScale(), target.xScale(), scale),
 						scaleFactor(initial.yScale(), target.yScale(), scale),
@@ -139,7 +166,13 @@ public abstract class LcPlayerPoseContribution {
 		}
 
 		private double weight(String bone, Channel channel) {
-			return policy.includesBone(bone) && policy.includesChannel(channel) ? policy.weight() : 0;
+			return policy.includesBone(bone) && policy.includesChannel(channel)
+					&& (channels == null || channels.getOrDefault(bone, Set.of()).contains(channel)) ? policy.weight() : 0;
+		}
+
+		private boolean additive(String bone) {
+			return policy.transitions().blendType() == LcControllerBlendType.ADDITIVE
+					|| channels != null && bone.equals("head") && !policy.sources().containsKey(LcPlayerAnimationSources.VANILLA_LOOK);
 		}
 	}
 

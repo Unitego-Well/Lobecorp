@@ -6,18 +6,23 @@ import net.minecraft.core.Holder;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.unitego.lobecorp.api.IDamageSourceExpand;
+import org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource;
+import org.unitego.lobecorp.world.item.equipment.EgoWeaponDamageContext;
 
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
 @Mixin(DamageSource.class)
-public abstract class DamageSourceMixin implements IDamageSourceExpand {
+public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipmentDamageSource {
+	@Unique
+	private @Nullable EgoWeaponDamageContext lobecorp$equipmentAttack;
 	@Unique
 	private final Set<TagKey<DamageType>> lobecorp$modifiableTags = new HashSet<>();
 	/// 需要从原始及动态伤害标签中排除的标签。
@@ -26,6 +31,16 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand {
 	@Shadow
 	@Final
 	private Holder<DamageType> type;
+
+	@Override
+	public @Nullable EgoWeaponDamageContext lobecorp$getEquipmentAttack() {
+		return lobecorp$equipmentAttack;
+	}
+
+	@Override
+	public void lobecorp$setEquipmentAttack(EgoWeaponDamageContext context) {
+		lobecorp$equipmentAttack = context;
+	}
 
 	@Override
 	public Set<TagKey<DamageType>> lobecorp$getModifiableTags() {

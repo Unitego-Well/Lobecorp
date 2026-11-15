@@ -1,0 +1,245 @@
+package org.unitego.lobecorp.api.item;
+
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import org.unitego.lobecorp.network.tc.ItemOperationResultPayload;
+import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
+import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
+import org.unitego.lobecorp.world.item.operation.*;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+public interface ItemOperations {
+	static void enqueue(Player player, org.unitego.lobecorp.network.ts.item.ItemOperationPayload input) {
+		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		if (state.pending.size() < 128 && input.inputId() > state.lastInput
+				&& Float.isFinite(input.pitch()) && Float.isFinite(input.yaw())) {
+			state.pending.add(input);
+		}
+	}
+
+	static void receive(Player player, InteractionHand hand, ItemOperation operation,
+	                    ItemOperationPhase phase, long sequence) {
+		refreshSources(player);
+		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		int key = ItemOperationState.key(hand, operation);
+		var source = state.sources().get(hand);
+		if (source == null || !(source.stack.getItem() instanceof IItemOperations item)) {
+			return;
+		}
+		var binding = item.operation(source.stack, operation, hand);
+		var session = state.sessions().get(key);
+		if (session != null) {
+			binding = session.binding;
+		}
+		if (binding == null) {
+			return;
+		}
+		long now = player.level().getGameTime();
+		if (phase == ItemOperationPhase.PRESS) {
+			if (session != null) {
+				if (session.sequence == sequence) {
+					session.refreshedAt = now;
+				}
+				return;
+			}
+			if (sequence <= state.sequences().getOrDefault(key, 0L) || !player.isAlive() || player.isSpectator()
+					|| StunMobEffect.preventsActions(player)) {
+				return;
+			}
+			state.sequences().put(key, sequence);
+			session = new ItemOperationState.Session(source, sequence, now, binding);
+			state.sessions().put(key, session);
+			if (binding.immediate()) {
+				submit(player, hand, source, operation, phase, 0, binding);
+			}
+		} else if (session != null && session.sequence == sequence && session.source == source) {
+			session.refreshedAt = now;
+			long held = now - session.startedAt;
+			if (phase == ItemOperationPhase.KEEP_ALIVE) {
+				return;
+			}
+			if (phase == ItemOperationPhase.LONG_PRESS) {
+				if (!session.longFired && !session.shortFired && binding.longPressTicks() > 0) {
+					session.longFired = true;
+					submit(player, hand, source, operation, phase, held, binding);
+				}
+				return;
+			}
+			if (phase == ItemOperationPhase.SHORT_PRESS) {
+				if (!session.longFired && !session.shortFired && !binding.immediate()) {
+					session.shortFired = true;
+					submit(player, hand, source, operation, phase, held, binding);
+				}
+				return;
+			}
+			if (phase == ItemOperationPhase.REPEAT) {
+				if (binding.repeatTicks() > 0 && now >= session.nextRepeat) {
+					session.nextRepeat = now + binding.repeatTicks();
+					submit(player, hand, source, operation, phase, held, binding);
+				}
+				return;
+			}
+			state.sessions().remove(key);
+			if (phase == ItemOperationPhase.CANCEL) {
+				source.buffered = null;
+			}
+			item.onOperation(player, hand, operation, phase, held);
+		}
+	}
+
+	static void tick(Player player) {
+		refreshSources(player);
+		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		int remaining = state.pending.size();
+		while (remaining-- > 0) {
+			var input = state.pending.removeFirst();
+			if (input.inputId() <= state.lastInput) {
+				continue;
+			}
+			state.lastInput = input.inputId();
+			var source = state.sources().get(input.hand());
+			if (source == null || !Objects.equals(source.identity, input.source())) {
+				ItemOperationResultPayload.send(player, input.inputId(), Result.INVALIDATED);
+				continue;
+			}
+			ItemOperationResultPayload.send(player, input.inputId(), Result.RECEIVED);
+			state.processingInput = input.inputId();
+			state.shift = input.shift();
+			state.forward = input.forward();
+			state.pitch = input.pitch();
+			state.yaw = input.yaw();
+			var session = state.sessions().get(ItemOperationState.key(input.hand(), input.operation()));
+			state.inputRules = session == null ? source.stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
+					: session.rules;
+			receive(player, input.hand(), input.operation(), input.phase(), input.sequence());
+			state.inputRules = null;
+			state.processingInput = 0;
+		}
+		long now = player.level().getGameTime();
+		for (var entry : List.copyOf(state.sessions().entrySet())) {
+			int key = entry.getKey();
+			var hand = InteractionHand.values()[key / ItemOperation.values().length];
+			var operation = ItemOperation.values()[key % ItemOperation.values().length];
+			var session = entry.getValue();
+			var item = (IItemOperations) session.source.stack.getItem();
+			var binding = session.binding;
+			if (binding == null || !player.isAlive() || player.isSpectator()
+					|| StunMobEffect.preventsActions(player)
+					|| now - session.refreshedAt > 40) {
+				receive(player, hand, operation, ItemOperationPhase.CANCEL, session.sequence);
+				continue;
+			}
+		}
+		for (var entry : List.copyOf(state.sources().entrySet())) {
+			var source = entry.getValue();
+			var buffered = source.buffered;
+			if (buffered != null) {
+				var current = source.stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
+				boolean targetValid = buffered.target() != null
+						&& current.find(buffered.target().id()).filter(buffered.target()::equals).isPresent();
+				boolean runtimeValid = buffered.runtimeId() == 0 || EntitySkillUtil.getActiveSkills(player).stream()
+						.anyMatch(runtime -> runtime.id() == buffered.runtimeId());
+				if (now >= buffered.expiresAt() || !targetValid || !runtimeValid) {
+					source.buffered = null;
+					ItemOperationResultPayload.send(player, buffered.inputId(), Result.INVALIDATED);
+				} else {
+					state.processingInput = buffered.inputId();
+					state.pinnedEntry = buffered.target();
+					state.forward = buffered.forward();
+					state.yaw = buffered.yaw();
+					try {
+						if (((IItemOperations) source.stack.getItem()).onOperation(player, entry.getKey(),
+								buffered.operation(), buffered.phase(), 0)) {
+							source.buffered = null;
+							ItemOperationResultPayload.send(player, buffered.inputId(), Result.ACCEPTED);
+						}
+					} finally {
+						state.processingInput = 0;
+						state.pinnedEntry = null;
+						state.forward = false;
+					}
+				}
+			}
+		}
+	}
+
+	static void refreshSources(Player player) {
+		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		for (var hand : InteractionHand.values()) {
+			var stack = player.getItemInHand(hand);
+			if (!stack.isEmpty() && !player.level().isClientSide() && stack.getItem() instanceof IItemOperations
+					&& !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
+				stack.set(LcDataComponents.WEAPON_SOURCE_ID, UUID.randomUUID());
+			}
+			if (!stack.isEmpty() && player.level() instanceof net.minecraft.server.level.ServerLevel level
+					&& stack.getItem() instanceof com.geckolib.animatable.GeoItem) {
+				com.geckolib.animatable.GeoItem.getOrAssignId(stack, level);
+			}
+			int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : -1;
+			var previous = state.sources().get(hand);
+			if (previous != null && previous.slot == slot && !stack.isEmpty()
+					&& previous.stack.getItem() == stack.getItem()
+					&& Objects.equals(previous.identity, stack.get(LcDataComponents.WEAPON_SOURCE_ID))) {
+				previous.stack = stack;
+				continue;
+			}
+			invalidateSource(player, hand);
+			if (!stack.isEmpty() && stack.getItem() instanceof IItemOperations) {
+				state.sources().put(hand, new ItemOperationState.Source(stack, slot));
+			}
+		}
+	}
+
+	static void invalidateSource(Player player, InteractionHand hand) {
+		var state = player.getExistingDataOrNull(LcAttachmentTypes.ITEM_OPERATIONS);
+		if (state == null) {
+			return;
+		}
+		var previous = state.sources().remove(hand);
+		if (previous == null) {
+			return;
+		}
+		if (player.isUsingItem() && player.getUsedItemHand() == hand) {
+			player.stopUsingItem();
+		}
+		for (var operation : ItemOperation.values()) {
+			var session = state.sessions().remove(ItemOperationState.key(hand, operation));
+			if (session != null && previous.stack.getItem() instanceof IItemOperations item) {
+				item.onOperation(player, hand, operation, ItemOperationPhase.CANCEL,
+						player.level().getGameTime() - session.startedAt);
+			}
+		}
+		if (previous.buffered != null) {
+			ItemOperationResultPayload.send(player, previous.buffered.inputId(), Result.INVALIDATED);
+		}
+		WeaponSkillUtil.cancelSource(player, hand);
+	}
+
+	private static void submit(Player player, InteractionHand hand, ItemOperationState.Source source,
+	                           ItemOperation operation, ItemOperationPhase phase, long held,
+	                           ItemOperationBinding binding) {
+		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		state.requestedEntry = null;
+		if (((IItemOperations) source.stack.getItem()).onOperation(player, hand, operation, phase, held)) {
+			ItemOperationResultPayload.send(player, state.processingInput, Result.ACCEPTED);
+		} else if (binding.bufferTicks() > 0 && source.buffered == null && state.requestedEntry != null) {
+			long runtimeId = EntitySkillUtil.getActiveSkills(player).stream()
+					.filter(runtime -> runtime.weaponSource() != null && runtime.weaponSource().hand() == hand)
+					.mapToLong(runtime -> runtime.id()).findFirst().orElse(0);
+			source.buffered = new ItemOperationState.Buffered(operation, phase,
+					player.level().getGameTime() + binding.bufferTicks(), state.processingInput, runtimeId,
+					state.requestedEntry, state.forward, state.yaw);
+			ItemOperationResultPayload.send(player, state.processingInput, Result.WAITING);
+		} else {
+			ItemOperationResultPayload.send(player, state.processingInput, Result.REJECTED);
+		}
+	}
+}

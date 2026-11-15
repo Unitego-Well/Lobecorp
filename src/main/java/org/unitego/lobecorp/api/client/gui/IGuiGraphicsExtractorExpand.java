@@ -548,7 +548,6 @@ public interface IGuiGraphicsExtractorExpand {
 						color
 				);
 			} else {
-				throw new IllegalArgumentException("Tile size must be positive, got " + tileWidth + "x" + tileHeight);
 			}
 		}
 	}

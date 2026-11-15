@@ -15,6 +15,7 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
 import org.unitego.lobecorp.client.horde.HordeRendering;
 import org.unitego.lobecorp.client.hud.RuntimeOverlayHud;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
+import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderDispatcher;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class ClientRenderingEvents {
@@ -25,8 +26,10 @@ public class ClientRenderingEvents {
 
 	@SubscribeEvent
 	public static void onExtract(ExtractLevelRenderStateEvent event) {
+		LcAnimationDisplays.beginFrame();
 		ConductorRendering.onExtract(event);
 		LcAnimationDisplays.onExtract(event);
+		VirtualEntityRenderDispatcher.extract(event);
 		HordeRendering.extract(event);
 		if (!Minecraft.getInstance().isPaused()) {
 			MidnightCleanupAtmosphere.extract(event.getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -40,6 +43,7 @@ public class ClientRenderingEvents {
 	public static void onCustomGeometry(SubmitCustomGeometryEvent event) {
 		ConductorRendering.onCustomGeometry(event);
 		LcAnimationDisplays.onSubmit(event);
+		VirtualEntityRenderDispatcher.submit(event);
 		HordeRendering.submit(event);
 	}
 

@@ -4,13 +4,13 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.VirtueRating;
+import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
 /// 可用于任意持有四德属性的生物，属性同步与持久化由引擎负责。

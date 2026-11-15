@@ -73,6 +73,10 @@ public class LcItemAnimationSession implements ILcTransformTarget {
 			session.binding.setRenderAnchor(renderAnchor);
 			session.binding.update();
 			session.animation = LcServerAnimations.play(player.level(), session, DEFINITION_ID);
+			if (session.animation == null || session.animation.isStopped()) {
+				session.close();
+				return session;
+			}
 			options.apply(session.animation);
 			session.animation.setPaused(!session.started);
 			LcAttachedItems.register(session.binding, stack, ItemDisplayContext.FIXED,
@@ -85,7 +89,11 @@ public class LcItemAnimationSession implements ILcTransformTarget {
 				failure.addSuppressed(cleanup);
 			}
 
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("物品动画启动失败，已关闭该次会话", failure);
+			return session;
 		}
 	}
 

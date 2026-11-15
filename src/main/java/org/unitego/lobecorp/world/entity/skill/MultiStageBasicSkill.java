@@ -18,12 +18,12 @@ public abstract class MultiStageBasicSkill<T extends LivingEntity> extends Multi
 	/// 本次普通攻击的判断框编号，完成和取消时使用同一入口清理。
 	protected static final TypedDataKey<Integer> HITBOX_ID = TypedDataKey.create();
 
-	public MultiStageBasicSkill(Properties properties, int stageCount, int sequenceCooldownTicks) {
-		this(properties, stageCount, DEFAULT_CONTINUATION_WINDOW_TICKS, sequenceCooldownTicks);
+	public MultiStageBasicSkill(Properties properties, int stageCount) {
+		this(properties, stageCount, DEFAULT_CONTINUATION_WINDOW_TICKS);
 	}
 
-	public MultiStageBasicSkill(Properties properties, int stageCount, int continuationWindowTicks, int sequenceCooldownTicks) {
-		super(properties, stageCount, continuationWindowTicks, sequenceCooldownTicks);
+	public MultiStageBasicSkill(Properties properties, int stageCount, int continuationWindowTicks) {
+		super(properties, stageCount, continuationWindowTicks);
 	}
 
 	@Override
@@ -39,7 +39,7 @@ public abstract class MultiStageBasicSkill<T extends LivingEntity> extends Multi
 	@Override
 	public boolean canBeOverridden(T entity, EntitySkillRuntime<T> runtime, IEntitySkill<?> replacement) {
 		return super.canBeOverridden(entity, runtime, replacement)
-				&& (replacement != this || runtime.sequenceStage() + 1 < stageCount());
+				&& (replacement.logic() != this || runtime.sequenceStage() + 1 < stageCount());
 	}
 
 	@Nullable

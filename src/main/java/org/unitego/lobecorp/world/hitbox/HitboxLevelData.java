@@ -8,6 +8,7 @@ import java.util.Map;
 public class HitboxLevelData {
 	private final Map<Integer, HitboxInstance> instances = new LinkedHashMap<>();
 	private final Map<Integer, ClientEntry> clientEntries = new LinkedHashMap<>();
+	private final Map<Integer, org.unitego.lobecorp.network.tc.HitboxBindingPayload> clientBindings = new LinkedHashMap<>();
 	private int nextId = 1;
 
 	protected int add(HitboxInstance instance) {
@@ -42,6 +43,7 @@ public class HitboxLevelData {
 	/// @param id Level 内实例编号
 	public void removeClient(int id) {
 		clientEntries.remove(id);
+		clientBindings.remove(id);
 	}
 
 	/// 清除不再被服务端更新的客户端镜像，防止离开跟踪范围后残留。
@@ -53,7 +55,47 @@ public class HitboxLevelData {
 
 	/// @return 当前客户端调试渲染快照
 	public Collection<HitboxSnapshot> clientSnapshots() {
-		return clientEntries.values().stream().map(ClientEntry::snapshot).toList();
+		return clientSnapshots(0);
+	}
+
+	public Collection<HitboxSnapshot> clientSnapshots(float partialTick) {
+		var result = new java.util.ArrayList<HitboxSnapshot>();
+		clientEntries.values().stream()
+				.filter(entry -> !clientBindings.containsKey(entry.snapshot().id()))
+				.map(ClientEntry::snapshot).forEach(result::add);
+		clientBindings.values().forEach(binding -> {
+			var snapshot = resolve(binding, partialTick);
+			if (snapshot != null) {
+				result.add(snapshot);
+			}
+		});
+		return result;
+	}
+
+	public void bindClient(org.unitego.lobecorp.network.tc.HitboxBindingPayload binding) {
+		clientBindings.put(binding.id(), binding);
+	}
+
+	private static HitboxSnapshot resolve(org.unitego.lobecorp.network.tc.HitboxBindingPayload binding, float partialTick) {
+		var snapshot = org.unitego.lobecorp.client.animation.LcClientAnimations.snapshot(binding.animationId());
+		if (snapshot == null || snapshot.stopped()) {
+			return null;
+		}
+		var skeleton = org.unitego.lobecorp.client.animation.LcClientAnimationResources.prepareContent(snapshot.content()).skeleton();
+		var pose = org.unitego.lobecorp.client.animation.LcClientAnimations.authoritativePose(binding.animationId(), partialTick);
+		if (skeleton == null || pose == null) {
+			return null;
+		}
+		var anchor = binding.locator() == null
+				? skeleton.boneTransform(pose, binding.bone(), snapshot.worldTransform())
+				: skeleton.locatorTransform(pose, binding.bone(), binding.locator(), snapshot.worldTransform());
+		var transform = anchor.compose(binding.offset());
+		var angles = transform.rotation().getEulerAnglesZYX(new org.joml.Vector3f());
+		double time = org.unitego.lobecorp.client.animation.LcClientAnimations.animationTime(binding.animationId(), partialTick);
+		return new HitboxSnapshot(binding.id(), binding.size(), transform.position(),
+				new net.minecraft.world.phys.Vec3(Math.toDegrees(angles.x), Math.toDegrees(angles.y),
+						Math.toDegrees(angles.z)),
+				binding.purpose(), time >= binding.startSeconds() && time < binding.endSeconds(), 0, null);
 	}
 
 	private record ClientEntry(HitboxSnapshot snapshot, long lastUpdateGameTime) {

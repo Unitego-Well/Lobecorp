@@ -5,6 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.NonNull;
@@ -21,7 +22,7 @@ public record EntitySkillDataSyncPayload(
 		int ownerId, boolean full,
 		Map<IEntitySkill<?>, Boolean> skills, Set<IEntitySkill<?>> removedSkills,
 		Map<EntitySkillGroup, Integer> groups, Set<EntitySkillGroup> removedGroups,
-		Map<IEntitySkill<?>, Long> cooldowns, Set<IEntitySkill<?>> removedCooldowns
+		Map<Identifier, Long> cooldowns, Set<Identifier> removedCooldowns
 ) implements IToClientPayload {
 	public static final Type<EntitySkillDataSyncPayload> TYPE = Lobecorp.type("entity_skill_data_sync");
 	public static final StreamCodec<RegistryFriendlyByteBuf, EntitySkillDataSyncPayload> STREAM_CODEC = new StreamCodec<>() {
@@ -30,7 +31,7 @@ public record EntitySkillDataSyncPayload(
 			return new EntitySkillDataSyncPayload(buffer.readVarInt(), buffer.readBoolean(),
 					SKILLS_CODEC.decode(buffer), SKILL_KEYS_CODEC.decode(buffer),
 					GROUPS_CODEC.decode(buffer), GROUP_KEYS_CODEC.decode(buffer),
-					COOLDOWNS_CODEC.decode(buffer), SKILL_KEYS_CODEC.decode(buffer));
+					COOLDOWNS_CODEC.decode(buffer), COOLDOWN_KEYS_CODEC.decode(buffer));
 		}
 
 		@Override
@@ -42,7 +43,7 @@ public record EntitySkillDataSyncPayload(
 			GROUPS_CODEC.encode(buffer, payload.groups);
 			GROUP_KEYS_CODEC.encode(buffer, payload.removedGroups);
 			COOLDOWNS_CODEC.encode(buffer, payload.cooldowns);
-			SKILL_KEYS_CODEC.encode(buffer, payload.removedCooldowns);
+			COOLDOWN_KEYS_CODEC.encode(buffer, payload.removedCooldowns);
 		}
 	};
 	private static final StreamCodec<RegistryFriendlyByteBuf, IEntitySkill<?>> SKILL_CODEC =
@@ -57,8 +58,10 @@ public record EntitySkillDataSyncPayload(
 			ByteBufCodecs.map(LinkedHashMap::new, GROUP_CODEC, ByteBufCodecs.VAR_INT);
 	private static final StreamCodec<RegistryFriendlyByteBuf, Set<EntitySkillGroup>> GROUP_KEYS_CODEC =
 			ByteBufCodecs.collection(LinkedHashSet::new, GROUP_CODEC);
-	private static final StreamCodec<RegistryFriendlyByteBuf, Map<IEntitySkill<?>, Long>> COOLDOWNS_CODEC =
-			ByteBufCodecs.map(LinkedHashMap::new, SKILL_CODEC, ByteBufCodecs.VAR_LONG);
+	private static final StreamCodec<RegistryFriendlyByteBuf, Map<Identifier, Long>> COOLDOWNS_CODEC =
+			ByteBufCodecs.map(LinkedHashMap::new, Identifier.STREAM_CODEC, ByteBufCodecs.VAR_LONG);
+	private static final StreamCodec<RegistryFriendlyByteBuf, Set<Identifier>> COOLDOWN_KEYS_CODEC =
+			ByteBufCodecs.collection(LinkedHashSet::new, Identifier.STREAM_CODEC);
 
 	public EntitySkillDataSyncPayload {
 		skills = Collections.unmodifiableMap(new LinkedHashMap<>(skills));

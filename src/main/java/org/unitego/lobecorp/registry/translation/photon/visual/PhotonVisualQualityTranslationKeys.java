@@ -24,10 +24,6 @@ public interface PhotonVisualQualityTranslationKeys {
 			"World effects", "世界特效");
 	String GROUP_ANIMATIONS = TranslationRegistry.register(group("animations"),
 			"Entity animations", "实体动画");
-	String GROUP_MODELS = TranslationRegistry.register(group("models"),
-			"Model detail", "模型精细度");
-	String GROUP_CACHE = TranslationRegistry.register(group("cache"),
-			"Cache", "缓存");
 	String GROUP_ADAPTATION = TranslationRegistry.register(group("adaptation"),
 			"Adaptive response", "自适应响应");
 	String GROUP_GENERAL = TranslationRegistry.register(group("general"),
@@ -90,63 +86,6 @@ public interface PhotonVisualQualityTranslationKeys {
 			"Exempt controller names", "免降采样的控制器");
 	String ANIMATIONS_EXEMPT_CONTROLLERS_TOOLTIP = TranslationRegistry.register(description("animations.exemptControllers"),
 			"Comma-separated exact animation controller names.", "以英文逗号分隔控制器名称，列表中的控制器不降低动画采样率。");
-
-	String MODELS_ENABLED = TranslationRegistry.register(label("models.enabled"),
-			"Reduce model detail", "启用模型简化");
-	String MODELS_ENABLED_TOOLTIP = TranslationRegistry.register(description("models.enabled"),
-			"Automatically bake distant LOD for complex effect meshes and opted-in entity models.", "为复杂特效网格和显式接入的实体模型自动烘焙远距离简化层级。");
-	String MODELS_NEAR_DISTANCE = TranslationRegistry.register(label("models.nearDistance"),
-			"Near distance (blocks)", "中档起始距离（格）");
-	String MODELS_NEAR_DISTANCE_TOOLTIP = TranslationRegistry.register(description("models.nearDistance"),
-			"Distance where medium model simplification starts.", "达到此距离后使用中距离模型简化，单位为格。");
-	String MODELS_FAR_DISTANCE = TranslationRegistry.register(label("models.farDistance"),
-			"Far distance (blocks)", "远档起始距离（格）");
-	String MODELS_FAR_DISTANCE_TOOLTIP = TranslationRegistry.register(description("models.farDistance"),
-			"Distance where far model simplification starts.", "达到此距离后使用远距离模型简化，单位为格。");
-	String MODELS_MINIMUM_TRIANGLES = TranslationRegistry.register(label("models.minimumTriangles"),
-			"Minimum triangles", "最低三角形数");
-	String MODELS_MINIMUM_TRIANGLES_TOOLTIP = TranslationRegistry.register(description("models.minimumTriangles"),
-			"Effect meshes below this triangle count keep their original geometry.", "少于此三角形数量的特效网格保持原样。");
-	String MODELS_MEDIUM_GRID = TranslationRegistry.register(label("models.mediumGrid"),
-			"Medium grid detail", "中距离网格精度");
-	String MODELS_MEDIUM_GRID_TOOLTIP = TranslationRegistry.register(description("models.mediumGrid"),
-			"Spatial clustering divisions at medium distance. Higher values retain more detail.", "中距离空间聚类的分段数，数值越大保留的细节越多。");
-	String MODELS_FAR_GRID = TranslationRegistry.register(label("models.farGrid"),
-			"Far grid detail", "远距离网格精度");
-	String MODELS_FAR_GRID_TOOLTIP = TranslationRegistry.register(description("models.farGrid"),
-			"Spatial clustering divisions at far distance. Higher values retain more detail.", "远距离空间聚类的分段数，数值越大保留的细节越多。");
-	String MODELS_ALLOW_PLANAR_EFFECTS = TranslationRegistry.register(label("models.allowPlanarEffects"),
-			"Allow planar effects", "允许特效平面简化");
-	String MODELS_ALLOW_PLANAR_EFFECTS_TOOLTIP = TranslationRegistry.register(description("models.allowPlanarEffects"),
-			"Also requires per-emitter permission. Compresses geometry without baking shader output into an image.", "还需具体发射器允许平面简化；仅压缩几何，不将着色器输出烘焙为图片。");
-	String MODELS_MEDIUM_CUBE_DETAIL_SIZE = TranslationRegistry.register(label("models.mediumCubeDetailSize"),
-			"Medium detail size", "中距离细节尺寸");
-	String MODELS_MEDIUM_CUBE_DETAIL_SIZE_TOOLTIP = TranslationRegistry.register(description("models.mediumCubeDetailSize"),
-			"Small entity details below this size may be omitted. 16 model units equal one block; primary geometry is retained.", "可省略的中距离小细节尺寸；16 模型单位等于 1 格，骨骼主要几何保留。");
-	String MODELS_FAR_CUBE_DETAIL_SIZE = TranslationRegistry.register(label("models.farCubeDetailSize"),
-			"Far detail size", "远距离细节尺寸");
-	String MODELS_FAR_CUBE_DETAIL_SIZE_TOOLTIP = TranslationRegistry.register(description("models.farCubeDetailSize"),
-			"Small entity details below this size may be omitted. Uses model units; zero disables omission.", "可省略的远距离小细节尺寸，使用模型单位；0 表示不省略。");
-	String MODELS_MINIMUM_ENTITY_CUBES = TranslationRegistry.register(label("models.minimumEntityCubes"),
-			"Minimum entity cubes", "最低实体立方体数");
-	String MODELS_MINIMUM_ENTITY_CUBES_TOOLTIP = TranslationRegistry.register(description("models.minimumEntityCubes"),
-			"GeckoLib models below this cube count keep their original geometry.", "少于此立方体数量的 GeckoLib 模型保持原样。");
-	String MODELS_EXEMPT_MODELS = TranslationRegistry.register(label("models.exemptModels"),
-			"Exempt model sources", "免简化的模型来源");
-	String MODELS_EXEMPT_MODELS_TOOLTIP = TranslationRegistry.register(description("models.exemptModels"),
-			"Comma-separated entity registry IDs or exact effect emitter names.", "以英文逗号分隔实体注册 ID 或特效发射器内部名称，列表中的模型保持完整。");
-	String CACHE_CACHE_ENTRIES = TranslationRegistry.register(label("cache.cacheEntries"),
-			"Cache entry limit", "缓存条目上限");
-	String CACHE_CACHE_ENTRIES_TOOLTIP = TranslationRegistry.register(description("cache.cacheEntries"),
-			"Maximum entries per model cache. Cleared on resource reload and world exit.", "每种模型缓存的最大条目数，资源重载和退出世界时清理。");
-	String CACHE_CACHE_MI_B = TranslationRegistry.register(label("cache.cacheMiB"),
-			"Cache budget (MiB)", "缓存预算（MiB）");
-	String CACHE_CACHE_MI_B_TOOLTIP = TranslationRegistry.register(description("cache.cacheMiB"),
-			"Memory budget per model cache in MiB.", "每种模型缓存的内存预算，单位为 MiB。");
-	String CACHE_MAX_BAKES_PER_FRAME = TranslationRegistry.register(label("cache.maxBakesPerFrame"),
-			"New bakes per frame", "每帧最大烘焙数");
-	String CACHE_MAX_BAKES_PER_FRAME_TOOLTIP = TranslationRegistry.register(description("cache.maxBakesPerFrame"),
-			"Maximum new model bakes per cache per frame. Draws original geometry when the budget is exhausted.", "每种缓存每帧最多新烘焙的模型数，预算不足时暂时绘制原模型。");
 
 	String ADAPTATION_REDUCE_SECONDS = TranslationRegistry.register(label("adaptation.reduceSeconds"),
 			"Reduction response (s)", "降低响应时间（秒）");

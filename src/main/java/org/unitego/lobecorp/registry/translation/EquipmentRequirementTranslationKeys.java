@@ -1,0 +1,17 @@
+package org.unitego.lobecorp.registry.translation;
+
+public interface EquipmentRequirementTranslationKeys {
+	String TITLE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.title", "Usage requirements", "使用要求");
+	String ENTRY = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.entry", "%s (%s): %s", "%s（%s）：%s");
+	String FORTITUDE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.fortitude", "Fortitude", "勇气");
+	String PRUDENCE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.prudence", "Prudence", "谨慎");
+	String TEMPERANCE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.temperance", "Temperance", "自律");
+	String JUSTICE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.justice", "Justice", "正义");
+	String COMPOSITE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.composite", "Composite", "综合");
+	String RATING = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.rating", "rating", "评级");
+	String RAW_VALUE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.raw_value", "raw value", "原值");
+	String AT_LEAST = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.at_least", "≥ %s", "≥ %s");
+	String AT_MOST = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.at_most", "≤ %s", "≤ %s");
+	String BETWEEN = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.between", "≥ %s and ≤ %s", "≥ %s 且 ≤ %s");
+	String ONE_OF = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.one_of", "= any of {%s}", "= {%s} 中任一值");
+}

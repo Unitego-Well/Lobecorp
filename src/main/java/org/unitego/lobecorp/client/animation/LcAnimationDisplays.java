@@ -33,11 +33,16 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.attachment.LcClientAttachments;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorContext;
+import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderDispatcher;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
+import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
 
 import java.util.*;
 
@@ -46,9 +51,38 @@ public class LcAnimationDisplays {
 	private static final ContextKey<List<DisplayFrame>> FRAMES =
 			new ContextKey<>(Lobecorp.id("animation_displays"));
 	private static final Map<UUID, ILcAnimationDisplay> DISPLAYS = new LinkedHashMap<>();
-	// 显示对象随快照重建，旋转分支由绑定生命周期保存。
+	private static final Map<ModelKey, ModelDisplay> MODELS = new HashMap<>();
+	private static final Map<LcAnimationContent, Map<Identifier, GeoObjectRenderer<ModelDisplay, Void, GeoRenderState>>> MODEL_RENDERERS =
+			new IdentityHashMap<>();
+	private static final Set<ModelKey> USED_MODELS = new HashSet<>();
+	private static Object modelGeneration = GeckoLibResources.getBakedModels();
+	private static Object animationGeneration = GeckoLibResources.getBakedAnimations();
 	private static final Map<UUID, ItemRotationHistory> ITEM_ROTATIONS = new LinkedHashMap<>();
 	private static List<DisplayFrame> firstPersonFrames = List.of();
+
+	public static void beginFrame() {
+		if (modelGeneration != GeckoLibResources.getBakedModels() || animationGeneration != GeckoLibResources.getBakedAnimations()) {
+			MODEL_RENDERERS.clear();
+			MODELS.clear();
+			modelGeneration = GeckoLibResources.getBakedModels();
+			animationGeneration = GeckoLibResources.getBakedAnimations();
+		}
+		MODELS.keySet().retainAll(USED_MODELS);
+		USED_MODELS.clear();
+		var content = Collections.newSetFromMap(new IdentityHashMap<LcAnimationContent, Boolean>());
+		for (var display : MODELS.values()) {
+			if (display.content != null) {
+				content.add(display.content);
+			}
+		}
+		MODEL_RENDERERS.keySet().retainAll(content);
+	}
+
+	public static ILcAnimationDisplay.Frame modelFrame(UUID animationId, Identifier texture, Level level, float partialTick) {
+		var key = new ModelKey(animationId, texture);
+		USED_MODELS.add(key);
+		return MODELS.computeIfAbsent(key, _ -> new ModelDisplay(animationId, texture)).extract(level, partialTick);
+	}
 
 	public static void register(UUID targetId, ILcAnimationDisplay display) {
 		DISPLAYS.put(targetId, display);
@@ -59,7 +93,15 @@ public class LcAnimationDisplays {
 
 	/// targetId 可以是播放或附着 UUID，animationId 指定该显示模型自身的动画实例。
 	public static void registerModel(UUID targetId, UUID animationId, Identifier texture) {
-		register(targetId, new ModelDisplay(animationId, texture));
+		var level = Minecraft.getInstance().level;
+		if (level == null) {
+			return;
+		}
+		remove(targetId);
+		var entity = new StaticVirtualEntity(VirtualEntityTypes.STATIC.get(), level);
+		entity.setModel(animationId, texture);
+		entity.setModelTarget(targetId);
+		VirtualEntities.add(entity);
 	}
 
 	public static void registerItem(UUID targetId, ItemStack stack, ItemDisplayContext context) {
@@ -131,6 +173,7 @@ public class LcAnimationDisplays {
 	public static void submitRenderAnchors(LcRenderAnchorContext context, SubmitNodeCollector collector,
 	                                       CameraRenderState camera, int light) {
 		LcClientAttachments.publish(context);
+		VirtualEntityRenderDispatcher.submitAnchors(context, collector, camera, light);
 		// 世界提交结束会清空 LevelRenderState，第一人称随后继续消费本次提取冻结的显示数据。
 		var frames = context.view().equals(LcRenderAnchorContext.FIRST_PERSON_VIEW) ? firstPersonFrames
 				: Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.getRenderData(FRAMES);
@@ -156,14 +199,29 @@ public class LcAnimationDisplays {
 
 	/// 接入方在显示对象自身结束时注销；失去追踪只隐藏，不改变显示对象生命周期。
 	public static void remove(UUID id) {
+		var level = Minecraft.getInstance().level;
+		if (level != null && level.hasData(LcAttachmentTypes.VIRTUAL_ENTITIES)) {
+			for (var entity : VirtualEntities.data(level).entities().values()) {
+				if (id.equals(entity.modelTarget())) {
+					entity.remove();
+				}
+			}
+		}
 		DISPLAYS.remove(id);
 		ITEM_ROTATIONS.remove(id);
 	}
 
 	public static void clear() {
+		MODELS.clear();
+		MODEL_RENDERERS.clear();
+		USED_MODELS.clear();
+		VirtualEntityRenderDispatcher.clear();
 		DISPLAYS.clear();
 		ITEM_ROTATIONS.clear();
 		firstPersonFrames = List.of();
+	}
+
+	private record ModelKey(UUID animation, Identifier texture) {
 	}
 
 	private record DisplayFrame(ILcAnimationDisplay.Frame display, LcClientAttachments.@Nullable Frame binding,
@@ -301,12 +359,16 @@ public class LcAnimationDisplays {
 	private static class ModelDisplay implements GeoAnimatable, ILcAnimationDisplay {
 		private final UUID animationId;
 		private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-		private final GeoObjectRenderer<ModelDisplay, Void, GeoRenderState> renderer;
+		private final Identifier texture;
 		private @Nullable LcAnimationContent content;
 
 		private ModelDisplay(UUID animationId, Identifier texture) {
 			this.animationId = animationId;
-			renderer = new GeoObjectRenderer<>(new LcServerGeoModel<>(() -> Objects.requireNonNull(content), texture)) {
+			this.texture = texture;
+		}
+
+		private static GeoObjectRenderer<ModelDisplay, Void, GeoRenderState> renderer(LcAnimationContent content, Identifier texture) {
+			return new GeoObjectRenderer<>(new LcServerGeoModel<>(() -> content, texture)) {
 				@Override
 				public void adjustRenderPose(RenderPassInfo<GeoRenderState> renderPassInfo) {
 					// GeckoLib 模型原生面向 -Z，公共模型空间面向 +Z。
@@ -318,14 +380,16 @@ public class LcAnimationDisplays {
 		@Override
 		public Frame extract(Level level, float partialTick) {
 			var snapshot = LcClientAnimations.snapshot(animationId);
-			if (snapshot == null) {
+			var pose = snapshot == null ? null : LcClientAnimations.visualPose(animationId, partialTick);
+			if (pose == null) {
 				return (_, _, _, _) -> {
 				};
 			}
 
 			content = snapshot.content();
+			var renderer = MODEL_RENDERERS.computeIfAbsent(content, _ -> new HashMap<>())
+					.computeIfAbsent(texture, _ -> renderer(content, texture));
 			var state = renderer.fillRenderState(this, null, renderer.createRenderState(this, null), partialTick);
-			var pose = Objects.requireNonNull(LcClientAnimations.visualPose(animationId, partialTick));
 			return (poses, collector, camera, light) -> {
 				state.addGeckolibData(DataTickets.PACKED_LIGHT, light);
 				renderer.performRenderPass(state, poses, collector, camera,

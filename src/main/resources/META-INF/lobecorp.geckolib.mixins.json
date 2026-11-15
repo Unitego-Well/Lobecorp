@@ -9,8 +9,7 @@
 		"geckolib.client.RenderPassInfoMixin",
 		"geckolib.client.AnimationControllerMixin",
 		"geckolib.client.ControllerStateLodMixin",
-		"geckolib.client.AnimationProcessorLodMixin",
-		"geckolib.client.CuboidModelLodMixin"
+		"geckolib.client.AnimationProcessorLodMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

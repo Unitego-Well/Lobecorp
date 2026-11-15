@@ -63,6 +63,7 @@ public class PhotonNamedNativeTracks implements AutoCloseable {
 		private final Map<FXObject, Value> values = new HashMap<>();
 		private final Set<FXObject> seen = new HashSet<>();
 		private final Map<FXObject, Float> nativeValues = new HashMap<>();
+
 		public Speeds(FXRuntime runtime) {
 			this.runtime = runtime;
 		}

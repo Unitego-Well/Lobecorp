@@ -64,7 +64,7 @@ public class HordeResourcePrewarm implements PreparableReloadListener {
 
 			// 延迟投递避免执行器内联时递归或连续占用渲染线程；不阻塞等待 CPU 采样。
 			CompletableFuture.runAsync(() -> advance(definitions, executor, completion, started, step + 1),
-					CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS, executor))
+							CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS, executor))
 					.exceptionally(exception -> {
 						fail(completion, exception);
 						return null;

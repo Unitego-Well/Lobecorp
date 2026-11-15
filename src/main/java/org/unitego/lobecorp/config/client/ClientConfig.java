@@ -31,6 +31,7 @@ public class ClientConfig {
 		private static ModConfigSpec build() {
 			DamageParticleConfig.init();
 			PlayerHudConfig.init();
+			WeaponHintConfig.init();
 			VisualQualityConfig.init();
 			HordeVisualConfig.init();
 			return BUILDER.build();

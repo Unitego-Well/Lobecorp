@@ -14,10 +14,28 @@ import java.util.function.UnaryOperator;
 public interface LcCreativeModeTabs {
 	DeferredRegister<CreativeModeTab> REGISTER = Lobecorp.register(BuiltInRegistries.CREATIVE_MODE_TAB);
 
-	DeferredHolder<CreativeModeTab, CreativeModeTab> DEFAULT = register(REGISTER, "lobecorp", "Lobecorp", "脑叶公司", b -> b, (_, output) -> {
-		addRegistryItem(LcItems.REGISTER, output);
-		addRegistryItem(SpawnEggItems.REGISTER, output);
-	});
+	DeferredHolder<CreativeModeTab, CreativeModeTab> DEFAULT = register(REGISTER, "lobecorp", "Lobecorp Tools", "脑叶公司·工具",
+			b -> b.icon(() -> WarpItems.WARP_ANCHOR.get().getDefaultInstance()), (_, output) -> {
+				output.accept(WarpItems.WARP_ANCHOR.get());
+				output.accept(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get());
+				output.accept(TestItems.SUSPENDED_BELL.get());
+			});
+	DeferredHolder<CreativeModeTab, CreativeModeTab> FOOD = register(REGISTER, "food", "Lobecorp Food", "脑叶公司·食物",
+			b -> b.icon(() -> FoodItems.CANNED_ENKEPHALIN.get().getDefaultInstance()),
+			(_, output) -> output.accept(FoodItems.CANNED_ENKEPHALIN.get()));
+	DeferredHolder<CreativeModeTab, CreativeModeTab> SPAWN_EGGS = register(REGISTER, "spawn_eggs", "Lobecorp Spawn Eggs", "脑叶公司·刷怪蛋",
+			b -> b.icon(() -> SpawnEggItems.SWEEPER.get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(SpawnEggItems.REGISTER, output));
+	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_CURIOS = register(REGISTER, "ego_curios", "E.G.O Gifts", "E.G.O饰品",
+			b -> b.icon(() -> EgoCuriosItems.BENEDICTION.get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(EgoCuriosItems.REGISTER, output));
+
+	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_WEAPONS = register(REGISTER, "ego_weapons", "E.G.O Weapons", "E.G.O武器",
+			b -> b.icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(EgoWeaponItems.REGISTER, output));
+	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
+			b -> b.icon(() -> EgoArmorItems.PENITENCE_CHESTPLATE.get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(EgoArmorItems.REGISTER, output));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);

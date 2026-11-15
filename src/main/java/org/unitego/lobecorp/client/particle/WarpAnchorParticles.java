@@ -5,8 +5,8 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.core.particles.DustParticleOptions;
 import org.unitego.lobecorp.client.LcColors;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
-import org.unitego.lobecorp.world.item.WarpAnchorItem;
 import org.unitego.lobecorp.world.item.component.WarpAnchor;
+import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 import java.util.ArrayList;
 import java.util.List;

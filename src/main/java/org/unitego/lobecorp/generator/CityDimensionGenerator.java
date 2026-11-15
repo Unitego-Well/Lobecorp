@@ -7,16 +7,16 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.CachedOutput;
+import net.minecraft.data.DataProvider;
+import net.minecraft.data.PackOutput;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.timeline.Timeline;
-import net.minecraft.data.CachedOutput;
-import net.minecraft.data.registries.VanillaRegistries;
-import net.minecraft.data.DataProvider;
-import net.minecraft.data.PackOutput;
 import org.unitego.lobecorp.registry.world.LcLevels;
 import org.unitego.lobecorp.registry.world.LcWorldClocks;
 
@@ -33,7 +33,7 @@ public class CityDimensionGenerator implements DataProvider {
 	}
 
 	private static <T> JsonObject vanilla(HolderLookup.Provider lookup, ResourceKey<? extends Registry<T>> registry,
-	                                    String name, Codec<T> codec) {
+	                                      String name, Codec<T> codec) {
 		var value = lookup.lookupOrThrow(registry).getOrThrow(ResourceKey.create(registry, Identifier.withDefaultNamespace(name))).value();
 		return codec.encodeStart(lookup.createSerializationContext(JsonOps.INSTANCE), value).getOrThrow().getAsJsonObject();
 	}

@@ -225,7 +225,7 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	/// 浪潮虚拟清道夫的模型与动画资源标识。
 	public static final Identifier SWEEPER_MODEL = Lobecorp.id("entity/sweeper_a");
 	public static final String RUN_ANIMATION = "run";
-	public static final Identifier SWEEPER_TEXTURE = Lobecorp.id("textures/entity/sweeper_a.png");
+	public static final Identifier SWEEPER_TEXTURE = Lobecorp.id("geckolib/textures/entity/sweeper_a.png");
 	/// 走廊端点判定阈值，单位为格。
 	public static final double CORRIDOR_END_EPSILON = 0.001;
 	/// 曲线键保持原顺序，外部只能采样，不能修改控制点。

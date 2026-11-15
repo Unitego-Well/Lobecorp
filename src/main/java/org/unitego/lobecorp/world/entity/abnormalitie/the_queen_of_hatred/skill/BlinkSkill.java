@@ -46,7 +46,7 @@ public class BlinkSkill extends EntitySkill<TheQueenOfHatred> {
 		Vec3 target = EntityFacingUtil.targetPosition(queen, runtime, false);
 		if (target != null) {
 			double distance = Math.min(maximumDistance(), target.subtract(queen.position()).horizontalDistance());
-			runtime.setPlannedMovement(EntityFacingUtil.horizontalDirection(queen, target).scale(distance / durationTicks()));
+			runtime.setPlannedMovement(EntityFacingUtil.horizontalDirection(queen, target).scale(distance / runtime.skill().durationTicks()));
 		}
 	}
 

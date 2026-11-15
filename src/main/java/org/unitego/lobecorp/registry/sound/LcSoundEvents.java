@@ -28,6 +28,7 @@ public interface LcSoundEvents {
 		SweeperSoundEvents.init();
 		MidnightCleanupSoundEvents.init();
 		EnkephalinSoundEvents.init();
+		EgoEquipmentSoundEvents.init();
 		REGISTER.register(bus);
 	}
 }

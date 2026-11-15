@@ -5,18 +5,18 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectManager;
 import org.unitego.lobecorp.world.hitbox.*;
 import org.unitego.lobecorp.world.hitbox.geometry.RingCylinderSize;
+import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 
 /// 憎恶皇后的环形退散冲击波。
 public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
@@ -37,7 +37,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		if (queen.level() instanceof ServerLevel level) {
-			EntitySkillEffectManager.add(new RepelWaveEffect(queen, level, runtime));
+			SkillVirtualEntities.add(new RepelWaveEffect(queen, level, runtime));
 		}
 	}
 
@@ -60,7 +60,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 	}
 
 	/// 憎恶皇后退散技能释放的脱手环形冲击波。
-	public static class RepelWaveEffect extends EntitySkillEffect {
+	public static class RepelWaveEffect extends SkillVirtualEntity {
 		/// 冲击波和视觉效果的总存在时间，单位为游戏刻。
 		private static final int WAVE_DURATION_TICKS = 20;
 		/// 排斥波生成时的半径，单位为方块。
@@ -99,12 +99,31 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 					return true;
 				}
 		);
-		private final HitboxInstance hitbox;
+		private HitboxInstance hitbox;
+		private TheQueenOfHatred sourceQueen;
+		private EntitySkillRuntime<TheQueenOfHatred> sourceRuntime;
 		private double radius = INITIAL_WAVE_RADIUS;
+
+		public RepelWaveEffect(org.unitego.lobecorp.world.virtualentity.VirtualEntityType<?> type,
+		                       net.minecraft.world.level.Level level) {
+			super(type, level);
+		}
 
 		public RepelWaveEffect(TheQueenOfHatred queen, ServerLevel level,
 		                       EntitySkillRuntime<TheQueenOfHatred> runtime) {
-			super(level, queen.position(), WAVE_DURATION_TICKS, queen, false, null, false);
+			super(org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.QUEEN_REPEL.get(),
+					level, queen.position(), WAVE_DURATION_TICKS, queen, false, null, false);
+			sourceQueen = queen;
+			sourceRuntime = runtime;
+		}
+
+		@Override
+		protected void onAdded() {
+			if (!(level() instanceof ServerLevel level) || sourceQueen == null) {
+				return;
+			}
+			var queen = sourceQueen;
+			var runtime = sourceRuntime;
 			hitbox = HitboxManager.create(HITBOX_TEMPLATE, level, position(), WAVE_DURATION_TICKS);
 			hitbox.setSource(queen);
 			hitbox.setEntitySkillEffectDebugInfo(new EntitySkillEffectDebugInfo(getClass().getSimpleName(),
@@ -146,7 +165,9 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 
 		@Override
 		protected void onRemoved() {
-			HitboxManager.remove(level(), hitbox.id());
+			if (hitbox != null) {
+				HitboxManager.remove(serverLevel(), hitbox.id());
+			}
 		}
 
 		private boolean intersectsCurrentWave(LivingEntity target) {

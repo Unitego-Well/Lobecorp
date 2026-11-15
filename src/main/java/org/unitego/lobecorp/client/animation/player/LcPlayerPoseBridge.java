@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
@@ -23,12 +24,9 @@ import java.util.*;
 
 /// 原链单次执行并记录明确阶段增量；每层完成自身贡献后，才按优先级叠加和过渡。
 public class LcPlayerPoseBridge {
-	private static final List<String> BODY_PARTS = List.of("head", "body", "right_arm", "left_arm", "right_leg", "left_leg");
 	private static final Set<ArmPose> VANILLA_ARM_POSES = Set.of(ArmPose.EMPTY, ArmPose.ITEM, ArmPose.BLOCK,
 			ArmPose.BOW_AND_ARROW, ArmPose.THROW_TRIDENT, ArmPose.CROSSBOW_CHARGE, ArmPose.CROSSBOW_HOLD,
 			ArmPose.SPYGLASS, ArmPose.TOOT_HORN, ArmPose.BRUSH, ArmPose.SPEAR);
-	// 公共骨架脚底原点转换为原版头顶原点，并抵消渲染器的 Y/Z 翻转。
-	private static final double VANILLA_MODEL_HEIGHT = 24.0 / 16;
 	// 与锁定的 26.1.2 AnimationUtils.bobModelPart 完全一致，不重复调用可能被扩展的原生方法。
 	private static final float BOB_Z_FREQUENCY = 0.09F;
 	private static final float BOB_X_FREQUENCY = 0.067F;
@@ -163,7 +161,7 @@ public class LcPlayerPoseBridge {
 		boolean continuing = previous != null && previous.revision() == snapshot.playbackRevision()
 				&& previous.stopped() == snapshot.stopped();
 		var direct = LcPlayerPoseContribution.of(target, layer.policy(),
-				continuing ? previous.displayed() : null);
+				continuing ? previous.displayed() : null, layer.channels());
 		LcPlayerPoseContribution origin;
 		LcPlayerPoseContribution displayed;
 		boolean replacement = false;
@@ -202,7 +200,10 @@ public class LcPlayerPoseBridge {
 			}
 		}
 
-		for (var entry : Objects.requireNonNull(scope.frame).externalSources().entrySet()) {
+		if (scope.frame == null) {
+			return result;
+		}
+		for (var entry : scope.frame.externalSources().entrySet()) {
 			double weight = policy.sourceWeight(entry.getKey());
 			if (weight <= 0) {
 				continue;
@@ -230,26 +231,31 @@ public class LcPlayerPoseBridge {
 	private static LcPlayerModelPose mapped(LcPlayerModelPose initial, LcPlayerPoseFrame.Layer layer,
 	                                        @Nullable LayerHistory previous) {
 		var skeleton = LcClientAnimationResources.skeleton(layer.frame().snapshot().content());
+		var rig = Objects.requireNonNull(skeleton.playerRig() == null
+				? LcClientAnimationResources.playerRig() : skeleton.playerRig(), "玩家骨架缺少动画映射");
+		var bodyBones = rig.bodyBones();
+		var modelHeight = rig.modelHeight();
 		var values = new LinkedHashMap<>(initial.parts());
 		var rootBind = LcPlayerModelPose.transform(initial.parts().get("root"));
 		var root = skeleton.bones().containsKey("root")
-				? deformation(skeleton.boneTransform(layer.pose(), "root", LcTransform.identity()),
-				skeleton.boneTransform(LcSkeletalPose.empty(), "root", LcTransform.identity())).compose(rootBind)
-				: rootBind;
-		values.put("root", LcPlayerModelPose.pose(root));
+				? deformation(skeleton.boneMatrix(layer.pose(), "root", LcTransform.identity()),
+				skeleton.boneMatrix(LcSkeletalPose.empty(), "root", LcTransform.identity()), modelHeight)
+				.mul(rootBind.matrix())
+				: rootBind.matrix();
+		values.put("root", LcPlayerModelPose.pose(LcTransform.fromMatrix(root)));
 		var effectiveRoot = initial.blend(new LcPlayerModelPose(values),
 				(bone, channel) -> selected(layer.policy(), bone, channel) ? 1.0 : 0.0,
 				layer.policy().transitions().rotationTransitionMode()).parts().get("root");
 		var inverseRoot = LcPlayerModelPose.transform(effectiveRoot).matrix().invert();
-		for (var bone : BODY_PARTS) {
-			if (!skeleton.bones().containsKey(bone)) {
+		for (var bone : bodyBones) {
+			if (!skeleton.bones().containsKey(bone) || !initial.parts().containsKey(bone)) {
 				continue;
 			}
 
 			var bind = LcPlayerModelPose.transform(initial.parts().get(bone));
-			var delta = deformation(skeleton.boneTransform(layer.pose(), bone, LcTransform.identity()),
-					skeleton.boneTransform(LcSkeletalPose.empty(), bone, LcTransform.identity()));
-			var world = delta.matrix().mul(rootBind.matrix()).mul(bind.matrix());
+			var delta = deformation(skeleton.boneMatrix(layer.pose(), bone, LcTransform.identity()),
+					skeleton.boneMatrix(LcSkeletalPose.empty(), bone, LcTransform.identity()), modelHeight);
+			var world = delta.mul(rootBind.matrix()).mul(bind.matrix());
 			values.put(bone, LcPlayerModelPose.pose(LcTransform.fromMatrix(new Matrix4d(inverseRoot).mul(world))));
 		}
 
@@ -260,7 +266,7 @@ public class LcPlayerPoseBridge {
 
 		values = new LinkedHashMap<>(result.parts());
 		for (var bone : skeleton.bones().keySet()) {
-			if ((bone.equals("root") || BODY_PARTS.contains(bone)) && values.containsKey(bone)
+			if ((bone.equals("root") || bodyBones.contains(bone)) && values.containsKey(bone)
 					&& directAngles(skeleton, layer.pose(), bone, layer.policy())) {
 				var part = values.get(bone);
 				var bind = initial.parts().get(bone);
@@ -296,10 +302,10 @@ public class LcPlayerPoseBridge {
 		return true;
 	}
 
-	private static LcTransform deformation(LcTransform animated, LcTransform bind) {
-		var basis = new Matrix4d().translation(0, VANILLA_MODEL_HEIGHT, 0).scale(1, -1, -1);
-		var delta = animated.matrix().mul(bind.matrix().invert());
-		return LcTransform.fromMatrix(new Matrix4d(basis).mul(delta).mul(new Matrix4d(basis).invert()));
+	private static Matrix4d deformation(Matrix4dc animated, Matrix4dc bind, double modelHeight) {
+		var basis = new Matrix4d().translation(0, modelHeight, 0).scale(1, -1, -1);
+		var delta = new Matrix4d(animated).mul(new Matrix4d(bind).invert());
+		return new Matrix4d(basis).mul(delta).mul(new Matrix4d(basis).invert());
 	}
 
 	private static boolean selected(LcPlayerAnimationPolicy policy, String bone, Channel channel) {

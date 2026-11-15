@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.animation.behavior;
 
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
@@ -10,8 +12,6 @@ import java.util.Set;
 
 /// 显式声明根运动通道及执行策略；碰撞裁剪不暂停动画时间，也不补偿受阻位移。
 public record LcRootMotion(String bone, Set<Axis> axes, boolean localSpace, MotionExecutor executor) {
-	/// 原版碰撞求解必须借用来源实体的包围盒，不能推测独立对象的碰撞形状。
-	private static final String ENTITY_REQUIRED_MESSAGE = "colliding root motion requires a source entity";
 
 	public LcRootMotion {
 		Objects.requireNonNull(bone);
@@ -29,6 +29,29 @@ public record LcRootMotion(String bone, Set<Axis> axes, boolean localSpace, Moti
 		return new LcRootMotion(bone, axes, localSpace, LcRootMotion::applyColliding);
 	}
 
+	public static LcRootMotion velocity(String bone, Set<Axis> axes, boolean localSpace) {
+		return new LcRootMotion(bone, axes, localSpace, LcRootMotion::applyVelocity);
+	}
+
+	public static void stopVelocity(LcAnimationInstance instance) {
+		applyVelocity(instance, Vec3.ZERO);
+	}
+
+	private static void applyVelocity(LcAnimationInstance instance, Vec3 requestedDelta) {
+		var source = instance.sourceEntity();
+		var root = instance.definition().rootMotion();
+		if (source == null || root == null || !(source.level() instanceof ServerLevel level)) {
+			return;
+		}
+
+		var previous = source.getDeltaMovement();
+		var axes = root.axes();
+		source.setDeltaMovement(axes.contains(Axis.X) ? requestedDelta.x : previous.x,
+				axes.contains(Axis.Y) ? requestedDelta.y : previous.y,
+				axes.contains(Axis.Z) ? requestedDelta.z : previous.z);
+		level.getChunkSource().sendToTrackingPlayersAndSelf(source, new ClientboundSetEntityMotionPacket(source));
+	}
+
 	private static void applyDirect(LcAnimationInstance instance, Vec3 requestedDelta) {
 		var target = instance.ownerTarget();
 		var previous = target.transform();
@@ -39,7 +62,7 @@ public record LcRootMotion(String bone, Set<Axis> axes, boolean localSpace, Moti
 	private static void applyColliding(LcAnimationInstance instance, Vec3 requestedDelta) {
 		var source = instance.sourceEntity();
 		if (source == null) {
-			throw new IllegalArgumentException(ENTITY_REQUIRED_MESSAGE);
+			return;
 		}
 
 		var level = instance.ownerTarget().level();

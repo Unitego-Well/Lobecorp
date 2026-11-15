@@ -51,8 +51,8 @@ public class ScreenTextContent implements IScreenParticleContent {
 	public ScreenTextContent(Component text, int outlineColor) {
 		var level = Minecraft.getInstance().level;
 		var ops = level == null ? NbtOps.INSTANCE : level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
-		var encoded = ComponentSerialization.CODEC.encodeStart(ops, Objects.requireNonNull(text)).getOrThrow();
-		this.text = ComponentSerialization.CODEC.parse(ops, encoded).getOrThrow();
+		var encoded = ComponentSerialization.CODEC.encodeStart(ops, Objects.requireNonNullElse(text, Component.empty())).result();
+		this.text = encoded.flatMap(value -> ComponentSerialization.CODEC.parse(ops, value).result()).orElseGet(Component::empty);
 		this.outlineColor = outlineColor;
 	}
 

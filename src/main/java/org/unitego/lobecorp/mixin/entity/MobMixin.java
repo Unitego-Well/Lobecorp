@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 
 @Mixin(Mob.class)
@@ -32,7 +33,7 @@ public abstract class MobMixin {
 
 	@Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$preventStunnedAttack(ServerLevel level, Entity target, CallbackInfoReturnable<Boolean> cir) {
-		if (StunMobEffect.preventsActions((Mob) (Object) this)) {
+		if (StunMobEffect.preventsActions((Mob) (Object) this) || ResourceBreakUtil.preventsCombat((Mob) (Object) this)) {
 			cir.setReturnValue(false);
 		}
 	}

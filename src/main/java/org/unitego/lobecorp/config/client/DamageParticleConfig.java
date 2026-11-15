@@ -13,10 +13,11 @@ public class DamageParticleConfig {
 	public static final ModConfigSpec.IntValue MAX_ACTIVE;
 	public static final ModConfigSpec.IntValue POOL_CAPACITY;
 	public static final ModConfigSpec.IntValue OUTLINE_COLOR;
+	public static final ModConfigSpec.BooleanValue SHOW_TYPE_ICON;
 	private static final boolean DEFAULT_ENABLED = true;
 	private static final boolean DEFAULT_MERGE_ENABLED = true;
 	/// 新命中与实例首次命中位置的最大距离，单位为格。
-	private static final double DEFAULT_MERGE_RADIUS = 1;
+	private static final double DEFAULT_MERGE_RADIUS = 0.2;
 	/// 新建或续期后的剩余寿命，单位为客户端 tick。
 	private static final int DEFAULT_LIFETIME_TICKS = 30;
 	/// 同时存活的屏幕粒子上限，超限时优先回收最旧实例。
@@ -44,7 +45,9 @@ public class DamageParticleConfig {
 			POOL_CAPACITY = builder.comment("空闲实例壳的保留上限；零表示不保留。")
 					.translation(ClientConfigTranslationKeys.DAMAGE_PARTICLES_POOL_CAPACITY).defineInRange("poolCapacity", DEFAULT_POOL_CAPACITY, 0, Integer.MAX_VALUE);
 			builder.pop().translation(ClientConfigTranslationKeys.DAMAGE_PARTICLES_APPEARANCE).push("appearance");
-			OUTLINE_COLOR = builder.comment("数字描边颜色，使用有符号 ARGB 整数；零关闭描边。")
+			SHOW_TYPE_ICON = builder.translation(ClientConfigTranslationKeys.DAMAGE_PARTICLES_SHOW_TYPE_ICON)
+					.define("showTypeIcon", true);
+			OUTLINE_COLOR = builder.comment("零关闭数字描边；非零时使用各伤害和恢复类型的独立配色。")
 					.translation(ClientConfigTranslationKeys.DAMAGE_PARTICLES_OUTLINE_COLOR).defineInRange("outlineColor", DEFAULT_OUTLINE_COLOR, Integer.MIN_VALUE, Integer.MAX_VALUE);
 			builder.pop(2);
 

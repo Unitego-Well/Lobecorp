@@ -12,6 +12,7 @@ import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
@@ -115,9 +116,11 @@ public class LcClientAnimations {
 
 			double time = snapshot.timeSeconds();
 			var overrides = snapshot.poseOverrides();
+			if (!snapshot.paused() && !snapshot.stopped()) {
+				time = playbackTime(frame, partialTick);
+			}
 			if (!snapshot.stopped() && frame.previous.playbackRevision() == snapshot.playbackRevision()) {
 				var progress = weight(frame, partialTick);
-				time = frame.previous.timeSeconds() + (time - frame.previous.timeSeconds()) * progress;
 				overrides = interpolate(frame.previous.poseOverrides(), overrides, progress);
 			}
 
@@ -127,7 +130,10 @@ public class LcClientAnimations {
 					fadeIn, fadeOut));
 		}
 
-		result.sort(Comparator.comparingInt((PlayerFrame frame) -> Objects.requireNonNull(frame.snapshot().playerPolicy()).priority())
+		result.sort(Comparator.comparingInt((PlayerFrame frame) -> org.unitego.lobecorp.animation.player.PlayerAnimationLayers.weight(
+						Objects.requireNonNull(frame.snapshot().playerPolicy()).layer()))
+				.thenComparing(frame -> Objects.requireNonNull(frame.snapshot().playerPolicy()).layer().toString())
+				.thenComparingInt(frame -> Objects.requireNonNull(frame.snapshot().playerPolicy()).priority())
 				.thenComparing(frame -> frame.snapshot().instanceId()));
 		return List.copyOf(result);
 	}
@@ -156,6 +162,30 @@ public class LcClientAnimations {
 	public static double renderServerTick(UUID id, float partialTick) {
 		var frame = FRAMES.get(id);
 		return frame == null ? 0 : renderServerTick(frame, partialTick);
+	}
+
+	private static double playbackTime(Frame frame, float partialTick) {
+		return frame.current.paused() || frame.current.stopped() ? frame.current.timeSeconds()
+				: LcAnimationClock.sampleTime(frame.clockSeconds, frame.clockTick,
+				gameTime() + (double) partialTick, frame.current.speed(), false);
+	}
+
+	public static double animationTime(UUID id, float partialTick) {
+		var frame = FRAMES.get(id);
+		return frame == null ? 0 : playbackTime(frame, partialTick);
+	}
+
+	public static @Nullable LcSkeletalPose authoritativePose(UUID id, float partialTick) {
+		var frame = FRAMES.get(id);
+		if (frame == null) {
+			return null;
+		}
+		var clip = LcClientAnimationResources.contentClip(frame.current.content(), frame.current.animationName());
+		double time = playbackTime(frame, partialTick);
+		double duration = clip.durationSeconds();
+		double sampleTime = clip.looping() && duration > 0 ? time % duration : Math.min(time, duration);
+		var pose = clip.sample(sampleTime, new VisualQueries(frame.current.parameters()));
+		return removeRootChannels(merge(pose, frame.current.poseOverrides()), frame.current);
 	}
 
 	private static void pruneExpired() {
@@ -313,8 +343,7 @@ public class LcClientAnimations {
 		var time = revised ? frame.current.timeSeconds()
 				: frame.previous.timeSeconds() + (frame.current.timeSeconds() - frame.previous.timeSeconds()) * weight;
 		if (!frame.current.paused() && !frame.current.stopped()) {
-			time = frame.clockSeconds + Math.max(0, gameTime() - frame.clockTick + partialTick)
-					* frame.current.speed() / LcAnimationInstance.TICKS_PER_SECOND;
+			time = playbackTime(frame, partialTick);
 		}
 		var duration = clip.durationSeconds();
 		var sampleTime = duration <= 0 ? 0 : clip.looping()
@@ -510,14 +539,14 @@ public class LcClientAnimations {
 				return variables.getOrDefault(key.substring(2), 0.0);
 			}
 
-			throw new IllegalArgumentException(name);
+			return 0;
 		}
 
 		@Override
 		public void set(String name, double value) {
 			var key = normalize(name);
 			if (!key.startsWith("v.") && !key.startsWith("t.")) {
-				throw new IllegalArgumentException(name);
+				return;
 			}
 
 			variables.put(key, value);

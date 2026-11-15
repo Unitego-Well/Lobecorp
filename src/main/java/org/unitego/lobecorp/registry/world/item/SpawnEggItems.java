@@ -8,7 +8,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.world.item.LcSpawnEggItem;
+import org.unitego.lobecorp.world.item.spawn.LcSpawnEggItem;
 
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;

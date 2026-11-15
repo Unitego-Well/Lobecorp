@@ -14,6 +14,9 @@ import org.unitego.lobecorp.registry.LcPayloads;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.conductor.ConductorTicketControllers;
 import org.unitego.lobecorp.registry.world.entity.EntityAttributeCreation;
+import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+
+import java.util.List;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LobecorpEvents {
@@ -40,6 +43,13 @@ public class LobecorpEvents {
 	@SubscribeEvent
 	public static void addCommonAttributes(EntityAttributeModificationEvent event) {
 		EntityAttributeCreation.addCommonAttributes(event);
+		for (var type : event.getTypes()) {
+			for (var attribute : List.of(LcAttributes.ATTACK_SPEED_MAIN_HAND, LcAttributes.ATTACK_SPEED_OFF_HAND)) {
+				if (!event.has(type, attribute)) {
+					event.add(type, attribute);
+				}
+			}
+		}
 	}
 
 	@SubscribeEvent

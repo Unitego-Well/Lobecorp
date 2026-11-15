@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
 import net.minecraft.client.Minecraft;
-import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -17,6 +16,8 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.client.damage.DamageActionReports;
+import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
@@ -31,16 +32,18 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupMusi
 import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
-import org.unitego.lobecorp.client.horde.HordeMeshCache;
 import org.unitego.lobecorp.client.horde.HordeGroundCache;
+import org.unitego.lobecorp.client.horde.HordeMeshCache;
 import org.unitego.lobecorp.client.hud.HudLayerManager;
 import org.unitego.lobecorp.client.hud.PlayerStatusHud;
 import org.unitego.lobecorp.client.hud.RuntimeOverlayHud;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
 import org.unitego.lobecorp.client.hud.filter.DamageFilter;
 import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
-import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
+import org.unitego.lobecorp.client.item.equipment.EgoEquipmentClient;
+import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.particle.WarpAnchorParticles;
+import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectTrial;
@@ -52,7 +55,7 @@ import org.unitego.lobecorp.client.visual.camera.CameraControl;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
-import org.unitego.lobecorp.util.animation.LcModelLodUtil;
+import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
@@ -178,7 +181,6 @@ public class ClientRuntimeEvents {
 		QueenBeamEffects.clear();
 		PhotonRuntimeFactory.invalidateWorld();
 		PhotonFrameCapture.cancel();
-		LcModelLodUtil.clear();
 	}
 
 	@SubscribeEvent
@@ -198,7 +200,6 @@ public class ClientRuntimeEvents {
 			ScreenParticles.clear();
 			RuntimeOverlayHud.INSTANCE.clearChildren();
 			TextParticleClient.clear();
-			LcModelLodUtil.clear();
 			LcClientAnimations.clearWorld();
 			QueenBeamEffects.clear();
 			PhotonRuntimeFactory.invalidateWorld();
@@ -227,18 +228,23 @@ public class ClientRuntimeEvents {
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onVisualFrameEnd(RenderFrameEvent.Post event) {
 		MidnightCleanupAtmosphere.frameEnd();
-		LcModelLodUtil.endFrame();
 		PhotonRuntimeFactory.onFrameEnd();
 	}
 
 	@SubscribeEvent
 	public static void onClientTick(ClientTickEvent.Post event) {
+		DamageActionReports.digging();
+		EgoEquipmentClient.tick();
 		PhotonRuntimeFactory.onTick();
 		PhotonRepeatedEffectTrial.tick();
 		QueenBeamPerformanceTrial.tick();
 		var level = Minecraft.getInstance().level;
 		if (level != null) {
 			LcAttachments.tick(level);
+			if (!Minecraft.getInstance().isPaused()) {
+				VirtualEntities.tick(level);
+				VirtualEntities.finishTick(level);
+			}
 		}
 
 		LcPlayerAnimationRuntime.tick();
@@ -297,6 +303,18 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onInteractionKeyMapping(InputEvent.InteractionKeyMappingTriggered event) {
+		if (Minecraft.getInstance().player != null && event.isAttack()
+				&& ResourceBreakUtil.preventsCombat(Minecraft.getInstance().player)) {
+			event.setCanceled(true);
+			event.setSwingHand(false);
+			return;
+		}
+
+		if (EgoEquipmentClient.attack(event.isAttack()) || EgoEquipmentClient.use(event.isUseItem())) {
+			event.setCanceled(true);
+			event.setSwingHand(false);
+		}
+		DamageActionReports.attackMiss(event.isAttack());
 		Minecraft minecraft = Minecraft.getInstance();
 
 		if (minecraft.player == null || !StunMobEffect.preventsActions(minecraft.player)

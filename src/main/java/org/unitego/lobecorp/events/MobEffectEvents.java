@@ -2,6 +2,8 @@ package org.unitego.lobecorp.events;
 
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -11,11 +13,15 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.level.CityDimensions;
-import net.minecraft.world.item.BucketItem;
+import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
+import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
+import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
+import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.level.CityDimensions;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class MobEffectEvents {
@@ -49,15 +55,39 @@ public class MobEffectEvents {
 
 	@SubscribeEvent
 	public static void onAttackEntity(AttackEntityEvent event) {
-		if (StunMobEffect.preventsActions(event.getEntity())) {
+		if (StunMobEffect.preventsActions(event.getEntity()) || ResourceBreakUtil.preventsCombat(event.getEntity())) {
 			event.setCanceled(true);
+		}
+
+		if (!event.isCanceled() && !event.getEntity().level().isClientSide()
+				&& event.getEntity().getMainHandItem().getItem() instanceof IEgoWeapon weapon) {
+			if (!org.unitego.lobecorp.world.item.operation.WeaponNativeAttack.active(event.getEntity())) {
+				event.setCanceled(true);
+			} else if (!weapon.canUse(event.getEntity())) {
+				event.setCanceled(true);
+			} else {
+				EgoEquipmentUtil.beginCombat(event.getEntity(), weapon);
+			}
+		}
+
+		if (!event.isCanceled() && !event.getEntity().level().isClientSide()) {
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.ATTACK, "", 1);
 		}
 	}
 
 	@SubscribeEvent
 	public static void onItemUseStart(LivingEntityUseItemEvent.Start event) {
-		if (StunMobEffect.preventsActions(event.getEntity())) {
+		if (StunMobEffect.preventsActions(event.getEntity())
+				|| ResourceBreakUtil.preventsCombat(event.getEntity()) && event.getItem().getItem() instanceof ProjectileWeaponItem) {
 			event.setCanceled(true);
+		}
+
+		if (!event.isCanceled() && !event.getEntity().level().isClientSide()) {
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.ITEM_USE, "", 1);
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.ITEM, "", 1);
 		}
 	}
 
@@ -83,6 +113,13 @@ public class MobEffectEvents {
 				|| StunMobEffect.preventsActions(event.getEntity())) {
 			event.setCancellationResult(InteractionResult.FAIL);
 			event.setCanceled(true);
+		}
+
+		if (!event.isCanceled() && !event.getEntity().level().isClientSide()) {
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.ITEM_USE, "", 1);
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.ITEM, "", 1);
 		}
 	}
 
@@ -116,6 +153,12 @@ public class MobEffectEvents {
 		if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.ABORT
 				&& StunMobEffect.preventsActions(event.getEntity())) {
 			event.setCanceled(true);
+		}
+
+		if (!event.isCanceled() && event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.ABORT
+				&& !event.getEntity().level().isClientSide()) {
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.DIG, "", 1);
 		}
 	}
 

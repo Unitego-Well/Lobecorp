@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.host.HudFrame;
 import org.unitego.lobecorp.client.hud.host.HudSession;
 import org.unitego.lobecorp.client.hud.host.HudSessionTracker;
@@ -89,12 +90,17 @@ public final class HudLayerManager {
 		}
 
 		var entry = requireEntry(id);
-		if (entry.temporarilyHidden || !entry.visible.getAsBoolean()) {
-			return;
+		try {
+			if (entry.temporarilyHidden || !entry.visible.getAsBoolean()) {
+				return;
+			}
+			ensureHost(entry, frame.screenWidth(), frame.screenHeight());
+			Objects.requireNonNull(entry.host).render(frame);
+		} catch (RuntimeException failure) {
+			entry.clear();
+			entry.temporarilyHidden = true;
+			Lobecorp.LOGGER.warn("HUD 更新失败，已暂时停用：{}", id, failure);
 		}
-
-		ensureHost(entry, frame.screenWidth(), frame.screenHeight());
-		Objects.requireNonNull(entry.host).render(frame);
 	}
 
 	private void synchronizeSession(HudSession nextSession) {
@@ -181,7 +187,7 @@ public final class HudLayerManager {
 		}
 
 		if (failure != null) {
-			throw failure;
+			Lobecorp.LOGGER.warn("部分 HUD 清理失败", failure);
 		}
 	}
 
@@ -220,7 +226,7 @@ public final class HudLayerManager {
 			}
 
 			if (failure != null) {
-				throw failure;
+				Lobecorp.LOGGER.warn("HUD 宿主清理失败", failure);
 			}
 		}
 

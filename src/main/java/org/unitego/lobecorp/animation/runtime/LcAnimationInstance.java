@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
@@ -28,12 +29,7 @@ public class LcAnimationInstance {
 	/// Minecraft 逻辑时钟的每秒刻数，资源时间使用秒。
 	public static final double TICKS_PER_SECOND = 20;
 	private static final String DIFFERENT_LEVEL = "Animation attachment must belong to the same level";
-	private static final String INVALID_SPEED = "Animation speed must be finite and non-negative";
-	private static final String INVALID_TIME = "Animation time must be finite and non-negative";
 	private static final String ROOT_REQUIRED = "Root motion mapping requires a top-level skeleton bone";
-	private static final String INSTANCE_STOPPED = "Animation instance has already stopped";
-	private static final String READ_ONLY_PARAMETER = "Animation parameter must be a variable: ";
-	private static final String TERMINATION_REQUIRED = "Stopped animation requires a termination reason";
 
 	private final UUID id = UUID.randomUUID();
 	private final ServerLevel level;
@@ -59,6 +55,7 @@ public class LcAnimationInstance {
 	private double timeSeconds;
 	private double speed = 1;
 	private boolean paused;
+	private long freezeUntilTick;
 	private boolean stopped;
 	private boolean finishPending;
 	private boolean automaticStop = true;
@@ -154,7 +151,7 @@ public class LcAnimationInstance {
 	/// 现有 at/onTick 回调可切换本次视觉策略，资源时间与实际行为不因此重启。
 	public void setPlayerPolicy(@Nullable LcPlayerAnimationPolicy policy) {
 		if (stopped) {
-			throw new IllegalStateException(INSTANCE_STOPPED);
+			return;
 		}
 
 		if (!Objects.equals(playerPolicy, policy)) {
@@ -166,10 +163,14 @@ public class LcAnimationInstance {
 
 	/// 参数变化重建当前位置的采样基线，不把轨迹幅度的变化补成瞬移。
 	public void setParameter(String name, double value) {
+		if (stopped || name == null || !Double.isFinite(value)) {
+			return;
+		}
+
 		String parameter = name.replace("variable.", "v.").replace("temp.", "t.");
 
 		if (parameter.startsWith("q.") || parameter.startsWith("query.")) {
-			throw new IllegalArgumentException(READ_ONLY_PARAMETER + name);
+			return;
 		}
 
 		if (!parameter.startsWith("v.") && !parameter.startsWith("t.")) {
@@ -188,7 +189,10 @@ public class LcAnimationInstance {
 		} catch (RuntimeException | Error exception) {
 			parameters.clear();
 			parameters.putAll(previousParameters);
-			throw exception;
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画参数更新失败，已保留原参数：{}", name, exception);
 		}
 	}
 
@@ -197,8 +201,8 @@ public class LcAnimationInstance {
 	}
 
 	public void setSpeed(double value) {
-		if (!Double.isFinite(value) || value < 0) {
-			throw new IllegalArgumentException(INVALID_SPEED);
+		if (stopped || !Double.isFinite(value) || value < 0) {
+			return;
 		}
 
 		speed = value;
@@ -218,8 +222,8 @@ public class LcAnimationInstance {
 
 	/// 显式跳转不重放历史动作，也不把时间差补为实际位移。
 	public void seek(double seconds) {
-		if (!Double.isFinite(seconds) || seconds < 0) {
-			throw new IllegalArgumentException(INVALID_TIME);
+		if (stopped || !Double.isFinite(seconds) || seconds < 0) {
+			return;
 		}
 
 		double previousTime = timeSeconds;
@@ -237,21 +241,28 @@ public class LcAnimationInstance {
 			markVisualRevision();
 		} catch (RuntimeException | Error exception) {
 			timeSeconds = previousTime;
-			throw exception;
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画跳转失败，已保留原播放位置", exception);
 		}
 	}
 
 	/// 修改生成本实例的新内容版本，不触碰数据包底稿或其他播放实例。
 	public void editContent(Consumer<JsonObject> modelEdit, Consumer<JsonObject> animationEdit) {
-		var model = JsonParser.parseString(content.modelJson()).getAsJsonObject();
-		var animation = JsonParser.parseString(content.animationJson()).getAsJsonObject();
-		modelEdit.accept(model);
-		animationEdit.accept(animation);
+		if (stopped || modelEdit == null || animationEdit == null) {
+			return;
+		}
+
 		var previousContent = content;
 		var previousSkeleton = skeleton;
 		var previousClip = clip;
 
 		try {
+			var model = JsonParser.parseString(content.modelJson()).getAsJsonObject();
+			var animation = JsonParser.parseString(content.animationJson()).getAsJsonObject();
+			modelEdit.accept(model);
+			animationEdit.accept(animation);
 			installContent(LcAnimationContent.of(content.modelId(), content.animationId(), model.toString(), animation.toString()));
 			var sampled = sampleResult(sampleTime(timeSeconds), 0, new LinkedHashMap<>(parameters));
 			var consumed = consumeRootChannels(sampled.pose());
@@ -265,7 +276,10 @@ public class LcAnimationInstance {
 			content = previousContent;
 			skeleton = previousSkeleton;
 			clip = previousClip;
-			throw exception;
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画内容修改失败，已保留原内容", exception);
 		}
 	}
 
@@ -283,14 +297,25 @@ public class LcAnimationInstance {
 		return skeleton.locatorTransform(pose, bone, locator, ownerTarget.transform());
 	}
 
+	public void freezeForTicks(int ticks) {
+		freezeUntilTick = level.getGameTime() + ticks;
+	}
+
+	private boolean clockPaused() {
+		return paused || level.getGameTime() < freezeUntilTick;
+	}
+
+	public LcTransform sampleAnchor(double seconds, String bone, @org.jspecify.annotations.Nullable String locator) {
+		var sampled = consumeRootChannels(sample(sampleTime(seconds), new LinkedHashMap<>(parameters)));
+		var root = ownerTarget.transform();
+		return locator == null ? skeleton.boneTransform(sampled, bone, root)
+				: skeleton.locatorTransform(sampled, bone, locator, root);
+	}
+
 	/// 仅此入口创建的绑定随本次播放释放；独立绑定不归动画所有。
 	public LcAttachmentBinding attach(ILcTransformTarget target, ILcAttachmentAnchor anchor) {
-		if (stopped) {
-			throw new IllegalStateException(INSTANCE_STOPPED);
-		}
-
-		if (target.level() != level) {
-			throw new IllegalArgumentException(DIFFERENT_LEVEL);
+		if (stopped || target.level() != level) {
+			return LcAttachmentBinding.inactive(target, anchor);
 		}
 
 		var binding = LcAttachments.bind(target, anchor);
@@ -305,6 +330,15 @@ public class LcAnimationInstance {
 	}
 
 	public void advance() {
+		try {
+			advanceInternal();
+		} catch (RuntimeException failure) {
+			stop(LcAnimationTermination.UNAVAILABLE);
+			Lobecorp.LOGGER.warn("动画更新失败，已终止该次播放：{}", id, failure);
+		}
+	}
+
+	private void advanceInternal() {
 		long tick = level.getGameTime();
 
 		if (stopped || lastTick == tick) {
@@ -324,7 +358,7 @@ public class LcAnimationInstance {
 			return;
 		}
 
-		double delta = paused ? 0 : speed / TICKS_PER_SECOND;
+		double delta = clockPaused() ? 0 : speed / TICKS_PER_SECOND;
 		long revision = timelineRevision;
 		var beforeTick = new LinkedHashMap<>(parameters);
 		var tickContext = new LcAnimationContext(this, sampleTime(timeSeconds), delta, parameters);
@@ -338,7 +372,7 @@ public class LcAnimationInstance {
 			}
 		}
 
-		delta = paused ? 0 : speed / TICKS_PER_SECOND;
+		delta = clockPaused() ? 0 : speed / TICKS_PER_SECOND;
 		double previousTime = timeSeconds;
 		var beforeSampling = new LinkedHashMap<>(parameters);
 		var previousPose = beforeTick.equals(parameters) ? rawPose
@@ -359,7 +393,8 @@ public class LcAnimationInstance {
 		fireActions(previousTime, timeSeconds);
 
 		if (!stopped && revision == timelineRevision) {
-			finishPending = automaticStop && !clip.looping() && timeSeconds >= clip.durationSeconds();
+			finishPending = automaticStop && !clip.looping() && !clip.holdsLastFrame()
+					&& timeSeconds >= clip.durationSeconds();
 		}
 	}
 
@@ -372,9 +407,8 @@ public class LcAnimationInstance {
 			return;
 		}
 
-		Objects.requireNonNull(reason);
-		if (reason == LcAnimationTermination.NONE) {
-			throw new IllegalArgumentException(TERMINATION_REQUIRED);
+		if (reason == null || reason == LcAnimationTermination.NONE) {
+			reason = LcAnimationTermination.STOPPED;
 		}
 
 		stopped = true;
@@ -385,26 +419,12 @@ public class LcAnimationInstance {
 		LcAttachments.releaseWriter(level, ownerTarget.identity(), this);
 		attachments.forEach(LcAttachmentBinding::release);
 		attachments.clear();
-		Throwable failure = null;
-
 		for (var action : definition.stopActions()) {
 			try {
 				action.accept(this);
-			} catch (RuntimeException | Error exception) {
-				if (failure == null) {
-					failure = exception;
-				} else {
-					failure.addSuppressed(exception);
-				}
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("动画终止回调失败：{}", id, exception);
 			}
-		}
-
-		if (failure instanceof RuntimeException exception) {
-			throw exception;
-		}
-
-		if (failure instanceof Error error) {
-			throw error;
 		}
 	}
 
@@ -418,7 +438,7 @@ public class LcAnimationInstance {
 	public LcAnimationSnapshot snapshot() {
 		LcRootMotion root = definition.rootMotion();
 		return new LcAnimationSnapshot(id, sourceEntity == null ? -1 : sourceEntity.getId(), definitionId, content,
-				definition.animationName(), timeSeconds, speed, paused, stopped, pose, context().snapshotParameters(),
+				definition.animationName(), timeSeconds, speed, clockPaused(), stopped, pose, context().snapshotParameters(),
 				ownerTarget.transform(), root == null ? null : root.bone(),
 				root == null ? Set.of() : root.axes(), playerPolicy, level.getGameTime(), playbackRevision,
 				startedTick, stoppedTick, termination, poseOverrides);

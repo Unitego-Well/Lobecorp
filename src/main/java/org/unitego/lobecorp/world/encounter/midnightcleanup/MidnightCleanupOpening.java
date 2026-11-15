@@ -9,9 +9,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.util.encounter.MidnightCleanupViewUtil;
+import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeSavedData;
-import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 
 import java.util.*;
 

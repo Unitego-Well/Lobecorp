@@ -138,6 +138,7 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 		policy.channels().forEach(buffer::writeEnum);
 		buffer.writeDouble(policy.weight());
 		buffer.writeVarInt(policy.priority());
+		Identifier.STREAM_CODEC.encode(buffer, policy.layer());
 		LcAnimationTransitionSettings.STREAM_CODEC.encode(buffer, policy.transitions());
 		buffer.writeBoolean(policy.firstPersonArms());
 	}
@@ -166,6 +167,7 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 		}
 
 		return new LcPlayerAnimationPolicy(sources, bones, channels, buffer.readDouble(), buffer.readVarInt(),
+				Identifier.STREAM_CODEC.decode(buffer),
 				LcAnimationTransitionSettings.STREAM_CODEC.decode(buffer), buffer.readBoolean());
 	}
 

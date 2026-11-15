@@ -1,0 +1,91 @@
+package org.unitego.lobecorp.client.item.curio;
+
+import com.geckolib.constant.DataTickets;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.GeoArmorRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Vector3f;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
+import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
+import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.client.ICurioRenderer;
+
+import java.util.List;
+
+/// 复用GeckoLib护甲骨骼适配与Curios渲染回调，使用提交阶段的父模型姿态。
+public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRenderState> implements ICurioRenderer {
+	public GeoCurioRenderer(String path) {
+		super(new GeoModel<>() {
+			@Override
+			public Identifier getModelResource(GeoRenderState state) {
+				return Lobecorp.id("curio/" + path);
+			}
+
+			@Override
+			public Identifier getTextureResource(GeoRenderState state) {
+				return Lobecorp.id("geckolib/textures/curio/" + path + ".png");
+			}
+
+			@Override
+			public Identifier getAnimationResource(EgoCurioItem item) {
+				return Lobecorp.id("curio/" + path);
+			}
+		});
+	}
+
+	@Override
+	public void adjustModelBonesForRender(RenderPassInfo<HumanoidRenderState> pass, BoneSnapshots snapshots) {
+		var state = pass.renderState();
+		var base = state.getGeckolibData(BASE_MODEL);
+		var slot = state.getGeckolibData(CURRENT_SLOT);
+		if (base == null || slot == null) {
+			return;
+		}
+
+		for (var segment : getSegmentsForSlot(state, slot)) {
+			snapshots.get(getBoneNameForSegment(state, segment)).ifPresent(snapshot -> {
+				var part = segment.modelPartGetter.apply(base);
+				var pos = segment.modelPartMatcher.apply(new Vector3f(part.x, part.y, part.z));
+				snapshot.setRotX(-part.xRot).setRotY(-part.yRot).setRotZ(part.zRot)
+						.setTranslateX(pos.x).setTranslateY(pos.y).setTranslateZ(pos.z);
+			});
+		}
+	}
+
+	@Override
+	public <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void render(
+			ItemStack stack, SlotContext context, PoseStack poses, SubmitNodeCollector collector, int light,
+			S state, RenderLayerParent<S, M> parent, EntityRendererProvider.Context rendererContext, float yaw, float pitch) {
+		if (!(parent.getModel() instanceof HumanoidModel<?> model) || !(stack.getItem() instanceof EgoCurioItem item)) {
+			return;
+		}
+
+		boolean head = switch (item.slot()) {
+			case "headwear", "head", "hindbrain", "eye", "face", "cheek", "mask", "mouth" -> true;
+			default -> false;
+		};
+		var data = new RenderData(stack, head ? EquipmentSlot.HEAD : EquipmentSlot.CHEST, context.entity(), model);
+		var renderState = new HumanoidRenderState();
+		renderState.ageInTicks = state.ageInTicks;
+		fillRenderState(item, data, renderState, 0);
+		renderState.addGeckolibData(DataTickets.PACKED_LIGHT, light);
+		renderState.addGeckolibData(LcDataTickets.CURIO_SLOT, context.identifier());
+		var camera = Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
+		performRenderPass(renderState, poses, collector, camera, List.of());
+	}
+}

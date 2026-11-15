@@ -51,7 +51,7 @@ public class HitboxSweep {
 		travel += r * Math.toRadians(Math.abs(delta.x) + Math.abs(delta.y) + Math.abs(delta.z)) * span;
 		double count = Math.ceil(travel / SAMPLE_DISTANCE);
 		if (!Double.isFinite(count) || count >= Long.MAX_VALUE) {
-			throw new IllegalArgumentException("Sweep resolution exceeds representable sample count");
+			return false;
 		}
 		long steps = Math.max(1, (long) count);
 		for (long index = 0; ; index++) {

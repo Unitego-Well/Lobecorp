@@ -6,9 +6,12 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.common.data.SoundDefinition;
 import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
+import org.unitego.lobecorp.registry.sound.EgoEquipmentSoundEvents;
 import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.registry.sound.MidnightCleanupSoundEvents;
+import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
+
+import java.util.List;
 
 public class SoundGenerator extends SoundDefinitionsProvider {
 	public SoundGenerator(PackOutput output) {
@@ -17,6 +20,12 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 
 	@Override
 	public void registerSounds() {
+		for (var event : List.of(EgoEquipmentSoundEvents.SOLEMN_BLACK,
+				EgoEquipmentSoundEvents.SOLEMN_WHITE,
+				EgoEquipmentSoundEvents.SOLEMN_BLACK_STRONG,
+				EgoEquipmentSoundEvents.SOLEMN_WHITE_STRONG)) {
+			add(event, definition().with(sound(Lobecorp.id("equipment/" + event.getId().getPath()))));
+		}
 		add(EnkephalinSoundEvents.OPEN, definition().with(sound(Lobecorp.id("enkephalin/open")).volume(0.5).pitch(0.5).attenuationDistance(8)));
 		add(EnkephalinSoundEvents.DRINK, definition().with(
 				sound(Lobecorp.id("enkephalin/drink")).volume(0.5).pitch(0.5).attenuationDistance(8),

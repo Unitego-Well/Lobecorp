@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 @NullMarked
 public class LcMolangParser extends MathParser {
 	private static final String INVALID_ASSIGNMENT = "Molang 赋值目标必须是变量";
-	private static final String MISSING_CONTEXT = "Molang 求值必须处于动画采样上下文中";
+	private static final ILcAnimationQueries EMPTY_QUERIES = _ -> 0;
 
 	private final ThreadLocal<@Nullable ILcAnimationQueries> activeQueries = new ThreadLocal<>();
 
@@ -121,6 +121,6 @@ public class LcMolangParser extends MathParser {
 	}
 
 	private ILcAnimationQueries context() {
-		return Objects.requireNonNull(activeQueries.get(), MISSING_CONTEXT);
+		return Objects.requireNonNullElse(activeQueries.get(), EMPTY_QUERIES);
 	}
 }

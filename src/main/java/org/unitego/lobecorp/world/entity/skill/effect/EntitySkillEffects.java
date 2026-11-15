@@ -1,0 +1,78 @@
+package org.unitego.lobecorp.world.entity.skill.effect;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.entity.skill.SkillFact;
+
+public interface EntitySkillEffects {
+	TypedDataKey<Float> SNAPSHOT_DAMAGE = TypedDataKey.create();
+
+	static boolean attributeDamage(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
+		if (!(runtime.owner().level() instanceof ServerLevel level) || !(fact.target() instanceof LivingEntity target)) {
+			return false;
+		}
+		return hurt(runtime, target, level, (float) (runtime.owner().getAttributeValue(Attributes.ATTACK_DAMAGE) * amount));
+	}
+
+	static boolean melee(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
+		if (!attributeDamage(runtime, fact, amount)) {
+			return false;
+		}
+		var target = fact.target();
+		var owner = runtime.owner();
+		var offset = target.position().subtract(owner.position()).multiply(1, 0, 1);
+		var direction = offset.lengthSqr() > 0 ? offset.normalize() : Vec3.directionFromRotation(0, owner.getYRot());
+		target.setDeltaMovement(target.getDeltaMovement().add(direction.scale(1.5)));
+		target.hurtMarked = true;
+		return true;
+	}
+
+	static boolean snapshotDamage(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
+		if (!(runtime.owner().level() instanceof ServerLevel level)) {
+			return false;
+		}
+		if (fact.kind().equals("activate")) {
+			runtime.setData(SNAPSHOT_DAMAGE, (float) (runtime.owner().getAttributeValue(Attributes.ATTACK_DAMAGE) * amount));
+			return true;
+		}
+		var damage = runtime.getData(SNAPSHOT_DAMAGE);
+		return damage != null && fact.target() instanceof LivingEntity target && hurt(runtime, target, level, damage);
+	}
+
+	static boolean sweeperAttack(EntitySkillRuntime<?> runtime, SkillFact fact, double finalMultiplier) {
+		if (!(runtime.owner() instanceof Sweeper owner) || !(owner.level() instanceof ServerLevel level)
+				|| !(fact.target() instanceof LivingEntity target)) {
+			return false;
+		}
+		boolean applied = owner.doHurtTarget(level, target, runtime.sequenceStage() >= 2 ? (float) finalMultiplier : 1);
+		if (applied) {
+			runtime.markSuccessful();
+		}
+		return applied;
+	}
+
+	static boolean sweeperLanding(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
+		if (!(runtime.owner() instanceof Sweeper owner) || !(owner.level() instanceof ServerLevel level)
+				|| !(fact.target() instanceof LivingEntity target) || !owner.doHurtTarget(level, target, (float) amount)) {
+			return false;
+		}
+		target.knockback(1, owner.getX() - target.getX(), owner.getZ() - target.getZ());
+		target.addEffect(new MobEffectInstance(LcMobEffects.STUN, 60, 0), owner);
+		return true;
+	}
+
+	private static boolean hurt(EntitySkillRuntime<?> runtime, LivingEntity target, ServerLevel level, float damage) {
+		boolean applied = target.hurtServer(level, runtime.owner().damageSources().mobAttack(runtime.owner()), damage);
+		if (applied) {
+			runtime.markSuccessful();
+		}
+		return applied;
+	}
+}

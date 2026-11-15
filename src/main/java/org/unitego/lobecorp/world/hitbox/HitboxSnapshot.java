@@ -70,7 +70,7 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 				instance.isActive(), instance.remainingTicks(), instance.entitySkillEffectDebugInfo());
 	}
 
-	private static IHitboxSize decodeSize(RegistryFriendlyByteBuf buffer, HitboxShapeType type) {
+	public static IHitboxSize decodeSize(RegistryFriendlyByteBuf buffer, HitboxShapeType type) {
 		return switch (type) {
 			case SPHERE -> new SphereSize(buffer.readDouble());
 			case CYLINDER -> new CylinderSize(buffer.readDouble(), buffer.readDouble());
@@ -85,7 +85,7 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 		};
 	}
 
-	private static void encodeSize(RegistryFriendlyByteBuf buffer, IHitboxSize size) {
+	public static void encodeSize(RegistryFriendlyByteBuf buffer, IHitboxSize size) {
 		switch (size) {
 			case SphereSize(double radius) -> buffer.writeDouble(radius);
 			case CylinderSize(double radius, double height) -> {

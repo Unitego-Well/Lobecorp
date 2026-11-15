@@ -21,7 +21,6 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTemplateProgram
 import org.unitego.lobecorp.util.photon.performance.PhotonMaterialDiagnosticsUtil;
 
 import javax.annotation.Nullable;
-import java.io.IOException;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;

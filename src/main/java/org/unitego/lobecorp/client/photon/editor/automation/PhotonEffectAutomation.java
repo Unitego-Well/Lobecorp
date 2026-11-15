@@ -17,7 +17,6 @@ import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUti
 import xyz.langyo.minecraft.mcp.common.ControlModeHelper;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;

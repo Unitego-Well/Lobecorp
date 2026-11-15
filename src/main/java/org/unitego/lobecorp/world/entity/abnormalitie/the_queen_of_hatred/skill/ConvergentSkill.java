@@ -3,10 +3,10 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.particle.QueenConvergentParticleOptions;
 import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -26,8 +26,6 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 	private static final double WEAK_PULL_SPEED = 0.05;
 	/// 强吸引增加的三维速度，单位为格/tick。
 	private static final double STRONG_PULL_SPEED = 0.5;
-	/// 两阶段均采用原一阶段爆炸相对攻击属性的伤害倍率。
-	private static final double DAMAGE_MULTIPLIER = 2.0;
 	/// 聚星技能当前牵引判断框的运行编号。
 	private static final TypedDataKey<Integer> PULL_HITBOX_ID = TypedDataKey.create();
 	/// 聚星牵引每 tick 处理目标的判断框策略。
@@ -76,8 +74,7 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 				|| !(context.target() instanceof LivingEntity target) || !target.isAlive() || !queen.isHatedTarget(target)) {
 			return false;
 		}
-		return target.hurtServer(context.level(), queen.damageSources().mobAttack(queen),
-				(float) (queen.getAttributeValue(Attributes.ATTACK_DAMAGE) * DAMAGE_MULTIPLIER));
+		return SkillContactUtil.apply(context);
 	}
 
 	private static HitboxInstance createHitbox(HitboxTemplate template, ServerLevel level,
@@ -90,7 +87,7 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 
 	private void sendVisual(ServerLevel level, TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime, boolean star) {
 		level.sendParticles(new QueenConvergentParticleOptions(queen.getId(), runtime.id(),
-						level.getGameTime(), durationTicks(), durationTicks() / PULL_COUNT, star),
+						level.getGameTime(), runtime.skill().durationTicks(), runtime.skill().durationTicks() / PULL_COUNT, star),
 				queen.getX(), queen.getY(), queen.getZ(), 1, 0.0, 0.0, 0.0, 0.0);
 	}
 
@@ -121,14 +118,14 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 			return;
 		}
 		if (runtime.activeTicks() == 1) {
-			HitboxInstance hitbox = createHitbox(WEAK_PULL, level, queen, runtime, durationTicks());
+			HitboxInstance hitbox = createHitbox(WEAK_PULL, level, queen, runtime, runtime.skill().durationTicks());
 			hitbox.setHitPolicy(CONTINUOUS_PULL_POLICY);
 			runtime.setData(PULL_HITBOX_ID, hitbox.id());
 		}
 
-		if (runtime.activeTicks() % (durationTicks() / PULL_COUNT) == 0) {
+		if (runtime.activeTicks() % Math.max(1, runtime.skill().durationTicks() / PULL_COUNT) == 0) {
 			createHitbox(STRONG_PULL, level, queen, runtime, HitboxManager.CURRENT_TICK_DURATION);
-			if (runtime.activeTicks() < durationTicks()) {
+			if (runtime.activeTicks() < runtime.skill().durationTicks()) {
 				sendVisual(level, queen, runtime, false);
 			}
 		}

@@ -220,7 +220,7 @@ public class HitboxDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 		}
 
 		for (HitboxSnapshot snapshot : minecraft.level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA)
-				.clientSnapshots()) {
+				.clientSnapshots(partialTicks)) {
 			render(snapshot);
 		}
 	}

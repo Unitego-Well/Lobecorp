@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.attachment.LcTransform;
 
 import java.util.*;
@@ -21,9 +22,11 @@ public class LcSkeleton {
 	private static final String CYCLIC_HIERARCHY = "模型骨骼父子关系存在循环：";
 
 	private final Map<String, Bone> bones;
+	private final @Nullable LcPlayerRig playerRig;
 
-	private LcSkeleton(Map<String, Bone> bones) {
+	private LcSkeleton(Map<String, Bone> bones, @Nullable LcPlayerRig playerRig) {
 		this.bones = Collections.unmodifiableMap(new LinkedHashMap<>(bones));
+		this.playerRig = playerRig;
 		validateHierarchy();
 	}
 
@@ -50,7 +53,7 @@ public class LcSkeleton {
 			}
 		}
 
-		return new LcSkeleton(result);
+		return new LcSkeleton(result, LcPlayerRig.parse(modelJson));
 	}
 
 	@SuppressWarnings("UnstableApiUsage")
@@ -83,19 +86,31 @@ public class LcSkeleton {
 		return bones;
 	}
 
+	public @Nullable LcPlayerRig playerRig() {
+		return playerRig;
+	}
+
 	/// 返回骨骼枢轴处的世界变换，与 GeckoLib 的骨骼监听阶段一致。
 	public LcTransform boneTransform(LcSkeletalPose pose, String bone, LcTransform worldRoot) {
-		return LcTransform.fromMatrix(boneMatrix(pose, requireBone(bone), worldRoot));
+		return LcTransform.fromMatrix(boneMatrix(pose, bone, worldRoot));
+	}
+
+	public Matrix4d boneMatrix(LcSkeletalPose pose, String bone, LcTransform worldRoot) {
+		return boneMatrix(pose, requireBone(bone), worldRoot);
 	}
 
 	public LcTransform locatorTransform(LcSkeletalPose pose, String bone, String locator, LcTransform worldRoot) {
+		return LcTransform.fromMatrix(locatorMatrix(pose, bone, locator, worldRoot));
+	}
+
+	public Matrix4d locatorMatrix(LcSkeletalPose pose, String bone, String locator, LcTransform worldRoot) {
 		var definition = requireBone(bone);
 		var local = Objects.requireNonNull(definition.locators().get(locator), MISSING_LOCATOR + bone + "/" + locator);
 		var pivot = definition.pivot();
 		var matrix = boneMatrix(pose, definition, worldRoot)
 				.translate(-pivot.x, -pivot.y, -pivot.z)
 				.mul(local.matrix());
-		return LcTransform.fromMatrix(matrix);
+		return matrix;
 	}
 
 	private Matrix4d boneMatrix(LcSkeletalPose pose, Bone target, LcTransform worldRoot) {

@@ -63,6 +63,7 @@ public class PhotonOwnedLaser implements AutoCloseable {
 	private Consumer<Float> frameAnchor;
 	private boolean closed;
 	private boolean editorPreview;
+
 	public PhotonOwnedLaser(PhotonOwnedEffectResources.SourceKey source, Level level) {
 		this.source = source;
 		this.level = level;

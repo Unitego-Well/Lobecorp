@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -48,6 +49,15 @@ public interface IEntitySkillAccess {
 	/// @return 当前运行实例附件的不可变快照
 	List<EntitySkillRuntime<?>> activeSkills();
 
+	default boolean control(long runtimeId, net.minecraft.resources.Identifier action) {
+		for (var runtime : activeSkills()) {
+			if (runtime.id() == runtimeId) {
+				return runtime.control(action);
+			}
+		}
+		return false;
+	}
+
 	/// 添加或移除实体拥有的技能。
 	void addSkill(IEntitySkill<?> skill);
 
@@ -69,7 +79,7 @@ public interface IEntitySkillAccess {
 
 	boolean isOnCooldown(IEntitySkill<?> skill);
 
-	Map<IEntitySkill<?>, Long> cooldowns();
+	Map<Identifier, Long> cooldowns();
 
 	/// 检查一次施放请求是否满足施放资格；不注册运行实例，不取消可覆盖技能，也不启动冷却或事件。
 	///

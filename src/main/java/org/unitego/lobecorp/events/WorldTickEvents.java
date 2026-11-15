@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.events;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -8,18 +9,26 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.api.encounter.Encounters;
+import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
+import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.particle.text.TextParticles;
-import org.unitego.lobecorp.api.encounter.Encounters;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class WorldTickEvents {
+	@SubscribeEvent
+	public static void onVirtualLevelUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+		if (event.getLevel() instanceof Level level) {
+			VirtualEntities.clear(level);
+		}
+	}
+
 	@SubscribeEvent(priority = EventPriority.HIGH)
 	public static void onLevelTick(LevelTickEvent.Post event) {
 		EntitySkillEffectEvents.onLevelTick(event);
@@ -32,6 +41,7 @@ public class WorldTickEvents {
 		}
 
 		HitboxEvents.onLevelTick(event);
+		VirtualEntities.finishTick(event.getLevel());
 
 		if (event.getLevel() instanceof ServerLevel serverLevel) {
 			LcAnimationSync.sync(serverLevel);

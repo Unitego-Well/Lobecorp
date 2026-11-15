@@ -9,8 +9,8 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.LcColors;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.client.LcColors;
 import org.unitego.lobecorp.client.hud.RectangleHudRenderer;
 import org.unitego.lobecorp.client.hud.TextHudRenderer;
 import org.unitego.lobecorp.client.hud.TextureHudRenderer;
@@ -99,20 +99,32 @@ public class PanelStatusBar extends StatusBarComponent {
 	}
 
 	@Override
+	protected float gaugeValue(float value, float maximum) {
+		return rationality ? RationalityBarComponent.mappedValue(value, maximum) : value;
+	}
+
+	@Override
+	protected float gaugeMaximum(float maximum) {
+		return rationality ? RationalityBarComponent.mappedMaximum(maximum) : maximum;
+	}
+
+	@Override
 	public void prepare(@Nullable LocalPlayer nextPlayer, float delta) {
 		super.prepare(nextPlayer, delta);
 		shake.advance(frameDelta);
 		if (player == null) {
 			return;
 		}
-		int baseRow = rationality ? RationalityBarComponent.textureRow(gauge.getRenderedValue(), maximumValue)
+		int baseRow = rationality ? RationalityBarComponent.textureRow(gauge.getRenderedValue() - maximumValue, maximumValue)
 				: switch (HealthBarComponent.heartType(player)) {
 			case POISIONED -> 1;
 			case WITHERED -> 2;
 			case FROZEN -> 3;
 			default -> 0;
 		};
-		float loss = segments[0].update(currentValue, maximumValue, baseRow, false, frameDelta);
+		float gaugeMaximum = gaugeMaximum(maximumValue);
+		float gaugeValue = gaugeValue(currentValue, maximumValue);
+		float loss = segments[0].update(gaugeValue, gaugeMaximum, baseRow, false, frameDelta);
 		float shieldTotal;
 		float absorption = 0;
 		if (rationality) {
@@ -132,7 +144,7 @@ public class PanelStatusBar extends StatusBarComponent {
 		for (var segment : segments) {
 			total += Math.max(0, segment.animation.getRenderedValue());
 		}
-		float scale = maximumValue > 0 ? Math.clamp(total / maximumValue, 1, MAX_FRAME_SCALE) : 1;
+		float scale = gaugeMaximum > 0 ? Math.clamp(total / gaugeMaximum, 1, MAX_FRAME_SCALE) : 1;
 		frameWidth = boxWidth * scale;
 		box.setSize(frameWidth, 15);
 		numbers.setPosition(frameWidth + 4, 3);
@@ -207,7 +219,8 @@ public class PanelStatusBar extends StatusBarComponent {
 			values[index] = segment.amount <= 0 && (segment.capacity <= 0
 					|| rendered / segment.capacity * valueWidth < 0.5F) ? 0 : rendered;
 		}
-		float[] widths = SegmentedBarLayout.widths(valueWidth + frameWidth - boxWidth, maximumValue, values);
+		float[] widths = SegmentedBarLayout.widths(valueWidth + frameWidth - boxWidth,
+				gaugeMaximum(maximumValue), values);
 		float cursor = CONTENT_X;
 		for (int index = 0; index < segments.length; index++) {
 			var segment = segments[index];
@@ -234,6 +247,11 @@ public class PanelStatusBar extends StatusBarComponent {
 				segment.trail.render(graphics, x, y);
 			}
 			cursor += width;
+		}
+		if (rationality && maximumValue > 0) {
+			int zeroX = Math.round(x + CONTENT_X + (valueWidth + frameWidth - boxWidth) / 2);
+			graphics.fill(zeroX, Math.round(y + CONTENT_Y), zeroX + 1,
+					Math.round(y + CONTENT_Y + BAR_HEIGHT), 0xBBFFFFFF);
 		}
 		numbers.render(graphics, x, y);
 	}

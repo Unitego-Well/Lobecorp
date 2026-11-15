@@ -802,7 +802,7 @@ public class ConductorController {
 		casts.push(new ExplicitSkillCast(mob, skill));
 		try {
 			EntitySkillCastResult<?> result = access.cast(skill, target, targetPosition);
-			if (result.started() && result.runtime() != null && skill instanceof LaserSkill) {
+			if (result.started() && result.runtime() != null && skill.logic() instanceof LaserSkill) {
 				LaserSkill.enableManualControl(result.runtime());
 			}
 
@@ -820,7 +820,7 @@ public class ConductorController {
 	/// 手动持续激光的鼠标更新同时覆盖尚在瞄准的请求和已经开始的运行实例。
 	public static void updateLaserAim(Mob mob, IEntitySkill<?> skill, LivingEntity target, Vec3 position, boolean following) {
 		PendingSkillCast pending = ConductorUnitRuntime.get(mob).pendingSkill;
-		if (pending != null && pending.skill() == skill && skill instanceof LaserSkill) {
+		if (pending != null && pending.skill() == skill && skill.logic() instanceof LaserSkill) {
 			ConductorUnitRuntime.get(mob).pendingSkill = following ? new PendingSkillCast(skill, target, position)
 					: new PendingSkillCast(skill, null, mob.position().add(mob.getLookAngle().scale(LaserSkill.RANGE)));
 		}
@@ -831,7 +831,7 @@ public class ConductorController {
 	/// 退出手动后清除鼠标落点；尚未开始的施放也恢复生物当前目标。
 	public static void releaseLaserControl(Mob mob, IEntitySkill<?> skill) {
 		PendingSkillCast pending = ConductorUnitRuntime.get(mob).pendingSkill;
-		if (pending != null && pending.skill() == skill && skill instanceof LaserSkill) {
+		if (pending != null && pending.skill() == skill && skill.logic() instanceof LaserSkill) {
 			LivingEntity target = mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
 			ConductorUnitRuntime.get(mob).pendingSkill = new PendingSkillCast(skill, target,
 					target != null ? target.getBoundingBox().getCenter() : mob.position().add(mob.getLookAngle().scale(LaserSkill.RANGE)));

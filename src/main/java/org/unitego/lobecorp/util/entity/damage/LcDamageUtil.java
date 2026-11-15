@@ -17,6 +17,7 @@ import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import org.unitego.lobecorp.world.entity.damage.LcResourceState;
 
@@ -54,11 +55,13 @@ public class LcDamageUtil {
 	}
 
 	public static float getMaxRationality(LivingEntity entity) {
-		return (float) entity.getAttributeValue(LcAttributes.MAX_RATIONALITY);
+		var attribute = entity.getAttribute(LcAttributes.MAX_RATIONALITY);
+		return attribute == null ? 0.0F : (float) attribute.getValue();
 	}
 
 	public static float getMaxTheSoul(LivingEntity entity) {
-		return (float) entity.getAttributeValue(LcAttributes.MAX_THE_SOUL);
+		var attribute = entity.getAttribute(LcAttributes.MAX_THE_SOUL);
+		return attribute == null ? 0.0F : (float) attribute.getValue();
 	}
 
 	public static float getRationality(LivingEntity entity) {
@@ -80,14 +83,15 @@ public class LcDamageUtil {
 	}
 
 	public static void applyResourceDamage(LivingEntity entity, LcDamageType type, float damage, DamageSource source) {
+		damage = EgoCurioUtil.resourceDamage(entity, type, damage);
 		float current = type == LcDamageType.SPIRIT ? getRationality(entity) : getTheSoul(entity);
 		setResource(entity, type, current - damage, source);
 		float after = type == LcDamageType.SPIRIT ? getRationality(entity) : getTheSoul(entity);
 		boolean spirit = type == LcDamageType.SPIRIT;
-		int kind = after > current
+		int kind = damage < 0
 				? (spirit ? DamageParticlePayload.RECOVERY_SPIRIT : DamageParticlePayload.RECOVERY_SOUL)
 				: (spirit ? DamageParticlePayload.DAMAGE_SPIRIT : DamageParticlePayload.DAMAGE_SOUL);
-		DamageParticles.send(entity, source, Math.abs(after - current), kind);
+		DamageParticles.send(entity, source, damage < 0 ? Math.abs(after - current) : damage, kind, type);
 	}
 
 	public static void refreshResources(LivingEntity entity) {
@@ -108,16 +112,16 @@ public class LcDamageUtil {
 		}
 
 		var updated = new LcResourceState(
-				rescale(old.rationality(), old.maxRationality(), rationalityMax),
-				rescale(old.theSoul(), old.maxTheSoul(), soulMax), rationalityMax, soulMax);
+				rescale(old.rationality(), old.maxRationality(), rationalityMax, true),
+				rescale(old.theSoul(), old.maxTheSoul(), soulMax, false), rationalityMax, soulMax);
 		entity.setData(LcAttachmentTypes.LC_RESOURCES, updated);
 		notifyChange(entity, LcDamageType.SPIRIT, old.rationality(), updated.rationality(), null);
 		notifyChange(entity, LcDamageType.THE_SOUL, old.theSoul(), updated.theSoul(), null);
 	}
 
-	/// 旧上限为零时没有可保留的比例，重新获得上限后仍为空；资源始终限制在零与上限之间。
-	private static float rescale(float current, float previousMax, float nextMax) {
-		return previousMax > 0.0F ? Math.clamp(current / previousMax, 0.0F, 1.0F) * nextMax : 0.0F;
+	/// 旧上限为零时没有可保留的比例，重新获得上限后仍为空；理智保留正负比例。
+	private static float rescale(float current, float previousMax, float nextMax, boolean signed) {
+		return previousMax > 0.0F ? Math.clamp(current / previousMax, signed ? -1.0F : 0.0F, 1.0F) * nextMax : 0.0F;
 	}
 
 	private static void setResource(LivingEntity entity, LcDamageType type, float value, @Nullable DamageSource source) {
@@ -129,7 +133,7 @@ public class LcDamageUtil {
 		LcResourceState old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
 		boolean spirit = type == LcDamageType.SPIRIT;
 		float maximum = spirit ? old.maxRationality() : old.maxTheSoul();
-		float updatedValue = Math.clamp(value, 0.0F, maximum);
+		float updatedValue = Math.clamp(value, spirit ? -maximum : 0.0F, maximum);
 		float oldValue = spirit ? old.rationality() : old.theSoul();
 		if (updatedValue == oldValue) {
 			return;

@@ -5,99 +5,16 @@ import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 
 import java.util.Set;
+import java.util.function.Supplier;
 
 /// 由 [Properties] 集中提供基础配置的实体技能基类。
 /// 构造后基础配置不可变，具体技能只需实现生命周期回调和额外业务条件。
-public abstract class EntitySkill<T extends LivingEntity> implements IEntitySkill<T> {
-	private final Identifier id;
-	private final int windupTicks;
-	private final int durationTicks;
-	private final int recoveryTicks;
-	private final int cooldownTicks;
-	private final boolean locksNavigation;
-	private final boolean locksMovement;
-	private final EntitySkillGroup group;
-	private final boolean mutuallyExclusive;
-	private final boolean overridable;
-	private final boolean interruptsSkills;
-	private final Set<EntitySkillRuntime.SkillState> interruptibleBySkillsDuring;
+public abstract class EntitySkill<T extends LivingEntity> implements ISkillAction<T> {
 
 	/// 使用完整的基础属性创建技能。
 	///
 	/// @param properties 注册技能时构建的属性对象；调用方应至少设置唯一标识
 	public EntitySkill(Properties properties) {
-		this.id = properties.id;
-		this.windupTicks = properties.windupTicks;
-		this.durationTicks = properties.durationTicks;
-		this.recoveryTicks = properties.recoveryTicks;
-		this.cooldownTicks = properties.cooldownTicks;
-		this.locksNavigation = properties.locksNavigation;
-		this.locksMovement = properties.locksMovement;
-		this.group = properties.group;
-		this.mutuallyExclusive = properties.mutuallyExclusive;
-		this.overridable = properties.overridable;
-		this.interruptsSkills = properties.interruptsSkills;
-		this.interruptibleBySkillsDuring = properties.interruptibleBySkillsDuring;
-	}
-
-	@Override
-	public final Identifier id() {
-		return id;
-	}
-
-	@Override
-	public final int windupTicks() {
-		return windupTicks;
-	}
-
-	@Override
-	public final int durationTicks() {
-		return durationTicks;
-	}
-
-	@Override
-	public final int recoveryTicks() {
-		return recoveryTicks;
-	}
-
-	@Override
-	public final int cooldownTicks() {
-		return cooldownTicks;
-	}
-
-	@Override
-	public final boolean locksNavigation() {
-		return locksNavigation;
-	}
-
-	@Override
-	public final boolean locksMovement() {
-		return locksMovement;
-	}
-
-	@Override
-	public final EntitySkillGroup group() {
-		return group == null ? LcEntitySkillGroups.CURRENT.get() : group;
-	}
-
-	@Override
-	public final boolean mutuallyExclusive() {
-		return mutuallyExclusive;
-	}
-
-	@Override
-	public boolean canBeOverridden(T entity, EntitySkillRuntime<T> runtime, IEntitySkill<?> replacement) {
-		return overridable;
-	}
-
-	@Override
-	public boolean interruptsSkills() {
-		return interruptsSkills;
-	}
-
-	@Override
-	public boolean isInterruptibleBySkill(T entity, EntitySkillRuntime<T> runtime) {
-		return interruptibleBySkillsDuring.contains(runtime.state());
 	}
 
 	/// 实体技能的链式基础属性配置。
@@ -110,11 +27,43 @@ public abstract class EntitySkill<T extends LivingEntity> implements IEntitySkil
 		private int cooldownTicks;
 		private boolean locksNavigation;
 		private boolean locksMovement;
-		private EntitySkillGroup group;
+		private Supplier<EntitySkillGroup> group;
 		private boolean mutuallyExclusive = true;
 		private boolean overridable = true;
 		private boolean interruptsSkills = true;
 		private Set<EntitySkillRuntime.SkillState> interruptibleBySkillsDuring = Set.of();
+		private java.util.function.ToIntFunction<EntitySkillRuntime<?>> completionCooldown;
+		private int cancellationCooldown = -1;
+		private java.util.List<SkillEffectEntry> effects = java.util.List.of();
+		private int sequenceCooldown;
+
+		public <T extends LivingEntity> ConfiguredSkill<T> wrap(EntitySkill<T> action) {
+			return new ConfiguredSkill<>(action, new SkillSettings(id,
+					new SkillParameters(windupTicks, durationTicks, recoveryTicks, cooldownTicks, "", 0),
+					group == null ? LcEntitySkillGroups.CURRENT : group,
+					mutuallyExclusive, overridable, interruptsSkills, locksNavigation, locksMovement,
+					interruptibleBySkillsDuring, completionCooldown, cancellationCooldown, effects, sequenceCooldown));
+		}
+
+		public Properties sequenceCooldown(int ticks) {
+			sequenceCooldown = ticks;
+			return this;
+		}
+
+		public Properties effects(SkillEffectEntry... entries) {
+			effects = java.util.List.of(entries);
+			return this;
+		}
+
+		public Properties completionCooldown(java.util.function.ToIntFunction<EntitySkillRuntime<?>> rule) {
+			completionCooldown = rule;
+			return this;
+		}
+
+		public Properties cancellationCooldown(int ticks) {
+			cancellationCooldown = ticks;
+			return this;
+		}
 
 		/// 设置技能唯一注册标识。
 		///
@@ -183,6 +132,11 @@ public abstract class EntitySkill<T extends LivingEntity> implements IEntitySkil
 		/// @param group 已注册的技能组
 		/// @return 当前属性对象
 		public Properties group(EntitySkillGroup group) {
+			this.group = () -> group;
+			return this;
+		}
+
+		public Properties group(Supplier<EntitySkillGroup> group) {
 			this.group = group;
 			return this;
 		}

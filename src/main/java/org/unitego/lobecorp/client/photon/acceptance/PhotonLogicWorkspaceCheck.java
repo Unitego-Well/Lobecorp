@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.client.photon.acceptance;
 
-import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
@@ -27,6 +26,7 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonCompositionExportUtil;
+import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectFileUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
 

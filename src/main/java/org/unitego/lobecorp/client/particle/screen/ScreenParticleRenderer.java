@@ -30,6 +30,8 @@ public class ScreenParticleRenderer {
 	private static final float LARGE_DAMAGE_RATIO = 1;
 	private static final float ZERO_DAMAGE_SCALE = 0.7F;
 	private static final float LARGE_DAMAGE_SCALE = 2;
+	private static final float BASE_SCALE = 1.15F;
+	private static final float DISTANCE_SCALE_RANGE = 10;
 	/// 每次命中后十个客户端 tick 内线性衰减，平移以 GUI 像素、角度以弧度计。
 	private static final float SHAKE_TICKS = 10;
 	private static final float MAX_SHAKE_PIXELS = 4;
@@ -110,12 +112,21 @@ public class ScreenParticleRenderer {
 
 	/// 覆盖当前数字的描边、弹出峰值与震动边界，供原有列表并排布局。
 	public static float layoutWidth(IScreenParticleContent content, float damageRatio) {
+		return layoutWidth(content, damageRatio, 1);
+	}
+
+	public static float layoutWidth(IScreenParticleContent content, float damageRatio, float proximityScale) {
 		boolean damage = !Float.isNaN(damageRatio);
 		float ratio = damage ? Mth.clamp(damageRatio, 0, MAX_DAMAGE_RATIO) : 0;
-		float peak = PEAK_SCALE * (damage ? damageScale(ratio) : 1);
+		float peak = BASE_SCALE * proximityScale * PEAK_SCALE * (damage ? damageScale(ratio) : 1);
 		float shake = damage ? ratio / MAX_DAMAGE_RATIO : 0;
 		return peak * (content.width() + content.height() * (float) Math.sin(MAX_SHAKE_ANGLE * shake))
 				+ 2 * MAX_SHAKE_PIXELS * shake + 2;
+	}
+
+	public static float distanceScale(Vec3 position) {
+		return projectionReady
+				? 2 - (float) Math.clamp(cameraPosition.distanceTo(position) / DISTANCE_SCALE_RANGE, 0, 1) : 1;
 	}
 
 	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
@@ -125,6 +136,26 @@ public class ScreenParticleRenderer {
 
 	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
 	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX) {
+		render(graphics, content, position, ageTicks, remainingTicks, damageRatio, impactAge, offsetX, false);
+	}
+
+	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
+	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX,
+	                          boolean number) {
+		render(graphics, content, position, ageTicks, remainingTicks, damageRatio, impactAge, offsetX,
+				number, number ? distanceScale(position) : 1);
+	}
+
+	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
+	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX,
+	                          boolean number, float proximityScale) {
+		render(graphics, content, position, ageTicks, remainingTicks, damageRatio, impactAge, offsetX,
+				number, proximityScale, 0);
+	}
+
+	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
+	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX,
+	                          boolean number, float proximityScale, float firstMergeAge) {
 		if (!(remainingTicks > 0) || !project(position)) {
 			return;
 		}
@@ -135,8 +166,8 @@ public class ScreenParticleRenderer {
 		// NaN 专供通用内容；正无穷仍是有效的大伤害，必须进入强度上限。
 		boolean damageStyle = !Float.isNaN(damageRatio);
 		float ratio = damageStyle ? Mth.clamp(damageRatio, 0, MAX_DAMAGE_RATIO) : 0;
-		float scale = scale(age) * (damageStyle ? damageScale(ratio) : 1);
-		float drift = DRIFT_PIXELS * Mth.clamp(age / DRIFT_TICKS, 0, 1);
+		float scale = (number ? BASE_SCALE * proximityScale : 1) * scale(age) * (damageStyle ? damageScale(ratio) : 1);
+		float drift = DRIFT_PIXELS * Math.min(age, Math.max(DRIFT_TICKS, firstMergeAge)) / DRIFT_TICKS;
 		float opacity = Mth.clamp(remainingTicks / FADE_TICKS, 0, 1);
 		float impact = Math.max(impactAge, 0);
 		float shake = damageStyle ? ratio / MAX_DAMAGE_RATIO * (1 - Mth.clamp(impact / SHAKE_TICKS, 0, 1)) : 0;

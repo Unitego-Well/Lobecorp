@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.attachment.adapter;
 
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -45,7 +44,7 @@ public class EntityAnimationTarget implements ILcTransformTarget {
 		float yaw = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
 		double scale = entity instanceof LivingEntity living ? living.getScale() : 1.0;
 		var rotation = new Quaternionf().rotationYXZ(-yaw * Mth.DEG_TO_RAD,
-				entity.getXRot() * Mth.DEG_TO_RAD, 0.0F);
+				entity instanceof LivingEntity ? 0 : entity.getXRot() * Mth.DEG_TO_RAD, 0.0F);
 		return new LcTransform(entity.position(), rotation, new Vec3(scale, scale, scale));
 	}
 
@@ -53,11 +52,7 @@ public class EntityAnimationTarget implements ILcTransformTarget {
 	public void applyTransform(LcTransform transform) {
 		if (channels.contains(Channel.POSITION)) {
 			var position = transform.position();
-			if (entity instanceof ServerPlayer player) {
-				player.teleportTo(position.x, position.y, position.z);
-			} else {
-				entity.setPos(position);
-			}
+			entity.setPos(position);
 		}
 
 		if (channels.contains(Channel.ROTATION)) {

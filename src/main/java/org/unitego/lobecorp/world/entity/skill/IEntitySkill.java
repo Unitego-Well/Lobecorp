@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import org.unitego.lobecorp.api.entity.skill.SkillControls;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -15,14 +16,39 @@ import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 ///  前摇(WINDUP) → 持续(ACTIVE) → 后摇(RECOVERY) → 冷却(COOLDOWN)
 /// ```
 /// 实现此接口并通过 [IEntitySkillAccess] 添加到实体即可使用，只重写需要的方法。
-public interface IEntitySkill<T extends LivingEntity> {
+public interface IEntitySkill<T extends LivingEntity> extends ISkillAction<T> {
+	default ISkillAction<T> logic() {
+		return this;
+	}
+
+	default IEntitySkill<T> definition() {
+		return this;
+	}
+
+	default Identifier cooldownKey() {
+		return id();
+	}
+
+	default boolean onControl(T entity, EntitySkillRuntime<T> runtime, Identifier action) {
+		if (action.equals(SkillControls.END)
+				&& runtime.state() == EntitySkillRuntime.SkillState.ACTIVE) {
+			EntitySkillUtil.endRuntime(runtime);
+			return true;
+		}
+		if (action.equals(SkillControls.CANCEL)) {
+			EntitySkillUtil.cancelRuntime(entity, runtime, false);
+			return !EntitySkillUtil.getActiveSkills(entity).contains(runtime);
+		}
+		return false;
+	}
+
 	/// 检查技能是否属于指定的原版注册表标签。
 	/// 标签内容由数据包的 `tags/entity_skill` JSON 提供，支持标签引用和其他命名空间追加。
 	///
 	/// @param tag 要查询的实体技能标签
 	/// @return 当前已注册技能属于该标签时返回 `true`
 	default boolean is(TagKey<IEntitySkill<?>> tag) {
-		return LcRegistries.ENTITY_SKILL.wrapAsHolder(this).is(tag);
+		return LcRegistries.ENTITY_SKILL.wrapAsHolder(definition()).is(tag);
 	}
 
 	/// 返回技能的唯一注册标识，用于网络同步、冷却附件和诊断信息。

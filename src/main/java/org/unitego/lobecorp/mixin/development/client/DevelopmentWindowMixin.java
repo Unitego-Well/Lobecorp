@@ -1,29 +1,35 @@
 package org.unitego.lobecorp.mixin.development.client;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.GpuBackend;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.mojang.logging.LogUtils;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
-import org.spongepowered.asm.mixin.Shadow;
-import net.neoforged.fml.loading.FMLEnvironment;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.client.development.DevelopmentWindowPolicy;
-import com.mojang.logging.LogUtils;
 
 @Mixin(Window.class)
 public abstract class DevelopmentWindowMixin {
-	@Shadow private int width;
-	@Shadow private int height;
-	@Shadow private int x;
-	@Shadow private int y;
-	@Shadow private boolean isResized;
-	@Shadow private boolean focused;
+	@Shadow
+	private int width;
+	@Shadow
+	private int height;
+	@Shadow
+	private int x;
+	@Shadow
+	private int y;
+	@Shadow
+	private boolean isResized;
+	@Shadow
+	private boolean focused;
 
 	@Unique
 	private DevelopmentWindowPolicy lobecorp$windowPolicy;

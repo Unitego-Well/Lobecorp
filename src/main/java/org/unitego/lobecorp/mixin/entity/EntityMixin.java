@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.unitego.lobecorp.conductor.control.ConductorMovement;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
+import org.unitego.lobecorp.util.entity.skill.MeleeApproachUtil;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin {
@@ -32,6 +33,7 @@ public abstract class EntityMixin {
 	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private Vec3 lobecorp$conductorUniformMovement(Vec3 movement, MoverType moverType, Vec3 originalMovement) {
 		Entity entity = (Entity) (Object) this;
-		return EntityGrabUtil.restrictMovement(entity, ConductorMovement.uniformMovement(entity, moverType, movement));
+		var velocity = MeleeApproachUtil.consume(entity, moverType, movement);
+		return EntityGrabUtil.restrictMovement(entity, ConductorMovement.uniformMovement(entity, moverType, velocity));
 	}
 }

@@ -3,8 +3,8 @@ package org.unitego.lobecorp.util.horde;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 
@@ -14,9 +14,14 @@ public class HordeRouteDetourUtil {
 	private static final int SEARCH_MARGIN = 96;
 
 
-	public record Result(List<Vec3> points, String diagnostic) {}
-	private record Cell(int x, int z) {}
-	private record Entry(Cell cell, double cost, double score) {}
+	public record Result(List<Vec3> points, String diagnostic) {
+	}
+
+	private record Cell(int x, int z) {
+	}
+
+	private record Entry(Cell cell, double cost, double score) {
+	}
 
 	public static Result find(ServerLevel level, Vec3 start, Vec3 end) {
 		Cell source = new Cell((int) Math.floor(start.x), (int) Math.floor(start.z));

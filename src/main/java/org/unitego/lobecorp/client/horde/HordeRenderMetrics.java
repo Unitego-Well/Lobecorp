@@ -733,7 +733,7 @@ public class HordeRenderMetrics {
 		PREPARE(false), LIGHT(false), REGIONS(true), TERRAIN(true), SPATIAL(true), IRIS_PREPARE(true), UNITS(true), UNIT_STATS(true), MOTION(true), LAYERS(true), EXPAND(true), COPY(true), BASE(true), GLOW(true);
 		private final boolean gpu;
 
-		private Stage(boolean gpu) {
+		Stage(boolean gpu) {
 			this.gpu = gpu;
 		}
 	}

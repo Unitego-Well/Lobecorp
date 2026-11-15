@@ -1,0 +1,16 @@
+{
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        89.75,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -1.75,
+        -0.5
+      ]
+    }
+  }
+}

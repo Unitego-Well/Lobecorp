@@ -57,6 +57,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	private long revision;
 	private @Nullable String failure;
 	private @Nullable Entry preview;
+
 	public PhotonNamedRuntime(FXRuntime runtime, PhotonNamedController controller) throws IOException {
 		this.runtime = runtime;
 		this.controller = controller;
@@ -177,9 +178,8 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void pause(PhotonNamedHandle handle, boolean paused) {
-		current(handle);
-		if (handle.controlled()) {
-			throw new IllegalArgumentException("受控播放由所属时间轴驱动。");
+		if (current(handle) == null || handle.controlled()) {
+			return;
 		}
 
 		if (paused) {
@@ -195,14 +195,14 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	/// 定位只更新该命名句柄的制作游标，不伪造粒子或世界的历史模拟。
 	public void seek(PhotonNamedHandle handle, double authoredTime) {
 		var entry = current(handle);
-		if (handle.controlled() || !Double.isFinite(authoredTime) || authoredTime < 0
+		if (entry == null || handle.controlled() || !Double.isFinite(authoredTime) || authoredTime < 0
 				|| handle.authoredDuration() == 0 && authoredTime != 0) {
-			throw new IllegalArgumentException("命名制作定位时间无效，受控播放须使用所属时间轴。");
+			return;
 		}
 
 		double position = handle.authoredDuration() == 0 ? 0 : authoredTime / handle.authoredDuration();
 		if (!Double.isFinite(position)) {
-			throw new IllegalArgumentException("命名制作定位超出有效范围。");
+			return;
 		}
 
 		handle.clock().seek(handle.definition().loop() ? position : Math.min(1, position));
@@ -213,7 +213,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void parameters(PhotonNamedHandle handle, Map<String, List<Float>> changes) {
-		current(handle);
+		if (current(handle) == null) {
+			return;
+		}
 		handle.parameters(changes);
 		revision++;
 		refresh();
@@ -221,13 +223,17 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	/// 在原生下一次模拟或帧采样中统一消费连续输入，不在每个字段更新时重跑整条时间线。
 	public void stageParameters(PhotonNamedHandle handle, Map<String, List<Float>> changes) {
-		current(handle);
+		if (current(handle) == null) {
+			return;
+		}
 		handle.parameters(changes);
 		revision++;
 	}
 
 	public void duration(PhotonNamedHandle handle, double duration) {
-		current(handle);
+		if (current(handle) == null) {
+			return;
+		}
 		handle.duration(duration);
 		revision++;
 		refresh();
@@ -235,7 +241,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	/// 仅更新后续播放和事件使用的库；现有句柄继续使用其准备时的定义和计划。
 	public void redefine(CompoundTag source) throws IOException {
-		requireOpen();
+		if (closed) {
+			return;
+		}
 		if (compiledDefinition == null ? librarySource != null && librarySource.equals(source) : compiledDefinition.matchesDefinition(source)) {
 			return;
 		}
@@ -272,11 +280,16 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	private PhotonNamedHandle play(String name, double duration, boolean restart, Map<String, List<Float>> inputs, boolean controlled) {
-		requireOpen();
 		var plan = plans.get(name);
 
 		if (plan == null) {
 			throw new IllegalArgumentException("命名动画不存在：" + name);
+		}
+		if (closed) {
+			var handle = new PhotonNamedHandle(plan.definition, plan.authoredDuration, sequence++, duration,
+					plan.definition.loop(), controlled, inputs);
+			handle.dispose();
+			return handle;
 		}
 
 		var current = playing.get(plan.definition.id());
@@ -402,11 +415,10 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void seekAuthoring(PhotonNamedHandle handle, double authoredTime) {
-		if (!ownsAuthoring(handle) || !Double.isFinite(authoredTime) || authoredTime < 0) {
-			throw new IllegalArgumentException("制作预览句柄或时间已失效。");
-		}
-
 		var entry = current(handle);
+		if (entry == null || !ownsAuthoring(handle) || !Double.isFinite(authoredTime) || authoredTime < 0) {
+			return;
+		}
 		handle.drive(Math.clamp(authoredTime / entry.plan.authoredDuration, 0, 1));
 		entry.notifiedPosition = handle.position(0);
 		revision++;
@@ -414,11 +426,10 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void seekPreview(double authoredTime) {
-		requireOpen();
 		var entry = preview;
 
-		if (entry == null || !Double.isFinite(authoredTime) || authoredTime < 0) {
-			throw new IllegalArgumentException("没有有效的工程测试播放或制作时间。");
+		if (closed || entry == null || !Double.isFinite(authoredTime) || authoredTime < 0) {
+			return;
 		}
 
 		entry.handle.drive(Math.clamp(authoredTime / entry.plan.authoredDuration, 0, 1));
@@ -447,6 +458,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	public void completeControlled(PhotonNamedHandle handle, Completion completion) {
 		var entry = current(handle);
+		if (entry == null || !handle.controlled()) {
+			return;
+		}
 		entry.completion = completion;
 		handle.completeControlled();
 		revision++;
@@ -454,7 +468,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void driveControlled(PhotonNamedHandle handle, double position, boolean simulation) {
-		current(handle);
+		if (current(handle) == null || !handle.controlled() || !Double.isFinite(position) || position < 0 || position > 1) {
+			return;
+		}
 
 		if (Double.compare(handle.progress(0), position) == 0) {
 			return;
@@ -467,13 +483,19 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			refresh();
 		} else if (!applying) {
 			mixer.begin();
-			sample(0, false);
+			try {
+				sample(0, false);
+			} catch (RuntimeException invalid) {
+				fail(invalid);
+			}
 		}
 	}
 
 	public void stop(PhotonNamedHandle handle) {
-		requireOpen();
 		var entry = current(handle);
+		if (entry == null) {
+			return;
+		}
 
 		if (entry == preview) {
 			preview = null;
@@ -492,14 +514,18 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public void trigger(String channel, String name, CompoundTag data) {
-		requireOpen();
+		if (closed) {
+			return;
+		}
 		queue(new Notification(Event.TRIGGER, null, channel, name, data));
 		drainEvents();
 		refresh();
 	}
 
 	public void signal(String channel, String name, CompoundTag data) {
-		requireOpen();
+		if (closed) {
+			return;
+		}
 		queue(new Notification(Event.SIGNAL, null, channel, name, data));
 		drainEvents();
 		refresh();
@@ -607,9 +633,13 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	private void refresh() {
 		if (!dispatching && !applying && !closed) {
-			mixer.begin();
-			gates.begin();
-			sample(0, true);
+			try {
+				mixer.begin();
+				gates.begin();
+				sample(0, true);
+			} catch (RuntimeException invalid) {
+				fail(invalid);
+			}
 		}
 	}
 
@@ -779,15 +809,19 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	private void queue(Notification event) {
+		if (closed) {
+			return;
+		}
 		if (events.size() >= EVENT_BUDGET) {
-			throw new IllegalStateException("命名事件队列超过预算。");
+			fail(new IllegalStateException("命名事件队列超过预算。"));
+			return;
 		}
 
 		events.add(event);
 	}
 
 	private void drainEvents() {
-		if (dispatching) {
+		if (dispatching || closed) {
 			return;
 		}
 
@@ -796,7 +830,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		try {
 			int count = 0;
 
-			while (!events.isEmpty()) {
+			while (!events.isEmpty() && !closed) {
 				if (++count > EVENT_BUDGET) {
 					events.clear();
 					throw new IllegalStateException("命名规则出现循环或超过单次事件预算。");
@@ -804,6 +838,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 				var event = events.removeFirst();
 				listener.accept(event);
+				if (closed) {
+					break;
+				}
 
 				for (var rule : library.rules()) {
 					if (rule.event() != event.event() || !rule.channel().isEmpty() && !rule.channel().equals(event.channel())
@@ -822,6 +859,8 @@ public class PhotonNamedRuntime implements AutoCloseable {
 					}
 				}
 			}
+		} catch (RuntimeException invalid) {
+			fail(invalid);
 		} finally {
 			dispatching = false;
 		}
@@ -835,27 +874,50 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		return current != null && current.definition.id().equals(source.sourceDefinitionId());
 	}
 
-	private Entry current(PhotonNamedHandle handle) {
+	private @Nullable Entry current(PhotonNamedHandle handle) {
+		if (closed || handle == null) {
+			return null;
+		}
 		var entry = playing.get(handle.definition().id());
 
 		if (entry == null || entry.handle != handle || handle.disposed()) {
-			throw new IllegalArgumentException("命名播放句柄已过期。");
+			return null;
 		}
 
 		return entry;
 	}
 
 	private void release(Entry entry) {
-		entry.children.close();
-		entry.nativeTracks.close();
-		entry.handle.dispose();
+		try {
+			entry.children.close();
+		} catch (RuntimeException failure) {
+			Photon.LOGGER.warn("命名播放子窗口清理失败：{}", entry.handle.definition().name(), failure);
+		}
+		try {
+			entry.nativeTracks.close();
+		} catch (RuntimeException failure) {
+			Photon.LOGGER.warn("命名播放原生轨道清理失败：{}", entry.handle.definition().name(), failure);
+		} finally {
+			entry.handle.dispose();
+		}
 	}
 
 	private void fail(RuntimeException invalid) {
+		if (closed) {
+			return;
+		}
 		failure = invalid.getMessage() == null ? invalid.getClass().getSimpleName() : invalid.getMessage();
-		close();
-		runtime.destroy(true);
 		Photon.LOGGER.error("命名特效播放失败：{}", controller.getName(), invalid);
+		try {
+			close();
+		} catch (RuntimeException cleanup) {
+			Photon.LOGGER.warn("命名特效关闭失败：{}", controller.getName(), cleanup);
+		}
+		try {
+			runtime.destroy(true);
+		} catch (RuntimeException cleanup) {
+			Photon.LOGGER.warn("命名特效销毁失败：{}", controller.getName(), cleanup);
+		}
 	}
 
 	public @Nullable String failure() {
@@ -894,7 +956,13 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		mixer.clear();
 		gates.clear();
 		speeds.clear();
-		List.copyOf(playing.values()).forEach(this::release);
+		for (var entry : List.copyOf(playing.values())) {
+			try {
+				release(entry);
+			} catch (RuntimeException failure) {
+				Photon.LOGGER.warn("命名特效播放清理失败", failure);
+			}
+		}
 		playing.clear();
 		events.clear();
 		retention.forEach(FXObject::setKeepAlive);

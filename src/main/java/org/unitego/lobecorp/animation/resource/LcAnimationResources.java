@@ -19,8 +19,8 @@ import java.util.NoSuchElementException;
 /// 仓库归本次服务端资源集所有；活动播放保留已解析内容，不随重载切换版本。
 public class LcAnimationResources extends SimplePreparableReloadListener<LcAnimationResources.Prepared> {
 	public static final ListenerKey<LcAnimationResources> KEY = ListenerKey.create(Lobecorp.id("animation_resources"));
-	public static final String MODEL_DIRECTORY = "animation/models";
-	public static final String ANIMATION_DIRECTORY = "animation/animations";
+	public static final String MODEL_DIRECTORY = "geckolib/models";
+	public static final String ANIMATION_DIRECTORY = "geckolib/animations";
 	private static final FileToIdConverter MODELS = new FileToIdConverter(MODEL_DIRECTORY, ".geo.json");
 	private static final FileToIdConverter ANIMATIONS = new FileToIdConverter(ANIMATION_DIRECTORY, ".animation.json");
 	private Map<Identifier, String> models = Map.of();
@@ -51,13 +51,22 @@ public class LcAnimationResources extends SimplePreparableReloadListener<LcAnima
 	}
 
 	public LcAnimationContent resolve(Identifier modelId, Identifier animationId) {
-		var model = models.get(modelId);
+		var model = model(modelId);
 		var animation = animations.get(animationId);
-		if (model == null || animation == null) {
-			throw new NoSuchElementException(model == null ? modelId.toString() : animationId.toString());
+		if (animation == null) {
+			throw new NoSuchElementException(animationId.toString());
 		}
 
 		return LcAnimationContent.of(modelId, animationId, model, animation);
+	}
+
+	public String model(Identifier modelId) {
+		var model = models.get(modelId);
+		if (model == null) {
+			throw new NoSuchElementException(modelId.toString());
+		}
+
+		return model;
 	}
 
 	@Override

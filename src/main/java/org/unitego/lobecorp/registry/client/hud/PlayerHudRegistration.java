@@ -14,6 +14,7 @@ import org.unitego.lobecorp.registry.client.encounter.hud.EncounterHudRegistrati
 
 public class PlayerHudRegistration {
 	public static void register(RegisterGuiLayersEvent event) {
+		WeaponHudRegistration.register(event);
 		EncounterHudRegistration.register();
 		event.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, PlayerStatusHud.ID, PlayerStatusHud.INSTANCE);
 		event.wrapLayer(VanillaGuiLayers.PLAYER_HEALTH, original -> (graphics, delta) -> {

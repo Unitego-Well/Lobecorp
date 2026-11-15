@@ -8,9 +8,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 
 import java.util.Optional;
@@ -23,7 +27,26 @@ public class DamageParticles {
 
 	@SuppressWarnings("resource")
 	public static void onDamage(LivingDamageEvent.Post event) {
-		send(event.getEntity(), event.getSource(), healthAndAbsorption(event), DamageParticlePayload.DAMAGE);
+		var context = event.getEntity().lobecorp$getDamageContext();
+		if (context != null && (!context.hasHealthFeedback(event.getEntity()) || context.hasPendingHealing())) {
+			return;
+		}
+
+		send(event.getEntity(), event.getSource(), healthAndAbsorption(event), DamageParticlePayload.DAMAGE,
+				context == null ? channel(event.getSource()) : context.healthFeedbackType());
+	}
+
+	public static void onResourceChanged(LivingResourceChangeEvent event) {
+		if (event.getSource() != null || event.getNewValue() == event.getOldValue()) {
+			return;
+		}
+
+		float change = event.getNewValue() - event.getOldValue();
+		boolean spirit = event.getDamageType() == LcDamageType.SPIRIT;
+		int kind = change > 0
+				? spirit ? DamageParticlePayload.RECOVERY_SPIRIT : DamageParticlePayload.RECOVERY_SOUL
+				: spirit ? DamageParticlePayload.RATIONALITY_LOSS : DamageParticlePayload.DAMAGE_SOUL;
+		send(event.getEntity(), event.getEntity().damageSources().generic(), Math.abs(change), kind, event.getDamageType());
 	}
 
 	public static float healthAndAbsorption(LivingDamageEvent.Post event) {
@@ -32,7 +55,12 @@ public class DamageParticles {
 	}
 
 	public static void send(LivingEntity target, DamageSource source, float amount, int kind) {
-		if (!(target.level() instanceof ServerLevel level) || !Float.isFinite(amount) || amount <= 0.0F) {
+		send(target, source, amount, kind, channel(source));
+	}
+
+	public static void send(LivingEntity target, DamageSource source, float amount, int kind,
+	                        @Nullable LcDamageType channel) {
+		if (!(target.level() instanceof ServerLevel level) || !Float.isFinite(amount) || amount < 0.0F) {
 			return;
 		}
 
@@ -46,8 +74,23 @@ public class DamageParticles {
 		Entity causingEntity = source.getEntity();
 		Optional<UUID> attacker = causingEntity == null ? Optional.empty() : Optional.of(causingEntity.getUUID());
 		var payload = new DamageParticlePayload(level.dimension(), target.getUUID(), attacker,
-				damageType, position, amount, target.getMaxHealth(), hit.melee(), kind);
+				damageType, position, amount, target.getMaxHealth(), hit.melee(), kind,
+				channel == null ? -1 : channel.ordinal());
 		PacketDistributor.sendToPlayersNear(level, null, position.x, position.y, position.z, SYNC_RANGE, payload);
+	}
+
+	private static @Nullable LcDamageType channel(DamageSource source) {
+		if (source.is(LcDamageType.EROSION.getTag())) {
+			return LcDamageType.EROSION;
+		}
+
+		for (var type : LcDamageType.values()) {
+			if (source.is(type.getTag())) {
+				return type;
+			}
+		}
+
+		return source.is(Tags.DamageTypes.IS_PHYSICAL) ? LcDamageType.PHYSICS : null;
 	}
 
 	/// 为自定义命中传入碰撞点和近战语义；作用域覆盖同步伤害调用，并在所有退出路径释放。

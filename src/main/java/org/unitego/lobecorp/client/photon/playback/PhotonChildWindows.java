@@ -19,9 +19,11 @@ public class PhotonChildWindows implements AutoCloseable {
 	private final @Nullable PhotonNamedRuntime callHost;
 	private final Map<UUID, Window> windows = new HashMap<>();
 	private double previous = Double.NEGATIVE_INFINITY;
+
 	public PhotonChildWindows(FXRuntime source, @Nullable PhotonNamedHandle parent) {
 		this(source, parent, null);
 	}
+
 	public PhotonChildWindows(FXRuntime source, @Nullable PhotonNamedHandle parent, @Nullable PhotonNamedRuntime callHost) {
 		this.source = source;
 		this.parent = parent;

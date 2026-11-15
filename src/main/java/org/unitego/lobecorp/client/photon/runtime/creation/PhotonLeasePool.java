@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.photon.runtime.creation;
 
+import org.unitego.lobecorp.Lobecorp;
+
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,6 +24,7 @@ public class PhotonLeasePool<T> {
 	private long created;
 	private long retired;
 	private boolean clearing;
+	private boolean clockWarning;
 
 	public PhotonLeasePool(Lifecycle<T> lifecycle) {
 		this.lifecycle = Objects.requireNonNull(lifecycle);
@@ -45,6 +48,10 @@ public class PhotonLeasePool<T> {
 				reset.accept(candidate.value);
 			} catch (RuntimeException | Error failure) {
 				discard(candidate, failure);
+				if (failure instanceof Error error) {
+					throw error;
+				}
+				Lobecorp.LOGGER.warn("特效池实例重置失败，已丢弃并尝试创建新实例：key={}", key, failure);
 				candidate = null;
 			}
 
@@ -94,7 +101,11 @@ public class PhotonLeasePool<T> {
 			reusable = lifecycle.reusable(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("特效池停止失败，已丢弃实例：key={}", slot.key, failure);
+			return;
 		}
 
 		if (owned.get(slot.value) == slot && slot.state == State.STOPPING) {
@@ -108,9 +119,15 @@ public class PhotonLeasePool<T> {
 	/// frame 必须是已完成的渲染帧标号；禁止用开始渲染的帧号代替完成屏障。
 	public void pulse(long hostTick, long completedFrame) {
 		if (hostTick < tick || completedFrame < frame) {
-			throw new IllegalArgumentException("pool clock moved backwards");
+			if (!clockWarning) {
+				clockWarning = true;
+				Lobecorp.LOGGER.warn("忽略特效池倒退时钟：tick={}，frame={}，当前tick={}，当前frame={}",
+						hostTick, completedFrame, tick, frame);
+			}
+			return;
 		}
 
+		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
 		for (var slot : new ArrayList<>(pending)) {
@@ -121,7 +138,11 @@ public class PhotonLeasePool<T> {
 					drained = lifecycle.drained(slot.value);
 				} catch (RuntimeException | Error failure) {
 					discard(slot, failure);
-					throw failure;
+					if (failure instanceof Error error) {
+						throw error;
+					}
+					Lobecorp.LOGGER.warn("特效池排空检查失败，已丢弃实例：key={}", slot.key, failure);
+					continue;
 				}
 
 				if (owned.get(slot.value) != slot || slot.state != State.CHECKING) {
@@ -151,7 +172,11 @@ public class PhotonLeasePool<T> {
 			lifecycle.parked(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("特效池回收失败，已丢弃实例：key={}", slot.key, failure);
+			return;
 		}
 
 		if (generation != epoch || owned.get(slot.value) != slot || slot.state != State.PARKING) {
@@ -196,6 +221,9 @@ public class PhotonLeasePool<T> {
 				} catch (RuntimeException | Error problem) {
 					if (failure == null) {
 						failure = problem;
+					} else if (problem instanceof Error && !(failure instanceof Error)) {
+						problem.addSuppressed(failure);
+						failure = problem;
 					} else if (failure != problem) {
 						failure.addSuppressed(problem);
 					}
@@ -206,7 +234,7 @@ public class PhotonLeasePool<T> {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			throw exception;
+			Lobecorp.LOGGER.warn("特效池清理失败，已释放全部租约引用", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;
@@ -248,7 +276,15 @@ public class PhotonLeasePool<T> {
 			lifecycle.dispose(slot.value);
 		} catch (RuntimeException | Error failure) {
 			if (original == null) {
-				throw failure;
+				if (failure instanceof Error error) {
+					throw error;
+				}
+				Lobecorp.LOGGER.warn("特效池销毁失败，已移除实例：key={}", slot.key, failure);
+				return;
+			}
+			if (failure instanceof Error error && !(original instanceof Error)) {
+				error.addSuppressed(original);
+				throw error;
 			}
 			if (original != failure) {
 				original.addSuppressed(failure);

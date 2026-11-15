@@ -66,16 +66,12 @@ public final class EncounterHudState<C> {
 		return hostCreated;
 	}
 
-	/// 显示实例；同 UUID 同类型幂等返回原组件，类型冲突或未登记定义时抛出异常。
+	/// 显示实例；同 UUID 保留已有组件，未登记的定义仍按注册错误处理。
 	public C show(Identifier type, UUID instanceId) {
 		Objects.requireNonNull(type);
 		Objects.requireNonNull(instanceId);
 		var existing = active.get(instanceId);
 		if (existing != null) {
-			if (!existing.type().equals(type)) {
-				throw new IllegalArgumentException("事件 HUD 实例类型不一致：" + instanceId);
-			}
-
 			return existing.component();
 		}
 

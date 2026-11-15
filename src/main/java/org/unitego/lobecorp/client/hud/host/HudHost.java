@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.IGUIContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -137,7 +138,7 @@ public final class HudHost implements IHudHost, ModularHudLayer {
 		}
 
 		if (failure != null) {
-			throw failure;
+			Lobecorp.LOGGER.warn("HUD 释放失败", failure);
 		}
 	}
 

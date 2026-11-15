@@ -9,7 +9,9 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerPoseSources;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
@@ -60,10 +62,19 @@ public class LcPlayerAnimationRuntime {
 						partialTick, frame.poseOverrides());
 			} catch (RuntimeException | Error exception) {
 				LcAnimationDebugUtil.sampleFailure(frame.snapshot(), frame.timeSeconds(), exception);
-				throw exception;
+				if (exception instanceof Error error) {
+					throw error;
+				}
+				continue;
 			}
 
-			layers.add(new LcPlayerPoseFrame.Layer(frame, pose, policy));
+			var clip = LcClientAnimationResources.visualClip(frame.snapshot().content(), frame.snapshot().animationName());
+			if (clip == null) {
+				clip = LcClientAnimationResources.contentClip(frame.snapshot().content(), frame.snapshot().animationName());
+			}
+			var channels = new LinkedHashMap<>(clip.channels());
+			frame.poseOverrides().bones().keySet().forEach(name -> channels.put(name, Set.of(Channel.values())));
+			layers.add(new LcPlayerPoseFrame.Layer(frame, pose, policy, Map.copyOf(channels)));
 		}
 
 		var external = new LinkedHashMap<Identifier, LcSkeletalPose>();

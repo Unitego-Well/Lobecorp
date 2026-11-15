@@ -4,41 +4,56 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.virtue.VirtueType;
-import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
-import org.unitego.lobecorp.util.entity.damage.ResourceRecoveryUtil;
-import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
+import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.conductor.data.ConductorData;
+import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.ConductorSnapshotPayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
+import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
-import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
+import org.unitego.lobecorp.util.entity.damage.*;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
+import org.unitego.lobecorp.util.item.EgoCurioUtil;
+import org.unitego.lobecorp.util.item.equipment.EgoEquipmentEventUtil;
+import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatEvents;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
+import org.unitego.lobecorp.world.entity.skill.equipment.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
+	@SubscribeEvent
+	public static void onStartTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
+		if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer receiver
+				&& event.getTarget() instanceof LivingEntity target) {
+			org.unitego.lobecorp.world.entity.state.EntityStateSync.sendBaseline(receiver, target);
+		}
+	}
+
 	@SubscribeEvent
 	public static void onPlayerClone(PlayerEvent.Clone event) {
 		for (var type : VirtueType.values()) {
@@ -56,8 +71,24 @@ public class LivingEntityEvents {
 	}
 
 	@SubscribeEvent
+	public static void onLivingHeal(LivingHealEvent event) {
+		if (!event.getEntity().level().isClientSide()) {
+			event.setAmount(EgoCurioUtil.healing(event.getEntity(), event.getAmount()));
+		}
+	}
+
+	@SubscribeEvent
 	public static void onResourceChange(LivingResourceChangeEvent event) {
+		DamageParticles.onResourceChanged(event);
 		ResourceRecoveryUtil.changed(event);
+		ResourceBreakUtil.changed(event);
+		EgoCurioUtil.resourceChanged(event);
+		EgoEquipmentEventUtil.resourceChanged(event);
+		if (event.getSource() != null && event.getNewValue() < event.getOldValue()
+				&& !ContinuousDamageUtil.isContinuous(event.getSource())) {
+			ContinuousDamages.report(event.getEntity(),
+					DamageActions.HURT, "", 1);
+		}
 	}
 
 	@SubscribeEvent
@@ -69,12 +100,22 @@ public class LivingEntityEvents {
 
 	@SubscribeEvent
 	public static void onEntityTick(EntityTickEvent.Post event) {
+		if (event.getEntity() instanceof LivingEntity clientEntity && clientEntity.level().isClientSide()) {
+			EntitySkillUtil.tickClient(clientEntity);
+			return;
+		}
 		if (event.getEntity() instanceof LivingEntity livingEntity && !livingEntity.level().isClientSide()) {
 			if (HordeParticipant.isEvent(livingEntity) && HordeParticipant.get(livingEntity).fading()) {
 				return;
 			}
+			ContinuousDamageUtil.tick(livingEntity);
+			if (livingEntity instanceof Player player) {
+				org.unitego.lobecorp.api.item.ItemOperations.refreshSources(player);
+			}
+			EgoEquipmentUtil.tick(livingEntity);
 			LcDamageUtil.refreshResources(livingEntity);
 			ResourceRecoveryUtil.tick(livingEntity);
+			ResourceBreakUtil.tick(livingEntity);
 			LcShieldUtil.tick(livingEntity);
 			IEntitySkillAccess access = IEntitySkillAccess.get(livingEntity);
 
@@ -83,9 +124,19 @@ public class LivingEntityEvents {
 			} else {
 				EntitySkillUtil.tick(livingEntity);
 			}
+			if (livingEntity instanceof Player player) {
+				org.unitego.lobecorp.api.item.ItemOperations.tick(player);
+			}
 
 			LcServerAnimations.tick(livingEntity);
+			if (livingEntity instanceof Player player) {
+				LifeForADaredevilSkill.afterAnimationTick(player);
+			}
 			EntityGrabUtil.tick(livingEntity);
+			var states = livingEntity.getExistingDataOrNull(org.unitego.lobecorp.registry.world.LcAttachmentTypes.ENTITY_STATES);
+			if (states != null && states.takeDirty()) {
+				org.unitego.lobecorp.world.entity.state.EntityStateSync.send(livingEntity, states);
+			}
 		} else if (!event.getEntity().level().isClientSide()) {
 			LcServerAnimations.tick(event.getEntity());
 		}
@@ -93,6 +144,10 @@ public class LivingEntityEvents {
 
 	@SubscribeEvent
 	public static void onLivingDamage(LivingDamageEvent.Pre event) {
+		if (EgoCurioUtil.avoidsHealthDamage(event.getEntity(), event.getNewDamage())) {
+			event.setNewDamage(0);
+		}
+
 		if (event.getEntity() instanceof Sweeper sweeper) {
 			sweeper.markCombat();
 			float remainingDamage = sweeper.absorbDamageWithBiomass(event.getNewDamage());
@@ -111,6 +166,17 @@ public class LivingEntityEvents {
 	@SubscribeEvent
 	public static void onLivingDamagePost(LivingDamageEvent.Post event) {
 		CombatEvents.onDamagePost(event);
+		EgoEquipmentEventUtil.hurt(event);
+		if (!ContinuousDamageUtil.isContinuous(event.getSource())) {
+			if (event.getHealthDamage() > 0) {
+				ContinuousDamages.report(event.getEntity(),
+						DamageActions.HURT, "", 1);
+			}
+			if (event.getSource().getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player)) {
+				ContinuousDamages.report(attacker,
+						DamageActions.ATTACK, "", 1);
+			}
+		}
 		if (event.getHealthDamage() > 0 && event.getEntity().level() instanceof ServerLevel level) {
 			HordeRuntime.get(level.getServer()).engage(event.getEntity(), event.getSource().getEntity());
 			if (event.getSource().getEntity() instanceof LivingEntity attacker) {
@@ -126,11 +192,21 @@ public class LivingEntityEvents {
 	@SubscribeEvent
 	public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
 		LivingEntity entity = event.getEntity();
+		if (event.getSource().getEntity() instanceof LivingEntity attacker && attacker != entity
+				&& ResourceBreakUtil.preventsCombat(attacker)
+				&& (event.getSource().getDirectEntity() == attacker || event.getSource().getDirectEntity() instanceof Projectile)) {
+			event.setCanceled(true);
+			return;
+		}
+		EgoEquipmentEventUtil.incoming(event);
 		if (HordeParticipant.isEvent(entity) && HordeParticipant.get(entity).fading()) {
 			event.setCanceled(true);
 			return;
 		}
 		float multiplier = (float) entity.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER);
+		if (event.getSource().getEntity() instanceof LivingEntity attacker) {
+			multiplier *= ResourceBreakUtil.outgoingMultiplier(attacker);
+		}
 		event.setAmount(event.getAmount() * multiplier);
 		CombatEvents.onIncomingDamage(event);
 	}

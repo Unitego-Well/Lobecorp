@@ -14,6 +14,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
+import org.unitego.lobecorp.registry.client.animation.LcPlayerCompositeCommand;
 import org.unitego.lobecorp.registry.client.conductor.ConductorHudRegistration;
 import org.unitego.lobecorp.registry.client.conductor.ConductorKeyMappings;
 import org.unitego.lobecorp.registry.client.conductor.ConductorPortraitRegistration;
@@ -26,6 +27,7 @@ import org.unitego.lobecorp.registry.client.entity.LcDebugEntries;
 import org.unitego.lobecorp.registry.client.entity.RegisterRenderStateModifiers;
 import org.unitego.lobecorp.registry.client.horde.HordeResourceRegistration;
 import org.unitego.lobecorp.registry.client.hud.PlayerHudRegistration;
+import org.unitego.lobecorp.registry.client.item.CurioRenderers;
 import org.unitego.lobecorp.registry.client.particle.RegisterParticleProviders;
 import org.unitego.lobecorp.registry.client.particle.ScreenParticleRegistration;
 import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
@@ -43,6 +45,7 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void onRegisterConfigScreens(FMLClientSetupEvent event) {
 		VisualQualityConfigScreens.register();
+		event.enqueueWork(CurioRenderers::register);
 
 		event.enqueueWork(() -> {
 			boolean diagnostic = LcDebugUtil.isEnabled(Category.ANIMATION);
@@ -57,6 +60,7 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
+		LcPlayerCompositeCommand.register(event.getDispatcher());
 		LcPhotonEditorCommand.register(event.getDispatcher());
 		if (!FMLEnvironment.isProduction()) {
 			LcDebugCommand.registerClient(event.getDispatcher());

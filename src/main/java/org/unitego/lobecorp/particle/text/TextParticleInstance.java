@@ -15,12 +15,6 @@ import java.util.UUID;
 public class TextParticleInstance {
 	/// 默认每刻显露一个字符，可通过显示规则修改。
 	public static final int DEFAULT_CHARACTER_INTERVAL_TICKS = 1;
-	private static final String REMOVED_MESSAGE = "文本展示实例已移除";
-	private static final String INVALID_SIZE_MESSAGE = "文本字号必须为有限正数";
-	private static final String INVALID_VECTOR_MESSAGE = "文本位置和旋转必须为有限数值";
-	private static final String INVALID_INTERVAL_MESSAGE = "逐字间隔必须至少为一刻";
-	private static final String INVALID_INDEX_MESSAGE = "字符索引不能为负数";
-
 	private final ServerLevel level;
 	private final UUID id = UUID.randomUUID();
 	private final Map<Integer, TextGlyphAnimation> characterAnimations = new HashMap<>();
@@ -46,19 +40,11 @@ public class TextParticleInstance {
 	}
 
 	private static Vec3 requireFinite(Vec3 vector) {
-		if (!Objects.requireNonNull(vector).isFinite()) {
-			throw new IllegalArgumentException(INVALID_VECTOR_MESSAGE);
-		}
-
-		return vector;
+		return vector != null && vector.isFinite() ? vector : Vec3.ZERO;
 	}
 
 	private static float requireSize(float size) {
-		if (!Float.isFinite(size) || size <= 0.0F) {
-			throw new IllegalArgumentException(INVALID_SIZE_MESSAGE);
-		}
-
-		return size;
+		return Float.isFinite(size) && size > 0.0F ? size : 1.0F;
 	}
 
 	public ServerLevel level() {
@@ -92,7 +78,9 @@ public class TextParticleInstance {
 
 	/// 复制完整组件树；文字或样式变化时重新开始逐字显示。
 	public void setText(Component text) {
-		ensureActive();
+		if (removed) {
+			return;
+		}
 		var copied = copyText(text);
 		if (this.text.equals(copied)) {
 			return;
@@ -103,56 +91,64 @@ public class TextParticleInstance {
 	}
 
 	public void setPosition(Vec3 position) {
-		ensureActive();
-		this.position = requireFinite(position);
+		if (removed || position == null || !position.isFinite()) {
+			return;
+		}
+		this.position = position;
 		changed(false);
 	}
 
 	/// 整段文字的 Euler XYZ 旋转，单位为度。
 	public void setRotation(Vec3 rotation) {
-		ensureActive();
-		this.rotation = requireFinite(rotation);
+		if (removed || rotation == null || !rotation.isFinite()) {
+			return;
+		}
+		this.rotation = rotation;
 		changed(false);
 	}
 
 	public void setSize(float size) {
-		ensureActive();
-		this.size = requireSize(size);
+		if (removed || !Float.isFinite(size) || size <= 0) {
+			return;
+		}
+		this.size = size;
 		changed(false);
 	}
 
 	/// 显示方式或逐字间隔变化时重新开始，字位始终按完整文本排版。
 	public void setReveal(TextRevealMode mode, int characterIntervalTicks) {
-		ensureActive();
-		if (characterIntervalTicks < 1) {
-			throw new IllegalArgumentException(INVALID_INTERVAL_MESSAGE);
+		if (removed || mode == null || characterIntervalTicks < 1) {
+			return;
 		}
 
-		this.revealMode = Objects.requireNonNull(mode);
+		this.revealMode = mode;
 		this.characterIntervalTicks = characterIntervalTicks;
 		changed(true);
 	}
 
 	/// 所有未单独覆盖的字符共用此动画，各自从显露时开始求值。
 	public void setAnimation(TextGlyphAnimation animation) {
-		ensureActive();
-		this.animation = Objects.requireNonNull(animation);
+		if (removed || animation == null) {
+			return;
+		}
+		this.animation = animation;
 		changed(false);
 	}
 
 	/// 索引按本地翻译后的排版字符计数，空格计入，换行不计入。
 	public void setCharacterAnimation(int index, TextGlyphAnimation animation) {
-		ensureActive();
-		if (index < 0) {
-			throw new IllegalArgumentException(INVALID_INDEX_MESSAGE);
+		if (removed || index < 0 || animation == null) {
+			return;
 		}
 
-		characterAnimations.put(index, Objects.requireNonNull(animation));
+		characterAnimations.put(index, animation);
 		changed(false);
 	}
 
 	public void clearCharacterAnimation(int index) {
-		ensureActive();
+		if (removed) {
+			return;
+		}
 		if (characterAnimations.remove(index) != null) {
 			changed(false);
 		}
@@ -160,13 +156,17 @@ public class TextParticleInstance {
 
 	/// ARGB 描边颜色；零关闭描边，启用时使用原版一像素轮廓。
 	public void setOutlineColor(int outlineColor) {
-		ensureActive();
+		if (removed) {
+			return;
+		}
 		this.outlineColor = outlineColor;
 		changed(false);
 	}
 
 	public void restart() {
-		ensureActive();
+		if (removed) {
+			return;
+		}
 		changed(true);
 	}
 
@@ -195,15 +195,9 @@ public class TextParticleInstance {
 		TextParticles.update(this);
 	}
 
-	private void ensureActive() {
-		if (removed) {
-			throw new IllegalStateException(REMOVED_MESSAGE);
-		}
-	}
-
 	private Component copyText(Component component) {
 		var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
-		var encoded = ComponentSerialization.CODEC.encodeStart(ops, Objects.requireNonNull(component)).getOrThrow();
-		return ComponentSerialization.CODEC.parse(ops, encoded).getOrThrow();
+		var encoded = ComponentSerialization.CODEC.encodeStart(ops, Objects.requireNonNullElse(component, Component.empty())).result();
+		return encoded.flatMap(value -> ComponentSerialization.CODEC.parse(ops, value).result()).orElseGet(Component::empty);
 	}
 }

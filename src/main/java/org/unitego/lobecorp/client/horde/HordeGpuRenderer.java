@@ -11,8 +11,8 @@ import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.*;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -28,11 +28,11 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.config.HordePathVariant;
+import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
 import org.unitego.lobecorp.util.horde.HordeGpuPacking;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
@@ -282,7 +282,8 @@ public class HordeGpuRenderer {
 			try {
 				var device = RenderSystem.getDevice();
 				boolean valid = switch (index) {
-					case 0 -> device.precompilePipeline(HordeRenderPolicy.motionKernel() ? MOTION_LINES : MOTION).isValid();
+					case 0 ->
+							device.precompilePipeline(HordeRenderPolicy.motionKernel() ? MOTION_LINES : MOTION).isValid();
 					case 1 -> device.precompilePipeline(IrisVertices.bake(false)).isValid();
 					case 2 -> HordeTerrainState.precompile();
 					case 3 -> HordeIrisAnimation.precompile();
@@ -291,7 +292,8 @@ public class HordeGpuRenderer {
 					case 6 -> device.precompilePipeline(CARD_NORMAL).isValid();
 					case 7 -> device.precompilePipeline(CARD_REVERSE).isValid();
 					case 8 -> HordeAvoidanceState.precompile();
-					case 15 -> !HordePathVariant.facingCache() || device.precompilePipeline(HordePathVariant.facingKernel() ? FACING_LINES : FACING).isValid();
+					case 15 ->
+							!HordePathVariant.facingCache() || device.precompilePipeline(HordePathVariant.facingKernel() ? FACING_LINES : FACING).isValid();
 					case 9, 10, 11, 12, 13, 14 -> HordeLodSelection.precompile(index - 9);
 					default -> throw new IllegalStateException("群体管线预热步骤无效");
 				};
@@ -680,7 +682,8 @@ public class HordeGpuRenderer {
 					GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, bytes);
 		}
 		var encoder = RenderSystem.getDevice().createCommandEncoder();
-		encoder.copyTextureToBuffer(LOD.compact().texture(), compactReadback, 0, () -> {}, 0, 0, 0, 128, rows);
+		encoder.copyTextureToBuffer(LOD.compact().texture(), compactReadback, 0, () -> {
+		}, 0, 0, 0, 128, rows);
 		int[] ids = new int[rows * 128];
 		Arrays.fill(ids, -1);
 		int[] counts = new int[rows];
@@ -1621,9 +1624,11 @@ public class HordeGpuRenderer {
 		}
 	}
 
-	private record Selection(List<Prepared> cards, List<Prepared> details) { }
+	private record Selection(List<Prepared> cards, List<Prepared> details) {
+	}
 
-	private record LayerBounds(Vec3 center, float radius) { }
+	private record LayerBounds(Vec3 center, float radius) {
+	}
 
 	private record GeometryKey(HordeVisualDefinition visual, int tier, int settings) {
 	}
@@ -1679,7 +1684,7 @@ public class HordeGpuRenderer {
 				builder.withUniform("HordeIrisOutput", UniformType.UNIFORM_BUFFER);
 			}
 			return builder.withVertexFormat(DefaultVertexFormat.EMPTY,
-					HordePathVariant.irisKernel() ? VertexFormat.Mode.DEBUG_LINES : VertexFormat.Mode.TRIANGLES)
+							HordePathVariant.irisKernel() ? VertexFormat.Mode.DEBUG_LINES : VertexFormat.Mode.TRIANGLES)
 					.withCull(false).withColorTargetState(ColorTargetState.DEFAULT).build();
 		}
 
@@ -1816,16 +1821,16 @@ public class HordeGpuRenderer {
 				}
 				pass.setViewport(0, 0, slot.width, slot.height);
 				pass.bindTexture("HordeMotion", motionView, nearest);
-			pass.bindTexture("HordeCardFacing", HordePathVariant.optimized() && facingView != null ? facingView : motionView, nearest);
+				pass.bindTexture("HordeCardFacing", HordePathVariant.optimized() && facingView != null ? facingView : motionView, nearest);
 				pass.bindTexture("HordeLodSelected", HordePathVariant.detailLod() ? LOD.selected() : motionView, nearest);
 				pass.bindTexture("HordeLodCompact", compactView(), nearest);
 				HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 				for (int i = first; i < last; i++) {
 					var item = items.get(i);
 					pass.setUniform("HordeParameters", parameters.slice((long) i * stride, PARAMETER_BYTES));
-				if (layerMapActive) {
-					bindLayerDraw(pass, i, stride);
-				}
+					if (layerMapActive) {
+						bindLayerDraw(pass, i, stride);
+					}
 					pass.bindTexture("HordeIrisAnimation", IRIS_ANIMATIONS.get(meshKey(item.batch().event().visual, item.geometry().model.tier())).view(), nearest);
 					pass.bindTexture("HordeUVs", item.geometry().uvs.texture().getTextureView(), nearest);
 					int low = Math.multiplyExact(offsets[i], wordsPerVertex) / slot.width;

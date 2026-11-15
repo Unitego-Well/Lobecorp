@@ -27,6 +27,11 @@ public class LcClientAttachments {
 	private static final Map<ContinuityKey, Correction> CORRECTIONS = new HashMap<>();
 	private static long lastServerTick = Long.MIN_VALUE;
 	private static long receivedServerTick;
+	private static Map<UUID, Frame> extractedFrames = Map.of();
+
+	public static @Nullable Frame extractedFrame(UUID id) {
+		return extractedFrames.get(id);
+	}
 
 	public static void accept(boolean full, long serverTick, List<LcAttachmentSnapshot> updates,
 	                          Set<UUID> removed, List<LcAttachedItemSnapshot> items) {
@@ -85,7 +90,8 @@ public class LcClientAttachments {
 		LOCAL.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick)));
 		SERVER.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick)));
 		CORRECTIONS.keySet().removeIf(key -> !result.containsKey(key.id()));
-		return Map.copyOf(result);
+		extractedFrames = Map.copyOf(result);
+		return extractedFrames;
 	}
 
 	public static double renderTick(LcAttachedItemSnapshot item, float partialTick) {

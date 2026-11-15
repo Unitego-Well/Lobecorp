@@ -4,13 +4,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredBeamAnimation;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -28,10 +28,6 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 	public static final double RANGE = 20.0;
 	/// 激光完整直径，单位为格，强化后不改变。
 	public static final double WIDTH = 1.5;
-	/// 取消或首次命中超时后的冷却，单位为 tick。
-	public static final int SHORT_COOLDOWN_TICKS = 60;
-	/// 每次伤害相对攻击属性的倍率，强化后不改变。
-	private static final double DAMAGE_MULTIPLIER = 0.5;
 	/// 发射后首次接触敌人的最长等待时间，单位为 tick。
 	private static final int FIRST_HIT_TIMEOUT_TICKS = 60;
 	/// 触发强化所需累计接触 tick；间断只暂停累计，不清零。
@@ -141,12 +137,7 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 			runtime.setData(LAST_CONTACT_TIME, time);
 		}
 
-		boolean hurt = target.hurtServer(context.level(), queen.damageSources().mobAttack(queen),
-				(float) (queen.getAttributeValue(Attributes.ATTACK_DAMAGE) * DAMAGE_MULTIPLIER));
-		if (hurt) {
-			runtime.markSuccessful();
-		}
-		return hurt;
+		return SkillContactUtil.apply(context);
 	}
 
 	private static boolean aim(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
@@ -189,7 +180,6 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 
 	@Override
 	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		runtime.setCooldownTicks(cooldownTicks());
 		TheQueenOfHatredBeamAnimation.start(queen, runtime);
 		aim(queen, runtime);
 	}
@@ -205,7 +195,7 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 		if (!(queen.level() instanceof ServerLevel level)) {
 			return;
 		}
-		HitboxInstance hitbox = HitboxManager.create(HITBOX, level, origin(queen), durationTicks(), runtime);
+		HitboxInstance hitbox = HitboxManager.create(HITBOX, level, origin(queen), runtime.skill().durationTicks(), runtime);
 		hitbox.setSource(queen);
 		hitbox.setHitPolicy(HIT_POLICY);
 		hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
@@ -216,7 +206,6 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		if (!runtime.hasData(CONTACT_TICKS) && runtime.activeTicks() >= FIRST_HIT_TIMEOUT_TICKS) {
-			runtime.setCooldownTicks(SHORT_COOLDOWN_TICKS);
 			EntitySkillUtil.endSkill(queen, this);
 			return;
 		}
@@ -247,7 +236,10 @@ public class LaserSkill extends EntitySkill<TheQueenOfHatred> {
 
 	@Override
 	public void onCancel(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		runtime.setCooldownTicks(SHORT_COOLDOWN_TICKS);
 		TheQueenOfHatredBeamAnimation.stop(runtime);
+	}
+
+	public static boolean hasContact(EntitySkillRuntime<?> runtime) {
+		return runtime.hasData(CONTACT_TICKS);
 	}
 }

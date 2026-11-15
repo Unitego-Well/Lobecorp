@@ -27,12 +27,12 @@ public class ContainerHudRenderer extends BasicHudRenderer {
 	}
 
 	public void add(BasicHudRenderer child) {
-		if (child == this || child.getParent() != null) {
-			throw new IllegalArgumentException("元素已有父级或为容器自身");
+		if (child == null || child == this || child.getParent() != null) {
+			return;
 		}
 		for (ContainerHudRenderer ancestor = this; ancestor != null; ancestor = ancestor.getParent()) {
 			if (ancestor == child) {
-				throw new IllegalArgumentException("容器不能形成循环");
+				return;
 			}
 		}
 		children.add(child);

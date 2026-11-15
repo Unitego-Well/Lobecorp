@@ -103,6 +103,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	private FXRuntime libraryPreview;
 	private Identifier libraryPreviewId;
 	private Map<AnimatedProperty, Map<Long, Integer>> linkedTangents = new WeakHashMap<>();
+
 	public PhotonEditorTools(FXEditor editor) {
 		this.editor = editor;
 		refreshControls(editor);

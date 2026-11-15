@@ -25,7 +25,7 @@ public class TextParticles {
 	public static TextParticleInstance add(TextParticleInstance instance) {
 		var data = data(instance.level());
 		if (instance.isRemoved() || data.get(instance.id()) != null) {
-			throw new IllegalStateException(INVALID_INSTANCE_MESSAGE);
+			return instance;
 		}
 
 		instance.restart();

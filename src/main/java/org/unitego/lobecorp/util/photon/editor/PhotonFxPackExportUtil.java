@@ -12,15 +12,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import org.unitego.lobecorp.mixin.photon.editor.client.FXPackExporterAccessor;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonSpawnTypes;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -38,7 +34,6 @@ public class PhotonFxPackExportUtil {
 	public static boolean preservingPack() {
 		return EXPORTING.get();
 	}
-
 
 
 	/// 原生实例源由上游按NBT遍历；只替换模型配置，不重新编码其余未知字段。

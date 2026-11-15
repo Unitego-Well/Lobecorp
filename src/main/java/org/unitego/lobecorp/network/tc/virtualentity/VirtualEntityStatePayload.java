@@ -1,0 +1,234 @@
+package org.unitego.lobecorp.network.tc.virtualentity;
+
+import io.netty.buffer.Unpooled;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
+import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.network.tc.IToClientPayload;
+import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualModelAttachment;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+public record VirtualEntityStatePayload(Identifier dimension, long serverTick, List<State> updates, List<Long> removed)
+		implements IToClientPayload {
+	public static final Type<VirtualEntityStatePayload> TYPE = new Type<>(Lobecorp.id("virtual_entity_state"));
+	public static final StreamCodec<RegistryFriendlyByteBuf, VirtualEntityStatePayload> STREAM_CODEC =
+			StreamCodec.of(VirtualEntityStatePayload::encode, VirtualEntityStatePayload::decode);
+
+	public VirtualEntityStatePayload {
+		updates = List.copyOf(updates);
+		removed = List.copyOf(removed);
+	}
+
+	private static void encode(RegistryFriendlyByteBuf buffer, VirtualEntityStatePayload payload) {
+		Identifier.STREAM_CODEC.encode(buffer, payload.dimension);
+		buffer.writeLong(payload.serverTick);
+		buffer.writeVarInt(payload.updates.size());
+		for (var state : payload.updates) {
+			buffer.writeVarLong(state.id);
+			Identifier.STREAM_CODEC.encode(buffer, state.type);
+			writeVector(buffer, state.transform.position());
+			var rotation = state.transform.rotation();
+			buffer.writeFloat(rotation.x);
+			buffer.writeFloat(rotation.y);
+			buffer.writeFloat(rotation.z);
+			buffer.writeFloat(rotation.w);
+			writeVector(buffer, state.transform.scale());
+			buffer.writeLong(state.createdAt);
+			buffer.writeVarInt(state.lifetime);
+			buffer.writeBoolean(state.animation != null && state.texture != null);
+			if (state.animation != null && state.texture != null) {
+				buffer.writeUUID(state.animation);
+				Identifier.STREAM_CODEC.encode(buffer, state.texture);
+			}
+			writeVector(buffer, state.velocity);
+			buffer.writeVarInt(state.attachments.size());
+			for (var attachment : state.attachments) {
+				buffer.writeUUID(attachment.id());
+				buffer.writeUUID(attachment.animation());
+				Identifier.STREAM_CODEC.encode(buffer, attachment.texture());
+				writeVector(buffer, attachment.offset().position());
+				var rotationOffset = attachment.offset().rotation();
+				buffer.writeFloat(rotationOffset.x);
+				buffer.writeFloat(rotationOffset.y);
+				buffer.writeFloat(rotationOffset.z);
+				buffer.writeFloat(rotationOffset.w);
+				writeVector(buffer, attachment.offset().scale());
+			}
+			buffer.writeBoolean(state.modelTarget != null);
+			if (state.modelTarget != null) {
+				buffer.writeUUID(state.modelTarget);
+			}
+			buffer.writeByteArray(state.additionalState);
+		}
+		buffer.writeVarInt(payload.removed.size());
+		payload.removed.forEach(buffer::writeVarLong);
+	}
+
+	private static VirtualEntityStatePayload decode(RegistryFriendlyByteBuf buffer) {
+		var dimension = Identifier.STREAM_CODEC.decode(buffer);
+		long tick = buffer.readLong();
+		int count = bounded(buffer.readVarInt());
+		var updates = new ArrayList<State>(count);
+		for (int index = 0; index < count; index++) {
+			long id = buffer.readVarLong();
+			var type = Identifier.STREAM_CODEC.decode(buffer);
+			var position = readVector(buffer);
+			var rotation = new Quaternionf(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+			var scale = readVector(buffer);
+			long created = buffer.readLong();
+			int lifetime = buffer.readVarInt();
+			UUID animation = null;
+			Identifier texture = null;
+			if (buffer.readBoolean()) {
+				animation = buffer.readUUID();
+				texture = Identifier.STREAM_CODEC.decode(buffer);
+			}
+			var velocity = readVector(buffer);
+			int attachmentCount = bounded(buffer.readVarInt());
+			var attachments = new ArrayList<VirtualModelAttachment>(attachmentCount);
+			for (int attachmentIndex = 0; attachmentIndex < attachmentCount; attachmentIndex++) {
+				var attachmentId = buffer.readUUID();
+				var animationId = buffer.readUUID();
+				var textureId = Identifier.STREAM_CODEC.decode(buffer);
+				var offsetPosition = readVector(buffer);
+				var offsetRotation = new Quaternionf(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+				var offsetScale = readVector(buffer);
+				attachments.add(new VirtualModelAttachment(attachmentId, animationId,
+						textureId, new LcTransform(offsetPosition, offsetRotation, offsetScale)));
+			}
+			UUID modelTarget = buffer.readBoolean() ? buffer.readUUID() : null;
+			var additional = buffer.readByteArray(1048576);
+			updates.add(new State(id, type, new LcTransform(position, rotation, scale), created, lifetime, animation, texture,
+					velocity, attachments, modelTarget, additional));
+		}
+		int removals = bounded(buffer.readVarInt());
+		var removed = new ArrayList<Long>(removals);
+		for (int index = 0; index < removals; index++) {
+			removed.add(buffer.readVarLong());
+		}
+		return new VirtualEntityStatePayload(dimension, tick, updates, removed);
+	}
+
+	private static int bounded(int value) {
+		if (value < 0 || value > 65536) {
+			throw new IllegalArgumentException("Invalid virtual entity batch");
+		}
+		return value;
+	}
+
+	private static void writeVector(RegistryFriendlyByteBuf buffer, Vec3 vector) {
+		buffer.writeDouble(vector.x);
+		buffer.writeDouble(vector.y);
+		buffer.writeDouble(vector.z);
+	}
+
+	private static Vec3 readVector(RegistryFriendlyByteBuf buffer) {
+		return new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+	}
+
+	@Override
+	public Type<? extends CustomPacketPayload> type() {
+		return TYPE;
+	}
+
+	@Override
+	public void work(IPayloadContext context, AbstractClientPlayer player) {
+		if (!player.level().dimension().identifier().equals(dimension)) {
+			return;
+		}
+		var data = VirtualEntities.data(player.level());
+		for (long id : removed) {
+			var entity = data.mirrors().remove(id);
+			if (entity != null) {
+				entity.remove();
+			}
+		}
+		for (var state : updates) {
+			var type = LcRegistries.VIRTUAL_ENTITY_TYPE.getValue(state.type);
+			if (type == null) {
+				continue;
+			}
+			var entity = data.mirrors().get(state.id);
+			boolean fresh = false;
+			if (entity == null || entity.type() != type) {
+				if (entity != null) {
+					entity.remove();
+				}
+				entity = type.create(player.level());
+				fresh = true;
+			}
+			long offset = player.level().getGameTime() - serverTick;
+			entity.applySnapshot(state.transform, state.createdAt + offset, state.lifetime, state.animation, state.texture);
+			entity.setAttachments(state.attachments);
+			entity.setModelTarget(state.modelTarget);
+			if (state.additionalState.length > 0) {
+				var buffer = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(state.additionalState), player.level().registryAccess());
+				try {
+					entity.readAdditionalState(buffer);
+				} finally {
+					buffer.release();
+				}
+			}
+			if (entity instanceof DynamicVirtualEntity moving) {
+				moving.setVelocity(state.velocity);
+			}
+			if (fresh) {
+				entity.attach(state.id, true, state.createdAt + offset);
+				data.mirrors().put(state.id, entity);
+			}
+		}
+	}
+
+	public record State(long id, Identifier type, LcTransform transform, long createdAt, int lifetime,
+	                    @Nullable UUID animation, @Nullable Identifier texture, Vec3 velocity,
+	                    List<VirtualModelAttachment> attachments,
+	                    @Nullable UUID modelTarget, byte[] additionalState) {
+		public State {
+			attachments = List.copyOf(attachments);
+			additionalState = additionalState.clone();
+		}
+
+		@Override
+		public byte[] additionalState() {
+			return additionalState.clone();
+		}
+
+		public static State of(VirtualEntity entity) {
+			return new State(entity.id(), Objects.requireNonNull(LcRegistries.VIRTUAL_ENTITY_TYPE.getKey(entity.type())),
+					entity.transform(), entity.createdGameTime(), entity.lifetimeTicks(), entity.animation(), entity.texture(),
+					entity instanceof DynamicVirtualEntity moving ? moving.velocity() : Vec3.ZERO,
+					entity.attachments(), entity.modelTarget(), additional(entity));
+		}
+
+		private static byte[] additional(VirtualEntity entity) {
+			if (!entity.hasAdditionalState()) {
+				return new byte[0];
+			}
+			var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), entity.level().registryAccess());
+			try {
+				entity.writeAdditionalState(buffer);
+				var result = new byte[buffer.readableBytes()];
+				buffer.readBytes(result);
+				return result;
+			} finally {
+				buffer.release();
+			}
+		}
+	}
+}

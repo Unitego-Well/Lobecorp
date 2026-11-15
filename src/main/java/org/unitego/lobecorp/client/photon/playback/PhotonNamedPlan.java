@@ -38,15 +38,19 @@ public class PhotonNamedPlan {
 	private final List<SignalTrack> signalTracks;
 	private final boolean hasAudio;
 	private final boolean hasPostProcess;
+
 	public PhotonNamedPlan(HolderLookup.Provider provider, FXRuntime runtime, Definition definition) {
 		this(provider, runtime, definition, false);
 	}
+
 	public PhotonNamedPlan(HolderLookup.Provider provider, FXRuntime runtime, Definition definition, boolean projectPreview) {
 		this(runtime, definition, readTimeline(provider, definition), projectPreview, null);
 	}
+
 	public PhotonNamedPlan(FXRuntime runtime, Template template) {
 		this(runtime, template.definition, template.program.instantiate(), false, template);
 	}
+
 	private PhotonNamedPlan(FXRuntime runtime, Definition definition, Timeline timeline, boolean projectPreview, @Nullable Template template) {
 		this.definition = definition;
 		this.timeline = timeline;

@@ -4,6 +4,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.resource.LcAnimationResources;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
@@ -16,7 +18,6 @@ import java.util.function.Consumer;
 
 /// 世界只持有播放与空间绑定；目标对象仍由自身系统管理，卸载时显式释放世界引用。
 public class LcServerAnimations {
-	private static final String LEVEL_CLEARING = "Animation level is being cleared";
 	private static final Map<ServerLevel, LcServerAnimations> LEVELS = new IdentityHashMap<>();
 	private static final Map<ServerLevel, Boolean> CLEARING_LEVELS = new IdentityHashMap<>();
 	private static final Map<MinecraftServer, Boolean> CLEARING_SERVERS = new IdentityHashMap<>();
@@ -24,14 +25,16 @@ public class LcServerAnimations {
 	private final Map<Entity, Map<UUID, LcAnimationInstance>> entityInstances = new IdentityHashMap<>();
 	private final Map<UUID, LcAnimationSnapshot> terminalSnapshots = new LinkedHashMap<>();
 
-	public static LcAnimationInstance play(Entity entity, Identifier definitionId) {
+	public static @Nullable LcAnimationInstance play(Entity entity, Identifier definitionId) {
 		var owner = new EntityAnimationTarget(entity, Set.of(EntityAnimationTarget.Channel.POSITION));
 		return play(entity, owner, definitionId);
 	}
 
-	public static LcAnimationInstance play(Entity entity, ILcTransformTarget owner, Identifier definitionId) {
-		var level = (ServerLevel) entity.level();
-		requirePlayable(level);
+	public static @Nullable LcAnimationInstance play(Entity entity, ILcTransformTarget owner, Identifier definitionId) {
+		if (!(entity.level() instanceof ServerLevel level) || !playable(level)
+				|| owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
 		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, entity, owner, definitionId, definition, content);
@@ -39,8 +42,10 @@ public class LcServerAnimations {
 		return instance;
 	}
 
-	public static LcAnimationInstance play(ServerLevel level, ILcTransformTarget owner, Identifier definitionId) {
-		requirePlayable(level);
+	public static @Nullable LcAnimationInstance play(ServerLevel level, ILcTransformTarget owner, Identifier definitionId) {
+		if (!playable(level) || owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
 		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, null, owner, definitionId, definition, content);
@@ -175,17 +180,15 @@ public class LcServerAnimations {
 		}
 	}
 
-	private static void requirePlayable(ServerLevel level) {
-		if (CLEARING_LEVELS.containsKey(level) || CLEARING_SERVERS.containsKey(level.getServer())) {
-			throw new IllegalStateException(LEVEL_CLEARING);
-		}
+	private static boolean playable(ServerLevel level) {
+		return !CLEARING_LEVELS.containsKey(level) && !CLEARING_SERVERS.containsKey(level.getServer());
 	}
 
 	private static void add(ServerLevel level, LcAnimationInstance instance) {
-		requirePlayable(level);
-
-		if (instance.definition().rootMotion() != null) {
-			LcAttachments.claim(level, instance.ownerTarget().identity(), instance);
+		if (!playable(level) || instance.definition().rootMotion() != null
+				&& !LcAttachments.tryClaim(level, instance.ownerTarget().identity(), instance)) {
+			instance.stop(LcAnimationTermination.UNAVAILABLE);
+			return;
 		}
 
 		var runtime = LEVELS.computeIfAbsent(level, _ -> new LcServerAnimations());
@@ -211,32 +214,21 @@ public class LcServerAnimations {
 				LEVELS.remove(level, runtime);
 			}
 
-			throw exception;
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画启动回调失败，已终止该次播放：{}", instance.id(), exception);
 		}
 	}
 
-	/// 一个用户回调失败时仍释放其余实例，保留首个异常与后续清理异常。
+	/// 一个运行回调失败时记录诊断，继续释放其余实例。
 	private static <T> void cleanAll(List<T> values, Consumer<T> cleanup) {
-		Throwable failure = null;
-
 		for (T value : values) {
 			try {
 				cleanup.accept(value);
-			} catch (RuntimeException | Error exception) {
-				if (failure == null) {
-					failure = exception;
-				} else {
-					failure.addSuppressed(exception);
-				}
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("动画清理回调失败", exception);
 			}
-		}
-
-		if (failure instanceof RuntimeException exception) {
-			throw exception;
-		}
-
-		if (failure instanceof Error error) {
-			throw error;
 		}
 	}
 

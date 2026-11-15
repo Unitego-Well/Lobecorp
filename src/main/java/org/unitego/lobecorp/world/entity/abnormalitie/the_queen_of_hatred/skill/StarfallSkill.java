@@ -2,13 +2,13 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.particle.QueenMagicCircleParticleOptions;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect.QueenStarfallEffect;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectManager;
 
 /// 前摇结束锁定星陨区域；效果独立于施放实例，后摇完成即可继续行动。
 public class StarfallSkill extends EntitySkill<TheQueenOfHatred> {
@@ -39,7 +39,7 @@ public class StarfallSkill extends EntitySkill<TheQueenOfHatred> {
 		if (position == null) {
 			return;
 		}
-		EntitySkillEffectManager.add(new QueenStarfallEffect(level, position, queen, queen.isPhaseTwo()));
+		SkillVirtualEntities.add(new QueenStarfallEffect(level, position, queen, queen.isPhaseTwo()));
 		QueenMagicCircleParticleOptions.send(level, position, RADIUS, EFFECT_TICKS, false);
 		runtime.markSuccessful();
 	}

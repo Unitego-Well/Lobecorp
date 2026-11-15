@@ -1,12 +1,20 @@
 package org.unitego.lobecorp.world.entity.skill;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
+import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDebugUtil;
+import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.world.entity.skill.equipment.WeaponSkillSource;
+import org.unitego.lobecorp.world.entity.state.EntityStateHandle;
+import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
+import org.unitego.lobecorp.world.entity.state.EntityStates;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,10 +23,15 @@ import java.util.Map;
 /// 实例由 [IEntitySkillAccess] 能力实现创建并存放在实体的非持久化运行态附件中；
 /// 技能实现可以使用目标、计划位移、成功标记和阶段计时保存本次施放数据。
 public final class EntitySkillRuntime<T extends LivingEntity> {
-	private final long id;
+	private long id;
+	private long inputId;
+	private final java.util.EnumSet<EntitySkillSyncPayload.Callback> callbacks =
+			java.util.EnumSet.noneOf(EntitySkillSyncPayload.Callback.class);
 	private final T owner;
 	private final IEntitySkill<T> skill;
 	private final Map<TypedDataKey<?>, Object> data = new HashMap<>();
+	private @Nullable WeaponSkillSource weaponSource;
+	private @Nullable EntityStateHandle bodyYawLock;
 	private SkillState state;
 	private int ticksLeft;
 	private int activeTicks;
@@ -59,9 +72,35 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 		return id;
 	}
 
+	public long inputId() {
+		return inputId;
+	}
+
+	public void emit(SkillFact fact) {
+		if (skill instanceof ConfiguredSkill<?> configured) {
+			EntitySkillUtil.activeRuntimeData(owner).effect(owner.tickCount, () -> configured.emit(this, fact));
+		}
+	}
+
+	public void setInputId(long value) {
+		inputId = value;
+	}
+
+	public void confirmId(long value) {
+		id = value;
+	}
+
 	/// @return 本次技能运行所属的实体
 	public T owner() {
 		return owner;
+	}
+
+	public @Nullable WeaponSkillSource weaponSource() {
+		return weaponSource;
+	}
+
+	public void setWeaponSource(@Nullable WeaponSkillSource source) {
+		weaponSource = source;
 	}
 
 	/// @return 本次运行使用的技能定义
@@ -76,13 +115,35 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 		return skill.canUse(owner, this);
 	}
 
+	public boolean control(Identifier action) {
+		if (!EntitySkillUtil.activeRuntimeData(owner).acceptRequest(owner.tickCount)) {
+			return false;
+		}
+		boolean handled = skill.onControl(owner, this, action);
+		if (handled && !owner.level().isClientSide() && EntitySkillUtil.getActiveSkills(owner).contains(this)) {
+			sync(EntitySkillSyncPayload.Callback.SNAPSHOT);
+		}
+		return handled;
+	}
+
 	public void onWindupStart() {
-		if (skill instanceof MultiStageSkill<?> multiStage) {
+		if (!callbacks.add(EntitySkillSyncPayload.Callback.WINDUP_START)) {
+			return;
+		}
+		if (skill.logic() instanceof MultiStageSkill<?> multiStage) {
 			multiStage.beginStage(this);
 		}
+		if (!owner.level().isClientSide() && owner instanceof Player player
+				&& (skill.group() == LcEntitySkillGroups.CURRENT.get() || skill.group() == LcEntitySkillGroups.WEAPON.get())) {
+			float yaw = player.getYRot();
+			player.yBodyRot = yaw;
+			player.yBodyRotO = yaw;
+			player.setYBodyRot(yaw);
+			bodyYawLock = EntityStates.push(player, EntityStateTypes.LOCK_BODY_YAW, yaw);
+		}
 		EntitySkillDebugUtil.log(this, "windup-start");
-		sync(EntitySkillSyncPayload.Callback.WINDUP_START);
 		skill.onWindupStart(owner, this);
+		sync(EntitySkillSyncPayload.Callback.WINDUP_START);
 	}
 
 	public void onWindupTick() {
@@ -90,8 +151,11 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 	}
 
 	public void onActivate() {
-		sync(EntitySkillSyncPayload.Callback.ACTIVATE);
+		if (!callbacks.add(EntitySkillSyncPayload.Callback.ACTIVATE)) {
+			return;
+		}
 		skill.onActivate(owner, this);
+		sync(EntitySkillSyncPayload.Callback.ACTIVATE);
 	}
 
 	public void onTick() {
@@ -99,13 +163,21 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 	}
 
 	public void onEnd() {
+		if (!callbacks.add(EntitySkillSyncPayload.Callback.END)) {
+			return;
+		}
 		EntitySkillDebugUtil.log(this, "effect-end");
+		releaseBodyYaw();
 		sync(EntitySkillSyncPayload.Callback.END);
 		skill.onEnd(owner, this);
 	}
 
 	public void onRecoveryEnd() {
+		if (!callbacks.add(EntitySkillSyncPayload.Callback.RECOVERY_END)) {
+			return;
+		}
 		EntitySkillDebugUtil.log(this, "recovery-end");
+		releaseBodyYaw();
 		sync(EntitySkillSyncPayload.Callback.RECOVERY_END);
 		skill.onRecoveryEnd(owner, this);
 	}
@@ -119,15 +191,34 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 	}
 
 	public void onCancel() {
+		if (!callbacks.add(EntitySkillSyncPayload.Callback.CANCEL)) {
+			return;
+		}
 		EntitySkillDebugUtil.log(this, "cancel");
+		releaseBodyYaw();
 		sync(EntitySkillSyncPayload.Callback.CANCEL);
 		skill.onCancel(owner, this);
+	}
+
+	private void releaseBodyYaw() {
+		if (bodyYawLock != null) {
+			bodyYawLock.remove();
+			bodyYawLock = null;
+		}
 	}
 
 	private void sync(EntitySkillSyncPayload.Callback callback) {
 		if (!owner.level().isClientSide()) {
 			EntitySkillSyncPayload.send(this, callback);
 		}
+	}
+
+	public boolean receivedCallback(EntitySkillSyncPayload.Callback callback) {
+		return callbacks.contains(callback);
+	}
+
+	public void observeCallback(EntitySkillSyncPayload.Callback callback) {
+		callbacks.add(callback);
 	}
 
 	/// @return 当前生命周期阶段
@@ -195,6 +286,10 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 		elapsedTicks++;
 	}
 
+	public void setElapsedTicks(int value) {
+		elapsedTicks = value;
+	}
+
 	/// 覆盖本次施放结束或取消后写入的冷却时间。
 	/// 该值只属于当前运行实例，不持久化也不同步；结束或取消时以当时的游戏时间为基准应用冷却倍率并写入。
 	/// 未设置时保留成功开始施放时写入的默认冷却，不在结束或取消时重新计时。
@@ -218,7 +313,10 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 
 	/// 标记本次技能已经成功产生效果。
 	public void markSuccessful() {
-		successful = true;
+		if (!successful) {
+			successful = true;
+			sync(EntitySkillSyncPayload.Callback.SNAPSHOT);
+		}
 	}
 
 	/// @return 技能是否已经被标记为成功产生效果

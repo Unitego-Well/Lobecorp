@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry.world;
 
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -10,6 +11,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.conductor.ability.ConductorAbilityState;
 import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
+import org.unitego.lobecorp.network.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.particle.text.TextParticleLevelData;
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -17,24 +19,77 @@ import org.unitego.lobecorp.world.entity.combat.CombatMemory;
 import org.unitego.lobecorp.world.entity.control.EntityGrabState;
 import org.unitego.lobecorp.world.entity.damage.LcResourceState;
 import org.unitego.lobecorp.world.entity.damage.LcShieldState;
-import org.unitego.lobecorp.world.entity.skill.*;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectLevelData;
+import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
+import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
+import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
+import org.unitego.lobecorp.world.entity.level.EntityDangerLevelState;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillCooldownClock;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntimeData;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillState;
+import org.unitego.lobecorp.world.entity.state.EntityStateAttachment;
 import org.unitego.lobecorp.world.hitbox.HitboxLevelData;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
+import org.unitego.lobecorp.world.item.equipment.DailyKillState;
+import org.unitego.lobecorp.world.item.equipment.EquipmentSynergyState;
+import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
+import org.unitego.lobecorp.world.item.operation.ItemOperationState;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntityLevelData;
 
+import java.util.HashMap;
 import java.util.Map;
-import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 
 /// NeoForge 数据附件
 public interface LcAttachmentTypes {
 	DeferredRegister<AttachmentType<?>> REGISTER =
 			DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Lobecorp.NAMESPACE);
 
+	DeferredHolder<AttachmentType<?>, AttachmentType<VirtualEntityLevelData>> VIRTUAL_ENTITIES =
+			REGISTER.register("virtual_entities", () -> AttachmentType.builder(VirtualEntityLevelData::new).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<ItemOperationState>> ITEM_OPERATIONS =
+			REGISTER.register("item_operations", () -> AttachmentType.builder(ItemOperationState::new).build());
+	/// 临时实体状态栈；不持久化，变化通过独立数据包同步。
+	DeferredHolder<AttachmentType<?>, AttachmentType<EntityStateAttachment>> ENTITY_STATES =
+			REGISTER.register("entity_states", () -> AttachmentType.builder(EntityStateAttachment::new).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<EntityDangerLevelState>> DANGER_LEVEL = REGISTER.register(
+			"danger_level", () -> AttachmentType.builder(() -> EntityDangerLevelState.UNINITIALIZED)
+					.serialize(EntityDangerLevelState.CODEC.fieldOf("state"))
+					.sync(EntityDangerLevelState.STREAM_CODEC).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<Map<String, long[]>>> COMPREHENSION_CLOCKS = REGISTER.register(
+			"comprehension_clocks", () -> AttachmentType.<Map<String, long[]>>builder(() -> new HashMap<>()).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<Long>> HARMONY_SPEED_UNTIL = REGISTER.register(
+			"harmony_speed_until", () -> AttachmentType.builder(() -> 0L).build());
+
+	/// 保存剩余时间与冷却，死亡不复制；状态变化显式标脏，倒计时推进不发包。
+	DeferredHolder<AttachmentType<?>, AttachmentType<ContinuousDamageState>> CONTINUOUS_DAMAGE = REGISTER.register(
+			"continuous_damage", () -> AttachmentType.builder(() -> new ContinuousDamageState())
+					.serialize(ContinuousDamageState.CODEC.fieldOf("effects"))
+					.sync(new ContinuousDamageAttachmentSync()).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<DailyKillState>> EGO_EQUIPMENT = REGISTER.register(
+			"ego_equipment", () -> AttachmentType.builder(() -> DailyKillState.EMPTY)
+					.serialize(DailyKillState.CODEC.fieldOf("equipment")).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<EquipmentSynergyState>> EGO_SYNERGY = REGISTER.register(
+			"ego_synergy", () -> AttachmentType.builder(EquipmentSynergyState::new).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<WeaponUseState>> WEAPON_USE = REGISTER.register(
+			"weapon_use", () -> AttachmentType.builder(() -> WeaponUseState.EMPTY)
+					.sync(WeaponUseState.STREAM_CODEC).build());
+
 	/// 当前精神与灵魂值持久化并沿用 Neo 附件同步，死亡重生不复制，其他正常复制沿用附件机制。
 	DeferredHolder<AttachmentType<?>, AttachmentType<LcResourceState>> LC_RESOURCES = REGISTER.register(
 			"lc_resources", () -> AttachmentType.builder(LcDamageUtil::fullResources)
 					.serialize(LcResourceState.CODEC.fieldOf("resources"))
 					.sync(LcResourceState.STREAM_CODEC).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceBreakState>> RESOURCE_BREAK = REGISTER.register(
+			"resource_break", () -> AttachmentType.builder(() -> ResourceBreakState.EMPTY)
+					.serialize(ResourceBreakState.CODEC.fieldOf("state"))
+					.sync(ResourceBreakState.STREAM_CODEC).build());
 
 	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecoveryState>> RESOURCE_RECOVERY = REGISTER.register(
 			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new).build());
@@ -51,10 +106,6 @@ public interface LcAttachmentTypes {
 	/// Level 中不持久化的服务端判断框和客户端调试镜像。
 	DeferredHolder<AttachmentType<?>, AttachmentType<HitboxLevelData>> HITBOX_LEVEL_DATA =
 			REGISTER.register("hitbox_level_data", () -> AttachmentType.builder(HitboxLevelData::new).build());
-
-	/// Level 中不持久化的服务端实体技能效果。
-	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillEffectLevelData>> ENTITY_SKILL_EFFECT_LEVEL_DATA =
-			REGISTER.register("entity_skill_effect_level_data", () -> AttachmentType.builder(EntitySkillEffectLevelData::new).build());
 
 	/// 服务端 Level 中不持久化的可修改文本展示实例。
 	DeferredHolder<AttachmentType<?>, AttachmentType<TextParticleLevelData>> TEXT_PARTICLE_LEVEL_DATA =
@@ -77,15 +128,15 @@ public interface LcAttachmentTypes {
 			"active_entity_skills", () -> AttachmentType.builder(EntitySkillRuntimeData::new).build());
 
 	/// 技能冷却，持久化并通过技能数据包同步。
-	DeferredHolder<AttachmentType<?>, AttachmentType<Map<IEntitySkill<?>, Long>>> ENTITY_SKILL_COOLDOWNS = REGISTER.register(
-			"entity_skill_cooldowns", () -> AttachmentType.builder(Map::<IEntitySkill<?>, Long>of)
+	DeferredHolder<AttachmentType<?>, AttachmentType<Map<Identifier, Long>>> ENTITY_SKILL_COOLDOWNS = REGISTER.register(
+			"entity_skill_cooldowns", () -> AttachmentType.builder(Map::<Identifier, Long>of)
 					.serialize(LcCodecs.ENTITY_SKILL_COOLDOWN_MAP_CODEC.fieldOf("cooldowns"))
+					.copyOnDeath()
 					.build());
 
 	/// 技能冷却的速度计时基准与小数进度，仅持久化；显示沿用冷却到期时间。
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillCooldownClock>> ENTITY_SKILL_COOLDOWN_CLOCK = REGISTER.register(
-			"entity_skill_cooldown_clock", () -> AttachmentType.builder(EntitySkillCooldownClock::new)
-					.serialize(EntitySkillCooldownClock.CODEC.fieldOf("clock")).build());
+			"entity_skill_cooldown_clock", () -> AttachmentType.builder(EntitySkillCooldownClock::new).build());
 
 	/// 实体临时抓取关系，只同步当前移动限制，不持久化，也不随死亡复制。
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = REGISTER.register(

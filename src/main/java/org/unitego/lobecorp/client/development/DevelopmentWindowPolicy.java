@@ -2,15 +2,15 @@ package org.unitego.lobecorp.client.development;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.lwjgl.system.JNI;
-import org.lwjgl.system.windows.WINDOWPLACEMENT;
-import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Platform;
 import org.lwjgl.system.windows.MONITORINFOEX;
 import org.lwjgl.system.windows.User32;
+import org.lwjgl.system.windows.WINDOWPLACEMENT;
 import org.lwjgl.system.windows.WindowProc;
 import org.slf4j.Logger;
 

@@ -1,20 +1,34 @@
 package org.unitego.lobecorp.registry.world.item;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.item.component.WarpAnchor;
+import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.world.item.component.*;
 
 public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
+	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
+			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> WEAPON_SOURCE_ID = register(
+			"weapon_source_id", net.minecraft.core.UUIDUtil.CODEC, net.minecraft.core.UUIDUtil.STREAM_CODEC.cast());
 	DeferredHolder<DataComponentType<?>, DataComponentType<WarpAnchor>> WARP_ANCHOR = register(
 			"warp_anchor", WarpAnchor.CODEC, WarpAnchor.STREAM_CODEC);
+	/// 物品危险等级；组件缺失即为无等级。实体危险等级使用附件。
+	DeferredHolder<DataComponentType<?>, DataComponentType<DangerLevel>> DANGER_LEVEL = register(
+			"danger_level", DangerLevel.CODEC, DangerLevel.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<VirtueRequirements>> VIRTUE_REQUIREMENTS = register(
+			"virtue_requirements", VirtueRequirements.CODEC, VirtueRequirements.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<WeaponDamageTypes>> WEAPON_DAMAGE_TYPES = register(
+			"weapon_damage_types", WeaponDamageTypes.CODEC, WeaponDamageTypes.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<EquipmentPending>> EQUIPMENT_PENDING = register(
+			"equipment_pending", EquipmentPending.CODEC, EquipmentPending.STREAM_CODEC);
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

@@ -6,6 +6,8 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
 public interface LcDataTickets {
+	DataTicket<String> CURIO_SLOT = create("curio_slot", String.class);
+
 	/// 清道夫变体
 	DataTicket<SweeperVariant> SWEEPER_VARIANT = create("sweeper_variant", SweeperVariant.class);
 	/// 清道夫当前生物质占上限的比例
@@ -16,8 +18,6 @@ public interface LcDataTickets {
 	DataTicket<Float> HEALTHY = createFloat("healthy");
 	/// 是否是尸体
 	DataTicket<Boolean> IS_CORPSE = createFloatBoolean("is_corpse");
-	/// 只给显式接入的实体传递本帧模型LOD档位，零保留原模型。
-	DataTicket<Integer> MODEL_LOD_BAND = create("model_lod_band", Integer.class);
 	/// 女皇当前阶段的渲染数据票据，由同步实体状态提供值。
 	DataTicket<Integer> QUEEN_PHASE = create("queen_phase", Integer.class);
 	DataTicket<Boolean> QUEEN_BEAM_ANIMATION = createFloatBoolean("queen_beam_animation");

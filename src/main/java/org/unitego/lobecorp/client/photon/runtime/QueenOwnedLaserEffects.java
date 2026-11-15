@@ -5,6 +5,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
@@ -104,7 +105,10 @@ public class QueenOwnedLaserEffects {
 			LEGACY.put(snapshot.instanceId(), snapshot.playbackRevision());
 			playing.effect.close();
 			PLAYING.remove(snapshot.instanceId());
-			throw failure;
+			fallbackCount++;
+			Lobecorp.LOGGER.warn("自有激光组合更新失败，已切换旧路径：播放={}，修订={}",
+					snapshot.instanceId(), snapshot.playbackRevision(), failure);
+			return false;
 		}
 	}
 

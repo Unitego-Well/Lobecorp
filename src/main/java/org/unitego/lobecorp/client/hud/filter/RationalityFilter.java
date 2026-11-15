@@ -33,7 +33,7 @@ public final class RationalityFilter extends AbstractScreenFilter {
 
 		float safeRationality = Float.isFinite(rationality) ? rationality : 0;
 		float ratio = safeRationality / maximum;
-		// 保留当前 0～上限的理智规则，最低三分之一映射到旧项目的三层交叉淡变。
+		// 正理智最低三分之一开始增强，负理智维持最强滤镜。
 		// 健康区间保留负偏移，平滑值才能像旧实现一样越过零并清除全部滤镜。
 		float target = (LOW_RATIO - ratio) / LOW_RATIO;
 		float step = Math.clamp(delta * LERP_SPEED, 0, 1);

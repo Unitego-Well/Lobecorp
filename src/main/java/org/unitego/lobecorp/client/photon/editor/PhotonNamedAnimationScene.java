@@ -6,8 +6,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Tab;
 import com.lowdragmc.photon.gui.editor.FXEditor;
 import org.jetbrains.annotations.Nullable;
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonSceneAutoReleaseAccessor;
+import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
 
 /// 动画标签借用原模型场景，切换标签时保留同一世界、相机和粒子管理器。
 public class PhotonNamedAnimationScene extends View {

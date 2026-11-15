@@ -47,12 +47,12 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 	@Override
 	public TargetKind targetKind() {
-		return skill instanceof AttackSkill ? TargetKind.POSITION : TargetKind.SELF;
+		return skill.logic() instanceof AttackSkill ? TargetKind.POSITION : TargetKind.SELF;
 	}
 
 	@Override
 	public boolean directional() {
-		return skill instanceof AttackSkill;
+		return skill.logic() instanceof AttackSkill;
 	}
 
 	@Override
@@ -73,33 +73,34 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 	@Override
 	public int totalCooldownTicks(Mob mob) {
-		return skill instanceof MultiStageSkill<?> multiStage ? multiStage.sequenceCooldownTicks()
+		return skill.logic() instanceof MultiStageSkill<?> && skill instanceof org.unitego.lobecorp.world.entity.skill.ConfiguredSkill<?> configured
+				? configured.settings().sequenceCooldown()
 				: skill.cooldownTicks();
 	}
 
 	@Override
 	public Display display(Mob mob) {
-		boolean support = skill instanceof SweepSkill || skill instanceof ReassembleSkill
-				|| skill instanceof DamageReductionSkill || skill instanceof PurificationSkill;
-		boolean noDamage = support || skill instanceof SlownessSkill || skill instanceof MarkSkill;
+		boolean support = skill.logic() instanceof SweepSkill || skill.logic() instanceof ReassembleSkill
+				|| skill.logic() instanceof DamageReductionSkill || skill.logic() instanceof PurificationSkill;
+		boolean noDamage = support || skill.logic() instanceof SlownessSkill || skill.logic() instanceof MarkSkill;
 		return new Display(noDamage ? DamageKind.NONE : DamageKind.DYNAMIC, 0.0D,
 				support ? AbilityKind.SUPPORT : skill.isBasicAttack() ? AbilityKind.BASIC : AbilityKind.ATTACK);
 	}
 
 	@Override
 	public boolean isAvailable(Mob mob) {
-		return !(skill instanceof PurificationSkill)
+		return !(skill.logic() instanceof PurificationSkill)
 				|| mob instanceof TheQueenOfHatred queen && PurificationSkill.needsPurification(queen);
 	}
 
 	@Override
 	public double displayRange(Mob mob) {
-		return skill instanceof AttackSkill ? AttackSkill.conductorRange() : IConductorAbility.super.displayRange(mob);
+		return skill.logic() instanceof AttackSkill ? AttackSkill.conductorRange() : IConductorAbility.super.displayRange(mob);
 	}
 
 	@Override
 	public PreviewGeometry previewGeometry(Mob mob, Vec3 requestedPosition, Vec3 effectivePosition) {
-		if (skill instanceof AttackSkill) {
+		if (skill.logic() instanceof AttackSkill) {
 			return new PreviewGeometry(List.of(), List.of(), List.of(
 					new PreviewSector(mob.position(), AttackSkill.direction(mob, requestedPosition),
 							AttackSkill.conductorRange(), AttackSkill.conductorAngle())));
@@ -109,8 +110,8 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 	@Override
 	public boolean cast(Mob mob, @Nullable Entity target, @Nullable Vec3 position) {
-		if (mob instanceof Sweeper sweeper && (skill instanceof SweepSkill || skill instanceof ReassembleSkill)) {
-			return ConductorWork.start(sweeper, skill instanceof ReassembleSkill);
+		if (mob instanceof Sweeper sweeper && (skill.logic() instanceof SweepSkill || skill.logic() instanceof ReassembleSkill)) {
+			return ConductorWork.start(sweeper, skill.logic() instanceof ReassembleSkill);
 		}
 
 		return ConductorController.cast(mob, skill, target, position);
@@ -308,7 +309,7 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 		@Override
 		public TargetKind targetKind() {
-			return skill instanceof MarkSkill ? TargetKind.ENTITY : TargetKind.EITHER;
+			return skill.logic() instanceof MarkSkill ? TargetKind.ENTITY : TargetKind.EITHER;
 		}
 
 		@Override
@@ -323,7 +324,7 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 		@Override
 		public double previewRadius(Mob mob) {
-			return skill instanceof SlownessSkill || skill instanceof StarfallSkill || skill instanceof PillarOfLightSkill
+			return skill.logic() instanceof SlownessSkill || skill.logic() instanceof StarfallSkill || skill.logic() instanceof PillarOfLightSkill
 					? range : radius;
 		}
 

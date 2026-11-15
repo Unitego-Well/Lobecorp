@@ -4,15 +4,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 
 import java.util.*;
 
 /// 同一入口可在服务端或客户端显式绑定；两侧的 Level、写入权和生命周期相互独立。
 public class LcAttachments {
-	private static final String ALREADY_DRIVEN = "Attachment target already has an active spatial driver";
 	private static final Map<Level, State> LEVELS = new IdentityHashMap<>();
 
-	/// 创建并注册绑定；目标已有其他空间写入者时抛出 [IllegalArgumentException]。
+	/// 创建并注册绑定；目标已有空间写入者时返回已释放的绑定。
 	public static synchronized LcAttachmentBinding bind(ILcTransformTarget target, ILcAttachmentAnchor anchor) {
 		return new LcAttachmentBinding(target, anchor);
 	}
@@ -35,11 +35,13 @@ public class LcAttachments {
 
 	/// 根运动等其他显式驱动共享同一写入权，避免两个系统同时修改同一目标。
 	public static synchronized void claim(Level level, Object identity, Object writer) {
+		tryClaim(level, identity, writer);
+	}
+
+	public static synchronized boolean tryClaim(Level level, Object identity, Object writer) {
 		var state = LEVELS.computeIfAbsent(level, _ -> new State());
 		var previous = state.writers.putIfAbsent(identity, writer);
-		if (previous != null && previous != writer) {
-			throw new IllegalArgumentException(ALREADY_DRIVEN);
-		}
+		return previous == null || previous == writer;
 	}
 
 	public static synchronized void releaseWriter(Level level, Object identity, Object writer) {
@@ -53,8 +55,15 @@ public class LcAttachments {
 	}
 
 	public static synchronized void register(LcAttachmentBinding binding) {
-		claim(binding.target().level(), binding.target().identity(), binding);
+		tryRegister(binding);
+	}
+
+	public static synchronized boolean tryRegister(LcAttachmentBinding binding) {
+		if (!tryClaim(binding.target().level(), binding.target().identity(), binding)) {
+			return false;
+		}
 		LEVELS.get(binding.target().level()).bindings.put(binding.id(), binding);
+		return true;
 	}
 
 	public static synchronized void unregister(LcAttachmentBinding binding) {
@@ -67,29 +76,18 @@ public class LcAttachments {
 		releaseWriter(binding.target().level(), binding.target().identity(), binding);
 	}
 
-	/// 每次调用依次更新绑定。单个绑定抛出的异常会先释放该绑定，全部处理后重抛首个异常，
-	/// 其余异常作为 suppressed 保留，避免一个失败绑定中断同帧其他绑定。
+	/// 依次更新绑定；运行异常释放当前绑定并记录，其他绑定继续更新。
 	public static synchronized void tick(Level level) {
-		Throwable failure = null;
 		for (var binding : bindings(level)) {
 			try {
 				binding.update();
-			} catch (RuntimeException | Error exception) {
+			} catch (RuntimeException exception) {
 				binding.release();
-				if (failure == null) {
-					failure = exception;
-				} else {
-					failure.addSuppressed(exception);
-				}
+				Lobecorp.LOGGER.warn("空间绑定更新失败，已释放失败绑定", exception);
+			} catch (Error error) {
+				binding.release();
+				throw error;
 			}
-		}
-
-		if (failure instanceof RuntimeException exception) {
-			throw exception;
-		}
-
-		if (failure instanceof Error error) {
-			throw error;
 		}
 	}
 
@@ -102,6 +100,17 @@ public class LcAttachments {
 
 		new ArrayList<>(state.bindings.values()).forEach(LcAttachmentBinding::release);
 		state.writers.clear();
+	}
+
+	public static synchronized void releaseTarget(ILcTransformTarget target) {
+		var state = LEVELS.get(target.level());
+		if (state != null) {
+			for (var binding : new ArrayList<>(state.bindings.values())) {
+				if (binding.target().identity() == target.identity()) {
+					binding.release();
+				}
+			}
+		}
 	}
 
 	/// 清理该服务器已不在 `getAllLevels` 中的世界状态，返回被清理的 Level。

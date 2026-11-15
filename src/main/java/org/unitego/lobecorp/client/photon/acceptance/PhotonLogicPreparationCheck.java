@@ -163,12 +163,7 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		PhotonOwnedEffectResources.markAuthoringDirty(FIRST);
 		expect("cancel.pending_future_cancelled", completion.isCancelled());
 		expect("cancel.inflight_task_identity_rejected", !PhotonOwnedPreparationScheduler.current(running, key.revision()));
-		boolean rejected = false;
-		try {
-			PhotonOwnedPreparationScheduler.ready(running);
-		} catch (IllegalStateException expected) {
-			rejected = true;
-		}
+		boolean rejected = PhotonOwnedPreparationScheduler.ready(running).state() == State.CANCELLED;
 		expect("cancel.stale_ready_transition_rejected", rejected);
 		expect("cancel.unpublished_revision_absent", PhotonOwnedEffectResources.lookup(key).readiness() != Readiness.READY);
 	}

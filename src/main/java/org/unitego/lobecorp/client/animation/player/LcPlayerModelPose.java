@@ -10,10 +10,12 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 
 /// 原版模型的不可变局部姿态，保留像素坐标、弧度及独立缩放。
@@ -24,19 +26,17 @@ public record LcPlayerModelPose(Map<String, PartPose> parts) {
 
 	public static Map<String, ModelPart> parts(PlayerModel model) {
 		var parts = new LinkedHashMap<String, ModelPart>();
-		parts.put("root", model.root());
-		parts.put("head", model.head);
-		parts.put("body", model.body);
-		parts.put("right_arm", model.rightArm);
-		parts.put("left_arm", model.leftArm);
-		parts.put("right_leg", model.rightLeg);
-		parts.put("left_leg", model.leftLeg);
-		parts.put("hat", model.hat);
-		parts.put("jacket", model.jacket);
-		parts.put("right_sleeve", model.rightSleeve);
-		parts.put("left_sleeve", model.leftSleeve);
-		parts.put("right_pants", model.rightPants);
-		parts.put("left_pants", model.leftPants);
+		var rig = Objects.requireNonNull(LcClientAnimationResources.playerRig(), "玩家骨架缺少模型映射");
+		rig.modelParts().forEach((name, path) -> {
+			var part = model.root();
+			if (!path.isEmpty()) {
+				for (var child : path.split("/")) {
+					part = part.getChild(child);
+				}
+			}
+
+			parts.put(name, part);
+		});
 		return parts;
 	}
 

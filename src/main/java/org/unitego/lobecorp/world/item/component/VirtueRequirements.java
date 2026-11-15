@@ -1,0 +1,331 @@
+package org.unitego.lobecorp.world.item.component;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import org.unitego.lobecorp.api.virtue.VirtueRating;
+import org.unitego.lobecorp.api.virtue.VirtueType;
+import org.unitego.lobecorp.api.virtue.Virtues;
+import org.unitego.lobecorp.registry.translation.EquipmentRequirementTranslationKeys;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/// 各规则之间为且关系；评级与原始属性值在数据中显式区分。
+public record VirtueRequirements(List<Rule> rules) {
+	public static final VirtueRequirements NONE = new VirtueRequirements(List.of());
+	public static final Codec<VirtueRequirements> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			Rule.CODEC.listOf().optionalFieldOf("rules", List.of()).forGetter(VirtueRequirements::rules)
+	).apply(instance, VirtueRequirements::new));
+	public static final StreamCodec<RegistryFriendlyByteBuf, VirtueRequirements> STREAM_CODEC =
+			ByteBufCodecs.fromCodecWithRegistries(CODEC);
+
+	public VirtueRequirements {
+		rules = List.copyOf(rules);
+	}
+
+	public static Builder builder() {
+		return new Builder();
+	}
+
+	public static VirtueRequirements none() {
+		return NONE;
+	}
+
+	/// 仅迁移旧注册：零省略，1～6 转为最低评级，大于 6 转为最低原值。
+	public static VirtueRequirements fromLegacy(int fortitude, int prudence, int temperance, int justice, int composite) {
+		return builder()
+				.legacy(Target.FORTITUDE, fortitude)
+				.legacy(Target.PRUDENCE, prudence)
+				.legacy(Target.TEMPERANCE, temperance)
+				.legacy(Target.JUSTICE, justice)
+				.legacy(Target.COMPOSITE, composite)
+				.build();
+	}
+
+	private static double attributeValue(LivingEntity entity, Holder<Attribute> attribute) {
+		return entity.getAttribute(attribute) == null ? 0 : entity.getAttributeValue(attribute);
+	}
+
+	private static int rating(LivingEntity entity, Target target) {
+		if (target != Target.COMPOSITE) {
+			return Virtues.rating(entity, target.virtue()).ordinal() + 1;
+		}
+
+		int total = 0;
+		for (var virtue : VirtueType.values()) {
+			total += Virtues.rating(entity, virtue).ordinal() + 1;
+		}
+
+		return total >= 16 ? 5 : Math.clamp(total / 3, 1, 4);
+	}
+
+	/// 综合数值仍使用既有综合评级公式，不另引入综合属性或四德原值求和。
+	private static double rawValue(LivingEntity entity, Target target) {
+		return switch (target) {
+			case FORTITUDE -> entity.getMaxHealth();
+			case PRUDENCE -> entity.lobecorp$getMaxRationality();
+			case TEMPERANCE -> attributeValue(entity, Attributes.BLOCK_BREAK_SPEED)
+					+ attributeValue(entity, Attributes.ATTACK_KNOCKBACK);
+			case JUSTICE -> attributeValue(entity, Attributes.ATTACK_SPEED)
+					+ attributeValue(entity, Attributes.MOVEMENT_SPEED)
+					+ attributeValue(entity, NeoForgeMod.SWIM_SPEED);
+			case COMPOSITE -> rating(entity, Target.COMPOSITE);
+		};
+	}
+
+	public boolean canUse(LivingEntity entity) {
+		if (entity instanceof Player player && player.isCreative()) {
+			return true;
+		}
+		for (var rule : rules) {
+			double actual = rule.scale() == Scale.RATING
+					? rating(entity, rule.target()) : rawValue(entity, rule.target());
+			if (!rule.matches(actual)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	public void addToTooltip(Consumer<Component> tooltipAdder) {
+		if (rules.isEmpty()) {
+			return;
+		}
+
+		tooltipAdder.accept(Component.translatable(EquipmentRequirementTranslationKeys.TITLE));
+		for (var rule : rules) {
+			tooltipAdder.accept(Component.translatable(
+					EquipmentRequirementTranslationKeys.ENTRY,
+					Component.translatable(rule.target().translationKey()),
+					Component.translatable(rule.scale() == Scale.RATING
+							? EquipmentRequirementTranslationKeys.RATING : EquipmentRequirementTranslationKeys.RAW_VALUE),
+					rule.description()));
+		}
+	}
+
+	public enum Target implements StringRepresentable {
+		FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE, COMPOSITE;
+
+		public static final Codec<Target> CODEC = StringRepresentable.fromEnum(Target::values);
+
+		@Override
+		public String getSerializedName() {
+			return name().toLowerCase(Locale.ROOT);
+		}
+
+		private VirtueType virtue() {
+			return switch (this) {
+				case FORTITUDE -> VirtueType.FORTITUDE;
+				case PRUDENCE -> VirtueType.PRUDENCE;
+				case TEMPERANCE -> VirtueType.TEMPERANCE;
+				case JUSTICE -> VirtueType.JUSTICE;
+				case COMPOSITE -> throw new IllegalArgumentException("综合评级由四德评级计算");
+			};
+		}
+
+		private String translationKey() {
+			return switch (this) {
+				case FORTITUDE -> EquipmentRequirementTranslationKeys.FORTITUDE;
+				case PRUDENCE -> EquipmentRequirementTranslationKeys.PRUDENCE;
+				case TEMPERANCE -> EquipmentRequirementTranslationKeys.TEMPERANCE;
+				case JUSTICE -> EquipmentRequirementTranslationKeys.JUSTICE;
+				case COMPOSITE -> EquipmentRequirementTranslationKeys.COMPOSITE;
+			};
+		}
+	}
+
+	public enum Scale implements StringRepresentable {
+		RATING, RAW_VALUE;
+
+		public static final Codec<Scale> CODEC = StringRepresentable.fromEnum(Scale::values);
+
+		@Override
+		public String getSerializedName() {
+			return name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	public enum Comparison implements StringRepresentable {
+		AT_LEAST, AT_MOST, BETWEEN, ONE_OF;
+
+		public static final Codec<Comparison> CODEC = StringRepresentable.fromEnum(Comparison::values);
+
+		@Override
+		public String getSerializedName() {
+			return name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	public record Rule(Target target, Scale scale, Comparison comparison, List<Double> values) {
+		public static final Codec<Rule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				Target.CODEC.fieldOf("target").forGetter(Rule::target),
+				Scale.CODEC.fieldOf("scale").forGetter(Rule::scale),
+				Comparison.CODEC.fieldOf("comparison").forGetter(Rule::comparison),
+				Codec.DOUBLE.listOf().fieldOf("values").forGetter(Rule::values)
+		).apply(instance, Rule::new));
+
+		public Rule {
+			Objects.requireNonNull(target);
+			Objects.requireNonNull(scale);
+			Objects.requireNonNull(comparison);
+			values = List.copyOf(values);
+			if (values.isEmpty() || (comparison == Comparison.BETWEEN && values.size() != 2)
+					|| ((comparison == Comparison.AT_LEAST || comparison == Comparison.AT_MOST) && values.size() != 1)) {
+				throw new IllegalArgumentException("比较方式与需求值数量不匹配");
+			}
+
+			for (double value : values) {
+				if (!Double.isFinite(value) || value < 0) {
+					throw new IllegalArgumentException("需求值必须是有限非负数");
+				}
+				if (scale == Scale.RATING
+						&& (value < 1 || value > VirtueRating.values().length || value != Math.rint(value))) {
+					throw new IllegalArgumentException("需求评级必须为 1～6 的整数");
+				}
+			}
+
+			if (comparison == Comparison.BETWEEN && values.getFirst() > values.getLast()) {
+				throw new IllegalArgumentException("需求区间最小值不能大于最大值");
+			}
+		}
+
+		public static Rule atLeast(Target target, Scale scale, double minimum) {
+			return new Rule(target, scale, Comparison.AT_LEAST, List.of(minimum));
+		}
+
+		public static Rule atMost(Target target, Scale scale, double maximum) {
+			return new Rule(target, scale, Comparison.AT_MOST, List.of(maximum));
+		}
+
+		public static Rule between(Target target, Scale scale, double minimum, double maximum) {
+			return new Rule(target, scale, Comparison.BETWEEN, List.of(minimum, maximum));
+		}
+
+		public static Rule oneOf(Target target, Scale scale, double... values) {
+			var alternatives = new ArrayList<Double>(values.length);
+			for (double value : values) {
+				alternatives.add(value);
+			}
+
+			return new Rule(target, scale, Comparison.ONE_OF, alternatives);
+		}
+
+		private String displayValue(double value) {
+			if (scale == Scale.RATING) {
+				return VirtueRating.values()[(int) value - 1].name();
+			}
+
+			return Double.toString(value);
+		}
+
+		public boolean matches(double actual) {
+			if (!Double.isFinite(actual)) {
+				return false;
+			}
+
+			return switch (comparison) {
+				case AT_LEAST -> actual >= values.getFirst();
+				case AT_MOST -> actual <= values.getFirst();
+				case BETWEEN -> actual >= values.getFirst() && actual <= values.getLast();
+				case ONE_OF -> values.stream().anyMatch(value -> actual == value);
+			};
+		}
+
+		public Component description() {
+			return switch (comparison) {
+				case AT_LEAST ->
+						Component.translatable(EquipmentRequirementTranslationKeys.AT_LEAST, displayValue(values.getFirst()));
+				case AT_MOST ->
+						Component.translatable(EquipmentRequirementTranslationKeys.AT_MOST, displayValue(values.getFirst()));
+				case BETWEEN -> Component.translatable(EquipmentRequirementTranslationKeys.BETWEEN,
+						displayValue(values.getFirst()), displayValue(values.getLast()));
+				case ONE_OF -> Component.translatable(EquipmentRequirementTranslationKeys.ONE_OF,
+						values.stream().map(this::displayValue).collect(Collectors.joining(", ")));
+			};
+		}
+	}
+
+	public static class Builder {
+		private final List<Rule> rules = new ArrayList<>();
+
+		private Builder legacy(Target target, int value) {
+			if (value < 0) {
+				throw new IllegalArgumentException("旧需求值不能为负数");
+			}
+			if (value != 0) {
+				rule(Rule.atLeast(target, value <= VirtueRating.values().length ? Scale.RATING : Scale.RAW_VALUE, value));
+			}
+
+			return this;
+		}
+
+		public Builder rule(Rule rule) {
+			rules.add(Objects.requireNonNull(rule));
+			return this;
+		}
+
+		public Builder atLeast(Target target, Scale scale, double minimum) {
+			return rule(Rule.atLeast(target, scale, minimum));
+		}
+
+		public Builder atMost(Target target, Scale scale, double maximum) {
+			return rule(Rule.atMost(target, scale, maximum));
+		}
+
+		public Builder between(Target target, Scale scale, double minimum, double maximum) {
+			return rule(Rule.between(target, scale, minimum, maximum));
+		}
+
+		public Builder oneOf(Target target, Scale scale, double... values) {
+			return rule(Rule.oneOf(target, scale, values));
+		}
+
+		public Builder fortitude(Rule rule) {
+			return named(Target.FORTITUDE, rule);
+		}
+
+		public Builder prudence(Rule rule) {
+			return named(Target.PRUDENCE, rule);
+		}
+
+		public Builder temperance(Rule rule) {
+			return named(Target.TEMPERANCE, rule);
+		}
+
+		public Builder justice(Rule rule) {
+			return named(Target.JUSTICE, rule);
+		}
+
+		public Builder composite(Rule rule) {
+			return named(Target.COMPOSITE, rule);
+		}
+
+		private Builder named(Target target, Rule rule) {
+			if (rule.target() != target) {
+				throw new IllegalArgumentException("具名需求与规则目标不一致");
+			}
+
+			return rule(rule);
+		}
+
+		public VirtueRequirements build() {
+			return rules.isEmpty() ? NONE : new VirtueRequirements(rules);
+		}
+	}
+}

@@ -259,6 +259,9 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			}
 
 			var task = PhotonOwnedPreparationScheduler.begin(tasks.getFirst());
+			if (task.state() != PhotonOwnedPreparationScheduler.State.PREPARING) {
+				continue;
+			}
 			switch (kind) {
 				case EXPORTED -> startExported(task);
 				case QUEEN_BEAM -> startQueen(task);
@@ -291,11 +294,17 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 						if (!device.equals(PhotonOwnedEffectAssets.deviceIdentity())) {
 							throw new IllegalStateException("准备期间设备代次已变化");
 						}
-						PhotonOwnedPreparationScheduler.ready(task);
+						if (PhotonOwnedPreparationScheduler.ready(task).state()
+								!= PhotonOwnedPreparationScheduler.State.READY_TO_COMMIT) {
+							return;
+						}
 						commit.accept(value);
 						PhotonOwnedPreparationScheduler.commit(task);
+					} catch (QueenBeamResourcePreparation.UnsupportedEffect invalid) {
+						PhotonOwnedPreparationScheduler.cancel(task.id());
+						org.unitego.lobecorp.Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
 					} catch (RuntimeException invalid) {
-						PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, invalid.toString());
+						PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, invalid);
 					}
 				}));
 	}
@@ -372,7 +381,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			var tasks = PhotonOwnedPreparationScheduler.ready(PhotonOwnedPreparationScheduler.Kind.DEVICE, System.nanoTime());
 			for (var task : tasks) {
 				if (prepared.source().equals(task.source())) {
-					PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, failure.toString());
+					PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, failure);
 				}
 			}
 			return new Result(Readiness.FAILED, null, "设备资源重建失败：" + failure);

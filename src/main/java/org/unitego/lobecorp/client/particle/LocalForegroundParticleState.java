@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.particle;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
@@ -11,16 +12,16 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import net.minecraft.client.renderer.MappableRingBuffer;
-import java.nio.ByteBuffer;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
+import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.feature.ParticleFeatureRenderer;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import org.unitego.lobecorp.Lobecorp;
+
+import java.nio.ByteBuffer;
 
 /// 每个四边形携带独立中心与半径，同批粒子共用一次场景深度采样路径。
 public class LocalForegroundParticleState extends QuadParticleRenderState {
@@ -46,8 +47,8 @@ public class LocalForegroundParticleState extends QuadParticleRenderState {
 
 	@Override
 	protected void renderRotatedQuad(VertexConsumer builder, float x, float y, float z,
-	                                  float xRot, float yRot, float zRot, float wRot, float scale,
-	                                  float u0, float u1, float v0, float v1, int color, int lightCoords) {
+	                                 float xRot, float yRot, float zRot, float wRot, float scale,
+	                                 float u0, float u1, float v0, float v1, int color, int lightCoords) {
 		this.centers.add(x);
 		this.centers.add(y);
 		this.centers.add(z);

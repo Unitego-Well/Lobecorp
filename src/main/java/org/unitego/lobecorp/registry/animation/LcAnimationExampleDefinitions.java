@@ -27,8 +27,8 @@ public class LcAnimationExampleDefinitions {
 	private static LcAnimationDefinition createPlayer(LcPlayerAnimationDemo.Mode mode) {
 		var policy = mode == LcPlayerAnimationDemo.Mode.IDLE
 				? LcPlayerAnimationDemo.idlePolicy() : LcPlayerAnimationDemo.overridePolicy();
-		var definition = LcAnimationDefinition.wrap(LcPlayerAnimationDemo.RESOURCE_ID,
-						LcPlayerAnimationDemo.RESOURCE_ID, LcPlayerAnimationDemo.ANIMATION_NAME)
+		var definition = LcAnimationDefinition.wrap(LcPlayerAnimationDemo.MODEL_ID,
+						LcPlayerAnimationDemo.ANIMATION_ID, LcPlayerAnimationDemo.ANIMATION_NAME)
 				.playerAnimation(policy).onStop(LcPlayerAnimationDemo::finish);
 
 		if (mode == LcPlayerAnimationDemo.Mode.DYNAMIC) {
@@ -73,8 +73,8 @@ public class LcAnimationExampleDefinitions {
 				.getAsJsonObject("bones").getAsJsonObject(LcAnimationDemo.DRAW_BONE).getAsJsonObject("position");
 		var end = new JsonArray();
 		end.add(LcAnimationDemo.HAND_X_PARAMETER);
-		end.add((LcAnimationDemo.HAND_HEIGHT - LcAnimationDemo.BACK_OFFSET.position().y) * LcAnimationDemo.MODEL_UNITS);
-		end.add(LcAnimationDemo.BACK_OFFSET.position().z * LcAnimationDemo.MODEL_UNITS);
+		end.add(LcAnimationDemo.HAND_Y_PARAMETER + " - " + LcAnimationDemo.BACK_Y_PARAMETER);
+		end.add(LcAnimationDemo.BACK_Z_PARAMETER);
 		position.add(Double.toString(LcAnimationDemo.HAND_TIME), end);
 		position.add(Double.toString(LcAnimationDemo.DURATION_SECONDS), end.deepCopy());
 	}

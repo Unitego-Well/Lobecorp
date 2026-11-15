@@ -7,7 +7,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,16 +20,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
-import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
+import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil.Trajectory;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -54,12 +53,6 @@ import static org.unitego.lobecorp.world.hitbox.HitboxManager.CURRENT_TICK_DURAT
 public class LeapSkill extends EntitySkill<Sweeper> {
 	/// 落地范围伤害半径
 	private static final float DAMAGE_RADIUS = 2.5f;
-	/// 落地命中目标时的击飞强度
-	private static final double LANDING_KNOCKBACK_POWER = 1.0;
-	/// 落地命中施加的眩晕持续时间
-	private static final int LANDING_STUN_DURATION_TICKS = 3 * TICKS_PER_SECOND;
-	/// 落地命中施加的眩晕增幅等级，对应游戏内一级效果
-	private static final int LANDING_STUN_AMPLIFIER = 0;
 	/// 允许开始飞扑的最大水平距离
 	private static final double MAX_LEAP_DISTANCE = 12.0;
 	/// 最大水平距离的平方，用于避免距离判断时开方
@@ -70,8 +63,6 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	private static final double MAX_HORIZONTAL_SPEED = 1.8;
 	/// 自动弹道允许使用的最大垂直初速度
 	private static final double MAX_VERTICAL_SPEED = 1.4;
-	/// 飞行接触造成当前攻击属性的 15% 伤害。
-	private static final float FLIGHT_DAMAGE_RATIO = 0.15F;
 	/// 飞行伤害与抓取判断框相对当前实体尺寸每侧外扩的距离，单位为格。
 	private static final double FLIGHT_HITBOX_PADDING = 0.3;
 	/// 飞扑可抓取生物的最大实际高度和宽度，单位为格。
@@ -167,15 +158,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 					return false;
 				}
 
-				if (!entity.doHurtTarget(context.level(), target, 1.0F)) {
-					return false;
-				}
-
-				target.knockback(LANDING_KNOCKBACK_POWER,
-						entity.getX() - target.getX(), entity.getZ() - target.getZ());
-				target.addEffect(new MobEffectInstance(LcMobEffects.STUN,
-						LANDING_STUN_DURATION_TICKS, LANDING_STUN_AMPLIFIER), entity);
-				return true;
+				return SkillContactUtil.apply(context, "landing_contact");
 			}
 	);
 
@@ -203,8 +186,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 			return false;
 		}
 
-		boolean hurt = target.hurtServer(context.level(), entity.damageSources().mobAttack(entity),
-				(float) entity.getAttributeValue(Attributes.ATTACK_DAMAGE) * FLIGHT_DAMAGE_RATIO);
+		boolean hurt = SkillContactUtil.apply(context, "flight_contact");
 		if (hurt) {
 			entity.markCombat();
 			runtime.markSuccessful();
@@ -266,7 +248,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 		entity.playActionAnimation(SweeperAnim.LEAP);
 		updateLaunchSolution(entity, runtime);
 		if (entity.level() instanceof ServerLevel level) {
-			int lifetime = windupTicks() + MAX_LEAP_TICKS + recoveryTicks() + CURRENT_TICK_DURATION;
+			int lifetime = runtime.skill().windupTicks() + MAX_LEAP_TICKS + runtime.skill().recoveryTicks() + CURRENT_TICK_DURATION;
 			HitboxInstance hitbox = HitboxManager.create(HITBOX_TEMPLATE, level, entity.position(), lifetime, runtime);
 			hitbox.follow(entity, Vec3.ZERO, false);
 			hitbox.appendTargetFilter(entity::isValidTarget);

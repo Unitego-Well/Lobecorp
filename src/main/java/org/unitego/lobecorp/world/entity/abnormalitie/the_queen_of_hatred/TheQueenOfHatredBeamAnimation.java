@@ -34,6 +34,9 @@ public class TheQueenOfHatredBeamAnimation {
 				: queen.isPhaseTwo() ? TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO
 				: TheQueenOfHatredAnimationDefinitions.LASER;
 		var animation = LcServerAnimations.play(queen, definition);
+		if (animation == null || animation.isStopped()) {
+			return;
+		}
 		animation.setAutomaticStop(false);
 		runtime.setData(PLAYBACK, animation);
 		int windup = Math.max(1, runtime.skill().windupTicks());

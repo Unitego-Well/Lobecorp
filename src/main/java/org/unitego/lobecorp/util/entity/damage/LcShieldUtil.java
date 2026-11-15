@@ -104,7 +104,7 @@ public class LcShieldUtil {
 		float left = pool.amount() - absorbed;
 		entity.setData(LcAttachmentTypes.LC_SHIELDS, state.with(type, new LcShieldState.Pool(left, pool.maximum())));
 		if (container != null) {
-			DamageParticles.send(entity, container.getSource(), absorbed, DamageParticlePayload.SHIELD);
+			DamageParticles.send(entity, container.getSource(), absorbed, DamageParticlePayload.SHIELD, type);
 		}
 		if (left <= 0) {
 			entity.removeEffect(effect(type));

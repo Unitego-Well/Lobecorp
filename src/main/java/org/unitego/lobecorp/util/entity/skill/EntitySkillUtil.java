@@ -1,29 +1,37 @@
 package org.unitego.lobecorp.util.entity.skill;
 
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.EntitySkillDefaults;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.skill.*;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectManager;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.*;
 
 /// 实体技能附件状态机的内部实现。业务代码通过 IEntitySkillAccess 能力访问技能、分组、运行态、冷却和攻击段数。
 public class EntitySkillUtil {
+	private static final int COOLDOWN_RESYNC_INTERVAL = 20;
 
 	/// 初始化实体的技能附件，并确保默认的当前执行组与被动组存在。
 	/// 重复调用不会覆盖实体已经拥有的技能、分组上限、冷却或运行态。
@@ -49,7 +57,16 @@ public class EntitySkillUtil {
 	/// @return 当前拥有的已注册技能集合
 	public static Set<IEntitySkill<?>> getSkills(LivingEntity entity) {
 		initialize(entity);
-		return entity.getData(LcAttachmentTypes.ENTITY_SKILLS).apply(EntitySkillDefaults.forType(entity.getType()));
+		var skills = new HashSet<>(EntitySkillDefaults.forType(entity.getType()));
+		for (var hand : InteractionHand.values()) {
+			if (entity.getItemInHand(hand).getItem() instanceof IEgoWeapon weapon
+					&& weapon.canUse(entity, entity.getItemInHand(hand))) {
+				entity.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
+						.entries().forEach(entry -> entry.resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()))
+								.ifPresent(skills::add));
+			}
+		}
+		return entity.getData(LcAttachmentTypes.ENTITY_SKILLS).apply(skills);
 	}
 
 	/// 获取实体当前的技能运行实例快照。
@@ -107,7 +124,7 @@ public class EntitySkillUtil {
 
 		cancelSkills(entity, skill, true);
 
-		if (skill instanceof MultiStageSkill<?> multiStage) {
+		if (skill.logic() instanceof MultiStageSkill<?> multiStage) {
 			entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).multiStageSequences.remove(multiStage);
 		}
 
@@ -227,11 +244,8 @@ public class EntitySkillUtil {
 	/// @param entity  技能组拥有者
 	/// @param group   要修改的技能组
 	/// @param maximum 新的同时运行上限，必须大于或等于零
-	/// @throws IllegalArgumentException 当 {@code maximum} 小于零时抛出
 	public static void setGroupMaximum(LivingEntity entity, EntitySkillGroup group, int maximum) {
-		if (maximum < 0) {
-			throw new IllegalArgumentException("maximum must not be negative");
-		}
+		maximum = Math.max(0, maximum);
 
 		addGroup(entity, group);
 		var previous = entity.getData(LcAttachmentTypes.ENTITY_SKILL_GROUPS);
@@ -248,7 +262,6 @@ public class EntitySkillUtil {
 	/// @param entity  技能组拥有者
 	/// @param maximum 新的同时运行上限，必须大于或等于零
 	/// @param groups  要修改的技能组
-	/// @throws IllegalArgumentException 当 {@code maximum} 小于零时抛出
 	public static void setGroupMaximums(LivingEntity entity, int maximum, EntitySkillGroup... groups) {
 		for (EntitySkillGroup group : groups) {
 			setGroupMaximum(entity, group, maximum);
@@ -276,26 +289,24 @@ public class EntitySkillUtil {
 			return 0;
 		}
 
-		advanceCooldowns(entity);
-		Long until = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS).get(skill);
+		Long until = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS).get(skill.cooldownKey());
 
 		if (until == null) {
 			return 0;
 		}
 
-		return Math.clamp(until - entity.level().getGameTime(), 0, Integer.MAX_VALUE);
+		return Math.clamp(until, 0, Integer.MAX_VALUE);
 	}
 
 	/// 获取实体当前冷却结束时间快照。
 	///
 	/// @param entity 技能拥有者
 	/// @return 技能到冷却结束游戏时间的不可变映射
-	public static Map<IEntitySkill<?>, Long> getCooldowns(LivingEntity entity) {
+	public static Map<Identifier, Long> getCooldowns(LivingEntity entity) {
 		if (!entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)) {
 			return Map.of();
 		}
 
-		advanceCooldowns(entity);
 		return Map.copyOf(entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS));
 	}
 
@@ -312,7 +323,7 @@ public class EntitySkillUtil {
 	/// @return 所有施放条件均满足时返回 {@code true}
 	public static <T extends LivingEntity> boolean canCast(T entity, IEntitySkill<T> skill) {
 		// 眩晕检查先于附件初始化，保持与 cast 一致的拒绝顺序。
-		if (StunMobEffect.preventsActions(entity)) {
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return false;
 		}
 
@@ -325,10 +336,47 @@ public class EntitySkillUtil {
 		return candidate.canUse() && replacementsFor(entity, skill) != null;
 	}
 
+	public static <T extends LivingEntity> boolean canRequest(T entity, EntitySkillCastRequest<T> request) {
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+			return false;
+		}
+		var skill = request.skill();
+		var source = request.weaponSource();
+		if (source != null && (!(entity instanceof Player player) || !source.valid(player))) {
+			return false;
+		}
+		if (entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)
+				&& entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS).getOrDefault(skill.cooldownKey(), 0L) > 0) {
+			return false;
+		}
+		var candidate = new EntitySkillRuntime<>(entity, skill, EntitySkillRuntime.SkillState.WINDUP, skill.windupTicks());
+		candidate.setTarget(request.target());
+		candidate.setTargetPosition(request.targetPosition());
+		candidate.setWeaponSource(source);
+		if (!candidate.canUse()) {
+			return false;
+		}
+		var inGroup = getActiveSkills(entity).stream().filter(runtime -> runtime.skill().group() == skill.group()).toList();
+		int maximum = entity.hasData(LcAttachmentTypes.ENTITY_SKILL_GROUPS)
+				? entity.getData(LcAttachmentTypes.ENTITY_SKILL_GROUPS).getOrDefault(skill.group(), skill.group().defaultMaximumActiveSkills())
+				: skill.group().defaultMaximumActiveSkills();
+		int replaceable = 0;
+		for (var runtime : inGroup) {
+			boolean canReplace = canOverride(runtime, skill);
+			if (skill.mutuallyExclusive() && runtime.skill().logic() == skill.logic() && !canReplace) {
+				return false;
+			}
+			if (canReplace) {
+				replaceable++;
+			}
+		}
+		return maximum > 0 && inGroup.size() - replaceable < maximum;
+	}
+
 	/// 检查与运行实例无关的通用施放资格：所有权、冷却、同技能互斥和分组可用性。
 	/// 调用方必须先完成眩晕检查；各检查按既有顺序短路，全部通过时返回 `null`。
 	private static EntitySkillCastResult.Status inspectCastEligibility(LivingEntity entity, IEntitySkill<?> skill) {
-		if (!getSkills(entity).contains(skill)) {
+		if (getSkills(entity).stream().noneMatch(owned -> owned.equals(skill) || owned.definition() == skill)) {
 			return EntitySkillCastResult.Status.SKILL_NOT_OWNED;
 		}
 
@@ -350,7 +398,7 @@ public class EntitySkillUtil {
 	/// 判断已运行的同一技能是否因互斥且不可被覆盖而阻塞新施放。
 	private static boolean isBlockedByMutualExclusion(LivingEntity entity, IEntitySkill<?> skill) {
 		return skill.mutuallyExclusive()
-				&& activeSkills(entity).stream().anyMatch(runtime -> runtime.skill() == skill && !canOverride(runtime, skill));
+				&& activeSkills(entity).stream().anyMatch(runtime -> runtime.skill().logic() == skill.logic() && !canOverride(runtime, skill));
 	}
 
 	/// 尝试施放技能并进入前摇阶段。
@@ -380,7 +428,10 @@ public class EntitySkillUtil {
 	/// @return 施放结果以及成功时创建的运行实例
 	public static <T extends LivingEntity> EntitySkillCastResult<T> cast(
 			T entity, EntitySkillCastRequest<T> request) {
-		if (StunMobEffect.preventsActions(entity)) {
+		if (!activeRuntimeData(entity).acceptRequest(entity.tickCount)) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
+		}
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
 		}
 
@@ -395,10 +446,16 @@ public class EntitySkillUtil {
 		}
 
 		long runtimeId = entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).allocateRuntimeId();
+		if (entity.level().isClientSide()) {
+			runtimeId = -runtimeId;
+		}
 		EntitySkillRuntime<T> runtime = new EntitySkillRuntime<>(runtimeId, entity, skill,
 				EntitySkillRuntime.SkillState.WINDUP, skill.windupTicks());
 		runtime.setTarget(request.target());
 		runtime.setTargetPosition(request.targetPosition());
+		runtime.setWeaponSource(request.weaponSource());
+		runtime.setInputId(request.inputId());
+		runtime.setTicksLeft(scaledTicks(runtime, skill.windupTicks()));
 
 		if (!runtime.canUse()) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
@@ -423,7 +480,7 @@ public class EntitySkillUtil {
 			}
 		}
 
-		if (StunMobEffect.preventsActions(entity)) {
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
 		}
 
@@ -434,9 +491,9 @@ public class EntitySkillUtil {
 		}
 
 		for (EntitySkillRuntime<?> replaced : replacements) {
-			if (replaced.skill() instanceof MultiStageBasicSkill<?> basic
+			if (replaced.skill().logic() instanceof MultiStageBasicSkill<?> basic
 					&& replaced.state() == EntitySkillRuntime.SkillState.RECOVERY) {
-				if (replaced.skill() == skill) {
+				if (replaced.skill().logic() == skill.logic()) {
 					finish(replaced);
 					continue;
 				}
@@ -448,6 +505,9 @@ public class EntitySkillUtil {
 		}
 
 		activeSkills(entity).add(runtime);
+		if (entity.level().isClientSide()) {
+			activeRuntimeData(entity).rememberPrediction(runtime);
+		}
 		startCooldown(runtime, skill.cooldownTicks());
 		applyMovementLocks(entity, skill);
 		runtime.onWindupStart();
@@ -486,7 +546,7 @@ public class EntitySkillUtil {
 
 	/// 当前技能阶段是否允许开始新施放；与真正施放复用同一互斥和覆盖判定。
 	public static boolean canBeginCast(LivingEntity entity, IEntitySkill<?> skill) {
-		return !StunMobEffect.preventsActions(entity)
+		return !StunMobEffect.preventsActions(entity) && !ResourceBreakUtil.preventsCombat(entity)
 				&& getGroups(entity).containsKey(skill.group()) && replacementsFor(entity, skill) != null;
 	}
 
@@ -498,7 +558,7 @@ public class EntitySkillUtil {
 
 		if (skill.mutuallyExclusive()) {
 			for (EntitySkillRuntime<?> runtime : inGroup) {
-				if (runtime.skill() != skill) {
+				if (runtime.skill().logic() != skill.logic()) {
 					continue;
 				}
 
@@ -551,7 +611,7 @@ public class EntitySkillUtil {
 	/// @param skill  要结束的技能
 	public static void endSkill(LivingEntity entity, IEntitySkill<?> skill) {
 		List.copyOf(activeSkills(entity)).stream()
-				.filter(runtime -> runtime.skill() == skill
+				.filter(runtime -> runtime.skill().logic() == skill.logic()
 						&& runtime.state() == EntitySkillRuntime.SkillState.ACTIVE)
 				.forEach(EntitySkillUtil::endRuntime);
 	}
@@ -567,7 +627,7 @@ public class EntitySkillUtil {
 		}
 	}
 
-	private static void endRuntime(EntitySkillRuntime<?> runtime) {
+	public static void endRuntime(EntitySkillRuntime<?> runtime) {
 		runtime.onEnd();
 
 		if (isCurrent(runtime)) {
@@ -649,7 +709,7 @@ public class EntitySkillUtil {
 	/// @param forced 是否忽略前摇阶段的不可中断限制
 	public static void cancelSkills(LivingEntity entity, IEntitySkill<?> skill, boolean forced) {
 		List.copyOf(activeSkills(entity)).stream()
-				.filter(runtime -> runtime.skill() == skill)
+				.filter(runtime -> runtime.skill().logic() == skill.logic())
 				.forEach(runtime -> cancelRuntime(entity, runtime, forced));
 	}
 
@@ -662,7 +722,7 @@ public class EntitySkillUtil {
 				.forEach(runtime -> cancelRuntime(entity, runtime, forced));
 	}
 
-	private static void cancelRuntime(LivingEntity entity, EntitySkillRuntime<?> runtime, boolean forced) {
+	public static void cancelRuntime(LivingEntity entity, EntitySkillRuntime<?> runtime, boolean forced) {
 		if (!isCurrent(runtime)) {
 			return;
 		}
@@ -673,11 +733,11 @@ public class EntitySkillUtil {
 		}
 
 		runtime.onCancel();
-		EntitySkillEffectManager.removeForSkillRuntime(runtime);
+		SkillVirtualEntities.removeForSkillRuntime(runtime);
 		HitboxManager.removeForSkillRuntime(runtime);
 		activeSkills(entity).remove(runtime);
 
-		if (runtime.hasCooldownTicksOverride()) {
+		if (runtime.hasCooldownTicksOverride() && (!entity.level().isClientSide() || runtime.id() >= 0)) {
 			startCooldown(runtime, runtime.cooldownTicks());
 		}
 
@@ -696,7 +756,7 @@ public class EntitySkillUtil {
 	/// @param skill  要查询的技能
 	/// @return 存在至少一个运行实例时返回 {@code true}
 	public static boolean isCasting(LivingEntity entity, IEntitySkill<?> skill) {
-		return activeSkills(entity).stream().anyMatch(runtime -> runtime.skill() == skill);
+		return activeSkills(entity).stream().anyMatch(runtime -> runtime.skill().logic() == skill.logic());
 	}
 
 	/// 判断指定技能是否存在处于持续阶段的运行实例。
@@ -706,7 +766,7 @@ public class EntitySkillUtil {
 	/// @param skill  要查询的技能
 	/// @return 存在持续阶段实例时返回 {@code true}
 	public static boolean isActive(LivingEntity entity, IEntitySkill<?> skill) {
-		return activeSkills(entity).stream().anyMatch(runtime -> runtime.skill() == skill
+		return activeSkills(entity).stream().anyMatch(runtime -> runtime.skill().logic() == skill.logic()
 				&& runtime.state() == EntitySkillRuntime.SkillState.ACTIVE);
 	}
 
@@ -753,7 +813,7 @@ public class EntitySkillUtil {
 			return;
 		}
 
-		if (StunMobEffect.preventsActions(entity)) {
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			forceCancelSkill(entity);
 			return;
 		}
@@ -765,6 +825,17 @@ public class EntitySkillUtil {
 		expireMultiStageSequences(entity);
 	}
 
+	public static void tickClient(LivingEntity entity) {
+		if (!entity.level().isClientSide()) {
+			return;
+		}
+		advanceCooldowns(entity);
+		for (var runtime : getActiveSkills(entity)) {
+			tickRuntime(entity, runtime);
+		}
+		expireMultiStageSequences(entity);
+	}
+
 	/// 能力实现使用的多段技能状态入口，不保存第二份实体数据。
 	public static MultiStageSkill.Sequence multiStageSequence(LivingEntity entity, MultiStageSkill<?> skill) {
 		return entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).multiStageSequences
@@ -772,7 +843,7 @@ public class EntitySkillUtil {
 	}
 
 	private static void expireMultiStageSequences(LivingEntity entity) {
-		if (entity.level().isClientSide() || !entity.hasData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS)) {
+		if (!entity.hasData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS)) {
 			return;
 		}
 		var sequences = entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).multiStageSequences;
@@ -789,6 +860,11 @@ public class EntitySkillUtil {
 	}
 
 	private static void tickRuntime(LivingEntity entity, EntitySkillRuntime<?> runtime) {
+		if (!entity.level().isClientSide() && runtime.weaponSource() != null && entity instanceof Player player
+				&& !runtime.weaponSource().valid(player)) {
+			cancelRuntime(entity, runtime, true);
+			return;
+		}
 		if (runtime.owner() != entity) {
 			activeSkills(entity).remove(runtime);
 			return;
@@ -844,6 +920,12 @@ public class EntitySkillUtil {
 			}
 
 			case RECOVERY -> {
+				if (entity instanceof net.minecraft.server.level.ServerPlayer player
+						&& runtime.skill().logic().finishRecoveryOnMovement()
+						&& player.getLastClientMoveIntent().horizontalDistanceSqr() > 0) {
+					finish(runtime);
+					return;
+				}
 				runtime.setTicksLeft(runtime.ticksLeft() - 1);
 
 				if (runtime.ticksLeft() <= 0) {
@@ -853,9 +935,19 @@ public class EntitySkillUtil {
 		}
 	}
 
+	/// 按技能声明的时间倍率缩放阶段时长；无限（-1）和零保持原值，其余至少保留 1 tick。
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static int scaledTicks(EntitySkillRuntime<?> runtime, int ticks) {
+		if (ticks <= 0) {
+			return ticks;
+		}
+		double scale = ((IEntitySkill) runtime.skill()).timeScale(runtime.owner(), runtime);
+		return !Double.isFinite(scale) || scale <= 0 || scale == 1.0 ? ticks : Math.max(1, (int) Math.ceil(ticks / scale));
+	}
+
 	private static void activate(EntitySkillRuntime<?> runtime) {
 		runtime.setState(EntitySkillRuntime.SkillState.ACTIVE);
-		runtime.setTicksLeft(runtime.skill().durationTicks());
+		runtime.setTicksLeft(scaledTicks(runtime, runtime.skill().durationTicks()));
 		runtime.onActivate();
 
 		if (isCurrent(runtime) && runtime.state() == EntitySkillRuntime.SkillState.ACTIVE) {
@@ -865,7 +957,7 @@ public class EntitySkillUtil {
 
 	private static void enterRecovery(EntitySkillRuntime<?> runtime) {
 		runtime.setState(EntitySkillRuntime.SkillState.RECOVERY);
-		runtime.setTicksLeft(runtime.skill().recoveryTicks());
+		runtime.setTicksLeft(scaledTicks(runtime, runtime.skill().recoveryTicks()));
 
 		if (isCurrent(runtime) && runtime.state() == EntitySkillRuntime.SkillState.RECOVERY) {
 			EntitySkillSyncPayload.send(runtime, EntitySkillSyncPayload.Callback.ENTER_RECOVERY);
@@ -906,10 +998,10 @@ public class EntitySkillUtil {
 			return;
 		}
 
-		if (runtime.skill() instanceof MultiStageSkill<?> multiStage) {
+		if (runtime.skill().logic() instanceof MultiStageSkill<?> multiStage) {
 			multiStage.completeStage(runtime);
 		}
-		EntitySkillEffectManager.removeForSkillRuntime(runtime);
+		SkillVirtualEntities.removeForSkillRuntime(runtime);
 		HitboxManager.removeForSkillRuntime(runtime);
 		LivingEntity owner = runtime.owner();
 
@@ -932,6 +1024,9 @@ public class EntitySkillUtil {
 	}
 
 	private static void applyMovementLocks(LivingEntity entity, IEntitySkill<?> skill) {
+		if (entity.level().isClientSide()) {
+			return;
+		}
 		if (skill.locksNavigation() && entity instanceof Mob mob) {
 			mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
 			mob.getNavigation().stop();
@@ -951,38 +1046,42 @@ public class EntitySkillUtil {
 	/// @param skill  要修改冷却的技能
 	/// @param ticks  从当前时刻开始计算的冷却 tick；小于等于零表示清除
 	public static void setCooldown(LivingEntity entity, IEntitySkill<?> skill, int ticks) {
-		advanceCooldowns(entity);
-		entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWN_CLOCK).reset(skill);
+		entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWN_CLOCK).reset(skill.cooldownKey());
 		var previous = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS);
-		Map<IEntitySkill<?>, Long> cooldowns = new LinkedHashMap<>(previous);
+		Map<Identifier, Long> cooldowns = new LinkedHashMap<>(previous);
 
 		if (ticks <= 0) {
-			cooldowns.remove(skill);
+			cooldowns.remove(skill.cooldownKey());
 		} else {
-			cooldowns.put(skill, entity.level().getGameTime() + ticks);
+			cooldowns.put(skill.cooldownKey(), (long) ticks);
 		}
 
 		entity.setData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS, Map.copyOf(cooldowns));
 		EntitySkillDataSyncUtil.sendCooldownsChanged(entity, previous, cooldowns);
-		advanceCooldowns(entity);
 	}
 
 	/// 速度改变仅影响冷却推进；原有施放时长倍率与附件同步保持独立。世界由游戏持有，不在此关闭。
 	@SuppressWarnings("resource")
 	private static void advanceCooldowns(LivingEntity entity) {
-		if (!(entity.level() instanceof ServerLevel level) || !entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)) {
+		if (!entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)) {
 			return;
 		}
 
 		AttributeInstance attribute = entity.getAttribute(LcAttributes.ENTITY_SKILL_COOLDOWN_SPEED);
 		double speed = attribute == null ? LcAttributes.ENTITY_SKILL_COOLDOWN_SPEED.value().getDefaultValue() : attribute.getValue();
-		Map<IEntitySkill<?>, Long> cooldowns = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS);
-		Map<IEntitySkill<?>, Long> next = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWN_CLOCK)
-				.advance(cooldowns, level.getGameTime(), speed);
+		Map<Identifier, Long> cooldowns = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS);
+		Map<Identifier, Long> next = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWN_CLOCK)
+				.advance(cooldowns, entity.tickCount, speed);
 
 		if (next != cooldowns) {
 			entity.setData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS, next);
-			EntitySkillDataSyncUtil.sendCooldownsChanged(entity, cooldowns, next);
+			if (entity.tickCount % COOLDOWN_RESYNC_INTERVAL == 0) {
+				EntitySkillDataSyncUtil.sendCooldownsChanged(entity, cooldowns, next);
+			} else if (next.size() != cooldowns.size()) {
+				var retained = new LinkedHashMap<>(cooldowns);
+				retained.keySet().retainAll(next.keySet());
+				EntitySkillDataSyncUtil.sendCooldownsChanged(entity, cooldowns, retained);
+			}
 		}
 	}
 
@@ -996,6 +1095,25 @@ public class EntitySkillUtil {
 		for (IEntitySkill<?> skill : skills) {
 			setCooldown(entity, skill, ticks);
 		}
+	}
+
+	public static void endSkill(LivingEntity entity, ISkillAction<?> action) {
+		getActiveSkills(entity).stream().filter(runtime -> runtime.skill().logic() == action
+				&& runtime.state() == EntitySkillRuntime.SkillState.ACTIVE).forEach(EntitySkillUtil::endRuntime);
+	}
+
+	public static void cancelSkill(LivingEntity entity, ISkillAction<?> action) {
+		getActiveSkills(entity).stream().filter(runtime -> runtime.skill().logic() == action)
+				.forEach(runtime -> cancelRuntime(entity, runtime, false));
+	}
+
+	public static void forceCancelSkill(LivingEntity entity, ISkillAction<?> action) {
+		getActiveSkills(entity).stream().filter(runtime -> runtime.skill().logic() == action)
+				.forEach(runtime -> cancelRuntime(entity, runtime, true));
+	}
+
+	public static boolean isCasting(LivingEntity entity, ISkillAction<?> action) {
+		return getActiveSkills(entity).stream().anyMatch(runtime -> runtime.skill().logic() == action);
 	}
 
 	private static void startCooldown(EntitySkillRuntime<?> runtime, int cooldownTicks) {
@@ -1058,6 +1176,7 @@ public class EntitySkillUtil {
 		Map<EntitySkillGroup, Integer> groups = new LinkedHashMap<>(previous);
 		boolean changed = groups.putIfAbsent(LcEntitySkillGroups.CURRENT.get(), LcEntitySkillGroups.CURRENT.get().defaultMaximumActiveSkills()) == null;
 		changed |= groups.putIfAbsent(LcEntitySkillGroups.PASSIVE.get(), LcEntitySkillGroups.PASSIVE.get().defaultMaximumActiveSkills()) == null;
+		changed |= groups.putIfAbsent(LcEntitySkillGroups.WEAPON.get(), LcEntitySkillGroups.WEAPON.get().defaultMaximumActiveSkills()) == null;
 
 		if (changed) {
 			entity.setData(LcAttachmentTypes.ENTITY_SKILL_GROUPS, Map.copyOf(groups));

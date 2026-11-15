@@ -7,6 +7,7 @@ public class DirectionalSkyCoverage {
 	private final Profile profile;
 	private double yaw;
 	private float coverage;
+
 	public DirectionalSkyCoverage(Profile profile) {
 		this.profile = profile;
 		reset(new Vec3(0, 0, 1));

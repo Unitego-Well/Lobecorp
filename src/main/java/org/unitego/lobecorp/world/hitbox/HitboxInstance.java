@@ -19,13 +19,6 @@ import java.util.function.Predicate;
 
 /// 位于服务端 Level 中的可变判断框实例。
 public class HitboxInstance {
-	/// 初始寿命不为正时的错误说明。
-	private static final String INVALID_DURATION_MESSAGE = "durationTicks must be positive";
-	/// 实例尝试改变模板形状类型时的错误说明。
-	private static final String SHAPE_TYPE_CHANGE_MESSAGE = "hitbox shape type cannot be changed";
-	/// 剩余寿命不为正时的错误说明。
-	private static final String INVALID_REMAINING_TICKS_MESSAGE = "remainingTicks must be positive";
-
 	private final HitboxTemplate template;
 	private final ServerLevel level;
 	private final Map<TypedDataKey<?>, Object> data = new HashMap<>();
@@ -51,6 +44,8 @@ public class HitboxInstance {
 	private boolean swept;
 	@Nullable
 	private Pose sweepHistory;
+	private java.util.List<Pose> sampledSweep = java.util.List.of();
+	private boolean clientResolved;
 	private boolean exhausted;
 	private boolean removed;
 	@Nullable
@@ -65,15 +60,11 @@ public class HitboxInstance {
 	/// @param position      初始中心位置
 	/// @param durationTicks 包含预览阶段的总存在时间；1 表示当前 tick
 	public HitboxInstance(HitboxTemplate template, ServerLevel level, Vec3 position, int durationTicks) {
-		if (durationTicks <= 0) {
-			throw new IllegalArgumentException(INVALID_DURATION_MESSAGE);
-		}
-
 		this.template = template;
 		this.level = level;
 		this.size = template.initialSize();
 		this.position = position;
-		this.remainingTicks = durationTicks;
+		this.remainingTicks = Math.max(1, durationTicks);
 	}
 
 	/// 将判断框绑定到一次技能运行实例，供统一终止路径清理。
@@ -114,8 +105,8 @@ public class HitboxInstance {
 	///
 	/// @param size 新尺寸
 	public void setSize(IHitboxSize size) {
-		if (size.type() != template.shapeType()) {
-			throw new IllegalArgumentException(SHAPE_TYPE_CHANGE_MESSAGE);
+		if (size == null || size.type() != template.shapeType()) {
+			return;
 		}
 
 		this.size = size;
@@ -260,6 +251,23 @@ public class HitboxInstance {
 	/// 切锚、跳转或动画不连续时调用，不清除成功命中记录。
 	public void resetSweepHistory() {
 		sweepHistory = null;
+		sampledSweep = java.util.List.of();
+	}
+
+	public void setSampledSweep(java.util.List<Pose> poses) {
+		sampledSweep = java.util.List.copyOf(poses);
+	}
+
+	public java.util.List<Pose> sampledSweep() {
+		return sampledSweep;
+	}
+
+	public void setClientResolved(boolean value) {
+		clientResolved = value;
+	}
+
+	public boolean clientResolved() {
+		return clientResolved;
 	}
 
 	@Nullable
@@ -310,11 +318,7 @@ public class HitboxInstance {
 	///
 	/// @param remainingTicks 正的剩余 tick 数
 	public void setRemainingTicks(int remainingTicks) {
-		if (remainingTicks <= 0) {
-			throw new IllegalArgumentException(INVALID_REMAINING_TICKS_MESSAGE);
-		}
-
-		this.remainingTicks = remainingTicks;
+		this.remainingTicks = Math.max(0, remainingTicks);
 	}
 
 	protected void advanceLifetime() {

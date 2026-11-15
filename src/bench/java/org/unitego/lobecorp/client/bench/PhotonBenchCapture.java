@@ -133,7 +133,7 @@ public class PhotonBenchCapture {
 		}
 
 		var bytes = Files.readAllBytes(path);
-		context.artifacts().write(name, "application/json", bytes);
+		context.artifacts().write(name, "application/json", bytes.toString());
 		var raw = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 		var summary = raw.getAsJsonObject("summary");
 		if (!summary.get("label").getAsString().equals(value.get("label").getAsString())

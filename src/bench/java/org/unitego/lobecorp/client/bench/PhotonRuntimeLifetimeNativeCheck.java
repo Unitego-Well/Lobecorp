@@ -43,7 +43,7 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		check.report.add("cases", check.cases);
 		check.report.addProperty("passed", check.failures.isEmpty());
 		check.report.addProperty("end_nano_time", System.nanoTime());
-		context.artifacts().write(label + "-runtime-lifetime-native.json", "application/json", check.report);
+		context.artifacts().write(label + "-runtime-lifetime-native.json", "application/json", check.report.toString());
 
 		if (!check.failures.isEmpty()) {
 			var failure = new IllegalStateException("runtime_lifetime_check_failed:" + check.failures.size());

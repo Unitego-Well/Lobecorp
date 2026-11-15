@@ -1195,7 +1195,7 @@ public class PhotonQuietMatrixCapture {
 			var result = report();
 			result.addProperty("archived", true);
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_quiet.json", "application/json", result);
+			context.artifacts().write(label + "_quiet.json", "application/json", result.toString());
 			archived = true;
 		}
 
@@ -1212,7 +1212,7 @@ public class PhotonQuietMatrixCapture {
 			var result = report();
 			result.addProperty("archived", true);
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_quiet_visual.json", "application/json", result);
+			context.artifacts().write(label + "_quiet_visual.json", "application/json", result.toString());
 			archived = true;
 		}
 
@@ -1226,7 +1226,7 @@ public class PhotonQuietMatrixCapture {
 						.append(head - premeasure.startedNs()).append(',')
 						.append(index == 0 ? "" : Long.toString(head - premeasure.heads()[index - 1])).append('\n');
 			}
-			context.artifacts().write(label + "_premeasure_frames.csv", "text/csv", csv);
+			context.artifacts().write(label + "_premeasure_frames.csv", "text/csv", csv.toString());
 			var summary = premeasure.summary();
 			context.artifacts().write(label + "_premeasure_summary.json", "application/json", summary.toString());
 			var bytes = Files.readAllBytes(snapshotImage);
@@ -1578,7 +1578,7 @@ public class PhotonQuietMatrixCapture {
 				}
 				var result = report();
 				result.addProperty("archive_failure", true);
-				context.artifacts().write(label + "_failure.json", "application/json", result);
+				context.artifacts().write(label + "_failure.json", "application/json", result.toString());
 				if (frames != null) {
 					try {
 						archiveFrames(context);

@@ -81,7 +81,7 @@ public class PhotonWorkspaceContractScenario implements BenchClientScenario {
 			report.addProperty("failure_stack", stack.toString());
 			Lobecorp.LOGGER.error("组合契约检查失败", failure);
 		}
-		context.artifacts().write("workspace-contract.json", "application/json", report);
+		context.artifacts().write("workspace-contract.json", "application/json", report.toString());
 	}
 
 	@Override

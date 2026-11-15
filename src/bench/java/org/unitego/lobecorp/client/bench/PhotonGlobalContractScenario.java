@@ -66,7 +66,7 @@ public class PhotonGlobalContractScenario implements BenchClientScenario {
 		var partial = result.deepCopy();
 		partial.addProperty("passed", result.getAsJsonArray("checks").asList().stream()
 				.allMatch(value -> value.getAsJsonObject().get("passed").getAsBoolean()));
-		context.artifacts().write(ARTIFACT, "application/json", partial);
+		context.artifacts().write(ARTIFACT, "application/json", partial.toString());
 	}
 
 	private static void collect(String name, Check check, JsonArray checks) {

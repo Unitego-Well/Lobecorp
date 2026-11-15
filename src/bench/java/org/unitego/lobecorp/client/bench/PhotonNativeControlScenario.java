@@ -446,7 +446,7 @@ public class PhotonNativeControlScenario implements BenchClientScenario {
 		try {
 			var report = report();
 			report.addProperty("failure", failure.toString());
-			context.artifacts().write(label + "-failure.json", "application/json", report);
+			context.artifacts().write(label + "-failure.json", "application/json", report.toString());
 		} catch (Exception cleanup) {
 			failure.addSuppressed(cleanup);
 		}
@@ -484,7 +484,7 @@ public class PhotonNativeControlScenario implements BenchClientScenario {
 
 			report.addProperty("real_workload_verified", true);
 		} finally {
-			context.artifacts().write(label + "-workload.json", "application/json", report);
+			context.artifacts().write(label + "-workload.json", "application/json", report.toString());
 		}
 	}
 

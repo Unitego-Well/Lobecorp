@@ -65,8 +65,8 @@ public class PhotonRuntimeCopyNativeCheck {
 		costReport.addProperty("baseline", "each object uses original encodeStart.result.flatMap(CODEC.parse.result); identical timeline.copy and list collection");
 		costReport.addProperty("order", "ABBA; A=native full-wrapper round-trip, B=current deepCopy; 128 repetitions per block");
 		costReport.add("blocks", check.costs);
-		context.artifacts().write(label + "-runtime-copy-native.json", "application/json", report);
-		context.artifacts().write(label + "-runtime-copy-cost.json", "application/json", costReport);
+		context.artifacts().write(label + "-runtime-copy-native.json", "application/json", report.toString());
+		context.artifacts().write(label + "-runtime-copy-cost.json", "application/json", costReport.toString());
 		// UUID保证接续执行不会覆盖上一次逐对象原件；旧artifact名称和verify签名保持不变。
 		if (Boolean.getBoolean(PhotonRuntimeCopyLedger.ENABLED_PROPERTY)) {
 			var ledger = new PhotonRuntimeCopyLedger().collect();

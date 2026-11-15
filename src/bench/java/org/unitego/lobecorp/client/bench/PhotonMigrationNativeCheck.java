@@ -156,7 +156,7 @@ public class PhotonMigrationNativeCheck implements AutoCloseable {
 		report.addProperty("project_source_isolation", "PASSED: managed PROJECT scopes, inherited private resolver and reused live-state reset");
 		report.addProperty("project_reset_verified", projectResetVerified);
 		report.addProperty("natural_drain_verified", naturalDrainVerified);
-		context.artifacts().write(label + "_migration-contracts.json", "application/json", report);
+		context.artifacts().write(label + "_migration-contracts.json", "application/json", report.toString());
 		close();
 		return true;
 	}

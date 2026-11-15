@@ -712,7 +712,7 @@ public class PhotonEntry25Capture {
 			result.addProperty("archived", true);
 			result.addProperty("scope", "world-visible render HEAD zero; 5s scheduled server spawn; independent 25s cleanup; natural frame DURATION");
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_entry25.json", "application/json", result);
+			context.artifacts().write(label + "_entry25.json", "application/json", result.toString());
 			archived = true;
 			Lobecorp.LOGGER.info("ENTRY25 runId={} phase=archived label={} verified={}", runId, label, verified);
 		}
@@ -746,7 +746,7 @@ public class PhotonEntry25Capture {
 				loading.append(i).append(',').append(loadingHeads[i]).append(',').append(loadingHeads[i] - installedNs)
 						.append(',').append(i == 0 ? "" : Long.toString(loadingHeads[i] - loadingHeads[i - 1])).append('\n');
 			}
-			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading);
+			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading.toString());
 			rawArchived = true;
 		}
 
@@ -767,7 +767,7 @@ public class PhotonEntry25Capture {
 			}
 			var result = report();
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_failure.json", "application/json", result);
+			context.artifacts().write(label + "_failure.json", "application/json", result.toString());
 		}
 	}
 }

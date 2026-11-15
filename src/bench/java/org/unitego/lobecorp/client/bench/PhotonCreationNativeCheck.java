@@ -741,7 +741,7 @@ public class PhotonCreationNativeCheck {
 		after.forEach((key, value) -> delta.put(key, value - countersBefore.getOrDefault(key, 0L)));
 		report.add("post_archive_fixture_counter_delta", counters(delta));
 		context.artifacts().write(label + "-" + report.get("artifact_id").getAsString()
-				+ "-creation-native.json", "application/json", report);
+				+ "-creation-native.json", "application/json", report.toString());
 		finished = true;
 	}
 

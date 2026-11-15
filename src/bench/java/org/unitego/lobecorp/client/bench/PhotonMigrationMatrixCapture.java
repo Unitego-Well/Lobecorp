@@ -1020,7 +1020,7 @@ public class PhotonMigrationMatrixCapture {
 			var result = archivedReport.deepCopy();
 			result.addProperty("native_contracts_verified", true);
 			result.addProperty("archived", true);
-			context.artifacts().write(label + "_migration26129.json", "application/json", result);
+			context.artifacts().write(label + "_migration26129.json", "application/json", result.toString());
 			archived = true;
 			Lobecorp.LOGGER.info("MIGRATION_MATRIX runId={} phase=archived label={} verified={}", runId, label, verified);
 		}
@@ -1054,7 +1054,7 @@ public class PhotonMigrationMatrixCapture {
 				loading.append(i).append(',').append(loadingHeads[i]).append(',').append(loadingHeads[i] - installedNs)
 						.append(',').append(i == 0 ? "" : Long.toString(loadingHeads[i] - loadingHeads[i - 1])).append('\n');
 			}
-			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading);
+			context.artifacts().write(label + "_loading_frames.csv", "text/csv", loading.toString());
 			rawArchived = true;
 		}
 
@@ -1075,7 +1075,7 @@ public class PhotonMigrationMatrixCapture {
 			}
 			var result = report();
 			result.add("frame_artifacts", rawManifest.deepCopy());
-			context.artifacts().write(label + "_failure.json", "application/json", result);
+			context.artifacts().write(label + "_failure.json", "application/json", result.toString());
 		}
 	}
 }

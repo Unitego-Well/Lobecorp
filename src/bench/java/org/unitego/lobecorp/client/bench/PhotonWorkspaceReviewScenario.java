@@ -175,7 +175,7 @@ public class PhotonWorkspaceReviewScenario implements BenchClientScenario {
 		report.addProperty("native_pack_walk_file_snapshot", true);
 		report.addProperty("unknown_fields_preserved", true);
 		report.addProperty("pid", ProcessHandle.current().pid());
-		context.artifacts().write(label + "_workspace_review.json", "application/json", report);
+		context.artifacts().write(label + "_workspace_review.json", "application/json", report.toString());
 	}
 
 	@Override

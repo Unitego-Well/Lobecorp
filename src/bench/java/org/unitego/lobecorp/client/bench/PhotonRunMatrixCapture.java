@@ -494,7 +494,7 @@ public class PhotonRunMatrixCapture {
 						.append(',').append(frame.height).append(',').append(frame.focused).append(',')
 						.append(frame.iconified).append(',').append(frame.maximized).append('\n');
 			}
-			var artifact = context.artifacts().write(label + "_frames.csv", "text/csv", csv);
+			var artifact = context.artifacts().write(label + "_frames.csv", "text/csv", csv.toString());
 			var report = new JsonObject();
 			report.addProperty("schema", "photon-run/1");
 			report.addProperty("runId", runId);
@@ -546,7 +546,7 @@ public class PhotonRunMatrixCapture {
 			synchronized (actions) {
 				report.add("actions", actions.deepCopy());
 			}
-			context.artifacts().write(label + "_result.json", "application/json", report);
+			context.artifacts().write(label + "_result.json", "application/json", report.toString());
 			archived = true;
 		}
 	}

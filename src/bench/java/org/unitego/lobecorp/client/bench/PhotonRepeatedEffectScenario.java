@@ -107,7 +107,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 
 		status.addProperty("adapter_failure", failure.toString());
 		status.addProperty("cleanup_unconfirmed", pending);
-		context.artifacts().write(label + "-failure.json", "application/json", status);
+		context.artifacts().write(label + "-failure.json", "application/json", status.toString());
 		throw failure;
 	}
 
@@ -188,7 +188,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		}
 
 		snapshot.addProperty("decode_counter_scope", "observed diagnostic stage counts; absent stages are unobserved, not zero");
-		context.artifacts().write(label + "-creation-statistics.json", "application/json", snapshot);
+		context.artifacts().write(label + "-creation-statistics.json", "application/json", snapshot.toString());
 		creationStatistics.add("deserialize", snapshot.get("deserialize") == null
 				? new JsonObject() : snapshot.get("deserialize").deepCopy());
 	}
@@ -253,9 +253,9 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		frontend.add("bench_artifacts", mappings);
 		PhotonRepeatedEffectTrial.recordFrontendDiagnostics(label, frontend);
 		Files.writeString(directory.resolve("bench-artifacts.json"), mappings.toString(), StandardOpenOption.CREATE_NEW);
-		context.artifacts().write(label + "-archive-manifest.json", "application/json", mappings);
+		context.artifacts().write(label + "-archive-manifest.json", "application/json", mappings.toString());
 		context.artifacts().write(label + "-trial.json", "application/json", Files.readString(directory.resolve("trial.json")));
-		context.artifacts().write(label + "-status.json", "application/json", PhotonRepeatedEffectTrial.status(label));
+		context.artifacts().write(label + "-status.json", "application/json", PhotonRepeatedEffectTrial.status(label).toString());
 		archived = true;
 		NativeMaterialPreparationCheck.captureMainWindowCounters(context, label);
 	}
@@ -288,7 +288,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 		try {
 			if (started) {
 				PhotonRepeatedEffectTrial.cancel(label);
-				context.artifacts().write(label + "-teardown.json", "application/json", PhotonRepeatedEffectTrial.status(label));
+				context.artifacts().write(label + "-teardown.json", "application/json", PhotonRepeatedEffectTrial.status(label).toString());
 			}
 		} finally {
 			try {

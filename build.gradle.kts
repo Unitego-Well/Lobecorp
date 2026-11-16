@@ -163,6 +163,7 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockito.subclass)
     testRuntimeOnly(libs.junit.platform.launcher)
 
     implementation(libs.anvilcraftlib)
@@ -270,6 +271,11 @@ neoForge {
         register(modId) {
             sourceSet(sourceSets.main.get())
         }
+    }
+    unitTest {
+        enable()
+        testedMod.set(mods.named(modId))
+        loadedMods.set(setOf(mods.named(modId).get()))
     }
     runs.configureEach {
         loadedMods.set(listOf(mods[modId]))

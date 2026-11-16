@@ -4,7 +4,7 @@
 
 `LcAnimationInstance.termination()` 仅返回终止状态，不触发求值。服务端 `finishTick` 与 `snapshots` 在构造快照前按 `termination.allowsFade` 过滤硬停止实例；快照遍历使用实例列表副本，允许失败时移除实例。统一的运行时快照入口捕获 `RuntimeException`，移除失败实例、实体索引及终止快照，调用 `stop(UNAVAILABLE)`；清理失败作为 suppressed 记录，其他动画继续处理。正常软停止继续缓存冻结快照，后续只更新 `serverTick`，不重新计算 query。
 
-新增运行时回归测试源码，覆盖行为状态隔离、根运动重基线和生命周期及异常清理；具体覆盖与实际验证状态见[修改记录](../../records/changes.md)。这些测试表达预期行为，尚未执行。
+新增运行时回归测试源码，覆盖行为状态隔离、根运动重基线和生命周期及异常清理；具体覆盖与实际验证状态见[修改记录](../../records/changes.md)。最终定向运行态测试 16 例及 Definition 契约测试 3 例均通过；测试日志限制与其他未验证范围见修改记录。
 ## 2026-11-16 定义拆分与实例行为
 
 `LcAnimationDefinition` 已由 record 改为可继承类；资源标识与 JSON 派生归 `LcAnimationSource`，排序时间点及 tick／stop 回调归 `LcAnimationTimeline`。当前 API 不承诺旧 Java API 兼容，素材 ID、clip 与声音时点沿用。历史实机证据仍只证明其记录时的版本。

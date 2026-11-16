@@ -1,0 +1,342 @@
+package org.unitego.lobecorp.animation.runtime;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
+import org.unitego.lobecorp.animation.player.LcAnimationTermination;
+import org.unitego.lobecorp.animation.runtime.LcAnimationTestFixture.State;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class LcAnimationRuntimeTest {
+	private static final double TOLERANCE = 1.0e-6;
+	private LcAnimationTestFixture fixture;
+
+	@BeforeEach
+	public void prepare() {
+		fixture = new LcAnimationTestFixture();
+	}
+
+	@AfterEach
+	public void cleanup() {
+		if (fixture != null) {
+			fixture.close();
+		}
+	}
+
+	private static double position(LcAnimationInstance instance) {
+		return instance.ownerTarget().transform().position().z;
+	}
+
+	@Test
+	public void firstQueryAndTimedActionUseTheSamePlaybackState() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key)
+				.at(0.05, instance -> {
+					var state = instance.behavior(key);
+					state.action();
+					state.setAmplitude(2);
+					instance.rebasePose();
+				})
+				.build();
+		var first = fixture.play(definition);
+		var second = fixture.play(definition);
+		var firstState = first.behavior(key);
+		var secondState = second.behavior(key);
+
+		assertNotSame(firstState, secondState);
+		assertTrue(firstState.readsBeforeStart() > 0);
+		assertEquals(1, firstState.starts());
+		first.seek(0.1);
+		fixture.tick();
+
+		assertEquals(0, firstState.actions());
+		assertEquals(1, secondState.actions());
+		assertEquals(1, first.snapshot().parameters().get(LcAnimationTestFixture.QUERY), TOLERANCE);
+		assertEquals(2, second.snapshot().parameters().get(LcAnimationTestFixture.QUERY), TOLERANCE);
+	}
+
+	@Test
+	public void rebasingStateChangesOnlyFutureRootMotion() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		fixture.tick();
+		assertEquals(0.05, position(instance), TOLERANCE);
+
+		instance.behavior(key).queueAmplitude(2);
+		long revision = instance.timelineRevision();
+		fixture.tick();
+		assertEquals(0.15, position(instance), TOLERANCE);
+		assertEquals(0.1, instance.timeSeconds(), TOLERANCE);
+		assertEquals(revision, instance.timelineRevision());
+
+		instance.behavior(key).setAmplitude(3);
+		instance.rebasePose();
+		assertEquals(0.15, position(instance), TOLERANCE);
+		assertEquals(0, instance.pose().get("root").position().z, TOLERANCE);
+		fixture.tick();
+		assertEquals(0.3, position(instance), TOLERANCE);
+		assertEquals(1, instance.behavior(key).zeroActions());
+	}
+
+	@Test
+	public void pausedAndZeroSpeedRebasesDoNotMoveTheTarget() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		fixture.tick();
+		instance.setPaused(true);
+		instance.behavior(key).setAmplitude(4);
+		instance.rebasePose();
+		fixture.tick();
+		assertEquals(0.05, position(instance), TOLERANCE);
+		assertEquals(0.05, instance.timeSeconds(), TOLERANCE);
+
+		instance.setPaused(false);
+		instance.setSpeed(0);
+		instance.behavior(key).setAmplitude(2);
+		instance.rebasePose();
+		fixture.tick();
+		assertEquals(0.05, position(instance), TOLERANCE);
+		instance.setSpeed(1);
+		fixture.tick();
+		assertEquals(0.15, position(instance), TOLERANCE);
+	}
+
+	@Test
+	public void crossingALoopUsesTheRebasedStateForBothEndpoints() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key)
+				.at(0.05, playback -> playback.behavior(key).action())
+				.build());
+		instance.seek(0.98);
+		instance.behavior(key).queueAmplitude(2);
+		long revision = instance.timelineRevision();
+		fixture.tick();
+
+		assertEquals(1.03, instance.timeSeconds(), TOLERANCE);
+		assertEquals(0.1, position(instance), TOLERANCE);
+		assertEquals(1, instance.loopCycle());
+		assertEquals(revision, instance.timelineRevision());
+		assertEquals(0, instance.behavior(key).actions());
+		fixture.tick();
+		assertEquals(0.2, position(instance), TOLERANCE);
+		assertEquals(1, instance.behavior(key).actions());
+	}
+
+	@Test
+	public void startupStateIsRebasedAndSeekingStillStartsLaterBehaviors() {
+		var firstKey = new LcAnimationBehaviorKey<>(State.class,
+				() -> new State().startAmplitude(2).startTime(0.4));
+		var secondKey = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(firstKey).behavior(secondKey).build());
+
+		assertEquals(1, instance.behavior(firstKey).starts());
+		assertEquals(1, instance.behavior(secondKey).starts());
+		assertEquals(0, instance.behavior(firstKey).zeroActions());
+		assertEquals(0.4, instance.timeSeconds(), TOLERANCE);
+		assertEquals(0, position(instance), TOLERANCE);
+		fixture.tick();
+		assertEquals(0.1, position(instance), TOLERANCE);
+	}
+
+	@Test
+	public void failedRebaseKeepsThePreviousPoseUntilTheCallerRestoresState() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		fixture.tick();
+		var pose = instance.pose();
+		long revision = instance.timelineRevision();
+		instance.behavior(key).setInvalid(true);
+
+		assertThrows(IllegalStateException.class, instance::rebasePose);
+		assertSame(pose, instance.pose());
+		assertEquals(0.05, position(instance), TOLERANCE);
+		assertEquals(0.05, instance.timeSeconds(), TOLERANCE);
+		assertEquals(revision, instance.timelineRevision());
+		instance.behavior(key).setInvalid(false);
+		fixture.tick();
+		assertEquals(0.1, position(instance), TOLERANCE);
+	}
+
+	@Test
+	public void failedParameterUpdateRestoresParametersAndPose() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key)
+				.query(LcAnimationTestFixture.QUERY, context -> {
+					if (context.get("v.invalid") > 0) {
+						throw new IllegalStateException("Invalid animation test parameter");
+					}
+
+					return context.instance().behavior(key).amplitude();
+				})
+				.build();
+		var instance = fixture.play(definition);
+		var pose = instance.pose();
+		var parameters = instance.parameters();
+
+		assertDoesNotThrow(() -> instance.setParameter("invalid", 1));
+		assertEquals(parameters, instance.parameters());
+		assertSame(pose, instance.pose());
+		assertFalse(instance.isStopped());
+		fixture.tick();
+		assertEquals(0.05, position(instance), TOLERANCE);
+	}
+
+	@Test
+	public void failedTickRebaseDoesNotEscapeOrStopAnotherPlayback() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key).build();
+		var failing = fixture.play(definition);
+		var healthy = fixture.play(definition);
+		failing.behavior(key).failOnNextTick();
+
+		assertDoesNotThrow(fixture::tick);
+		assertEquals(LcAnimationTermination.UNAVAILABLE, failing.termination());
+		assertEquals(1, failing.behavior(key).stops());
+		assertEquals(0.05, position(healthy), TOLERANCE);
+		int reads = failing.behavior(key).reads();
+		assertEquals(List.of(healthy.id()), LcServerAnimations.snapshots(fixture.level()).stream()
+				.map(LcAnimationSnapshot::instanceId)
+				.toList());
+		assertEquals(reads, failing.behavior(key).reads());
+		assertFalse(fixture.play(definition, failing.ownerTarget()).isStopped());
+	}
+
+	@Test
+	public void activeSnapshotFailureIsRemovedWithoutAffectingOtherSnapshots() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key).build();
+		var failing = fixture.play(definition);
+		var healthy = fixture.play(definition);
+		failing.behavior(key).setInvalid(true);
+
+		var snapshots = assertDoesNotThrow(() -> LcServerAnimations.snapshots(fixture.level()));
+		assertEquals(List.of(healthy.id()), snapshots.stream().map(LcAnimationSnapshot::instanceId).toList());
+		assertEquals(LcAnimationTermination.UNAVAILABLE, failing.termination());
+		assertEquals(1, failing.behavior(key).stops());
+		int reads = failing.behavior(key).reads();
+		assertDoesNotThrow(fixture::tick);
+		assertEquals(reads, failing.behavior(key).reads());
+	}
+
+	@Test
+	public void failedSoftStopSnapshotIsNotRetried() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		instance.behavior(key).setInvalid(true);
+		instance.stop();
+
+		assertTrue(assertDoesNotThrow(() -> LcServerAnimations.snapshots(fixture.level())).isEmpty());
+		int reads = instance.behavior(key).reads();
+		assertDoesNotThrow(fixture::tick);
+		assertTrue(LcServerAnimations.snapshots(fixture.level()).isEmpty());
+		assertEquals(reads, instance.behavior(key).reads());
+		assertEquals(1, instance.behavior(key).stops());
+	}
+
+	@Test
+	public void failedSoftStopDuringFinishTickDoesNotInterruptAnotherPlayback() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key).build();
+		var failing = fixture.play(definition);
+		var healthy = fixture.play(definition);
+		failing.behavior(key).setInvalid(true);
+		failing.stop();
+
+		assertDoesNotThrow(fixture::tick);
+		assertEquals(0.05, position(healthy), TOLERANCE);
+		assertEquals(List.of(healthy.id()), LcServerAnimations.snapshots(fixture.level()).stream()
+				.map(LcAnimationSnapshot::instanceId)
+				.toList());
+		int reads = failing.behavior(key).reads();
+		assertDoesNotThrow(fixture::tick);
+		assertEquals(reads, failing.behavior(key).reads());
+		assertEquals(1, failing.behavior(key).stops());
+	}
+
+	@Test
+	public void hardStopDoesNotEvaluateQueriesInEitherSnapshotEntry() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		instance.behavior(key).setInvalid(true);
+		instance.stop(LcAnimationTermination.UNAVAILABLE);
+		int reads = instance.behavior(key).reads();
+
+		assertTrue(LcServerAnimations.snapshots(fixture.level()).isEmpty());
+		assertDoesNotThrow(fixture::tick);
+		assertTrue(LcServerAnimations.snapshots(fixture.level()).isEmpty());
+		assertEquals(reads, instance.behavior(key).reads());
+	}
+
+	@Test
+	public void softStopKeepsFrozenParametersUntilItsFadeExpires() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		instance.stop();
+		fixture.tick();
+		int reads = instance.behavior(key).reads();
+		instance.behavior(key).setInvalid(true);
+		fixture.tick();
+
+		var snapshots = assertDoesNotThrow(() -> LcServerAnimations.snapshots(fixture.level()));
+		assertEquals(1, snapshots.size());
+		assertEquals(LcAnimationTermination.STOPPED, snapshots.getFirst().termination());
+		assertEquals(1, snapshots.getFirst().parameters().get(LcAnimationTestFixture.QUERY), TOLERANCE);
+		assertEquals(2, snapshots.getFirst().serverTick());
+		fixture.tick();
+		fixture.tick();
+		assertTrue(LcServerAnimations.snapshots(fixture.level()).isEmpty());
+		assertEquals(reads, instance.behavior(key).reads());
+	}
+
+	@Test
+	public void nonLoopingRootMotionStopsOnceAtTheLastFrame() {
+		fixture.close();
+		fixture = new LcAnimationTestFixture(false);
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(key).build());
+		instance.seek(0.98);
+		fixture.tick();
+
+		assertEquals(1, instance.timeSeconds(), TOLERANCE);
+		assertEquals(0.02, position(instance), TOLERANCE);
+		assertFalse(instance.isStopped());
+		fixture.tick();
+		assertEquals(LcAnimationTermination.FINISHED, instance.termination());
+		assertEquals(0.02, position(instance), TOLERANCE);
+		assertEquals(1, instance.behavior(key).stops());
+		fixture.tick();
+		assertEquals(1, instance.behavior(key).stops());
+	}
+
+	@Test
+	public void failedStartupCleansOnlyBehaviorsThatEnteredStartup() {
+		var firstKey = new LcAnimationBehaviorKey<>(State.class, () -> new State().failOnStart());
+		var secondKey = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(firstKey).behavior(secondKey).build());
+
+		assertTrue(instance.isStopped());
+		assertEquals(1, instance.behavior(firstKey).starts());
+		assertEquals(1, instance.behavior(firstKey).stops());
+		assertEquals(0, instance.behavior(secondKey).starts());
+		assertEquals(0, instance.behavior(secondKey).stops());
+		assertTrue(LcServerAnimations.snapshots(fixture.level()).isEmpty());
+	}
+
+	@Test
+	public void stoppingDuringStartupCleansTheCurrentBehaviorOnce() {
+		var firstKey = new LcAnimationBehaviorKey<>(State.class, () -> new State().stopOnStart());
+		var secondKey = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var instance = fixture.play(fixture.definition(firstKey).behavior(secondKey).build());
+		instance.stop();
+
+		assertEquals(1, instance.behavior(firstKey).starts());
+		assertEquals(1, instance.behavior(firstKey).stops());
+		assertEquals(0, instance.behavior(secondKey).starts());
+		assertEquals(0, instance.behavior(secondKey).stops());
+		assertEquals(0, instance.behavior(firstKey).zeroActions());
+	}
+}

@@ -20,7 +20,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.datafixers.util.Either;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -34,21 +33,21 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 
-import java.io.IOException;
 import java.util.*;
 
 /// 按服务端快照时间使用 GeckoLib 5.5.2 原生时间线与骨骼处理器求值，不推进独立时钟或回放关键帧事件。
 @SuppressWarnings("UnstableApiUsage")
 public class LcPlayerAnimationSampler {
 	private static final double TICKS_PER_SECOND = 20;
-	private static final String ANIMATION_PREFIX = "geckolib/animations/";
-	private static final String ANIMATION_SUFFIX = ".animation.json";
 	private static final String MISSING_ANIMATION = "玩家动画资源中不存在动画：";
 	private static final String INVALID_TIME = "玩家动画采样时间必须是有限的非负秒数";
 	private static final String UNKNOWN_QUERY = "玩家动画缺少查询提供器：";
 	private static final Map<ClipKey, NativeClip> CLIPS = new HashMap<>();
 	private static @Nullable Object resourceGeneration;
+	private static long resourceRevision;
 
 	public static LcSkeletalPose sample(LcAnimationSnapshot snapshot, double timeSeconds, Player player,
 	                                    AvatarRenderState state, float partialTick) {
@@ -76,8 +75,11 @@ public class LcPlayerAnimationSampler {
 
 	private static NativeClip clip(LcAnimationContent content, String name) {
 		var generation = GeckoLibResources.getBakedAnimations();
-		if (resourceGeneration != generation) {
+		var index = LcClientAnimationResources.currentIndex();
+		long revision = index == null ? 0 : index.revision();
+		if (resourceGeneration != generation || resourceRevision != revision) {
 			resourceGeneration = generation;
+			resourceRevision = revision;
 			CLIPS.clear();
 		}
 
@@ -106,18 +108,7 @@ public class LcPlayerAnimationSampler {
 	}
 
 	private static String animationJson(LcAnimationContent content) {
-		var file = content.animationId().withPath(ANIMATION_PREFIX + content.animationId().getPath() + ANIMATION_SUFFIX);
-		var resource = Minecraft.getInstance().getResourceManager().getResource(file);
-
-		if (resource.isEmpty()) {
-			return content.animationJson();
-		}
-
-		try (var reader = resource.get().openAsReader()) {
-			return JsonParser.parseReader(reader).toString();
-		} catch (IOException exception) {
-			throw new IllegalStateException(file.toString(), exception);
-		}
+		return LcClientAnimationResources.visualAnimationJson(content);
 	}
 
 	@SuppressWarnings({"rawtypes", "unchecked"})

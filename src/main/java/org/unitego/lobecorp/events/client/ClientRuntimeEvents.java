@@ -85,6 +85,7 @@ public class ClientRuntimeEvents {
 	public static void onGroundChunkUnload(ChunkEvent.Unload event) {
 		if (event.getLevel() == Minecraft.getInstance().level) {
 			var position = event.getChunk().getPos();
+			VirtualEntities.unload(Minecraft.getInstance().level, position);
 			HordeGroundCache.invalidateChunk(position.x(), position.z());
 		}
 	}
@@ -243,6 +244,7 @@ public class ClientRuntimeEvents {
 			LcAttachments.tick(level);
 			if (!Minecraft.getInstance().isPaused()) {
 				VirtualEntities.tick(level);
+				VirtualEntities.updateAttachments(level);
 				VirtualEntities.finishTick(level);
 			}
 		}

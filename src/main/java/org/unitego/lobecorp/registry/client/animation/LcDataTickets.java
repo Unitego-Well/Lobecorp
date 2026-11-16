@@ -5,8 +5,11 @@ import com.google.common.reflect.TypeToken;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
+import java.util.UUID;
+
 public interface LcDataTickets {
 	DataTicket<String> CURIO_SLOT = create("curio_slot", String.class);
+	DataTicket<UUID> CURIO_ANIMATION = create("curio_animation", UUID.class);
 
 	/// 清道夫变体
 	DataTicket<SweeperVariant> SWEEPER_VARIANT = create("sweeper_variant", SweeperVariant.class);

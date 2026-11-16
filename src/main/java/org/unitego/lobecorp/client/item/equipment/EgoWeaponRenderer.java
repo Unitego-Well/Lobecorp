@@ -13,15 +13,16 @@ import net.minecraft.world.item.ItemDisplayContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.client.item.EgoEquipmentModelProperties;
 import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
+import org.unitego.lobecorp.world.item.component.equipment.WeaponVisuals;
 
 public class EgoWeaponRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
-	public EgoWeaponRenderer(String id, boolean hunting) {
-		super(new WeaponModel<>(id, hunting));
-		if (hunting) {
+	public EgoWeaponRenderer(String id, WeaponVisuals visuals) {
+		super(new WeaponModel<>(id, visuals));
+		if (visuals.huntingVariant()) {
 			withRenderLayer(new AutoGlowingGeoLayer<T, RenderData, GeoRenderState>(this) {
 				@Override
 				protected Identifier getTextureResource(GeoRenderState state) {
-					return Lobecorp.id("geckolib/textures/equipment/item/weapon/red_eyes_tachi_glowmask.png");
+						return Lobecorp.id(WeaponVisuals.HUNTING_GLOWMASK);
 				}
 
 				@Override
@@ -45,31 +46,32 @@ public class EgoWeaponRenderer<T extends Item & GeoAnimatable> extends GeoItemRe
 
 	public static class WeaponModel<T extends Item & GeoAnimatable> extends GeoModel<T> {
 		private final String name;
-		private final boolean hunting;
+		private final WeaponVisuals visuals;
 
-		public WeaponModel(String id, boolean hunting) {
+		public WeaponModel(String id, WeaponVisuals visuals) {
 			name = id.endsWith("_weapon") ? id.substring(0, id.length() - 7) : id;
-			this.hunting = hunting;
+			this.visuals = visuals;
 		}
 
 		@Override
 		public Identifier getModelResource(GeoRenderState state) {
-			return Lobecorp.id("equipment/item/weapon/" + name);
+			return Lobecorp.id(WeaponVisuals.WEAPON_MODEL_PREFIX + name);
 		}
 
 		@Override
 		public Identifier getTextureResource(GeoRenderState state) {
-			if (name.equals("suspended_bell")) {
-				return Identifier.withDefaultNamespace("textures/block/gold_block.png");
+			if (visuals.textureOverride().isPresent()) {
+				return visuals.textureOverride().get();
 			}
-			var active = hunting
+			var active = visuals.huntingVariant()
 					&& state.getOrDefaultGeckolibData(EgoEquipmentModelProperties.RED_EYES_HUNTING, false);
-			return Lobecorp.id("geckolib/textures/equipment/item/weapon/" + name + (active ? "_hunting" : "") + ".png");
+			return Lobecorp.id(WeaponVisuals.WEAPON_TEXTURE_PREFIX + name
+					+ (active ? WeaponVisuals.HUNTING_TEXTURE_SUFFIX : "") + WeaponVisuals.WEAPON_TEXTURE_SUFFIX);
 		}
 
 		@Override
 		public Identifier getAnimationResource(T item) {
-			return Lobecorp.id("equipment/item/weapon/" + name);
+			return Lobecorp.id(WeaponVisuals.WEAPON_MODEL_PREFIX + name);
 		}
 	}
 }

@@ -39,7 +39,7 @@ public abstract class EntitySkill<T extends LivingEntity> implements ISkillActio
 
 		public <T extends LivingEntity> ConfiguredSkill<T> wrap(EntitySkill<T> action) {
 			return new ConfiguredSkill<>(action, new SkillSettings(id,
-					new SkillParameters(windupTicks, durationTicks, recoveryTicks, cooldownTicks, "", 0),
+					new SkillParameters(windupTicks, durationTicks, recoveryTicks, cooldownTicks),
 					group == null ? LcEntitySkillGroups.CURRENT : group,
 					mutuallyExclusive, overridable, interruptsSkills, locksNavigation, locksMovement,
 					interruptibleBySkillsDuring, completionCooldown, cancellationCooldown, effects, sequenceCooldown));

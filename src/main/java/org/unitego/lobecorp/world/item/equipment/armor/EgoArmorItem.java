@@ -8,7 +8,6 @@ import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.equipment.ArmorType;
 import org.unitego.lobecorp.client.item.equipment.EgoArmorRenderProvider;
-import org.unitego.lobecorp.registry.world.item.EgoEquipmentAssets;
 
 import java.util.function.Consumer;
 
@@ -16,11 +15,13 @@ public class EgoArmorItem extends Item implements GeoItem {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final String suit;
 	private final ArmorType armorType;
+	private final ArmorVisuals visuals;
 
-	public EgoArmorItem(Properties properties, String suit, ArmorType type) {
+	public EgoArmorItem(Properties properties, String suit, ArmorType type, ArmorVisuals visuals) {
 		super(properties);
 		this.suit = suit;
 		this.armorType = type;
+		this.visuals = visuals;
 	}
 
 	public String suit() {
@@ -29,6 +30,10 @@ public class EgoArmorItem extends Item implements GeoItem {
 
 	public ArmorType armorType() {
 		return armorType;
+	}
+
+	public ArmorVisuals visuals() {
+		return visuals;
 	}
 
 	@Override
@@ -42,7 +47,7 @@ public class EgoArmorItem extends Item implements GeoItem {
 
 	@Override
 	public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
-		if (EgoEquipmentAssets.GEO_ARMOR_SUITS.contains(suit)) {
+		if (visuals == ArmorVisuals.GEO) {
 			consumer.accept(new EgoArmorRenderProvider(suit));
 		}
 	}

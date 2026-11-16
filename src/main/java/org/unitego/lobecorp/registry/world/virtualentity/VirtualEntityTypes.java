@@ -14,25 +14,35 @@ import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
+import java.util.function.Supplier;
 
 public interface VirtualEntityTypes {
 	DeferredRegister<VirtualEntityType<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.VIRTUAL_ENTITY_TYPE);
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<SuspendedBellHead>> SUSPENDED_BELL_HEAD =
-			REGISTER.register("suspended_bell_head", () -> new VirtualEntityType<>(SuspendedBellHead::new, 96));
+			register("suspended_bell_head", () -> new VirtualEntityType<>(SuspendedBellHead::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<StaticVirtualEntity>> STATIC =
-			REGISTER.register("static", () -> new VirtualEntityType<>(StaticVirtualEntity::new, 96));
+			register("static", () -> new VirtualEntityType<>(StaticVirtualEntity::new, 96));
+	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<ComprehensionBack>> COMPREHENSION_BACK =
+			register("comprehension_back", () -> new VirtualEntityType<>(ComprehensionBack::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<DynamicVirtualEntity>> DYNAMIC =
-			REGISTER.register("dynamic", () -> new VirtualEntityType<>(DynamicVirtualEntity::new, 96));
+			register("dynamic", () -> new VirtualEntityType<>(DynamicVirtualEntity::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<WeaponShotEffect>> WEAPON_SHOT =
-			REGISTER.register("weapon_shot", () -> new VirtualEntityType<>(WeaponShotEffect::new, 96));
+			register("weapon_shot", () -> new VirtualEntityType<>(WeaponShotEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<WeaponBurstEffect>> WEAPON_BURST =
-			REGISTER.register("weapon_burst", () -> new VirtualEntityType<>(WeaponBurstEffect::new, 96));
+			register("weapon_burst", () -> new VirtualEntityType<>(WeaponBurstEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<ParadiseSpikeEffect>> PARADISE_SPIKE =
-			REGISTER.register("paradise_spike", () -> new VirtualEntityType<>(ParadiseSpikeEffect::new, 96));
+			register("paradise_spike", () -> new VirtualEntityType<>(ParadiseSpikeEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<QueenStarfallEffect>> QUEEN_STARFALL =
-			REGISTER.register("queen_starfall", () -> new VirtualEntityType<>(QueenStarfallEffect::new, 96));
+			register("queen_starfall", () -> new VirtualEntityType<>(QueenStarfallEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<RepelWaveEffect>> QUEEN_REPEL =
-			REGISTER.register("queen_repel", () -> new VirtualEntityType<>(RepelWaveEffect::new, 96));
+			register("queen_repel", () -> new VirtualEntityType<>(RepelWaveEffect::new, 96));
+
+	private static <T extends VirtualEntity> DeferredHolder<VirtualEntityType<?>, VirtualEntityType<T>> register(
+			String name, Supplier<VirtualEntityType<T>> factory) {
+		return REGISTER.register(name, factory);
+	}
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

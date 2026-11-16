@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
@@ -110,7 +111,7 @@ public class MobEffectEvents {
 	@SubscribeEvent
 	public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
 		if (CityDimensions.isProtected(event.getLevel()) && event.getItemStack().getItem() instanceof BucketItem
-				|| StunMobEffect.preventsActions(event.getEntity())) {
+				|| StunMobEffect.preventsActions(event.getEntity()) || !ItemHands.canUse(event.getEntity(), event.getHand())) {
 			event.setCancellationResult(InteractionResult.FAIL);
 			event.setCanceled(true);
 		}
@@ -126,7 +127,7 @@ public class MobEffectEvents {
 	@SubscribeEvent
 	public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
 		if (CityDimensions.isProtected(event.getLevel()) && event.getItemStack().getItem() instanceof BucketItem
-				|| StunMobEffect.preventsActions(event.getEntity())) {
+				|| StunMobEffect.preventsActions(event.getEntity()) || !ItemHands.canUse(event.getEntity(), event.getHand())) {
 			event.setCancellationResult(InteractionResult.FAIL);
 			event.setCanceled(true);
 		}
@@ -134,7 +135,7 @@ public class MobEffectEvents {
 
 	@SubscribeEvent
 	public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-		if (StunMobEffect.preventsActions(event.getEntity())) {
+		if (StunMobEffect.preventsActions(event.getEntity()) || !ItemHands.canUse(event.getEntity(), event.getHand())) {
 			event.setCancellationResult(InteractionResult.FAIL);
 			event.setCanceled(true);
 		}
@@ -142,7 +143,7 @@ public class MobEffectEvents {
 
 	@SubscribeEvent
 	public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
-		if (StunMobEffect.preventsActions(event.getEntity())) {
+		if (StunMobEffect.preventsActions(event.getEntity()) || !ItemHands.canUse(event.getEntity(), event.getHand())) {
 			event.setCancellationResult(InteractionResult.FAIL);
 			event.setCanceled(true);
 		}

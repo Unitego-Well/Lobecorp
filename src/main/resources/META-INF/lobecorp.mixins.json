@@ -27,6 +27,9 @@
 		"item.SpawnEggItemMixin",
 		"item.ItemOperationInventoryMixin",
 		"item.ItemOperationLivingEntityMixin",
+		"item.ItemHandSlotMixin",
+		"item.ItemHandMenuMixin",
+		"item.ItemHandCreativePacketMixin",
 		"particle.PlayerMixin",
 		"particle.ProjectileMixin"
 	],

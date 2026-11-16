@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.entity.damage;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,12 +13,13 @@ import net.neoforged.neoforge.common.Tags;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
-import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.PanicTypes;
 import org.unitego.lobecorp.registry.world.entity.SoulTypes;
 import org.unitego.lobecorp.registry.world.tag.LcEntityTypeTags;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
+import org.unitego.lobecorp.world.entity.damage.PanicType;
+import org.unitego.lobecorp.world.entity.damage.SoulType;
 
 import java.util.Optional;
 
@@ -31,12 +33,12 @@ public class ResourceBreakUtil {
 	}
 
 	public static boolean preventsCombat(LivingEntity entity) {
-		return state(entity).panicType().map(LcRegistries.PANIC_TYPE::getValue)
+		return state(entity).panicType().filter(Holder::isBound).map(Holder::value)
 				.map(type -> type.preventsCombat(entity)).orElse(false);
 	}
 
 	public static float outgoingMultiplier(LivingEntity entity) {
-		return state(entity).panicType().map(LcRegistries.PANIC_TYPE::getValue)
+		return state(entity).panicType().filter(Holder::isBound).map(Holder::value)
 				.map(type -> type.outgoingMultiplier(entity)).orElse(1.0F);
 	}
 
@@ -47,12 +49,12 @@ public class ResourceBreakUtil {
 
 		var old = state(entity);
 		boolean boss = entity.is(Tags.EntityTypes.BOSSES) || entity.is(LcEntityTypeTags.BOSS);
-		var panic = boss ? PanicTypes.AGITATED.getId()
+		Holder<PanicType> panic = boss ? PanicTypes.AGITATED
 				: entity instanceof Enemy || entity.getType().getCategory() == MobCategory.MONSTER
-				? PanicTypes.ATROPHIED.getId() : PanicTypes.PANIC.getId();
-		var soul = boss ? SoulTypes.FRACTURED_ECHO.getId() : SoulTypes.FINAL_CURTAIN.getId();
-		var previousPanic = old.panicType().filter(id -> !id.getNamespace().equals(Lobecorp.NAMESPACE)
-				|| LcRegistries.PANIC_TYPE.getValue(id) != null);
+				? PanicTypes.ATROPHIED : PanicTypes.PANIC;
+		Holder<SoulType> soul = boss ? SoulTypes.FRACTURED_ECHO : SoulTypes.FINAL_CURTAIN;
+		var previousPanic = old.panicType().filter(holder -> holder.isBound()
+				|| holder.unwrapKey().filter(key -> !key.identifier().getNamespace().equals(Lobecorp.NAMESPACE)).isPresent());
 		var next = new ResourceBreakState(previousPanic.isPresent() ? previousPanic : Optional.of(panic),
 				old.soulType().isPresent() ? old.soulType() : Optional.of(soul), old.panicBroken(), old.soulBroken(),
 				old.soulHealthPenaltyRatio());
@@ -61,7 +63,16 @@ public class ResourceBreakUtil {
 		}
 	}
 
-	public static void setType(LivingEntity entity, Identifier id, boolean panic) {
+	public static void setPanicType(LivingEntity entity, Holder<PanicType> type) {
+		setType(entity, Optional.of(type), Optional.empty(), true);
+	}
+
+	public static void setSoulType(LivingEntity entity, Holder<SoulType> type) {
+		setType(entity, Optional.empty(), Optional.of(type), false);
+	}
+
+	private static void setType(LivingEntity entity, Optional<Holder<PanicType>> panicType,
+	                            Optional<Holder<SoulType>> soulType, boolean panic) {
 		if (entity.level().isClientSide()) {
 			return;
 		}
@@ -69,7 +80,7 @@ public class ResourceBreakUtil {
 		var old = state(entity);
 		var previous = panic ? old.panicType() : old.soulType();
 		boolean broken = panic ? old.panicBroken() : old.soulBroken() || old.soulHealthPenaltyRatio() > 0;
-		if (previous.filter(id::equals).isPresent()) {
+		if (panic ? old.panicType().equals(panicType) : old.soulType().equals(soulType)) {
 			return;
 		}
 
@@ -77,11 +88,11 @@ public class ResourceBreakUtil {
 			return;
 		}
 
-		var next = new ResourceBreakState(panic ? Optional.of(id) : old.panicType(),
-				panic ? old.soulType() : Optional.of(id), old.panicBroken(), old.soulBroken(), old.soulHealthPenaltyRatio());
+		var next = new ResourceBreakState(panic ? panicType : old.panicType(),
+				panic ? old.soulType() : soulType, old.panicBroken(), old.soulBroken(), old.soulHealthPenaltyRatio());
 		entity.setData(LcAttachmentTypes.RESOURCE_BREAK, next);
 		if (panic && broken) {
-			var type = LcRegistries.PANIC_TYPE.getValue(id);
+			var type = panicType.filter(Holder::isBound).map(Holder::value).orElse(null);
 			if (type != null) {
 				type.onDepleted(entity);
 			}
@@ -93,7 +104,7 @@ public class ResourceBreakUtil {
 	public static void changed(LivingResourceChangeEvent event) {
 		update(event.getEntity(), false);
 		if (event.getDamageType() == LcDamageType.SPIRIT && event.getEntity().isAlive()) {
-			state(event.getEntity()).panicType().map(LcRegistries.PANIC_TYPE::getValue)
+			state(event.getEntity()).panicType().filter(Holder::isBound).map(Holder::value)
 					.ifPresent(type -> type.onRationalityChanged(event.getEntity()));
 		}
 	}
@@ -115,7 +126,7 @@ public class ResourceBreakUtil {
 		var old = state(entity);
 		boolean panic = panicBroken(old.panicBroken(), resources.rationality(), resources.maxRationality());
 		boolean soul = broken(old.soulBroken(), resources.theSoul(), resources.maxTheSoul());
-		var soulType = old.soulType().map(LcRegistries.SOUL_TYPE::getValue).orElse(null);
+		var soulType = old.soulType().filter(Holder::isBound).map(Holder::value).orElse(null);
 		double penalty = soulType == null ? 0
 				: soulType.healthPenaltyRatio(resources.theSoul(), resources.maxTheSoul());
 		var next = new ResourceBreakState(old.panicType(), old.soulType(), panic, soul, penalty);
@@ -123,7 +134,7 @@ public class ResourceBreakUtil {
 			entity.setData(LcAttachmentTypes.RESOURCE_BREAK, next);
 		}
 
-		var panicType = next.panicType().map(LcRegistries.PANIC_TYPE::getValue).orElse(null);
+		var panicType = next.panicType().filter(Holder::isBound).map(Holder::value).orElse(null);
 		if (panicType != null) {
 			if (panic && !old.panicBroken()) {
 				panicType.onDepleted(entity);
@@ -172,7 +183,7 @@ public class ResourceBreakUtil {
 			}
 		}
 
-		var type = state.soulType().map(LcRegistries.SOUL_TYPE::getValue).orElse(null);
+		var type = state.soulType().filter(Holder::isBound).map(Holder::value).orElse(null);
 		if (state.soulBroken() && type != null && type.weaknessAmplifier() >= 0) {
 			entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, WEAKNESS_REFRESH_TICKS,
 					type.weaknessAmplifier(), false, false, true));

@@ -11,6 +11,9 @@ import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.skill.MultiStageSkill;
+import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
+import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;
@@ -44,7 +47,7 @@ public class WeaponSkillHintsHud extends AbstractHud {
 					return;
 				}
 				int cooldown = EntitySkillUtil.cooldownTicks(player, skill);
-				var name = name(entry);
+				var name = name(entry, skill);
 				skills.add(new Line(cooldown > 0 ? Component.translatable(WeaponHintTranslationKeys.COOLDOWN,
 						name, cooldown / 20.0) : name, cooldown > 0 ? 0xffaaaaaa : 0xffe8d9a4));
 			}));
@@ -75,11 +78,13 @@ public class WeaponSkillHintsHud extends AbstractHud {
 		}
 	}
 
-	private static Component name(ItemSkillEntry entry) {
-		var action = entry.parameters().map(parameters -> parameters.action()).orElse("");
-		var key = WeaponHintTranslationKeys.ACTIONS.get(action);
-		if (key != null) {
-			return Component.translatable(key);
+	private static Component name(ItemSkillEntry entry, IEntitySkill<?> skill) {
+		if (skill instanceof ConfiguredSkill<?> configured) {
+			var key = configured.configuration(SuspendedBellParameters.class)
+					.map(parameters -> WeaponHintTranslationKeys.ACTIONS.get(parameters.motion()));
+			if (key.isPresent()) {
+				return Component.translatable(key.get());
+			}
 		}
 		return Component.translatable(switch (entry.id().getPath()) {
 			case "primary" -> WeaponHintTranslationKeys.PRIMARY;

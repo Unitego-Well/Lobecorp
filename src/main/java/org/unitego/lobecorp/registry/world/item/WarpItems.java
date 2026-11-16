@@ -4,6 +4,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.WarpTranslationKeys;
 import org.unitego.lobecorp.registry.world.LcLevels;
 import org.unitego.lobecorp.world.item.component.WarpAnchor;
@@ -12,6 +15,7 @@ import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 import java.util.List;
 
 public interface WarpItems {
+	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
 	DeferredItem<WarpAnchorItem> WARP_ANCHOR = registerWarpAnchor(
 			"warp_anchor", "WARP Jump Anchor", "WARP迁跃锚", WarpAnchor.EMPTY);
 	DeferredItem<WarpAnchorItem> WARP_ANCHOR_BACKSTREETS_MIDNIGHT = registerWarpAnchor(
@@ -19,11 +23,12 @@ public interface WarpItems {
 			WarpAnchor.EMPTY.withAnchor(WarpAnchor.Destination.surface(LcLevels.MIDNIGHT_CLEANUP)).withAnchorEditable(false));
 
 	static DeferredItem<WarpAnchorItem> registerWarpAnchor(String name, String enUs, String zhCn, WarpAnchor data) {
-		return LcItems.register(LcItems.REGISTER, name, enUs, zhCn, WarpAnchorItem::new,
+		return LcItems.register(REGISTER, name, enUs, zhCn, WarpAnchorItem::new,
 				properties -> properties.stacksTo(1).component(LcDataComponents.WARP_ANCHOR.get(), data)
 						.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(WarpTranslationKeys.DESCRIPTION)))));
 	}
 
-	static void init() {
+	static void init(IEventBus bus) {
+		REGISTER.register(bus);
 	}
 }

@@ -26,6 +26,8 @@ import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
@@ -218,9 +220,9 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		var weapon = (IEgoWeapon) player.getMainHandItem().getItem();
 		var scope = BuiltInRegistries.ITEM.getKey(weapon.asItem());
 		var first = ItemSkillEntry.preset(Lobecorp.id("first"), SuspendedBellSkills.ACTION.getId())
-				.configure(new SkillParameters(4, 10, 6, 0, "a1", 3));
+				.configure(new SuspendedBellParameters(new SkillParameters(4, 10, 6, 0), SuspendedBellMotion.A1, 3));
 		var follow = ItemSkillEntry.preset(Lobecorp.id("follow"), SuspendedBellSkills.ACTION.getId())
-				.configure(new SkillParameters(1, 4, 2, 0, "a2", 3))
+				.configure(new SuspendedBellParameters(new SkillParameters(1, 4, 2, 0), SuspendedBellMotion.A2, 3))
 				.withTriggers(List.of(new ItemSkillTrigger(ItemOperation.USE, ItemOperationPhase.PRESS,
 						new ItemOperationBinding(true, 0, 0, 10), Optional.of(first.id()),
 						Optional.of(EntitySkillRuntime.SkillState.RECOVERY), 0, 100,
@@ -237,12 +239,12 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		require(source.buffered != null, "unrelated edit retains buffer");
 		var currentFollow = stack.get(LcDataComponents.ITEM_SKILLS).find(follow.id()).orElseThrow();
 		stack.set(LcDataComponents.ITEM_SKILLS, stack.get(LcDataComponents.ITEM_SKILLS)
-				.withRegular(currentFollow.configure(new SkillParameters(1, 5, 2, 0, "a2", 3))));
+				.withRegular(currentFollow.configure(new SuspendedBellParameters(new SkillParameters(1, 5, 2, 0), SuspendedBellMotion.A2, 3))));
 		ItemOperations.tick(player);
 		require(source.buffered == null, "target edit invalidates buffer");
 		require(!EntitySkillUtil.getActiveSkills(player).isEmpty(), "edit does not cancel current action");
 		require(first.resolve(scope).orElseThrow().cooldownKey().equals(
-						first.configure(new SkillParameters(4, 12, 6, 2, "a1", 4)).resolve(scope).orElseThrow().cooldownKey()),
+						first.configure(new SuspendedBellParameters(new SkillParameters(4, 12, 6, 2), SuspendedBellMotion.A1, 4)).resolve(scope).orElseThrow().cooldownKey()),
 				"parameter edit retains cooldown identity");
 	}
 
@@ -309,7 +311,8 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	}
 
 	private String motion() {
-		return EntitySkillUtil.getActiveSkills(player).stream().findFirst().map(SuspendedBellSkill::motion).orElse("");
+		return EntitySkillUtil.getActiveSkills(player).stream().findFirst()
+				.map(runtime -> SuspendedBellSkill.motion(runtime).getSerializedName()).orElse("");
 	}
 
 	private void equip(ItemStack stack) {

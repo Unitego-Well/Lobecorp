@@ -14,6 +14,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
+import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.IdentityHashMap;
@@ -68,7 +69,7 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 		var session = new LcAnimationDemoSession(player, stack, options, itemSpeed, startedTick);
 		PLAYING.put(player, session);
 		try {
-			var instance = LcServerAnimations.play(player, session, LcAnimationDemo.DEFINITION_ID);
+			var instance = LcServerAnimations.play(player, session, LcAnimationExampleDefinitions.ATTACHMENT_DRAW);
 			if (instance == null || instance.isStopped()) {
 				PLAYING.remove(player, session);
 				session.available = false;

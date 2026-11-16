@@ -9,14 +9,19 @@ import org.unitego.lobecorp.world.entity.damage.continuous.ActionTriggeredDamage
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageType;
 import org.unitego.lobecorp.world.entity.damage.continuous.PeriodicDamageType;
 
+import java.util.function.Supplier;
+
 public interface ContinuousDamageTypes {
 	DeferredRegister<ContinuousDamageType> REGISTER = DeferredRegister.create(LcRegistrieKeys.CONTINUOUS_DAMAGE_TYPE, Lobecorp.NAMESPACE);
 	/// 内置模板只定义行为，伤害默认0，调用方显式给出实际伤害参数。
-	DeferredHolder<ContinuousDamageType, PeriodicDamageType> PERIODIC = REGISTER.register("periodic", () -> new PeriodicDamageType(0, 20));
-	DeferredHolder<ContinuousDamageType, ActionTriggeredDamageType> ACTION_TRIGGERED = REGISTER.register("action_triggered", () -> new ActionTriggeredDamageType(0, 20));
+	DeferredHolder<ContinuousDamageType, PeriodicDamageType> PERIODIC = register("periodic", () -> new PeriodicDamageType(0, 20));
+	DeferredHolder<ContinuousDamageType, ActionTriggeredDamageType> ACTION_TRIGGERED = register("action_triggered", () -> new ActionTriggeredDamageType(0, 20));
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);
-		DamageActions.REGISTER.register(bus);
+	}
+
+	private static <T extends ContinuousDamageType> DeferredHolder<ContinuousDamageType, T> register(String name, Supplier<T> factory) {
+		return REGISTER.register(name, factory);
 	}
 }

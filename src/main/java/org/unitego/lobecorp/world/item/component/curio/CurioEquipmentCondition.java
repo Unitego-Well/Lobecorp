@@ -1,27 +1,18 @@
 package org.unitego.lobecorp.world.item.component.curio;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import net.minecraft.world.item.Item;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
 
-import java.util.List;
+import java.util.function.Supplier;
 
-/// 武器使用稳定注册 ID，护甲使用套装 ID；空字符串表示不要求该项。
-public record CurioEquipmentCondition(String weaponId, String suit) {
+public record CurioEquipmentCondition(@Nullable Supplier<? extends Item> weapon, @Nullable IArmorSuit suit) {
 	public boolean matches(LivingEntity wearer, ItemStack weapon) {
-		if (!weaponId.isEmpty() && !BuiltInRegistries.ITEM.getKey(weapon.getItem()).equals(Lobecorp.id(weaponId))) {
+		if (this.weapon != null && !weapon.is(this.weapon.get())) {
 			return false;
 		}
-		if (!suit.isEmpty()) {
-			for (var slot : List.of(EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
-				if (!(wearer.getItemBySlot(slot).getItem() instanceof EgoArmorItem armor) || !armor.suit().equals(suit)) {
-					return false;
-				}
-			}
-		}
-		return true;
+		return suit == null || suit.matches(wearer);
 	}
 }

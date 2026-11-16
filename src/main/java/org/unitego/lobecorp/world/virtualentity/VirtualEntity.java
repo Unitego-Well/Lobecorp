@@ -8,10 +8,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
+import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
+import org.unitego.lobecorp.attachment.LcAttachmentBinding;
+import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
-import java.util.List;
 import java.util.UUID;
 
 public abstract class VirtualEntity implements ILcTransformTarget {
@@ -21,29 +23,105 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	private long id;
 	private long createdGameTime;
 	private long revision;
+	private long stateRevision;
 	private int lifetime = -1;
 	private boolean removed;
 	private boolean added;
+	private boolean started;
 	private boolean mirror;
+	private boolean worldRendered = true;
 	private LcTransform transform = IDENTITY;
 	private Vec3 position = Vec3.ZERO;
 	private Vec3 previousPosition = Vec3.ZERO;
 	private @Nullable LcTransform previousTransform;
 	private @Nullable Entity source;
 	private @Nullable EntitySkillRuntime<?> skill;
-	private boolean sourceBound;
+	private IVirtualEntityHost host;
+	private @Nullable LcTransform localTransform;
 	private @Nullable UUID animation;
 	private @Nullable Identifier texture;
-	private @Nullable List<VirtualModelAttachment> attachments;
 	private @Nullable UUID modelTarget;
 
 	protected VirtualEntity(VirtualEntityType<?> type, Level level) {
 		this.type = type;
 		this.level = level;
+		host = IVirtualEntityHost.chunk(level);
+	}
+
+	public IVirtualEntityHost host() {
+		return host;
+	}
+
+	public @Nullable LcTransform localTransform() {
+		return localTransform;
+	}
+
+	public void mount(IVirtualEntityHost next) {
+		if (next.level() != level || isRemoved()) {
+			throw new IllegalArgumentException("Invalid virtual entity host");
+		}
+
+		for (var parent = next.parent(); parent != null; parent = parent.host().parent()) {
+			if (parent == this) {
+				throw new IllegalArgumentException("Cyclic virtual entity mount");
+			}
+		}
+
+		if (added) {
+			var data = VirtualEntities.data(level);
+			data.unindex(this);
+			host = next;
+			data.index(this);
+		} else {
+			host = next;
+		}
+		markDirty();
+	}
+
+	public void mount(VirtualEntity parent, LcTransform offset) {
+		if (!parent.isAvailable()) {
+			throw new IllegalArgumentException("Unavailable virtual entity parent");
+		}
+
+		mount(IVirtualEntityHost.parent(parent));
+		localTransform = offset;
+		updateMountTransform();
+	}
+
+	public LcAttachmentBinding attachTo(ILcAttachmentAnchor anchor) {
+		var binding = LcAttachments.bind(this, anchor);
+		if (!binding.isReleased()) {
+			setModelTarget(binding.id());
+		}
+		return binding;
+	}
+
+	public void updateMountTransform() {
+		var parent = host.parent();
+		if (parent != null && localTransform != null) {
+			parent.updateMountTransform();
+			applyTransform(parent.transform().compose(localTransform));
+		}
+	}
+
+	public void applyMountSnapshot(IVirtualEntityHost value, @Nullable LcTransform offset) {
+		host = value;
+		localTransform = offset;
 	}
 
 	public @Nullable UUID modelTarget() {
 		return modelTarget;
+	}
+
+	public boolean worldRendered() {
+		return worldRendered;
+	}
+
+	public void setWorldRendered(boolean value) {
+		if (worldRendered != value) {
+			worldRendered = value;
+			markDirty();
+		}
 	}
 
 	public void setModelTarget(@Nullable UUID target) {
@@ -68,6 +146,10 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 		return revision;
 	}
 
+	public long stateRevision() {
+		return stateRevision;
+	}
+
 	public Vec3 position() {
 		return position;
 	}
@@ -77,7 +159,8 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 			previousPosition = this.position;
 			this.position = position;
 			previousTransform = null;
-			markDirty();
+			revision++;
+			VirtualEntities.moved(this);
 		}
 	}
 
@@ -89,14 +172,24 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 
 	@Override
 	public void applyTransform(LcTransform value) {
+		if (transform().equals(value)) {
+			return;
+		}
+
 		previousTransform = transform();
 		previousPosition = position;
 		transform = value;
 		position = value.position();
-		markDirty();
+		revision++;
+		VirtualEntities.moved(this);
 	}
 
 	public LcTransform renderTransform(float partialTick) {
+		var parent = host.parent();
+		if (parent != null && localTransform != null) {
+			return parent.renderTransform(partialTick).compose(localTransform);
+		}
+
 		if (previousTransform != null) {
 			return previousTransform.interpolate(transform(), partialTick);
 		}
@@ -106,6 +199,7 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 
 	public void markDirty() {
 		revision++;
+		stateRevision++;
 	}
 
 	public int ageTicks() {
@@ -132,9 +226,8 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 		return source;
 	}
 
-	public void setSource(@Nullable Entity value, boolean removeWhenUnavailable) {
+	public void setSource(@Nullable Entity value) {
 		source = value;
-		sourceBound = removeWhenUnavailable;
 	}
 
 	public @Nullable EntitySkillRuntime<?> boundSkillRuntime() {
@@ -143,10 +236,6 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 
 	public void bindSkill(@Nullable EntitySkillRuntime<?> runtime) {
 		skill = runtime;
-	}
-
-	public boolean hasUnavailableBoundSource() {
-		return sourceBound && (source == null || source.isRemoved() || !source.isAlive() || source.level() != level);
 	}
 
 	public boolean isRemoved() {
@@ -176,15 +265,6 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 		markDirty();
 	}
 
-	public List<VirtualModelAttachment> attachments() {
-		return attachments == null ? List.of() : attachments;
-	}
-
-	public void setAttachments(List<VirtualModelAttachment> models) {
-		attachments = models.isEmpty() ? null : List.copyOf(models);
-		markDirty();
-	}
-
 	public void attach(long runtimeId, boolean clientMirror, long createdAt) {
 		if (added || removed) {
 			return;
@@ -195,7 +275,13 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 		added = true;
 		previousPosition = position;
 		previousTransform = null;
-		onAdded();
+	}
+
+	public void added() {
+		if (added && !removed && !started) {
+			started = true;
+			onAdded();
+		}
 	}
 
 	public void applySnapshot(LcTransform value, long createdAt, int ticks, @Nullable UUID animationId,

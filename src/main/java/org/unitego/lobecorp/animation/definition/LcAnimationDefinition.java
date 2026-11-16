@@ -1,84 +1,129 @@
 package org.unitego.lobecorp.animation.definition;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.animation.pose.LcAnimationClip;
+import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcAnimationSource;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 
 import java.util.*;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
 /// 资源内容的代码包装；定义可共享，回调只修改本次播放的工作数据。
-public record LcAnimationDefinition(Identifier modelId, Identifier animationId, String animationName,
-                                    List<Consumer<JsonObject>> modelEdits, List<Consumer<JsonObject>> animationEdits,
-                                    List<PoseModifier> poseModifiers,
-                                    Map<String, ToDoubleFunction<LcAnimationContext>> queries,
-                                    List<TimedAction> actions,
-                                    List<Consumer<LcAnimationContext>> tickActions,
-                                    List<Consumer<LcAnimationInstance>> stopActions,
-                                    @Nullable LcRootMotion rootMotion, @Nullable LcPlayerAnimationPolicy playerPolicy,
-                                    @Nullable Identifier effectId) {
-	public LcAnimationDefinition {
-		modelEdits = List.copyOf(modelEdits);
-		animationEdits = List.copyOf(animationEdits);
-		poseModifiers = List.copyOf(poseModifiers);
-		queries = Map.copyOf(queries);
-		actions = actions.stream().sorted(Comparator.comparingDouble(TimedAction::seconds)).toList();
-		tickActions = List.copyOf(tickActions);
-		stopActions = List.copyOf(stopActions);
+public class LcAnimationDefinition {
+	private static final String UNKNOWN_BEHAVIOR = "Animation behavior key is not part of this definition: ";
+
+	private final LcAnimationSource source;
+	private final LcAnimationTimeline timeline;
+	private final Map<String, ToDoubleFunction<LcAnimationContext>> queries;
+	private final @Nullable LcRootMotion rootMotion;
+	private final @Nullable LcPlayerAnimationPolicy playerPolicy;
+	private final @Nullable Identifier effectId;
+	private final List<Supplier<? extends ILcAnimationBehavior>> behaviors;
+	private final Map<LcAnimationBehaviorKey<?>, Integer> behaviorIndices;
+
+	protected LcAnimationDefinition(Builder<?> builder) {
+		source = builder.source.build();
+		timeline = builder.timeline.build();
+		queries = Map.copyOf(builder.queries);
+		rootMotion = builder.rootMotion;
+		playerPolicy = builder.playerPolicy;
+		effectId = builder.effectId;
+		behaviors = List.copyOf(builder.behaviors);
+		behaviorIndices = Collections.unmodifiableMap(new IdentityHashMap<>(builder.behaviorIndices));
 	}
 
-	public static Builder wrap(Identifier modelId, Identifier animationId, String animationName) {
-		return new Builder(modelId, animationId, animationName);
+	protected LcAnimationDefinition(LcAnimationDefinition original) {
+		source = original.source;
+		timeline = original.timeline;
+		queries = original.queries;
+		rootMotion = original.rootMotion;
+		playerPolicy = original.playerPolicy;
+		effectId = original.effectId;
+		behaviors = original.behaviors;
+		behaviorIndices = original.behaviorIndices;
 	}
 
-	public LcAnimationContent derive(LcAnimationContent source) {
-		var model = JsonParser.parseString(source.modelJson()).getAsJsonObject();
-		var animation = JsonParser.parseString(source.animationJson()).getAsJsonObject();
-		modelEdits.forEach(edit -> edit.accept(model));
-		animationEdits.forEach(edit -> edit.accept(animation));
-		return LcAnimationContent.of(modelId, animationId, model.toString(), animation.toString());
+	public static Builder<?> wrap(Identifier modelId, Identifier animationId, String animationName) {
+		return new DefaultBuilder(modelId, animationId, animationName);
 	}
 
-	public record TimedAction(double seconds, Consumer<LcAnimationInstance> action) {
-		private static final String INVALID_ACTION_TIME = "Animation action time must be finite and non-negative";
+	public List<ILcAnimationBehavior> createBehaviors() {
+		List<ILcAnimationBehavior> instances = new ArrayList<>();
+		behaviors.forEach(factory -> instances.add(Objects.requireNonNull(factory.get())));
+		return List.copyOf(instances);
+	}
 
-		public TimedAction {
-			if (!Double.isFinite(seconds) || seconds < 0) {
-				throw new IllegalArgumentException(INVALID_ACTION_TIME);
-			}
+	public int behaviorIndex(LcAnimationBehaviorKey<?> key) {
+		var index = behaviorIndices.get(Objects.requireNonNull(key));
+
+		if (index == null) {
+			throw new IllegalArgumentException(UNKNOWN_BEHAVIOR + key.type().getName());
 		}
+
+		return index;
 	}
 
-	/// 未声明范围时，返回姿态的全部骨骼属于绝对结果；显式范围中的缺失骨骼表示单位姿态。
-	public record PoseModifier(@Nullable Set<String> ownedBones,
-	                           BiFunction<LcAnimationContext, LcSkeletalPose, LcSkeletalPose> operation) {
-		public PoseModifier {
-			if (ownedBones != null) {
-				ownedBones = Set.copyOf(ownedBones);
-			}
-		}
+	public Identifier modelId() {
+		return source.modelId();
 	}
 
-	public static class Builder {
-		private final Identifier modelId;
-		private final Identifier animationId;
-		private final String animationName;
-		private final List<Consumer<JsonObject>> modelEdits = new ArrayList<>();
-		private final List<Consumer<JsonObject>> animationEdits = new ArrayList<>();
-		private final List<PoseModifier> modifiers = new ArrayList<>();
+	public Identifier animationId() {
+		return source.animationId();
+	}
+
+	public String animationName() {
+		return source.animationName();
+	}
+
+	public LcAnimationTimeline timeline() {
+		return timeline;
+	}
+
+	public Map<String, ToDoubleFunction<LcAnimationContext>> queries() {
+		return queries;
+	}
+
+	public @Nullable LcRootMotion rootMotion() {
+		return rootMotion;
+	}
+
+	public @Nullable LcPlayerAnimationPolicy playerPolicy() {
+		return playerPolicy;
+	}
+
+	public @Nullable Identifier effectId() {
+		return effectId;
+	}
+
+	public LcAnimationContent derive(LcAnimationContent content) {
+		return source.derive(content);
+	}
+
+	public LcSkeleton skeleton(LcAnimationContent content) {
+		return LcSkeleton.parse(content.modelJson());
+	}
+
+	public LcAnimationClip clip(LcAnimationContent content) {
+		return LcAnimationClip.parse(content.animationJson(), animationName());
+	}
+
+	public abstract static class Builder<B extends Builder<B>> {
+		private static final String DUPLICATE_BEHAVIOR = "Duplicate animation behavior key: ";
+
+		private final LcAnimationSource.Builder source;
+		private final LcAnimationTimeline.Builder timeline = LcAnimationTimeline.builder();
 		private final Map<String, ToDoubleFunction<LcAnimationContext>> queries = new LinkedHashMap<>();
-		private final List<TimedAction> actions = new ArrayList<>();
-		private final List<Consumer<LcAnimationContext>> tickActions = new ArrayList<>();
-		private final List<Consumer<LcAnimationInstance>> stopActions = new ArrayList<>();
+		private final List<Supplier<? extends ILcAnimationBehavior>> behaviors = new ArrayList<>();
+		private final Map<LcAnimationBehaviorKey<?>, Integer> behaviorIndices = new IdentityHashMap<>();
 		@Nullable
 		private LcRootMotion rootMotion;
 		@Nullable
@@ -86,75 +131,90 @@ public record LcAnimationDefinition(Identifier modelId, Identifier animationId, 
 		@Nullable
 		private Identifier effectId;
 
-		private Builder(Identifier modelId, Identifier animationId, String animationName) {
-			this.modelId = modelId;
-			this.animationId = animationId;
-			this.animationName = animationName;
+		protected Builder(Identifier modelId, Identifier animationId, String animationName) {
+			source = LcAnimationSource.builder(modelId, animationId, animationName);
 		}
 
-		public Builder editModel(Consumer<JsonObject> edit) {
-			modelEdits.add(edit);
-			return this;
+		protected abstract B self();
+
+		public B editModel(Consumer<JsonObject> edit) {
+			source.editModel(edit);
+			return self();
 		}
 
-		public Builder editAnimation(Consumer<JsonObject> edit) {
-			animationEdits.add(edit);
-			return this;
+		/// 每次调用须返回独立行为实例，不共享可变播放状态；工厂不分配世界资源。
+		public B behavior(Supplier<? extends ILcAnimationBehavior> factory) {
+			behaviors.add(Objects.requireNonNull(factory));
+			return self();
 		}
 
-		/// 纯服务端计算；返回姿态包含的全部骨骼作为绝对结果覆盖视觉资源，循环边界也会采样。
-		public Builder modifyPose(BiFunction<LcAnimationContext, LcSkeletalPose, LcSkeletalPose> modifier) {
-			modifiers.add(new PoseModifier(null, modifier));
-			return this;
+		public B behavior(LcAnimationBehaviorKey<?> key) {
+			Objects.requireNonNull(key);
+
+			if (behaviorIndices.containsKey(key)) {
+				throw new IllegalArgumentException(DUPLICATE_BEHAVIOR + key.type().getName());
+			}
+
+			behaviorIndices.put(key, behaviors.size());
+			behaviors.add(key::create);
+			return self();
 		}
 
-		/// 只声明这些骨骼的绝对全部通道；返回姿态未包含的声明骨骼显式覆盖为单位姿态。
-		public Builder modifyPose(Set<String> ownedBones,
-		                          BiFunction<LcAnimationContext, LcSkeletalPose, LcSkeletalPose> modifier) {
-			modifiers.add(new PoseModifier(Set.copyOf(ownedBones), modifier));
-			return this;
+		public B editAnimation(Consumer<JsonObject> edit) {
+			source.editAnimation(edit);
+			return self();
 		}
 
-		public Builder query(String name, ToDoubleFunction<LcAnimationContext> query) {
-			queries.put(name, query);
-			return this;
+		public B query(String name, ToDoubleFunction<LcAnimationContext> query) {
+			queries.put(Objects.requireNonNull(name), Objects.requireNonNull(query));
+			return self();
 		}
 
-		public Builder at(double seconds, Consumer<LcAnimationInstance> action) {
-			actions.add(new TimedAction(seconds, action));
-			return this;
+		public B at(double seconds, Consumer<LcAnimationInstance> action) {
+			timeline.at(seconds, action);
+			return self();
 		}
 
-		public Builder onTick(Consumer<LcAnimationContext> action) {
-			tickActions.add(action);
-			return this;
+		public B onTick(Consumer<LcAnimationContext> action) {
+			timeline.onTick(action);
+			return self();
 		}
 
-		public Builder onStop(Consumer<LcAnimationInstance> action) {
-			stopActions.add(action);
-			return this;
+		public B onStop(Consumer<LcAnimationInstance> action) {
+			timeline.onStop(action);
+			return self();
 		}
 
-		public Builder rootMotion(LcRootMotion mapping) {
+		public B rootMotion(LcRootMotion mapping) {
 			rootMotion = mapping;
-			return this;
+			return self();
 		}
 
 		/// 只声明玩家第三人称视觉接管，不新增实际移动或第一人称行为。
-		public Builder playerAnimation(LcPlayerAnimationPolicy policy) {
+		public B playerAnimation(LcPlayerAnimationPolicy policy) {
 			playerPolicy = policy;
-			return this;
+			return self();
 		}
 
 		/// 关联客户端特效定义；客户端从既有动画快照安装，不执行服务端行为回调。
-		public Builder effect(Identifier id) {
+		public B effect(Identifier id) {
 			effectId = id;
-			return this;
+			return self();
 		}
 
 		public LcAnimationDefinition build() {
-			return new LcAnimationDefinition(modelId, animationId, animationName, modelEdits, animationEdits,
-					modifiers, queries, actions, tickActions, stopActions, rootMotion, playerPolicy, effectId);
+			return new LcAnimationDefinition(this);
+		}
+	}
+
+	private static class DefaultBuilder extends Builder<DefaultBuilder> {
+		private DefaultBuilder(Identifier modelId, Identifier animationId, String animationName) {
+			super(modelId, animationId, animationName);
+		}
+
+		@Override
+		protected DefaultBuilder self() {
+			return this;
 		}
 	}
 }

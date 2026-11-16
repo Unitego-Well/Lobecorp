@@ -174,6 +174,14 @@ public interface ItemOperations {
 	static void refreshSources(Player player) {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		for (var hand : InteractionHand.values()) {
+			if (!ItemHands.canUse(player, hand)) {
+				if (player.isUsingItem() && player.getUsedItemHand() == hand) {
+					player.stopUsingItem();
+				}
+				invalidateSource(player, hand);
+				continue;
+			}
+
 			var stack = player.getItemInHand(hand);
 			if (!stack.isEmpty() && !player.level().isClientSide() && stack.getItem() instanceof IItemOperations
 					&& !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {

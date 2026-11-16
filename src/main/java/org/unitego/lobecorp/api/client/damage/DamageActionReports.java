@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.api.client.damage;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -9,10 +9,12 @@ import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 
 /// 其他GUI可显式接入；只发送行为、详情标识与字符数量，不发送文本正文。
 public class DamageActionReports {
-	public static void report(Identifier action, String detail, int units) {
+	public static void report(DeferredHolder<DamageActionType, DamageActionType> reference, String detail, int units) {
+		var action = reference.getId();
 		var player = Minecraft.getInstance().player;
 		if (player == null || !player.isAlive() || units < 1 || detail.length() > 128) {
 			return;

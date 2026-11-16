@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -14,10 +15,15 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
+import net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.api.item.ItemHands;
+import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.conductor.control.ConductorController;
@@ -43,9 +49,18 @@ import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.skill.equipment.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
+import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void onSwapHandItems(LivingSwapItemsEvent.Hands event) {
+		if (event.getEntity() instanceof Player
+				&& !ItemHands.canEquip(event.getItemSwappedToMainHand(), event.getItemSwappedToOffHand())) {
+			event.setCanceled(true);
+		}
+	}
+
 	@SubscribeEvent
 	public static void onStartTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
 		if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer receiver
@@ -126,6 +141,7 @@ public class LivingEntityEvents {
 			}
 			if (livingEntity instanceof Player player) {
 				org.unitego.lobecorp.api.item.ItemOperations.tick(player);
+				LcHeldWeaponAnimations.tick(player);
 			}
 
 			LcServerAnimations.tick(livingEntity);
@@ -158,9 +174,14 @@ public class LivingEntityEvents {
 			}
 		}
 
-		if (event.getEntity().lobecorp$getDamageContext() == null) {
+		if (((ILcDamageContextHolder) event).lobecorp$getDamageContext() == null) {
 			event.setNewDamage(LcShieldUtil.absorbUntyped(event.getEntity(), event.getNewDamage()));
 		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void onShieldBlock(LivingShieldBlockEvent event) {
+		LcDamageUtil.shieldBlock(event);
 	}
 
 	@SubscribeEvent
@@ -184,7 +205,7 @@ public class LivingEntityEvents {
 			}
 		}
 		DamageParticles.onDamage(event);
-		if (event.getEntity().lobecorp$getDamageContext() == null && DamageParticles.healthAndAbsorption(event) > 0) {
+		if (((ILcDamageContextHolder) event).lobecorp$getDamageContext() == null && DamageParticles.healthAndAbsorption(event) > 0) {
 			PlayerDamageFilterPayload.send(event.getEntity(), 1);
 		}
 	}
@@ -209,6 +230,7 @@ public class LivingEntityEvents {
 		}
 		event.setAmount(event.getAmount() * multiplier);
 		CombatEvents.onIncomingDamage(event);
+		LcDamageUtil.incoming(event);
 	}
 
 	/// 实体离开世界时清理运行态，不限于死亡场景。
@@ -216,12 +238,16 @@ public class LivingEntityEvents {
 	public static void onLivingDeath(EntityLeaveLevelEvent event) {
 		Entity entity = event.getEntity();
 		Level level = entity.level();
+		VirtualEntities.unload(entity);
 
 		if (!(level instanceof ServerLevel serverLevel)) {
 			return;
 		}
 
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);
+		if (entity instanceof Player player) {
+			LcHeldWeaponAnimations.clear(player);
+		}
 
 		if (entity instanceof LivingEntity living) {
 			CombatUtil.clearRuntime(living);

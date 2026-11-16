@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
+import java.util.Optional;
 
 public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> {
 	private final ISkillAction<T> logic;
@@ -12,6 +13,7 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 	private final SkillSettings settings;
 	private final @Nullable ItemSkillEntry entry;
 	private final SkillParameters parameters;
+	private final ISkillConfiguration configuration;
 	private final Identifier scope;
 
 	public ConfiguredSkill(IEntitySkill<T> logic, ItemSkillEntry entry) {
@@ -23,7 +25,9 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 		this.definition = logic.definition();
 		this.settings = SkillSettings.of(logic);
 		this.entry = entry;
-		this.parameters = entry.parameters().orElseGet(() -> SkillParameters.of(logic));
+		var timing = entry.parameters().map(ISkillConfiguration::timing).orElseGet(() -> SkillParameters.of(logic));
+		this.configuration = configuration(this.logic, timing, entry.parameters().orElse(null));
+		this.parameters = configuration.timing();
 		this.scope = scope;
 	}
 
@@ -32,8 +36,20 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 		this.definition = this;
 		this.settings = settings;
 		this.entry = null;
-		this.parameters = settings.parameters();
+		this.configuration = configuration(logic, settings.parameters(), null);
+		this.parameters = configuration.timing();
 		this.scope = settings.id();
+	}
+
+	private static ISkillConfiguration configuration(ISkillAction<?> logic, SkillParameters timing, @Nullable ISkillConfiguration configured) {
+		if (configured != null) {
+			if (logic instanceof IConfigurableSkill<?> configurable
+					? !configurable.configurationType().isInstance(configured) : !(configured instanceof SkillParameters)) {
+				throw new IllegalArgumentException("Skill configuration type mismatch");
+			}
+			return configured;
+		}
+		return logic instanceof IConfigurableSkill<?> configurable ? configurable.defaultConfiguration(timing) : timing;
 	}
 
 	public SkillSettings settings() {
@@ -42,6 +58,10 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 
 	public SkillParameters parameters() {
 		return parameters;
+	}
+
+	public <C extends ISkillConfiguration> Optional<C> configuration(Class<C> type) {
+		return type.isInstance(configuration) ? Optional.of(type.cast(configuration)) : Optional.empty();
 	}
 
 	@Override
@@ -67,10 +87,7 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 		var effects = entry == null || entry.inheritEffects() ? settings.effects() : entry.effects();
 		for (var effect : effects) {
 			if (effect.event().equals(fact.kind())) {
-				var type = LcRegistries.SKILL_EFFECT.getValue(effect.type());
-				if (type != null) {
-					applied |= type.apply(runtime, fact, effect.amount());
-				}
+				applied |= effect.type().get().apply(runtime, fact, effect.amount());
 			}
 		}
 		return applied;

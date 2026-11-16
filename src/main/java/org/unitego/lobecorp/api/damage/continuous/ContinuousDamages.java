@@ -45,7 +45,7 @@ public class ContinuousDamages {
 		ContinuousDamageUtil.clear(target);
 	}
 
-	public static void report(LivingEntity target, Identifier action, String detail, int units) {
+	public static void report(LivingEntity target, Holder<DamageActionType> action, String detail, int units) {
 		ContinuousDamageUtil.report(target, action, detail, units);
 	}
 

@@ -15,7 +15,7 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import java.util.EnumSet;
 import java.util.Set;
 
-/// 单次命中的运行态；不写入伤害来源、不持久化，并在嵌套受击返回后恢复外层上下文。
+/// 单次命中的运行态；由 DamageContainer 持有，嵌套命中使用各自容器，不持久化。
 public class LcDamageContext {
 	private static final float SPIRIT_HEALTH_MULTIPLIER = 0.5F;
 	private static final float SOUL_HEALTH_MULTIPLIER = 1.5F;

@@ -19,6 +19,7 @@ import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.particle.text.TextParticles;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
+import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class WorldTickEvents {
@@ -37,6 +38,7 @@ public class WorldTickEvents {
 			LcServerAnimations.finishTick(serverLevel);
 			LcAttachedItems.tick(serverLevel);
 			LcAttachments.tick(serverLevel);
+			VirtualEntities.updateAttachments(serverLevel);
 			AnimationHitboxes.tick(serverLevel);
 		}
 
@@ -70,6 +72,7 @@ public class WorldTickEvents {
 			LcServerAnimations.clear(event.getServer());
 		} finally {
 			AnimationHitboxes.clear(event.getServer());
+			LcHeldWeaponAnimations.clear(event.getServer());
 			LcAttachments.clear(event.getServer());
 			LcAttachedItems.clear(event.getServer());
 			LcAnimationSync.clear(event.getServer());

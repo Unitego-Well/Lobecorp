@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry.translation;
 
 import java.util.Map;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
 
 public interface WeaponHintTranslationKeys {
 	String SKILLS = TranslationRegistry.register("hud.lobecorp.weapon.skills", "Skills", "技能");
@@ -21,21 +22,21 @@ public interface WeaponHintTranslationKeys {
 	String CONFIG = TranslationRegistry.register("lobecorp.config.weaponHints", "Weapon hints", "武器提示");
 	String SHOW_SKILLS = TranslationRegistry.register("lobecorp.config.weaponHints.skills", "Show skill list", "显示左下技能提示");
 	String SHOW_COMBOS = TranslationRegistry.register("lobecorp.config.weaponHints.combos", "Show actions and combos", "显示右下操作与连招提示");
-	Map<String, String> ACTIONS = Map.ofEntries(
-			Map.entry("a1", action("a1", "Side swing", "横摆")),
-			Map.entry("air_swing", action("air_swing", "Aerial swing", "空中挥锤")),
-			Map.entry("kick", action("kick", "Aerial kick", "空中踢击")),
-			Map.entry("a2", action("a2", "Uppercut", "上挑")),
-			Map.entry("c1", action("c1", "Pursuit", "追钟")),
-			Map.entry("fold", action("fold", "Redirect swing", "折摆")),
-			Map.entry("ground_cast", action("ground_cast", "Ground cast", "贴地索")),
-			Map.entry("throw", action("throw", "Throw bell", "投锤")),
-			Map.entry("recall", action("recall", "Recall bell", "收锤")),
-			Map.entry("charge", action("charge", "Charge swing", "蓄摆")),
-			Map.entry("brace", action("brace", "Tighten chain", "绷链")),
-			Map.entry("spin", action("spin", "Planted spin", "原地回旋")),
-			Map.entry("dive", action("dive", "Diving bell", "落钟")),
-			Map.entry("land", action("land", "Landing strike", "落地冲击")));
+	Map<SuspendedBellMotion, String> ACTIONS = Map.ofEntries(
+			Map.entry(SuspendedBellMotion.A1, action("a1", "Side swing", "横摆")),
+			Map.entry(SuspendedBellMotion.AIR_SWING, action("air_swing", "Aerial swing", "空中挥锤")),
+			Map.entry(SuspendedBellMotion.KICK, action("kick", "Aerial kick", "空中踢击")),
+			Map.entry(SuspendedBellMotion.A2, action("a2", "Uppercut", "上挑")),
+			Map.entry(SuspendedBellMotion.C1, action("c1", "Pursuit", "追钟")),
+			Map.entry(SuspendedBellMotion.FOLD, action("fold", "Redirect swing", "折摆")),
+			Map.entry(SuspendedBellMotion.GROUND_CAST, action("ground_cast", "Ground cast", "贴地索")),
+			Map.entry(SuspendedBellMotion.THROW, action("throw", "Throw bell", "投锤")),
+			Map.entry(SuspendedBellMotion.RECALL, action("recall", "Recall bell", "收锤")),
+			Map.entry(SuspendedBellMotion.CHARGE, action("charge", "Charge swing", "蓄摆")),
+			Map.entry(SuspendedBellMotion.BRACE, action("brace", "Tighten chain", "绷链")),
+			Map.entry(SuspendedBellMotion.SPIN, action("spin", "Planted spin", "原地回旋")),
+			Map.entry(SuspendedBellMotion.DIVE, action("dive", "Diving bell", "落钟")),
+			Map.entry(SuspendedBellMotion.LAND, action("land", "Landing strike", "落地冲击")));
 
 	static String action(String name, String english, String chinese) {
 		return TranslationRegistry.register("hud.lobecorp.weapon.bell." + name, english, chinese);

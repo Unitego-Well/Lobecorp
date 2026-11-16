@@ -13,17 +13,28 @@ import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
 
 import java.util.Set;
+import java.util.function.Supplier;
 
 public interface CannedEnkephalinAnimationDefinitions {
-	public static final Identifier RIGHT = Lobecorp.id("item/canned_enkephalin");
-	public static final Identifier LEFT = Lobecorp.id("item/canned_enkephalin_left");
+	public static final LcAnimationDefinitionRef RIGHT = register("item/canned_enkephalin", CannedEnkephalinAnimationDefinitions::createRight);
+	public static final LcAnimationDefinitionRef LEFT = register("item/canned_enkephalin_left", CannedEnkephalinAnimationDefinitions::createLeft);
 	Identifier MODEL = LcPlayerRig.MODEL_ID;
 	Identifier RIGHT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin");
 	Identifier LEFT_ANIMATION = Lobecorp.id("entity/player/canned_enkephalin_left");
 
 	public static void init() {
-		LcAnimationDefinitions.register(RIGHT, () -> create(RIGHT_ANIMATION));
-		LcAnimationDefinitions.register(LEFT, () -> create(LEFT_ANIMATION));
+	}
+
+	private static LcAnimationDefinitionRef register(String path, Supplier<LcAnimationDefinition> definition) {
+		return LcAnimationDefinitions.register(Lobecorp.id(path), definition);
+	}
+
+	private static LcAnimationDefinition createRight() {
+		return create(RIGHT_ANIMATION);
+	}
+
+	private static LcAnimationDefinition createLeft() {
+		return create(LEFT_ANIMATION);
 	}
 
 	private static LcAnimationDefinition create(Identifier animation) {

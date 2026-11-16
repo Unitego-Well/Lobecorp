@@ -33,7 +33,7 @@ public record DamageActionPayload(Identifier action, String detail, int units) i
 
 		var actionType = LcRegistries.DAMAGE_ACTION_TYPE.get(action).orElse(null);
 		if (actionType != null && actionType.value().clientReportable()) {
-			ContinuousDamageUtil.report(player, action, detail, actionType.value().countedCharacters() ? units : 1);
+			ContinuousDamageUtil.report(player, actionType, detail, actionType.value().countedCharacters() ? units : 1);
 		}
 	}
 }

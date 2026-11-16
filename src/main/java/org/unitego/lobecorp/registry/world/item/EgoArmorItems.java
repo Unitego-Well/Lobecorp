@@ -4,6 +4,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -20,6 +22,8 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import org.unitego.lobecorp.world.item.equipment.armor.ArmorVisuals;
+import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
 
 public interface EgoArmorItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
@@ -74,6 +78,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_LEGGINGS = FOURTH_MATCH_FLAME_SUIT.leggings();
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_BOOTS = FOURTH_MATCH_FLAME_SUIT.boots();
 	Suit IN_THE_NAME_OF_LOVE_AND_HATE_SUIT = new SuitBuilder("in_the_name_of_love_and_hate", "In The Name Of Love And Hate", "以爱与恨之名")
+			.visuals(ArmorVisuals.GEO)
 			.level(DangerLevel.TETH)
 			.physics(0.7)
 			.spirit(0.8)
@@ -364,6 +369,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_LEGGINGS = SOLEMN_LAMENT_SUIT.leggings();
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_BOOTS = SOLEMN_LAMENT_SUIT.boots();
 	Suit MAGIC_BULLET_SUIT = new SuitBuilder("magic_bullet", "Magic Bullet", "魔弹")
+			.visuals(ArmorVisuals.GEO)
 			.level(DangerLevel.HE)
 			.physics(0.7)
 			.spirit(0.7)
@@ -654,14 +660,14 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> PINK_LEGGINGS = PINK_SUIT.leggings();
 	DeferredItem<EgoArmorItem> PINK_BOOTS = PINK_SUIT.boots();
 
-	private static Suit registerSuit(String id, String english, String chinese, DangerLevel level, Resistance resistance) {
-		return new Suit(registerPiece(id, english, chinese, level, resistance, ArmorType.CHESTPLATE, "chestplate", "Chestplate", "胸甲"),
-				registerPiece(id, english, chinese, level, resistance, ArmorType.LEGGINGS, "leggings", "Leggings", "护腿"),
-				registerPiece(id, english, chinese, level, resistance, ArmorType.BOOTS, "boots", "Boots", "靴子"));
+	private static Suit registerSuit(String id, String english, String chinese, DangerLevel level, Resistance resistance, ArmorVisuals visuals) {
+		return new Suit(registerPiece(id, english, chinese, level, resistance, visuals, ArmorType.CHESTPLATE, "chestplate", "Chestplate", "胸甲"),
+				registerPiece(id, english, chinese, level, resistance, visuals, ArmorType.LEGGINGS, "leggings", "Leggings", "护腿"),
+				registerPiece(id, english, chinese, level, resistance, visuals, ArmorType.BOOTS, "boots", "Boots", "靴子"));
 	}
 
 	private static DeferredItem<EgoArmorItem> registerPiece(String id, String english, String chinese, DangerLevel level,
-	                                                        Resistance resistance, ArmorType type, String suffix, String enSuffix, String cnSuffix) {
+	                                                        Resistance resistance, ArmorVisuals visuals, ArmorType type, String suffix, String enSuffix, String cnSuffix) {
 		var attributes = resistance.attributes(level, type);
 		var equippable = Equippable.builder(type.getSlot())
 				.setEquipSound(SoundEvents.ARMOR_EQUIP_IRON)
@@ -675,7 +681,7 @@ public interface EgoArmorItems {
 						.setNoCombineRepair()
 						.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), VirtueRequirements.NONE)
 						.component(DataComponents.EQUIPPABLE, equippable)
-						.attributes(attributes), id, type));
+						.attributes(attributes), id, type, visuals));
 	}
 
 	static void init(IEventBus bus) {
@@ -683,7 +689,13 @@ public interface EgoArmorItems {
 	}
 
 	record Suit(DeferredItem<EgoArmorItem> chestplate, DeferredItem<EgoArmorItem> leggings,
-	                   DeferredItem<EgoArmorItem> boots) {
+	                   DeferredItem<EgoArmorItem> boots) implements IArmorSuit {
+		@Override
+		public boolean matches(LivingEntity entity) {
+			return entity.getItemBySlot(EquipmentSlot.CHEST).is(chestplate.get())
+					&& entity.getItemBySlot(EquipmentSlot.LEGS).is(leggings.get())
+					&& entity.getItemBySlot(EquipmentSlot.FEET).is(boots.get());
+		}
 	}
 
 	record Resistance(double physics, double spirit, double erosion, double soul) {
@@ -743,6 +755,7 @@ public interface EgoArmorItems {
 		private final String english;
 		private final String chinese;
 		private DangerLevel level;
+		private ArmorVisuals visuals = ArmorVisuals.VANILLA;
 		private double physics = Double.NaN;
 		private double spirit = Double.NaN;
 		private double erosion = Double.NaN;
@@ -756,6 +769,11 @@ public interface EgoArmorItems {
 
 		public SuitBuilder level(DangerLevel value) {
 			level = value;
+			return this;
+		}
+
+		public SuitBuilder visuals(ArmorVisuals value) {
+			visuals = value;
 			return this;
 		}
 
@@ -783,7 +801,7 @@ public interface EgoArmorItems {
 			if (level == null || Double.isNaN(physics) || Double.isNaN(spirit) || Double.isNaN(erosion) || Double.isNaN(soul)) {
 				throw new IllegalStateException("E.G.O suit " + id + " must declare level and all four resistances");
 			}
-			return registerSuit(id, english, chinese, level, new Resistance(physics, spirit, erosion, soul));
+			return registerSuit(id, english, chinese, level, new Resistance(physics, spirit, erosion, soul), visuals);
 		}
 	}
 }

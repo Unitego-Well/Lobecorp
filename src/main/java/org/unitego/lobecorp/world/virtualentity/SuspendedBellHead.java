@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
@@ -47,7 +48,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		sourceStack = owner.getItemInHand(hand).copy();
 		sourceIdentity = sourceStack.get(LcDataComponents.WEAPON_SOURCE_ID);
 		this.amount = amount;
-		setSource(owner, false);
+		setSource(owner);
 		setPosition(owner.getEyePosition());
 		var direction = groundCast ? new Vec3(owner.getLookAngle().x, -.2, owner.getLookAngle().z).normalize()
 				: owner.getLookAngle();
@@ -79,7 +80,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 	@Override
 	protected void onAdded() {
 		if (level() instanceof ServerLevel level) {
-			animation = LcServerAnimations.play(level, this, Lobecorp.id("equipment/suspended_bell/head"));
+			animation = LcServerAnimations.play(level, this, EgoWeaponAnimationDefinitions.SUSPENDED_BELL_HEAD);
 			if (animation != null) {
 				setModel(animation.id(), net.minecraft.resources.Identifier.withDefaultNamespace("textures/block/gold_block.png"));
 			}

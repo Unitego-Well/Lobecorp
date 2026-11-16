@@ -30,7 +30,7 @@ public abstract class EntityMixin {
 		return original || CombatUtil.isAllied(entity, other);
 	}
 
-	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, name = "delta")
 	private Vec3 lobecorp$conductorUniformMovement(Vec3 movement, MoverType moverType, Vec3 originalMovement) {
 		Entity entity = (Entity) (Object) this;
 		var velocity = MeleeApproachUtil.consume(entity, moverType, movement);

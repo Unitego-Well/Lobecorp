@@ -4,9 +4,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 
-/// 通过 Interface Injection 暴露生物资源和当前伤害上下文；运行态由 LivingEntityMixin 实现。
+/// 通过 Interface Injection 暴露生物资源、护盾反馈和当前伤害容器。
 public interface ILivingEntityExpand {
 	default boolean lobecorp$isShieldBlocked() {
 		throw new NoMixinException();
@@ -54,15 +53,6 @@ public interface ILivingEntityExpand {
 
 	default void lobecorp$healTheSoul(float amount) {
 		lobecorp$setTheSoul(lobecorp$getTheSoul() + Math.max(0.0F, amount));
-	}
-
-	@Nullable
-	default LcDamageContext lobecorp$getDamageContext() {
-		throw new NoMixinException();
-	}
-
-	default void lobecorp$setDamageContext(@Nullable LcDamageContext context) {
-		throw new NoMixinException();
 	}
 
 	@Nullable

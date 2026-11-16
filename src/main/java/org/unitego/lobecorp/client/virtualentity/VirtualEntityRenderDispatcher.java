@@ -9,10 +9,10 @@ import net.minecraft.util.context.ContextKey;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.client.animation.ILcAnimationDisplay;
-import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.attachment.LcClientAttachments;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorContext;
@@ -34,6 +34,8 @@ public interface VirtualEntityRenderDispatcher {
 	static void extract(ExtractLevelRenderStateEvent event) {
 		var level = event.getLevel();
 		if (!level.hasData(LcAttachmentTypes.VIRTUAL_ENTITIES)) {
+			CURRENT.set(List.of());
+			event.getRenderState().setRenderData(FRAMES, List.of());
 			return;
 		}
 		var data = VirtualEntities.data(level);
@@ -51,29 +53,48 @@ public interface VirtualEntityRenderDispatcher {
 	}
 
 	private static void extractEntity(VirtualEntity entity, float partial, List<Frame> frames) {
-		if (entity.isRemoved() || (entity.animation() == null || entity.texture() == null)
-				&& entity.attachments().isEmpty() && !VirtualEntityRenderers.RENDERERS.containsKey(entity.type())) {
+		if (entity.isRemoved() || !entity.worldRendered() || !entity.host().isAvailable(entity)
+				|| (entity.animation() == null || entity.texture() == null)
+				&& !VirtualEntityRenderers.isRegistered(entity.type())) {
 			return;
 		}
+		var placement = placement(entity, partial);
+		if (placement == null) {
+			return;
+		}
+		var position = placement.matrix.getTranslation(new org.joml.Vector3f());
+		var block = BlockPos.containing(position.x, position.y, position.z);
+		if (!entity.level().hasChunkAt(block)) {
+			return;
+		}
+		int light = LevelRenderer.getLightCoords(entity.level(), block);
+		frames.add(new Frame(placement.matrix, VirtualEntityRenderers.renderer(entity).extract(entity, partial),
+				light, placement.binding, placement.offset));
+	}
+
+	private static @Nullable Placement placement(VirtualEntity entity, float partial) {
+		var parent = entity.host().parent();
+		if (entity.localTransform() != null && parent != null) {
+			var inherited = placement(parent, partial);
+			if (inherited == null) {
+				return null;
+			}
+			var offset = new Matrix4f(entity.localTransform().matrix());
+			return new Placement(new Matrix4f(inherited.matrix).mul(offset), inherited.binding,
+					new Matrix4f(inherited.offset).mul(offset));
+		}
+
 		var transform = entity.renderTransform(partial);
 		var binding = entity.modelTarget() == null ? null : LcClientAttachments.extractedFrame(entity.modelTarget());
 		if (entity.modelTarget() != null && binding == null) {
 			var animated = LcClientAnimations.worldTransform(entity.modelTarget(), partial);
 			if (animated == null) {
-				return;
+				return null;
 			}
 			transform = animated;
 		}
 		var root = binding == null ? new Matrix4f(transform.matrix()) : new Matrix4f(binding.worldMatrix());
-		var position = root.getTranslation(new org.joml.Vector3f());
-		int light = LevelRenderer.getLightCoords(entity.level(), BlockPos.containing(position.x, position.y, position.z));
-		frames.add(new Frame(root, VirtualEntityRenderers.renderer(entity).extract(entity, partial), light, binding, new Matrix4f()));
-		for (var attachment : entity.attachments()) {
-			var offset = new Matrix4f(attachment.offset().matrix());
-			var matrix = new Matrix4f(root).mul(offset);
-			frames.add(new Frame(matrix, LcAnimationDisplays.modelFrame(attachment.animation(), attachment.texture(),
-					entity.level(), partial), light, binding, offset));
-		}
+		return new Placement(root, binding, new Matrix4f());
 	}
 
 	static void submit(SubmitCustomGeometryEvent event) {
@@ -119,6 +140,9 @@ public interface VirtualEntityRenderDispatcher {
 	}
 
 	record Frame(Matrix4f matrix, ILcAnimationDisplay.Frame display, int light,
-	             LcClientAttachments.Frame binding, Matrix4f offset) {
+	             LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
+	}
+
+	record Placement(Matrix4f matrix, LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
 	}
 }

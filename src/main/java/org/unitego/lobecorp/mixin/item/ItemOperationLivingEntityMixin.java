@@ -10,10 +10,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.api.item.ItemOperations;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 
 @Mixin(LivingEntity.class)
 public abstract class ItemOperationLivingEntityMixin {
+	@Inject(method = "startUsingItem", at = @At("HEAD"), cancellable = true)
+	private void lobecorp$blockUnavailableHand(InteractionHand hand, CallbackInfo callback) {
+		if ((Object) this instanceof Player player && !ItemHands.canUse(player, hand)) {
+			callback.cancel();
+		}
+	}
+
 	@Inject(method = "setItemSlot(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/item/ItemStack;Z)V",
 			at = @At("HEAD"))
 	private void lobecorp$invalidateReplacedSource(EquipmentSlot slot, ItemStack next, boolean insideTransaction,

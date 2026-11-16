@@ -13,7 +13,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.equipment.RedEyesHuntingProperty;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
-import org.unitego.lobecorp.registry.world.item.EgoEquipmentAssets;
+import org.unitego.lobecorp.world.item.equipment.armor.ArmorVisuals;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.TestItems;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
@@ -53,9 +54,10 @@ public interface EquipmentModelGenerator {
 		});
 		EgoArmorItems.REGISTER.getEntries().forEach(entry -> {
 			var id = entry.getId().getPath();
-			var texture = EgoEquipmentAssets.ARMOR_ICONS.contains(id)
+			var armor = (EgoArmorItem) entry.get();
+			var texture = armor.visuals() == ArmorVisuals.GEO
 					? Lobecorp.id("item/armor/" + id)
-					: Identifier.withDefaultNamespace("item/iron_" + (id.endsWith("_boots") ? "boots" : id.endsWith("_leggings") ? "leggings" : "chestplate"));
+					: Identifier.withDefaultNamespace("item/iron_" + armor.armorType().getName());
 			var model = ModelTemplates.FLAT_ITEM.create(Lobecorp.id("item/equipment/" + id),
 					TextureMapping.layer0(new Material(texture)), models.modelOutput);
 			models.itemModelOutput.accept(entry.get(), ItemModelUtils.plainModel(model));

@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.client.entity.player.renderer.LcPlayerFirstPersonRenderer;
+import org.unitego.lobecorp.api.item.ItemHands;
 
 @Mixin(ItemInHandRenderer.class)
 public class ItemInHandRendererMixin {
@@ -54,6 +55,8 @@ public class ItemInHandRendererMixin {
 	                                         float attack, ItemStack itemStack, float inverseArmHeight, PoseStack poseStack,
 	                                         SubmitNodeCollector submitNodeCollector, int lightCoords, CallbackInfo ci) {
 		if (LcPlayerFirstPersonRenderer.submitHand(hand, poseStack, submitNodeCollector, lightCoords)) {
+			ci.cancel();
+		} else if (hand == InteractionHand.OFF_HAND && ItemHands.isOffhandBlocked(player)) {
 			ci.cancel();
 		}
 	}

@@ -30,7 +30,6 @@ import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.client.attachment.LcPlayerRenderAnchors;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorContext;
-import org.unitego.lobecorp.mixin.minecraft.client.ItemInHandRendererAccessor;
 
 import java.util.ArrayDeque;
 import java.util.EnumMap;
@@ -198,7 +197,7 @@ public class LcPlayerFirstPersonRenderer extends AvatarRenderer<AbstractClientPl
 				poseStack.mulPose(Axis.XP.rotationDegrees(-90));
 				poseStack.mulPose(Axis.YP.rotationDegrees(180));
 				poseStack.translate((arm == HumanoidArm.LEFT ? -1 : 1) * MAP_GRIP_OFFSET.x, MAP_GRIP_OFFSET.y, MAP_GRIP_OFFSET.z);
-				((ItemInHandRendererAccessor) Minecraft.getInstance().gameRenderer.itemInHandRenderer)
+				Minecraft.getInstance().gameRenderer.itemInHandRenderer
 						.lobecorp$renderMap(poseStack, collector, lightCoords, itemStack);
 			} finally {
 				poseStack.popPose();

@@ -20,11 +20,12 @@ public interface LcEntitySkills {
 	static void init(IEventBus iEventBus) {
 		SkillEffects.init(iEventBus);
 		LcEntitySkillGroups.init(iEventBus);
-		SweeperSkills.init();
-		TheQueenOfHatredSkills.init();
+		SweeperSkills.init(iEventBus);
+		TheQueenOfHatredSkills.init(iEventBus);
 		EntitySkillDefaults.init();
-		EgoEquipmentSkills.init();
-		SuspendedBellSkills.init();
+		EgoEquipmentSkills.init(iEventBus);
+		EgoWeaponSkills.init(iEventBus);
+		SuspendedBellSkills.init(iEventBus);
 		REGISTER.register(iEventBus);
 	}
 
@@ -32,20 +33,12 @@ public interface LcEntitySkills {
 			String name, String enUs, String zhCn,
 			Function<EntitySkill.Properties, ? extends EntitySkill<T>> factory, UnaryOperator<EntitySkill.Properties> properties
 	) {
-		return register(REGISTER, name, enUs, zhCn, factory, properties);
-	}
-
-	static <T extends LivingEntity> DeferredHolder<IEntitySkill<?>, ConfiguredSkill<T>> register(
-			DeferredRegister<IEntitySkill<?>> register,
-			String name, String enUs, String zhCn,
-			Function<EntitySkill.Properties, ? extends EntitySkill<T>> factory, UnaryOperator<EntitySkill.Properties> properties
-	) {
-		DeferredHolder<IEntitySkill<?>, ConfiguredSkill<T>> holder = register.register(name, id -> {
+		DeferredHolder<IEntitySkill<?>, ConfiguredSkill<T>> holder = REGISTER.register(name, id -> {
 			var configuration = properties.apply(new EntitySkill.Properties()).id(id);
 			return configuration.wrap(factory.apply(configuration));
 		});
 		String key = LangHandler.translationKey("entity_skill", name);
-		LangHandler.creates(register.getNamespace(), key, enUs, zhCn);
+		LangHandler.creates(REGISTER.getNamespace(), key, enUs, zhCn);
 		return holder;
 	}
 }

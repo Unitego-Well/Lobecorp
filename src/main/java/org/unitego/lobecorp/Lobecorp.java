@@ -15,6 +15,7 @@ import org.unitego.lobecorp.config.client.ClientConfig;
 import org.unitego.lobecorp.config.server.ServerConfig;
 import org.unitego.lobecorp.registry.animation.CannedEnkephalinAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
@@ -22,6 +23,7 @@ import org.unitego.lobecorp.registry.sound.LcSoundEvents;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.damage.ContinuousDamageTypes;
+import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
@@ -33,6 +35,7 @@ import org.unitego.lobecorp.registry.world.item.LcCreativeModeTabs;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.registry.world.tag.LcTags;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 
 @Mod(Lobecorp.NAMESPACE)
 public class Lobecorp {
@@ -46,15 +49,17 @@ public class Lobecorp {
 		LcEncounters.init(iEventBus);
 
 		ContinuousDamageTypes.init(iEventBus);
-		PanicTypes.REGISTER.register(iEventBus);
-		SoulTypes.REGISTER.register(iEventBus);
+		DamageActions.init(iEventBus);
+		PanicTypes.init(iEventBus);
+		SoulTypes.init(iEventBus);
 		LcAttachmentTypes.init(iEventBus);
-		org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.init(iEventBus);
+		VirtualEntityTypes.init(iEventBus);
 		LcDataComponents.init(iEventBus);
 		LcTags.init();
 		LcAnimationExampleDefinitions.init();
 		CannedEnkephalinAnimationDefinitions.init();
 		EgoWeaponAnimationDefinitions.init();
+		EgoCurioAnimationDefinitions.init();
 		TheQueenOfHatredAnimationDefinitions.init();
 		LcMemoryModuleTypes.init(iEventBus);
 		LcSensorTypes.init(iEventBus);

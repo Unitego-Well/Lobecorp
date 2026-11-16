@@ -23,6 +23,7 @@ import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.registry.animation.CannedEnkephalinAnimationDefinitions;
 import org.unitego.lobecorp.registry.world.item.FoodItems;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.component.equipment.WeaponHeldAnimations;
 
 @Mixin(ItemInHandLayer.class)
 public class ItemInHandLayerMixin {
@@ -46,8 +47,8 @@ public class ItemInHandLayerMixin {
 			boolean right = arm == HumanoidArm.RIGHT;
 			String bone = right ? "right_item" : "left_item";
 			boolean canned = stack.is(FoodItems.CANNED_ENKEPHALIN.get())
-					&& definition.equals(right ? CannedEnkephalinAnimationDefinitions.RIGHT : CannedEnkephalinAnimationDefinitions.LEFT);
-			if (canned || usesWeaponTrack(stack, definition) && layer.policy().includesBone(bone)
+					&& definition.equals((right ? CannedEnkephalinAnimationDefinitions.RIGHT : CannedEnkephalinAnimationDefinitions.LEFT).id());
+			if (canned || usesWeaponTrack(stack, definition, arm) && layer.policy().includesBone(bone)
 					&& layer.pose().bones().containsKey(bone)) {
 				var transform = layer.pose().get(bone);
 				if (canned) {
@@ -69,10 +70,15 @@ public class ItemInHandLayerMixin {
 		poses.mulPose(new Matrix4f(weaponTransform.matrix()));
 	}
 
-	private static boolean usesWeaponTrack(ItemStack stack, net.minecraft.resources.Identifier definition) {
-		if (!(stack.getItem() instanceof IEgoWeapon) || !definition.getNamespace().equals(Lobecorp.NAMESPACE)) {
+	private static boolean usesWeaponTrack(ItemStack stack, net.minecraft.resources.Identifier definition, HumanoidArm arm) {
+		if (!(stack.getItem() instanceof IEgoWeapon weapon) || !definition.getNamespace().equals(Lobecorp.NAMESPACE)) {
 			return false;
 		}
+		var held = weapon.component(WeaponHeldAnimations.class).orElse(null);
+		if (held != null && held.contains(definition)) {
+			return held.animates(definition, arm);
+		}
+
 		var item = BuiltInRegistries.ITEM.getKey(stack.getItem());
 		if (!item.getNamespace().equals(Lobecorp.NAMESPACE)) {
 			return false;

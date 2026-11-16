@@ -6,6 +6,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.api.item.ItemOperations;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
@@ -42,7 +43,8 @@ public class EgoEquipmentClient {
 			var active = entry.getValue();
 			boolean down = active.operation == ItemOperation.ATTACK
 					? minecraft.options.keyAttack.isDown() : minecraft.options.keyUse.isDown();
-			boolean valid = available() && minecraft.player.getItemInHand(active.hand) == active.stack;
+			boolean valid = available() && ItemHands.canUse(minecraft.player, active.hand)
+					&& minecraft.player.getItemInHand(active.hand) == active.stack;
 			long held = minecraft.player.tickCount - active.startedAt;
 			if (!valid || !down) {
 				if (valid && !active.binding.immediate() && !active.longFired) {
@@ -87,6 +89,10 @@ public class EgoEquipmentClient {
 		}
 		boolean consumed = false;
 		for (var hand : InteractionHand.values()) {
+			if (!ItemHands.canUse(player, hand)) {
+				continue;
+			}
+
 			var stack = player.getItemInHand(hand);
 			if (!(stack.getItem() instanceof IItemOperations item) || item.operation(stack, operation, hand) == null) {
 				continue;

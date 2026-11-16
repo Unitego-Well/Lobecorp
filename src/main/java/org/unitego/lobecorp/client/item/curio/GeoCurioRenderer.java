@@ -68,6 +68,9 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 		}
 	}
 
+	protected void addCurioRenderData(SlotContext context, HumanoidRenderState state) {
+	}
+
 	@Override
 	public <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void render(
 			ItemStack stack, SlotContext context, PoseStack poses, SubmitNodeCollector collector, int light,
@@ -84,9 +87,11 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 		var data = new RenderData(stack, head ? EquipmentSlot.HEAD : EquipmentSlot.CHEST, context.entity(), model);
 		var renderState = new HumanoidRenderState();
 		renderState.ageInTicks = state.ageInTicks;
-		fillRenderState(item, data, renderState, 0);
+		float partialTick = Math.clamp(state.ageInTicks - context.entity().tickCount, 0, 1);
+		fillRenderState(item, data, renderState, partialTick);
 		renderState.addGeckolibData(DataTickets.PACKED_LIGHT, light);
 		renderState.addGeckolibData(LcDataTickets.CURIO_SLOT, context.identifier());
+		addCurioRenderData(context, renderState);
 		var camera = Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
 		performRenderPass(renderState, poses, collector, camera, List.of());
 	}

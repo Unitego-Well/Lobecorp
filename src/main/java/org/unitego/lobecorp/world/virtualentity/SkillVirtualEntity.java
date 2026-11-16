@@ -18,7 +18,10 @@ public abstract class SkillVirtualEntity extends StaticVirtualEntity {
 		super(type, level);
 		setPosition(position);
 		setLifetime(lifetimeTicks);
-		setSource(source, removeWhenSourceUnavailable);
+		setSource(source);
+		if (removeWhenSourceUnavailable && source != null) {
+			mount(IVirtualEntityHost.entity(source));
+		}
 		bindSkill(removeWhenSkillRuntimeEnds ? runtime : null);
 	}
 
@@ -34,6 +37,11 @@ public abstract class SkillVirtualEntity extends StaticVirtualEntity {
 	@Override
 	public void tick() {
 		if (level() instanceof ServerLevel) {
+			if (host() instanceof IVirtualEntityHost.EntityHost && source() != null && !source().isAlive()) {
+				remove();
+				return;
+			}
+
 			tickEffect();
 		}
 	}

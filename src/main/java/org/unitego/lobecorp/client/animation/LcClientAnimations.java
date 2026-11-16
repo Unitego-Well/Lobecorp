@@ -32,6 +32,7 @@ import java.util.function.Predicate;
 
 /// 客户端安装权威结果并进行视觉插值，不执行服务端行为或历史时间线回调。
 public class LcClientAnimations {
+	private static final double SPEED_CORRECTION_TICKS = 8;
 	private static final Map<UUID, Frame> FRAMES = new LinkedHashMap<>();
 	private static final Map<UUID, LcAnimationStatePayload> PENDING = new HashMap<>();
 
@@ -64,10 +65,15 @@ public class LcClientAnimations {
 			long now = gameTime();
 			boolean resetClock = previous == null || previous.current.playbackRevision() != snapshot.playbackRevision()
 					|| previous.current.paused() != snapshot.paused()
-					|| Double.compare(previous.current.speed(), snapshot.speed()) != 0;
+					|| previous.current.stopped() != snapshot.stopped();
+			boolean changedSpeed = previous != null && Double.compare(previous.current.speed(), snapshot.speed()) != 0;
+			boolean reanchor = resetClock || changedSpeed;
+			double anchor = resetClock ? snapshot.timeSeconds()
+					: changedSpeed ? playbackTime(previous, 0) : previous.clockSeconds;
+			double correction = resetClock ? 0 : changedSpeed
+					? snapshot.timeSeconds() - anchor : previous.clockCorrection;
 			return new Frame(previous == null ? snapshot : previous.current, snapshot, now,
-					resetClock ? snapshot.timeSeconds() : previous.clockSeconds,
-					resetClock ? now : previous.clockTick,
+					anchor, reanchor ? now : previous.clockTick, correction,
 					previous == null ? snapshot.parameters().getOrDefault("q.life_time", 0.0)
 							* LcAnimationInstance.TICKS_PER_SECOND - now : previous.ageOffset,
 					previous == null ? TheQueenOfHatredAnimationDefinitions.isBeam(snapshot.definitionId())
@@ -165,9 +171,21 @@ public class LcClientAnimations {
 	}
 
 	private static double playbackTime(Frame frame, float partialTick) {
-		return frame.current.paused() || frame.current.stopped() ? frame.current.timeSeconds()
-				: LcAnimationClock.sampleTime(frame.clockSeconds, frame.clockTick,
-				gameTime() + (double) partialTick, frame.current.speed(), false);
+		if (frame.current.paused() || frame.current.stopped()) {
+			return frame.current.timeSeconds();
+		}
+
+		double renderTick = gameTime() + (double) partialTick;
+		double speed = frame.current.speed();
+		double time = LcAnimationClock.sampleTime(frame.clockSeconds, frame.clockTick, renderTick, speed, false);
+		if (speed <= 0) {
+			return time;
+		}
+
+		double duration = Math.max(SPEED_CORRECTION_TICKS,
+				Math.abs(frame.clockCorrection) * LcAnimationInstance.TICKS_PER_SECOND / speed);
+		double progress = Math.clamp((renderTick - frame.clockTick) / duration, 0, 1);
+		return Math.max(0, time + frame.clockCorrection * progress);
 	}
 
 	public static double animationTime(UUID id, float partialTick) {
@@ -507,7 +525,8 @@ public class LcClientAnimations {
 	}
 
 	private record Frame(LcAnimationSnapshot previous, LcAnimationSnapshot current, long receivedTick,
-	                     double clockSeconds, long clockTick, double ageOffset, @Nullable CodePoseCache codePose) {
+	                     double clockSeconds, long clockTick, double clockCorrection,
+	                     double ageOffset, @Nullable CodePoseCache codePose) {
 	}
 
 	/// 每次视觉采样从权威参数副本开始，变量赋值不随帧率或附着数量累积。

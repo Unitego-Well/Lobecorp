@@ -31,6 +31,10 @@ public class DynamicVirtualEntity extends VirtualEntity {
 
 	@Override
 	public void tick() {
+		predictMotion();
+	}
+
+	public void predictMotion() {
 		previousPosition = position();
 		setPosition(position().add(velocity));
 	}

@@ -9,6 +9,7 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.resource.ListenerKey;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -78,6 +79,7 @@ public class LcAnimationResources extends SimplePreparableReloadListener<LcAnima
 	protected void apply(Prepared prepared, ResourceManager manager, ProfilerFiller profiler) {
 		models = prepared.models();
 		animations = prepared.animations();
+		LcAnimationDefinitions.prepareDerived(this);
 	}
 
 	public record Prepared(Map<Identifier, String> models, Map<Identifier, String> animations) {

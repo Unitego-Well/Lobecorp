@@ -2,6 +2,7 @@ package org.unitego.lobecorp.registry.animation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemo;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemoSession;
@@ -11,17 +12,21 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 public interface LcAnimationExampleDefinitions {
+	LcAnimationDefinitionRef ATTACHMENT_DRAW = register("example/attachment_draw", LcAnimationExampleDefinitions::create);
+	LcAnimationDefinitionRef ITEM_POSE = register("example/item_pose", LcAnimationExampleDefinitions::createItem);
+	LcAnimationDefinitionRef PLAYER_OVERRIDE = register("example/player_override", () -> createPlayer(LcPlayerAnimationDemo.Mode.OVERRIDE));
+	LcAnimationDefinitionRef PLAYER_IDLE = register("example/player_idle", () -> createPlayer(LcPlayerAnimationDemo.Mode.IDLE));
+	LcAnimationDefinitionRef PLAYER_DYNAMIC = register("example/player_dynamic", () -> createPlayer(LcPlayerAnimationDemo.Mode.DYNAMIC));
 	String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
 
 	public static void init() {
-		LcAnimationDefinitions.register(LcAnimationDemo.DEFINITION_ID, LcAnimationExampleDefinitions::create);
-		LcAnimationDefinitions.register(LcItemAnimationSession.DEFINITION_ID, LcAnimationExampleDefinitions::createItem);
+	}
 
-		for (var mode : LcPlayerAnimationDemo.Mode.values()) {
-			LcAnimationDefinitions.register(mode.definitionId(), () -> createPlayer(mode));
-		}
+	private static LcAnimationDefinitionRef register(String path, Supplier<LcAnimationDefinition> definition) {
+		return LcAnimationDefinitions.register(Lobecorp.id(path), definition);
 	}
 
 	private static LcAnimationDefinition createPlayer(LcPlayerAnimationDemo.Mode mode) {

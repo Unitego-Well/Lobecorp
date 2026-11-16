@@ -1,14 +1,18 @@
 package org.unitego.lobecorp.network.tc.virtualentity;
 
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHost;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityLevelData;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.UUID;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 
 public interface VirtualEntitySync {
 	static void send(ServerLevel level, VirtualEntityLevelData data) {
@@ -16,28 +20,25 @@ public interface VirtualEntitySync {
 			data.observers().clear();
 			return;
 		}
-		var connected = new HashSet<UUID>();
+		var connected = Collections.newSetFromMap(new IdentityHashMap<ServerPlayer, Boolean>());
 		for (var player : level.players()) {
-			connected.add(player.getUUID());
-			var known = data.observers().computeIfAbsent(player.getUUID(), _ -> new Long2LongOpenHashMap());
+			connected.add(player);
+			var known = data.observers().computeIfAbsent(player, _ -> new Long2ObjectOpenHashMap<>());
 			var updates = new ArrayList<VirtualEntityStatePayload.State>();
 			var removed = new ArrayList<Long>();
 			for (var entity : data.entities().values()) {
-				if (!entity.type().synchronizedState() || entity.isRemoved() || player.position().distanceToSqr(entity.position())
-						> (double) entity.type().trackingRange() * entity.type().trackingRange()) {
+				if (!visibleTo(player, entity)) {
 					continue;
 				}
-				if (known.getOrDefault(entity.id(), -1L) != entity.revision()) {
-					if (!known.containsKey(entity.id()) || !(entity instanceof DynamicVirtualEntity)
-							|| level.getGameTime() % 5 == 0) {
-						updates.add(VirtualEntityStatePayload.State.of(entity));
-					}
+				var previous = known.get(entity.id());
+				if (previous == null || previous.revision() != entity.revision()
+						&& (previous.stateRevision() != entity.stateRevision() || level.getGameTime() % 5 == 0)) {
+					updates.add(VirtualEntityStatePayload.State.of(entity));
 				}
 			}
 			for (long id : known.keySet()) {
 				var entity = data.entities().get(id);
-				if (entity == null || !entity.type().synchronizedState() || entity.isRemoved() || player.position().distanceToSqr(entity.position())
-						> (double) entity.type().trackingRange() * entity.type().trackingRange()) {
+				if (entity == null || !visibleTo(player, entity)) {
 					removed.add(id);
 				}
 			}
@@ -46,10 +47,42 @@ public interface VirtualEntitySync {
 						level.getGameTime(), updates, removed));
 				removed.forEach(known::remove);
 				for (var state : updates) {
-					known.put(state.id(), data.entities().get(state.id()).revision());
+					var entity = data.entities().get(state.id());
+					known.put(state.id(), new VirtualEntityLevelData.Observation(entity.revision(), entity.stateRevision()));
 				}
 			}
 		}
 		data.observers().keySet().retainAll(connected);
+	}
+
+	static boolean visibleTo(ServerPlayer player, VirtualEntity entity) {
+		return entity.type().synchronizedState() && trackedBy(player, entity);
+	}
+
+	static boolean trackedBy(ServerPlayer player, VirtualEntity entity) {
+		if (entity.isRemoved() || !entity.host().isAvailable(entity)
+				|| player.position().distanceToSqr(entity.position())
+				> (double) entity.type().trackingRange() * entity.type().trackingRange()) {
+			return false;
+		}
+
+		var chunk = ChunkPos.containing(BlockPos.containing(entity.position()));
+		if (!player.getChunkTrackingView().contains(chunk.x(), chunk.z(), false)) {
+			return false;
+		}
+
+		if (entity.host() instanceof IVirtualEntityHost.EntityHost host) {
+			var owner = host.resolve();
+			if (owner == null) {
+				return false;
+			}
+			if (owner != player && owner.distanceToSqr(player)
+					> Math.pow(owner.getType().clientTrackingRange() * 16.0, 2)) {
+				return false;
+			}
+		}
+
+		var parent = entity.host().parent();
+		return parent == null || trackedBy(player, parent);
 	}
 }

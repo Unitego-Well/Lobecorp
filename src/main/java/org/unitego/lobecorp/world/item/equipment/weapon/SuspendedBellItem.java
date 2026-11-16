@@ -7,6 +7,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SuspendedBellSkills;
+import org.unitego.lobecorp.registry.world.entity.skill.SkillEffects;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
@@ -14,6 +15,8 @@ import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillEffectEntry;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.component.equipment.IWeaponComponent;
@@ -35,35 +38,35 @@ public class SuspendedBellItem extends EgoWeaponItem {
 
 	public static ItemSkills skills() {
 		return new ItemSkills(List.of(
-				entry("a1", 3, 8, 6, 0, 3, 6),
-				entry("a2", 5, 10, 8, 0, 3, 8),
-				entry("c1", 2, 8, 8, 12, 4, 10),
-				entry("ground_cast", 1, 6, 5, 0, 4, 6),
-				entry("throw", 3, 6, 5, 0, 4, 6),
-				entry("recall", 0, 4, 4, 0, 3, 0),
-				entry("charge", 0, -1, 6, 0, 4, 10),
-				entry("air_swing", 2, 8, 4, 0, 3, 6),
-				entry("kick", 1, 6, 4, 0, 2, 4),
-				entry("dive", 0, 30, 6, 10, 4, 12),
-				entry("brace", 0, -1, 4, 0, 3, 0)
+				entry(SuspendedBellMotion.A1, 3, 8, 6, 0, 3, 6),
+				entry(SuspendedBellMotion.A2, 5, 10, 8, 0, 3, 8),
+				entry(SuspendedBellMotion.C1, 2, 8, 8, 12, 4, 10),
+				entry(SuspendedBellMotion.GROUND_CAST, 1, 6, 5, 0, 4, 6),
+				entry(SuspendedBellMotion.THROW, 3, 6, 5, 0, 4, 6),
+				entry(SuspendedBellMotion.RECALL, 0, 4, 4, 0, 3, 0),
+				entry(SuspendedBellMotion.CHARGE, 0, -1, 6, 0, 4, 10),
+				entry(SuspendedBellMotion.AIR_SWING, 2, 8, 4, 0, 3, 6),
+				entry(SuspendedBellMotion.KICK, 1, 6, 4, 0, 2, 4),
+				entry(SuspendedBellMotion.DIVE, 0, 30, 6, 10, 4, 12),
+				entry(SuspendedBellMotion.BRACE, 0, -1, 4, 0, 3, 0)
 		), List.of());
 	}
 
-	private static ItemSkillEntry entry(String action, int windup, int duration, int recovery,
+	private static ItemSkillEntry entry(SuspendedBellMotion action, int windup, int duration, int recovery,
 	                                    int cooldown, double range, double amount) {
-		return ItemSkillEntry.preset(Lobecorp.id("bell/" + action), Lobecorp.id("suspended_bell"))
-				.configure(new SkillParameters(windup, duration, recovery, cooldown, action, range))
-				.withCooldownGroup(Lobecorp.id("suspended_bell/" + action))
+		return ItemSkillEntry.preset(Lobecorp.id("bell/" + action.getSerializedName()), SuspendedBellSkills.ACTION.getId())
+				.configure(new SuspendedBellParameters(new SkillParameters(windup, duration, recovery, cooldown), action, range))
+				.withCooldownGroup(Lobecorp.id("suspended_bell/" + action.getSerializedName()))
 				.withEffects(List.of(
-						new SkillEffectEntry("contact", Lobecorp.id("bell_damage"), amount),
-						new SkillEffectEntry("throw", Lobecorp.id("bell_link"), amount),
-						new SkillEffectEntry("recall", Lobecorp.id("bell_link"), 0),
-						new SkillEffectEntry("pull", Lobecorp.id("bell_link"), 0),
-						new SkillEffectEntry("fall", Lobecorp.id("bell_link"), 0),
-						new SkillEffectEntry("throw_down", Lobecorp.id("bell_link"), amount),
-						new SkillEffectEntry("abort_fall", Lobecorp.id("bell_link"), 0),
-						new SkillEffectEntry("swing", Lobecorp.id("bell_link"), 0),
-						new SkillEffectEntry("land", Lobecorp.id("bell_link"), amount)));
+						new SkillEffectEntry("contact", SkillEffects.BELL_DAMAGE, amount),
+						new SkillEffectEntry("throw", SkillEffects.BELL_LINK, amount),
+						new SkillEffectEntry("recall", SkillEffects.BELL_LINK, 0),
+						new SkillEffectEntry("pull", SkillEffects.BELL_LINK, 0),
+						new SkillEffectEntry("fall", SkillEffects.BELL_LINK, 0),
+						new SkillEffectEntry("throw_down", SkillEffects.BELL_LINK, amount),
+						new SkillEffectEntry("abort_fall", SkillEffects.BELL_LINK, 0),
+						new SkillEffectEntry("swing", SkillEffects.BELL_LINK, 0),
+						new SkillEffectEntry("land", SkillEffects.BELL_LINK, amount)));
 	}
 
 	@Override
@@ -79,32 +82,32 @@ public class SuspendedBellItem extends EgoWeaponItem {
 		var hints = new ArrayList<ItemOperationHint>();
 		var active = EntitySkillUtil.getActiveSkills(player).stream()
 				.filter(runtime -> runtime.skill().definition() == SuspendedBellSkills.ACTION.get()).findFirst().orElse(null);
-		String motion = active == null ? "" : SuspendedBellSkill.motion(active);
+		var motion = active == null ? SuspendedBellMotion.NONE : SuspendedBellSkill.motion(active);
 		var head = SuspendedBellHead.find(player, hand);
 		boolean ready = active == null || active.isInterruptibleBySkill();
-		String attack = head != null ? player.onGround() ? "recall" : "kick"
-				: motion.equals("a1") ? "a2" : player.onGround() ? "a1" : "air_swing";
+		var attack = head != null ? player.onGround() ? SuspendedBellMotion.RECALL : SuspendedBellMotion.KICK
+				: motion == SuspendedBellMotion.A1 ? SuspendedBellMotion.A2 : player.onGround() ? SuspendedBellMotion.A1 : SuspendedBellMotion.AIR_SWING;
 		hints.add(hint(ItemOperation.ATTACK, ItemOperationPhase.SHORT_PRESS, attack, ready));
-		hints.add(hint(ItemOperation.ATTACK, ItemOperationPhase.LONG_PRESS, "charge", ready));
-		String alternate = motion.equals("a2")
-				? active.state() == EntitySkillRuntime.SkillState.WINDUP ? "ground_cast"
-				: active.isSuccessful() ? "c1"
-				: active.state() == EntitySkillRuntime.SkillState.ACTIVE ? "fold" : "throw"
-				: head == null ? "throw" : "recall";
+		hints.add(hint(ItemOperation.ATTACK, ItemOperationPhase.LONG_PRESS, SuspendedBellMotion.CHARGE, ready));
+		var alternate = motion == SuspendedBellMotion.A2
+				? active.state() == EntitySkillRuntime.SkillState.WINDUP ? SuspendedBellMotion.GROUND_CAST
+				: active.isSuccessful() ? SuspendedBellMotion.C1
+				: active.state() == EntitySkillRuntime.SkillState.ACTIVE ? SuspendedBellMotion.FOLD : SuspendedBellMotion.THROW
+				: head == null ? SuspendedBellMotion.THROW : SuspendedBellMotion.RECALL;
 		hints.add(hint(ItemOperation.USE, ItemOperationPhase.SHORT_PRESS, alternate,
-				ready || alternate.equals("fold") && active.activeTicks() < 3));
-		hints.add(hint(ItemOperation.USE, ItemOperationPhase.LONG_PRESS, "brace", ready && head != null && head.anchored()));
-		if (motion.equals("brace")) {
+				ready || alternate == SuspendedBellMotion.FOLD && active.activeTicks() < 3));
+		hints.add(hint(ItemOperation.USE, ItemOperationPhase.LONG_PRESS, SuspendedBellMotion.BRACE, ready && head != null && head.anchored()));
+		if (motion == SuspendedBellMotion.BRACE) {
 			hints.add(new ItemOperationHint(ItemOperation.USE, ItemOperationPhase.RELEASE,
 					Component.translatable(WeaponHintTranslationKeys.DIVE_CONDITION), head != null && head.anchored()));
-		} else if (motion.equals("charge")) {
+		} else if (motion == SuspendedBellMotion.CHARGE) {
 			hints.add(hint(ItemOperation.ATTACK, ItemOperationPhase.RELEASE,
-					player.isShiftKeyDown() ? "spin" : "a1", true));
+					player.isShiftKeyDown() ? SuspendedBellMotion.SPIN : SuspendedBellMotion.A1, true));
 		}
 		return List.copyOf(hints);
 	}
 
-	private static ItemOperationHint hint(ItemOperation operation, ItemOperationPhase phase, String action, boolean ready) {
+	private static ItemOperationHint hint(ItemOperation operation, ItemOperationPhase phase, SuspendedBellMotion action, boolean ready) {
 		return new ItemOperationHint(operation, phase, Component.translatable(WeaponHintTranslationKeys.ACTIONS.get(action)), ready);
 	}
 
@@ -142,10 +145,10 @@ public class SuspendedBellItem extends EgoWeaponItem {
 			if (active == null) {
 				return WeaponSkillUtil.castEntry(player, this, hand, Lobecorp.id("bell/a1"));
 			}
-			return SuspendedBellSkill.motion(active).equals("a1")
+			return SuspendedBellSkill.motion(active) == SuspendedBellMotion.A1
 					&& WeaponSkillUtil.castEntry(player, this, hand, Lobecorp.id("bell/a2"));
 		}
-		if (active != null && SuspendedBellSkill.motion(active).equals("a2")) {
+		if (active != null && SuspendedBellSkill.motion(active) == SuspendedBellMotion.A2) {
 			if (active.state() == EntitySkillRuntime.SkillState.WINDUP) {
 				return WeaponSkillUtil.castEntry(player, this, hand, Lobecorp.id("bell/ground_cast"));
 			}

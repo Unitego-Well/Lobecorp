@@ -9,9 +9,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.damage.ILcDamageContainer;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
@@ -152,13 +154,32 @@ public class LcDamageUtil {
 		}
 	}
 
+	public static @Nullable LcDamageContext context(@Nullable DamageContainer container) {
+		return container == null ? null : ((ILcDamageContainer) container).lobecorp$getDamageContext();
+	}
+
+	public static void incoming(LivingIncomingDamageEvent event) {
+		if (event.isCanceled()) {
+			return;
+		}
+
+		var context = LcDamageContext.create(event.getSource());
+		((ILcDamageContainer) event.getContainer()).lobecorp$setDamageContext(context);
+	}
+
+	public static void shieldBlock(LivingShieldBlockEvent event) {
+		var context = context(event.getDamageContainer());
+		if (context != null && context.hasIndependentResources() && !context.hasHealthDamage()) {
+			event.setBlocked(false);
+		}
+	}
+
 	/// 沿用原版受击流程，每次接受的命中只进入一次生命伤害管线。
 	public static void actuallyHurt(LivingEntity entity, ServerLevel level, DamageSource source, float amount,
 	                                Operation<Void> original) {
-		ILivingEntityExpand access = entity;
-		LcDamageContext context = access.lobecorp$getDamageContext();
-		DamageContainer container = access.lobecorp$getDamageContainer();
-		if (context == null || container == null) {
+		var container = entity.lobecorp$getDamageContainer();
+		var context = context(container);
+		if (context == null) {
 			original.call(level, source, amount);
 			return;
 		}
@@ -170,7 +191,7 @@ public class LcDamageUtil {
 	}
 
 	public static float afterDamagePre(LivingEntity entity, DamageContainer container, float damage) {
-		LcDamageContext context = entity.lobecorp$getDamageContext();
+		var context = context(container);
 		if (context == null || !context.isPrepared()) {
 			if (damage > 0) {
 				entity.lobecorp$setShieldBlocked(false);

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.entity.skill.equipment;
 
 import net.minecraft.world.entity.player.Player;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -27,7 +28,8 @@ public class LifeForADaredevilSpecialSkill extends EntitySkill<Player> {
 
 	@Override
 	public void onWindupStart(Player player, EntitySkillRuntime<Player> runtime) {
-		LifeForADaredevilSkill.begin(player, runtime, "special", 40, new int[]{14, 26}, new int[]{23, 37}, new int[]{10, 3});
+		LifeForADaredevilSkill.begin(player, runtime, EgoWeaponAnimationDefinitions.LIFE_FOR_A_DAREDEVIL_SPECIAL,
+				3, new int[]{10, 5}, 40, new int[]{14, 26}, new int[]{23, 37}, new int[]{10, 3});
 	}
 
 	@Override

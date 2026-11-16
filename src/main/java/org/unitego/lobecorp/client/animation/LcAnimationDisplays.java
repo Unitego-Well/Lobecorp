@@ -43,6 +43,7 @@ import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHost;
 
 import java.util.*;
 
@@ -101,7 +102,7 @@ public class LcAnimationDisplays {
 		var entity = new StaticVirtualEntity(VirtualEntityTypes.STATIC.get(), level);
 		entity.setModel(animationId, texture);
 		entity.setModelTarget(targetId);
-		VirtualEntities.add(entity);
+		VirtualEntities.add(entity, IVirtualEntityHost.level(level));
 	}
 
 	public static void registerItem(UUID targetId, ItemStack stack, ItemDisplayContext context) {

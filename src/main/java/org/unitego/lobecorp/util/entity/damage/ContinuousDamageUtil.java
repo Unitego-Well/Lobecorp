@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.entity.damage;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
@@ -16,6 +17,7 @@ import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.tag.ContinuousDamageTags;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageTypeStack;
+import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 
 import java.util.Map;
 
@@ -119,7 +121,7 @@ public class ContinuousDamageUtil {
 			var stack = entry.getValue();
 			if (state.get(entry.getKey()) == stack && stack.type().value().periodic()
 					&& stack.schedule().sharedRemaining() == 0) {
-				trigger(entity, state, entry.getKey(), stack, DamageActions.PERIODIC, 1);
+				trigger(entity, state, entry.getKey(), stack, DamageActions.PERIODIC.getId(), 1);
 			}
 			if (!entity.isAlive()) {
 				return;
@@ -151,6 +153,10 @@ public class ContinuousDamageUtil {
 		}
 
 		state.sampleMotion(entity.position(), entity.getYRot(), entity.getXRot(), slot, entity.getMainHandItem());
+	}
+
+	public static void report(LivingEntity entity, Holder<DamageActionType> action, String detail, int units) {
+		report(entity, action.unwrapKey().orElseThrow().identifier(), detail, units);
 	}
 
 	public static void report(LivingEntity entity, Identifier action, String detail, int units) {

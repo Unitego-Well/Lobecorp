@@ -11,7 +11,7 @@ public class EgoWeaponEffectUtil {
 	}
 
 	public static void killed(LivingEntity owner, LivingEntity target, net.minecraft.world.damagesource.DamageSource source) {
-		var context = ((org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource) source).lobecorp$getEquipmentAttack();
+		var context = source.lobecorp$getEquipmentAttack();
 		var weapon = context != null ? context.weapon()
 				: source.getWeaponItem() != null && source.getWeaponItem().getItem() instanceof IEgoWeapon item ? item : null;
 		if (!owner.level().isClientSide() && weapon != null) {

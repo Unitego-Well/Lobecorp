@@ -26,7 +26,7 @@ public class ConductorAbilities {
 		if (mob.level().isClientSide()) {
 			return false;
 		}
-		Definition definition = ConductorAbilityRegistry.DEFINITIONS.getOrDefault(mob.getType(), Map.of()).get(id);
+		Definition definition = ConductorAbilityRegistry.definition(mob.getType(), id);
 
 		if (definition == null || !definition.ability().supports(mob)) {
 			return false;
@@ -45,7 +45,7 @@ public class ConductorAbilities {
 		if (mob.level().isClientSide()) {
 			return false;
 		}
-		Definition definition = ConductorAbilityRegistry.DEFINITIONS.getOrDefault(mob.getType(), Map.of()).get(id);
+		Definition definition = ConductorAbilityRegistry.definition(mob.getType(), id);
 
 		if (definition == null) {
 			return false;
@@ -68,7 +68,7 @@ public class ConductorAbilities {
 	public static Collection<IConductorAbility> forMob(Mob mob) {
 		List<IConductorAbility> available = new ArrayList<>();
 
-		for (Map.Entry<Identifier, Definition> entry : ConductorAbilityRegistry.DEFINITIONS.getOrDefault(mob.getType(), Map.of()).entrySet()) {
+		for (Map.Entry<Identifier, Definition> entry : ConductorAbilityRegistry.definitions(mob.getType()).entrySet()) {
 			if (get(mob, entry.getKey()) != null) {
 				available.add(entry.getValue().ability());
 			}
@@ -78,7 +78,7 @@ public class ConductorAbilities {
 	}
 
 	public static ConductorAbilityRuntime runtime(Mob mob, Identifier id) {
-		Definition definition = ConductorAbilityRegistry.DEFINITIONS.getOrDefault(mob.getType(), Map.of()).get(id);
+		Definition definition = ConductorAbilityRegistry.definition(mob.getType(), id);
 
 		if (definition == null || !owns(mob, id, definition) || !definition.ability().supports(mob)) {
 			return null;

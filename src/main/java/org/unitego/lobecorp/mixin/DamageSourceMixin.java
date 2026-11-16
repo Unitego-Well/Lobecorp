@@ -24,10 +24,10 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 	@Unique
 	private @Nullable EgoWeaponDamageContext lobecorp$equipmentAttack;
 	@Unique
-	private final Set<TagKey<DamageType>> lobecorp$modifiableTags = new HashSet<>();
+	private @Nullable Set<TagKey<DamageType>> lobecorp$modifiableTags;
 	/// 需要从原始及动态伤害标签中排除的标签。
 	@Unique
-	private final Set<TagKey<DamageType>> lobecorp$eliminateTags = new HashSet<>();
+	private @Nullable Set<TagKey<DamageType>> lobecorp$eliminateTags;
 	@Shadow
 	@Final
 	private Holder<DamageType> type;
@@ -44,33 +44,64 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 
 	@Override
 	public Set<TagKey<DamageType>> lobecorp$getModifiableTags() {
+		if (lobecorp$modifiableTags == null) {
+			return Set.of();
+		}
+
 		Set<TagKey<DamageType>> hashSet = new HashSet<>(lobecorp$modifiableTags);
-		hashSet.removeAll(lobecorp$eliminateTags);
+		if (lobecorp$eliminateTags != null) {
+			hashSet.removeAll(lobecorp$eliminateTags);
+		}
 		return Collections.unmodifiableSet(hashSet);
 	}
 
 	@Override
 	public Set<TagKey<DamageType>> lobecorp$getAllTags() {
-		Set<TagKey<DamageType>> hashSet = new HashSet<>(lobecorp$modifiableTags);
+		Set<TagKey<DamageType>> hashSet = lobecorp$modifiableTags == null
+				? new HashSet<>() : new HashSet<>(lobecorp$modifiableTags);
 		hashSet.addAll(type.tags().toList());
-		hashSet.removeAll(lobecorp$eliminateTags);
+		if (lobecorp$eliminateTags != null) {
+			hashSet.removeAll(lobecorp$eliminateTags);
+		}
 		return Collections.unmodifiableSet(hashSet);
 	}
 
 	@Override
 	public boolean lobecorp$remove(TagKey<DamageType> tag) {
 		// 非短路运算确保两个标签集合均完成更新。
-		return (!lobecorp$modifiableTags.isEmpty() && lobecorp$modifiableTags.remove(tag)) | lobecorp$eliminateTags.add(tag);
+		boolean removed = lobecorp$modifiableTags != null && lobecorp$modifiableTags.remove(tag);
+		if (removed && lobecorp$modifiableTags.isEmpty()) {
+			lobecorp$modifiableTags = null;
+		}
+		return removed | lobecorp$eliminateTagSet().add(tag);
 	}
 
 	@Override
 	public boolean lobecorp$add(TagKey<DamageType> tag) {
 		// 非短路运算确保两个标签集合均完成更新。
-		return lobecorp$modifiableTags.add(tag) | lobecorp$eliminateTags.remove(tag);
+		boolean added = lobecorp$modifiableTagSet().add(tag);
+		return added | (lobecorp$eliminateTags != null && lobecorp$eliminateTags.remove(tag));
 	}
 
 	@WrapMethod(method = "is(Lnet/minecraft/tags/TagKey;)Z")
 	private boolean lobecorp$is(TagKey<DamageType> tag, Operation<Boolean> original) {
-		return !lobecorp$eliminateTags.contains(tag) && ((!lobecorp$modifiableTags.isEmpty() && lobecorp$modifiableTags.contains(tag)) || original.call(tag));
+		return (lobecorp$eliminateTags == null || !lobecorp$eliminateTags.contains(tag))
+				&& (lobecorp$modifiableTags != null && lobecorp$modifiableTags.contains(tag) || original.call(tag));
+	}
+
+	@Unique
+	private Set<TagKey<DamageType>> lobecorp$modifiableTagSet() {
+		if (lobecorp$modifiableTags == null) {
+			lobecorp$modifiableTags = new HashSet<>();
+		}
+		return lobecorp$modifiableTags;
+	}
+
+	@Unique
+	private Set<TagKey<DamageType>> lobecorp$eliminateTagSet() {
+		if (lobecorp$eliminateTags == null) {
+			lobecorp$eliminateTags = new HashSet<>();
+		}
+		return lobecorp$eliminateTags;
 	}
 }

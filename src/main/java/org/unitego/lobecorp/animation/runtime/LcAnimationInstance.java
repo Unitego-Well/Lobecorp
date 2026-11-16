@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
+import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
+import org.unitego.lobecorp.animation.definition.ILcAnimationBehavior;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
@@ -38,6 +40,7 @@ public class LcAnimationInstance {
 	private final ILcTransformTarget ownerTarget;
 	private final Identifier definitionId;
 	private final LcAnimationDefinition definition;
+	private final List<ILcAnimationBehavior> behaviors;
 	private final Map<String, Double> parameters = new LinkedHashMap<>();
 	private final List<LcAttachmentBinding> attachments = new ArrayList<>();
 	private LcAnimationContent content;
@@ -59,6 +62,7 @@ public class LcAnimationInstance {
 	private boolean stopped;
 	private boolean finishPending;
 	private boolean automaticStop = true;
+	private int startedBehaviorCount;
 	private long lastTick = Long.MIN_VALUE;
 	private long timelineRevision;
 	private double lastDeltaSeconds;
@@ -77,6 +81,7 @@ public class LcAnimationInstance {
 		this.playerPolicy = definition.playerPolicy();
 		this.startedTick = level.getGameTime();
 		installContent(definition.derive(source));
+		this.behaviors = definition.createBehaviors();
 		var sampled = sampleResult(0, 0, parameters);
 		rawPose = sampled.pose();
 		poseOverrides = consumeOverrideRootChannels(sampled.overrides());
@@ -123,6 +128,10 @@ public class LcAnimationInstance {
 		return definition;
 	}
 
+	public <T extends ILcAnimationBehavior> T behavior(LcAnimationBehaviorKey<T> key) {
+		return key.type().cast(behaviors.get(definition.behaviorIndex(key)));
+	}
+
 	/// 显式跳转或内容替换的版本，用于丢弃外部连续检测历史。
 	public long timelineRevision() {
 		return timelineRevision;
@@ -142,6 +151,10 @@ public class LcAnimationInstance {
 
 	public boolean isStopped() {
 		return stopped;
+	}
+
+	public LcAnimationTermination termination() {
+		return termination;
 	}
 
 	public @Nullable LcPlayerAnimationPolicy playerPolicy() {
@@ -181,11 +194,7 @@ public class LcAnimationInstance {
 		parameters.put(parameter, value);
 
 		try {
-			var sampled = sampleResult(sampleTime(timeSeconds), 0, new LinkedHashMap<>(parameters));
-			var consumed = consumeRootChannels(sampled.pose());
-			rawPose = sampled.pose();
-			poseOverrides = consumeOverrideRootChannels(sampled.overrides());
-			pose = consumed;
+			rebasePose();
 		} catch (RuntimeException | Error exception) {
 			parameters.clear();
 			parameters.putAll(previousParameters);
@@ -198,6 +207,21 @@ public class LcAnimationInstance {
 
 	public Map<String, Double> parameters() {
 		return Map.copyOf(parameters);
+	}
+
+	/// 行为状态改变采样参数后重建当前位置的根运动基线，不推进时间或重放动作。
+	/// 采样失败保留原姿态；行为自己的状态由调用方恢复或交由播放异常处理终止。
+	public void rebasePose() {
+		if (stopped) {
+			return;
+		}
+
+		var sampled = sampleResult(sampleTime(timeSeconds), 0, new LinkedHashMap<>(parameters));
+		var consumed = consumeRootChannels(sampled.pose());
+		var overrides = consumeOverrideRootChannels(sampled.overrides());
+		rawPose = sampled.pose();
+		poseOverrides = overrides;
+		pose = consumed;
 	}
 
 	public void setSpeed(double value) {
@@ -325,6 +349,29 @@ public class LcAnimationInstance {
 	}
 
 	public void startActions() {
+		long revision = timelineRevision;
+
+		while (startedBehaviorCount < behaviors.size()) {
+			if (stopped) {
+				return;
+			}
+
+			var behavior = behaviors.get(startedBehaviorCount++);
+			behavior.onStart(this);
+		}
+
+		if (stopped) {
+			return;
+		}
+
+		if (!behaviors.isEmpty()) {
+			rebasePose();
+		}
+
+		if (revision != timelineRevision) {
+			return;
+		}
+
 		fireActions(-Double.MIN_VALUE, 0);
 		logDebug(Event.SERVER_START);
 	}
@@ -364,8 +411,17 @@ public class LcAnimationInstance {
 		var tickContext = new LcAnimationContext(this, sampleTime(timeSeconds), delta, parameters);
 		tickContext.usePose(pose);
 
-		for (var action : definition.tickActions()) {
+		for (var action : definition.timeline().tickActions()) {
 			action.accept(tickContext);
+
+			if (stopped || revision != timelineRevision) {
+				return;
+			}
+		}
+
+		for (int index = 0; index < startedBehaviorCount; index++) {
+			var behavior = behaviors.get(index);
+			behavior.onTick(tickContext);
 
 			if (stopped || revision != timelineRevision) {
 				return;
@@ -419,11 +475,21 @@ public class LcAnimationInstance {
 		LcAttachments.releaseWriter(level, ownerTarget.identity(), this);
 		attachments.forEach(LcAttachmentBinding::release);
 		attachments.clear();
-		for (var action : definition.stopActions()) {
+		for (var action : definition.timeline().stopActions()) {
 			try {
 				action.accept(this);
 			} catch (RuntimeException exception) {
 				Lobecorp.LOGGER.warn("动画终止回调失败：{}", id, exception);
+			}
+		}
+
+		for (int index = 0; index < startedBehaviorCount; index++) {
+			var behavior = behaviors.get(index);
+
+			try {
+				behavior.onStop(this);
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("动画行为终止失败：{}", id, exception);
 			}
 		}
 	}
@@ -445,8 +511,8 @@ public class LcAnimationInstance {
 	}
 
 	private void installContent(LcAnimationContent next) {
-		LcSkeleton nextSkeleton = LcSkeleton.parse(next.modelJson());
-		LcAnimationClip nextClip = LcAnimationClip.parse(next.animationJson(), definition.animationName());
+		LcSkeleton nextSkeleton = definition.skeleton(next);
+		LcAnimationClip nextClip = definition.clip(next);
 		LcRootMotion root = definition.rootMotion();
 
 		if (root != null) {
@@ -471,10 +537,10 @@ public class LcAnimationInstance {
 		LcSkeletalPose sampled = clip.sample(seconds, context);
 		var ownedBones = new LinkedHashSet<String>();
 
-		for (var modifier : definition.poseModifiers()) {
+		for (var behavior : behaviors) {
 			context.usePose(sampled);
-			sampled = modifier.operation().apply(context, sampled);
-			var declaredBones = modifier.ownedBones();
+			sampled = Objects.requireNonNull(behavior.modifyPose(context, sampled));
+			var declaredBones = behavior.ownedBones();
 			ownedBones.addAll(declaredBones == null ? sampled.bones().keySet() : declaredBones);
 		}
 
@@ -550,7 +616,7 @@ public class LcAnimationInstance {
 		long revision = timelineRevision;
 
 		for (long cycle = firstCycle; cycle <= lastCycle; cycle++) {
-			for (var action : definition.actions()) {
+			for (var action : definition.timeline().actions()) {
 				double timestamp = cycle * duration + action.seconds();
 
 				if (timestamp > previousTime && timestamp <= currentTime) {

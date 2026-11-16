@@ -45,7 +45,7 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 		var template = new HitboxTemplate(new BoxSize(2, 2.5, 2),
 				entity -> entity instanceof LivingEntity target && EgoEquipmentUtil.accepts(owner, target, weapon),
 				context -> {
-					if (hasUnavailableBoundSource()) {
+					if (!host().isAvailable(this) || !owner.isAlive()) {
 						return false;
 					}
 					if (!(context.target() instanceof LivingEntity target)) {

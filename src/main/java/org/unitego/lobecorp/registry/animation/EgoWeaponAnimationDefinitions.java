@@ -13,68 +13,126 @@ import java.util.Set;
 
 public interface EgoWeaponAnimationDefinitions {
 	Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID;
+	String SUSPENDED_BELL = "suspended_bell";
+	String LIFE_FOR_A_DAREDEVIL = "life_for_a_daredevil";
+	String ENTITY_PLAYER_PREFIX = "entity/player/";
+	String EQUIPMENT_PREFIX = "equipment/";
+
+	LcAnimationDefinitionRef SUSPENDED_BELL_HEAD = LcAnimationDefinitions.register(Lobecorp.id(EQUIPMENT_PREFIX + SUSPENDED_BELL + "/head"), () ->
+			LcAnimationDefinition.wrap(Lobecorp.id(EQUIPMENT_PREFIX + SUSPENDED_BELL),
+					Lobecorp.id(EQUIPMENT_PREFIX + SUSPENDED_BELL), "idle").build());
+	LcAnimationDefinitionRef SOLEMN_LAMENT_SINGLE_FIRE = registerImported("equipment/solemn_lament/single_fire_1", Lobecorp.id("entity/player/solemn_lament"), "single_fire_1",
+			Set.of("body", "right_arm", "right_item"));
+	LcAnimationDefinitionRef SOLEMN_LAMENT_DOUBLE_FIRE = registerImported("equipment/solemn_lament/double_fire_1", Lobecorp.id("entity/player/solemn_lament"), "double_fire_1",
+			Set.of("body", "right_arm", "left_arm", "right_item", "left_item"));
+	LcAnimationDefinitionRef SOLEMN_LAMENT_SINGLE_IDLE = registerSolemnHeld("single_idle");
+	LcAnimationDefinitionRef SOLEMN_LAMENT_SINGLE_RUN = registerSolemnHeld("single_run");
+	LcAnimationDefinitionRef SOLEMN_LAMENT_SINGLE_IDLE_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/solemn_lament/single_idle_mirrored"), SOLEMN_LAMENT_SINGLE_IDLE, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef SOLEMN_LAMENT_SINGLE_RUN_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/solemn_lament/single_run_mirrored"), SOLEMN_LAMENT_SINGLE_RUN, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef SOLEMN_LAMENT_DOUBLE_IDLE = registerSolemnHeld("double_idle");
+	LcAnimationDefinitionRef SOLEMN_LAMENT_DOUBLE_RUN = registerSolemnHeld("double_run");
+	LcAnimationDefinitionRef LOVE_AND_HATE_STAFF_TO_PISTOL = registerImported("equipment/love_and_hate/staff_to_pistol", Lobecorp.id("entity/player/love_and_hate"), "staff_to_pistol",
+			Set.of("body", "right_arm", "left_arm", "right_item", "left_item"));
+	LcAnimationDefinitionRef LOVE_AND_HATE_IDLE = registerHeld("equipment/love_and_hate/staff_idle",
+			Lobecorp.id("entity/player/love_and_hate"), "staff_idle");
+	LcAnimationDefinitionRef LOVE_AND_HATE_WALK = registerHeld("equipment/love_and_hate/staff_walk",
+			Lobecorp.id("entity/player/love_and_hate"), "staff_walk");
+	LcAnimationDefinitionRef LOVE_AND_HATE_IDLE_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/love_and_hate/staff_idle_mirrored"), LOVE_AND_HATE_IDLE, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef LOVE_AND_HATE_WALK_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/love_and_hate/staff_walk_mirrored"), LOVE_AND_HATE_WALK, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef MAGIC_BULLET_FIRE = registerImported("equipment/magic_bullet/fire", Lobecorp.id("entity/player/magic_bullet"), "fire",
+			Set.of("body", "right_arm", "left_arm", "right_item", "left_item"));
+	LcAnimationDefinitionRef MAGIC_BULLET_AIM = registerImported("equipment/magic_bullet/aim_double", Lobecorp.id("entity/player/magic_bullet"), "aim_double",
+			Set.of("body", "right_arm", "left_arm", "right_item", "left_item"));
+	LcAnimationDefinitionRef MAGIC_BULLET_FIRE_LOOP = registerImported("equipment/magic_bullet/fire_loop", Lobecorp.id("entity/player/magic_bullet"), "fire_loop",
+			Set.of("body", "right_arm", "left_arm", "right_item", "left_item"));
+	LcAnimationDefinitionRef MAGIC_BULLET_IDLE = registerHeld("equipment/magic_bullet/idle",
+			Lobecorp.id("entity/player/magic_bullet"), "idle");
+	LcAnimationDefinitionRef MAGIC_BULLET_RUN = registerHeld("equipment/magic_bullet/run",
+			Lobecorp.id("entity/player/magic_bullet"), "run");
+	LcAnimationDefinitionRef MAGIC_BULLET_IDLE_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/magic_bullet/idle_mirrored"), MAGIC_BULLET_IDLE, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef MAGIC_BULLET_RUN_MIRRORED = LcAnimationDefinitions.registerMirrored(
+			Lobecorp.id("equipment/magic_bullet/run_mirrored"), MAGIC_BULLET_RUN, LcAnimationMirrors.PLAYER);
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_SPECIAL = registerLifeAnimation("special", "special_attack", 3, 5);
+
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_0 = registerLifeAnimation("0", "attack", 1, 10);
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_1 = registerLifeAnimation("1", "attack1", 3, 10);
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_2 = registerLifeAnimation("2", "attack2", 3, 10);
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_3 = registerLifeAnimation("3", "attack3", 3, 10);
+	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_4 = registerLifeAnimation("4", "attack4", 3, 20);
+
+	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = List.of(
+			LIFE_FOR_A_DAREDEVIL_ATTACK_0, LIFE_FOR_A_DAREDEVIL_ATTACK_1, LIFE_FOR_A_DAREDEVIL_ATTACK_2,
+			LIFE_FOR_A_DAREDEVIL_ATTACK_3, LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+
+	LcAnimationDefinitionRef SUSPENDED_BELL_A1 = registerBellAnimation("a1", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_A2 = registerBellAnimation("a2", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_C1 = registerBellAnimation("c1", Set.of("right_arm", "body"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_FOLD = registerBellAnimation("fold", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_GROUND_CAST = registerBellAnimation("ground_cast", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_THROW = registerBellAnimation("throw", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_RECALL = registerBellAnimation("recall", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_CHARGE = registerBellAnimation("charge", Set.of("right_arm", "left_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_BRACE = registerBellAnimation("brace", Set.of("right_arm", "left_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_REEL = registerBellAnimation("reel", Set.of("right_arm"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_DIVE = registerBellAnimation("dive", Set.of("right_arm", "body"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_LAND = registerBellAnimation("land", Set.of("right_arm", "body"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_AIR_SWING = registerBellAnimation("air_swing", Set.of("right_arm", "left_leg"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_KICK = registerBellAnimation("kick", Set.of("right_arm", "right_leg"));
+	LcAnimationDefinitionRef SUSPENDED_BELL_SPIN = registerBellAnimation("spin", Set.of("right_arm", "body"));
 
 	public static void init() {
-		registerImported("solemn_lament", "single_fire_1", "double_fire_1");
-		registerImported("love_and_hate", "staff_to_pistol");
-		registerImported("magic_bullet", "aim_double", "fire", "fire_loop");
-		LcAnimationDefinitions.register(Lobecorp.id("equipment/suspended_bell/head"), () ->
-				LcAnimationDefinition.wrap(Lobecorp.id("equipment/suspended_bell"),
-						Lobecorp.id("equipment/suspended_bell"), "idle").build());
-		for (String motion : List.of("a1", "a2", "c1", "fold", "ground_cast", "throw", "recall", "charge",
-				"brace", "reel", "dive", "land", "air_swing", "kick", "spin")) {
-			var bones = switch (motion) {
-				case "charge", "brace" -> Set.of("right_arm", "left_arm");
-				case "c1", "dive", "land", "spin" -> Set.of("right_arm", "body");
-				case "air_swing" -> Set.of("right_arm", "left_leg");
-				case "kick" -> Set.of("right_arm", "right_leg");
-				default -> Set.of("right_arm");
-			};
-			LcAnimationDefinitions.register(Lobecorp.id("equipment/suspended_bell/player/" + motion), () ->
-					LcAnimationDefinition.wrap(PLAYER_MODEL,
-									Lobecorp.id("entity/player/suspended_bell_player"), motion)
-							.playerAnimation(LcPlayerAnimationPolicy.fullOverride().withBones(bones)
-									.withLayer(PlayerAnimationLayers.ACTION)
-									.withChannels(Set.of(LcPlayerAnimationPolicy.Channel.ROTATION))
-									.withFadeTicks(2, 4).withShortestRotationTransitions().withFirstPersonArms(true)).build());
-		}
-		for (int i = 0; i < 5; i++) {
-			String clip = i == 0 ? "attack" : "attack" + i;
-			int fadeIn = i == 0 ? 1 : 3;
-			int fadeOut = i == 4 ? 20 : 10;
-			LcAnimationDefinitions.register(Lobecorp.id("equipment/life_for_a_daredevil/" + i), () ->
-					LcAnimationDefinition.wrap(PLAYER_MODEL,
-									Lobecorp.id("entity/player/life_for_a_daredevil"), clip)
-							.playerAnimation(LcPlayerAnimationPolicy.fullOverride().withLayer(PlayerAnimationLayers.ACTION)
-									.withFadeTicks(fadeIn, fadeOut)
-									.withShortestRotationTransitions().withFirstPersonArms(true))
-							.rootMotion(LcRootMotion.velocity("root",
-									Set.of(LcRootMotion.Axis.X, LcRootMotion.Axis.Z), true))
-							.onStop(LcRootMotion::stopVelocity).build());
-		}
-		LcAnimationDefinitions.register(Lobecorp.id("equipment/life_for_a_daredevil/special"), () ->
-				LcAnimationDefinition.wrap(PLAYER_MODEL,
-								Lobecorp.id("entity/player/life_for_a_daredevil"), "special_attack")
+	}
+
+	private static LcAnimationDefinitionRef registerSolemnHeld(String clip) {
+		return registerHeld("equipment/solemn_lament/" + clip, Lobecorp.id("entity/player/solemn_lament"), clip);
+	}
+
+	private static LcAnimationDefinitionRef registerHeld(String path, Identifier animation, String clip) {
+		return LcAnimationDefinitions.register(Lobecorp.id(path), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, animation, clip)
+						.playerAnimation(LcPlayerAnimationPolicy.fullOverride()
+								.withLayer(PlayerAnimationLayers.REGULAR)
+								.withFadeTicks(4, 4)
+								.withShortestRotationTransitions()
+								.withFirstPersonArms(true))
+						.build());
+	}
+
+	private static LcAnimationDefinitionRef registerBellAnimation(String clip, Set<String> bones) {
+		return LcAnimationDefinitions.register(Lobecorp.id("equipment/suspended_bell/player/" + clip), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, Lobecorp.id("entity/player/suspended_bell_player"), clip)
+						.playerAnimation(LcPlayerAnimationPolicy.fullOverride()
+								.withBones(bones)
+								.withLayer(PlayerAnimationLayers.ACTION)
+								.withChannels(Set.of(LcPlayerAnimationPolicy.Channel.ROTATION))
+								.withFadeTicks(2, 4)
+								.withShortestRotationTransitions()
+								.withFirstPersonArms(true))
+						.build());
+	}
+
+	private static LcAnimationDefinitionRef registerImported(String path, Identifier animation, String clip, Set<String> bones) {
+		return LcAnimationDefinitions.register(Lobecorp.id(path), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, animation, clip)
+						.playerAnimation(LcPlayerAnimationPolicy.fullOverride()
+								.withBones(bones)
+								.withLayer(PlayerAnimationLayers.ACTION)
+								.withFadeTicks(2, 4).withShortestRotationTransitions().withFirstPersonArms(true)).build());
+	}
+
+	private static LcAnimationDefinitionRef registerLifeAnimation(String key, String clip, int fadeIn, int fadeOut) {
+		return LcAnimationDefinitions.register(Lobecorp.id(EQUIPMENT_PREFIX + LIFE_FOR_A_DAREDEVIL + "/" + key), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, Lobecorp.id(ENTITY_PLAYER_PREFIX + LIFE_FOR_A_DAREDEVIL), clip)
 						.playerAnimation(LcPlayerAnimationPolicy.fullOverride().withLayer(PlayerAnimationLayers.ACTION)
-								.withFadeTicks(3, 5)
-								.withShortestRotationTransitions().withFirstPersonArms(true))
-						.rootMotion(LcRootMotion.velocity("root",
-								Set.of(LcRootMotion.Axis.X, LcRootMotion.Axis.Z), true))
+								.withFadeTicks(fadeIn, fadeOut).withShortestRotationTransitions().withFirstPersonArms(true))
+						.rootMotion(LcRootMotion.velocity("root", Set.of(LcRootMotion.Axis.X, LcRootMotion.Axis.Z), true))
 						.onStop(LcRootMotion::stopVelocity).build());
 	}
 
-	private static void registerImported(String weapon, String... clips) {
-		var animation = Lobecorp.id("entity/player/" + weapon);
-		for (String clip : clips) {
-			LcAnimationDefinitions.register(Lobecorp.id("equipment/" + weapon + "/" + clip), () ->
-					LcAnimationDefinition.wrap(PLAYER_MODEL, animation, clip)
-							.playerAnimation(LcPlayerAnimationPolicy.fullOverride()
-									.withBones(weapon.equals("love_and_hate") || !clip.equals("single_fire_1")
-											? Set.of("body", "right_arm", "left_arm", "right_item", "left_item")
-											: Set.of("body", "right_arm", "right_item"))
-									.withLayer(PlayerAnimationLayers.ACTION)
-									.withFadeTicks(2, 4).withShortestRotationTransitions().withFirstPersonArms(true)).build());
-		}
-	}
 }
 

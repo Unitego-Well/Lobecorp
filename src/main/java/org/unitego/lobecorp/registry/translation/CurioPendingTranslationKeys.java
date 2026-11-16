@@ -15,8 +15,8 @@ public interface CurioPendingTranslationKeys {
 			"缺定义：理解眼饰的专属效果、最终数值未定义，模型仍缺失。");
 	String COMPREHENSION_BACK_VERSION = TranslationRegistry.register(
 			"item.lobecorp.comprehension_back_curios.pending.version",
-			"Pending: tentacle damage, damage type, hit window and ALEPH version differences are undefined. Only animations are available.",
-			"缺定义：理解背饰的触手伤害、类型、命中窗口与ALEPH版本差异未定义；当前仅有动作。");
+			"Pending: ALEPH version differences are undefined.",
+			"待定义：ALEPH版本差异。");
 	String DISCORD_PANIC = TranslationRegistry.register(
 			"item.lobecorp.discord_curios.pending.panic",
 			"Pending: employee panic rules are unavailable; current immunity only checks non-depleting health or resource damage.",

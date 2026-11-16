@@ -14,9 +14,9 @@ public interface LcItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
 
 	static void init(IEventBus iEventBus) {
-		FoodItems.init();
-		TestItems.init();
-		WarpItems.init();
+		FoodItems.init(iEventBus);
+		TestItems.init(iEventBus);
+		WarpItems.init(iEventBus);
 		REGISTER.register(iEventBus);
 		EgoCuriosItems.init(iEventBus);
 		EgoWeaponItems.init(iEventBus);

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.network.tc.virtualentity;
 
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -39,7 +40,8 @@ public record VirtualEntityEventPayload(Identifier dimension, Identifier typeId,
 
 	@Override
 	public void work(IPayloadContext context, AbstractClientPlayer player) {
-		if (!player.level().dimension().identifier().equals(dimension) || player.level().getGameTime() > expiresAt) {
+		if (!player.level().dimension().identifier().equals(dimension) || player.level().getGameTime() > expiresAt
+				|| !player.level().hasChunkAt(BlockPos.containing(position))) {
 			return;
 		}
 		var data = VirtualEntities.data(player.level());

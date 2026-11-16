@@ -9,7 +9,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
@@ -35,7 +34,7 @@ public class EgoEquipmentEventUtil {
 			event.setCanceled(true);
 			return;
 		}
-		var bridge = (IEquipmentDamageSource) event.getSource();
+		var bridge = event.getSource();
 		var context = bridge.lobecorp$getEquipmentAttack();
 		if (context == null) {
 			if (!(attacker instanceof Player)) {
@@ -64,7 +63,7 @@ public class EgoEquipmentEventUtil {
 		if (!source.is(EgoEquipmentTags.NATIVE_ATTACK) || !(source.getEntity() instanceof LivingEntity attacker)) {
 			return;
 		}
-		var context = ((IEquipmentDamageSource) source).lobecorp$getEquipmentAttack();
+		var context = source.lobecorp$getEquipmentAttack();
 		if (context == null || !context.firstHit(target)) {
 			return;
 		}
@@ -82,7 +81,7 @@ public class EgoEquipmentEventUtil {
 		}
 		EgoEquipmentUtil.hurtRecovery(entity).ifPresent(component -> component.health(entity, event.getHealthDamage()));
 		if (event.getHealthDamage() > 0) {
-			var context = ((IEquipmentDamageSource) event.getSource()).lobecorp$getEquipmentAttack();
+			var context = event.getSource().lobecorp$getEquipmentAttack();
 			float actual = context == null ? event.getHealthDamage() : context.actualHealthDamage(entity, event.getHealthDamage());
 			nativeHit(event.getSource(), entity, actual);
 		}

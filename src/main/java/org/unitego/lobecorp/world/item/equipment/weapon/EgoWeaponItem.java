@@ -20,6 +20,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
@@ -28,7 +29,6 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.client.item.equipment.EgoWeaponRenderProvider;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.registry.world.entity.skill.EgoEquipmentSkills;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
@@ -339,6 +339,8 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 
 	public static class Builder {
 		private final String id;
+		private final DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> registeredSkill;
+		private final DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> registeredAim;
 		private DangerLevel level;
 		private float damage = Float.NaN;
 		private double speed = Double.NaN;
@@ -350,8 +352,12 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		private final Map<Trigger, SkillBinding> triggeredSkills = new HashMap<>();
 		private final List<String> pending = new ArrayList<>();
 
-		public Builder(String id) {
+		public Builder(String id,
+		               DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> attackSkill,
+		               DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> aimSkill) {
 			this.id = id;
+			this.registeredSkill = Objects.requireNonNull(attackSkill);
+			this.registeredAim = Objects.requireNonNull(aimSkill);
 		}
 
 		public String id() {
@@ -447,8 +453,6 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		private <T extends Item> Function<Properties, T> assemble(
 				BiFunction<Properties, List<IWeaponComponent>, ? extends T> constructor,
 				java.util.function.BiConsumer<T, EgoWeaponDefinition> configure) {
-			var registeredSkill = EgoEquipmentSkills.weapon(id);
-			var registeredAim = EgoEquipmentSkills.aim(id);
 			if (level == null || requirements == null || types == null || !Float.isFinite(damage) || damage < 0
 					|| !Double.isFinite(speed) || speed <= 0) {
 				throw new IllegalStateException("Incomplete weapon: " + id);
@@ -474,10 +478,10 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), custom.normalId()));
 					innate.add(ItemSkillEntry.preset(Lobecorp.id("secondary"), custom.specialId()));
 				} else {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), Lobecorp.id(EgoEquipmentSkills.attackPath(id))));
+					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), registeredSkill.getId()));
 				}
 				if (delivery instanceof RangedAttackDefinition ranged && ranged.aiming()) {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("aim"), Lobecorp.id(EgoEquipmentSkills.aimPath(id))));
+					innate.add(ItemSkillEntry.preset(Lobecorp.id("aim"), registeredAim.getId()));
 				}
 				for (var trigger : savedTriggeredSkills.entrySet()) {
 					var key = trigger.getKey();

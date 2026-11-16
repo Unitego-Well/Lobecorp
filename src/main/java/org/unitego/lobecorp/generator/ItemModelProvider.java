@@ -60,6 +60,11 @@ public class ItemModelProvider extends ModelProvider {
 		itemModelOutput.accept(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get(), ItemModelUtils.plainModel(anchorModel));
 		generateFlatItem(itemModelOutput, SpawnEggItems.SWEEPER.get(), modelOutput, "", "", "sweeper/", "", ModelTemplates.FLAT_ITEM);
 		generateFlatItem(itemModelOutput, SpawnEggItems.THE_QUEEN_OF_HATRED.get(), modelOutput, "", "", "the_queen_of_hatred/", "", ModelTemplates.FLAT_ITEM);
+		generateFlatItem(itemModelOutput, SpawnEggItems.FRUIT_OF_UNDERSTANDING.get(), modelOutput, "", "", "spawn_egg/", "", ModelTemplates.FLAT_ITEM);
+		generateFlatItem(itemModelOutput, SpawnEggItems.GRANT_US_LOVE.get(), modelOutput, "", "", "spawn_egg/", "", ModelTemplates.FLAT_ITEM);
+		var trainingEgg = ModelTemplates.FLAT_ITEM.create(getModelLocation(SpawnEggItems.TRAINING_RABBITS.get(), "", ""),
+				TextureMapping.layer0(new Material(Identifier.withDefaultNamespace("item/egg"))), modelOutput);
+		itemModelOutput.accept(SpawnEggItems.TRAINING_RABBITS.get(), ItemModelUtils.plainModel(trainingEgg));
 	}
 
 	private void generateFlatItem(ItemModelOutput itemModelOutput, Item item, BiConsumer<Identifier, ModelInstance> modelOutput,

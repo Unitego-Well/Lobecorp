@@ -13,6 +13,7 @@ import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -27,6 +28,8 @@ public class LcClientAnimationResources {
 	private static final String ANIMATION_PREFIX = "geckolib/animations/";
 	private static final Map<Identifier, Optional<String>> LOCAL_MODELS = new HashMap<>();
 	private static final Map<Identifier, Optional<String>> LOCAL_ANIMATIONS = new HashMap<>();
+	private static final Map<String, Optional<LcAnimationMirror.Source>> MIRROR_SOURCES = new HashMap<>();
+	private static final Map<String, LcAnimationContent> MIRRORED_VISUAL_CONTENT = new HashMap<>();
 	private static final Map<LcClientAnimationResourceIndex.LocalClipKey,
 			LcClientAnimationResourceIndex.LocalClipBatch> LOCAL_CLIP_BATCHES = new HashMap<>();
 	private static final Map<LcClientAnimationResourceIndex.LocalSkeletonKey, LcSkeleton> SKELETONS = new HashMap<>();
@@ -58,6 +61,11 @@ public class LcClientAnimationResources {
 
 	public static @Nullable Animation animation(LcAnimationContent content, String name) {
 		refresh();
+		if (mirrorSource(content).isPresent()) {
+			var prepared = prepareContent(visualContent(content)).animations();
+			return prepared == null ? null : prepared.getAnimation(name);
+		}
+
 		var current = index;
 		if (current != null) {
 			var baked = current.localAnimations().get(content.animationId());
@@ -76,6 +84,10 @@ public class LcClientAnimationResources {
 
 	public static @Nullable LcAnimationClip visualClip(LcAnimationContent content, String name) {
 		refresh();
+		if (mirrorSource(content).isPresent()) {
+			return contentClip(visualContent(content), name);
+		}
+
 		var current = index;
 		var revision = current == null ? 0 : current.revision();
 		var key = new LcClientAnimationResourceIndex.LocalClipKey(revision, content.animationId(), name);
@@ -102,6 +114,31 @@ public class LcClientAnimationResources {
 		}
 
 		throw new IllegalArgumentException("服务器动画中不存在 clip：" + content.animationId() + "/" + name);
+	}
+
+	public static String visualAnimationJson(LcAnimationContent content) {
+		refresh();
+		if (mirrorSource(content).isPresent()) {
+			return visualContent(content).animationJson();
+		}
+
+		var local = localAnimation(content);
+		return local == null ? content.animationJson() : local;
+	}
+
+	private static Optional<LcAnimationMirror.Source> mirrorSource(LcAnimationContent content) {
+		return MIRROR_SOURCES.computeIfAbsent(content.version(),
+				_ -> Optional.ofNullable(LcAnimationMirror.source(content.animationJson())));
+	}
+
+	private static LcAnimationContent visualContent(LcAnimationContent content) {
+		return MIRRORED_VISUAL_CONTENT.computeIfAbsent(content.version(), _ -> {
+			var source = mirrorSource(content).orElseThrow();
+			var file = source.animation().withPath(ANIMATION_PREFIX + source.animation().getPath() + ".animation.json");
+			var local = LOCAL_ANIMATIONS.computeIfAbsent(file, LcClientAnimationResources::read).orElse(null);
+			return local == null ? content : LcAnimationContent.of(content.modelId(), content.animationId(),
+					content.modelJson(), source.mirror().derive(local, source.clip(), source.animation()));
+		});
 	}
 
 	/// 服务器内容准备按完整 version 隔离；同版本目录与 clip 只建立一次。
@@ -235,6 +272,8 @@ public class LcClientAnimationResources {
 			LOCAL_MODELS.clear();
 			LOCAL_ANIMATIONS.clear();
 			LOCAL_CLIP_BATCHES.clear();
+			MIRROR_SOURCES.clear();
+			MIRRORED_VISUAL_CONTENT.clear();
 			SKELETONS.clear();
 			playerRig = null;
 			playerRigLoaded = false;
@@ -259,6 +298,8 @@ public class LcClientAnimationResources {
 		LOCAL_ANIMATIONS.clear();
 		LOCAL_CLIP_BATCHES.clear();
 		SKELETONS.clear();
+		MIRROR_SOURCES.clear();
+		MIRRORED_VISUAL_CONTENT.clear();
 		playerRig = null;
 		playerRigLoaded = false;
 	}
@@ -271,6 +312,8 @@ public class LcClientAnimationResources {
 	/// 连接内容只清服务器内容缓存，不丢弃本地资源代次。
 	public static void clearConnectionContent() {
 		CONTENT_PREPARATIONS.clear();
+		MIRROR_SOURCES.clear();
+		MIRRORED_VISUAL_CONTENT.clear();
 	}
 
 	public static void clear() {
@@ -281,6 +324,8 @@ public class LcClientAnimationResources {
 		SKELETONS.clear();
 		CONTENT_PREPARATIONS.clear();
 		playerRig = null;
+		MIRROR_SOURCES.clear();
+		MIRRORED_VISUAL_CONTENT.clear();
 		playerRigLoaded = false;
 		index = null;
 		observedModels = null;

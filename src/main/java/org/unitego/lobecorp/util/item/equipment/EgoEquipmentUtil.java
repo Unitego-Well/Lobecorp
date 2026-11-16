@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
@@ -30,19 +31,15 @@ import org.unitego.lobecorp.world.item.equipment.DailyKillState;
 import org.unitego.lobecorp.world.item.equipment.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.List;
 import java.util.Optional;
 
 public class EgoEquipmentUtil {
-	public static boolean fullSuit(LivingEntity entity, String suit) {
-		for (var slot : List.of(EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
-			if (!(entity.getItemBySlot(slot).getItem() instanceof EgoArmorItem armor) || !armor.suit().equals(suit)) {
-				return false;
-			}
-		}
-		return true;
+	public static boolean fullSuit(LivingEntity entity, IArmorSuit suit) {
+		return suit.matches(entity);
 	}
 
 	public static boolean accepts(LivingEntity owner, LivingEntity target, IEgoWeapon weapon) {
@@ -146,7 +143,7 @@ public class EgoEquipmentUtil {
 			return false;
 		}
 		var source = owner.damageSources().mobAttack(owner);
-		((org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource) source).lobecorp$setEquipmentAttack(
+		source.lobecorp$setEquipmentAttack(
 				new org.unitego.lobecorp.world.item.equipment.EgoWeaponDamageContext(weapon,
 						new WeaponAttackPlan(List.of(base), channels), base, stack));
 		source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
@@ -203,6 +200,10 @@ public class EgoEquipmentUtil {
 	public static Optional<HurtRecoveryComponent> hurtRecovery(LivingEntity owner) {
 		HurtRecoveryComponent recovery = null;
 		for (var hand : InteractionHand.values()) {
+			if (owner instanceof Player player && !ItemHands.canUse(player, hand)) {
+				continue;
+			}
+
 			if (owner.getItemInHand(hand).getItem() instanceof IEgoWeapon weapon
 					&& weapon.canUse(owner, owner.getItemInHand(hand))) {
 				var candidate = weapon.component(HurtRecoveryComponent.class);

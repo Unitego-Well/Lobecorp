@@ -56,7 +56,7 @@ public interface EgoCurioTranslationKeys {
 	String WRIST_CUTTER_0 = TranslationRegistry.register("item.lobecorp.wrist_cutter_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性");
 	String SPORE_0 = TranslationRegistry.register("item.lobecorp.spore_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性");
 	String WINGBEAT_0 = TranslationRegistry.register("item.lobecorp.wingbeat_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性");
-	String COMPREHENSION_BACK_0 = TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：触手伤害缺少原项目的伤害数值、类型和命中窗口定义，仅启用已有动作");
+	String COMPREHENSION_BACK_0 = TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0", "Tentacles automatically attack nearby enemies using the wearer's attack damage.", "触手自动攻击附近敌人，伤害使用佩戴者的攻击属性。");
 	String COMPREHENSION_BACK_1 = TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性");
 	String SOLEMN_LAMENT_0 = TranslationRegistry.register("item.lobecorp.solemn_lament_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性");
 	String THROUGH_THE_DARK_TWILIGHT_0 = TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.0", "人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。", "人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。");

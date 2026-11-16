@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 
@@ -27,7 +28,7 @@ public class DamageParticles {
 
 	@SuppressWarnings("resource")
 	public static void onDamage(LivingDamageEvent.Post event) {
-		var context = event.getEntity().lobecorp$getDamageContext();
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
 		if (context != null && (!context.hasHealthFeedback(event.getEntity()) || context.hasPendingHealing())) {
 			return;
 		}

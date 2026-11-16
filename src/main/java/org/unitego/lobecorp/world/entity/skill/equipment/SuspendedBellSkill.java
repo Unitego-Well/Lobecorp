@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.entity.skill.equipment;
 
 import com.geckolib.animatable.GeoItem;
+import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,16 +18,18 @@ import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillFact;
+import org.unitego.lobecorp.world.entity.skill.IConfigurableSkill;
+import org.unitego.lobecorp.world.entity.skill.SkillParameters;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 
-public class SuspendedBellSkill extends EntitySkill<Player> {
+public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigurableSkill<SuspendedBellParameters> {
 	public static final Identifier RELEASE = Lobecorp.id("bell/release");
 	public static final Identifier FOLD = Lobecorp.id("bell/fold");
-	private static final TypedDataKey<String> MOTION = TypedDataKey.create();
+	private static final TypedDataKey<SuspendedBellMotion> MOTION = TypedDataKey.create();
 	private static final TypedDataKey<Boolean> CONTACTED = TypedDataKey.create();
 	private static final TypedDataKey<Long> GEO_INSTANCE = TypedDataKey.create();
 	private static final TypedDataKey<LcAnimationInstance> PLAYER_ANIMATION = TypedDataKey.create();
@@ -35,10 +38,31 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 		super(properties);
 	}
 
-	public static String motion(EntitySkillRuntime<?> runtime) {
+	public static SuspendedBellMotion motion(EntitySkillRuntime<?> runtime) {
 		var current = runtime.getData(MOTION);
-		return current == null && runtime.skill() instanceof ConfiguredSkill<?> configured
-				? configured.parameters().action() : current == null ? "" : current;
+		return current == null ? parameters(runtime).motion() : current;
+	}
+
+	public static SuspendedBellParameters parameters(EntitySkillRuntime<?> runtime) {
+		if (!(runtime.skill() instanceof ConfiguredSkill<?> configured)) {
+			throw new IllegalStateException("Suspended bell skill requires configured parameters");
+		}
+		return configured.configuration(SuspendedBellParameters.class).orElseThrow();
+	}
+
+	@Override
+	public Class<SuspendedBellParameters> configurationType() {
+		return SuspendedBellParameters.class;
+	}
+
+	@Override
+	public Codec<SuspendedBellParameters> configurationCodec() {
+		return SuspendedBellParameters.CODEC;
+	}
+
+	@Override
+	public SuspendedBellParameters defaultConfiguration(SkillParameters timing) {
+		return new SuspendedBellParameters(timing, SuspendedBellMotion.NONE, 0);
 	}
 
 	@Override
@@ -46,7 +70,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 		if (runtime.weaponSource() == null || !runtime.weaponSource().valid(player)) {
 			return false;
 		}
-		if (motion(runtime).equals("brace")) {
+		if (motion(runtime) == SuspendedBellMotion.BRACE) {
 			var head = SuspendedBellHead.find(player, runtime.weaponSource().hand());
 			return head != null && head.anchored();
 		}
@@ -61,7 +85,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	@Override
 	public boolean isInterruptibleBySkill(Player player, EntitySkillRuntime<Player> runtime) {
 		return runtime.state() == EntitySkillRuntime.SkillState.RECOVERY
-				|| runtime.state() == EntitySkillRuntime.SkillState.WINDUP && motion(runtime).equals("a2")
+				|| runtime.state() == EntitySkillRuntime.SkillState.WINDUP && motion(runtime) == SuspendedBellMotion.A2
 				|| runtime.state() == EntitySkillRuntime.SkillState.ACTIVE && runtime.activeTicks() >= 4;
 	}
 
@@ -74,49 +98,47 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	@Override
 	public void onActivate(Player player, EntitySkillRuntime<Player> runtime) {
 		var motion = motion(runtime);
-		if (motion.equals("throw") || motion.equals("ground_cast")) {
+		if (motion == SuspendedBellMotion.THROW || motion == SuspendedBellMotion.GROUND_CAST) {
 			runtime.emit(new SkillFact("throw", null, player.getEyePosition()));
-		} else if (motion.equals("recall")) {
+		} else if (motion == SuspendedBellMotion.RECALL) {
 			runtime.emit(new SkillFact("recall", null, player.position()));
-		} else if (motion.equals("dive")) {
+		} else if (motion == SuspendedBellMotion.DIVE) {
 			runtime.emit(new SkillFact("fall", null, player.position()));
 		}
 	}
 
 	@Override
 	public boolean onControl(Player player, EntitySkillRuntime<Player> runtime, Identifier action) {
-		if (action.equals(RELEASE) && motion(runtime).equals("dive") && !player.onGround()) {
+		if (action.equals(RELEASE) && motion(runtime) == SuspendedBellMotion.DIVE && !player.onGround()) {
 			runtime.emit(new SkillFact("throw_down", null, player.getEyePosition()));
 			runtime.emit(new SkillFact("abort_fall", null, player.position()));
-			runtime.setData(MOTION, "throw");
+			runtime.setData(MOTION, SuspendedBellMotion.THROW);
 			runtime.setTicksLeft(EntitySkillUtil.scaledTicks(runtime, 6));
 			animate(player, runtime);
 			return true;
 		}
-		if (action.equals(FOLD) && motion(runtime).equals("a2")
+		if (action.equals(FOLD) && motion(runtime) == SuspendedBellMotion.A2
 				&& runtime.state() == EntitySkillRuntime.SkillState.ACTIVE && runtime.activeTicks() < 3
 				&& runtime.getData(CONTACTED) == null) {
-			runtime.setData(MOTION, "fold");
+			runtime.setData(MOTION, SuspendedBellMotion.FOLD);
 			animate(player, runtime);
 			return true;
 		}
-		if (action.equals(RELEASE) && (motion(runtime).equals("charge") || motion(runtime).equals("brace"))) {
+		if (action.equals(RELEASE) && (motion(runtime) == SuspendedBellMotion.CHARGE || motion(runtime) == SuspendedBellMotion.BRACE)) {
 			var input = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 			var head = SuspendedBellHead.find(player, runtime.weaponSource().hand());
-			if (motion(runtime).equals("brace") && (head == null || !head.anchored())) {
+			if (motion(runtime) == SuspendedBellMotion.BRACE && (head == null || !head.anchored())) {
 				org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.endRuntime(runtime);
 				return true;
 			}
-			String next = motion(runtime).equals("charge") ? input.shift ? "spin" : "a1"
-					: !player.onGround() && input.shift && input.pitch > 45 && head.position().y < player.getY()
-					? "dive" : "reel";
+			var next = motion(runtime) == SuspendedBellMotion.CHARGE ? input.shift ? SuspendedBellMotion.SPIN : SuspendedBellMotion.A1
+					: !player.onGround() && input.shift && input.pitch > 45 && head != null && head.position().y < player.getY()
+					? SuspendedBellMotion.DIVE : SuspendedBellMotion.REEL;
 			runtime.setData(MOTION, next);
 			runtime.setState(EntitySkillRuntime.SkillState.ACTIVE);
-			runtime.setTicksLeft(EntitySkillUtil.scaledTicks(runtime, next.equals("dive") ? 30 : 8));
-			if (next.equals("dive") || next.equals("reel")) {
+			runtime.setTicksLeft(EntitySkillUtil.scaledTicks(runtime, next == SuspendedBellMotion.DIVE ? 30 : 8));
+			if (next == SuspendedBellMotion.DIVE || next == SuspendedBellMotion.REEL) {
 				runtime.emit(new SkillFact("pull", null, player.position()));
-			} else if (next.equals("recall")) {
-				runtime.emit(new SkillFact("recall", null, player.position()));
 			} else {
 				contact(player, runtime);
 			}
@@ -129,21 +151,21 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	@Override
 	public void onTick(Player player, EntitySkillRuntime<Player> runtime) {
 		var motion = motion(runtime);
-		if (runtime.activeTicks() == 3 && !motion.equals("charge") && !motion.equals("brace")
-				&& !motion.equals("dive") && !motion.equals("reel") && !motion.equals("throw")
-				&& !motion.equals("ground_cast") && !motion.equals("recall")) {
+		if (runtime.activeTicks() == 3 && motion != SuspendedBellMotion.CHARGE && motion != SuspendedBellMotion.BRACE
+				&& motion != SuspendedBellMotion.DIVE && motion != SuspendedBellMotion.REEL && motion != SuspendedBellMotion.THROW
+				&& motion != SuspendedBellMotion.GROUND_CAST && motion != SuspendedBellMotion.RECALL) {
 			contact(player, runtime);
 		}
-		if (motion.equals("brace") && !player.level().isClientSide()
+		if (motion == SuspendedBellMotion.BRACE && !player.level().isClientSide()
 				&& SuspendedBellHead.find(player, runtime.weaponSource().hand()) == null) {
 			org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.endRuntime(runtime);
 			return;
 		}
-		if (motion.equals("brace") && !player.onGround()) {
+		if (motion == SuspendedBellMotion.BRACE && !player.onGround()) {
 			runtime.emit(new SkillFact("swing", null, player.position()));
 		}
-		if (motion(runtime).equals("dive") && player.onGround()) {
-			runtime.setData(MOTION, "land");
+		if (motion(runtime) == SuspendedBellMotion.DIVE && player.onGround()) {
+			runtime.setData(MOTION, SuspendedBellMotion.LAND);
 			runtime.emit(new SkillFact("land", null, player.position()));
 			runtime.setTicksLeft(1);
 			animate(player, runtime);
@@ -161,7 +183,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 
 	@Override
 	public void onCancel(Player player, EntitySkillRuntime<Player> runtime) {
-		if (motion(runtime).equals("dive")) {
+		if (motion(runtime) == SuspendedBellMotion.DIVE) {
 			runtime.emit(new SkillFact("abort_fall", null, player.position()));
 		}
 		stopAnimation(player, runtime);
@@ -170,7 +192,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	@Override
 	public net.minecraft.nbt.CompoundTag snapshot(EntitySkillRuntime<?> runtime) {
 		var tag = new net.minecraft.nbt.CompoundTag();
-		tag.putString("motion", motion(runtime));
+		tag.putString("motion", motion(runtime).getSerializedName());
 		tag.putBoolean("contacted", Boolean.TRUE.equals(runtime.getData(CONTACTED)));
 		return tag;
 	}
@@ -178,8 +200,8 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	@Override
 	@SuppressWarnings("unchecked")
 	public void restore(EntitySkillRuntime<?> runtime, net.minecraft.nbt.CompoundTag state) {
-		var next = state.getStringOr("motion", motion(runtime));
-		boolean changed = !next.equals(motion(runtime));
+		var next = SuspendedBellMotion.fromName(state.getStringOr("motion", motion(runtime).getSerializedName()));
+		boolean changed = next != motion(runtime);
 		runtime.setData(MOTION, next);
 		if (state.getBooleanOr("contacted", false)) {
 			runtime.setData(CONTACTED, true);
@@ -202,7 +224,11 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 	private static void animate(Player player, EntitySkillRuntime<Player> runtime) {
 		if (player.level() instanceof ServerLevel) {
 			stopPlayerAnimation(runtime);
-			var animation = LcServerAnimations.play(player, Lobecorp.id("equipment/suspended_bell/player/" + motion(runtime)));
+			var definition = motion(runtime).animation();
+			if (definition == null) {
+				return;
+			}
+			var animation = LcServerAnimations.play(player, definition);
 			if (animation != null && !animation.isStopped()) {
 				animation.setSpeed(WeaponTimeScaleUtil.attackSpeed(player, runtime));
 				runtime.setData(PLAYER_ANIMATION, animation);
@@ -213,7 +239,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 		if (player.level().isClientSide() && source != null && source.weapon() instanceof EgoWeaponItem item) {
 			long instance = GeoItem.getId(player.getItemInHand(source.hand()));
 			runtime.setData(GEO_INSTANCE, instance);
-			item.triggerAnim(player, instance, "weapon", motion(runtime));
+			item.triggerAnim(player, instance, "weapon", motion(runtime).getSerializedName());
 		}
 	}
 
@@ -239,9 +265,8 @@ public class SuspendedBellSkill extends EntitySkill<Player> {
 			return;
 		}
 		var source = runtime.weaponSource();
-		var configured = (ConfiguredSkill<?>) runtime.skill();
-		double range = configured.parameters().range();
-		var center = motion(runtime).equals("spin") ? player.position().add(0, player.getBbHeight() * .5, 0)
+		double range = parameters(runtime).range();
+		var center = motion(runtime) == SuspendedBellMotion.SPIN ? player.position().add(0, player.getBbHeight() * .5, 0)
 				: player.getEyePosition().add(player.getLookAngle().scale(range * .5));
 		var template = new HitboxTemplate(new BoxSize(range, range, range),
 				target -> target instanceof LivingEntity living && EgoEquipmentUtil.accepts(player, living, source.weapon()),

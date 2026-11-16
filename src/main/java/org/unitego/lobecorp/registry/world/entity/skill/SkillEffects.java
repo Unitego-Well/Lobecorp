@@ -9,35 +9,47 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
+import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
+import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffects;
 import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponSkillEffects;
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
+import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 
+import java.util.function.Supplier;
+
 public interface SkillEffects {
-	org.unitego.lobecorp.util.TypedDataKey<Double> BELL_ROPE_LENGTH = org.unitego.lobecorp.util.TypedDataKey.create();
+	TypedDataKey<Double> BELL_ROPE_LENGTH = TypedDataKey.create();
 	DeferredRegister<ISkillEffect> REGISTER = Lobecorp.register(LcRegistrieKeys.SKILL_EFFECT);
-	DeferredHolder<ISkillEffect, ISkillEffect> BELL_DAMAGE = REGISTER.register("bell_damage", () -> (runtime, fact, amount) -> {
-		double scale = runtime.skill() instanceof org.unitego.lobecorp.world.entity.skill.ConfiguredSkill<?> configured
-				&& configured.parameters().action().equals("charge")
+	DeferredHolder<ISkillEffect, ISkillEffect> BELL_DAMAGE = register("bell_damage", () -> (runtime, fact, amount) -> {
+		if (!(runtime.skill() instanceof ConfiguredSkill<?> configured)) {
+			return false;
+		}
+		var parameters = configured.configuration(SuspendedBellParameters.class).orElse(null);
+		if (parameters == null) {
+			return false;
+		}
+		double scale = parameters.motion() == SuspendedBellMotion.CHARGE
 				? Math.clamp((double) runtime.activeTicks() / SuspendedBellSkills.FULL_CHARGE_TICKS, 0, 1) : 1;
 		return SkillEffects.DAMAGE.get().apply(runtime, fact, amount * scale);
 	});
-	DeferredHolder<ISkillEffect, ISkillEffect> WEAPON = REGISTER.register("weapon", () -> WeaponSkillEffects::apply);
+	DeferredHolder<ISkillEffect, ISkillEffect> WEAPON = register("weapon", () -> WeaponSkillEffects::apply);
 	DeferredHolder<ISkillEffect, ISkillEffect> ATTRIBUTE_DAMAGE =
-			REGISTER.register("attribute_damage", () -> EntitySkillEffects::attributeDamage);
+			register("attribute_damage", () -> EntitySkillEffects::attributeDamage);
 	DeferredHolder<ISkillEffect, ISkillEffect> MELEE =
-			REGISTER.register("melee", () -> EntitySkillEffects::melee);
+			register("melee", () -> EntitySkillEffects::melee);
 	DeferredHolder<ISkillEffect, ISkillEffect> SNAPSHOT_DAMAGE =
-			REGISTER.register("snapshot_damage", () -> EntitySkillEffects::snapshotDamage);
+			register("snapshot_damage", () -> EntitySkillEffects::snapshotDamage);
 	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_ATTACK =
-			REGISTER.register("sweeper_attack", () -> EntitySkillEffects::sweeperAttack);
+			register("sweeper_attack", () -> EntitySkillEffects::sweeperAttack);
 	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_LANDING =
-			REGISTER.register("sweeper_landing", () -> EntitySkillEffects::sweeperLanding);
+			register("sweeper_landing", () -> EntitySkillEffects::sweeperLanding);
 	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_CLEANUP =
-			REGISTER.register("sweeper_cleanup", () -> (runtime, fact, amount) -> {
+			register("sweeper_cleanup", () -> (runtime, fact, amount) -> {
 				if (runtime.owner().level().isClientSide()) {
 					return false;
 				}
@@ -46,7 +58,7 @@ public interface SkillEffects {
 				org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.setCooldown(runtime.owner(), other, (int) amount);
 				return true;
 			});
-	DeferredHolder<ISkillEffect, ISkillEffect> BELL_LINK = REGISTER.register("bell_link", () -> (runtime, fact, amount) -> {
+	DeferredHolder<ISkillEffect, ISkillEffect> BELL_LINK = register("bell_link", () -> (runtime, fact, amount) -> {
 		if (!(runtime.owner() instanceof Player player) || player.level().isClientSide()
 				|| runtime.weaponSource() == null) {
 			return false;
@@ -57,7 +69,7 @@ public interface SkillEffects {
 			case "throw", "throw_down" -> {
 				if (head == null) {
 					var released = new SuspendedBellHead(player, hand, amount,
-							SuspendedBellSkill.motion(runtime).equals("ground_cast"));
+							SuspendedBellSkill.motion(runtime) == SuspendedBellMotion.GROUND_CAST);
 					if (fact.kind().equals("throw_down")) {
 						released.setVelocity(new net.minecraft.world.phys.Vec3(0, -1.4, 0));
 					}
@@ -128,7 +140,7 @@ public interface SkillEffects {
 		}
 		return true;
 	});
-	DeferredHolder<ISkillEffect, ISkillEffect> DAMAGE = REGISTER.register("damage", () -> (runtime, fact, amount) -> {
+	DeferredHolder<ISkillEffect, ISkillEffect> DAMAGE = register("damage", () -> (runtime, fact, amount) -> {
 		if (runtime.owner().level() instanceof ServerLevel level && fact.target() instanceof LivingEntity target) {
 			var source = runtime.weaponSource();
 			if (source != null) {
@@ -139,7 +151,7 @@ public interface SkillEffects {
 		}
 		return false;
 	});
-	DeferredHolder<ISkillEffect, ISkillEffect> HEAL = REGISTER.register("heal", () -> (runtime, fact, amount) -> {
+	DeferredHolder<ISkillEffect, ISkillEffect> HEAL = register("heal", () -> (runtime, fact, amount) -> {
 		if (!runtime.owner().level().isClientSide()) {
 			var target = fact.target() instanceof LivingEntity living ? living : runtime.owner();
 			target.heal((float) amount);
@@ -147,6 +159,10 @@ public interface SkillEffects {
 		}
 		return false;
 	});
+
+	private static DeferredHolder<ISkillEffect, ISkillEffect> register(String name, Supplier<ISkillEffect> factory) {
+		return REGISTER.register(name, factory);
+	}
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

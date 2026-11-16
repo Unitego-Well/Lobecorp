@@ -5,7 +5,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
@@ -49,17 +50,17 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 		return true;
 	}
 
-	public static void begin(Player owner, EntitySkillRuntime<Player> runtime, String animationName,
-	                         int duration, int[] starts, int[] ends, int[] maximum) {
+	public static void begin(Player owner, EntitySkillRuntime<Player> runtime, LcAnimationDefinitionRef definition,
+	                         int fadeInTicks, int[] trajectorySamples, int duration, int[] starts, int[] ends, int[] maximum) {
 		var weapon = (EgoWeaponItem) owner.getMainHandItem().getItem();
 		double speed = WeaponTimeScaleUtil.attackSpeed(owner, weapon);
 		runtime.setData(SPEED, speed);
-		int fade = (int) Math.ceil((animationName.equals("0") ? 1 : 3) / speed);
+		int fade = (int) Math.ceil(fadeInTicks / speed);
 		runtime.setData(FADE, fade);
 		if (owner.level().isClientSide()) {
 			return;
 		}
-		var animation = LcServerAnimations.play(owner, Lobecorp.id("equipment/life_for_a_daredevil/" + animationName));
+		var animation = LcServerAnimations.play(owner, definition);
 		if (animation == null || animation.isStopped()) {
 			return;
 		}
@@ -91,7 +92,7 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 			hitbox.setHitPolicy(new HitboxHitPolicy(HitboxHitMode.ONCE, 0, 1, maximum[i]));
 			AnimationHitboxes.bind(animation, hitbox, "right_item", "right_item",
 							new LcTransform(new Vec3(0, 0, .65), new Quaternionf(), new Vec3(1, 1, 1)), starts[i] / 20.0, ends[i] / 20.0)
-					.setTrajectorySamples(animationName.equals("2") || animationName.equals("special") && i == 0 ? 10 : 5);
+					.setTrajectorySamples(trajectorySamples[i]);
 		}
 	}
 
@@ -157,7 +158,9 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 	@Override
 	public void onWindupStart(Player owner, EntitySkillRuntime<Player> runtime) {
 		int stage = runtime.sequenceStage();
-		begin(owner, runtime, Integer.toString(stage), DURATION[stage], START[stage], END[stage], new int[]{5, 5});
+		begin(owner, runtime, EgoWeaponAnimationDefinitions.LIFE_FOR_A_DAREDEVIL_ATTACKS.get(stage),
+				stage == 0 ? 1 : 3, stage == 2 ? new int[]{10, 10} : new int[]{5, 5},
+				DURATION[stage], START[stage], END[stage], new int[]{5, 5});
 		runtime.setTicksLeft(activeDuration(runtime, START[stage][0]));
 	}
 

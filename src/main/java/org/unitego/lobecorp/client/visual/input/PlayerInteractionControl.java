@@ -7,7 +7,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import org.unitego.lobecorp.mixin.input.client.ClientInputAccessor;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 
 import java.util.*;
@@ -94,7 +93,7 @@ public class PlayerInteractionControl {
 
 		var input = event.getInput();
 		input.keyPresses = Input.EMPTY;
-		((ClientInputAccessor) input).lobecorp$setMoveVector(Vec2.ZERO);
+		input.lobecorp$setMoveVector(Vec2.ZERO);
 	}
 
 	public static void clear() {

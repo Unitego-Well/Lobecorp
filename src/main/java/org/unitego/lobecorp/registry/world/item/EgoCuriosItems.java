@@ -100,7 +100,7 @@ public interface EgoCuriosItems {
 					.prudence(5)
 					.justice(0, 0, 5)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.PINK_0)))))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition("pink_weapon", "pink"), 0, 1.15F))
+					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.PINK, EgoArmorItems.PINK_SUIT), 0, 1.15F))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HYPOCRISY = LcItems.register(REGISTER, "hypocrisy_curios", "Hypocrisy", "伪善",
@@ -304,7 +304,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(4, 4)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.DA_CAPO_0), Component.translatable(EgoCurioTranslationKeys.DA_CAPO_2)))))
-					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition("", "da_capo")))
+					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -446,7 +446,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(4)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.SANGUINE_DESIRE_0), Component.translatable(EgoCurioTranslationKeys.SANGUINE_DESIRE_1)))))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition("sanguine_desire_weapon", ""),
+					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
@@ -465,7 +465,7 @@ public interface EgoCuriosItems {
 					.prudence(-5)
 					.justice(10, 10, 10)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.MAGIC_BULLET_0)))))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition("magic_bullet_weapon", ""), 3, 1))
+					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.MAGIC_BULLET, null), 3, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ECSTASY = LcItems.register(REGISTER, "ecstasy_curios", "Ecstasy", "沉醉",
@@ -520,9 +520,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.justice(2, 2, 2)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.NOISE_0)))))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition("", "noise"),
+					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(null, EgoArmorItems.NOISE_SUIT),
 							LcAttributes.MAX_RATIONALITY, Lobecorp.id("equipment/noise_spirit"), -10))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition("", "noise"),
+					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(null, EgoArmorItems.NOISE_SUIT),
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/noise_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
@@ -541,7 +541,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(6)
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.GREEN_STEM_0)))))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition("green_stem_weapon", ""), 5, 1))
+					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.GREEN_STEM, null), 5, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> FRAGMENTS_FROM_SOMEWHERE = LcItems.register(REGISTER, "fragments_from_somewhere_curios", "Fragments From Somewhere", "彼方的裂片",
@@ -620,7 +620,6 @@ public interface EgoCuriosItems {
 					.tooltip(p -> p.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(EgoCurioTranslationKeys.WINGBEAT_0)))))
 					.factory(EgoCurioItem::new));
 
-	// TODO 触手伤害缺少原项目的伤害数值、类型和命中窗口定义，仅启用已有动作。
 	DeferredItem<ComprehensionBackCurioItem> COMPREHENSION_BACK = LcItems.register(REGISTER, "comprehension_back_curios", "Comprehension Back", "理解",
 			new CurioBuilder()
 					.slot("back")

@@ -56,7 +56,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 		super(VirtualEntityTypes.WEAPON_SHOT.get(), level);
 		setPosition(owner.getEyePosition());
 		setLifetime(projectile.lifetime());
-		setSource(owner, false);
+		setSource(owner);
 		this.owner = owner;
 		this.weapon = weapon;
 		this.projectile = projectile;
@@ -78,7 +78,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			super.tick();
 			return;
 		}
-		if (remaining <= 0 || hasUnavailableBoundSource()) {
+		if (remaining <= 0) {
 			remove();
 			return;
 		}

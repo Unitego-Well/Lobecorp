@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.registry.particle.VortexParticleTypes;
 
 public class ParticleGenerator extends ParticleDescriptionProvider {
 	public ParticleGenerator(PackOutput output) {
@@ -25,6 +26,7 @@ public class ParticleGenerator extends ParticleDescriptionProvider {
 		spriteSet(EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(),
 				Lobecorp.id("equipment/solemn_lament/butterfly_white"));
 		spriteSet(LcParticleTypes.SHORT_SMOKE.get(), Identifier.withDefaultNamespace("big_smoke"), 12, false);
+		spriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), Lobecorp.id("purple_vortex/frame"), VortexParticleTypes.FRAME_COUNT, false);
 		spriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), Lobecorp.id("the_queen_of_hatred/shock_wave"));
 		spriteSet(LcParticleTypes.QUEEN_LASER.get(), Lobecorp.id("the_queen_of_hatred/laser_tail"));
 		spriteSet(LcParticleTypes.QUEEN_CHANNEL_LASER.get(), Lobecorp.id("the_queen_of_hatred/laser_tail"));

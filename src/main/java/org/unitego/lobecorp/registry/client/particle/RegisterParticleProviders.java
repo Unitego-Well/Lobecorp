@@ -6,6 +6,7 @@ import org.unitego.lobecorp.client.particle.*;
 import org.unitego.lobecorp.client.particle.equipment.ButterflyParticle;
 import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.registry.particle.VortexParticleTypes;
 
 public interface RegisterParticleProviders {
 	public static void registry(RegisterParticleProvidersEvent event) {
@@ -18,6 +19,7 @@ public interface RegisterParticleProviders {
 		event.registerSpriteSet(LcParticleTypes.SIMPLE_SHORT_SLASH.get(), SweeperStrikeParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.BLOOD.get(), BloodParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.SHORT_SMOKE.get(), ShortSmokeParticle.Provider::new);
+		event.registerSpriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), PurpleVortexParticle.Provider::new);
 		event.registerSpriteSet(EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK.get(), ButterflyParticle.Provider::new);
 		event.registerSpriteSet(EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(), ButterflyParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), QueenRepelWaveParticle.Provider::new);

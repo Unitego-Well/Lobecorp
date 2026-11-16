@@ -22,9 +22,11 @@ public class EntityTypeTagGenerator extends EntityTypeTagsProvider {
 		tag(LcEntityTypeTags.ORDEAL_GREEN);
 		tag(LcEntityTypeTags.ORDEAL_INDIGO)
 				.add(OrdealEntityTypes.SWEEPER.get());
-		tag(LcEntityTypeTags.ORDEAL_VIOLET);
+		tag(LcEntityTypeTags.ORDEAL_VIOLET)
+				.add(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(), OrdealEntityTypes.GRANT_US_LOVE.get());
 		tag(LcEntityTypeTags.ORDEAL_WHITE);
-		tag(LcEntityTypeTags.ABNORMALITIE);
+		tag(LcEntityTypeTags.ABNORMALITIE)
+				.add(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get(), AbnormalitieEntityTypes.TRAINING_RABBITS.get());
 		tag(LcEntityTypeTags.BOSS).add(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get());
 
 		tag(LcEntityTypeTags.ORDEAL).addTags(

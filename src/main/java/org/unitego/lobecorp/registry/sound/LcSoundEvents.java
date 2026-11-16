@@ -26,6 +26,7 @@ public interface LcSoundEvents {
 
 	static void init(IEventBus bus) {
 		SweeperSoundEvents.init(bus);
+		VioletOrdealSoundEvents.init(bus);
 		MidnightCleanupSoundEvents.init(bus);
 		EnkephalinSoundEvents.init(bus);
 		EgoEquipmentSoundEvents.init(bus);

@@ -21,6 +21,7 @@ public interface LcEntitySkills {
 		SkillEffects.init(iEventBus);
 		LcEntitySkillGroups.init(iEventBus);
 		SweeperSkills.init(iEventBus);
+		VioletOrdealSkills.init(iEventBus);
 		TheQueenOfHatredSkills.init(iEventBus);
 		EntitySkillDefaults.init();
 		EgoEquipmentSkills.init(iEventBus);

@@ -10,6 +10,7 @@ import org.unitego.lobecorp.registry.sound.EgoEquipmentSoundEvents;
 import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.registry.sound.MidnightCleanupSoundEvents;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
+import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
 
 import java.util.List;
 
@@ -20,6 +21,10 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 
 	@Override
 	public void registerSounds() {
+		for (var event : List.of(VioletOrdealSoundEvents.FRUIT_WALK, VioletOrdealSoundEvents.FRUIT_SUICIDE,
+				VioletOrdealSoundEvents.FRUIT_DEATH, VioletOrdealSoundEvents.GRANT_IDLE, VioletOrdealSoundEvents.GRANT_DEATH)) {
+			add(event, definition().with(sound(event.getId())));
+		}
 		for (var event : List.of(EgoEquipmentSoundEvents.SOLEMN_BLACK,
 				EgoEquipmentSoundEvents.SOLEMN_WHITE,
 				EgoEquipmentSoundEvents.SOLEMN_BLACK_STRONG,

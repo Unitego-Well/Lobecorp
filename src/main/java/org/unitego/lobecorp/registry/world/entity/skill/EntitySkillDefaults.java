@@ -29,6 +29,8 @@ public class EntitySkillDefaults {
 	}
 
 	public static void init() {
+		register(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING, () -> List.of(VioletOrdealSkills.FRUIT_ATTACK.get(),
+				VioletOrdealSkills.FRUIT_BULLETS.get(), VioletOrdealSkills.FRUIT_SELF_DESTRUCT.get()));
 		register(OrdealEntityTypes.SWEEPER, () -> List.of(SweeperSkills.ATTACK.get(), SweeperSkills.LEAP.get(),
 				SweeperSkills.SWEEP.get(), SweeperSkills.REASSEMBLE.get()));
 		register(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED, () -> List.of(TheQueenOfHatredSkills.REPEL.get(),

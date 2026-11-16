@@ -20,6 +20,12 @@ public interface SpawnEggItems {
 			AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED);
 
 	DeferredItem<LcSpawnEggItem> SWEEPER = register("sweeper", "Sweeper", "清道夫", OrdealEntityTypes.SWEEPER);
+	DeferredItem<LcSpawnEggItem> TRAINING_RABBITS = register("training_rabbits", "Training Rabbits", "训练兔兔",
+			AbnormalitieEntityTypes.TRAINING_RABBITS);
+	DeferredItem<LcSpawnEggItem> FRUIT_OF_UNDERSTANDING = register("fruit_of_understanding", "Fruit of Understanding", "理解的果实",
+			OrdealEntityTypes.FRUIT_OF_UNDERSTANDING);
+	DeferredItem<LcSpawnEggItem> GRANT_US_LOVE = register("grant_us_love", "Grant Us Love", "请给我们爱！！！",
+			OrdealEntityTypes.GRANT_US_LOVE);
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);

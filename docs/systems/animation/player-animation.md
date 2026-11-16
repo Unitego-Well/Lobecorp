@@ -1,5 +1,9 @@
 # 玩家动画
 
+## 2026-11-16 行为姿态与采样基线
+
+当前代码姿态入口统一为 `ILcAnimationBehavior.modifyPose` 与 `ownedBones`。类型化行为键可让现有 `query/at` 闭包访问本次播放状态；定义、专用自类型 Builder、行为键示例及生命周期详见[服务端动画](animation-runtime.md#类型化行为状态与生命周期)。本文下方历史实机记录保留其当时证据范围。
+
 ## 2026-11-15 玩家定位点解析修复
 
 公共玩家骨架的左右手定位点采用对象格式，必须同时提供 `offset` 和 `rotation` 数组。GeckoLib 5.5.2 对象格式不会把缺失的 `rotation` 默认为零：缺失时客户端模型加载报错，服务端开始决死之心动画时也会因骨架解析失败而崩溃。两处均显式填写 `[0,0,0]`，保持无固定旋转；改动后应通过实际 GeckoLib 模型解析验证，而不能仅检查 JSON 语法。
@@ -63,7 +67,7 @@ var policy = LcPlayerAnimationPolicy.fullOverride()
 
 [LcPlayerAnimationSampler](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationSampler.java) 以同步快照为唯一播放事实，使用 GeckoLib 5.5.2 原生 loader、AnimationTimeline 和 AnimationProcessor 求值。暂停、变速与 seek 由权威快照决定；晚追踪直接定位当前时间，不回放历史关键帧事件。没有为同一播放再调用原生触发同步。
 
-实例变量通过现有 LcMolangParser 隔离，标准查询使用快照值或真实 Player 上下文；自定义查询必须有明确提供器。未知查询报错，不静默替换为零。资源 JSON 修改随完整内容同步，本地同 ID GeckoLib assets 可覆盖视觉模型／动画，不反写服务端位置或行为。
+实例变量通过现有 LcMolangParser 隔离，标准查询使用快照值或真实 Player 上下文；应显式提供业务所需的自定义查询，服务端未匹配显式提供器或内置查询的未知查询返回 0。资源 JSON 修改随完整内容同步，本地同 ID GeckoLib assets 可覆盖视觉模型／动画，不反写服务端位置或行为。
 
 [LcPlayerPoseBridge](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerPoseBridge.java) 根据动画骨架相对绑定姿态的变形映射原版模型，处理父子层级与坐标轴。默认部位名称为 `root/head/body/right_arm/left_arm/right_leg/left_leg`。模型局部姿态保存完整平移、旋转和缩放；宽／细手臂以及各实际盔甲模型使用自身初始姿态。皮肤外层继续继承父部位。
 
@@ -93,14 +97,16 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 ## 代码姿态修饰所有权
 
-服务端 `modifyPose` 回调使用 ServerLevel 上下文，不在客户端执行 Java 回调：
+服务端 `ILcAnimationBehavior.modifyPose(context, pose)` 使用 ServerLevel 上下文，不在客户端执行 Java 回调；通过 Builder 的 `behavior(factory)` 或 `behavior(key)` 登记行为：
 
-- `modifyPose(ownedBones, modifier)` 显式声明拥有的骨骼，客户端应用这些骨骼的绝对局部 TRS／Euler 结果。
+- `ownedBones()` 返回显式集合时声明拥有的骨骼，客户端应用这些骨骼的绝对局部 TRS／Euler 结果。
 - 输出缺少已声明骨骼时按 identity 处理，可以明确归零或删除增量。
-- 无范围的 `modifyPose(modifier)` 把返回姿态包含的全部骨骼作为绝对结果。
+- 返回空集不声明覆盖；返回 `null` 时把返回姿态包含的全部骨骼作为绝对结果。
 - 不通过数值差异推断增量语义；显式写入与资源相同的值仍能覆盖客户端视觉资源。
 
-若只希望修饰少数骨骼，使用带所有权集合的重载，避免无范围输出覆盖其他客户端动画通道。
+若只希望修饰少数骨骼，覆写 `ownedBones()` 返回明确集合，避免全姿态所有权覆盖其他客户端动画通道。
+
+姿态修改与查询在 `onStart` 前、seek 与循环边界都可能采样，须纯计算且不依赖启动时分配的世界资源。工厂只创建独立本地状态，世界资源在 `onStart` 分配，清理须容忍部分启动。`onTick/at` 改变影响采样的本地状态后，显式调用 `instance.rebasePose()`；启动完成且有行为时自动重建一次基线。重基线只在当前时间以 delta=0 更新三份姿态，不推进时钟、改变速度／暂停或 `timelineRevision`，不重放时间点或直接移动目标。采样全部成功才提交；失败保留原姿态，行为字段由调用方恢复或交由回调异常流程终止。`setParameter` 复用此机制并保留参数回滚，完整错误边界见[实例参数、内容版本与时间](animation-runtime.md#实例参数内容版本与时间)。
 
 ## 过渡、同步与生命周期
 

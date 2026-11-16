@@ -1,5 +1,48 @@
 # 系统修改记录
 
+路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
+
+## 2026-11-16：接入请给我们爱的 Blockbench 源模型
+
+- 将用户提供的 `.bbmodel` 原样保存到模型目录，新增独立导出脚本；运行资源使用原生 Gecko 几何、动画和内嵌 PNG，替换此前的三角网格转换与自定义加载器。保留原始 30 根骨骼、48 个方块、13 个方块旋转、15 个膨胀方块、box UV 和可见边界。
+- 导出 `idle` 的 2 秒循环和 `defense` 的 0.6 秒末帧保持，共 168 个 Catmull-Rom 关键帧。`main` 动画控制器增加同名 `defense` 触发入口，不新增防御判定或攻击玩法。
+- 内嵌 256×256 PNG 与源文件字节一致；移除旧贴图对应的发光遮罩，果实通过显式发光工厂保留原 Glow→Outline 顺序。资源迁移脚本也改用仓库中的 `.bbmodel`，避免重新运行后覆盖为旧 Grant 资源。
+- `compileJava processResources` 成功，最终复验复用当前有效输出；三份运行资源与处理后产物 SHA256 一致，可编辑 `.bbmodel` 不进入运行资源。静态核对骨骼、方块、旋转、膨胀、关键帧、插值和纹理完整性。
+- IDEA 检查涉及三个 Java 文件，0 错误；保留注册接口原有的一条 `public` 冗余提示。格式未验证，未启动游戏或进行视觉验收。当前资源契约见[实体与 AI](../systems/entities/entities-ai.md#2026-11-16旧项目剩余生物)。
+
+## 2026-11-16：补齐旧项目剩余已注册生物
+
+- 新增训练兔兔（TETH）、理解的果实（TETH）和请给我们爱！！！（HE）的实体、属性、刷怪蛋、名称翻译、危险等级与客户端渲染登记。旧项目中未实现的考验占位类没有转成额外生物。
+- 果实的近战、弹幕和可打断自爆按现有技能包装、命中框、四色伤害、阵营与指挥家接口重写；自爆计数使用实体同步数据并随实体保存。弹幕使用独立虚拟实体和现有服务端动画，保留实际弹道中的基础重力、附加下坠与空气／水中阻力。
+- 接入原模型、动画、专用贴图、声音和刷怪蛋图标；请给我们爱的刚性网格转为当前 Gecko 骨架及三角网格，包含 27 根骨骼、1104 个三角形与 18 段动画。驻守和目标跟踪按当前 AI 重写；旧项目没有实现其攻击节点，本次没有依据动画名补造攻击规则。
+- 本轮 18 个实现文件的 IDEA 诊断均为空，另对十个注册文件进行了错误级检查；只读格式检查不可用。Data 成功，779 份输出中写入 15 份；核对了三种刷怪蛋、名称、声音和标签，以及处理后资源的一致性。
+- 迁移过程中编译通过；最终复验时，同工作区公共虚拟实体 API 已发生并行变化，构建被该公共改动中的十处编译错误阻断，涉及区块坐标、矩阵与已移除的来源检查方法。本轮果实弹幕已适配单参数 `setSource`，没有修改这些公共重构错误。最后构建受阻的状态优先于早期编译结果。
+- 未执行单元／集成测试、游戏行为、视觉、听觉或性能验收；未暂存、提交或推送。当前行为与资源契约见[实体与 AI](../systems/entities/entities-ai.md#2026-11-16旧项目剩余生物)。
+
+## 2026-11-16：注册引用、配置能力与客户端归属整改
+
+- 六个 imported 动画恢复原 `equipment/solemn_lament`、`equipment/love_and_hate`、`equipment/magic_bullet` ID，不保留错误新 ID 别名；补齐三个原接口与两个 default 桥，Accessor 保留抽象生成方法，NeoForge 类继续用 Mixin 强转。
+- 饰品条件使用物品 Supplier 与 `IArmorSuit`；两套 GEO 护甲改为 `ArmorVisuals` 声明，渲染与图标生成同策略。武器动画由 `IWeaponAttackAnimation` 的 Fixed／Paired 组件选择并复用共享对象，悬钟通过 `WeaponVisuals.textureOverride` 声明金块纹理。技能注册辅助内部处理前后缀，Builder 保存类型化引用，不反向依赖武器注册。
+- 七个 Photon 翻译声明类经 IDEA 语义移动至根 `registry.translation`；快捷键枚举声明 scope／requiresDrag，配置 UI 实现移入 `client.config`，两条文案归 `VisualTranslationKeys`；Horde 动画重载依赖复用 `RELOAD_ID`。
+- `SkillParameters` 收敛为四项 timing，新增 `ISkillConfiguration`／`IConfigurableSkill` 能力；悬钟使用 timing／motion／range，Motion 显式引用动画。`ItemSkillEntry` 按 logic 的能力 Codec 严格解码，错类型拒绝，default 仅处理参数缺省。按用户“不需要兼容性 不需要兼容之前的”，不兼容旧平铺 action／range，不保留 Unknown／Legacy 分支。
+- 当前源码契约见[实体技能](../systems/entities/entity-skills.md)、[装备迁移](../systems/core/equipment-migration.md)、[动画](../systems/animation/animation.md)。使用本机 Gradle 用户目录运行 `gradlew.bat compileJava compileBenchJava processResources --console=plain`，最终 `BUILD SUCCESSFUL in 31s`，其中 `compileJava` 为 UP-TO-DATE，Bench 编译与资源处理实际执行。此前两次编译因并行新增 violet 缺类及 `stateTicks` 问题失败，修改方随后补齐并修正，当前已不阻塞。
+- `runData` 的 `BUILD SUCCESSFUL in 56s`；HashCache total 779、old 779、new 779、removed 0、written 0，完整日志 WARN 56、ERROR／FATAL 0。只读核对 `en_us`／`zh_cn` 两条新增 UI 翻译值，以及两套 GEO 护甲图标和普通铁护甲占位输出正确。`javap` 核对编译后的 Minecraft 制品，`interfaces.json` 全部七个原版目标具有对应接口。
+- IDEA 先检查 29 个核心 Java 文件 0 错误，随后复核 8 个文件（4 核心、2 新桥、2 Accessor）0 错误；此前本轮警告已消失，仍有存量警告。无 IDE 只读格式验证；差异空白检查通过。Data 日志有 CommonHooksDamage、Incoming、Pre、Post Mixin 加载记录，未逐条验证 DamageContainerMixin 和客户端入口实际加载。未执行游戏、视觉、性能及单元／集成测试。
+
+## 2026-11-16：动画快照异常隔离与状态回归
+
+- `LcAnimationInstance.termination()` 提供纯状态读取；服务端 `finishTick` 与 `snapshots` 在构造快照前过滤不允许淡出的硬停止实例，遍历实例列表副本。运行时统一捕获快照构造的 `RuntimeException`，移除实例、实体索引和终止快照，调用 `stop(UNAVAILABLE)`，清理失败作为 suppressed 记录，并继续处理其他动画。正常软停止缓存冻结快照，后续仅更新 `serverTick`，不重新求 query。
+- 新增 `LcAnimationTestFixture` 和 `LcAnimationRuntimeTest`，运行态共 16 个用例；保留既有 3 个 Definition 契约用例，共 19 个拟运行。使用仅测试依赖 `mockito-subclass` 5.20.0，测试专用资源仓库通过 `resolve` 提供固定内存 `LcAnimationContent`，不调用全局 `apply`／`prepareDerived`，避免全局注册顺序依赖；derive、GeckoLib 解析、公开 `play` 与 Instance 沿用生产实现，资源重载不在夹具验证范围，不启动游戏。测试源码覆盖首次 query／at 的同播放状态与跨播放隔离、调幅重基线、暂停／零速、跨圈端点、启动状态／seek、采样失败保留姿态、参数失败回滚、tick 查询失败隔离、活动／软停止快照失败移除且不重试、`finishTick` 首次软停止快照失败隔离并继续健康播放、硬停止不重新求 query、软淡出冻结与过期、非循环末帧只停止一次，以及部分启动失败／停止清理。
+- 验证状态截至本次记录：dry-run 确认 test、`compileJava` 和 `compileTestJava` 的任务图不含 JAR／打包；整库 `compileJava` 仍被并行虚拟实体改动中的两处 `Matrix4f.mul(Matrix4d)` 编译错误阻断。临时隔离构建因现有项目输出缺少必要依赖而失败，脚本已清理；测试尚未执行，以上覆盖为测试源码所表达的预期，尚无通过结论；IDE 检查进行中，格式未验证。
+## 2026-11-16：动画定义、类型化行为与姿态重基线
+
+- `LcAnimationDefinition` 由 record 改为可继承类，资源派生归 `LcAnimationSource`，排序时间线及 tick／stop 回调归 `LcAnimationTimeline`。公开构建基类统一为抽象自类型 `Builder<B extends Builder<B>>`，专用 Builder 直接继承、实现 `self()` 并可协变 `build()`；`wrap` 返回 `Builder<?>`，私有 `DefaultBuilder` 仅用于默认创建。姿态修改统一为行为的 `modifyPose/ownedBones`，素材 ID、clip 与声音时点沿用。
+- 新增 `LcAnimationBehaviorKey<T>`，与无键工厂按同一顺序登记，按键对象 identity 获取本次播放的类型化状态；支持同类型多键，重复键和未登记键报 `IllegalArgumentException`。定义构建不执行工厂，实例首次采样前创建独立行为；世界资源在启动阶段分配，只有已进入启动的行为参与 tick／stop，部分启动失败也清理。启动内 seek 不跳过后续行为启动、不重放旧零点动作；姿态及查询采样须纯计算。
+- 新增 `instance.rebasePose()`：当前时间 delta=0 重采样，三份姿态全部成功后才提交，不推进时钟、修改速度／暂停或时间线修订，不重放时间点，也不直接移动目标。行为调参后显式调用，启动完成且有行为时自动调用；失败保留姿态，调用方恢复本地字段或由既有异常流程终止。`setParameter` 复用该机制并保留参数失败回滚。入口表、Builder 表、类型化状态与自类型示例、玩家姿态所有权及错误边界已同步至系统文档，历史实机记录保留。
+- 验证来源为主线已执行结果，本次文档接续未重跑：IDEA 专属检查的本轮相关核心文件及调用方最终无阻断错误；Definition 中先前残留的复制字段已清除。静态检查与构建、运行验收分别记录。
+- 最终 Gradle `:compileJava :compileTestJava` 结果为 `BUILD SUCCESSFUL in 23s`，退出码 0；`:compileJava` 为 `UP-TO-DATE`，复用当前有效输出，`:compileTestJava` 实际执行成功。共 4 个 actionable tasks，其中 2 个执行、2 个 up-to-date；未执行打包或 JAR 任务。
+- 新增契约测试源码仅覆盖工厂懒创建、混合顺序、状态隔离、键错误／冻结及自类型链式；未创建真实动画 Instance，未执行 query／at 或根位移回归。未运行单测、Data、游戏或视觉验收；格式未验证。
+
 ## 2026-11-15：修正近战靠近微弱与入口遗漏
 
 - 两个武器施放入口共用靠近处理，涵盖动态条目及通用近战攻击；仅成功启动且本次输入按前进时执行，缓存攻击保留自己的前进键与朝向。
@@ -123,9 +166,9 @@
 
 ## 2026-11-13：可见输出限于简体中文
 
-- 删除项目与全局规则中要求 AI 用英文对外沟通的条款：可见输出只能使用简体中文，代码、命令、路径、标识符与用户指定原文保留原样；内部思考（reasoning）仍使用英文。涉及 `AGENTS.md`（工作区根）、[DS 执行规则](../standards/collaboration/ds-execution-rules.md)、全局 `C:/Users/wang_/.agents/AGENTS.md` 与[Claude 模型协作规则](C:/Users/wang_/.agents/standards/claude-collaboration.md)。
+- 删除项目与全局规则中要求 AI 用英文对外沟通的条款：可见输出只能使用简体中文，代码、命令、路径、标识符与用户指定原文保留原样；内部思考（reasoning）仍使用英文。涉及 `AGENTS.md`（工作区根）、[DS 执行规则](../standards/collaboration/ds-execution-rules.md)、全局 `~/.agents/AGENTS.md` 与 Claude 模型协作规则（本机 `~/.agents/standards/claude-collaboration.md`）。
 - 保留技术约束原文：游戏资源目录名与文件名只能用英文、Git 提交只能中文、翻译键同时提供中英文。motion-graphics 技能的 `in plain English` 是检索命令的查询字符串，属工具接口而非语言要求，未改。只做文档回读核对，未构建、未运行游戏。
-- 会话规则去掉硬性复用与轮换门槛：Claude 续接或新建、DS 会话复用与交接均改由 AI/负责人按上下文质量和任务关联判断，删除“上下文压缩不超过 3 次”的计数门槛；保留同一会话不并发写入、异常立即交接等实质约束。涉及全局 `C:/Users/wang_/.agents/standards/claude-collaboration.md`、`ds-collaboration.md` 与本项目[DS 协作](C:/Users/wang_/.agents/standards/ds-collaboration.md)、[版本化 DS 协作](../standards/collaboration/ds-collaboration.md)。
+- 会话规则去掉硬性复用与轮换门槛：Claude 续接或新建、DS 会话复用与交接均改由 AI/负责人按上下文质量和任务关联判断，删除“上下文压缩不超过 3 次”的计数门槛；保留同一会话不并发写入、异常立即交接等实质约束。涉及全局 `~/.agents/standards/claude-collaboration.md`、DS 协作（本机 `~/.agents/standards/ds-collaboration.md`）与[版本化 DS 协作](../standards/collaboration/ds-collaboration.md)。
 
 
 ## 2026-11-12：近战伤害数字不再合并
@@ -204,7 +247,7 @@
 
 - Sweeper的action动画控制器绑定AutoPlayingSoundKeyframeHandler，仅新增import及build后的处理器设置；locomotion、技能回调、注册与资源保持原样。攻击/清扫/重组的旧声音调用继续注释，未添加动画声音关键帧。
 - 四种effect字符串对应attack（0.8/1）及clear_start/loop/end（0.7/1）；映射与当前边界见[清道夫音效](../systems/encounters/sweeper-sounds.md)。
-- IDEA错误检查、compileJava及git diff --check通过，构建25秒，保留过时API/未检查操作提示。未游戏或试听。修改前字节备份位于本机`C:/Users/wang_/AppData/Local/Temp/lobecorp-sweeper-keyframe-handler-20261110-aebr9b_5`。未提交或推送。
+- IDEA错误检查、compileJava及git diff --check通过，构建25秒，保留过时API/未检查操作提示。未游戏或试听。修改前字节备份位于本机`%TEMP%/lobecorp-sweeper-keyframe-handler-20261110-aebr9b_5`。未提交或推送。
 
 ## 2026-11-10：音效生成器接入与手写数据盘点（生成受阻）
 
@@ -218,7 +261,7 @@
 - AttackSkill、SweepSkill、ReassembleSkill中9处攻击/清扫声音播放块及对应import暂时注释，保留原位恢复条件；移动、起跳、落地和环境音不变，未添加动画声音处理器或关键帧。
 - 核对当前GeckoLib 5.5.2源码：effect是原样传给声音回调的字符串；内置AutoPlayingSoundKeyframeHandler按`SoundEvent注册ID|音量|音调`解析，并在客户端位置播放。清道夫示例、sounds.json与OGG对应链及当前未接入状态见[声音契约](../systems/encounters/sweeper-sounds.md)。
 - 三份Java的IDEA检查无错误；保留既有AutoCloseableResource警告，本次明确要求的注释产生CommentedOutCode弱警告。git diff --check通过。compileJava仍被EntitySkillDataSyncPayload、LcEntitySkillGroups、LcEntitySkills、LcEntitySkillTags五处缺失ENTITY_SKILL_KEY/ENTITY_SKILL_GROUP_KEY错误阻断。未游戏或试听。
-- 原字节备份位于本机`C:/Users/wang_/AppData/Local/Temp/lobecorp-sweeper-sound-pause-20261110-laiex2f8`；没有提交或推送。
+- 原字节备份位于本机`%TEMP%/lobecorp-sweeper-sound-pause-20261110-laiex2f8`；没有提交或推送。
 
 ## 2026-11-10：深夜清扫环境音效降频与降音量
 
@@ -241,7 +284,7 @@
 - 标题改为“都市的清道夫／深夜清扫”，完成时为“都市的清道夫／深夜清扫完成”。英文采用本次确认的“The City’s Sweepers／Midnight Cleanup”及“Midnight Cleanup Complete”；不是完整官方原文核实结论。完整/简版标题共用完成态名称，原两段叙述字幕、动画时序与颜色不变。
 - 16份受影响Java的IDEA错误检查未报告问题，旧全限定类名与重复名称引用检查、迁移方法体/叙述字幕保留检查及相关git diff --check通过。
 - `compileJava compileBenchJava processResources`在主编译阶段被本次未修改的EntitySkillDataSyncPayload、LcEntitySkillGroups、LcEntitySkills、LcEntitySkillTags中五处缺失`ENTITY_SKILL_KEY`/`ENTITY_SKILL_GROUP_KEY`错误阻断；资源处理为UP-TO-DATE。Bench编译与DataGen未完成，生成语言文件未手工修改；需待注册表相关并行改动完成后重新编译/Data。未运行游戏、视觉或性能验收。
-- 修改前字节备份：本机`C:/Users/wang_/AppData/Local/Temp/lobecorp-registration-api-20261110-38uxo0uy`。既有未提交及暂存修改保留，本轮未提交或推送。
+- 修改前字节备份：本机`%TEMP%/lobecorp-registration-api-20261110-38uxo0uy`。既有未提交及暂存修改保留，本轮未提交或推送。
 
 ## 2026-11-10：翻译键初始化改为按包递归发现
 
@@ -267,7 +310,7 @@
 - `MidnightCleanupAtmosphere`改用`FilePath(Identifier)`引用资源，移除动态`AtmosphereGraph`、临时provider和文本读取；`MidnightCleanupEncounter`改为图资源ID，删除旧`atmosphere.glsl`。事件范围、时间/强度传参、最终屏幕合成、进退场及重载保留。
 - NBT二进制读写往返、节点/变量/接线结构、原表达式一致性和processResources输出一致性检查通过；两份Java的IDEA检查未报告问题，针对修改Java的`git diff --check`通过。
 - `compileJava processResources`中资源处理完成，全项目Java编译被本次未修改文件的16个错误阻断：HordeVertexLayout构造器、TextParticleSnapshot/TextGlyphKeyframe/PhotonRenderPrewarm/PhotonModelWorkspace字段前向引用，以及VisualQualitySettings引用缺失翻译常量。未修改这些并行工作文件，不宣称构建通过。
-- 未运行游戏、Photon编辑器交互、GLSL驱动编译、光影或性能验收。修改前字节备份位于本机临时目录`C:/Users/wang_/AppData/Local/Temp/lobecorp-atmosphere-20261110-gc_yaq62`。
+- 未运行游戏、Photon编辑器交互、GLSL驱动编译、光影或性能验收。修改前字节备份位于本机临时目录`%TEMP%/lobecorp-atmosphere-20261110-gc_yaq62`。
 
 ## 2026-11-10：Encounter、翻译与注册职责迁移
 
@@ -1083,14 +1126,14 @@
 - 临时打开的 Photon IDEA 项目使用完成后已关闭并回读确认；原有原始、Horde 项目与用户要求打开的插件工程继续保留。协议采样连接已关闭，结束请求返回会话不存在，没有新增持续服务。
 - 插件四份 Kotlin 文件在 Index 的批量分析中全部覆盖，未报告错误；原生检查对工具入口未报告错误。编辑器高亮守护任务未运行并退回批量分析，故不将本次结果写成完整编辑器高亮通过；此前未解析导入的报告本次未复现，未额外修改 SDK 或源码。5份修改文档未报告错误，保留根规则与历史记录的8项既有链接警告，以及插件文档的1项既有表格弱警告；新增调用入口没有诊断问题。
 - 中文组合输入状态的主动重现场景未执行，Windows 输入法底层问题和唯一触发条件仍未确认；原始问题保留为待验证。此次只更新验收文档和调用规则，不重新构建、测试、Data 或启动游戏，不推送或分发其他工作区。
-- 修改前9份文档、索引及并行资源的备份与哈希清单位于 `.git/idea-git-freeze-20261023-583c10cd/restart-docs-before-20261023-160519-2be45a67/`；实际调用、焦点和进程证据为同目录上级的 restart-verification.json 与 restart-verification-additional.json。插件详细状态由 `E:/xm/idea/idea-mcp-expand/docs/README.md` 独立维护。
+- 修改前9份文档、索引及并行资源的备份与哈希清单位于 `.git/idea-git-freeze-20261023-583c10cd/restart-docs-before-20261023-160519-2be45a67/`；实际调用、焦点和进程证据为同目录上级的 restart-verification.json 与 restart-verification-additional.json。插件详细状态由外部独立工程 `idea-mcp-expand` 的 `docs/README.md` 维护，未随本仓库发布。
 
 ## 2026-10-23 中文提交规范、插件迁移与后台 Git 扩展
 
 - 按最终授权处理除 main 外三个本地分支的未推送历史，先核对远端分支及拉取请求引用；89 条提交中翻译81 条说明、保留8 条纯中文说明。逐条文件树、作者、时间、合并结构以及当次工作区暂存和文件采样一致，main、远端引用及已发布历史保持不变，未推送。
 - 新旧映射、原对象与索引备份位于 `.git/chinese-commit-messages-20261023-cd90dabe/`。补充规则前的改写头为 dev 8227020、photon 580bdcf、horde abe7be5；历史文档中的旧编号仍可沿备份引用追溯。
 - 根规范和工作流程落实中文提交要求及后台 Git 路由。同步脚本只调整自动合并说明生成，使用 Unicode 转义保持原文件编码和 Windows PowerShell 读取方式；未运行工作区同步、Minecraft 编译、Data 或游戏。
-- 两个插件工程分别迁到 `E:/xm/idea/idea-gradle-defaults-plugin` 与 `E:/xm/idea/idea-mcp-expand`。迁移前20／55 份文件逐份 SHA256 一致，保留源目录同级完整备份和旧路径 junction。清单位于 `.git/idea-plugin-relocation-20261023-dba43b3f/`；默认目录插件只迁移，未改动其功能或安装包。
+- 两个插件工程分别迁到本机的 `idea-gradle-defaults-plugin` 与 `idea-mcp-expand` 独立目录。迁移前20／55 份文件逐份 SHA256 一致，保留源目录同级完整备份和旧路径 junction。清单位于 `.git/idea-plugin-relocation-20261023-dba43b3f/`；默认目录插件只迁移，未改动其功能或安装包。
 - 新扩展最终命名为 idea-mcp-expand，依赖现有 IDEA MCP Server（com.intellij.mcpServer）和 Git4Idea，源代码已独立 Git 管理，初始中文提交为 d9396e6。各项目由自身总索引维护，原始索引只记录入口。
 - 八份连续卡死转储确认主线程停在 Windows 输入法结束组合输入及获取焦点路径；上游终端 MCP 无条件激活窗口且超时等待在其后，是明确的风险路径，未认定为唯一触发方或输入法底层根因。证据位于 `.git/idea-git-freeze-20261023-583c10cd/`，其中保留进程、构建、制品、回归与安装核对结果。
 - 扩展源码、Gradle Wrapper、API 适配和隔离验证通过 IDEA 编辑及格式处理；外部后台编译及 ZIP 构建成功，7 项隔离回归通过，临时仓库清理完成。发行 ZIP SHA256 为82cf487d657acd8c946feb7b139f09787905b9b2fe299602ed2bb60338b5b69b，安装 JAR 与发行包一致，原生 MCP Server 两个版本的 JAR 哈希保持不变。
@@ -1197,7 +1240,7 @@
 - 经IDEA运行BenchMod Compile，退出0、BUILD SUCCESSFUL in 47s，compileJava/compileBenchJava与verifyProductionJarHasNoBenchContent通过；Data退出0、BUILD SUCCESSFUL in 21s，确认headless无游戏窗口。29份生成文件只有两份语言和两份缓存SHA256变化，23份实际资源无删除，新增9组中英文配置键；过时独立客户端SPEC/FILE_NAME调用搜索无结果。生成输出未手工编辑。
 - 本轮未执行JUnit、游戏、BenchMod Client/Server、Minecraft MCP或Debug；没有GPU硬件编译、画面、光影、首帧、显存峰值或新A/B数据。全部运行门禁NOT_RUN，不标DONE，不以旧数据宣称60FPS、减面比例或三档缓存节省达标。
 - 实现与回滚逐项见horde-extreme-execution-plan.md第9节；进度见horde-index.md；剩余异议集中到horde-issues.md：双槽窗口与全帧合批区别、32MiB编号历史容量边界、未知尸体兜底、三档总内存及Iris数据pass兼容。没有升级Iris或静默减少配置实例。
-- 备份与实际检查清单：build/agent-backups/20261025-extreme-confirmed/（原字节Base64/SHA256、原暂存补丁、文档修改前快照和verification.json）；首批20261025-extreme-code/备份保留。Data日志：C:/Users/wang_/AppData/Local/JetBrains/IntelliJIdea2026.2/tmp/ij_run__Data_16117074889087978056.log。IDE运行API返回Data退出0但未提供PID，不补造；未创建游戏/探针/浏览器/桥接，未关闭用户IDE或共享Gradle后端。Git临时进程归属/收尾由git_background核对。
+- 备份与实际检查清单：build/agent-backups/20261025-extreme-confirmed/（原字节Base64/SHA256、原暂存补丁、文档修改前快照和verification.json）；首批20261025-extreme-code/备份保留。Data日志：%LOCALAPPDATA%/JetBrains/IntelliJIdea2026.2/tmp/ij_run__Data_16117074889087978056.log。IDE运行API返回Data退出0但未提供PID，不补造；未创建游戏/探针/浏览器/桥接，未关闭用户IDE或共享Gradle后端。Git临时进程归属/收尾由git_background核对。
 
 
 ## 2026-10-25：确认独立浪潮整体计时与覆盖审计
@@ -1253,7 +1296,7 @@
 - 文献读取并引用Sodium官方仓库、Oracle JFR性能指南/RecordingFile API/jfr手册、Khronos timer_query/PBO规范；本地IDE核对GpuDevice.precompilePipeline、RenderPass.drawMultipleIndexed、TextureFormat及GlCommandEncoder PBO路径，不套用其他版本或声称未暴露API已可用。没有实施任何优化建议，没有新增代码测试、Data或服务端测量。
 - 仅临时经IDEA切换隔离iris.properties的enableShaders，结束恢复原标志与原注释时间戳；Iris、Sodium选项、options.txt哈希与开始一致，现有Shader ZIP哈希不变。NeoForge启动时自动纠正隔离lobecorp-client.toml，保留引擎.bak，不声称该未单独备份的文件恢复原哈希；未进入/操作run/client用户世界。
 - 客户端PID44596/61880/58676启动时间分别11:44:32.700/11:56:43.450/12:27:06.552（北京时间），均为本次隔离benchClient。运行自动结束并核对不存在，没有杀用户程序、IDE或共享Gradle后端。临时JFR文本导出session45345已中止、确认结束并删除无效大输出；改用任务临时目录的JDK25.0.1公开消费API工具，读取JBR25.0.2记录，解析进程均退出；工具未返回辅助进程PID不补造。原始JFR不改，无临时MC桥接服务。
-- 备份与可复核产物：C:/Users/wang_/AppData/Local/Temp/horde-sodium-diagnosis-20261025-6d507349。仅通过IDEA编辑既有总览、唯一问题页、BenchMod说明和本记录；源码指纹864份不变、原5项暂存保留。独立进度文档可提交；BenchMod页含旧未提交说明，不整份连带提交，不推送。
+- 备份与可复核产物：%TEMP%/horde-sodium-diagnosis-20261025-6d507349。仅通过IDEA编辑既有总览、唯一问题页、BenchMod说明和本记录；源码指纹864份不变、原5项暂存保留。独立进度文档可提交；BenchMod页含旧未提交说明，不整份连带提交，不推送。
 
 
 ## 2026-10-24：GPU三级索引、同源地形平滑、三格净空与潮内粒子
@@ -1268,7 +1311,7 @@
 - 补不随帧/捕获重置的累计失败序号，BenchMod稳定/预热/测量/验证阶段逐次检查，修复保留实例数后可能漏判瞬时错误的风险；CPU序号回归已通过，实际基准未运行。阶段统计补terrain/spatial/iris_prepare及对应工作量，记录最近tick粒子选区/提交量；字段口径写入BenchMod，缺测仍null，不能累计重复tick值或将旋转单次GPU样本当整帧阶段总和。本轮没有启动捕获真实GPU数据的基准。
 - 新文件与本轮差异行已通过IDEA格式处理，关闭导入优化和成员重排；13份Java、9份GLSL错误诊断均analyzed且0错误。资源缓存拥有者提示按精确归属处理；最终渲染器/环境粒子/新类无相关诊断，HordeClient既有2项空值提示保留。IDEA引用核对updateGaps仅1处、includeCombat共4处、HordeIrisAnimation共7处，未遗留旧签名。
 - BenchMod Compile三次exitCode=0（28秒、42秒、严格失败校验补充后16秒）；最终空间域CPU复用改动再经IDE诊断与Data/测试构建覆盖。HordeSpatialFieldTest9/9，runId=4578ce7b-d5e5-4454-af96-7483b1c6461d；HordeRegionTest4/4，runId=e7db5920-467f-4a08-b188-ebb250127531；HordeOptimizationTest补失败序号回归后10/10，最终runId=d10899b9-f4ef-4736-bb87-27812ceebc6c；三者exitCode均0，共23/23。最终粒子出生坐标修正再次经IDE诊断及Data编译覆盖，Data各轮headless运行exitCode=0，23份实际资源written=0，29份含缓存文件SHA256全部不变；静态检查、CPU回归和Data不等于GPU驱动编译或视觉/性能验收。
-- 备份：C:/Users/wang_/AppData/Local/Temp/horde-spatial-smooth-20261024-124157-e4bdef48，含开始源码/着色器/文档、旧基准归档、生成前哈希、compile.log/compile-final.log/compile-strict.log/data.log/data-final.log/checks.json。仅在该临时备份导出本轮清单/哈希与相对开始快照补丁，后者不是可直接套到HEAD的独立提交。原5项暂存raw对象逐项不变；源码仍混合既有WIP，按H20保留不整份提交，仅独立进度文档可提交，不推送。
+- 备份：%TEMP%/horde-spatial-smooth-20261024-124157-e4bdef48，含开始源码/着色器/文档、旧基准归档、生成前哈希、compile.log/compile-final.log/compile-strict.log/data.log/data-final.log/checks.json。仅在该临时备份导出本轮清单/哈希与相对开始快照补丁，后者不是可直接套到HEAD的独立提交。原5项暂存raw对象逐项不变；源码仍混合既有WIP，按H20保留不整份提交，仅独立进度文档可提交，不推送。
 - 本轮运行由IDEA发起并取得退出结果，工具未提供PID不补造；提升后的只读CIM核对本工作区JUnitStarter/Data参数/compileBenchJava无匹配存活进程。没有关闭用户应用、IDE或共享Gradle后端，没有启动临时MC桥接服务。旧Minecraft技能路径缺失已核对；在后续游戏测试取消前未启动游戏，未把缺失技能或静态工具发现当成运行验收。
 
 
@@ -1282,7 +1325,7 @@
 - 模型解析失败仍按事件停止显示；瞬时GPU资源/布局错误转入原有共享资源退避重试，避免永久标记所有事件失败。GPU查询/渲染pass用finally收尾；状态纹理、索引缓存、参数缓冲由各自拥有者关闭，不关闭借用的事件/世界对象。对缓存借用路径精确标明resource检查例外，不掩盖真实生命周期问题。
 - 按本轮差异行格式化，新增文件按项目格式处理；关闭导入优化和成员重排。9份Java与4份GLSL错误诊断全部analyzed且0错误；新增类与测试无警告，渲染器最终单文件全诊断0问题。HordeClient已有2项空值提示、BenchMod已有5项借用资源提示保留记录；它们不属于本轮改动，不关闭用户Minecraft/ClientLevel。
 - BenchMod Compile两次日志BUILD SUCCESSFUL（首轮14秒，缓存键修正后26秒）；IDEA JUnit新增HordeOptimizationTest首轮8通过/1注册表初始化错误，改用SectionPos XZ键后9/9通过，runId=0a26b5f2-60b9-40e3-b259-fb42b869bce7，exitCode=0；HordeRegionTest4/4，runId=caf53f42-9463-4c77-8331-fd8b569cdfd9，exitCode=0。Data为headless运行，exitCode=0，实际23份资源written=0；29份含缓存SHA256全部不变。没有启动游戏客户端、MC MCP、Debug、BenchMod Client/Server，没有本轮GPU硬件编译、画面、Iris性能或联机结果。
-- 备份：C:/Users/wang_/AppData/Local/Temp/horde-staged-optimization-20261024-9e6feda1，保留修改前源码/着色器/文档与生成前29份哈希。原5项暂存raw对象逐项核对未变；18份本轮文件的清单/哈希及相对开始快照的this-task.patch已导出到备份，原有文件换行种类均保持。源码与既有WIP混合，H20归属边界保留，不擅自打包用户改动或推送；仅可独立提交本轮进度文档，源码未提交不能报告为已提交。
+- 备份：%TEMP%/horde-staged-optimization-20261024-9e6feda1，保留修改前源码/着色器/文档与生成前29份哈希。原5项暂存raw对象逐项核对未变；18份本轮文件的清单/哈希及相对开始快照的this-task.patch已导出到备份，原有文件换行种类均保持。源码与既有WIP混合，H20归属边界保留，不擅自打包用户改动或推送；仅可独立提交本轮进度文档，源码未提交不能报告为已提交。
 - 临时运行均由IDEA发起，两个最终JUnit有退出0结果，Data正常退出，编译日志完成；工具未返回这些运行的PID，不补造。首次受限CIM核对拒绝访问，提升后的只读核对成功，本工作区JUnitStarter/Data参数/compileBenchJava匹配无存活进程；未停止用户应用、IDE或共享Gradle后端。后台Git调用记录具体PID/启动时间并均返回完成、无待清理对象。
 
 
@@ -1292,7 +1335,7 @@
 - 核实当前光影client-1792810299088整体FAILED，64实体PASSED，10k夹具在STABILIZE超时、workloadCorrect=false，未进入MEASURE；57.897ms不是正式测量或可见性验收。当前raw-results为该光影轮，不能再引用为此前无光影原始数据。
 - 校正PBO归因：glReadPixels到绑定缓冲及随后顶点输入不证明CPU主机往返；应用不执行CPU映射，实际驻留/传输与同步占比需测。引用Khronos原始PBO规范，撤回“必然PCIe往返”和“物理传输保证纯GPU”两个过度结论。源码确认260表示不限帧，光照集合重建路径吻合DS热点，但未重新分析JFR百分比或确认完整因果。
 - 核对当前体型3倍、1024行种子回绕、previousRegions收敛分支与已有测试；保留一tick/整表过渡、势场抵消、资源和集成覆盖问题。CPU区域预混合、静默LOD/减量等建议不直接采用。复核摘要仅落唯一问题页与总览，不新增平行待办。
-- 归档两份原报告、现存光影原始产物和专服bundle共20文件约26.3MB，并另存整合前三份文档：C:/Users/wang_/AppData/Local/Temp/horde-ds-review-20261024-d2f64f03。没有宣称恢复已覆盖的无光影原始产物。
+- 归档两份原报告、现存光影原始产物和专服bundle共20文件约26.3MB，并另存整合前三份文档：%TEMP%/horde-ds-review-20261024-d2f64f03。没有宣称恢复已覆盖的无光影原始产物。
 - 本轮没有源码、配置、资源或DS原报告修改，没有启动游戏、Debug、MC MCP、构建、Data或测试；实际执行为只读核对、外部证据备份及三份文档同步。未把旧测试结论扩展为本轮验证。
 
 
@@ -1307,7 +1350,7 @@
 - 原版粒子出生筛选、生命周期、碰撞仍由客户端CPU/原版引擎管理，GPU负责其绘制；主浪潮GPU分割/运动未改为CPU。此实现不是“粒子全GPU模拟”，严格GPU替代仍列为人工边界。现有声源上限、主体显式上限及每目标真实成员上限10不属于本次粒子预算修改，未擅自移除。
 - 修改区间已局部格式，关闭导入优化/成员重排；11份相关文件错误诊断均analyzed且0错误。发现的Level.random保护访问、弃用hasChunkAt及新增空值提示已改为公开随机API、ChunkSource查询和局部非空保护；不关闭借用的Level对象，既有泛型/空值契约及借用资源提示未宣称清零。BenchMod Compile退出0。HordeCleanupTest3/3验证199/200tick、战斗保护优先与无期限普通尸体不获得资格；HordeRegionTest4/4通过，含三倍水平宽深/不扩大Y回归。Data退出0：运行前后均23份实际资源，仅中英文两份语言更新；29项含缓存清单另有两份.cache变化，无新贴图/模型或horde_cleanup粒子JSON。
 - 本轮未启动、重启、停止或接管游戏，未运行MC MCP、Debug、真实客户端/服务端基准，未进行粒子与尸体场景的实际画面/联机验收。静态规则测试不能代替死亡来源、真实存档重载、网络发射器和帧率验证。
-- 文档总览、唯一问题汇总H26、玩法和渲染契约同步；旧0.5格余量按最新3倍体型要求替换，普通无来源尸体不扩大删除。备份及Data前29份资源哈希清单在C:/Users/wang_/AppData/Local/Temp/horde-cleanup-particles-20261024-5761ddab。原5项暂存raw对象已核对不变；源文件仍与既有WIP混合，提交归属按H20保留，不自动推送。
+- 文档总览、唯一问题汇总H26、玩法和渲染契约同步；旧0.5格余量按最新3倍体型要求替换，普通无来源尸体不扩大删除。备份及Data前29份资源哈希清单在%TEMP%/horde-cleanup-particles-20261024-5761ddab。原5项暂存raw对象已核对不变；源文件仍与既有WIP混合，提交归属按H20保留，不自动推送。
 
 
 ## 2026-10-24：连续小范围分割、随机运动与详细优化清单
@@ -1321,7 +1364,7 @@
 - 唯一horde-issues.md补充各项代码入口、证据类型、具体优化任务、完成条件与场景矩阵，包含GPU展开/复制、区域连续性、高度/来源、首帧、扫描、配额/持久化、专服依赖、退出和人工边界；保持一份问题清单。同步总览、玩法与渲染契约，将BenchMod旧1.2格数据明确标为本轮调参前结果。
 - 12份相关文件IDEA错误诊断全部analyzed且0错误，GLSL额外全级别诊断0问题；修改区间局部格式处理，关闭导入优化及成员重排。BenchMod Compile退出0；HordeRulesTest18/18（含新增硬上限/预约/存档回归），HordeRegionTest3/3（含1格负坐标整数包围）通过。后者旧CPU Region辅助测试不等于新GPU视觉验收。Data退出0，运行前记录29份生成资源SHA256均不变。
 - 本轮未启动、重启、停止或接管任何游戏；未运行BenchMod Client/Server、MC MCP、Debug或GPU/画面测试。不能从Java编译/规则测试推断硬件着色器、平滑度、最新性能或高处/事件成员场景已通过。
-- 普通与隔离基准的自有运行配置仅将间距1.2改1.8、maximumMultiplier3改10，不修改其他工作区或旧活动事件。备份与用户截图保存在C:/Users/wang_/AppData/Local/Temp/horde-optimization-doc-20261024-991df925；包括文档、源码/运行配置快照和Data前29份哈希清单。源代码仍与前轮WIP混合，提交边界继续见H20，保留原5项暂存且不推送。
+- 普通与隔离基准的自有运行配置仅将间距1.2改1.8、maximumMultiplier3改10，不修改其他工作区或旧活动事件。备份与用户截图保存在%TEMP%/horde-optimization-doc-20261024-991df925；包括文档、源码/运行配置快照和Data前29份哈希清单。源代码仍与前轮WIP混合，提交边界继续见H20，保留原5项暂存且不推送。
 
 
 ## 2026-10-24：Iris布局实机修正与两轮性能复测收尾
@@ -1334,7 +1377,7 @@
 - 最新两轮BenchMod Client分别de012627-1162-4679-a8d4-eec117d1354a、8b660c93-74d2-418e-8823-3758737d20bb，均退出0、summary两场景PASSED。64实体间隔均值4.84/4.31ms，10000实例2.41/2.30ms；后者GameRenderer GPU均值2.08/1.93ms，Render CPU1.11/1.21ms，渲染线程分配234022/222013字节每帧。此前12.04ms对照回退未复现；不因两轮固定场景通过就宣称实战或全数可见。测量期间停止额外索引查询，各轮完整报告先归档再重跑。
 - BenchMod Server运行2cd82417-bd40-4a0c-870d-9feef175646e退出1，在第三方ReRetro客户端类缺失处启动失败，同时有Photon/LDLib反射缺类；无server summary，不给服务端性能结论，不移除公共依赖。两轮客户端收尾再次出现ConductorControls鼠标恢复异常，单独记录H23；本轮Horde资源清理顺序已前置，不修改其他系统。
 - 唯一问题页重写为当前剩余问题，按优先级列出H24/H15及其他证据/人工边界，移除已验证的配置迁移、清除范围、发光和不再复现的H22回退待办；替换旧扫描节点预算文字，合并完整验收与构建历史边界。总览、渲染和基准契约同步当前实现与数据，不新增重复待办。
-- 备份根C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d；新增after-client-2/3完整报告、iris-layout56-10000.json、实际日夜截图、server-start-failure日志/崩溃报告及closeout-docs。原5项暂存raw对象11a5c152/0c6cedf1/f7955273/45a77da3/685bc359核对不变；混合源码提交仍按H20记录，独立文档范围单独收尾，不自动推送。
+- 备份根%TEMP%/horde-rewrite-20261023-7e6b6a3d；新增after-client-2/3完整报告、iris-layout56-10000.json、实际日夜截图、server-start-failure日志/崩溃报告及closeout-docs。原5项暂存raw对象11a5c152/0c6cedf1/f7955273/45a77da3/685bc359核对不变；混合源码提交仍按H20记录，独立文档范围单独收尾，不自动推送。
 
 
 ## 2026-10-24：让行高度覆盖与初始化一致性修正
@@ -1362,7 +1405,7 @@
 - 同一活动事件光影开关对照确认虚拟浪潮Iris缺陷，见H24；核对支持的GPU纹理→顶点缓冲复制与原版ENTITY布局后继续实现，不使用CPU逐单位变换或原生OpenGL旁路。退出时先释放Horde资源，避免其他系统鼠标恢复异常阻断本系统清理。
 - 配置迁移在普通及隔离客户端均实际发生，hud/visualQuality/horde旧值递归核对无差异（已移入原版调试项的debugRanges除外），旧文件保留。run/client迁移备份migration-4058105425567308340，隔离运行迁移备份migration-9580139753885649609。
 - 测试事件均已结束、剩余目标/牛/发光样本按确认UUID通过MCP直接移除；保存回标题、退出接管后正常停止自有Debug客户端，未动用户3个断点。临时代理63264/桥接51448因启动stdin关闭无法交互，核对PID/路径/启动时间后关闭桥接，代理随之退出；替代代理58300/桥接62404正常关闭，游戏64156退出，均已核对不再运行。Iris与debug-profile从备份通过IDEA恢复；未关闭IDE、共享进程或其他工作区。
-- 所有实机截图、MCP协议记录及运行前配置保存在C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d；Iris转接前渲染/事件/基准源码追加保存在iris-before。尚未完成新GPU转接及性能复测，不把正在写入的代码列为验收通过。
+- 所有实机截图、MCP协议记录及运行前配置保存在%TEMP%/horde-rewrite-20261023-7e6b6a3d；Iris转接前渲染/事件/基准源码追加保存在iris-before。尚未完成新GPU转接及性能复测，不把正在写入的代码列为验收通过。
 
 
 ## 2026-10-24：开放浪潮、逐刻扫描与GPU流场首轮实现
@@ -1373,7 +1416,7 @@
 - HordeClient每tick统一收集Mob和本地玩家，8/16/32格向外取整后只提交六个整数；移除CPU区域插值、逐块影响列表和逐帧区块加载扫描。GPU处理势流、粗高度障碍、有界随机运动及前后切线朝向；薄墙、多楼层、跨帧区域跳变和完整Iris GBuffer仍未解决，不以粗高度让行冒充精确碰撞。
 - 原版Gizmo调试条目/F3+B接入区域框；四份客户端配置注册合并为一份，补齐选项与分组翻译，一次性迁移先备份并只补缺失分组，保留旧文件。清道夫实体采用原版eyes遮罩，GPU遮罩改全强度混合；实际光影/Bloom尚未验收。
 - 修改行通过IDEA局部格式处理，关闭导入优化和成员重排；24份修改文件错误诊断为零，首轮及迁移补充编译成功，HordeRulesTest 14/14及HordeRegionTest 3/3通过。Data已启动，结果待回读；尚未完成修改后GPU基准或本轮Debug实机验收。
-- 修改前源码/旧报告备份：C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d，baseline-client保存本轮基线，generated-before.xml保存23份生成资源SHA256。保留原有混合代码及5项暂存，不推送。
+- 修改前源码/旧报告备份：%TEMP%/horde-rewrite-20261023-7e6b6a3d，baseline-client保存本轮基线，generated-before.xml保存23份生成资源SHA256。保留原有混合代码及5项暂存，不推送。
 
 
 ## 2026-10-23：按最新要求记录异议并继续推进
@@ -1397,7 +1440,7 @@
 - 按用户最新要求，疑问项只在本工作问题清单中记录，不再因此暂停已确认事项；不猜测共享规则、画质或混合提交归属，不新增构建、测试或游戏操作。
 - 光场缓存文件、horde-index.md、horde-issues.md及本修改记录的修复前备份与HEAD对象一致，可与原有WIP独立提交；其余混合修改和原5项暂存内容保持原状。此前编译、15项Horde回归与Data结果仅代表当时完整工作区。
 - Git使用已加载的idea-mcp-expand后台接口，已核对canonical根为本horde工作区；命令默认禁用钩子，不使用原生终端，不自动同步或推送其他工作区。已执行调用的待清理进程、路径和读取任务均为空。
-- 本次收尾前四份文件及SHA256清单另存于C:/Users/wang_/AppData/Local/Temp/horde-fixes-20261023-lhyy6_x_/independent-closeout-20261023；未删除原始修复备份和增量补丁。
+- 本次收尾前四份文件及SHA256清单另存于%TEMP%/horde-fixes-20261023-lhyy6_x_/independent-closeout-20261023；未删除原始修复备份和增量补丁。
 
 
 ## 2026-10-23：清道夫浪潮缺陷修复与异议归并
@@ -1408,7 +1451,7 @@
 - 基准复用生产闭环/粗高度准备，排除旧Spark聊天链接。构建编号动作只捕获File、日期、计数，修复Gradle脚本对象序列化告警，保留每日编号与明确禁用配置缓存策略。
 - 全部修改行经IDEA局部格式处理，关闭导入优化与成员重排。IDEA编译成功；BenchMod Compile与生产包隔离再次成功，无原脚本序列化告警；HordeRulesTest 13/13、HordeRegionTest 2/2通过。Data退出0，23文件written=0/removed=0，23份生成资源SHA256不变。未运行游戏、真实GPU基准、完整集成测试或光影验收。
 - 已实施代码项从待办移除，规则归属、扫描额度单位、RGBA8跨片元约束、首次烘焙线程/显示时机、公开API/内部依赖及历史证据等异议和待验收项统一保留在horde-issues.md，不擅自将不确定项判为完成。
-- 修复前145份源码/资源/测试/文档及Git差异备份在C:/Users/wang_/AppData/Local/Temp/horde-fixes-20261023-lhyy6_x_；build.gradle.kts单独追加备份。保留原暂存内容，不推送，不恢复旧HEAD；提交说明只使用中文。临时索引三方拆分检查失败：多处与原WIP冲突，3份本轮涉及文件在HEAD中尚不存在；真实索引原5项raw记录不变。光场缓存与三份独立文档作为可分离范围单独收尾，其余混合代码保持未提交，归属异议和增量补丁路径保留在horde-issues.md的H20。
+- 修复前145份源码/资源/测试/文档及Git差异备份在%TEMP%/horde-fixes-20261023-lhyy6_x_；build.gradle.kts单独追加备份。保留原暂存内容，不推送，不恢复旧HEAD；提交说明只使用中文。临时索引三方拆分检查失败：多处与原WIP冲突，3份本轮涉及文件在HEAD中尚不存在；真实索引原5项raw记录不变。光场缓存与三份独立文档作为可分离范围单独收尾，其余混合代码保持未提交，归属异议和增量补丁路径保留在horde-issues.md的H20。
 
 
 ## 2026-10-23：Horde 文档合并与独立问题总表
@@ -1416,7 +1459,7 @@
 - 本工作独立维护 horde-index.md 总览及 horde-issues.md 唯一问题清单，共19项（P1四项、P2十四项、P3一项），包含代码缺陷、待验收与历史遗留；不在原始dev或其他工作区维护副本。已完成的旧图集修复和顶点帧接入从待办移除。
 - 保留玩法、API、渲染与基准独特契约，移除旧命令/默认值/LOD和重复过程说明；历史采样、修复结论、Git与备份入口合入benchmod.md。历史记录中的旧文档链接改指存续页，原文可从备份恢复。
 - 先修正所有入链，再通过IDEA删除重复历史索引、旧图集暂停、旧着色器复验、讨论整理和旧性能审计五页；遗留问题全部迁入本地问题总表，未声称通过文档整理修复代码。
-- 修改前89份Markdown、SHA256清单、暂存/未暂存差异已备份并核对：C:/Users/wang_/AppData/Local/Temp/horde-docs-consolidation-20261023-kwqkdh3p。原业务源码及暂存内容保留，提交禁用共享同步钩子；仅提交本次文档增量，不推送。
+- 修改前89份Markdown、SHA256清单、暂存/未暂存差异已备份并核对：%TEMP%/horde-docs-consolidation-20261023-kwqkdh3p。原业务源码及暂存内容保留，提交禁用共享同步钩子；仅提交本次文档增量，不推送。
 - 实际检查为IDEA文档回读/诊断、本地链接与Git归属核对；仅刷新所涉文档VFS以核对路径，不做Gradle同步、编译、构建、Data、测试、游戏或进程启停。
 
 
@@ -1467,7 +1510,7 @@
 
 ## 2026-10-22：Minecraft MCP 独立仓库与鼠标输入隔离
 
-- 独立源码仓库位于 E:/xm/mc/mod/Unitego-Well/minecraft-mcp，保留 dev 与特效工作区的模块提交历史、许可证及已提交的 effect_close／资源验收脚本。固定版本为 aa8289a485cfaf2b90eca073f2ce1eb719328b6c，原始项目保留 modules/minecraft-mcp 的本地源码快照，锁定记录见 modules/minecraft-mcp.lock.json。
+- 独立源码仓库位于相邻路径 `../minecraft-mcp`（独立检出，未随本仓库发布），保留 dev 与特效工作区的模块提交历史、许可证及已提交的 effect_close／资源验收脚本。固定版本为 aa8289a485cfaf2b90eca073f2ce1eb719328b6c，原始项目保留 modules/minecraft-mcp 的本地源码快照，锁定记录见 modules/minecraft-mcp.lock.json。
 - 保留开发客户端默认激活，取消每 tick 强制释放鼠标；进入／退出不再改变系统鼠标捕获。内部模拟输入移除 AWT／GLFW 系统指针移动回退，并通过作用域内 MouseCaptureMixin 阻止模拟回调重新抓取居中；真人输入不全局禁用。
 - 独立仓库相关文件 IDEA 错误诊断为空；已执行修改行格式处理及 Git 差异检查，尚未执行本次编译、Data、bridge 构建或游戏验收。源码修复不代表旧进程已加载。保留各工作区端口、构建输出、运行配置和存档，不共享运行环境。
 - 清道夫最近崩溃日志调查已转交对应未归档聊天，未将崩溃归因为 MCP。备份 refs/backups/before-minecraft-mcp-extraction-20261022；此前同步脚本和文档 WIP 保留，不混入本次提交。详见[拆分与修复记录](../tooling/minecraft-mcp/minecraft-mcp-artifacts.md#独立仓库迁移记录历史)。
@@ -1546,7 +1589,7 @@
 
 ## 2026-10-22：Minecraft MCP 接入独立仓库固定版本
 
-- 使用绝对仓库路径 E:/xm/mc/mod/Unitego-Well/minecraft-mcp，固定 aa8289a485cfaf2b90eca073f2ce1eb719328b6c，保留 modules/minecraft-mcp 的独立源码副本。接入鼠标输入隔离、独立构建入口与已提交的特效桥接扩展。
+- 使用相邻独立仓库 `../minecraft-mcp`（未随本仓库发布），固定 aa8289a485cfaf2b90eca073f2ce1eb719328b6c，保留 modules/minecraft-mcp 的独立源码副本。接入鼠标输入隔离、独立构建入口与已提交的特效桥接扩展。
 - 保留 consts.ts 原有文案与未提交状态、端口19876、运行配置和其他已暂存／未暂存业务内容；通过独立 Git 索引仅收录本次变更。未构建、测试、Data、安装、重连或启动游戏。
 - 接入记录（历史引用：`docs/tooling/minecraft-mcp/minecraft-mcp-artifacts.md#历史接入记录`；本检出无此章节）说明固定版本、备份和运行边界；源码更新不代表旧进程已经加载修复。
 
@@ -2073,7 +2116,7 @@
 
 ## 2026-10-18：Photon 性能优化续作与前台采样
 
-- 沿用迁移后的 E:/xm/mc/mod/Unitego-Well/Lobecorp 工程，继续模型规范 JSON 缓存与 Photon.drawRun 双目标 FBO 绑定折叠。公开写入、外部强制重载、模型副本、RenderPass 生命周期和现有原生缓存保持；本轮尚未改动着色器、模型几何、粒子数量或资源内容。独立只读审查未发现可确认功能问题。
+- 沿用迁移后的当前仓库工程，继续模型规范 JSON 缓存与 Photon.drawRun 双目标 FBO 绑定折叠。公开写入、外部强制重载、模型副本、RenderPass 生命周期和现有原生缓存保持；本轮尚未改动着色器、模型几何、粒子数量或资源内容。独立只读审查未发现可确认功能问题。
 - 当前代码 IDEA 编译 isSuccess=true、problems=[]；模型 JUnit 24／24、GUI JUnit 7／7 通过。正常 Data 日志 BUILD SUCCESSFUL in 27s，19 文件写入 0／删除 0，生成目录 Git 差异为空。相关代码无错误，已有数组注解、可空性和 Mixin 参数名称提示保留；后续 GUI 补丁需重新检查。
 - 新客户端世界持续区间第 15～34 秒 2905 帧，平均 152.8 FPS、帧间隔 P50／P99 5.571／23.3833 ms；前台最大化、2560×1494、VSync 关闭、持续期 NONE／260。第 38 秒 FBO scopes=86492、foldedBinds=172984、depth=0，缓存与实际 GL read／write 均为 0／0；池结束借出归零。已查看原生世界截图，稳定 100 FPS 仍未达标。
 - 第一份编辑器采样及其空场失去前台焦点，不作对照。重新采集的前台 Spark 配套 15～34 秒 1302 帧约 68.51 FPS、P99 28.0625 ms，含采样开销；相机、Bloom 和嵌入区域与历史设置相同，工程 revision=9c0ea99ede2a7ecfc0a1af420a6854f8174fb2d39cc8c44586a523d81778346c、dirty=false。Spark 验证 35 线程／13975 节点，确认 GUI hasIntersection self 16.83% 与 AbstractList.Itr.next self 14.61% 为主要开销；继续局部优化固定边界列表的扫描，不改变层级与动态回退。原始文件与证据边界见性能记录（历史路径：`photon-performance.md`；当前 dev 未保留）。
@@ -2082,8 +2125,8 @@
 
 ## 2026-10-17：工作区目录迁移
 
-- 项目根目录迁至 `E:\xm\mc\mod\Unitego-Well\Lobecorp`；仅更新受影响的路径引用，保留源码、资源、Git 元数据及原有修改。
-- 按用户授权使用 PowerShell 移动与局部补丁；修改前文件备份及迁移清单位于 `D:\Documents\ChatGPT\动画\xm-migration-20261017`。未执行 IDEA 诊断、编译、Data、测试、同步、重载或游戏运行。
+- 项目根目录迁至当前本地检出目录（以仓库根目录 `.` 表示）；仅更新受影响的路径引用，保留源码、资源、Git 元数据及原有修改。
+- 按用户授权使用 PowerShell 移动与局部补丁；修改前文件备份及迁移清单保存在本机旧迁移归档 `xm-migration-20261017`，未随本仓库发布。未执行 IDEA 诊断、编译、Data、测试、同步、重载或游戏运行。
 
 ## 2026-10-16：Photon 系统性能优化与基线
 
@@ -2354,7 +2397,7 @@
 - 全局 `config.toml` 删除与 Rider 同端口的旧 `jetbrains` SSE 别名，Minecraft bridge 从历史修复副本切换为正式子项目并补齐工作目录，服务器由 11 项减为 10 项。TOML 静态解析、原始备份字节比对与语义比较通过，其余配置、审批策略与密钥保持原样；项目配置原本正确，未修改。Morph 锁定版本依据不足，保留原配置；监听归属查询受沙箱 CIM 限制，未将缺少工具暴露判为废弃。
 - 修正 5 份全局辅助脚本的实际失败／JSON 退出码、Godot 缓存保留与退出码传播、ImageMagick 参数与图集尺寸／padding 一致性、并发与计时器边界、有限生成等待／终态、下载失败和大图编码。错误生成随机 UID／缓存路径的 `generate-import-files.ts` 已归档，导入交给 Godot 原生能力。已做精确片段、字节回读与独立静态复核；未运行这些脚本、ImageMagick、Godot 或外部生成 API，不提供运行成功结论。
 - 同步本索引、指挥家与 Minecraft MCP 文档。初次系统文档诊断发现旧激光脚本的 2 条失效链接；通过 IDEA 核对独立清理任务记录后，将对应制作章节标为历史并移除失效链接，保留该任务的修改记录和历史验收含义。4 份系统文档最终均已分析、0 问题、无截断。原生 IDEA MCP 曾出现 UI 无响应与传输失败，后续项目编辑、语义查询和诊断使用仍可用的 IDEA 索引接口，没有重启 IDE 或改用命令行修改项目。
-- 原始文件、归档与逐文件哈希清单位于 `C:/Users/wang_/.codex/backups/skill-mcp-cleanup-20261013/`（目录沿用任务开始日期）；保留本轮开始前的用户暂存、未暂存和未跟踪工作。全局文件超出 IDEA 项目编辑范围，采用有备份、唯一片段与并发检查的定点补丁。未修改业务源码、生成资源或游戏文件，未执行编译、Data、构建、测试、重载、重连、提交或推送。
+- 原始文件、归档与逐文件哈希清单位于 `~/.codex/backups/skill-mcp-cleanup-20261013/`（目录沿用任务开始日期）；保留本轮开始前的用户暂存、未暂存和未跟踪工作。全局文件超出 IDEA 项目编辑范围，采用有备份、唯一片段与并发检查的定点补丁。未修改业务源码、生成资源或游戏文件，未执行编译、Data、构建、测试、重载、重连、提交或推送。
 
 ## 2026-10-14：仅清理本任务创建的模型激光试稿
 

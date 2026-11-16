@@ -4,7 +4,7 @@
 
 运行时没有可用模板则跳过本次发射；子实例租约失效后不再更新或启动。动态发射、继承倍率或实例创建失败会停止对应来源或实例并记录原因，其他来源继续运行。静态模板、预加载及资源结构错误仍保留校验。
 
-> 导航入口：[PhotonEmitterSpawnerTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/photon/editor/PhotonEmitterSpawnerTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。旧源码类名按历史保留。
+> 导航入口：[PhotonEmitterSpawnerTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonEmitterSpawnerTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。旧源码类名按历史保留。
 
 ## 类型复制契约（2026-10-30）
 

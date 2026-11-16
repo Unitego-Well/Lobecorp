@@ -1,5 +1,14 @@
 # 实体动画与视觉同步
 
+## 2026-11-16 注册引用与客户端边界
+
+本节依据当前注册与客户端源码核对，主代码和 Bench 编译、资源处理及 Data 通过；已核对编译后七个原版目标均具有 `interfaces.json` 声明的对应接口，并只读核对两种语言的新增 UI 文案。Data 日志记录了 CommonHooksDamage、Incoming、Pre、Post Mixin 加载，未逐条验证 DamageContainerMixin 及客户端入口实际加载；游戏、视觉与性能未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
+
+- 六个 imported 动画定义恢复为 `equipment/solemn_lament/single_fire_1`、`equipment/solemn_lament/double_fire_1`、`equipment/love_and_hate/staff_to_pistol`、`equipment/magic_bullet/fire`、`equipment/magic_bullet/aim_double`、`equipment/magic_bullet/fire_loop`，均属 `lobecorp` 命名空间；不为错误的新 ID 保留别名。武器动画由组件持有类型化引用，悬钟 Motion 显式关联动画，不拼接动作路径。
+- `interfaces.json` 补齐既有 `IEquipmentDamageSource`、`ConductorChunkCacheAccess`、`IPhotonPerformanceInstrumentation`，并登记 `IClientInputAccess`、`IItemInHandRendererAccess` 两个 default 桥；`ClientInputAccessor`、`ItemInHandRendererAccessor` 继承桥接口并保留抽象生成方法。NeoForge 类型仍通过 Mixin 与显式强转接入。
+- 本轮七个 Photon 翻译声明类通过 IDEA 语义移动至根 `registry.translation`；配置界面实现归 `client.config`，两条资源同步文案归 `VisualTranslationKeys`。`PhotonEditorShortcut` 以枚举 `scope`／`requiresDrag` 声明快捷键作用域和拖拽资格。
+- Horde 资源重载依赖复用 `LcClientAnimationResourceRegistration.RELOAD_ID`，不重复拼写动画重载 ID。
+
 ## 分块重组与首次服务初始化（2026-11-03）
 
 连接PENDING改为显式收齐计数、槽位与总字节，仅全部到齐时按序拼接一次；乱序、空块和同index替换保持，重复块不增加计数。完整后仍同步JSON解析、内容版本校验、CONTENT发布、pending移除和contentReady，失败不发布且可替换块重试，断连clear释放全部版本。没有worker、消息协议或可见时序改变。8项纯重组测试通过，不能替代完整ready实机集成。

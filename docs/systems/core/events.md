@@ -75,6 +75,17 @@ event 放 Mod 自定义事件，events
 
 ## 生命周期与处理顺序
 
+### 2026-11-16 四色伤害事件接入
+
+本节依据当前 `LivingEntityEvents`、`LcDamageUtil` 与 `mixin.neoforge.damage` 源码核对；最终 `compileJava` 通过，14 个 Java 文件的 IDEA 错误检查均为 0 错误，仍有未处理的既有警告，`LcDamageUtil` 单文件复核 0 错误且冗余条件警告消除。Mixin 实际加载、游戏、视觉及性能未验证。上下文接口与必要 Mixin 边界见[四色伤害与生物资源](../entities/four-color-damage.md#2026-11-16-damagecontainer-与事件上下文)。
+
+- `LivingIncomingDamageEvent` 保留唯一 NORMAL 入口：恐慌攻击资格 → 饰品 incoming → Horde 淡出资格 → 承伤／造成伤害倍率 → CombatEvents 阵营过滤 → `LcDamageUtil.incoming`。末尾仅在未取消时创建上下文并写入当前 `DamageContainer`，不增加另一优先级入口。
+- `LivingDamageEvent.Pre` 保留唯一 NORMAL 入口及业务顺序：饰品生命伤害规避 → 清道夫战斗标记、生物质吸收与目标处理 → 无四色上下文时的通用护盾吸收。四色生命结算由单个 `CommonHooksDamageMixin` 在 `onLivingDamagePre` 返回后完成，确保所有优先级的 Pre 监听器完成后再抵消生命吸收恢复量、扣四色护盾并写回非负伤害；两个原版 Pre 调用点的 wrap 已移除。
+- `LivingShieldBlockEvent` 由 `LivingEntityEvents.onShieldBlock` 唯一订阅，优先级 LOWEST，委托 `LcDamageUtil.shieldBlock` 放行纯资源攻击。混合格挡仍保留原版返回值适配。
+- Incoming／Pre 通过 `ILcDamageContextHolder` getter 读取同一容器中的可空上下文；Post 在构造器 RETURN 捕获同一引用。NeoForge 类通过 Mixin 与显式强转接入，不使用 `interfaces.json`。Post 原业务顺序保留，粒子和滤镜读取上下文以区分四色与普通伤害。
+
+事件迁移仍保留 `actuallyHurt` 的 prepare／finish 边界，以及仅物理通道调用一次的原版护甲入口。`ArmorHurtEvent` 管理耐久，ARMOR reduction 回调在原护甲公式之后，重算会重复附魔计算，不能替代该护甲适配。
+
 LivingEntityEvents 仅在服务端推进技能：实体具有 IEntitySkillAccess 时走公开接口，否则走兼容工具。随后推进该实体的服务端动画，再维护抓取锚点；非 LivingEntity 同样推进实体动画。伤害回调保留既有倍率、清道夫吸收/战斗目标与指挥家筛选处理顺序。
 
 `LivingDamageEvent.Post` 由同一类唯一监听并委托 `DamageParticles.onDamage`，只消费已结算伤害，不改变伤害规则。屏幕粒子的客户端 tick、登录／注销和世界卸载复用 `ClientRuntimeEvents`；GUI 图层与字体重载监听经 `LobecorpClientEvents` 委托 `ScreenParticleRegistration`，不新增平行事件订阅。内容、合并、池和位置规则见[屏幕伤害粒子](../client/screen-damage-particles.md)。

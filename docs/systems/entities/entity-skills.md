@@ -16,9 +16,11 @@
 
 ## 2026-11-14 动作逻辑与动态包装
 
-`ISkillAction` 提供动作过程、条件、控制与运行快照；`EntitySkill` 是现有动作实现的基类，不保存冷却、分组等配置。`ConfiguredSkill` 实现对外的 `IEntitySkill`，组合动作、`SkillSettings`、纯数据 `SkillParameters` 和效果。注册阶段构造动作后包装，注册项不保存单次运行状态。
+`ISkillAction` 提供动作过程、条件、控制与运行快照；`EntitySkill` 是现有动作实现的基类，不保存冷却、分组等配置。`ConfiguredSkill` 实现对外的 `IEntitySkill`，组合动作、`SkillSettings`、`ISkillConfiguration` 和效果。注册阶段构造动作后包装，注册项不保存单次运行状态。
 
-物品技能使用 `LcDataComponents.ITEM_SKILLS`，值为不可变的 `ItemSkills`，含天生、常规两个列表。`ItemSkillEntry` 保存稳定条目标识、安装身份、修订、逻辑 ID、参数、效果及动态接法；天生通过专用接口修改，常规增删不改变天生列表。缺失注册引用的条目保持数据但不能执行。动态配置在启动时固定，进行中的动作不会回读新配置；缓存目标发生实质修改则失效。
+物品技能使用 `LcDataComponents.ITEM_SKILLS`，值为不可变的 `ItemSkills`，含天生、常规两个列表。`ItemSkillEntry` 保存稳定条目标识、安装身份、修订、逻辑 ID、参数、效果及动态接法；天生通过专用接口修改，常规增删不改变天生列表。解码按已注册 `logic` 选择配置 Codec，未知逻辑拒绝解码。动态配置在启动时固定，进行中的动作不会回读新配置；缓存目标发生实质修改则失效。
+
+2026-11-16 参数契约：`SkillParameters` 只保存 `windup/duration/recovery/cooldown` 四项 timing；`ISkillConfiguration.timing()` 暴露公共时序，`IConfigurableSkill` 声明配置类型、Codec 与缺省配置。悬钟使用 `SuspendedBellParameters(timing, motion, range)`，序列化结构为 `parameters={timing:{windup,duration,recovery,cooldown},motion,range}`，`SuspendedBellMotion` 显式引用动画。配置错类型拒绝，default 仅用于参数缺省；不兼容旧平铺 `action/range`，不保留 Unknown／Legacy 配置分支。本节依据当前源码核对，主代码和 Bench 编译、资源处理及 Data 通过，游戏行为未验证；验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
 
 伤害、治疗和武器结算由已注册的 `SkillEffects` 执行；动作报告 `SkillFact`，命中框通过 `SkillContactUtil` 将接触交给包装结算。普通武器、决死之心及女皇/清道夫的主要直接命中结算已接入此路径；独立飞行对象保存自己的来源与配置，不持有手持动作以继续操纵。
 

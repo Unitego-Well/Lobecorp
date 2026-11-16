@@ -3,6 +3,28 @@
 > 初次核对：2026-10-05。基线按 IDEA 读取的迁移前源码说明；2026-10-10 飞扑更新见对应段落，均不代表游戏运行验收。
 > 包迁移按[已批准方案](../../records/java-package-organization-plan.md)完成，链接已按实际源码路径核对；结果见[修改记录](../../records/changes.md)。
 
+## 2026-11-16：旧项目剩余生物
+
+旧项目 Abnormalities 模块实际登记而本项目尚未登记的三种生物已接入现有体系，实体与刷怪蛋统一使用 `lobecorp` 命名空间。
+
+| 生物 | 当前实体入口 | 当前行为 |
+|---|---|---|
+| 训练兔兔（TETH） | [TrainingRabbits](../../../src/main/java/org/unitego/lobecorp/world/entity/abnormalitie/training_rabbits/TrainingRabbits.java) | 保留训练目标定位与原始模型；没有自主攻击行为 |
+| 理解的果实（TETH） | [FruitOfUnderstanding](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/FruitOfUnderstanding.java) | 190 生命、3 基础攻击；寻敌、追击、近战、弹幕和可打断自爆 |
+| 请给我们爱！！！（HE） | [GrantUsLove](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/GrantUsLove.java) | 350 生命；固定驻守、缓慢转向有效目标，不接受移动指挥 |
+
+两种紫罗兰生物通过 `IVioletOrdeal` 和 `ICombatant` 接入既有阵营与仇恨规则。决策归各自的 `FruitOfUnderstandingAi`、`GrantUsLoveAi`，没有引入旧项目的行为树或旧技能框架。旧项目中的“请给我们爱”没有实现攻击节点；本次没有据其动画名称推断攻击规则。其他未登记的考验占位类不作为旧项目已实现生物扩展迁移。
+
+果实的三项技能统一在 [VioletOrdealSkills](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/skill/VioletOrdealSkills.java) 声明生命周期与效果，通过现有 `ConfiguredSkill`、`EntitySkillRuntime` 和 `HitboxManager` 执行，也登记到指挥家能力与技能标签。普攻范围 3.5 格、前摇 15 tick；成功命中有 30% 概率推进一次自爆计数，累计三次后进入 100 tick 蓄力。蓄力期间来自生物攻击的累计生命实损达到最大生命的 20% 时，通过统一取消入口打断并重置计数。蓄力结束创建半径 8 格、30 点侵蚀伤害的球形命中框，在结算窗口后移除实体；没有使用方块爆炸。计数随实体持久化，施放过程归技能运行态。
+
+弹幕前摇 40 tick，每次发射 5～7 枚果实，优先施放距离 5～10 格；每枚 8 点侵蚀伤害。独立弹幕 [FruitBullet](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/effect/FruitBullet.java) 使用现有虚拟实体、服务端动画、方块截断与命中框结算，发射后独立于施放生命周期，最多存在 160 tick。未新增 Minecraft 投射物类型或同步协议。
+
+模型与动画位于 `data/lobecorp/geckolib/`，专用纹理位于 `assets/lobecorp/geckolib/textures/entity/`。训练兔兔、果实与果实弹幕使用原始 Gecko 资源。“请给我们爱”当前以用户提供并原样保存的 [Blockbench 源模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/grant_us_love.bbmodel) 为准，由 [导出脚本](../../../tools/export_grant_us_love_model.py) 转为原生 Gecko 几何与动画：30 根骨骼、48 个方块、13 个方块旋转、15 个膨胀方块，以及 256×256 内嵌纹理。保持原始尺寸、枢轴、box UV、骨骼层级与 Catmull-Rom 插值，共 168 个关键帧；`idle` 循环 2 秒，`defense` 为 0.6 秒并保持末帧，通过 `main` 控制器的同名触发入口使用，不自动增加防御玩法。
+
+当前渲染复用 `EntityGeoModel` 与 `VioletOrdealRenderer`，不再加载旧三角网格。新源模型没有发光遮罩，已移除旧贴图对应的遮罩；果实通过显式 `withGlow` 工厂保留原发光与描边顺序。[资源迁移脚本](../../../tools/migrate_violet_creature_resources.py) 同样读取仓库中的 `.bbmodel`，不再使用旧 Grant 网格、矩阵动画或覆盖新纹理。可编辑源文件不进入运行资源产物。
+
+三种生物均有刷怪蛋、中英文名称、危险等级、属性与客户端渲染登记。果实和驻守实体的声音定义、实体标签、技能标签与物品模型通过 DataGen 生成；训练兔兔没有旧刷怪蛋图，物品图标使用原版鸡蛋。游戏行为、模型朝向、动画过渡、发光与音效仍需实际游戏验收；编译或 Data 通过不代表这些项目已验收。
+
 ## 职责与入口
 
 世界实体按异常、考验及投射物分类。实体保留引擎回调、同步字段、共享移动和碰撞机制；AI 类负责决策及每个实体自己的 AI

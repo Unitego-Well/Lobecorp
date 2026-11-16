@@ -37,6 +37,16 @@
 
 注册仍保留原有命名Holder、物品ID与翻译归属，不改变延迟注册时机。
 
+### 2026-11-16 类型化注册与视觉声明
+
+以下依据当前注册、组件及渲染源码核对；按用户“不需要兼容性 不需要兼容之前的”维护现行契约，不保留旧参数格式、旧包别名或错误 ID 别名。主代码和 Bench 编译、资源处理及 Data 通过；已只读核对两套 GEO 护甲图标及普通铁护甲占位生成输出，游戏及视觉未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
+
+- 饰品装备条件通过 `Supplier<? extends Item>` 与 `IArmorSuit` 引用武器和套装，避免以字符串反查。
+- 两套 GEO 护甲在注册时显式声明 `ArmorVisuals.GEO`，替代套装白名单；渲染与图标生成使用同一策略。`WeaponVisuals.textureOverride` 可显式覆盖纹理，悬钟声明原版 `textures/block/gold_block.png`。
+- `WeaponAttackSkill` 消费 `IWeaponAttackAnimation` 组件，由 `FixedWeaponAnimation`／`PairedWeaponAnimation` 选择动画；成对武器复用共享组件对象，不在通用技能内按具体武器集中分支。
+- `EgoWeaponSkills` 的注册基名用于自身命名，前后缀拼接留在注册辅助内部；Builder 保存类型化技能引用，不为命名反向依赖武器注册。
+- 动态条目按 logic 的配置能力严格解码，悬钟仅接受嵌套 timing、motion、range；参数缺省与类型错误分别处理，详见[实体技能](../entities/entity-skills.md#2026-11-14-动作逻辑与动态包装)。
+
 ## 数据与功能组件
 
 | 组件或职责 | 当前行为 |

@@ -153,8 +153,19 @@ Neo 附件机制。
 ）；事件包含实体、SPIRIT／THE_SOUL、前后数值及可空来源。后续阈值、归零和恢复效果通过此入口接入。本轮没有实现精神归零、灵魂惩罚、自动恢复或
 HUD。
 
-`LivingEntityMixin` 的单次上下文在 `finally` 中恢复，嵌套受击互不覆盖；`PlayerMixin` 适配玩家自己的 `actuallyHurt`
-。两个目标共用结算入口，原版扩展通过 Interface Injection 暴露。
+### 2026-11-16 DamageContainer 与事件上下文
+
+以下为当前源码契约，依据 `api.damage`、`mixin.neoforge.damage`、`LcDamageUtil`、`LcDamageContext` 和 `LivingEntityEvents` 核对；最终 `compileJava` 通过，14 个 Java 文件的 IDEA 错误检查均为 0 错误，仍有未处理的既有警告，`LcDamageUtil` 单文件复核 0 错误且冗余条件警告消除。Mixin 实际加载、游戏、视觉及性能未验证。下文既有检查记录仅代表其原阶段。
+
+`api.damage.ILcDamageContainer extends ILcDamageContextHolder`，由 `DamageContainerMixin` 为每个 `DamageContainer` 保存可空 `LcDamageContext`。Incoming 与 Pre 的 getter 委托同一容器；Post 在构造器 RETURN 捕获该容器中的同一上下文引用。上述 NeoForge 类通过 Mixin 实现接口，使用时显式强转，不登记到 `META-INF/interfaces.json`。`LivingEntity` 的相关扩展保留资源读写、护盾反馈及当前容器访问，不再持有上下文字段；当前容器取自引擎的 `damageContainers` 栈。
+
+Incoming 沿用唯一 NORMAL 入口，在既有业务末尾创建上下文；已取消时跳过创建。`LivingEntityMixin` 与 `PlayerMixin` 仍适配各自的 `actuallyHurt`，共用 `LcDamageUtil.actuallyHurt`：无敌帧接受命中后执行 `prepare`，原生命伤害调用返回后执行 `finish`，使资源及剩余回血在外层引擎受击反馈与死亡处理之前提交。
+
+Pre 唯一 NORMAL 入口保留原业务顺序：饰品生命伤害规避 → 清道夫战斗标记、生物质吸收与目标处理 → 无四色上下文时的通用护盾吸收。原先两个原版 Pre 调用点的 wrap 已移除；统一由 `CommonHooksDamageMixin` 在 `CommonHooks.onLivingDamagePre` 返回后调用 `afterDamagePre`／`combineHealth`，待所有 Pre 监听器完成后抵消负系数生命吸收恢复量并扣除生命结算对应的四色护盾，再将非负伤害写回容器；独立资源通道的扣盾与资源提交仍在 `finish`。
+
+原版护甲入口仍保留必要适配，仅以物理通道调用原方法一次，之后合并绕过护甲的通道。`ArmorHurtEvent` 管理护甲耐久；`DamageContainer.Reduction.ARMOR` 回调发生在原护甲公式之后，若在该处重算会重复附魔计算，不能等价替代此入口。
+
+纯资源攻击的盾牌资格由唯一 `LivingShieldBlockEvent` LOWEST 入口处理，对具有独立资源但没有生命通道的上下文设置 `blocked=false`。混合攻击仍需原版格挡返回值适配，以保留未被盾牌阻挡的资源通道受击资格；护盾反馈状态的嵌套恢复仍由实体 Mixin 负责。
 
 ## 本次检查
 

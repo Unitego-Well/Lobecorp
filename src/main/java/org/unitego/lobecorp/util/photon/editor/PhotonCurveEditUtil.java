@@ -11,7 +11,7 @@ import org.joml.Vector2f;
 import org.unitego.lobecorp.client.photon.editor.PhotonCurveViewAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonTimelineEditAccess;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.math.BigDecimal;
 import java.util.*;

@@ -66,14 +66,14 @@ public class BasicLangGenerator extends LanguageProvider {
 	public void addTranslations() {
 		mergeManualEntries();
 		LangHandler.LangSet lang = getLangSet();
-		lang.map.forEach(this::add);
-		addMobEffectMap(lang.mobEffects);
-		addAttributeMap(lang.attributes);
-		addSoundEventMap(lang.soundEvents);
-		addItemMap(lang.items);
-		addBlockMap(lang.blocks);
-		addEntityMap(lang.entityTypes);
-		addTagKeyMap(lang.tagKeys);
+		lang.translations().forEach(this::add);
+		addMobEffectMap(lang.mobEffects());
+		addAttributeMap(lang.attributes());
+		addSoundEventMap(lang.soundEvents());
+		addItemMap(lang.items());
+		addBlockMap(lang.blocks());
+		addEntityMap(lang.entityTypes());
+		addTagKeyMap(lang.tagKeys());
 	}
 
 	public LangHandler.LangSet getLangSet() {

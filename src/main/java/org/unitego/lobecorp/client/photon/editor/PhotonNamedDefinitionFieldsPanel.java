@@ -18,9 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.INSPECTOR_PANEL;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.APPLY;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.CLOSE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.INSPECTOR_PANEL;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.APPLY;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.CLOSE;
 
 /// 原树高级字段编辑不通过摘要重建条目；应用时与同一制作会话版本一起提交。
 public class PhotonNamedDefinitionFieldsPanel {

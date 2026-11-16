@@ -18,7 +18,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.client.photon.playback.*;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Completion;
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
 
@@ -27,11 +27,11 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.INVALID;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.TEST_TIMELINE;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.TIME;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.INVALID;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TEST_TIMELINE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TIME;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.*;
 
 /// 工程测试的制作与定位入口；修改进入工程历史，不写入发布库。
 public class PhotonProjectPreviewPanel {

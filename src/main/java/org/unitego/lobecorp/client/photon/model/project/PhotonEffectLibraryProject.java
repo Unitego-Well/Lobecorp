@@ -8,7 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEffectLibraryTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEffectLibraryTranslationKeys;
 import org.unitego.lobecorp.util.photon.compat.PhotonEffectInventoryUtil;
 
 import java.util.ArrayList;

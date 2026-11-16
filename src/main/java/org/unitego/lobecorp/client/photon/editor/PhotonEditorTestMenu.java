@@ -6,8 +6,8 @@ import com.lowdragmc.photon.gui.editor.FXEditor;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.client.photon.acceptance.PhotonLogicRegression;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 
 
 /// 原生工具菜单中的独立检查入口；不借用正在编辑的实例。

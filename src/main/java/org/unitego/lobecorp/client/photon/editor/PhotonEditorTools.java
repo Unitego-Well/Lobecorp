@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.photon.editor;
 
+import org.unitego.lobecorp.config.photon.PhotonEditorShortcut;
+
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.configurator.EditAction;
 import com.lowdragmc.lowdraglib2.configurator.ui.*;
@@ -51,8 +53,8 @@ import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorActions;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.util.photon.editor.*;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimePreviewUtil;
@@ -479,48 +481,46 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		dialog("tools", new TextElement().setText(key("invalid"))).show(editor);
 	}
 
-	private boolean canRunShortcut(String action, KeymapContext context) {
-		if (!enabled("shortcuts") || editor.runtime == null || !enabled(ACTION_FEATURES.get(action))
+	private boolean canRunShortcut(PhotonEditorShortcut action, KeymapContext context) {
+		if (!enabled("shortcuts") || editor.runtime == null || !enabled(ACTION_FEATURES.get(action.id()))
 				|| context.isFocusWithin(Dialog.class)) {
 			return false;
 		}
 
-		if (action.equals("cancel") && ((PhotonTimelineEditAccess) timeline()).lobecorp$states().values().stream()
+		if (action.requiresDrag() && ((PhotonTimelineEditAccess) timeline()).lobecorp$states().values().stream()
 				.noneMatch(state -> state instanceof AnimationTrackUIState st
 						&& ((AnimationTrackUIStateAccessor) st).lobecorp$getDragSnapshot() != null)) {
 			return false;
 		}
 
-		return action.equals("solo") || action.equals("cancel") || timeline().isSelfOrChildHover()
+		return action.scope() == PhotonEditorShortcut.Scope.STATE || timeline().isSelfOrChildHover()
 				|| isWithin(editor.getKeymapDispatcher().getFocusedElement(), timeline());
 	}
 
-	private void runAction(String action) {
+	private void runAction(PhotonEditorShortcut action) {
 		syncPreviewRange();
 
 		switch (action) {
-			case "fit_selected" -> fit(false);
-			case "fit_all" -> fit(true);
-			case "step_back" -> step(-1);
-			case "step_forward" -> step(1);
-			case "step_back_large" -> step(-LARGE_STEP);
-			case "step_forward_large" -> step(LARGE_STEP);
-			case "move" -> editSelection(false);
-			case "scale" -> editSelection(true);
-			case "duplicate" -> ((PhotonTimelineEditAccess) timeline()).lobecorp$duplicateNative();
-			case "range_in" -> previewStart = timeline().currentTimeTicks();
-			case "range_out" -> previewEnd = timeline().currentTimeTicks();
-			case "range_loop" -> {
+			case FIT_SELECTED -> fit(false);
+			case FIT_ALL -> fit(true);
+			case STEP_BACK -> step(-1);
+			case STEP_FORWARD -> step(1);
+			case STEP_BACK_LARGE -> step(-LARGE_STEP);
+			case STEP_FORWARD_LARGE -> step(LARGE_STEP);
+			case MOVE -> editSelection(false);
+			case SCALE -> editSelection(true);
+			case DUPLICATE -> ((PhotonTimelineEditAccess) timeline()).lobecorp$duplicateNative();
+			case RANGE_IN -> previewStart = timeline().currentTimeTicks();
+			case RANGE_OUT -> previewEnd = timeline().currentTimeTicks();
+			case RANGE_LOOP -> {
 				if (previewEnd <= previewStart) {
 					throw new IllegalArgumentException();
 				}
 				loopPreview = !loopPreview;
 			}
 
-			case "solo" -> toggleSolo();
-			case "cancel" -> cancelDrag();
-			default -> {
-			}
+			case SOLO -> toggleSolo();
+			case CANCEL -> cancelDrag();
 		}
 	}
 

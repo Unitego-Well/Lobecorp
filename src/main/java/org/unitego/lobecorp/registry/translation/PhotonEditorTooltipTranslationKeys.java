@@ -1,7 +1,4 @@
-package org.unitego.lobecorp.registry.translation.photon.editor;
-
-import org.unitego.lobecorp.registry.translation.PhotonTranslationKeys;
-import org.unitego.lobecorp.registry.translation.TranslationRegistry;
+package org.unitego.lobecorp.registry.translation;
 
 import java.util.Set;
 

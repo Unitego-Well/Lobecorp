@@ -8,7 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.performance.*;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;

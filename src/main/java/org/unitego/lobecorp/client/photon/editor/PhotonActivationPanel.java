@@ -20,7 +20,7 @@ import org.unitego.lobecorp.client.photon.playback.PhotonActivationTrackAccess;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions.EndBehavior;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions.StartBehavior;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;

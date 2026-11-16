@@ -16,7 +16,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedAuthoringUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedTrackAuthoringUtil;
 
@@ -24,8 +24,8 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.ACTION_DUPLICATE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.ACTION_DUPLICATE;
 
 /// 原工作区的动画、绑定、参数和规则四页检视，统一编辑同一原树草稿。
 public class PhotonNamedInspectorPages extends TabView {

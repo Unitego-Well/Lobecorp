@@ -1,6 +1,4 @@
-package org.unitego.lobecorp.registry.translation.photon.editor;
-
-import org.unitego.lobecorp.registry.translation.TranslationRegistry;
+package org.unitego.lobecorp.registry.translation;
 
 /// 特效管理工程及其面板的翻译入口；只登记文案，不参与任何运行态。
 public interface PhotonEffectLibraryTranslationKeys {

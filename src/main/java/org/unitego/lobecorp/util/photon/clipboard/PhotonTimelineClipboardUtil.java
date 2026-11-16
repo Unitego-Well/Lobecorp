@@ -11,7 +11,7 @@ import com.lowdragmc.photon.gui.editor.view.timeline.TimelineContext;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import org.unitego.lobecorp.client.photon.editor.PhotonTimelineEditAccess;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTimelineUtil;
 
 import java.util.*;

@@ -11,7 +11,7 @@ import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
 import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectTrial;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;
 
 import java.util.Locale;

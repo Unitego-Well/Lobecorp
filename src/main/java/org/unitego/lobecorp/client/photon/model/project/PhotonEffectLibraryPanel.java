@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorDockedPanel;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEffectLibraryTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEffectLibraryTranslationKeys;
 import org.unitego.lobecorp.util.photon.compat.PhotonEffectInventoryUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectFileUtil;
 

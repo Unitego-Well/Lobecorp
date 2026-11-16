@@ -12,13 +12,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 public class LangHandler {
 	/// 按模组命名空间和语言代码保存的数据生成翻译集。
-	public static final Map<String, Map<String, LangSet>> MOD_LANG_MAP = new HashMap<>();
+	private static final Map<String, Map<String, LangSet>> MOD_LANG_MAP = new HashMap<>();
 	/// 美式英语语言代码。
 	public static final String EN_US = "en_us";
 	/// 简体中文语言代码。
@@ -85,14 +86,46 @@ public class LangHandler {
 	}
 
 	public static class LangSet {
-		public final Map<Supplier<? extends MobEffect>, String> mobEffects = new HashMap<>();
-		public final Map<Supplier<? extends Attribute>, String> attributes = new HashMap<>();
-		public final Map<Supplier<? extends SoundEvent>, String> soundEvents = new HashMap<>();
-		public final Map<Supplier<? extends Item>, String> items = new HashMap<>();
-		public final Map<Supplier<? extends Block>, String> blocks = new HashMap<>();
-		public final Map<Supplier<? extends EntityType<?>>, String> entityTypes = new HashMap<>();
-		public final Map<TagKey<?>, String> tagKeys = new HashMap<>();
-		public final Map<String, String> map = new HashMap<>();
+		private final Map<Supplier<? extends MobEffect>, String> mobEffects = new HashMap<>();
+		private final Map<Supplier<? extends Attribute>, String> attributes = new HashMap<>();
+		private final Map<Supplier<? extends SoundEvent>, String> soundEvents = new HashMap<>();
+		private final Map<Supplier<? extends Item>, String> items = new HashMap<>();
+		private final Map<Supplier<? extends Block>, String> blocks = new HashMap<>();
+		private final Map<Supplier<? extends EntityType<?>>, String> entityTypes = new HashMap<>();
+		private final Map<TagKey<?>, String> tagKeys = new HashMap<>();
+		private final Map<String, String> map = new HashMap<>();
+
+		public Map<String, String> translations() {
+			return Collections.unmodifiableMap(map);
+		}
+
+		public Map<Supplier<? extends MobEffect>, String> mobEffects() {
+			return Collections.unmodifiableMap(mobEffects);
+		}
+
+		public Map<Supplier<? extends Attribute>, String> attributes() {
+			return Collections.unmodifiableMap(attributes);
+		}
+
+		public Map<Supplier<? extends SoundEvent>, String> soundEvents() {
+			return Collections.unmodifiableMap(soundEvents);
+		}
+
+		public Map<Supplier<? extends Item>, String> items() {
+			return Collections.unmodifiableMap(items);
+		}
+
+		public Map<Supplier<? extends Block>, String> blocks() {
+			return Collections.unmodifiableMap(blocks);
+		}
+
+		public Map<Supplier<? extends EntityType<?>>, String> entityTypes() {
+			return Collections.unmodifiableMap(entityTypes);
+		}
+
+		public Map<TagKey<?>, String> tagKeys() {
+			return Collections.unmodifiableMap(tagKeys);
+		}
 
 		public void add(String key, String txt) {
 			map.put(key, txt);

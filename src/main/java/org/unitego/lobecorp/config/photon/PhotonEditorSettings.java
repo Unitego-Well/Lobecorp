@@ -11,7 +11,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorShortcutUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTooltipUtil;
 
@@ -23,21 +23,7 @@ public class PhotonEditorSettings implements Settings {
 	/// 扩展编辑器设置的配置 ID。
 	public static final Identifier ID = Lobecorp.id("photon_editor");
 	/// 扩展快捷键的默认绑定；鼠标手势沿用原编辑器。
-	public static final Map<String, String> DEFAULT_KEYS = Map.ofEntries(
-			Map.entry("fit_selected", "F"),
-			Map.entry("fit_all", "HOME"),
-			Map.entry("step_back", "LEFT"),
-			Map.entry("step_forward", "RIGHT"),
-			Map.entry("step_back_large", "SHIFT+LEFT"),
-			Map.entry("step_forward_large", "SHIFT+RIGHT"),
-			Map.entry("duplicate", "CTRL+D"),
-			Map.entry("move", "G"),
-			Map.entry("scale", "S"),
-			Map.entry("range_in", "I"),
-			Map.entry("range_out", "O"),
-			Map.entry("range_loop", "L"),
-			Map.entry("solo", "SHIFT+H"),
-			Map.entry("cancel", "ESCAPE"));
+	public static final Map<String, String> DEFAULT_KEYS = PhotonEditorShortcut.defaultKeys();
 	public static final Codec<PhotonEditorSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("keys", Map.of()).forGetter(s -> s.keys),
 			Codec.unboundedMap(Codec.STRING, CompoundTag.CODEC).optionalFieldOf("presets", Map.of()).forGetter(s -> s.presets),

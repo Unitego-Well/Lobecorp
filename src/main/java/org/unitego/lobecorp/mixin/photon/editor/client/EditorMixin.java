@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorSettings;
-import org.unitego.lobecorp.registry.translation.photon.visual.PhotonVisualQualityTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonVisualQualityTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
 import java.io.File;

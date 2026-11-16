@@ -1,11 +1,5 @@
 package org.unitego.lobecorp.registry.translation;
 
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEffectLibraryTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEmitterSpawnerTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
-
 public interface PhotonTranslationKeys {
 	String PHOTON_ANIMATION_TEXT = PhotonAnimationTranslationKeys.PREFIX;
 	String PHOTON_EDITOR_TEXT = PhotonEditorTranslationKeys.PREFIX;

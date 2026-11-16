@@ -12,7 +12,7 @@ import com.lowdragmc.photon.gui.editor.view.FXObjectTreeNode;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.util.*;
 

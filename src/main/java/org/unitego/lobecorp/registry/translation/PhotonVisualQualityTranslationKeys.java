@@ -1,7 +1,6 @@
-package org.unitego.lobecorp.registry.translation.photon.visual;
+package org.unitego.lobecorp.registry.translation;
 
 import net.minecraft.network.chat.Component;
-import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 
 /// 设置页仅翻译显示文本；配置路径继续用于草稿、校验与持久化。
 public interface PhotonVisualQualityTranslationKeys {

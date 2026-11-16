@@ -9,7 +9,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTooltipTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTooltipTranslationKeys;
 
 import java.util.function.Supplier;
 

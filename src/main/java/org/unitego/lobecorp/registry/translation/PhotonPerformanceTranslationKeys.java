@@ -1,6 +1,4 @@
-package org.unitego.lobecorp.registry.translation.photon.performance;
-
-import org.unitego.lobecorp.registry.translation.TranslationRegistry;
+package org.unitego.lobecorp.registry.translation;
 
 public interface PhotonPerformanceTranslationKeys {
 	String PREFIX = "photon.lobecorp.performance.";

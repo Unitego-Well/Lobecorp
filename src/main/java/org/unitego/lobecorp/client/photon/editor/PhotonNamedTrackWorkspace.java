@@ -32,9 +32,9 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.UUID;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.TIME;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TIME;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.*;
 
 /// 制作游标和测试句柄独立于主场景；关闭只清理本窗口创建的预览贡献。
 public class PhotonNamedTrackWorkspace implements AutoCloseable {

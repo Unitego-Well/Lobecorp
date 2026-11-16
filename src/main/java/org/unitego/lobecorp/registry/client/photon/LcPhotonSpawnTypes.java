@@ -12,7 +12,7 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEmitterSpawnerTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEmitterSpawnerTranslationKeys;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnConfigUtil;
 
 import java.util.List;

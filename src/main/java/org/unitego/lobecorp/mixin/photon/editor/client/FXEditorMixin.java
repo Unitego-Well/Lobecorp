@@ -15,7 +15,7 @@ import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.client.photon.editor.PhotonSceneAxisView;
 import org.unitego.lobecorp.client.photon.model.project.PhotonEffectLibraryPanel;
 import org.unitego.lobecorp.client.photon.model.project.PhotonEffectLibraryProject;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEffectLibraryTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEffectLibraryTranslationKeys;
 
 import java.io.File;
 

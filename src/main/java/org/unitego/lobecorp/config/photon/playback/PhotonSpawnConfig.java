@@ -7,7 +7,7 @@ import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEmitterSpawnerTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEmitterSpawnerTranslationKeys;
 
 import javax.annotation.Nullable;
 

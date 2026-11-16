@@ -1,6 +1,4 @@
-package org.unitego.lobecorp.registry.translation.photon.editor;
-
-import org.unitego.lobecorp.registry.translation.TranslationRegistry;
+package org.unitego.lobecorp.registry.translation;
 
 /// 发射器发射器的配置标签、枚举显示和数据生成翻译。
 public interface PhotonEmitterSpawnerTranslationKeys {

@@ -11,7 +11,7 @@ import com.lowdragmc.lowdraglib2.gui.util.DrawerHelperClient;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceWindowUtil;
 

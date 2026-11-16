@@ -19,7 +19,7 @@ import dev.vfyjxf.taffy.style.TaffyDimension;
 import org.joml.Vector2f;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.util.*;
 import java.util.function.Consumer;

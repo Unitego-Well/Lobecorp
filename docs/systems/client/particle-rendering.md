@@ -44,6 +44,16 @@
 
 范围：此为最终颜色叠加兼容，不参与光影包Bloom、色调映射、景深及透明折射；透明材质的最终遮挡依赖其深度写入，不能保证与无光影的后续透明叠加外观一致。当前锁定Iris的反向深度API实现固定返回false，未宣称支持未来反向深度版本。仍受上述单层场景深度限制。Java编译与IDE错误检查通过；未启动游戏，尚未验证光影开关、切包、窗口缩放、实际GPU编译及具体光影包画面。
 
+## 紫色旋涡序列粒子（2026-11-16）
+
+`lobecorp:purple_vortex` 是一次性播放的原版精灵粒子，由 [VortexParticleTypes](../../../src/main/java/org/unitego/lobecorp/registry/particle/VortexParticleTypes.java) 和 [PurpleVortexParticle](../../../src/main/java/org/unitego/lobecorp/client/particle/PurpleVortexParticle.java) 接入现有类型注册、客户端 Provider 与 DataGen。调用示例：`/particle lobecorp:purple_vortex ~ ~1 ~ 0 0 0 0 1 force`。
+
+源 GIF 保存于 [purple_vortex.gif](../../../tools/particle-sources/purple_vortex.gif)，包含 25 帧，每帧 100 毫秒。[提取脚本](../../../tools/extract_purple_vortex.ps1) 按原始帧序、透明度与 GIF 帧清理方式合成并导出 `frame_0.png` 至 `frame_24.png`。原画布为 554×512，为保持比例而在上下各补 21 像素透明边，输出为 554×554；原有实心黑色像素与紫色像素保留。
+
+粒子每帧显示 2 tick，播放一轮共 50 tick；在游戏正常运行于 20 TPS 时对应原始 2.5 秒。画面使用相机朝向的半透明四边形、完整亮度与 2 格宽高；初始速度沿用粒子调用参数，不添加重力或碰撞。播放时间按游戏 tick 推进，低 TPS 时实际秒数会相应延长。其 SpriteSet 与数据生成均引用同一帧数声明；帧图不参与伤害或技能判定。
+
+25 张 PNG 的颜色与透明度已逐帧对照独立 GIF 解码结果；该资源检查不等于游戏中的遮挡、光照或画面验收。
+
 ## 原版粒子注册、资源和同步
 
 [注册类型](../../../src/main/java/org/unitego/lobecorp/registry/particle/LcParticleTypes.java)统一位于

@@ -2,9 +2,25 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-11-16：紫色旋涡序列粒子
+
+- 将用户提供的透明 GIF 保存为素材源，并按 GIF 帧清理规则导出 25 张 PNG。原 554×512 画布上下各补 21 像素透明边以保持粒子比例，实心黑色、紫色与透明像素均保留；25 帧与独立 GIF 解码结果逐像素核对一致。
+- 注册 `lobecorp:purple_vortex`、客户端 Provider 和 DataGen 精灵列表；每帧 2 tick，单次播放 50 tick，使用半透明层、完整亮度与相机朝向，保留调用方设置的初始速度。资源与再导出入口见[粒子效果与渲染](../systems/client/particle-rendering.md#紫色旋涡序列粒子2026-11-16)。
+- `compileJava runData` 与 `processResources` 成功；Data 共 780 份输出，本次写入 1 份粒子描述。核对描述包含顺序正确的 25 个纹理，且生成描述和 25 张帧图与处理后资源的 SHA256 一致。
+- IDEA 检查五个 Java 文件无错误；新增的两个文件无警告，三个既有入口各保留原有提示，共四条。格式未验证，未启动游戏或进行视觉、性能及单元／集成测试。
+
+## 2026-11-16：统一虚拟实体挂载、同步与理解背饰
+
+- 模型附件改为无业务的静态虚拟实体，移除 `VirtualModelAttachment`、`setAttachments` 与双参数 `setSource`；新增类型化宿主及网络引用，支持外部实体、普通方块位置、当前区块、Level 和父虚拟实体。父子同世界、单父、无环，父移除连带清理子孙及待加入项；动态跨区块迁移索引，世界卸载关闭容器并释放状态。
+- 同步按玩家实际追踪区块、距离和宿主／父子关系筛选，以 `ServerPlayer` 实例隔离观察基线，支持新玩家对象的完整补发。状态变更立即同步、位姿变化分频校正；镜像仅预测运动。瞬时事件复用追踪条件，客户端丢弃未加载区块的事件。
+- 理解背饰改为业务虚拟实体持有无业务模型子实体，物品只维护佩戴生命周期；移除六个原生控制器、`triggerArmorAnim` 和 `COMPREHENSION_CLOCKS`。使用单个服务端播放实例复合触手动作，以骨骼及空间附着驱动现有命中框与扫掠，碰撞尺寸和偏移由模型 cube 生成，同次触手攻击共享命中去重。
+- 新增 2.6 格内主动索敌和锁定，每侧三条触手分别维护 40–59 tick 冷却。缺少可靠独立数值时沿用佩戴者攻击属性和普通攻击源，以 `MANAGED_ATTACK` 隔离武器特殊规划；ALEPH 差异和收容工作仍未实现。修复饰品渲染将 GUI 末刻姿态强制作为 partial=0 推进导致的动画时钟额外累计，背饰首次直接呈现默认权威姿态。
+- Java 25 下 `compileJava compileBenchJava compileTestJava -x test` 最终成功；`runData` 成功，已核对中英文背饰说明。IDEA 专属错误检查覆盖 23 个目标文件，最后观察者基线相关两个文件另行复核，均未报告错误；差异空白检查通过。上述编译结果也解除此前记录中公共虚拟实体 API 迁移造成的临时编译阻塞，历史记录保留。
+- 格式未验证；未执行单元／集成测试、游戏行为、视觉或性能验收。当前契约及源码原因见[虚拟实体与武器技能](../systems/entities/virtual-entities.md)。
+
 ## 2026-11-16：接入请给我们爱的 Blockbench 源模型
 
-- 将用户提供的 `.bbmodel` 原样保存到模型目录，新增独立导出脚本；运行资源使用原生 Gecko 几何、动画和内嵌 PNG，替换此前的三角网格转换与自定义加载器。保留原始 30 根骨骼、48 个方块、13 个方块旋转、15 个膨胀方块、box UV 和可见边界。
+- 将用户提供的 `.bbmodel` 保存到模型目录，仅清除本机导出路径缓存，新增独立导出脚本；运行资源使用原生 Gecko 几何、动画和内嵌 PNG，替换此前的三角网格转换与自定义加载器。保留原始 30 根骨骼、48 个方块、13 个方块旋转、15 个膨胀方块、box UV 和可见边界。
 - 导出 `idle` 的 2 秒循环和 `defense` 的 0.6 秒末帧保持，共 168 个 Catmull-Rom 关键帧。`main` 动画控制器增加同名 `defense` 触发入口，不新增防御判定或攻击玩法。
 - 内嵌 256×256 PNG 与源文件字节一致；移除旧贴图对应的发光遮罩，果实通过显式发光工厂保留原 Glow→Outline 顺序。资源迁移脚本也改用仓库中的 `.bbmodel`，避免重新运行后覆盖为旧 Grant 资源。
 - `compileJava processResources` 成功，最终复验复用当前有效输出；三份运行资源与处理后产物 SHA256 一致，可编辑 `.bbmodel` 不进入运行资源。静态核对骨骼、方块、旋转、膨胀、关键帧、插值和纹理完整性。
@@ -32,8 +48,9 @@
 ## 2026-11-16：动画快照异常隔离与状态回归
 
 - `LcAnimationInstance.termination()` 提供纯状态读取；服务端 `finishTick` 与 `snapshots` 在构造快照前过滤不允许淡出的硬停止实例，遍历实例列表副本。运行时统一捕获快照构造的 `RuntimeException`，移除实例、实体索引和终止快照，调用 `stop(UNAVAILABLE)`，清理失败作为 suppressed 记录，并继续处理其他动画。正常软停止缓存冻结快照，后续仅更新 `serverTick`，不重新求 query。
-- 新增 `LcAnimationTestFixture` 和 `LcAnimationRuntimeTest`，运行态共 16 个用例；保留既有 3 个 Definition 契约用例，共 19 个拟运行。使用仅测试依赖 `mockito-subclass` 5.20.0，测试专用资源仓库通过 `resolve` 提供固定内存 `LcAnimationContent`，不调用全局 `apply`／`prepareDerived`，避免全局注册顺序依赖；derive、GeckoLib 解析、公开 `play` 与 Instance 沿用生产实现，资源重载不在夹具验证范围，不启动游戏。测试源码覆盖首次 query／at 的同播放状态与跨播放隔离、调幅重基线、暂停／零速、跨圈端点、启动状态／seek、采样失败保留姿态、参数失败回滚、tick 查询失败隔离、活动／软停止快照失败移除且不重试、`finishTick` 首次软停止快照失败隔离并继续健康播放、硬停止不重新求 query、软淡出冻结与过期、非循环末帧只停止一次，以及部分启动失败／停止清理。
-- 验证状态截至本次记录：dry-run 确认 test、`compileJava` 和 `compileTestJava` 的任务图不含 JAR／打包；整库 `compileJava` 仍被并行虚拟实体改动中的两处 `Matrix4f.mul(Matrix4d)` 编译错误阻断。临时隔离构建因现有项目输出缺少必要依赖而失败，脚本已清理；测试尚未执行，以上覆盖为测试源码所表达的预期，尚无通过结论；IDE 检查进行中，格式未验证。
+- 新增 `LcAnimationTestFixture` 和 `LcAnimationRuntimeTest`，运行态共 16 个用例；保留既有 3 个 Definition 契约用例，共 19 个定向用例。使用仅测试依赖 `mockito-subclass` 5.20.0，测试专用资源仓库通过 `resolve` 提供固定内存 `LcAnimationContent`，不调用全局 `apply`／`prepareDerived`，避免全局注册顺序依赖；derive、GeckoLib 解析、公开 `play` 与 Instance 沿用生产实现，资源重载不在夹具验证范围，不启动游戏。测试源码覆盖首次 query／at 的同播放状态与跨播放隔离、调幅重基线、暂停／零速、跨圈端点、启动状态／seek、采样失败保留姿态、参数失败回滚、tick 查询失败隔离、活动／软停止快照失败移除且不重试、`finishTick` 首次软停止快照失败隔离并继续健康播放、硬停止不重新求 query、软淡出冻结与过期、非循环末帧只停止一次，以及部分启动失败／停止清理。
+- 最后执行 `:test --tests org.unitego.lobecorp.animation.runtime.LcAnimationRuntimeTest --tests org.unitego.lobecorp.animation.definition.LcAnimationDefinitionContractTest :compileJava :compileTestJava`，`BUILD SUCCESSFUL in 1m 21s`。运行态 16 例、Definition 契约 3 例均无失败／错误／跳过，最后一次 XML 报告已由主线解析复核。10 个 actionable tasks 中 4 个实际执行、6 个 up-to-date；`compileTestJava` 与 test 实际执行成功，`compileJava` 和 `compileBenchJava` 复用已完成输出。Fixture 的 `TestResources` 补充 `@NullMarked` 后，IDEA 检查为 0 错误、0 警告。启用 `neoForge.unitTest`、以本项目为 `testedMod` 且 `loadedMods` 仅含本项目后，官方 JUnit 会话初始化解决了此前 BeforeEach 缺少 FML Loader 的问题；未启动客户端、服务端或 GameTest，无 JAR 打包任务。日志包含故意注入的运行异常 WARN，以及 FML ClassLoadingGuardian ERROR：其栈定位到 Log4j `ThrowableExtendedStackTraceRenderer` 使用 AppClassLoader 解析测试类，并非业务断言异常。格式未验证，未执行 Data、游戏、视觉或性能验收。
+
 ## 2026-11-16：动画定义、类型化行为与姿态重基线
 
 - `LcAnimationDefinition` 由 record 改为可继承类，资源派生归 `LcAnimationSource`，排序时间线及 tick／stop 回调归 `LcAnimationTimeline`。公开构建基类统一为抽象自类型 `Builder<B extends Builder<B>>`，专用 Builder 直接继承、实现 `self()` 并可协变 `build()`；`wrap` 返回 `Builder<?>`，私有 `DefaultBuilder` 仅用于默认创建。姿态修改统一为行为的 `modifyPose/ownedBones`，素材 ID、clip 与声音时点沿用。

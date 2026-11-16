@@ -60,10 +60,16 @@ repo/
 
 ### Local dependencies, credentials and JVM diagnostics ###
 node_modules/
-/.env
-/.env.*
-!/.env.example
-!/.env.*.example
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 *.hprof
 hs_err_pid*.log
 replay_pid*.log
@@ -72,3 +78,8 @@ replay_pid*.log
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+### Local model editor backups ###
+*.bbmodel.bak
+*.bbmodel.backup
+*.bbmodel~

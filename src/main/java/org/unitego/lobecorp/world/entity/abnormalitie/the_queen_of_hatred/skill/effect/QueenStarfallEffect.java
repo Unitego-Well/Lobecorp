@@ -2,12 +2,15 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarfallSkill;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 import java.util.List;
 
@@ -26,15 +29,15 @@ public class QueenStarfallEffect extends SkillVirtualEntity {
 	private final TheQueenOfHatred queen;
 	private final int intervalTicks;
 
-	public QueenStarfallEffect(org.unitego.lobecorp.world.virtualentity.VirtualEntityType<?> type,
-	                           net.minecraft.world.level.Level level) {
+	public QueenStarfallEffect(VirtualEntityType<?> type,
+	                           Level level) {
 		super(type, level);
 		queen = null;
 		intervalTicks = StarfallSkill.SPAWN_INTERVAL_TICKS;
 	}
 
 	public QueenStarfallEffect(ServerLevel level, Vec3 position, TheQueenOfHatred queen, boolean phaseTwo) {
-		super(org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.QUEEN_STARFALL.get(),
+		super(VirtualEntityTypes.QUEEN_STARFALL.get(),
 				level, position, StarfallSkill.EFFECT_TICKS, queen, true, null, false);
 		this.queen = queen;
 		this.intervalTicks = phaseTwo ? StarfallSkill.SPAWN_INTERVAL_TICKS / 2 : StarfallSkill.SPAWN_INTERVAL_TICKS;

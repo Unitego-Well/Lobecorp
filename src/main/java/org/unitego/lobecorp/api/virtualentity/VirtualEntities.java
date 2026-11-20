@@ -137,6 +137,7 @@ public interface VirtualEntities {
 		try {
 			data.removeUnloadedChunks(level);
 			for (var entity : data.entities().values()) {
+				entity.beginPoseTick();
 				if (entity.isRemoved()) {
 					continue;
 				}
@@ -155,6 +156,7 @@ public interface VirtualEntities {
 		}
 		if (level.isClientSide()) {
 			for (var entity : data.mirrors().values()) {
+				entity.beginPoseTick();
 				if (!entity.isRemoved() && entity.host().isAvailable(entity)
 						&& entity instanceof DynamicVirtualEntity moving) {
 					moving.predictMotion();
@@ -201,11 +203,6 @@ public interface VirtualEntities {
 			VirtualEntitySync.send(server, data);
 		}
 		data.entities().values().removeIf(VirtualEntity::isRemoved);
-		for (var entity : data.mirrors().values()) {
-			if (!entity.isRemoved() && entity.isExpired()) {
-				entity.remove();
-			}
-		}
 		data.mirrors().values().removeIf(VirtualEntity::isRemoved);
 	}
 

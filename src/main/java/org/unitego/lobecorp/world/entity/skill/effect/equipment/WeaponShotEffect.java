@@ -1,15 +1,18 @@
 package org.unitego.lobecorp.world.entity.skill.effect.equipment;
 
-import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
@@ -28,23 +31,20 @@ import java.util.*;
 
 /// 伤害段和通道在发射时快照；组件负责发射配置，实例只保存本次飞行状态。
 public class WeaponShotEffect extends DynamicVirtualEntity {
-	private final LivingEntity owner;
-	private final IEgoWeapon weapon;
-	private final ProjectileShotComponent projectile;
-	private final Vec3 direction;
-	private final float[] damage;
+	private IEgoWeapon weapon;
+	private boolean throughBlocks;
+	private boolean pierce;
+	private float falloff;
+	private float[] damage;
 	private final List<LcDamageType> channels;
-	private final boolean[] finished;
+	private boolean[] finished;
 	private final List<Set<UUID>> struck = new ArrayList<>();
 	private double remaining;
 	private final ItemStack sourceStack;
 
 	public WeaponShotEffect(VirtualEntityType<?> type, Level level) {
 		super(type, level);
-		owner = null;
 		weapon = null;
-		projectile = null;
-		direction = Vec3.ZERO;
 		damage = new float[0];
 		channels = List.of();
 		finished = new boolean[0];
@@ -57,11 +57,11 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 		setPosition(owner.getEyePosition());
 		setLifetime(projectile.lifetime());
 		setSource(owner);
-		this.owner = owner;
 		this.weapon = weapon;
-		this.projectile = projectile;
-		this.direction = owner.getLookAngle();
-		setVelocity(direction.scale(projectile.speed()));
+		throughBlocks = projectile.throughBlocks();
+		pierce = projectile.pierce();
+		falloff = projectile.falloff();
+		setVelocity(owner.getLookAngle().scale(projectile.speed()));
 		this.remaining = weapon.attackDefinition().range();
 		this.damage = plan.amounts();
 		this.channels = List.copyOf(plan.channels());
@@ -74,43 +74,48 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 
 	@Override
 	public void tick() {
-		if (!(level() instanceof ServerLevel server)) {
-			super.tick();
-			return;
-		}
+		var level = level();
+		var owner = source() instanceof LivingEntity living ? living : null;
 		if (remaining <= 0) {
-			remove();
+			stopMotion();
 			return;
 		}
 		Vec3 from = position();
-		double step = Math.min(projectile.speed(), remaining);
-		Vec3 to = from.add(direction.scale(step));
-		if (!projectile.throughBlocks()) {
-			if (!server.hasChunkAt(BlockPos.containing(to))) {
-				remove();
+		double step = Math.min(velocity().length(), remaining);
+		Vec3 to = from.add(velocity().normalize().scale(step));
+		if (!throughBlocks) {
+			if (!loaded(to)) {
+				stopMotion();
 				return;
 			}
-			to = server.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner)).getLocation();
+			var context = owner == null ? CollisionContext.empty() : CollisionContext.of(owner);
+			to = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, context)).getLocation();
 		}
 		boolean any = false;
+		Vec3 lastContact = to;
 		for (int index = 0; index < damage.length; index++) {
 			if (finished[index]) {
 				continue;
 			}
-			int hits = segment(server, owner, weapon, from, to, damage[index], projectile.pierce(),
-					projectile.falloff(), channels, struck.get(index), sourceStack);
-			if (hits > 0) {
-				damage[index] *= (float) Math.pow(projectile.falloff(), hits);
-				finished[index] = !projectile.pierce();
+			if (owner != null && weapon != null) {
+				var hits = contacts(level, owner, weapon, from, to, struck.get(index));
+				int count = resolveHits(level, owner, weapon, hits, damage[index], pierce, falloff, channels, struck.get(index), sourceStack);
+				if (count > 0) {
+					damage[index] *= (float) Math.pow(falloff, count);
+					finished[index] = !pierce;
+					lastContact = hits.get(count - 1).getLocation();
+				}
 			}
 			any |= !finished[index];
 		}
-		server.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 1, 0, 0, 0, 0);
+		if (level instanceof ServerLevel server) {
+			server.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 1, 0, 0, 0, 0);
+		}
 		boolean blocked = from.distanceTo(to) < step - 0.0001;
 		remaining -= step;
-		setPosition(to);
+		advancePosition(any ? to : lastContact);
 		if (!any || blocked || remaining <= 0) {
-			remove();
+			stopMotion();
 		}
 	}
 
@@ -123,21 +128,41 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 	public static int segment(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, Vec3 from, Vec3 to,
 	                          float damage, boolean pierce, float falloff, List<LcDamageType> channels,
 	                          @Nullable Set<UUID> seen, ItemStack sourceStack) {
+		return resolveHits(level, owner, weapon, contacts(level, owner, weapon, from, to, seen), damage, pierce,
+				falloff, channels, seen, sourceStack);
+	}
+
+	private static List<EntityHitResult> contacts(Level level, LivingEntity owner, IEgoWeapon weapon,
+	                                              Vec3 from, Vec3 to, @Nullable Set<UUID> seen) {
 		var targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(.15), target ->
-				EgoEquipmentUtil.accepts(owner, target, weapon) && (seen == null || !seen.contains(target.getUUID()))
-						&& target.getBoundingBox().inflate(.1).clip(from, to).isPresent());
-		targets.sort(Comparator.comparingDouble(target -> target.getBoundingBox().inflate(.1).clip(from, to)
-				.map(point -> point.distanceToSqr(from)).orElse(Double.MAX_VALUE)));
-		int count = 0;
+				EgoEquipmentUtil.accepts(owner, target, weapon) && (seen == null || !seen.contains(target.getUUID())));
+		var hits = new ArrayList<EntityHitResult>();
 		for (var target : targets) {
-			Vec3 contact = target.getBoundingBox().inflate(.1).clip(from, to).orElse(target.getBoundingBox().getCenter());
-			float amount = damage * (float) Math.pow(falloff, count);
-			var template = new HitboxTemplate(new SphereSize(.2), entity -> entity == target,
-					context -> EgoEquipmentUtil.damage(owner, target, weapon, amount, true, channels, sourceStack));
-			var hitbox = HitboxManager.create(template, level, contact, 1);
-			hitbox.setSource(owner);
-			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
-			hitbox.activate();
+			var contact = target.getBoundingBox().inflate(.1).clip(from, to).orElse(null);
+			if (contact != null) {
+				hits.add(new EntityHitResult(target, contact));
+			}
+		}
+
+		hits.sort(Comparator.comparingDouble(hit -> hit.getLocation().distanceToSqr(from)));
+		return hits;
+	}
+
+	private static int resolveHits(Level level, LivingEntity owner, IEgoWeapon weapon, List<EntityHitResult> hits,
+	                               float damage, boolean pierce, float falloff, List<LcDamageType> channels,
+	                               @Nullable Set<UUID> seen, ItemStack sourceStack) {
+		int count = 0;
+		for (var hit : hits) {
+			var target = (LivingEntity) hit.getEntity();
+			if (level instanceof ServerLevel server) {
+				float amount = damage * (float) Math.pow(falloff, count);
+				var template = new HitboxTemplate(new SphereSize(.2), entity -> entity == target,
+						context -> EgoEquipmentUtil.damage(owner, target, weapon, amount, true, channels, sourceStack));
+				var hitbox = HitboxManager.create(template, server, hit.getLocation(), 1);
+				hitbox.setSource(owner);
+				hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
+				hitbox.activate();
+			}
 			if (seen != null) {
 				seen.add(target.getUUID());
 			}
@@ -147,5 +172,55 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			}
 		}
 		return count;
+	}
+
+	@Override
+	public boolean hasAdditionalState() {
+		return true;
+	}
+
+	@Override
+	public void writeAdditionalState(RegistryFriendlyByteBuf buffer) {
+		buffer.writeVarInt(Item.getId(sourceStack.getItem()));
+		buffer.writeDouble(remaining);
+		buffer.writeBoolean(throughBlocks);
+		buffer.writeBoolean(pierce);
+		buffer.writeVarInt(finished.length);
+		for (int index = 0; index < finished.length; index++) {
+			buffer.writeBoolean(finished[index]);
+			buffer.writeCollection(struck.get(index), (output, target) -> output.writeUUID(target));
+		}
+	}
+
+	@Override
+	public void readAdditionalState(RegistryFriendlyByteBuf buffer) {
+		weapon = Item.byId(buffer.readVarInt()) instanceof IEgoWeapon item ? item : null;
+		remaining = buffer.readDouble();
+		throughBlocks = buffer.readBoolean();
+		pierce = buffer.readBoolean();
+		int count = buffer.readVarInt();
+		if (count < 0 || count > buffer.readableBytes()) {
+			throw new IllegalArgumentException("Invalid shot segment count");
+		}
+		if (finished.length != count) {
+			finished = new boolean[count];
+			damage = new float[count];
+			struck.clear();
+			for (int index = 0; index < count; index++) {
+				struck.add(new HashSet<>());
+			}
+		}
+		for (int index = 0; index < count; index++) {
+			finished[index] = buffer.readBoolean();
+			var seen = struck.get(index);
+			seen.clear();
+			int contacts = buffer.readVarInt();
+			if (contacts < 0 || contacts > buffer.readableBytes() / 16) {
+				throw new IllegalArgumentException("Invalid shot contact count");
+			}
+			for (int contact = 0; contact < contacts; contact++) {
+				seen.add(buffer.readUUID());
+			}
+		}
 	}
 }

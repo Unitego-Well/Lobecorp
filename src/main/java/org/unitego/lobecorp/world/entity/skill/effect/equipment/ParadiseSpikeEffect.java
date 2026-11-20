@@ -5,12 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.hitbox.*;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 /// 地面尖刺：八 tick 前摇后开启单 tick、最多一次成功命中的判断框。
 public class ParadiseSpikeEffect extends SkillVirtualEntity {
@@ -19,8 +22,8 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 	private final float damage;
 	private HitboxInstance hitbox;
 
-	public ParadiseSpikeEffect(org.unitego.lobecorp.world.virtualentity.VirtualEntityType<?> type,
-	                           net.minecraft.world.level.Level level) {
+	public ParadiseSpikeEffect(VirtualEntityType<?> type,
+	                           Level level) {
 		super(type, level);
 		owner = null;
 		weapon = null;
@@ -28,7 +31,7 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 	}
 
 	public ParadiseSpikeEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, Vec3 ground, int targetCount) {
-		super(org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.PARADISE_SPIKE.get(),
+		super(VirtualEntityTypes.PARADISE_SPIKE.get(),
 				level, ground, 10, owner, true, null, false);
 		this.owner = owner;
 		this.weapon = weapon;

@@ -34,6 +34,9 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	private Vec3 position = Vec3.ZERO;
 	private Vec3 previousPosition = Vec3.ZERO;
 	private @Nullable LcTransform previousTransform;
+	private long poseTick = Long.MIN_VALUE;
+	private long relocation;
+	private int sourceId = -1;
 	private @Nullable Entity source;
 	private @Nullable EntitySkillRuntime<?> skill;
 	private IVirtualEntityHost host;
@@ -155,10 +158,29 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	}
 
 	public void setPosition(Vec3 position) {
+		if (!position.equals(this.position)) {
+			advancePosition(position);
+			relocation++;
+			resetPose();
+			markDirty();
+		}
+	}
+
+	public long relocation() {
+		return relocation;
+	}
+
+	public void acceptRelocation(long value) {
+		if (relocation != value) {
+			relocation = value;
+			resetPose();
+		}
+	}
+
+	protected void advancePosition(Vec3 position) {
 		if (!position().equals(position)) {
-			previousPosition = this.position;
+			beginPoseTick();
 			this.position = position;
-			previousTransform = null;
 			revision++;
 			VirtualEntities.moved(this);
 		}
@@ -176,8 +198,7 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 			return;
 		}
 
-		previousTransform = transform();
-		previousPosition = position;
+		beginPoseTick();
 		transform = value;
 		position = value.position();
 		revision++;
@@ -190,8 +211,9 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 			return parent.renderTransform(partialTick).compose(localTransform);
 		}
 
-		if (previousTransform != null) {
-			return previousTransform.interpolate(transform(), partialTick);
+		if (previousTransform != null && previousTransform != transform) {
+			return new LcTransform(previousPosition, previousTransform.rotation(), previousTransform.scale())
+					.interpolate(transform(), partialTick);
 		}
 		return previousPosition.equals(position) ? transform()
 				: new LcTransform(previousPosition.lerp(position, partialTick), transform.rotation(), transform.scale());
@@ -200,6 +222,23 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	public void markDirty() {
 		revision++;
 		stateRevision++;
+	}
+
+	public void beginPoseTick() {
+		long now = level.getGameTime();
+		if (poseTick != now) {
+			poseTick = now;
+			resetPose();
+		}
+	}
+
+	public void resetPose() {
+		previousPosition = position;
+		previousTransform = transform;
+	}
+
+	public Vec3 previousPosition() {
+		return previousPosition;
 	}
 
 	public int ageTicks() {
@@ -223,11 +262,18 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	}
 
 	public @Nullable Entity source() {
-		return source;
+		return source != null || sourceId < 0 ? source : level.getEntity(sourceId);
+	}
+
+	public void applySourceId(int value) {
+		sourceId = value;
 	}
 
 	public void setSource(@Nullable Entity value) {
-		source = value;
+		if (source != value) {
+			source = value;
+			markDirty();
+		}
 	}
 
 	public @Nullable EntitySkillRuntime<?> boundSkillRuntime() {
@@ -286,8 +332,7 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 
 	public void applySnapshot(LcTransform value, long createdAt, int ticks, @Nullable UUID animationId,
 	                          @Nullable Identifier textureId) {
-		previousTransform = added ? transform() : value;
-		previousPosition = added ? position : value.position();
+		beginPoseTick();
 		transform = value;
 		position = value.position();
 		createdGameTime = createdAt;

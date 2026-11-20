@@ -27,12 +27,27 @@ public class VirtualEntityLevelData {
 	private long nextId = 1;
 	private long nextEvent = 1;
 	private long lastEvent;
+	private long lastStateTick = Long.MIN_VALUE;
+	private long clockOffset = Long.MAX_VALUE;
 	private boolean ticking;
 	private boolean closing;
 	private final Long2ObjectLinkedOpenHashMap<VirtualEntity> pending = new Long2ObjectLinkedOpenHashMap<>();
 
 	public long allocateEvent() {
 		return nextEvent++;
+	}
+
+	public boolean acceptState(long serverTick, long localTick) {
+		if (serverTick < lastStateTick) {
+			return false;
+		}
+		lastStateTick = serverTick;
+		clockOffset = Math.min(clockOffset, localTick - serverTick);
+		return true;
+	}
+
+	public long localTime(long serverTime) {
+		return serverTime + clockOffset;
 	}
 
 	public boolean acceptEvent(long sequence) {

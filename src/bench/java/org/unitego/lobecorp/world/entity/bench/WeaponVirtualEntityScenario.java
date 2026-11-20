@@ -8,8 +8,10 @@ import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
@@ -24,6 +26,7 @@ import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +34,7 @@ import java.util.List;
 public class WeaponVirtualEntityScenario implements BenchServerScenario {
 	public static final String ID = "lobecorp.weapon-virtual-entities";
 	private final List<EgoWeaponItem> weapons = new ArrayList<>();
-	private final List<org.unitego.lobecorp.world.virtualentity.VirtualEntity> owned = new ArrayList<>();
+	private final List<VirtualEntity> owned = new ArrayList<>();
 	private FakePlayer player;
 	private ItemStack originalMain;
 	private ItemStack originalOff;
@@ -75,7 +78,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		}
 		var dynamic = new DynamicVirtualEntity(VirtualEntityTypes.DYNAMIC.get(), level);
 		dynamic.setPosition(player.position());
-		dynamic.setVelocity(new net.minecraft.world.phys.Vec3(.25, 0, 0));
+		dynamic.setVelocity(new Vec3(.25, 0, 0));
 		dynamic.setLifetime(4);
 		owned.add(VirtualEntities.add(dynamic));
 	}
@@ -144,7 +147,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		if (!owned.getFirst().isRemoved()) {
 			throw new AssertionError("Virtual entity did not expire");
 		}
-		org.unitego.lobecorp.Lobecorp.LOGGER.info("武器虚拟实体无头场景完成：68 件登记、65 次技能触发、3 件弩入口调用、到期与重复移除检查");
+		Lobecorp.LOGGER.info("武器虚拟实体无头场景完成：68 件登记、65 次技能触发、3 件弩入口调用、到期与重复移除检查");
 	}
 
 	@Override
@@ -155,6 +158,6 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 			player.setItemInHand(InteractionHand.OFF_HAND, originalOff);
 			player.removeData(LcAttachmentTypes.ITEM_OPERATIONS);
 		}
-		owned.forEach(org.unitego.lobecorp.world.virtualentity.VirtualEntity::remove);
+		owned.forEach(VirtualEntity::remove);
 	}
 }

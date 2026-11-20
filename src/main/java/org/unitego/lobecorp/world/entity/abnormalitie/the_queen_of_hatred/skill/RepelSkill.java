@@ -4,10 +4,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
@@ -17,6 +19,7 @@ import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo
 import org.unitego.lobecorp.world.hitbox.*;
 import org.unitego.lobecorp.world.hitbox.geometry.RingCylinderSize;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 /// 憎恶皇后的环形退散冲击波。
 public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
@@ -104,14 +107,14 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 		private EntitySkillRuntime<TheQueenOfHatred> sourceRuntime;
 		private double radius = INITIAL_WAVE_RADIUS;
 
-		public RepelWaveEffect(org.unitego.lobecorp.world.virtualentity.VirtualEntityType<?> type,
-		                       net.minecraft.world.level.Level level) {
+		public RepelWaveEffect(VirtualEntityType<?> type,
+		                       Level level) {
 			super(type, level);
 		}
 
 		public RepelWaveEffect(TheQueenOfHatred queen, ServerLevel level,
 		                       EntitySkillRuntime<TheQueenOfHatred> runtime) {
-			super(org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes.QUEEN_REPEL.get(),
+			super(VirtualEntityTypes.QUEEN_REPEL.get(),
 					level, queen.position(), WAVE_DURATION_TICKS, queen, false, null, false);
 			sourceQueen = queen;
 			sourceRuntime = runtime;

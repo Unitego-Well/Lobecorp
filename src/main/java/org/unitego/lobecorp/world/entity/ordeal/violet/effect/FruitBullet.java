@@ -1,14 +1,11 @@
 package org.unitego.lobecorp.world.entity.ordeal.violet.effect;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -73,36 +70,32 @@ public class FruitBullet extends DynamicVirtualEntity {
 
 	@Override
 	public void tick() {
-		if (!(level() instanceof ServerLevel level) || !(source() instanceof LivingEntity owner)) {
+		var level = level();
+		var owner = source() instanceof LivingEntity living ? living : null;
+		if (owner == null && !isMirror()) {
 			return;
 		}
 
 		var start = position();
 		var end = start.add(velocity());
-		var destination = BlockPos.containing(end);
-		if (!level.hasChunk(SectionPos.blockToSectionCoord(destination.getX()),
-				SectionPos.blockToSectionCoord(destination.getZ()))) {
-			remove();
+		if (!loaded(end)) {
+			stopMotion();
 			return;
 		}
 
-		var block = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
-		var clipped = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
-		var hit = ProjectileUtil.getEntityHitResult(owner, start, clipped,
-				new AABB(start, clipped).inflate(COLLISION_RADIUS),
-				target -> target instanceof LivingEntity && CombatUtil.canTarget(owner, target), start.distanceToSqr(clipped));
-		if (hit != null) {
+		var contact = firstContact(end, owner, COLLISION_RADIUS,
+				target -> owner != null && target instanceof LivingEntity && CombatUtil.canTarget(owner, target));
+		if (contact instanceof EntityHitResult hit && level instanceof ServerLevel server && owner != null) {
 			var template = new HitboxTemplate(new SphereSize(COLLISION_RADIUS), target -> target == hit.getEntity(),
 					context -> context.target() instanceof LivingEntity target && VioletDamageEffects.damage(owner, target, DAMAGE));
-			var hitbox = HitboxManager.create(template, level, hit.getLocation(), 1);
+			var hitbox = HitboxManager.create(template, server, hit.getLocation(), 1);
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 			hitbox.activate();
-			remove();
-			return;
 		}
 
-		if (block.getType() != HitResult.Type.MISS) {
-			remove();
+		if (contact.getType() != HitResult.Type.MISS) {
+			advancePosition(contact.getLocation());
+			stopMotion();
 			return;
 		}
 
@@ -111,6 +104,6 @@ public class FruitBullet extends DynamicVirtualEntity {
 				(float) -Math.atan2(velocity.y, velocity.horizontalDistance()), 0);
 		applyTransform(new LcTransform(end, rotation, new Vec3(1, 1, 1)));
 		double drag = level.getFluidState(BlockPos.containing(start)).is(FluidTags.WATER) ? WATER_DRAG : AIR_DRAG;
-		setVelocity(velocity.scale(drag).add(0, -GRAVITY, 0));
+		advanceVelocity(velocity.scale(drag).add(0, -GRAVITY, 0));
 	}
 }

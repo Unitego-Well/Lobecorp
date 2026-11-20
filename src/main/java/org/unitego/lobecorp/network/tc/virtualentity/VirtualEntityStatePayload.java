@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.network.tc.virtualentity;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -57,6 +57,8 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 				Identifier.STREAM_CODEC.encode(buffer, state.texture);
 			}
 			writeVector(buffer, state.velocity);
+			buffer.writeVarInt(state.sourceId);
+			buffer.writeVarLong(state.relocation);
 			state.host.write(buffer);
 			buffer.writeBoolean(state.worldRendered);
 			buffer.writeBoolean(state.localTransform != null);
@@ -93,13 +95,15 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 				texture = Identifier.STREAM_CODEC.decode(buffer);
 			}
 			var velocity = readVector(buffer);
+			int sourceId = buffer.readVarInt();
+			long relocation = buffer.readVarLong();
 			var host = IVirtualEntityHostReference.read(buffer);
 			boolean worldRendered = buffer.readBoolean();
 			var localTransform = buffer.readBoolean() ? readTransform(buffer) : null;
 			UUID modelTarget = buffer.readBoolean() ? buffer.readUUID() : null;
 			var additional = buffer.readByteArray(1048576);
 			updates.add(new State(id, type, new LcTransform(position, rotation, scale), created, lifetime, animation, texture,
-						velocity, host, worldRendered, localTransform, modelTarget, additional));
+						velocity, sourceId, relocation, host, worldRendered, localTransform, modelTarget, additional));
 		}
 		int removals = bounded(buffer.readVarInt());
 		var removed = new ArrayList<Long>(removals);
@@ -148,11 +152,14 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		if (!player.level().dimension().identifier().equals(dimension)) {
 			return;
 		}
 		var data = VirtualEntities.data(player.level());
+		if (!data.acceptState(serverTick, player.level().getGameTime())) {
+			return;
+		}
 		for (long id : removed) {
 			var entity = data.mirrors().remove(id);
 			if (entity != null) {
@@ -176,9 +183,10 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 			if (!fresh) {
 				data.unindex(entity);
 			}
-			long offset = player.level().getGameTime() - serverTick;
-			entity.applySnapshot(state.transform, state.createdAt + offset, state.lifetime, state.animation, state.texture);
+			long createdAt = data.localTime(state.createdAt);
+			entity.applySnapshot(state.transform, createdAt, state.lifetime, state.animation, state.texture);
 			entity.applyMountSnapshot(state.host.resolve(player.level()), state.localTransform);
+			entity.applySourceId(state.sourceId);
 			entity.setWorldRendered(state.worldRendered);
 			entity.setModelTarget(state.modelTarget);
 			if (state.additionalState.length > 0) {
@@ -189,19 +197,20 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 					buffer.release();
 				}
 			}
-			if (entity instanceof DynamicVirtualEntity moving) {
-				moving.setVelocity(state.velocity);
-			}
 			if (fresh) {
-				entity.attach(state.id, true, state.createdAt + offset);
+				entity.attach(state.id, true, createdAt);
 				data.mirrors().put(state.id, entity);
 			}
+			if (entity instanceof DynamicVirtualEntity moving) {
+				moving.reconcileMotion(serverTick, state.velocity);
+			}
+			entity.acceptRelocation(state.relocation);
 			data.index(entity);
 		}
 	}
 
 	public record State(long id, Identifier type, LcTransform transform, long createdAt, int lifetime,
-	                    @Nullable UUID animation, @Nullable Identifier texture, Vec3 velocity,
+	                    @Nullable UUID animation, @Nullable Identifier texture, Vec3 velocity, int sourceId, long relocation,
 	                    IVirtualEntityHostReference host, boolean worldRendered, @Nullable LcTransform localTransform,
 	                    @Nullable UUID modelTarget, byte[] additionalState) {
 		public State {
@@ -214,9 +223,12 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 		}
 
 		public static State of(VirtualEntity entity) {
+			var source = entity.source();
 			return new State(entity.id(), Objects.requireNonNull(LcRegistries.VIRTUAL_ENTITY_TYPE.getKey(entity.type())),
 					entity.transform(), entity.createdGameTime(), entity.lifetimeTicks(), entity.animation(), entity.texture(),
 					entity instanceof DynamicVirtualEntity moving ? moving.velocity() : Vec3.ZERO,
+					source == null ? -1 : source.getId(),
+					entity.relocation(),
 					IVirtualEntityHostReference.of(entity.host()), entity.worldRendered(), entity.localTransform(),
 					entity.modelTarget(), additional(entity));
 		}

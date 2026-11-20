@@ -1,20 +1,21 @@
 package org.unitego.lobecorp.world.virtualentity;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
@@ -27,12 +28,14 @@ import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
+import java.util.List;
 import java.util.UUID;
 
 public class SuspendedBellHead extends DynamicVirtualEntity {
 	private int ownerId = -1;
 	private @Nullable UUID sourceIdentity;
 	private boolean anchored;
+	private boolean confirmedAnchor;
 	private int attachedTarget = -1;
 	private double amount;
 	private ItemStack sourceStack = ItemStack.EMPTY;
@@ -70,7 +73,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 	}
 
 	public boolean anchored() {
-		return anchored;
+		return isMirror() ? confirmedAnchor : anchored;
 	}
 
 	public @Nullable Entity attachedTarget() {
@@ -82,7 +85,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		if (level() instanceof ServerLevel level) {
 			animation = LcServerAnimations.play(level, this, EgoWeaponAnimationDefinitions.SUSPENDED_BELL_HEAD);
 			if (animation != null) {
-				setModel(animation.id(), net.minecraft.resources.Identifier.withDefaultNamespace("textures/block/gold_block.png"));
+				setModel(animation.id(), Identifier.withDefaultNamespace("textures/block/gold_block.png"));
 			}
 		}
 	}
@@ -100,47 +103,42 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		if (anchored) {
 			var target = attachedTarget();
 			if (attachedTarget >= 0 && (target == null || !target.isAlive())) {
-				remove();
+				if (!isMirror()) {
+					remove();
+				}
 			} else if (target != null) {
-				setPosition(target.position().add(0, target.getBbHeight() * .5, 0));
+				advancePosition(target.position().add(0, target.getBbHeight() * .5, 0));
 			}
 			return;
 		}
-		if (!(level() instanceof ServerLevel level)) {
-			super.tick();
-			return;
-		}
+		var level = level();
 		var owner = source() == null ? level.getEntity(ownerId) : source();
-		if (owner == null || !level.hasChunkAt(BlockPos.containing(position().add(velocity())))) {
-			remove();
+		var end = position().add(velocity());
+		if ((owner == null && !isMirror()) || !loaded(end)) {
+			stopMotion();
 			return;
 		}
-		var end = position().add(velocity());
-		var block = level.clip(new ClipContext(position(), end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
-		var clipped = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
-		var hit = ProjectileUtil.getEntityHitResult(owner, position(), clipped,
-				new net.minecraft.world.phys.AABB(position(), clipped).inflate(.4),
+		var contact = firstContact(end, owner, .4,
 				target -> target instanceof LivingEntity living && owner instanceof LivingEntity livingOwner
 						&& sourceStack.getItem() instanceof IEgoWeapon weapon
-						&& EgoEquipmentUtil.accepts(livingOwner, living, weapon),
-				position().distanceToSqr(clipped));
-		if (hit != null) {
+						&& EgoEquipmentUtil.accepts(livingOwner, living, weapon));
+		if (contact instanceof EntityHitResult hit) {
 			attachedTarget = hit.getEntity().getId();
-			setPosition(hit.getLocation());
+			advancePosition(hit.getLocation());
 			anchor();
-			if (owner instanceof LivingEntity living && sourceStack.getItem() instanceof IEgoWeapon weapon) {
+			if (level instanceof ServerLevel server && owner instanceof LivingEntity living && sourceStack.getItem() instanceof IEgoWeapon weapon) {
 				var types = sourceStack.get(LcDataComponents.WEAPON_DAMAGE_TYPES);
-				var channels = types == null ? java.util.List.<org.unitego.lobecorp.api.LcDamageType>of()
+				var channels = types == null ? List.<LcDamageType>of()
 						: types.select(living.getRandom());
 				var template = new HitboxTemplate(new SphereSize(.6), target -> target == hit.getEntity(),
 						context -> context.target() instanceof LivingEntity target
 								&& EgoEquipmentUtil.damage(living, target, weapon, (float) amount, true, channels, sourceStack));
-				var box = HitboxManager.create(template, level, hit.getEntity().getBoundingBox().getCenter(), 1);
+				var box = HitboxManager.create(template, server, hit.getEntity().getBoundingBox().getCenter(), 1);
 				box.setSource(living);
 				box.activate();
 			}
-		} else if (block.getType() != HitResult.Type.MISS) {
-			setPosition(clipped);
+		} else if (contact.getType() != HitResult.Type.MISS) {
+			advancePosition(contact.getLocation());
 			anchor();
 		} else {
 			super.tick();
@@ -164,6 +162,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		buffer.writeUUID(sourceIdentity == null ? new UUID(0, 0) : sourceIdentity);
 		buffer.writeBoolean(anchored);
 		buffer.writeVarInt(attachedTarget);
+		buffer.writeVarInt(Item.getId(sourceStack.getItem()));
 	}
 
 	@Override
@@ -171,6 +170,8 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		ownerId = buffer.readVarInt();
 		sourceIdentity = buffer.readUUID();
 		anchored = buffer.readBoolean();
+		confirmedAnchor = anchored;
 		attachedTarget = buffer.readVarInt();
+		sourceStack = Item.byId(buffer.readVarInt()).getDefaultInstance();
 	}
 }

@@ -28,7 +28,7 @@
 
 ## 实体前景粒子（2026-11-12）
 
-`client.particle.EntityForegroundParticles` 为可复用的半透明四边形粒子渲染入口。粒子覆盖 `extract`，调用 `super.extract(EntityForegroundParticles.state(), camera, partialTick)`，并使用半透明 Layer；不向传入的原版状态重复提交。清道夫的三种刀光共用 `SweeperStrikeParticle`，均已接入，寿命、贴图、尺寸和伤害不变。
+`client.particle.EntityForegroundParticles` 为可复用的半透明四边形粒子渲染入口。粒子覆盖 `extract`，调用 `super.extract(EntityForegroundParticles.state(), camera, partialTick)`，并使用半透明 Layer；不向传入的原版状态重复提交。清道夫的三种命中刀光使用此入口。圣宣黑白两种射击蝴蝶使用原版世界粒子的 `OPAQUE` 层，按场景深度处理遮挡。
 
 工具在 `AfterOpaqueBlocks` 保存地形深度，在 `AfterTranslucentFeatures` 使用该深度向主颜色目标绘制，刀光着色器额外采样正常场景深度：最前方可见表面距每个粒子中心不超过2格时忽略实体遮挡，超过2格时保留遮挡；不透明地形仍逐像素遮挡，半透明地形随后叠加。深度目标不替换主目标深度，也不移动粒子坐标。仅有前景粒子的帧复制深度；空闲帧与客户端世界卸载释放自有目标及顶点缓冲，窗口尺寸变化重建目标。
 

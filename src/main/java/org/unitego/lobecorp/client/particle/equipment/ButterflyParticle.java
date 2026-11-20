@@ -15,6 +15,9 @@ public class ButterflyParticle extends SingleQuadParticle {
 	                         double xSpeed, double ySpeed, double zSpeed, SpriteSet sprites, RandomSource random) {
 		super(level, x, y, z, xSpeed, ySpeed, zSpeed, sprites.first());
 		this.sprites = sprites;
+		this.xd = xSpeed;
+		this.yd = ySpeed;
+		this.zd = zSpeed;
 		this.lifetime = 8 + random.nextInt(4);
 		this.quadSize = 0.15F + random.nextFloat() * 0.1F;
 		this.setSize(quadSize, quadSize);
@@ -34,9 +37,8 @@ public class ButterflyParticle extends SingleQuadParticle {
 
 	@Override
 	public void tick() {
-		if (age++ >= lifetime) {
-			remove();
-		} else {
+		super.tick();
+		if (isAlive()) {
 			setSpriteFromAge(sprites);
 		}
 	}

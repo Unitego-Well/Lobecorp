@@ -17,6 +17,10 @@
 			"bones": [
 				{
 					"name": "bone",
+					"locators": {
+						"muzzle": [0, 3.45, -6.5],
+						"bore": [0, 3.45, -5.5]
+					},
 					"pivot": [
 						0,
 						2.75,

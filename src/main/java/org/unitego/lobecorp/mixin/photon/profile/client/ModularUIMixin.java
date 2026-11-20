@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.mixin.photon.performance.client;
+package org.unitego.lobecorp.mixin.photon.profile.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

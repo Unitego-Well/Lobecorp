@@ -12,9 +12,6 @@
 	"net/minecraft/client/multiplayer/ClientChunkCache": [
 		"org/unitego/lobecorp/client/conductor/world/ConductorChunkCacheAccess"
 	],
-	"net/minecraft/client/renderer/GameRenderer": [
-		"org/unitego/lobecorp/client/photon/performance/IPhotonPerformanceInstrumentation"
-	],
 	"net/minecraft/client/player/ClientInput": [
 		"org/unitego/lobecorp/api/client/input/IClientInputAccess"
 	],

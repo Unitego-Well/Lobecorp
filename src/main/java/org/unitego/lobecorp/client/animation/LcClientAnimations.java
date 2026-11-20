@@ -16,7 +16,6 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.client.photon.performance.QueenBeamPerformanceTrial;
 import org.unitego.lobecorp.config.client.VisualQualityConfig;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
@@ -380,8 +379,7 @@ public class LcClientAnimations {
 			var currentPitch = frame.current.parameters().getOrDefault("q.head_x_rotation", previousPitch);
 			var pitch = (float) (previousPitch + (currentPitch - previousPitch) * weight);
 			var visualAim = TheQueenOfHatredAnimationDefinitions.aimPose(pose, pitch);
-			QueenBeamPerformanceTrial.renderedPose(frame.current, sampleTime,
-					beamPoseWeight(frame.current.ownerEntityId(), partialTick), gameTime() + (double) partialTick);
+
 			overrides = overrides.withBone(TheQueenOfHatredAnimationDefinitions.UPPER_BODY,
 					visualAim.get(TheQueenOfHatredAnimationDefinitions.UPPER_BODY));
 		}

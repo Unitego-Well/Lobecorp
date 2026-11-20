@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.mixin.photon.performance.client;
+package org.unitego.lobecorp.mixin.photon.profile.client;
 
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.spongepowered.asm.mixin.Mixin;

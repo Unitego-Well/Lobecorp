@@ -196,52 +196,22 @@ public class PhotonResourceReaderTest {
 	}
 
 	@Test
-	public void modelFileAdmissionChecksCurrentContainerAssetAndPlaybackWithoutMutation() throws Exception {
+	public void retiredModelProjectRemainsReadableAsOriginalData() throws Exception {
 		var project = modelProject();
-		var before = project.copy();
-		var path = directory.resolve("current.mfxproj");
-		Files.write(path, nbt(project, false));
-		assertFalse(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		assertEquals(before, project);
-		assertEquals(before, PhotonResourceReader.read(path).nbt());
-
-		project.getCompoundOrEmpty("meta").putString("version", "2.0");
-		Files.write(path, nbt(project, false));
+		var path = Files.write(directory.resolve("original.mfxproj"), nbt(project, false));
 		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").putString("asset", "{\"version\":2,\"vertices\":[],\"faces\":[]}");
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").getCompoundOrEmpty("playback").putInt("looping", 1);
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
+		assertEquals(project, PhotonResourceReader.read(path).nbt());
 	}
 
-
 	@Test
-	public void assetOnlyModelProjectKeepsOptionalGroupsAbsentAndRejectsWrongTypes() throws Exception {
+	public void retiredAssetOnlyProjectKeepsAbsentGroupsOnInspection() throws Exception {
 		var project = modelProject();
 		var data = project.getCompoundOrEmpty("data");
 		data.remove("playback");
 		data.remove("renderer");
-		var original = project.copy();
-		var path = directory.resolve("asset-only.mfxproj");
-		Files.write(path, nbt(project, false));
-		assertFalse(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		assertEquals(original, PhotonResourceReader.read(path).nbt());
-		assertEquals(original, project);
-		data.putInt("playback", 0);
-		Files.write(path, nbt(project, false));
+		var path = Files.write(directory.resolve("asset-only.mfxproj"), nbt(project, false));
 		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		data.remove("playback");
-		data.putString("renderer", "invalid");
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
+		assertEquals(project, PhotonResourceReader.read(path).nbt());
 	}
 
 	private static CompoundTag modelProject() {
@@ -285,19 +255,13 @@ public class PhotonResourceReaderTest {
 
 	@Test
 	public void fixedRendererAdmissionKeepsOriginalDataAndUnknownFieldProtection() {
-		for (var type : new String[]{"particle_emitter", "lobecorp_model_emitter"}) {
-			var wrapper = renderedEmitter(type);
-			var config = wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config");
-			if (type.equals("lobecorp_model_emitter")) {
-				config.put("modelRenderer", fixedRenderer());
-			}
-
-			var before = wrapper.copy();
-			assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-			assertEquals(before, wrapper);
-			config.getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
-			assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-		}
+		var wrapper = renderedEmitter("particle_emitter");
+		var before = wrapper.copy();
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertEquals(before, wrapper);
+		wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config").getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(renderedEmitter("lobecorp_model_emitter")));
 	}
 
 	@Test
@@ -389,6 +353,27 @@ public class PhotonResourceReaderTest {
 		assertEquals(original, wrapper);
 		config.getCompoundOrEmpty("rotationOverLifetime").putBoolean("lobecorp$unknownCycle", true);
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+	}
+
+	@Test
+	public void particleCycleAdmissionIncludesColorForceAndVelocityWithoutMutatingSettings() {
+		var wrapper = renderedEmitter("particle_emitter");
+		var config = wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config");
+		for (var entry : Map.of(
+				"colorOverLifetime", List.of("Red", "Green", "Blue", "Alpha"),
+				"forceOverLifetime", List.of("X", "Y", "Z"),
+				"velocityOverLifetime", List.of("X", "Y", "Z", "OrbitalX", "OrbitalY", "OrbitalZ", "CenterX", "CenterY", "CenterZ", "Radial", "Multiplier")
+		).entrySet()) {
+			var module = new CompoundTag();
+			module.putBoolean("_enable", true);
+			module.putBoolean("lobecorp$lifetimeCycleEnabled", true);
+			module.putInt("lobecorp$lifetimeCycleTicks", 8);
+			entry.getValue().forEach(axis -> module.putFloat("lobecorp$cycleOffset" + axis, 1.5f));
+			config.put(entry.getKey(), module);
+		}
+		var before = wrapper.copy();
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertEquals(before, wrapper);
 	}
 
 	@Test

@@ -107,6 +107,10 @@ public class PhotonOcclusionUtil {
 		return wrapper;
 	}
 
+	static boolean hasMarks() {
+		return !MARKS.isEmpty();
+	}
+
 	public static boolean isMarked(DrawJob job) {
 		return MARKS.containsKey(job);
 	}

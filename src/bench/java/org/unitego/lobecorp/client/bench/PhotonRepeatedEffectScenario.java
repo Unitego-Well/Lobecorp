@@ -67,6 +67,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult measure(BenchClientContext context) throws Exception {
+		PhotonRepeatedEffectTrial.tick();
 		if (failure != null) {
 			return finishFailure(context);
 		}

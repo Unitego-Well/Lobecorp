@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.mixin.photon.performance.client;
+package org.unitego.lobecorp.mixin.photon.profile.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,11 +12,9 @@ import com.lowdragmc.photon.client.render.PhotonWorldRenderState.InstancedJob;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceGpu;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
-import org.unitego.lobecorp.client.photon.render.PhotonIrisPipelineAccess;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceOwnerUtil;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
@@ -77,7 +75,7 @@ public class PhotonWorldRenderStateMixin {
 	                                                GpuTextureView sceneColor, GpuTextureView sceneDepth,
 	                                                Operation<Void> original) {
 		if (!PhotonPerformanceTraceUtil.enabled(Stage.DRAW)) {
-			runDraw(pipeline, () -> original.call(cache, run, pipeline, color, depth, sceneColor, sceneDepth));
+			original.call(cache, run, pipeline, color, depth, sceneColor, sceneDepth);
 			return;
 		}
 		int owner = PhotonPerformanceOwnerUtil.drawOwner(((PhotonDrawRunAccessor) run).lobecorp$renderType());
@@ -88,7 +86,7 @@ public class PhotonWorldRenderStateMixin {
 		long gpu = PhotonPerformanceGpu.begin(pass, node, owner == 0);
 		boolean completed = false;
 		try {
-			runDraw(pipeline, () -> original.call(cache, run, pipeline, color, depth, sceneColor, sceneDepth));
+			original.call(cache, run, pipeline, color, depth, sceneColor, sceneDepth);
 			completed = true;
 		} finally {
 			PhotonPerformanceGpu.end(gpu, completed);
@@ -102,7 +100,7 @@ public class PhotonWorldRenderStateMixin {
 	                                                   GpuTextureView sceneColor, GpuTextureView sceneDepth,
 	                                                   Operation<Void> original) {
 		if (!PhotonPerformanceTraceUtil.enabled(Stage.DRAW)) {
-			runDraw(pipeline, () -> original.call(job, pipeline, color, depth, sceneColor, sceneDepth));
+			original.call(job, pipeline, color, depth, sceneColor, sceneDepth);
 			return;
 		}
 		int owner = PhotonPerformanceOwnerUtil.jobOwner(job);
@@ -113,20 +111,11 @@ public class PhotonWorldRenderStateMixin {
 		long gpu = PhotonPerformanceGpu.begin(pass, node, owner == 0);
 		boolean completed = false;
 		try {
-			runDraw(pipeline, () -> original.call(job, pipeline, color, depth, sceneColor, sceneDepth));
+			original.call(job, pipeline, color, depth, sceneColor, sceneDepth);
 			completed = true;
 		} finally {
 			PhotonPerformanceGpu.end(gpu, completed);
 			PhotonPerformanceTraceUtil.end(scope, completed);
-		}
-	}
-
-	@Unique
-	private static void runDraw(RenderPipeline pipeline, Runnable draw) {
-		if (PhotonIrisPipelineAccess.isPhotonPipeline(pipeline)) {
-			PhotonIrisPipelineAccess.useNativePipeline(draw);
-		} else {
-			draw.run();
 		}
 	}
 }

@@ -109,7 +109,9 @@ public class QueenBeamEffects {
 					beam = null;
 				}
 				if (beam == null) {
-					PhotonCastProfiler.begin("beam:" + snapshot.definitionId());
+					if (PhotonCastProfiler.enabled()) {
+						PhotonCastProfiler.begin("beam:" + snapshot.definitionId());
+					}
 					boolean completed = false;
 					try {
 						beam = new Beam(owner, snapshot);
@@ -159,11 +161,8 @@ public class QueenBeamEffects {
 	/// 保证首次施放优先拿到可用的运行态；队列未完成时施放回退到原有按需构建路径。
 	private static void prewarm() {
 		prewarmed = true;
-		long started = System.nanoTime();
 		var shells = new HashMap<Identifier, PhotonGeoEffect>();
 		var queue = PhotonRenderPrewarm.enabled() ? new PhotonRenderPrewarm.Queue() : null;
-		// 分段账本：解析定义、建壳、取子定义各自耗时，用于定位同步段里真正的大头。
-		var timing = new long[3];
 
 		try {
 			for (var animationId : List.of(
@@ -178,7 +177,6 @@ public class QueenBeamEffects {
 						.readiness() == PhotonOwnedEffectResources.Readiness.READY) {
 					continue;
 				}
-				long phase = System.nanoTime();
 				var animation = LcAnimationDefinitions.resolve(animationId);
 				var effectId = animation == null ? null : animation.effectId();
 
@@ -187,8 +185,6 @@ public class QueenBeamEffects {
 				}
 
 				var effect = FXHelper.getFX(effectId);
-				timing[0] += System.nanoTime() - phase;
-				phase = System.nanoTime();
 
 				if (effect == null) {
 					continue;
@@ -201,8 +197,6 @@ public class QueenBeamEffects {
 					continue;
 				}
 
-				timing[1] += System.nanoTime() - phase;
-				phase = System.nanoTime();
 
 				var runtime = shell.runtime();
 
@@ -218,7 +212,6 @@ public class QueenBeamEffects {
 					FXHelper.getFX(spawner.config.fxLocation);
 				}
 
-				timing[2] += System.nanoTime() - phase;
 
 				if (queue == null) {
 					finalizeControllers(runtime);
@@ -248,11 +241,6 @@ public class QueenBeamEffects {
 			shells.values().forEach(PhotonGeoEffect::close);
 		}
 
-		if (PhotonCastProfiler.enabled()) {
-			Lobecorp.LOGGER.info("CASTPREWARM beamDefinitions {}ms, prepared={}, queued={}, depth={}, define={}ms, shell={}ms, child={}ms, startNs={}, endNs={}",
-					(System.nanoTime() - started) / 1_000_000, PREPARED.size(), queue != null, PREWARM_DEPTH,
-					timing[0] / 1_000_000, timing[1] / 1_000_000, timing[2] / 1_000_000, started, System.nanoTime());
-		}
 	}
 
 	/// 把控制器定义固定为最终播放形态，预热与施放使用同一份命名库。

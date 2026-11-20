@@ -109,9 +109,9 @@ public class BenchMixinPlugin implements IMixinConfigPlugin {
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
 		if (BENCH_MIXINS.contains(mixinClassName)) {
 			var scenario = System.getProperty("modBench.scenarios", "");
-			// 插件阶段不加载客户端诊断类，保留原探针开关的默认值。
+			// 插件阶段不加载客户端诊断类，仅在显式请求提交采样时装载。
 			return !FAST_RUN_SCENARIOS.contains(scenario)
-					&& Boolean.parseBoolean(System.getProperty("lobecorp.photon.bench.probes", "true"))
+					&& Boolean.getBoolean("lobecorp.photon.bench.probes")
 					&& scenario.contains("lobecorp.photon-");
 		}
 

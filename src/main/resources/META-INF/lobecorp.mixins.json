@@ -49,6 +49,7 @@
 		"development.client.DevelopmentMouseMixin",
 		"photon.editor.client.PhotonDefinitionWriteGuardMixin",
 		"minecraft.client.GameRendererMixin",
+		"photon.profile.client.FrameProfileMixin",
 		"minecraft.client.ItemInHandRendererMixin",
 		"minecraft.client.ItemInHandLayerMixin",
 		"minecraft.client.ItemInHandRendererAccessor",

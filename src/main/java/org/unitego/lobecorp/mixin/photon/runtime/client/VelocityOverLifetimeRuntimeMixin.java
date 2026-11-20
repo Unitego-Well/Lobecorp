@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.unitego.lobecorp.client.photon.runtime.PhotonCycleOffsetAccess;
 import org.unitego.lobecorp.client.photon.runtime.PhotonCycleOffsetAccess.Component;
 import org.unitego.lobecorp.util.photon.runtime.PhotonLifetimeCycleUtil;
 
@@ -31,11 +32,12 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 0))
 	private Vector3f lobecorp$offsetLinear(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                       TileParticle particle) {
-		if (!PhotonLifetimeCycleUtil.isLooping(this.config, isEnable(), particle)) {
+		int ticks = PhotonLifetimeCycleUtil.cycleTicks(config, isEnable(), particle);
+		if (ticks <= 0) {
 			return original.call(function, t, lerp);
 		}
 
-		return PhotonLifetimeCycleUtil.sampleVector(function, t, lerp, particle, 0, this.config, true,
+		return PhotonLifetimeCycleUtil.sampleVector(function, lerp, particle, 0, (PhotonCycleOffsetAccess) config, ticks,
 				Component.X, Component.Y, Component.Z);
 	}
 
@@ -43,11 +45,12 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 1))
 	private Vector3f lobecorp$offsetOrbital(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                        TileParticle particle) {
-		if (!PhotonLifetimeCycleUtil.isLooping(this.config, isEnable(), particle)) {
+		int ticks = PhotonLifetimeCycleUtil.cycleTicks(config, isEnable(), particle);
+		if (ticks <= 0) {
 			return original.call(function, t, lerp);
 		}
 
-		return PhotonLifetimeCycleUtil.sampleVector(function, t, lerp, particle, 0, this.config, true,
+		return PhotonLifetimeCycleUtil.sampleVector(function, lerp, particle, 0, (PhotonCycleOffsetAccess) config, ticks,
 				Component.ORBITAL_X, Component.ORBITAL_Y, Component.ORBITAL_Z);
 	}
 
@@ -55,11 +58,12 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 2))
 	private Vector3f lobecorp$offsetCenter(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                       TileParticle particle) {
-		if (!PhotonLifetimeCycleUtil.isLooping(this.config, isEnable(), particle)) {
+		int ticks = PhotonLifetimeCycleUtil.cycleTicks(config, isEnable(), particle);
+		if (ticks <= 0) {
 			return original.call(function, t, lerp);
 		}
 
-		return PhotonLifetimeCycleUtil.sampleVector(function, t, lerp, particle, 0, this.config, true,
+		return PhotonLifetimeCycleUtil.sampleVector(function, lerp, particle, 0, (PhotonCycleOffsetAccess) config, ticks,
 				Component.CENTER_X, Component.CENTER_Y, Component.CENTER_Z);
 	}
 

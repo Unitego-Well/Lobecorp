@@ -121,7 +121,7 @@ public class PhotonRuntimePool {
 			throw new IllegalStateException("特效池定义已失效。");
 		}
 
-		var lane = group.lanes.stream().filter(value -> value.statistics().idle() != 0).findFirst()
+		var lane = group.lanes.stream().filter(value -> value.hasIdle(key)).findFirst()
 				.orElseGet(() -> {
 					var value = new PhotonLeasePool<>(lifecycle);
 					group.lanes.add(value);
@@ -135,7 +135,7 @@ public class PhotonRuntimePool {
 
 			return value;
 		}, reset);
-		group.peak = Math.max(group.peak, group.lanes.stream().mapToInt(value -> value.statistics().active()).sum());
+		group.peak = Math.max(group.peak, group.lanes.stream().mapToInt(value -> value.activeCount(key)).sum());
 		return new Lease(this, lane, delegate, ++nextId);
 	}
 
@@ -168,6 +168,9 @@ public class PhotonRuntimePool {
 		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
+		if (groups.isEmpty()) {
+			return;
+		}
 		for (var entry : new ArrayList<>(groups.entrySet())) {
 			var group = entry.getValue();
 			for (var lane : new ArrayList<>(group.lanes)) {
@@ -181,12 +184,11 @@ public class PhotonRuntimePool {
 	private void trim(Object key, Group group) {
 		int kept = 0;
 		for (var lane : new ArrayList<>(group.lanes)) {
-			var stats = lane.statistics();
-			if (stats.active() != 0 || stats.quarantine() != 0) {
+			if (lane.inUse()) {
 				continue;
 			}
 
-			if (stats.idle() != 0 && !group.invalid && kept++ < group.peak) {
+			if (lane.hasIdle(key) && !group.invalid && kept++ < group.peak) {
 				continue;
 			}
 

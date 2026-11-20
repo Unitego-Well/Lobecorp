@@ -31,12 +31,19 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /// 在反序列化修改对象或轨道之前拒绝已移除的扩展数据，原始资源保持不变。
 public class PhotonEditorProjectGuardUtil {
 	private static final int MAX_DEPTH = 128;
+	private static final Set<String> EMITTER_TYPES = Set.of("particle_emitter", "beam_emitter", "trail_emitter");
+	private static final Set<String> NATIVE_TRACK_TYPES = Set.of("activator", "control", "animation", "speed", "signal", "audio", "post_process", "group");
+	private static final List<String> XYZ = List.of("X", "Y", "Z");
+	private static final List<String> ROTATION = List.of("Roll", "Pitch", "Yaw");
+	private static final List<String> UV = List.of("UV");
+	private static final List<String> COLOR = List.of("Red", "Green", "Blue", "Alpha");
+	private static final List<String> VELOCITY = List.of("X", "Y", "Z", "OrbitalX", "OrbitalY", "OrbitalZ", "CenterX", "CenterY", "CenterZ", "Radial", "Multiplier");
 
 	public static boolean rejectOpen(Editor editor, IProject project, @Nullable File file) {
 		if (!(editor instanceof FXEditor) || !containsExtensions(project) && (file == null || !containsFileExtensions(file))) {
@@ -221,8 +228,10 @@ public class PhotonEditorProjectGuardUtil {
 			return true;
 		}
 
-		var checked = project.copy();
-		checked.getCompoundOrEmpty("data").remove(PhotonProjectPreviewUtil.PROJECT_FIELD);
+		var checked = copyFields(project);
+		var fields = copyFields(data);
+		fields.remove(PhotonProjectPreviewUtil.PROJECT_FIELD);
+		checked.put("data", fields);
 		return containsTag(checked);
 	}
 
@@ -243,13 +252,13 @@ public class PhotonEditorProjectGuardUtil {
 			if (type.equals("lobecorp_model_emitter") || type.equals("lobecorp_model_animation")) {
 				return true;
 			}
-			if (Set.of("particle_emitter", "beam_emitter", "trail_emitter").contains(type)
+			if (EMITTER_TYPES.contains(type)
 					&& compound.get("data") instanceof CompoundTag data) {
-				compound = compound.copy();
+				compound = copyFields(compound);
 				compound.put("data", checkedRendererData(data, type.equals("particle_emitter")));
 			}
 
-			if (Set.of("activator", "control", "animation", "speed", "signal", "audio", "post_process", "group").contains(type)
+			if (NATIVE_TRACK_TYPES.contains(type)
 					&& compound.get("data") instanceof CompoundTag nativeData) {
 				try {
 					PhotonPlaybackTagUtil.validateNativeTrack(nativeData);
@@ -261,7 +270,7 @@ public class PhotonEditorProjectGuardUtil {
 					&& data.contains(PhotonActivationOptions.TAG)) {
 				return requiresActivationAdapter(compound, data, depth);
 			}
-			if (type.equals("lobecorp_child_animation") || type.equals("lobecorp_model_animation")
+			if (type.equals("lobecorp_child_animation")
 					|| projectTest && type.equals("lobecorp_animation_call")) {
 				if (!(compound.get("data") instanceof CompoundTag data)) {
 					return true;
@@ -307,35 +316,39 @@ public class PhotonEditorProjectGuardUtil {
 		return false;
 	}
 
-	/// 只在已适配发射器的真实渲染槽中放行完整固定渲染组合。
+	/// 检查时只剔除当前层已识别的键，未修改的子树可供只读遍历共享。
+	private static CompoundTag copyFields(CompoundTag source) {
+		var result = new CompoundTag(source.size());
+		source.forEach(result::put);
+		return result;
+	}
+
 	private static CompoundTag checkedRendererData(CompoundTag data, boolean particle) {
-		if (!(data.get("version") instanceof IntTag version) || version.intValue() != 2) {
+		if (!(data.get("version") instanceof IntTag version) || version.intValue() != 2 || !(data.get("config") instanceof CompoundTag original)) {
 			return data;
 		}
-
-		var checked = data.copy();
-		var config = checked.getCompoundOrEmpty("config");
-		for (var key : new String[]{"renderer"}) {
-			if (!(config.get(key) instanceof CompoundTag renderer) || !supportedFixedRenderer(renderer)) {
-				continue;
-			}
-
-			renderer.remove("lobecorp$fixedRendering");
-			renderer.remove("lobecorp$viewDepthSort");
-			renderer.remove("lobecorp$occlusion");
+		var checked = copyFields(data);
+		var config = copyFields(original);
+		checked.put("config", config);
+		if (original.get("renderer") instanceof CompoundTag renderer && supportedFixedRenderer(renderer)) {
+			var fields = copyFields(renderer);
+			fields.remove("lobecorp$fixedRendering");
+			fields.remove("lobecorp$viewDepthSort");
+			fields.remove("lobecorp$occlusion");
+			config.put("renderer", fields);
 		}
-
 		if (particle) {
-			checkCycleModule(config, "rotationOverLifetime", "rotation", new String[]{"Roll", "Pitch", "Yaw"});
-			checkCycleModule(config, "sizeOverLifetime", "lifetime", new String[]{"X", "Y", "Z"});
-			checkCycleModule(config, "uvAnimation", "lifetime", new String[]{"UV"});
+			checkCycleModule(config, "rotationOverLifetime", "rotation", ROTATION);
+			checkCycleModule(config, "sizeOverLifetime", "lifetime", XYZ);
+			checkCycleModule(config, "uvAnimation", "lifetime", UV);
+			checkCycleModule(config, "forceOverLifetime", "lifetime", XYZ);
+			checkCycleModule(config, "velocityOverLifetime", "lifetime", VELOCITY);
+			checkCycleModule(config, "colorOverLifetime", "lifetime", COLOR);
 		}
-
 		return checked;
 	}
 
-	/// 已实现的循环只匹配对应粒子模块，不借用相同字段名放行其他模块。
-	private static void checkCycleModule(CompoundTag config, String moduleName, String cycle, String[] axes) {
+	private static void checkCycleModule(CompoundTag config, String moduleName, String cycle, List<String> axes) {
 		if (!(config.get(moduleName) instanceof CompoundTag module)
 				|| !strictBoolean(module.get("_enable"))
 				|| !strictBoolean(module.get("lobecorp$" + cycle + "CycleEnabled"))
@@ -348,14 +361,11 @@ public class PhotonEditorProjectGuardUtil {
 			return;
 		}
 
-		var fields = new HashSet<String>();
-		fields.add("lobecorp$" + cycle + "CycleEnabled");
-		fields.add("lobecorp$" + cycle + "CycleTicks");
-		for (var axis : axes) {
-			fields.add("lobecorp$cycleOffset" + axis);
-		}
+		var enabled = "lobecorp$" + cycle + "CycleEnabled";
+		var ticksKey = "lobecorp$" + cycle + "CycleTicks";
 		for (var key : module.keySet()) {
-			if (PhotonResourceInspection.isLegacyField(key) && !fields.contains(key)) {
+			if (PhotonResourceInspection.isLegacyField(key) && !key.equals(enabled) && !key.equals(ticksKey)
+					&& !(key.startsWith("lobecorp$cycleOffset") && axes.contains(key.substring("lobecorp$cycleOffset".length())))) {
 				return;
 			}
 		}
@@ -366,11 +376,13 @@ public class PhotonEditorProjectGuardUtil {
 			}
 		}
 
-		module.remove("lobecorp$" + cycle + "CycleEnabled");
-		module.remove("lobecorp$" + cycle + "CycleTicks");
+		var fields = copyFields(module);
+		fields.remove(enabled);
+		fields.remove(ticksKey);
 		for (var axis : axes) {
-			module.remove("lobecorp$cycleOffset" + axis);
+			fields.remove("lobecorp$cycleOffset" + axis);
 		}
+		config.put(moduleName, fields);
 	}
 
 	private static boolean supportedFixedRenderer(CompoundTag renderer) {
@@ -466,8 +478,10 @@ public class PhotonEditorProjectGuardUtil {
 				return true;
 			}
 
-			var checked = wrapper.copy();
-			checked.getCompoundOrEmpty("data").remove(PhotonActivationOptions.TAG);
+			var checked = copyFields(wrapper);
+			var fields = copyFields(data);
+			fields.remove(PhotonActivationOptions.TAG);
+			checked.put("data", fields);
 			return containsTag(checked, depth);
 		} catch (IllegalArgumentException invalid) {
 			return true;

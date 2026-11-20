@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.mixin.photon.render.client;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.lowdragmc.photon.client.render.PhotonWorldRenderState.InstancedJob;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.unitego.lobecorp.client.photon.render.PhotonIrisPipelineAccess;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -53,5 +58,30 @@ public abstract class PhotonWorldRenderStateMixin {
 	private static void lobecorp$clearFrame(CallbackInfo ci) {
 		PhotonOcclusionUtil.clearFrame();
 		PhotonViewDepthSortUtil.clearFrame();
+	}
+
+	@WrapMethod(method = "drawRun")
+	private static void lobecorp$drawMergedBatch(PhotonBufferCache cache, @Coerce Object run, RenderPipeline pipeline,
+	                                             GpuTextureView color, GpuTextureView depth,
+	                                             GpuTextureView sceneColor, GpuTextureView sceneDepth,
+	                                             Operation<Void> original) {
+		runDraw(pipeline, () -> original.call(cache, run, pipeline, color, depth, sceneColor, sceneDepth));
+	}
+
+	@WrapMethod(method = "drawInstancedJob")
+	private static void lobecorp$drawInstancedBatch(InstancedJob job, RenderPipeline pipeline,
+	                                                GpuTextureView color, GpuTextureView depth,
+	                                                GpuTextureView sceneColor, GpuTextureView sceneDepth,
+	                                                Operation<Void> original) {
+		runDraw(pipeline, () -> original.call(job, pipeline, color, depth, sceneColor, sceneDepth));
+	}
+
+	@Unique
+	private static void runDraw(RenderPipeline pipeline, Runnable draw) {
+		if (PhotonIrisPipelineAccess.isPhotonPipeline(pipeline)) {
+			PhotonIrisPipelineAccess.useNativePipeline(draw);
+		} else {
+			draw.run();
+		}
 	}
 }

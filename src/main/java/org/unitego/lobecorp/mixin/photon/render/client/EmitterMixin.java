@@ -1,14 +1,10 @@
 package org.unitego.lobecorp.mixin.photon.render.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
-import com.lowdragmc.photon.client.render.IPhotonFXCollector.BakeTask;
-import com.lowdragmc.photon.client.render.PhotonFXRenderState;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,9 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceOwnerUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
 import org.unitego.lobecorp.util.photon.render.PhotonOcclusionUtil;
 import org.unitego.lobecorp.util.photon.render.PhotonViewDepthSortUtil;
 
@@ -46,7 +39,7 @@ public abstract class EmitterMixin {
 	                                   @Local(argsOnly = true) Camera camera, @Local(argsOnly = true) RendererSetting.Runtime renderer,
 	                                   @Share("lobecorp$compatStart") LocalIntRef start) {
 		PhotonOcclusionUtil.mark(out, start.get(), renderer);
-		PhotonViewDepthSortUtil.mark(out, start.get(), camera, ((Emitter) (Object) this).transform().position(), renderer);
+		PhotonViewDepthSortUtil.mark(out, start.get(), camera, (Emitter) (Object) this, renderer);
 	}
 
 	@Inject(method = "bakeInstancedGroup", at = @At("RETURN"))
@@ -54,30 +47,6 @@ public abstract class EmitterMixin {
 	                                        @Local(argsOnly = true) Camera camera, @Local(argsOnly = true) RendererSetting.Runtime renderer,
 	                                        @Share("lobecorp$compatStart") LocalIntRef start) {
 		PhotonOcclusionUtil.mark(out, start.get(), renderer);
-		PhotonViewDepthSortUtil.mark(out, start.get(), camera, ((Emitter) (Object) this).transform().position(), renderer);
-	}
-
-	@WrapOperation(method = "extractBatches", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/render/PhotonFXRenderState;defer(Lcom/lowdragmc/photon/client/render/IPhotonFXCollector$BakeTask;)V"))
-	private void lobecorp$captureDeferredBake(PhotonFXRenderState state, BakeTask task, Operation<Void> original) {
-		if (!PhotonPerformanceTraceUtil.enabled(Stage.GEOMETRY)) {
-			original.call(state, task);
-			return;
-		}
-		original.call(state, (BakeTask) (settings, output) -> {
-			var emitter = (Emitter) (Object) this;
-			long scope = PhotonPerformanceTraceUtil.begin(Stage.GEOMETRY, PhotonPerformanceOwnerUtil.object(emitter));
-			int start = output.size();
-			boolean completed = false;
-			try {
-				task.bake(settings, output);
-				completed = true;
-			} finally {
-				if (PhotonPerformanceTraceUtil.active()) {
-					PhotonPerformanceOwnerUtil.baked(emitter, output, start);
-				}
-				PhotonPerformanceTraceUtil.end(scope, completed);
-			}
-		});
+		PhotonViewDepthSortUtil.mark(out, start.get(), camera, (Emitter) (Object) this, renderer);
 	}
 }

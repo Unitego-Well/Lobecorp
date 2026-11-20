@@ -81,32 +81,33 @@ public class PhotonLifetimeCycleUtil {
 		return (float) (time - Math.floor(time));
 	}
 
-	@SuppressWarnings("BooleanMethodIsAlwaysInverted")
-	public static boolean isLooping(Object config, boolean enabled, IParticle particle) {
-		if (!enabled || !(particle instanceof TileParticle)) {
-			return false;
+	public static int cycleTicks(Object config, boolean enabled, IParticle particle) {
+		if (enabled && particle instanceof TileParticle) {
+			if (config instanceof PhotonLifetimeCycleAccess lifetime && lifetime.lobecorp$isLifetimeCycleEnabled()) {
+				return lifetime.lobecorp$getLifetimeCycleTicks();
+			}
+			if (config instanceof PhotonRotationCycleAccess rotation && rotation.lobecorp$isRotationCycleEnabled()) {
+				return rotation.lobecorp$getRotationCycleTicks();
+			}
 		}
-		return config instanceof PhotonLifetimeCycleAccess lifetime
-				&& lifetime.lobecorp$isLifetimeCycleEnabled() && lifetime.lobecorp$getLifetimeCycleTicks() > 0
-				|| config instanceof PhotonRotationCycleAccess rotation
-				&& rotation.lobecorp$isRotationCycleEnabled() && rotation.lobecorp$getRotationCycleTicks() > 0;
+		return 0;
 	}
 
 	public static float sampleComponent(float original, IParticle particle, float partialTicks, Object config, boolean enabled, Component component) {
-		if (!isLooping(config, enabled, particle) || !(config instanceof PhotonCycleOffsetAccess offsets)) {
+		int ticks = cycleTicks(config, enabled, particle);
+		if (ticks <= 0 || !(config instanceof PhotonCycleOffsetAccess offsets)) {
 			return original;
 		}
-		int ticks = config instanceof PhotonLifetimeCycleAccess lifetime
-				? lifetime.lobecorp$getLifetimeCycleTicks() : ((PhotonRotationCycleAccess) config).lobecorp$getRotationCycleTicks();
 		return phase(((PhotonParticleAgeAccess) particle).lobecorp$getRotationAge(partialTicks)
 				+ offsets.lobecorp$getCycleOffset(component), ticks);
 	}
 
-	public static Vector3f sampleVector(NumberFunction3 function, float time, Supplier<Float> random, IParticle particle,
-	                                    float partialTicks, Object config, boolean enabled, Component x, Component y, Component z) {
+	public static Vector3f sampleVector(NumberFunction3 function, Supplier<Float> random, IParticle particle, float partialTicks,
+	                                    PhotonCycleOffsetAccess offsets, int ticks, Component x, Component y, Component z) {
+		float age = ((PhotonParticleAgeAccess) particle).lobecorp$getRotationAge(partialTicks);
 		return new Vector3f(
-				function.x.get(sampleComponent(time, particle, partialTicks, config, enabled, x), random).floatValue(),
-				function.y.get(sampleComponent(time, particle, partialTicks, config, enabled, y), random).floatValue(),
-				function.z.get(sampleComponent(time, particle, partialTicks, config, enabled, z), random).floatValue());
+				function.x.get(phase(age + offsets.lobecorp$getCycleOffset(x), ticks), random).floatValue(),
+				function.y.get(phase(age + offsets.lobecorp$getCycleOffset(y), ticks), random).floatValue(),
+				function.z.get(phase(age + offsets.lobecorp$getCycleOffset(z), ticks), random).floatValue());
 	}
 }

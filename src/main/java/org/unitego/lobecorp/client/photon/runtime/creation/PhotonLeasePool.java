@@ -130,6 +130,9 @@ public class PhotonLeasePool<T> {
 		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
+		if (pending.isEmpty()) {
+			return;
+		}
 		for (var slot : new ArrayList<>(pending)) {
 			if (slot.state == State.DRAINING) {
 				slot.state = State.CHECKING;
@@ -239,6 +242,24 @@ public class PhotonLeasePool<T> {
 		if (failure instanceof Error error) {
 			throw error;
 		}
+	}
+
+	boolean hasIdle(Object key) {
+		var available = idle.get(key);
+		return available != null && !available.isEmpty();
+	}
+
+	int activeCount(Object key) {
+		return active.getOrDefault(key, 0);
+	}
+
+	boolean inUse() {
+		for (var slot : owned.values()) {
+			if (slot.state != State.IDLE) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public Statistics statistics() {

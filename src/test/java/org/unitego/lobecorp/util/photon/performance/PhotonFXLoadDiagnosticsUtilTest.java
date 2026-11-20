@@ -14,10 +14,10 @@ public class PhotonFXLoadDiagnosticsUtilTest {
 		var ledger = new Ledger();
 		var load = ledger.begin(Stage.LOAD, "test:fx", false, 0, 1);
 		var deserialize = ledger.begin(Stage.DESERIALIZE, null, false, 10, 2);
-		var guard = ledger.begin(Stage.GUARD_FX, null, false, 20, 3);
-		guard.succeeded();
-		guard.finish(40);
-		var object = ledger.begin(Stage.GUARD_OBJECT, null, false, 50, 4);
+		var decode = ledger.begin(Stage.CLASS_DESERIALIZE, null, false, 20, 3);
+		decode.succeeded();
+		decode.finish(40);
+		var object = ledger.begin(Stage.FIELD_READ, null, false, 50, 4);
 		object.succeeded();
 		object.finish(60);
 		deserialize.succeeded();
@@ -25,16 +25,16 @@ public class PhotonFXLoadDiagnosticsUtilTest {
 		load.returned("fx");
 		load.finish(100);
 
-		assertEquals(2, guard.parentId());
-		assertEquals(1, guard.parentBoundaryId());
+		assertEquals(2, decode.parentId());
+		assertEquals(1, decode.parentBoundaryId());
 		assertEquals(30, load.totals(Stage.LOAD).exclusiveNs());
 		assertEquals(40, load.totals(Stage.DESERIALIZE).exclusiveNs());
-		assertEquals(20, load.totals(Stage.GUARD_FX).exclusiveNs());
-		assertEquals(10, load.totals(Stage.GUARD_OBJECT).exclusiveNs());
+		assertEquals(20, load.totals(Stage.CLASS_DESERIALIZE).exclusiveNs());
+		assertEquals(10, load.totals(Stage.FIELD_READ).exclusiveNs());
 		assertEquals(100, load.totals(Stage.LOAD).exclusiveNs()
 				+ load.totals(Stage.DESERIALIZE).exclusiveNs()
-				+ load.totals(Stage.GUARD_FX).exclusiveNs()
-				+ load.totals(Stage.GUARD_OBJECT).exclusiveNs());
+				+ load.totals(Stage.CLASS_DESERIALIZE).exclusiveNs()
+				+ load.totals(Stage.FIELD_READ).exclusiveNs());
 		assertNull(ledger.current());
 	}
 
@@ -43,26 +43,26 @@ public class PhotonFXLoadDiagnosticsUtilTest {
 		var ledger = new Ledger();
 		var template = ledger.begin(Stage.TEMPLATE_PREPARE, "test:fx", false, 0, 1);
 		var failure = new IllegalArgumentException("unsupported");
-		var guard = ledger.begin(Stage.GUARD_FX, null, false, 10, 2);
+		var decode = ledger.begin(Stage.CLASS_DESERIALIZE, null, false, 10, 2);
 
 		var thrown = assertThrows(IllegalArgumentException.class, () -> {
 			try {
 				throw failure;
 			} finally {
-				guard.finish(40);
+				decode.finish(40);
 			}
 		});
 
 		assertSame(failure, thrown);
 		assertSame(template, ledger.current());
-		var second = ledger.begin(Stage.GUARD_FX, null, false, 50, 3);
+		var second = ledger.begin(Stage.CLASS_DESERIALIZE, null, false, 50, 3);
 		second.succeeded();
 		second.finish(70);
 		template.finish(100);
-		assertEquals(2, template.totals(Stage.GUARD_FX).count());
-		assertEquals(1, template.totals(Stage.GUARD_FX).failedCount());
-		assertEquals(50, template.totals(Stage.GUARD_FX).inclusiveNs());
-		assertEquals(30, template.totals(Stage.GUARD_FX).maxNs());
+		assertEquals(2, template.totals(Stage.CLASS_DESERIALIZE).count());
+		assertEquals(1, template.totals(Stage.CLASS_DESERIALIZE).failedCount());
+		assertEquals(50, template.totals(Stage.CLASS_DESERIALIZE).inclusiveNs());
+		assertEquals(30, template.totals(Stage.CLASS_DESERIALIZE).maxNs());
 		assertEquals(50, template.totals(Stage.TEMPLATE_PREPARE).exclusiveNs());
 		assertNull(ledger.current());
 	}

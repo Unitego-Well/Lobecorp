@@ -1,12 +1,48 @@
 # Photon／LDLib2 修复与兼容对照
 
-> 当前维护入口为 [Photon 工作区](../../records/photon/photon-workspace.md)。本页逐条保留版本与修复历史；旧命名动画、混入和迁移工具路径已失效时只保留文字，不视为当前 API。新增恢复布局、网格和预览隔离的未完成项见 [最新 WIP](../../records/photon/photon-workspace.md)。
+## 现行功能矩阵
 
-更新日期：2026-10-11。
+核对日期为 2026-11-20。适用于 Minecraft 26.1.2 下的当前 Lobecorp 源码和锁定依赖。
 
-本文用于升级依赖前定位本项目补丁，区分上游实现的缺陷、依赖行为的兼容适配、性能优化和本项目扩展自身的问题。它不是全部功能清单，也不代替源码与游戏验收。系统入口见[索引](../README.md)，功能说明见[Photon 编辑器](photon-editor.md)、[命名动画](photon-named-animations.md)、[发射器发射器](photon-emitter-spawner.md)和[粒子渲染](../client/particle-rendering.md)；各轮实际操作见[修改记录](../../records/changes.md)。
+| 归属 | 功能 | 现行行为与入口 |
+| --- | --- | --- |
+| LDLib2 原生 | 文本剪贴板 | TextField／TextArea 走原生系统文本剪贴板，保留选择、输入过滤和撤销。 |
+| LDLib2 原生与项目适配 | 保存 | 普通编辑器子树的 `Ctrl+S` 使用原生命令冒泡。浮动面板等跨宿主场景按工程归属补充分发。 [编辑器保存](photon-editor.md#项目保存) |
+| LDLib2 原生与项目适配 | 视图缩放 | 使用原生窗口倍率流程，应用时保持当前宿主。 [ViewMenuMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/ViewMenuMixin.java) |
+| Lobecorp 适配 | 悬浮与通知 | 悬浮切换按差量更新样式，定时通知处理连续提示的堆叠。 [编辑器通知](photon-editor.md#导出成功与定时通知) |
+| LDLib2 原生与项目适配 | 资源 | 沿用资源容器与资源包流程，扩展开发资源定位，并在资源文件边界校验输入。移除 `FXData`、时间线及对象／轨道复制路径中重复的整树扫描，保留类型、目标兼容性及各入口所需的校验。 [开发资源](photon-editor.md#开发环境资源工作区2026-10-15) |
+| Photon 原生 | 分段释放 | 场景预览中的分段释放沿用 Photon 原生机制。 [Photon 制品](https://api.modrinth.com/v2/version/wRYu021a) |
+| Photon 原生与项目扩展 | 粒子 Loop 与模块周期 | 原生全局粒子 `Loop` 控制粒子循环。Lobecorp 可为旋转、颜色、大小、速度、受力、UV 动画六个模块分别设置采样周期和时间偏移，实际寿命仍由粒子配置决定。 [生命周期模块](photon-editor.md#生命周期模块的循环) |
+| Lobecorp 扩展 | 嵌套 FX 与发射器 | 嵌套 FX 引用并运行子特效。发射器发射器以发射器为生成单元。 [发射器发射器](photon-emitter-spawner.md) |
+| Lobecorp 扩展 | 命名动画 | 命名播放实例各自接收参数并可并行运行，共享目标由混合规则解析，子轨驱动子动画。工程预览轨道随工程保存，发布时排除。 [命名动画](photon-named-animations.md) |
+| Photon 原生与项目扩展 | 材质 | 使用原生材质与 ShaderGraph 资源，内置默认图按需准备，材质诊断可独立开启。 [性能工具](../../tooling/photon/photon-performance-tool.md#诊断开关与-bench) |
+| Lobecorp 扩展 | 特效库 | 特效库面板管理可复用 FX，命名动画面板管理工程内的动画定义。 [编辑器](photon-editor.md#现行入口与菜单) |
+| Photon 原生与项目扩展 | 渲染与运行时 | 原生粒子运行时负责粒子更新与绘制提交；项目接入自定义播放、实例归属和渲染适配。 [粒子渲染](../client/particle-rendering.md) |
+| KilaGraph | 图材质与管线 | 为 ShaderGraph 材质提供图与渲染管线支持。KilaGraph 材质和管线诊断随材质开关加载。 [KilaGraph 制品](https://api.modrinth.com/v2/version/9VASTARQ) |
 
-## 当前基线与证据口径
+三个版本均为核对日 Minecraft 26.1.2 的最新适用制品。版本锁定和仓库路由分别见[版本目录](../../../gradle/libs.versions.toml)和 [Gradle 配置](../../../build.gradle.kts)。
+
+| 依赖 | 锁定版本 | 官方制品 |
+| --- | --- | --- |
+| LDLib2 | `26.1.2.46` | [Modrinth `6TgUyxuz`](https://api.modrinth.com/v2/version/6TgUyxuz) · [FirstDark Maven](https://maven.firstdark.dev/snapshots/com/lowdragmc/ldlib2/ldlib2-neoforge-26.1/26.1.2.46/) |
+| Photon | `26.1.2.11` | [Modrinth `wRYu021a`](https://api.modrinth.com/v2/version/wRYu021a) · [FirstDark Maven](https://maven.firstdark.dev/snapshots/com/lowdragmc/photon/photon-neoforge-26.1/26.1.2.11/) |
+| KilaGraph | `26.1.0.16.a` | [Modrinth `9VASTARQ`](https://api.modrinth.com/v2/version/9VASTARQ) · [FirstDark Maven](https://maven.firstdark.dev/snapshots/com/lowdragmc/kilagraph/kilagraph-neoforge-26.1/26.1.0.16.a/) |
+
+## 待重制资源
+
+本轮完成特效库与编辑器整理，各版本原素材保留。盘点了 31 份 FX、25 份工程和 10 个 FXPack。[散装特效与工程](../../../src/main/resources/assets/lobecorp/fx) · [发行包目录](../../../src/main/resources/fxpacks)
+
+- 六对同名定义与工程纳入重制清单。技能子效果为 `laser`、`light_ball`、`star_beam_spell_ball`、`star_beam_spell_beam`，两份 `queen_arcana_beam`、`queen_star_beam` 聚合包目前仅确认发行。六份散装定义共含 40 个旧模型发射器和 21 条旧模型动画轨。[资源目录](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred) · [激光工程](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fxproj)
+- 涉及八个包，包括上述六个同名包及 `laser_spell`、`star_beam_spell`。10 个命中包成员的 NBT 与对应散装资源有差异，重制时逐版比对并保留差异。[laser_spell.fxpack](../../../src/main/resources/fxpacks/laser_spell.fxpack) · [star_beam_spell.fxpack](../../../src/main/resources/fxpacks/star_beam_spell.fxpack)
+- 几何按原网格和各段偏移逐项重建，材质按实际工程的槽位和绑定逐项复原。原生 glTF `GltfMeshParser` 忽略 morph targets 和 `weights` 动画，依赖形变的效果需重制该段动画并核对外观。
+
+## 历史修复记录
+
+下列版本、补丁和检查结果对应各自记录时期。现行行为以页首矩阵为准。
+
+升级依赖时，可按下列记录定位上游缺陷、项目兼容补丁和扩展自身的问题。各轮操作详见 [Photon 工作区](../../records/photon/photon-workspace.md)和[修改记录](../../records/changes.md)。
+
+## 历史基线与证据口径
 
 | 项目                | 锁定版本           | 核对来源                                    |
 | ------------------- | ------------------ | ------------------------------------------- |
@@ -36,7 +72,7 @@ lobecorp.photon.bench.eagerShaderBuiltin=true仅作启动时原生控制，默�
 
 - **分类与现象：** 编辑器兼容适配。外部复制文本后，Photon 内文本框粘贴可能仍读取 LDLib2 内部剪贴板内容。对象／轨道／资源的跨窗口复制协议是另外新增的能力，不将它当成 LDLib2 原有承诺。
 - **原生入口与根因证据：** .39 的 `TextField.TextFieldClientSupport.getClipboardText` 与 `TextArea.TextAreaClientSupport.getClipboardText` 调用 `ClipboardManager.INSTANCE.paste()`，只接受返回的 String，没有在这两处读取当前系统文本。
-- **项目补丁：** [TextFieldMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/TextFieldMixin.java)、[TextAreaMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/TextAreaMixin.java)在 .42 包装原 `onExecuteCommand(UIEvent)` 的取文本调用；当前 Photon 编辑器启用 `system_clipboard` 时改读 `Minecraft.keyboardHandler.getClipboard()`，其他情况调用原操作。上游 .42 已修复系统文本粘贴；关闭本项目选项时遵循新版原生行为，不恢复 .39 内部缓存行为。对象／轨道／资源的类型化协议仍独立保留。
+- **历史补丁：** `TextFieldMixin`、`TextAreaMixin` 曾包装 `onExecuteCommand(UIEvent)` 中的取文本调用，在扩展编辑器读取 `Minecraft.keyboardHandler.getClipboard()`。上游已接管系统文本粘贴，这两处混入已移除。对象／轨道／资源继续使用独立的类型化协议。
 - **保留语义：** 仍由原文本组件执行选择、输入过滤和撤销；不全局替换 ClipboardManager，也不把图片、文件列表、路径或任意 JSON 自动转换成 Photon 对象。对象协议仍先检查版本、种类、数量、引用与目标兼容性。
 - **验证与升级复核：** .42 实际源码、字节码及迁移后 IDEA 诊断已核准，本轮统一检查见[依赖升级](../../records/photon/photon-dependency-upgrade.md)。跨程序、跨窗口粘贴与输入焦点组合仍未游戏验收。后续升级继续检查两个内部支持类、取文本描述符、编辑器归属及设置关闭后的原路径。
 
@@ -68,7 +104,7 @@ lobecorp.photon.bench.eagerShaderBuiltin=true仅作启动时原生控制，默�
 
 - **分类与现象：** LDLib2 .42 宿主与设置应用兼容缺陷。独立编辑器窗口内使用“视图大小”时，当前标签的窗口偏好可能使共享窗口重新停靠；偏好已为独立窗口时，原生提前返回又会忽略缩放。
 - **原生入口与根因证据：** ViewMenu 的大小菜单先修改 AppearanceSettings.screenScale，再调用 EditorSettings.applyCurrentSettings。AppearanceSettings.onApply 先执行 applyPreferredHost，再对 isInOsWindow 返回；EditorSettings 按编辑器标签持有，EditorWindow 则共享，弹出窗口只记录当前标签的 preferOsWindow，新建或切换标签后的偏好可不一致。边框调整大小链未发现该宿主切换，不据此宣称边框拖动存在同一根因。
-- **项目补丁：** [ViewMenuMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/ViewMenuMixin.java)包围菜单的设置应用；[PhotonEditorViewScaleUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonEditorViewScaleUtil.java)仅为 FXEditor（含模型外壳）建立同步线程作用域并在 finally 恢复；菜单对重复选择也执行设置应用，原生逐项相等跳过 onApply 时按实际倍率差补调原 AppearanceSettings.onApply；[AppearanceSettingsMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/AppearanceSettingsMixin.java)仅在该作用域跳过宿主偏好重施，并允许独立窗口继续进入原生 GUI scale 限定、设置与 resizeGui 流程。
+- **修复沿革：** 旧实现由 `PhotonEditorViewScaleUtil` 建立临时作用域。现行 [ViewMenuMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/ViewMenuMixin.java)将倍率菜单应用交给 `PhotonEffectEditor.applyViewScale`，保持当前宿主并使用原生倍率流程。重复选择已保存的倍率仍触发应用。
 - **保留语义：** 普通设置 Apply 仍执行显式宿主偏好；不修改 preferOsWindow，不复制设置快照或另建缩放系统。其他编辑器保持原行为。视图大小沿用原生共享 GUI 倍率，不承诺每个 OS 窗口独立倍率。
 - **验证与升级复核：** 当前依赖源码及 MixinMCP 方法字节码已核对，精确菜单目标为 lambda$createDefaultMenu$2；新增补丁的 IDEA 诊断和统一编译／Data 结果见[修改记录](../../records/changes.md)。后续升级须重新核对 synthetic 方法、applyPreferredHost 和 isInOsWindow 两个位点；独立窗口、切换标签、缩放及普通设置应用仍待实际客户端验收。
 

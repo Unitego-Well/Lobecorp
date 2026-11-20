@@ -46,8 +46,6 @@ import org.unitego.lobecorp.client.particle.WarpAnchorParticles;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
-import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectTrial;
-import org.unitego.lobecorp.client.photon.performance.QueenBeamPerformanceTrial;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
@@ -237,8 +235,6 @@ public class ClientRuntimeEvents {
 		DamageActionReports.digging();
 		EgoEquipmentClient.tick();
 		PhotonRuntimeFactory.onTick();
-		PhotonRepeatedEffectTrial.tick();
-		QueenBeamPerformanceTrial.tick();
 		var level = Minecraft.getInstance().level;
 		if (level != null) {
 			LcAttachments.tick(level);

@@ -1,25 +1,37 @@
 # Photon 性能检测工具
 
-> 2026-10-23：当前保留通用检测入口与采集框架，后续模型／命名／子特效源码已重写接线；本页旧专用计数、缓存／池和旧回归成绩仍属历史，不能当作新实现性能证据。最新源码改动及尚无冷热／P99／视觉验收的边界见 [最新 WIP](../../records/photon/photon-workspace.md)。本轮未执行采集。
-
-> 2026-10-19 当前状态：通用采集、CPU/GPU 面板、区间后台分析、命令/MCP 保留；自建模型/动画钩子和专用回归夹具随核心移除。旧模型统计、缓存和池接口不再代表当前能力。 实际检查与备份见[移除实施记录](../../records/photon/photon-removal-result.md)。下文涉及已移除实现的说明仅保留为历史参考。
-
-2026-10-19 更新：现有实现已做本地 Git 备份，用户要求重新设计并重写且兼容当前文件。此页为旧实现与历史证据；后续交付按[重写需求与兼容契约](../../design/photon/photon-rewrite-requirements.md)验收，重写尚未开始。
-
-状态：2026-10-19，完整编译、Data 与专项测试已有通过证据；当前底层 23/23、导出 3/3、区间 11/11、后台 3/3。汇总动画自测另有未通过项，见下文，不能用这些专项测试代替。帧图、冻结区间分析、GPU 查看页与区间导出已接入；菜单中的帧图、CPU 区间与导出已有运行证据，原生合成帧图拖选、GPU 页与屏幕关闭已有功能证据，真实负载、完整冷热、范围控制与容量治理仍未完成，不能据此认定全部目标完成。
+本页入口和开关按 2026-11-20 的源码核对。下方历史样本保留原场景、方法与采集口径。
 
 ## 入口
 
-- 扩展编辑器：`/lobecorp photon_editor` → 工具 → 性能分析。
+以 `-Dlobecorp.photon.diag.profile=true` 启动客户端后可使用以下命令，默认采集模式为 `overview`。扩展编辑器的「工具 → 性能分析」也在此时出现。
+
 - 世界查看：`/lobecorp photon_profile open`。
-- 启动：`/lobecorp photon_profile start 40 detail`；模式可选 `overview`、`detail`、`gpu`，时长沿用既有采样器的 10～120 秒。
+- 启动：`/lobecorp photon_profile start 40 detail`，模式可选 `overview`、`detail`、`gpu`。时长下限为 10 秒，上限由当前采样器配置决定。
 - 停止并后台导出：`/lobecorp photon_profile stop`。
 - 取消且不导出：`/lobecorp photon_profile cancel`。
 - 状态：`/lobecorp photon_profile status`。
 
-新增混入必须在重新启动的开发客户端加载。启动入口会检查 GameRenderer 的实际混入标记，防止仅热替换 Java 后采到缺少对象钩子的数据。该标记不代替全部调用链的运行验收。
+命令注册及参数定义见 [LcPhotonProfileCommand](../../../src/main/java/org/unitego/lobecorp/registry/client/photon/LcPhotonProfileCommand.java)。
 
-世界面板开始采样后关闭查看界面，避免覆盖原场景；编辑器使用游戏内原生 Dialog，可继续操作时间轴。面板固定复用 32 行、每 250 ms 刷新，支持分类、筛选、排序、分页和按归属路径查看；对象定位仅允许仍属于原实例的对象，不能以同 UUID 的新实例代替。
+## 诊断开关与 Bench
+
+以下为启动 JVM 时设置的参数。四项默认关闭。
+
+| 参数 | 作用域 |
+| --- | --- |
+| `-Dlobecorp.photon.diag.profile=true` | 加载细粒度 profile 混入。 |
+| `-Dlobecorp.photon.bench.probes=true` | 启用提交探针，同时允许加载 profile 混入。 |
+| `-Dlobecorp.photon.diag.material=true` | 独立加载材质诊断，包括 ShaderGraph、KilaGraph 和相关管线。 |
+| `-Dlobecorp.photon.diag.cast=true` | 独立加载 FX 加载和反序列化诊断。 |
+
+混入装载条件见 [PhotonMixinPlugin](../../../src/main/java/org/unitego/lobecorp/launch/plugin/PhotonMixinPlugin.java)，提交探针开关见 [PhotonSubmissionDiagnostics](../../../src/main/java/org/unitego/lobecorp/client/photon/performance/PhotonSubmissionDiagnostics.java)。
+
+开发 MCP 命令 `photon_repeat_*` 和旧自动女皇试验入口已移除。Bench 的重复测试场景 ID 为 `lobecorp.photon-03-repeat-performance`，加载后逻辑回归场景 ID 为 `lobecorp.photon-08-logic-regression`。两项均由 [LobecorpBenchProvider](../../../src/bench/java/org/unitego/lobecorp/registry/bench/LobecorpBenchProvider.java) 按 `modBench.scenarios` 选择。
+
+## 历史检测与运行记录
+
+以下保留 2026-10 的实现细节、采集方法、历史测试及样本。旧编辑器采集菜单、模型统计和回归夹具按当时的实现理解。改写背景见[移除实施记录](../../records/photon/photon-removal-result.md)和[重写需求与兼容契约](../../design/photon/photon-rewrite-requirements.md)。
 
 ## 帧图、区间分析与后台工作线程
 
@@ -86,7 +98,7 @@ PhotonAnimationRuntimeRegression.runLoaded 在 PhotonAnimationChildRegression.lo
 
 本轮只进入已加载的菜单，未进入世界或覆盖用户资源。夹具已 close/destroy，关闭查看屏幕后分析器 closed=true、采集停止；FIRST_PERSON、gui4、AFK 保持，移除临时引用与断点后正常请求关闭并确认会话 stopped。不因本轮正常运行而宣称此前 JBR 问题根治。混合器所有权、排序/commit 的共享成本仍未按命名播放细分，不能把 native evaluate/frame 当整个动画系统的全部成本。
 
-## 已接入的源码范围
+## 当时接入的源码范围
 
 | 范围       | 实际接入点                                                                                             |
 |------------|--------------------------------------------------------------------------------------------------------|
@@ -199,7 +211,7 @@ GPU 分段与原生并行样本均已在 JVM 结束前完成导出。之后两�
 
 本轮完整重启后的会话在 14:14:30 再次结束。hs_err_pid26704.log 记录 Render thread 的 EXCEPTION_ACCESS_VIOLATION，problematic frame 为 java.lang.invoke.DirectMethodHandle$Holder.invokeStatic；与前一份 C2 内部错误不同。此前帧图/区间分析与导出已完成，后续鼠标链调用前等待断点时会话结束；不称鼠标拖选、GPU 页、GPU→非 GPU 状态重置已验收，也不能仅凭 native dump 判断业务根因。没有修改全局 JVM、驱动或 IDE 设置；options.txt 仍为 guiScale=4、AFK、上限 260、VSync 关闭，没有将内存测试选项保存到配置。
 
-## 当前检查与未完成项
+## 当时的检查与未完成项
 
 - 底层记录器 12/12 专项测试已由 IDE 测试运行器确认通过，包含多线程身份、嵌套计时、代次/局部时间、容量、重要标记及峰值保留。
 - 导出专项 1/1 已确认通过，核对缺测值、NaN、CSV 引号/换行及各输出文件。

@@ -47,7 +47,7 @@ public class PhotonOcclusionDrawUtil {
 
 	public static void draw(List<DrawJob> jobs, @Nullable PhotonBufferCache cache,
 	                        GpuTextureView colorTexture, @Nullable GpuTextureView depthTexture) {
-		if (depthTexture == null || jobs.stream().noneMatch(PhotonOcclusionUtil::isMarked)) {
+		if (depthTexture == null || !PhotonOcclusionUtil.hasMarks() || jobs.stream().noneMatch(PhotonOcclusionUtil::isMarked)) {
 			return;
 		}
 

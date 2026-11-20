@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.photon.render;
 
+import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.render.PhotonCameraUtils;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
@@ -17,12 +18,12 @@ public class PhotonViewDepthSortUtil {
 		VIEW_DEPTHS.clear();
 	}
 
-	public static void mark(List<DrawJob> jobs, int start, Camera camera, Vector3f position, RendererSetting.Runtime renderer) {
-		if (!((PhotonViewDepthSortAccess) renderer).lobecorp$isViewDepthSortEnabled()) {
+	public static void mark(List<DrawJob> jobs, int start, Camera camera, Emitter emitter, RendererSetting.Runtime renderer) {
+		if (start == jobs.size() || !((PhotonViewDepthSortAccess) renderer).lobecorp$isViewDepthSortEnabled()) {
 			return;
 		}
 
-		float depth = new Vector3f(position).sub(PhotonCameraUtils.facingEye(camera)).dot(camera.forwardVector());
+		float depth = new Vector3f(emitter.transform().position()).sub(PhotonCameraUtils.facingEye(camera)).dot(camera.forwardVector());
 
 		for (int index = start; index < jobs.size(); index++) {
 			VIEW_DEPTHS.put(jobs.get(index), depth);

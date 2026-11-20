@@ -59,10 +59,6 @@ public class PhotonLogicRegression {
 		return !FMLEnvironment.isProduction() && Boolean.getBoolean(ENABLE_PROPERTY) && !started;
 	}
 
-	public static void start(FXEditor editor) {
-		startBench(editor);
-	}
-
 	public static PhotonLogicRegression startBench(FXEditor editor) {
 		var client = Minecraft.getInstance();
 		if (!client.isSameThread() || !available() || client.level == null || editor.getModularUI() == null) {

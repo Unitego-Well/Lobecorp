@@ -286,7 +286,7 @@ public class PhotonRuntimeFactory {
 	}
 
 	private static Definition compile(FXData source, String key) {
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		COMPILING.set(COMPILING.get() + 1);
 		try {
 			var snapshot = new PhotonFrozenTag(source.serializeNBT(Platform.getFrozenRegistry()));
@@ -301,14 +301,18 @@ public class PhotonRuntimeFactory {
 			return result;
 		} finally {
 			COMPILING.set(COMPILING.get() - 1);
-			definitionNanos += System.nanoTime() - started;
+			if (measurementWindow && started != 0) {
+				definitionNanos += System.nanoTime() - started;
+			}
 		}
 	}
 
 	/// 原生公开入口仍接受可变作者数据；没有显式租约的调用不加入复用池。
 	public static FXRuntime create(FX source, boolean deep, Supplier<FXRuntime> original) {
 		if (MODE == Mode.NATIVE || !deep || COMPILING.get() != 0) {
-			nativeCreates++;
+			if (measurementWindow) {
+				nativeCreates++;
+			}
 			return original.get();
 		}
 		unmanagedCreates++;
@@ -365,7 +369,7 @@ public class PhotonRuntimeFactory {
 	}
 
 	private static FXRuntime construct(Definition definition, @Nullable List<IFXObject> live, Mode mode) {
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		var objects = new ArrayList<IFXObject>();
 		try {
 			for (int i = 0; i < definition.nodes.size(); i++) {
@@ -431,10 +435,10 @@ public class PhotonRuntimeFactory {
 			objects.forEach(object -> object.remove(true));
 			throw failure;
 		} finally {
-			long elapsed = System.nanoTime() - started;
-			instanceNanos += elapsed;
-			maxInstanceNanos = Math.max(maxInstanceNanos, elapsed);
-			if (measurementWindow) {
+			if (measurementWindow && started != 0) {
+				long elapsed = System.nanoTime() - started;
+				instanceNanos += elapsed;
+				maxInstanceNanos = Math.max(maxInstanceNanos, elapsed);
 				windowMaxInstanceNanos = Math.max(windowMaxInstanceNanos, elapsed);
 			}
 		}
@@ -839,7 +843,7 @@ public class PhotonRuntimeFactory {
 	private static void resetRuntime(Definition definition, FXRuntime runtime,
 	                                 @Nullable List<IFXObject> live, Mode mode) {
 		ensureCurrent(definition);
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		var originalMap = runtime.objects;
 		try {
 			if (mode == Mode.HYBRID) {
@@ -943,10 +947,10 @@ public class PhotonRuntimeFactory {
 			Lobecorp.LOGGER.warn("特效租约复位失败，退役后重新创建：{}", definition.key, failure);
 			throw failure;
 		} finally {
-			long elapsed = System.nanoTime() - started;
-			resetNanos += elapsed;
-			maxResetNanos = Math.max(maxResetNanos, elapsed);
-			if (measurementWindow) {
+			if (measurementWindow && started != 0) {
+				long elapsed = System.nanoTime() - started;
+				resetNanos += elapsed;
+				maxResetNanos = Math.max(maxResetNanos, elapsed);
 				windowMaxResetNanos = Math.max(windowMaxResetNanos, elapsed);
 			}
 		}

@@ -5,11 +5,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 
 public interface LcPhotonEditorCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		LcPhotonProfileCommand.register(dispatcher);
+		if (Boolean.getBoolean(PhotonMixinPlugin.PROFILE_PROPERTY)) {
+			LcPhotonProfileCommand.register(dispatcher);
+		}
 		dispatcher.register(Commands.literal(Lobecorp.NAMESPACE)
 				.then(Commands.literal(PhotonEffectEditor.COMMAND_NAME).executes(context -> {
 					if (!PhotonEffectEditor.open()) {

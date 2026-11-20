@@ -15,10 +15,10 @@
 ## 编译与运行分开
 
 ```powershell
-.\gradlew.bat --console=plain compileJava compileBenchJava compileTestJava jar -x test
+.\gradlew.bat --console=plain compileJava compileBenchJava compileTestJava
 ```
 
-compileTestJava只编译，不代表JUnit执行；compileBenchJava不启动游戏。不要用build/check/verifyBench*替代上述范围，它们可能包含测试或真实游戏。单元/集成测试、游戏、视觉与性能须有对应明确授权。生产包按本次产物检查，不引用旧包判断当前隔离。
+`compileTestJava` 只编译测试源码，`compileBenchJava` 只编译基准夹具。按影响选择编译任务和无需启动游戏的针对性代码测试。`build`、`check` 或 `verifyBench*` 的依赖任务须先核对。Data、客户端、服务端、无头游戏与运行验收按[项目验证边界](../standards/workflow/validation-and-delivery.md#版本与验证边界)执行。
 
 ## 窗口与日志
 

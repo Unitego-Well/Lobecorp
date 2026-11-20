@@ -31,7 +31,8 @@ public class SpinSkill extends EntitySkill<TheQueenOfHatred> {
 	private static final HitboxTemplate HITBOX = new HitboxTemplate(
 			new CylinderSize(SweepSkill.MELEE_RANGE,
 					((SectorCylinderSize) SweepSkill.meleeHitboxTemplate().initialSize()).height()),
-			SweepSkill.meleeHitboxTemplate().targetFilter(), SweepSkill.meleeHitboxTemplate().effect());
+			SweepSkill.meleeHitboxTemplate().targetFilter(), SweepSkill.meleeHitboxTemplate().effect(),
+			SweepSkill.meleeHitboxTemplate().purpose());
 
 	public SpinSkill(Properties properties) {
 		super(properties);

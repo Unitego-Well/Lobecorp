@@ -2,7 +2,10 @@ package org.unitego.lobecorp.api;
 
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.Objects;
@@ -10,6 +13,14 @@ import java.util.Set;
 
 /// 通过 Interface Injection 暴露伤害类型标签读写；默认实现由 `DamageSourceMixin` 覆盖。
 public interface IDamageSourceExpand {
+	default DamageSource lobecorp$forHitbox(Vec3 position, boolean melee) {
+		throw new NoMixinException();
+	}
+
+	default @Nullable Boolean lobecorp$getHitboxMelee() {
+		return null;
+	}
+
 	/// 单色设置只清理四色标签，其他原版及动态标签保留。
 	default void lobecorp$setLcDamageType(LcDamageType type) {
 		Objects.requireNonNull(type);

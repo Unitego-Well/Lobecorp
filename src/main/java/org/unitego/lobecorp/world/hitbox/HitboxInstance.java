@@ -13,6 +13,7 @@ import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
 import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -42,10 +43,12 @@ public class HitboxInstance {
 	private boolean followsHeadYaw;
 	private boolean active;
 	private boolean swept;
+	private boolean continuousSampledSweep;
 	@Nullable
 	private Pose sweepHistory;
-	private java.util.List<Pose> sampledSweep = java.util.List.of();
+	private List<Pose> sampledSweep = List.of();
 	private boolean clientResolved;
+	private boolean publishedActive;
 	private boolean exhausted;
 	private boolean removed;
 	@Nullable
@@ -251,15 +254,23 @@ public class HitboxInstance {
 	/// 切锚、跳转或动画不连续时调用，不清除成功命中记录。
 	public void resetSweepHistory() {
 		sweepHistory = null;
-		sampledSweep = java.util.List.of();
+		sampledSweep = List.of();
 	}
 
-	public void setSampledSweep(java.util.List<Pose> poses) {
-		sampledSweep = java.util.List.copyOf(poses);
+	public void setSampledSweep(List<Pose> poses) {
+		sampledSweep = List.copyOf(poses);
 	}
 
-	public java.util.List<Pose> sampledSweep() {
+	public List<Pose> sampledSweep() {
 		return sampledSweep;
+	}
+
+	public void setContinuousSampledSweep(boolean value) {
+		continuousSampledSweep = value;
+	}
+
+	public boolean isContinuousSampledSweep() {
+		return continuousSampledSweep;
 	}
 
 	public void setClientResolved(boolean value) {
@@ -268,6 +279,16 @@ public class HitboxInstance {
 
 	public boolean clientResolved() {
 		return clientResolved;
+	}
+
+	protected boolean updatePublishedActive(boolean active) {
+		boolean changed = publishedActive != active;
+		publishedActive = active;
+		return changed;
+	}
+
+	public boolean publishedActive() {
+		return publishedActive;
 	}
 
 	@Nullable

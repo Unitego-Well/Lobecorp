@@ -9,6 +9,7 @@ import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 
 @SuppressWarnings("resource")
@@ -49,7 +50,7 @@ public class FruitAttackSkill extends EntitySkill<FruitOfUnderstanding> {
 
 		var template = new HitboxTemplate(new SphereSize(RANGE),
 				candidate -> candidate == runtime.target() && fruit.isValidTarget(candidate)
-						&& fruit.distanceToSqr(candidate) <= RANGE * RANGE, SkillContactUtil::apply);
+						&& fruit.distanceToSqr(candidate) <= RANGE * RANGE, SkillContactUtil::apply, HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, fruit.position(), 1, runtime);
 		hitbox.activate();
 	}

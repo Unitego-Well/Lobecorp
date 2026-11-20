@@ -12,6 +12,6 @@ public interface SkillContactUtil {
 	static boolean apply(HitboxEffectContext context, String event) {
 		var runtime = context.instance().skillRuntime();
 		return runtime != null && runtime.skill() instanceof ConfiguredSkill<?> skill
-				&& skill.apply(runtime, new SkillFact(event, context.target(), context.target().position()));
+				&& skill.apply(runtime, new SkillFact(event, context.target(), context.position()));
 	}
 }

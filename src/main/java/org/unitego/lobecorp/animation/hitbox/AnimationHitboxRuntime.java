@@ -2,14 +2,24 @@ package org.unitego.lobecorp.animation.hitbox;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
+import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
+import org.unitego.lobecorp.network.tc.HitboxUpdatePayload;
+import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
+import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
+import org.unitego.lobecorp.world.hitbox.HitboxManager;
+import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 
 import java.util.*;
 
@@ -20,12 +30,20 @@ public class AnimationHitboxRuntime {
 	public static AnimationHitboxBinding bind(LcAnimationInstance animation, HitboxInstance hitbox, String bone,
 	                                          @Nullable String locator, LcTransform offset,
 	                                          double startSeconds, double endSeconds) {
+		return bind(animation, hitbox, bone, locator, offset, startSeconds, endSeconds, false);
+	}
+
+	public static AnimationHitboxBinding bind(LcAnimationInstance animation, HitboxInstance hitbox, String bone,
+	                                          @Nullable String locator, LcTransform offset,
+	                                          double startSeconds, double endSeconds, boolean scaleWithBone) {
 		if (animation.level() != hitbox.level() || hitbox.isRemoved() || animation.isStopped()
 				|| !Double.isFinite(startSeconds) || startSeconds < 0
 				|| Double.isNaN(endSeconds) || endSeconds <= startSeconds) {
 			return AnimationHitboxBinding.inactive(animation, hitbox);
 		}
 
+		var baseSize = hitbox.size();
+		boolean scaled = scaleWithBone && baseSize instanceof BoxSize;
 		var anchor = locator == null ? LcAnimationAnchor.bone(animation, bone, offset)
 				: LcAnimationAnchor.locator(animation, bone, locator, offset);
 		var target = new HitboxAnimationTarget(hitbox, Set.of(HitboxAnimationTarget.Channel.POSITION,
@@ -40,12 +58,13 @@ public class AnimationHitboxRuntime {
 			hitbox.setSwept(true);
 			hitbox.resetSweepHistory();
 			spatial.update();
-			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds);
+			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds, scaled);
 			binding.update();
 			hitbox.setClientResolved(true);
-			org.unitego.lobecorp.world.hitbox.HitboxManager.send(hitbox,
-					new org.unitego.lobecorp.network.tc.HitboxBindingPayload(hitbox.id(), animation.id(),
-							bone, locator, offset, hitbox.size(), hitbox.template().purpose(), startSeconds, endSeconds));
+			var payload = new HitboxBindingPayload(hitbox.id(), animation.id(),
+					bone, locator, offset, baseSize, hitbox.template().purpose(), startSeconds, endSeconds, scaled);
+			binding.setClientBinding(payload);
+			HitboxManager.send(hitbox, payload);
 			LEVELS.computeIfAbsent(animation.level(), _ -> new ArrayList<>()).add(binding);
 			return binding;
 		} catch (RuntimeException | Error failure) {
@@ -69,9 +88,10 @@ public class AnimationHitboxRuntime {
 			return;
 		}
 
+		Map<LcAnimationInstance, Map<Double, LcSkeletalPose>> sampledPoses = new IdentityHashMap<>();
 		for (var binding : List.copyOf(bindings)) {
 			try {
-				binding.update();
+				binding.update(sampledPoses);
 			} catch (RuntimeException failure) {
 				binding.close();
 				Lobecorp.LOGGER.warn("动画命中框更新失败，已释放绑定", failure);
@@ -87,6 +107,25 @@ public class AnimationHitboxRuntime {
 		var bindings = LEVELS.remove(level);
 		if (bindings != null) {
 			List.copyOf(bindings).forEach(AnimationHitboxBinding::close);
+		}
+	}
+
+	public static void syncTracking(Entity entity, boolean tracking, Consumer<CustomPacketPayload> send) {
+		if (!(entity.level() instanceof ServerLevel level)) {
+			return;
+		}
+		for (var binding : LEVELS.getOrDefault(level, List.of())) {
+			var payload = binding.clientBinding();
+			var hitbox = binding.hitbox();
+			if (binding.isClosed() || hitbox.isRemoved() || hitbox.source() != entity || payload == null) {
+				continue;
+			}
+			if (tracking) {
+				send.accept(payload);
+				send.accept(new HitboxUpdatePayload(HitboxSnapshot.of(hitbox, hitbox.publishedActive())));
+			} else {
+				send.accept(new HitboxRemovePayload(hitbox.id()));
+			}
 		}
 	}
 

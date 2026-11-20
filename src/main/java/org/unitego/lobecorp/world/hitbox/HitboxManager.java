@@ -110,6 +110,8 @@ public final class HitboxManager {
 			}
 
 			instance.updateFollowTransform();
+			boolean active = instance.isActive() && !instance.isExhausted() && !instance.reachedTotalMaximum();
+			boolean changed = instance.updatePublishedActive(active);
 			if (instance.isActive() && !instance.isExhausted()) {
 				processHits(instance);
 			}
@@ -119,8 +121,8 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!instance.clientResolved()) {
-				send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance)));
+			if (!instance.clientResolved() || changed) {
+				send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance, active)));
 			}
 			instance.advanceLifetime();
 		}
@@ -136,15 +138,8 @@ public final class HitboxManager {
 		var currentPose = HitboxGeometry.Pose.of(instance);
 		var previousPose = instance.isSwept() ? instance.sweepHistory() : null;
 		var samples = instance.sampledSweep();
-		AABB broadBounds = previousPose == null ? HitboxGeometry.boundingBox(instance)
-				: HitboxSweep.bounds(previousPose, currentPose);
-		if (!samples.isEmpty()) {
-			broadBounds = HitboxGeometry.boundingBox(samples.getFirst());
-			for (var sample : samples) {
-				broadBounds = broadBounds.minmax(HitboxGeometry.boundingBox(sample));
-			}
-		}
-		List<Entity> candidates = level.getEntities(instance.source(), broadBounds, instance::accepts);
+		var sweep = HitboxSweep.prepare(previousPose, currentPose, samples, instance.isContinuousSampledSweep());
+		List<Entity> candidates = level.getEntities(instance.source(), sweep.bounds(), instance::accepts);
 		candidates.sort(Comparator.comparingDouble(target -> target.getBoundingBox().getCenter()
 				.distanceToSqr(instance.position())));
 
@@ -153,9 +148,8 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!(!samples.isEmpty() ? samples.stream().anyMatch(sample -> HitboxGeometry.intersects(sample, target.getBoundingBox()))
-					: previousPose == null ? HitboxGeometry.intersects(instance, target.getBoundingBox())
-					: HitboxSweep.intersects(previousPose, currentPose, target.getBoundingBox()))) {
+			var contact = sweep.contact(target.getBoundingBox());
+			if (contact == null) {
 				continue;
 			}
 
@@ -163,8 +157,7 @@ public final class HitboxManager {
 				continue;
 			}
 
-			boolean successful = instance.template().effect()
-					.apply(new HitboxEffectContext(level, instance, instance.source(), target));
+			boolean successful = new HitboxEffectContext(level, instance, instance.source(), target, contact).apply();
 			if (!successful) {
 				continue;
 			}
@@ -178,12 +171,10 @@ public final class HitboxManager {
 	}
 
 	private static void handleExhausted(HitboxInstance instance) {
-		if (instance.source() == null) {
-			remove(instance.level(), instance.id());
-			return;
-		}
-
 		instance.exhaust();
+		if (instance.source() == null) {
+			instance.setRemainingTicks(1);
+		}
 	}
 
 	private static boolean hasLineOfSight(HitboxInstance instance, Entity target) {

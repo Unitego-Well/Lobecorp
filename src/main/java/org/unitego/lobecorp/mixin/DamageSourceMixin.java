@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,6 +25,8 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 	@Unique
 	private @Nullable EgoWeaponDamageContext lobecorp$equipmentAttack;
 	@Unique
+	private @Nullable Boolean lobecorp$hitboxMelee;
+	@Unique
 	private @Nullable Set<TagKey<DamageType>> lobecorp$modifiableTags;
 	/// 需要从原始及动态伤害标签中排除的标签。
 	@Unique
@@ -31,6 +34,23 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 	@Shadow
 	@Final
 	private Holder<DamageType> type;
+
+	@Override
+	public DamageSource lobecorp$forHitbox(Vec3 position, boolean melee) {
+		var original = (DamageSource) (Object) this;
+		var source = new DamageSource(type, original.getDirectEntity(), original.getEntity(), position);
+		var copy = (DamageSourceMixin) (Object) source;
+		copy.lobecorp$equipmentAttack = lobecorp$equipmentAttack;
+		copy.lobecorp$modifiableTags = lobecorp$modifiableTags == null ? null : new HashSet<>(lobecorp$modifiableTags);
+		copy.lobecorp$eliminateTags = lobecorp$eliminateTags == null ? null : new HashSet<>(lobecorp$eliminateTags);
+		copy.lobecorp$hitboxMelee = melee;
+		return source;
+	}
+
+	@Override
+	public @Nullable Boolean lobecorp$getHitboxMelee() {
+		return lobecorp$hitboxMelee;
+	}
 
 	@Override
 	public @Nullable EgoWeaponDamageContext lobecorp$getEquipmentAttack() {

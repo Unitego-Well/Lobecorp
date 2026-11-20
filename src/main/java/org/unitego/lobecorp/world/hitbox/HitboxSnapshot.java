@@ -65,9 +65,13 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 	/// @param instance 服务端实例
 	/// @return 不包含模板、效果、过滤器或命中历史的快照
 	public static HitboxSnapshot of(HitboxInstance instance) {
+		return of(instance, instance.isActive() && !instance.isExhausted());
+	}
+
+	public static HitboxSnapshot of(HitboxInstance instance, boolean active) {
 		return new HitboxSnapshot(instance.id(), instance.size(), instance.position(), instance.rotation(),
 				instance.template().purpose(),
-				instance.isActive(), instance.remainingTicks(), instance.entitySkillEffectDebugInfo());
+				active, instance.remainingTicks(), instance.entitySkillEffectDebugInfo());
 	}
 
 	public static IHitboxSize decodeSize(RegistryFriendlyByteBuf buffer, HitboxShapeType type) {

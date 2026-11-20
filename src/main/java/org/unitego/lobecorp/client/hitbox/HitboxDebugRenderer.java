@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.client.hitbox;
 
+import org.unitego.lobecorp.client.animation.LcClientAnimations;
+import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
+import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.debug.DebugRenderer;
@@ -13,6 +17,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
 import org.unitego.lobecorp.world.hitbox.geometry.*;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /// F3 判断框线框调试渲染器。
@@ -53,6 +58,10 @@ public class HitboxDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 			default -> throw new IllegalStateException("Unsupported hitbox size: "
 					+ snapshot.size().getClass().getName());
 		}
+	}
+
+	private static int renderPriority(HitboxSnapshot snapshot) {
+		return !snapshot.active() ? 0 : snapshot.purpose() == HitboxPurpose.DETECTION ? 1 : 2;
 	}
 
 	private static void renderRingCylinder(HitboxSnapshot snapshot, RingCylinderSize ring, int color) {
@@ -219,10 +228,20 @@ public class HitboxDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 			return;
 		}
 
+		var byPose = new LinkedHashMap<HitboxGeometry.Pose, HitboxSnapshot>();
 		for (HitboxSnapshot snapshot : minecraft.level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA)
-				.clientSnapshots(partialTicks)) {
-			render(snapshot);
+				.clientSnapshots(partialTicks, binding -> {
+					var animation = LcClientAnimations.snapshot(binding.animationId());
+					return animation == null || !(binding.size() instanceof BoxSize)
+							|| !animation.definitionId().equals(EgoCurioAnimationDefinitions.COMPREHENSION_BACK.id());
+				})) {
+			// 多个时间窗可共用同一几何体，活动框优先于同处的预览框。
+			var pose = new HitboxGeometry.Pose(snapshot.size(), snapshot.position(), snapshot.rotation());
+			byPose.merge(pose, snapshot, (previous, current) ->
+					renderPriority(current) > renderPriority(previous) ? current : previous);
 		}
+
+		byPose.values().forEach(HitboxDebugRenderer::render);
 	}
 
 	private enum CirclePlane {

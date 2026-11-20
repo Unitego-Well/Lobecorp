@@ -16,6 +16,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.SectorCylinderSize;
 
 /// 憎恶女皇向前横扫并发射扇形星星。
@@ -50,7 +51,7 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 					return false;
 				}
 				return SkillContactUtil.apply(context);
-			});
+			}, HitboxPurpose.MELEE);
 
 	public SweepSkill(Properties properties) {
 		super(properties);

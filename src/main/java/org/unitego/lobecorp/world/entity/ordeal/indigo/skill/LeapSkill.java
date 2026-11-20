@@ -38,6 +38,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 
@@ -143,7 +144,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	private static final HitboxTemplate FLIGHT_HITBOX_TEMPLATE = new HitboxTemplate(
 			new BoxSize(0.0, 0.0, 0.0),
 			target -> target instanceof LivingEntity,
-			LeapSkill::onFlightContact
+			LeapSkill::onFlightContact, HitboxPurpose.MELEE
 	);
 	/// 飞扑落地范围判断框共享模板。
 	private static final HitboxTemplate HITBOX_TEMPLATE = new HitboxTemplate(

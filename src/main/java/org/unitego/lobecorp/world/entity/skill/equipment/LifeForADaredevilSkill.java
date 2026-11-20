@@ -13,11 +13,11 @@ import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.MultiStageBasicSkill;
-import org.unitego.lobecorp.world.entity.skill.SkillFact;
 import org.unitego.lobecorp.world.entity.state.EntityStateHandle;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.entity.state.EntityStates;
@@ -25,6 +25,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxHitMode;
 import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
@@ -43,6 +44,11 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 
 	public LifeForADaredevilSkill(Properties properties) {
 		super(properties, 5);
+	}
+
+	@Override
+	public boolean locksAttackHead() {
+		return true;
 	}
 
 	@Override
@@ -81,18 +87,15 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 			runtime.setData(DROP_LOCK, EntityStates.push(owner, EntityStateTypes.BLOCK_ITEM_DROP, true));
 		}
 		for (int i = 0; i < starts.length; i++) {
-			var template = new HitboxTemplate(new BoxSize(.4, .4, 1.9), entity -> entity instanceof LivingEntity target
-					&& EgoEquipmentUtil.accepts(owner, target, weapon), context -> {
-				runtime.emit(new SkillFact("contact", context.target(), context.target().position()));
-				return true;
-			});
+			var template = new HitboxTemplate(new BoxSize(.7, .7, 2.2), entity -> entity instanceof LivingEntity target
+					&& EgoEquipmentUtil.accepts(owner, target, weapon), SkillContactUtil::apply, HitboxPurpose.MELEE);
 			var hitbox = HitboxManager.create(template, (ServerLevel) owner.level(), owner.position(),
 					(int) Math.ceil(duration / speed) + fade + 2, runtime);
 			hitbox.setSource(owner);
 			hitbox.setHitPolicy(new HitboxHitPolicy(HitboxHitMode.ONCE, 0, 1, maximum[i]));
 			AnimationHitboxes.bind(animation, hitbox, "right_item", "right_item",
-							new LcTransform(new Vec3(0, 0, .65), new Quaternionf(), new Vec3(1, 1, 1)), starts[i] / 20.0, ends[i] / 20.0)
-					.setTrajectorySamples(trajectorySamples[i]);
+							new LcTransform(new Vec3(0, 0, .85), new Quaternionf(), new Vec3(1, 1, 1)), starts[i] / 20.0, ends[i] / 20.0)
+					.setTrajectorySamples(trajectorySamples[i], definition == EgoWeaponAnimationDefinitions.LIFE_FOR_A_DAREDEVIL_ATTACK_0);
 		}
 	}
 
@@ -102,7 +105,7 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 		return Math.max(1, (int) Math.ceil(ticks / (speed == null ? 1 : speed)) - 1 + (fade == null ? 0 : fade));
 	}
 
-	public static void afterAnimationTick(Player owner) {
+	public static void afterHitboxTick(Player owner) {
 		for (var runtime : EntitySkillUtil.getActiveSkills(owner)) {
 			if (!(runtime.skill().logic() instanceof LifeForADaredevilSkill)
 					|| runtime.state() != EntitySkillRuntime.SkillState.ACTIVE) {
@@ -125,6 +128,14 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 		var animation = runtime.removeData(ANIMATION);
 		if (animation != null) {
 			animation.stop();
+		}
+	}
+
+	protected static void beginRecovery(EntitySkillRuntime<Player> runtime) {
+		releaseControls(runtime);
+		var animation = runtime.getData(ANIMATION);
+		if (animation != null) {
+			animation.retireVisual();
 		}
 	}
 
@@ -184,7 +195,7 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 	@Override
 	public void onEnd(Player owner, EntitySkillRuntime<Player> runtime) {
 		if (!owner.level().isClientSide()) {
-			releaseControls(runtime);
+			beginRecovery(runtime);
 		}
 	}
 

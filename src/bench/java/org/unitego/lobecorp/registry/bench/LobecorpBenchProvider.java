@@ -11,9 +11,14 @@ import org.unitego.lobecorp.animation.bench.GeckoEvaluationFixtures;
 import org.unitego.lobecorp.client.bench.*;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.world.entity.bench.AnimationAlignmentScenario;
+import org.unitego.lobecorp.world.entity.bench.AnimationTrackingScenario;
 import org.unitego.lobecorp.world.entity.bench.DynamicWeaponScenario;
 import org.unitego.lobecorp.world.entity.bench.GeckoEvaluationScenario;
+import org.unitego.lobecorp.world.entity.bench.SoulOverflowScenario;
+import org.unitego.lobecorp.world.entity.bench.SolemnFireScenario;
+import org.unitego.lobecorp.world.entity.bench.WeaponRecoveryScenario;
 import org.unitego.lobecorp.world.entity.bench.SweeperAiScenario;
+import org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario;
 
 import java.time.Duration;
 import java.util.Set;
@@ -31,6 +36,26 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 
 	@Override
 	public void registerServer(BenchServerRegistrar registrar) {
+		if (WeaponRecoveryScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(WeaponRecoveryScenario.ID, "武器普通后摇",
+					Set.of("server", "weapon"), Duration.ofMinutes(2)), _ -> new WeaponRecoveryScenario());
+			return;
+		}
+		if (SolemnFireScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(SolemnFireScenario.ID, "圣宣单持与双持射击",
+					Set.of("server", "animation", "weapon"), Duration.ofMinutes(2)), _ -> new SolemnFireScenario());
+			return;
+		}
+		if (AnimationTrackingScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(AnimationTrackingScenario.ID, "动画命中框追踪补发",
+					Set.of("server", "animation"), Duration.ofMinutes(2)), _ -> new AnimationTrackingScenario());
+			return;
+		}
+		if (SoulOverflowScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(SoulOverflowScenario.ID, "灵魂溢出无头验收",
+					Set.of("server", "damage", "soul"), Duration.ofMinutes(2)), _ -> new SoulOverflowScenario());
+			return;
+		}
 		if (AnimationAlignmentScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
 			registrar.register(new ScenarioDescriptor(AnimationAlignmentScenario.ID, "动画原生求值与坐标对齐",
 					Set.of("server", "animation", "alignment"), Duration.ofMinutes(3)), _ -> new AnimationAlignmentScenario());
@@ -47,11 +72,11 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 					_ -> new DynamicWeaponScenario());
 			return;
 		}
-		if (org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+		if (WeaponVirtualEntityScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
 			registrar.register(new ScenarioDescriptor(
-							org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario.ID, "武器技能与虚拟实体无头验收",
+							WeaponVirtualEntityScenario.ID, "武器技能与虚拟实体无头验收",
 							Set.of("server", "weapon", "virtual-entity"), Duration.ofMinutes(6)),
-					_ -> new org.unitego.lobecorp.world.entity.bench.WeaponVirtualEntityScenario());
+					_ -> new WeaponVirtualEntityScenario());
 			return;
 		}
 		registrar.register(new ScenarioDescriptor(
@@ -66,6 +91,12 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 		if (GeckoEvaluationFixtures.ID.equals(selectedProperty)) {
 			registrar.register(new ScenarioDescriptor(GeckoEvaluationFixtures.ID, "Gecko两端骨骼数值对照",
 					Set.of("client", "animation", "probe"), Duration.ofMinutes(3)), _ -> new GeckoEvaluationClientScenario());
+			return;
+		}
+		if (MidnightCleanupComparisonScenario.ID.equals(selectedProperty)) {
+			registrar.register(new ScenarioDescriptor(MidnightCleanupComparisonScenario.ID,
+							"深夜清扫完整事件及等量清道夫对照", Set.of("client", "horde", "performance"), Duration.ofMinutes(8)),
+					_ -> new MidnightCleanupComparisonScenario());
 			return;
 		}
 		if (HordeCameraDiagnosticScenario.ID.equals(selectedProperty)) {

@@ -1,6 +1,8 @@
 @file:Suppress("AvoidDuplicateDependencies")
 
 import com.zhongbai233.bench.gradle.VerifyBenchReportTask
+import com.zhongbai233.bench.gradle.CollectBenchArtifactsTask
+import com.zhongbai233.bench.gradle.PrepareBenchServerWorldTask
 import org.gradle.api.plugins.ExtensionAware
 import org.jetbrains.gradle.ext.Application
 import org.jetbrains.gradle.ext.Gradle
@@ -26,6 +28,8 @@ tasks.wrapper {
 
 // 开发运行类路径与MCP
 val photonBenchEnabled = providers.gradleProperty("photonBench").map(String::toBoolean).orElse(false)
+val photonPreviewFx = providers.gradleProperty("photonPreviewFx")
+val photonVisualScenario = "lobecorp.photon-10-quiet-laser3-visual"
 val minecraftMcpJar = files("lib/minecraft-mcp-0.3.0.jar")
 val minecraftMcpBridge = layout.projectDirectory.dir("lib/minecraft-mcp/bridge")
 val minecraftMcpGamePort = providers.environmentVariable("MC_MCP_PORT")
@@ -251,6 +255,7 @@ neoForge {
             }
             if (name == "benchClient" && photonBenchEnabled.get()) {
                 systemProperty("mcp.port", minecraftMcpGamePort.get())
+                photonPreviewFx.orNull?.let { systemProperty("lobecorp.photon.previewFx", it) }
             }
             if (!name.startsWith("bench")) {
                 jvmArguments.addAll(
@@ -288,7 +293,12 @@ neoForge {
 
 // Bench场景、环境与报告契约
 tasks.named<VerifyBenchReportTask>("verifyBenchClientReport") {
-    if (photonBenchEnabled.get()) {
+    if (photonBenchEnabled.get() && photonPreviewFx.isPresent) {
+        expectedScenarioIds.set(listOf(photonVisualScenario))
+        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "photon", "modbench_runtime"))
+        expectedMetricNames.set(listOf("client.frame.interval"))
+        expectedArtifactPaths.set(listOf("artifacts/photon-preview/top-020.png", "artifacts/photon-preview/oblique-030.png"))
+    } else if (photonBenchEnabled.get()) {
         expectedScenarioIds.set(
             listOf(
                 "lobecorp.photon-00-empty",
@@ -409,7 +419,7 @@ modBench {
     targetMod = modId
     // 测试矩阵按需只跑指定场景，避免每次重启都带跑其它场景。
     if (photonBenchEnabled.get()) {
-        scenarioFilter.set(providers.gradleProperty("photonScenarios").orElse("lobecorp.photon-*"))
+        scenarioFilter.set(if (photonPreviewFx.isPresent) photonVisualScenario else providers.gradleProperty("photonScenarios").getOrElse("lobecorp.photon-*"))
     } else {
         scenarioFilter.set(providers.gradleProperty("benchScenarios").orElse(""))
     }
@@ -440,6 +450,46 @@ tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
             "artifacts/jfr/$scenarioId.jfr"
         )
     )
+}
+
+val isolatedScenario = providers.gradleProperty("benchScenarios").orElse("").get()
+if (isolatedScenario in setOf("lobecorp.soul-overflow", "lobecorp.animation-tracking", "lobecorp.solemn-fire", "lobecorp.weapon-recovery")) {
+    val soulOverflowDirectory = layout.buildDirectory.dir("modBench/${isolatedScenario.removePrefix("lobecorp.")}")
+    afterEvaluate {
+        neoForge.runs.named("benchServer") {
+            gameDirectory = soulOverflowDirectory.get().dir("server").asFile
+            systemProperty("modBench.resultDirectory", soulOverflowDirectory.get().dir("report").asFile.absolutePath)
+            programArguments.addAll("--port", "0")
+        }
+    }
+    tasks.named<PrepareBenchServerWorldTask>("prepareBenchServerWorld") {
+        gameDirectory.set(soulOverflowDirectory.map { it.dir("server") })
+        if (isolatedScenario == "lobecorp.soul-overflow") {
+            val serverProperties = soulOverflowDirectory.map { it.file("server/server.properties") }
+            doLast {
+                // 恢复场景要跨过默认的无人暂停时限。
+                val file = serverProperties.get().asFile
+                val properties = Properties().apply { file.inputStream().use(::load) }
+                properties.setProperty("pause-when-empty-seconds", "0")
+                file.outputStream().use { properties.store(it, "ModBench-provisioned benchmark server") }
+            }
+        }
+    }
+    tasks.named<Delete>("cleanBenchServerResults") {
+        setDelete(setOf(soulOverflowDirectory.map { it.dir("report") }))
+    }
+    tasks.named<CollectBenchArtifactsTask>("collectBenchServerArtifacts") {
+        resultDirectory.set(soulOverflowDirectory.map { it.dir("report") })
+        gameLogsDirectory.set(soulOverflowDirectory.map { it.dir("server/logs") })
+        crashReportsDirectory.set(soulOverflowDirectory.map { it.dir("server/crash-reports") })
+        bundleDirectory.set(soulOverflowDirectory.map { it.dir("bundle") })
+    }
+    tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
+        reportFile.set(soulOverflowDirectory.map { it.file("report/summary.json") })
+        expectedScenarioIds.set(listOf(isolatedScenario))
+        expectedMetricNames.set(listOf("server.tick.duration", "${isolatedScenario.replace('-', '_')}.verified"))
+        expectedArtifactPaths.set(listOf("artifacts/samples/$isolatedScenario.jsonl", "artifacts/jfr/$isolatedScenario.jfr"))
+    }
 }
 
 // 资源展开、发布与内部测试制品

@@ -9,7 +9,6 @@ import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.config.server.HordeConfig;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
 import org.unitego.lobecorp.world.horde.HordeInstance;
-import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.horde.HordeSavedData;
 
 import java.util.*;
@@ -64,10 +63,15 @@ public class HordeSync {
 		PacketDistributor.sendToPlayer(player, new HordeStatePayload(tag));
 	}
 
-	public void tick(MinecraftServer server, HordeSavedData data, HordeRuntime runtime) {
-		var connected = server.getPlayerList().getPlayers();
-		players.keySet().removeIf(id -> connected.stream().noneMatch(player -> player.getUUID().equals(id)));
-		for (var player : connected) {
+	public void tick(MinecraftServer server, HordeSavedData data) {
+		boolean empty = data.events().isEmpty();
+		if (empty && players.isEmpty()) {
+			return;
+		}
+
+		var playerList = server.getPlayerList();
+		players.keySet().removeIf(id -> playerList.getPlayer(id) == null);
+		for (var player : playerList.getPlayers()) {
 			var projections = new HashMap<UUID, Projection>();
 			var subscriptions = players.computeIfAbsent(player.getUUID(), _ -> new HashMap<>());
 			int remaining = HordeConfig.SEND_BYTES.get();
@@ -176,14 +180,22 @@ public class HordeSync {
 						subscription.scanOffset++;
 						continue;
 					}
-					int count = Math.min(HordeConfig.MAX_SEGMENTS_PER_PACKET.get(), last - index + 1);
-					var slice = event.route().slice(index, count);
-					while (count > 1 && slice.sizeInBytes() + ENVELOPE_BUDGET > remaining) {
-						slice = event.route().slice(index, --count);
+					int limit = Math.min(HordeConfig.MAX_SEGMENTS_PER_PACKET.get(), last - index + 1);
+					// 中心向两侧交替扫描，反向起点后方可能已经发送；一个连续切片止于首个已同步节点。
+					for (int next = 1; next < limit; next++) {
+						int adjacent = index + next;
+						if (subscription.sent.getOrDefault(adjacent, Long.MIN_VALUE) == event.route().node(adjacent).revision()) {
+							limit = next;
+							break;
+						}
 					}
-					if (slice.sizeInBytes() + ENVELOPE_BUDGET > remaining) {
+
+					var slice = event.route().budgetedSlice(index, limit, remaining - ENVELOPE_BUDGET);
+					int count = slice.getListOrEmpty("nodes").size();
+					if (count == 0) {
 						break;
 					}
+
 					send(player, event.id(), subscription, "route", slice, data.clock());
 					remaining -= slice.sizeInBytes() + ENVELOPE_BUDGET;
 					for (int i = index; i < index + count; i++) {
@@ -192,6 +204,9 @@ public class HordeSync {
 					subscription.scanOffset++;
 				}
 			}
+		}
+		if (empty) {
+			players.clear();
 		}
 	}
 

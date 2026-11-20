@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IdentifierArgument;
@@ -56,7 +57,7 @@ public interface HordeCommand {
 				}))));
 	}
 
-	private static int start(CommandContext<CommandSourceStack> context, int depth) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+	private static int start(CommandContext<CommandSourceStack> context, int depth) throws CommandSyntaxException {
 		var source = context.getSource();
 		var points = new ArrayList<Vec3>();
 		if (depth >= 3) {

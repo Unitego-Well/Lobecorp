@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.debug.DebugValueAccess;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.registry.client.entity.LcDebugEntries;
 
@@ -18,6 +19,11 @@ public class HordeDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 	/// 潮尾采样点。
 	private static final int TAIL_COLOR = 0xFF00A0FF;
 
+	private static Vec3 position(HordeClient.ClientHorde event, long row, double now) {
+		return event.tide.position(row, event.columns / 2, event.columns, now, event.rowSpacing(),
+				event.columnSpacing(), event.speed);
+	}
+
 	@Override
 	public void emitGizmos(double camX, double camY, double camZ, @NonNull DebugValueAccess values,
 	                       @NonNull Frustum frustum, float partialTick) {
@@ -29,12 +35,25 @@ public class HordeDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 		for (var range : HordeClient.debugRanges()) {
 			Gizmos.cuboid(range.bounds(), GizmoStyle.stroke(range.color()));
 		}
-		for (var split : HordeDebugState.splitGizmos()) {
-			Gizmos.circle(split.center(), (float) split.radius(), GizmoStyle.stroke(SPLIT_COLOR));
-			Gizmos.point(split.center(), SPLIT_COLOR, 0.8f);
-		}
-		for (var tide : HordeDebugState.tideGizmos()) {
-			Gizmos.point(tide.point(), tide.head() ? HEAD_COLOR : TAIL_COLOR, 1.6f);
+		for (var event : HordeClient.events()) {
+			if (!event.ready || event.failed || event.tide == null) {
+				continue;
+			}
+
+			for (var circle : event.split.circles()) {
+				if (circle.radius() > 0.05) {
+					var center = event.origin.add(circle.centerX(), circle.minimumY() + 0.05, circle.centerZ());
+					Gizmos.circle(center, (float) circle.radius(), GizmoStyle.stroke(SPLIT_COLOR));
+					Gizmos.point(center, SPLIT_COLOR, 0.8f);
+				}
+			}
+
+			double now = event.time(0);
+			long tailRow = (long) Math.floor(Math.min(HordeTide.head(now, event.speed), event.length) / event.rowSpacing());
+			Gizmos.point(position(event, 0, now), HEAD_COLOR, 1.6f);
+			if (tailRow > 0) {
+				Gizmos.point(position(event, tailRow, now), TAIL_COLOR, 1.6f);
+			}
 		}
 	}
 }

@@ -71,9 +71,6 @@ public class HordeTerrainState implements AutoCloseable {
 				.putFloat((float) HordeSamplingUtil.MAX_VISUAL_OFFSET).flip();
 		var encoder = RenderSystem.getDevice().createCommandEncoder();
 		encoder.writeToBuffer(parameters.slice(), memory);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, PARAMETER_BYTES);
-		long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.TERRAIN,
-				(long) event.nodes.length * event.heightColumns);
 		try (var pass = encoder.createRenderPass(() -> "Horde smooth terrain field", snap ? readView : writeView, OptionalInt.empty())) {
 			var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 			HordeIrisShadows.setNativePipeline(pass, UPDATE);
@@ -84,10 +81,6 @@ public class HordeTerrainState implements AutoCloseable {
 			pass.bindTexture("TerrainPrevious", snap ? writeView : readView, sampler);
 			pass.bindTexture("TerrainFlow", targets.texture().getTextureView(), sampler);
 			pass.draw(0, 3);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.TERRAIN, started);
 		}
 		if (!snap) {
 			var previous = read;

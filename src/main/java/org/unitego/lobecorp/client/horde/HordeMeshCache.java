@@ -5,6 +5,7 @@ import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.util.RenderUtil;
+import com.google.common.io.CharStreams;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,7 @@ import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.client.animation.LcAnimationBoneAdapter;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
@@ -57,6 +58,10 @@ public class HordeMeshCache {
 		return new MeshKey(visual, HordeVisualConfig.ANIMATION_FRAMES.get(), (HordeVisualConfig.REDUCE_HIDDEN_FACES.get() && HordePathVariant.reduceHiddenFaces()));
 	}
 
+	public static boolean failed(HordeVisualDefinition visual) {
+		return FAILURES.containsKey(key(visual));
+	}
+
 	public static int settingsKey() {
 		return HordeVisualConfig.ANIMATION_FRAMES.get() | ((HordeVisualConfig.REDUCE_HIDDEN_FACES.get() && HordePathVariant.reduceHiddenFaces()) ? 256 : 0);
 	}
@@ -69,6 +74,10 @@ public class HordeMeshCache {
 		var preparation = new Preparation(key);
 		PREPARATIONS.put(key, preparation);
 		PENDING.addLast(preparation);
+	}
+
+	public static boolean hasPendingWork() {
+		return !PENDING.isEmpty();
 	}
 
 	/// 预算单位为纳秒；解析、分配与单个 cube 是不可抢占的协作式工作单元。
@@ -139,7 +148,7 @@ public class HordeMeshCache {
 	private static String read(Identifier id, String prefix, String suffix) throws IOException {
 		Identifier file = Identifier.fromNamespaceAndPath(id.getNamespace(), prefix + id.getPath() + suffix);
 		try (var reader = Minecraft.getInstance().getResourceManager().getResourceOrThrow(file).openAsReader()) {
-			return com.google.common.io.CharStreams.toString(reader);
+			return CharStreams.toString(reader);
 		}
 	}
 
@@ -148,7 +157,7 @@ public class HordeMeshCache {
 		try {
 			String modelJson = read(visual.model(), "geckolib/models/", ".geo.json");
 			String animationJson = read(visual.animation(), "geckolib/animations/", ".animation.json");
-			var baked = LcClientAnimationResources.model(
+			var baked = LcGeckoResources.model(
 					LcAnimationContent.of(visual.model(), visual.animation(), modelJson, animationJson));
 			var bones = new ArrayList<Bone>();
 			var pending = new ArrayDeque<PendingBone>();
@@ -270,7 +279,7 @@ public class HordeMeshCache {
 		}
 
 		private void parseModel() {
-			var model = LcClientAnimationResources.model(
+			var model = LcGeckoResources.model(
 					LcAnimationContent.of(visual.model(), visual.animation(), modelJson, animationJson));
 			for (var entry : model.topLevelBones()) {
 				remainingBones.addLast(new PendingBone(entry, -1, 0));
@@ -280,7 +289,11 @@ public class HordeMeshCache {
 		}
 
 		private void parseAnimation() {
-			var parsed = LcAnimationClip.parse(animationJson, visual.runAnimation());
+			var content = LcAnimationContent.of(visual.model(), visual.animation(), modelJson, animationJson);
+			var parsed = LcGeckoResources.visualClip(content, visual.runAnimation());
+			if (parsed == null) {
+				parsed = LcGeckoResources.contentClip(content, visual.runAnimation());
+			}
 			if (parsed.durationSeconds() <= 0) {
 				throw new IllegalArgumentException("奔跑循环时长必须大于零");
 			}

@@ -17,11 +17,9 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
-import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAmbient;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeLodSelection;
 import org.unitego.lobecorp.client.horde.HordeParticleSamples;
-import org.unitego.lobecorp.client.horde.HordeRenderMetrics;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
@@ -87,12 +85,11 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	private boolean clientNoGravity;
 	private boolean clientInvulnerable;
 	private boolean playerSaved;
-	private boolean stageOwned;
+	private HordeDrawCapture draws;
 	private boolean sparkStarted;
 	private boolean stopped;
 	private boolean complete;
 	private long sequence;
-	private long failureBaseline;
 	private long firstFrame;
 	private long requestTick;
 	private long measureStart;
@@ -147,11 +144,8 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		enabledSaved = true;
 		HordeVisualConfig.ENABLED.set(true);
 		visualSettings = visualSettings();
-		failureBaseline = HordeRenderMetrics.failureSequence();
 		environment = new HordeBenchmarkEnvironment();
-		HordeRenderMetrics.start(context.resultDirectory().resolve("artifacts/tide-acceptance/stages.jsonl"),
-				false, HordeRenderMetrics.GpuMode.FULL_STAGE_SUM);
-		stageOwned = true;
+		draws = HordeDrawCapture.start(null);
 		serverWork = onServer(context, level -> {
 			if (!(level.getPlayerByUUID(context.player().getUUID()) instanceof ServerPlayer player)) {
 				throw new IllegalStateException("找不到集成服务端玩家");
@@ -287,7 +281,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 				failure.addSuppressed(stopFailure);
 			}
 			try {
-				HordeRenderMetrics.phase(HordeRenderMetrics.Phase.TEARDOWN);
 				if (screenshot != null) {
 					screenshot.cancel(false);
 					screenshot = null;
@@ -347,12 +340,8 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		if (segment < 0) {
 			beginSegment(context, 0);
 		}
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.MEASURE);
 		updateHeaders(context);
 		sample(context);
-		if (HordeRenderMetrics.failureSequence() != failureBaseline) {
-			throw new AssertionError("GPU 绘制失败序号发生变化");
-		}
 		requestScreenshot(context);
 		if (!positionsSynced(context)) {
 			if (++syncWait > SYNC_TIMEOUT) {
@@ -540,9 +529,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		value.addProperty("frame_sample_count", context.frames().sampleCount());
 		value.addProperty("target_request_tick", requestTick);
 		value.addProperty("targets_synced", positionsSynced(context));
-		value.addProperty("gpu_failure_sequence", HordeRenderMetrics.failureSequence());
-		value.addProperty("selected_particle_areas", MidnightCleanupAmbient.selectedAreas());
-		value.addProperty("emitted_particles_tick", MidnightCleanupAmbient.emittedParticles());
 		value.addProperty("focused", focused(context));
 		value.addProperty("maximized", maximized(context));
 		value.addProperty("iconified", iconified(context));
@@ -686,7 +672,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw new AssertionError("环境无效或光影/视觉设置改变：" + context.environment().invalidations());
 		}
 		if (!complete || segments.size() != SEGMENTS.length || context.frames().sampleCount() <= firstFrame
-				|| report.has("window_gate_status") || HordeRenderMetrics.failureSequence() != failureBaseline) {
+				|| report.has("window_gate_status") || draws.failures() != 0) {
 			throw new AssertionError("七段采集或环境门禁未完成");
 		}
 	}
@@ -823,9 +809,8 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			}
 		});
 		failure = cleanup(failure, () -> {
-			if (stageOwned) {
-				stageOwned = false;
-				context.artifacts().register(HordeRenderMetrics.finish(), "application/x-ndjson");
+			if (draws != null) {
+				draws.close();
 			}
 		});
 		report.addProperty("cleanup_success_before_report", failure == null);
@@ -879,7 +864,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		report.add("visual_settings_at_setup", visualSettings);
 		report.addProperty("visible_pixels_on_off", "NOT_RUN");
 		report.addProperty("image_analysis_status", "DEFERRED_OFFLINE");
-		report.addProperty("gpu_stage_timing_enabled", false);
 		report.addProperty("screenshot_minimum_request_interval_ticks", SCREENSHOT_INTERVAL_TICKS);
 		report.addProperty("screenshot_maximum_per_segment", MAX_SEGMENT_IMAGES);
 		report.addProperty("screenshot_count", images.size());
@@ -888,8 +872,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		report.addProperty("window_width", windowWidth);
 		report.addProperty("window_height", windowHeight);
 		report.addProperty("measure_focus_losses", focusLosses);
-		report.addProperty("gpu_failure_baseline", failureBaseline);
-		report.addProperty("gpu_failure_final", HordeRenderMetrics.failureSequence());
+		if (draws != null) {
+			report.addProperty("draw_failures", draws.failures());
+		}
 		report.addProperty("synthetic_terrain", "flat fixed Y client visual route; real target entities; no world blocks changed");
 		report.addProperty("building_occlusion", "NOT_RUN");
 		report.addProperty("first_empty_table_scope", "new event first draw may precede next target collection; spectator local circle remains in later ticks; no permanent empty-table assertion");

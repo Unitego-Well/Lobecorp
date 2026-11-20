@@ -25,6 +25,7 @@ import org.unitego.lobecorp.world.entity.combat.ICombatant;
 import org.unitego.lobecorp.world.horde.network.HordeSync;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /// 服务端事件调度器；内存占用不随累计虚拟影像数量增长。
 @SuppressWarnings("resource")
@@ -42,8 +43,6 @@ public class HordeRuntime {
 	private boolean regionsDirty;
 	private boolean stopping;
 	private long ticksNanos;
-	private long spawned;
-	private long scanned;
 
 	private HordeRuntime(MinecraftServer server) {
 		this.server = server;
@@ -85,11 +84,6 @@ public class HordeRuntime {
 	private static boolean isDebris(Entity entity) {
 		return entity instanceof ItemEntity || entity instanceof EntityCorpse<?> corpse
 				&& (corpse.eventCleanupAt() >= 0 || HordeParticipant.isEvent(corpse));
-	}
-
-	public static boolean withinActiveWave(ServerLevel level, Vec3 point) {
-		return HordeSavedData.get(level.getServer()).events().values().stream().anyMatch(event ->
-				event.dimension().equals(level.dimension()) && !event.finished() && event.covers(point));
 	}
 
 	public static boolean protectedFromCleanup(ServerLevel level, AABB bounds) {
@@ -171,7 +165,7 @@ public class HordeRuntime {
 	public void tick() {
 		var data = HordeSavedData.get(server);
 		if (data.events().isEmpty() && loaded.isEmpty()) {
-			sync.tick(server, data, this);
+			sync.tick(server, data);
 			prune(data);
 			return;
 		}
@@ -179,7 +173,7 @@ public class HordeRuntime {
 		data.advance();
 		var active = new ArrayList<>(data.events().values());
 		if (!active.isEmpty()) {
-			java.util.Collections.rotate(active, -(int) (data.clock() % active.size()));
+			Collections.rotate(active, -(int) (data.clock() % active.size()));
 		}
 		for (var event : active) {
 			var profile = Hordes.profile(event.profile());
@@ -211,7 +205,7 @@ public class HordeRuntime {
 		updateRegions(data);
 		createRequests(data);
 		processRequests(data);
-		sync.tick(server, data, this);
+		sync.tick(server, data);
 		prune(data);
 		if (began != 0) {
 			ticksNanos = System.nanoTime() - began;
@@ -306,7 +300,7 @@ public class HordeRuntime {
 					}
 
 					for (var event : data.events().values()) {
-						if (!event.canSpawnAt(target.position()) || !event.dimension().equals(level.dimension())) {
+						if (!event.dimension().equals(level.dimension()) || !event.canSpawnAt(target.position())) {
 							continue;
 						}
 
@@ -317,10 +311,8 @@ public class HordeRuntime {
 
 						String domain = domain(event, profile);
 						String key = domain + "|" + target.getUUID();
-						var allocation = data.targets().computeIfAbsent(key,
+						data.targets().computeIfAbsent(key,
 								_ -> new HordeTargetAssignment(key, domain, target.getUUID(), target.position(), event.rules()));
-						allocation.seenAt = data.clock();
-						scanned++;
 					}
 				}
 			}
@@ -356,7 +348,7 @@ public class HordeRuntime {
 							&& !HordeCleanupUtil.mayClearCorpse(level.getGameTime(), corpse.eventCleanupAt(), false)) {
 						continue;
 					}
-					HordeCleanupUtil.discard(entity);
+					entity.discard();
 				}
 			}
 		}
@@ -434,7 +426,7 @@ public class HordeRuntime {
 	private void createRequests(HordeSavedData data) {
 		var targets = data.targets().values().stream()
 				.filter(target -> target.retryUntil <= data.clock()
-						&& target.missing() > 0 && targetEntity(target) != null)
+						&& target.missing() > 0)
 				.sorted(Comparator.comparingInt(HordeTargetAssignment::occupied).thenComparing(target -> target.key))
 				.toList();
 		for (var target : targets) {
@@ -456,13 +448,25 @@ public class HordeRuntime {
 			return null;
 		}
 		var position = living.position();
-		return data.events().values().stream().filter(event -> event.canSpawnAt(position)).filter(event -> {
+		HordeInstance nearest = null;
+		double best = Double.POSITIVE_INFINITY;
+		for (var event : data.events().values()) {
+			if (!event.dimension().equals(living.level().dimension())) {
+				continue;
+			}
+
 			var profile = Hordes.profile(event.profile());
-			return profile != null && domain(event, profile).equals(target.domain)
-					&& living.level().dimension().equals(event.dimension()) && event.covers(position);
-		}).min(Comparator.comparingDouble((HordeInstance event) -> event.route().point(event.station(position),
-						0).distanceToSqr(position))
-				.thenComparing(HordeInstance::id)).orElse(null);
+			if (profile == null || !domain(event, profile).equals(target.domain)) {
+				continue;
+			}
+
+			double distance = event.spawnDistanceSqr(position);
+			if (distance < best || nearest != null && distance == best && event.id().compareTo(nearest.id()) < 0) {
+				nearest = event;
+				best = distance;
+			}
+		}
+		return nearest;
 	}
 
 	private void processRequests(HordeSavedData data) {
@@ -557,7 +561,6 @@ public class HordeRuntime {
 				}
 				combat.assign(mob.getUUID(), profile.faction(), event.id().toString());
 				creates.merge(level, 1, Integer::sum);
-				spawned++;
 				cancel(request);
 			} else {
 				request.target.members.remove(mob.getUUID());
@@ -646,7 +649,7 @@ public class HordeRuntime {
 		mob.setNoAi(true);
 		mob.noPhysics = true;
 		mob.setInvulnerable(true);
-		mob.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		mob.setDeltaMovement(Vec3.ZERO);
 		HordeParticipant.set(mob, new HordeParticipant(state.eventId(), state.targetId(), state.createdAt(),
 				mob.level().getGameTime(), state.fadeTicks()));
 	}
@@ -769,13 +772,13 @@ public class HordeRuntime {
 	}
 
 	private void prune(HordeSavedData data) {
-		if (!data.events().isEmpty() && data.clock() % CHECK_INTERVAL != 0) {
+		if (data.targets().isEmpty() || !data.events().isEmpty() && data.clock() % CHECK_INTERVAL != 0) {
 			return;
 		}
 		var domains = data.events().values().stream().map(event -> {
 			var profile = Hordes.profile(event.profile());
 			return profile == null ? "" : domain(event, profile);
-		}).collect(java.util.stream.Collectors.toSet());
+		}).collect(Collectors.toSet());
 		boolean removed = data.targets().values().removeIf(target -> {
 			if (!target.members.isEmpty() || target.reservations != 0) {
 				return false;
@@ -800,9 +803,10 @@ public class HordeRuntime {
 	}
 
 	public String statistics() {
-		return "events=" + HordeSavedData.get(server).events().size() + ", participants=" + loaded.size()
-				+ ", queued=" + requests.size() + ", created=" + spawned + ", scanned=" + scanned
-				+ ", lastTickMs=" + ticksNanos / 1_000_000d;
+		var data = HordeSavedData.get(server);
+		String current = "events=" + data.events().size() + ", participants=" + loaded.size() + ", queued=" + requests.size();
+		return HordeConfig.STATISTICS.get() && !(data.events().isEmpty() && loaded.isEmpty())
+				? current + ", lastTickMs=" + ticksNanos / 1_000_000d : current;
 	}
 
 	private static class SpawnRequest {

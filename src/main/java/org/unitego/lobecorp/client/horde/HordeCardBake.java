@@ -2,8 +2,8 @@ package org.unitego.lobecorp.client.horde;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.config.HordePathVariant;
+
+import java.util.Arrays;
 
 /// 在CPU把完整模型的动画帧从水平八向各渲染一张小图，拼成“8方向×帧数”的片图集。
 /// 图集只烘焙一次并随模型缓存；GPU端按方向/帧取tile，避免逐实例CPU处理。
@@ -28,9 +28,9 @@ public final class HordeCardBake {
 		}
 	}
 
-	/// 基础材质的 cutout 可见性统一决定两层深度；失败返回 null，输出由 Renderer 持有并关闭。
-	public static @Nullable Atlas bakeLayers(HordeMeshCache.Model model, NativeImage baseTexture,
-	                                         @Nullable NativeImage glowTexture) {
+	/// 基础材质的 cutout 可见性共同决定两层深度，输出由 Renderer 持有并关闭。
+	public static Atlas bakeLayers(HordeMeshCache.Model model, NativeImage baseTexture,
+	                               @Nullable NativeImage glowTexture) {
 		return bakeLayers(model, baseTexture, glowTexture, true);
 	}
 
@@ -44,12 +44,15 @@ public final class HordeCardBake {
 	}
 
 	private static @Nullable NativeImage bake(HordeMeshCache.Model model, NativeImage texture, boolean shaded) {
-		var atlas = bakeLayers(model, texture, null, shaded);
-		return atlas == null ? null : atlas.base();
+		try {
+			return bakeLayers(model, texture, null, shaded).base();
+		} catch (RuntimeException _) {
+			return null;
+		}
 	}
 
-	private static @Nullable Atlas bakeLayers(HordeMeshCache.Model model, NativeImage texture,
-	                                          @Nullable NativeImage glowTexture, boolean shaded) {
+	private static Atlas bakeLayers(HordeMeshCache.Model model, NativeImage texture,
+	                                @Nullable NativeImage glowTexture, boolean shaded) {
 		NativeImage image = null;
 		NativeImage glow = null;
 		boolean completed = false;
@@ -58,17 +61,13 @@ public final class HordeCardBake {
 			int height = TILE * Math.max(1, model.animationFrames());
 			image = new NativeImage(width, height, true);
 			glow = glowTexture == null ? null : new NativeImage(width, height, true);
-			// 仅优化路径合并全帧扫描；baseline 保留逐方向计算。
-			var projection = HordePathVariant.optimized() ? HordeMeshReduction.cardProjection(model) : null;
+			var projection = HordeMeshReduction.cardProjection(model);
 			for (int face = 0; face < HordeMeshReduction.CARD_DIRECTIONS; face++) {
 				bakeFace(model, texture, image, glowTexture, glow, face, shaded, projection);
 			}
 			var result = new Atlas(image, glow);
 			completed = true;
 			return result;
-		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("群体方向片烘焙失败，回退6面盒贴图", failure);
-			return null;
 		} finally {
 			if (!completed) {
 				try {
@@ -86,8 +85,7 @@ public final class HordeCardBake {
 
 	private static void bakeFace(HordeMeshCache.Model model, NativeImage texture, NativeImage atlas,
 	                             @Nullable NativeImage glowTexture, @Nullable NativeImage glowAtlas, int face, boolean shaded,
-	                             HordeMeshReduction.@Nullable CardProjection cachedProjection) {
-		var projection = cachedProjection != null ? cachedProjection : HordeMeshReduction.cardProjection(model);
+	                             HordeMeshReduction.CardProjection projection) {
 		var axes = HordeMeshReduction.cardAxes(face);
 		double[] right = axes[0];
 		double[] down = axes[1];
@@ -96,7 +94,7 @@ public final class HordeCardBake {
 		double scale = TILE / projection.side();
 		float[] projected = new float[model.vertexCount() * 3];
 		float[] zbuffer = new float[TILE * TILE];
-		java.util.Arrays.fill(zbuffer, -Float.MAX_VALUE);
+		Arrays.fill(zbuffer, -Float.MAX_VALUE);
 		float[] shade = new float[TILE * TILE];
 		int[] pixels = new int[TILE * TILE];
 		int[] glowPixels = glowTexture == null ? null : new int[TILE * TILE];
@@ -104,12 +102,12 @@ public final class HordeCardBake {
 		float[] frameVertices = model.frameVertices();
 		for (int frame = 0; frame < model.animationFrames(); frame++) {
 			int geometryFrame = frame % model.geometryFrames();
-			java.util.Arrays.fill(zbuffer, -Float.MAX_VALUE);
-			java.util.Arrays.fill(pixels, 0);
+			Arrays.fill(zbuffer, -Float.MAX_VALUE);
+			Arrays.fill(pixels, 0);
 			if (glowPixels != null) {
-				java.util.Arrays.fill(glowPixels, 0);
+				Arrays.fill(glowPixels, 0);
 			}
-			java.util.Arrays.fill(shade, 0);
+			Arrays.fill(shade, 0);
 			for (int vertex = 0; vertex < model.vertexCount(); vertex++) {
 				int at = (geometryFrame * model.vertexCount() + vertex) * 6;
 				double x = frameVertices[at] - center[0];

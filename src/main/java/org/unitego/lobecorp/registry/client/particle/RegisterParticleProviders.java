@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.registry.client.particle;
 
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAmbient;
 import org.unitego.lobecorp.client.particle.*;
 import org.unitego.lobecorp.client.particle.equipment.ButterflyParticle;
 import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
@@ -10,10 +9,8 @@ import org.unitego.lobecorp.registry.particle.VortexParticleTypes;
 
 public interface RegisterParticleProviders {
 	public static void registry(RegisterParticleProvidersEvent event) {
-		event.registerSpecial(LcParticleTypes.HORDE_CLEANUP.get(), (_, _, x, y, z, _, _, _, _) -> {
-			MidnightCleanupAmbient.queueCleanup(x, y, z);
-			return null;
-		});
+		// 保留旧粒子 ID，兼容已有命令和资源引用。
+		event.registerSpecial(LcParticleTypes.HORDE_CLEANUP.get(), (_, _, _, _, _, _, _, _, _) -> null);
 		event.registerSpriteSet(LcParticleTypes.SIMPLE_DOUBLE_SLASH.get(), SweeperStrikeParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.SIMPLE_LONG_SLASH.get(), SweeperStrikeParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.SIMPLE_SHORT_SLASH.get(), SweeperStrikeParticle.Provider::new);

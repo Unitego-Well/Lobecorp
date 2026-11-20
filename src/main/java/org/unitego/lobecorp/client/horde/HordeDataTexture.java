@@ -3,7 +3,6 @@ package org.unitego.lobecorp.client.horde;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import org.unitego.lobecorp.config.HordePathVariant;
 
 import java.util.Objects;
 import java.util.function.IntUnaryOperator;
@@ -61,21 +60,19 @@ public class HordeDataTexture implements AutoCloseable {
 	}
 
 	private void updateWords(int first, int length, IntUnaryOperator words) {
-		if (HordePathVariant.optimized()) {
-			var image = texture.getPixels();
-			int width = image.getWidth();
-			int low = 0, high = length;
-			while (low < high && rawWord(image, first + low, width) == words.applyAsInt(low)) {
-				low++;
-			}
-			while (high > low && rawWord(image, first + high - 1, width) == words.applyAsInt(high - 1)) {
-				high--;
-			}
-			if (low > 0 || high < length) {
-				int offset = low;
-				updateRange(first + low, high - low, index -> words.applyAsInt(offset + index));
-				return;
-			}
+		var image = texture.getPixels();
+		int width = image.getWidth();
+		int low = 0, high = length;
+		while (low < high && rawWord(image, first + low, width) == words.applyAsInt(low)) {
+			low++;
+		}
+		while (high > low && rawWord(image, first + high - 1, width) == words.applyAsInt(high - 1)) {
+			high--;
+		}
+		if (low > 0 || high < length) {
+			int offset = low;
+			updateRange(first + low, high - low, index -> words.applyAsInt(offset + index));
+			return;
 		}
 		updateRange(first, length, words);
 	}
@@ -100,9 +97,6 @@ public class HordeDataTexture implements AutoCloseable {
 
 		// 覆盖区只分首段、完整行矩形和尾段三次提交，避免逐行产生碎片命令。
 		int x = first % width;
-		if (HordePathVariant.optimized()) {
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, (long) length * Integer.BYTES);
-		}
 		var encoder = RenderSystem.getDevice().createCommandEncoder();
 		int copied = 0;
 		if (x != 0) {

@@ -14,6 +14,10 @@ public class IrisRenderBridge {
 		return ModList.get().isLoaded("iris") && Access.shadowPass();
 	}
 
+	public static boolean reverseDepth() {
+		return active() && Access.reverseDepth();
+	}
+
 	public static void nativeDraw(Runnable draw) {
 		if (ModList.get().isLoaded("iris")) {
 			Access.nativeDraw(draw);
@@ -29,6 +33,10 @@ public class IrisRenderBridge {
 
 		private static boolean shadowPass() {
 			return IrisApi.getInstance().isRenderingShadowPass();
+		}
+
+		private static boolean reverseDepth() {
+			return IrisApi.getInstance().isReverseZDuringShaders();
 		}
 
 		private static void nativeDraw(Runnable draw) {

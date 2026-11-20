@@ -27,7 +27,6 @@ public class HordeTargetAssignment {
 	public long retryUntil;
 	public long outsideSince = -1;
 	public long splitSince = -1;
-	public long seenAt;
 
 	public HordeTargetAssignment(String key, String domain, UUID target, Vec3 position, HordeRules rules) {
 		this.key = key;

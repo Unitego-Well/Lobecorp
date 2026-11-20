@@ -137,22 +137,37 @@ public class HordeInstance {
 	public boolean covers(Vec3 point) {
 		// 必须落在当前波带 [tail, head] 内，而不是“离波头一个半径内”：否则宽度500时波头前方250格的目标
 		// 也会被判定覆盖，真实清道夫/粒子会在浪潮到达前提前出现在远处目标身边。
-		double station = route.nearest(point, 0, route.length());
-		if (station < tail() - 0.001 || station > head() + 0.001) {
-			return false;
-		}
-		return route.point(station, 0).distanceToSqr(point)
-				<= Math.pow(rules.width() / 2 + rules.margin(), 2);
+		return Double.isFinite(coveredDistanceSqr(point, route.nearest(point, 0, route.length())));
 	}
 
-	/// 尾部通过当前位置不足五秒时，不再预约或生成新的真实参战者。
+	private double coveredDistanceSqr(Vec3 point, double station) {
+		if (station < tail() - 0.001 || station > head() + 0.001) {
+			return Double.POSITIVE_INFINITY;
+		}
+
+		double distance = route.point(station, 0).distanceToSqr(point);
+		double radius = rules.width() / 2 + rules.margin();
+		return distance <= radius * radius ? distance : Double.POSITIVE_INFINITY;
+	}
+
 	public boolean canSpawnAt(Vec3 point) {
-		if (finished() || !covers(point)) {
-			return false;
+		return Double.isFinite(spawnDistanceSqr(point));
+	}
+
+	/// 返回候选点距活动路线的平方距离。已完成、未覆盖或已到当地补员截止时返回无穷大。
+	public double spawnDistanceSqr(Vec3 point) {
+		if (finished()) {
+			return Double.POSITIVE_INFINITY;
 		}
 
 		double station = route.nearest(point, 0, route.length());
-		return HordeTimingUtil.closingRemaining(stopAt, station, speed, tick, spawnCutoffTicks()) >= 0;
+		double distance = coveredDistanceSqr(point, station);
+		if (!Double.isFinite(distance) || closingRemaining(station) < 0) {
+			return Double.POSITIVE_INFINITY;
+		}
+
+		double activeStation = Math.clamp(station, tail(), head());
+		return activeStation == station ? distance : route.point(activeStation, 0).distanceToSqr(point);
 	}
 
 	public int spawnCutoffTicks() {
@@ -161,7 +176,11 @@ public class HordeInstance {
 	}
 
 	public double closingRemaining(Vec3 point) {
-		return HordeTimingUtil.closingRemaining(stopAt, route.nearest(point, 0, route.length()), speed, tick, spawnCutoffTicks());
+		return closingRemaining(route.nearest(point, 0, route.length()));
+	}
+
+	public double closingRemaining(double station) {
+		return HordeTimingUtil.closingRemaining(stopAt, station, speed, tick, spawnCutoffTicks());
 	}
 
 	public double station(Vec3 point) {

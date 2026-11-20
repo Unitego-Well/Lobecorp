@@ -30,6 +30,8 @@ public class HordeRoute {
 	private final ArrayDeque<Long> dirtyGroups = new ArrayDeque<>();
 	private final Set<Long> queuedGroups = new HashSet<>();
 	private int heightColumns;
+	private int measuredColumns = -1;
+	private int nodeListBytes;
 
 	private HordeRoute(List<Node> nodes) {
 		this.nodes = new ArrayList<>(nodes);
@@ -298,6 +300,12 @@ public class HordeRoute {
 		int groups = Math.min(HEIGHT_GROUPS_PER_TICK, dirtyGroups.size());
 		for (int work = 0; work < groups; work++) {
 			long group = dirtyGroups.removeFirst();
+			// 一组对应一个区块；未加载时整组留在队尾，保留相同的逐刻刷新预算。
+			if (level.getChunkSource().getChunkNow(BlockPos.getX(group), BlockPos.getZ(group)) == null) {
+				dirtyGroups.addLast(group);
+				continue;
+			}
+
 			queuedGroups.remove(group);
 			boolean pending = false;
 			for (int sample : samplesByGroup.get(group)) {
@@ -394,6 +402,34 @@ public class HordeRoute {
 			list.add(nodes.get(i).save());
 		}
 		tag.put("nodes", list);
+		return tag;
+	}
+
+	/// 与普通切片使用相同的 NBT 布局和 sizeInBytes 预算，只序列化本次能发送的节点。
+	public CompoundTag budgetedSlice(int first, int maximumCount, int byteBudget) {
+		var tag = slice(first, 0);
+		var list = tag.getListOrEmpty("nodes");
+		int available = byteBudget - tag.sizeInBytes();
+		int end = first + Math.min(maximumCount, nodes.size() - first);
+		for (int index = first; index < end; index++) {
+			var node = nodes.get(index);
+			// 固定数值字段和三分量位置的字节数恒定，唯一可变长度是横向高度列表。
+			if (measuredColumns != node.heightCount()) {
+				var probe = new ListTag();
+				int empty = probe.sizeInBytes();
+				probe.add(node.save());
+				nodeListBytes = probe.sizeInBytes() - empty;
+				measuredColumns = node.heightCount();
+			}
+
+			if (available < nodeListBytes) {
+				break;
+			}
+
+			list.add(node.save());
+			available -= nodeListBytes;
+		}
+
 		return tag;
 	}
 

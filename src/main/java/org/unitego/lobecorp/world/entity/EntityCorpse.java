@@ -204,9 +204,8 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 
 		if (eventCleanupAt >= 0 && level() instanceof ServerLevel level
 				&& level.getGameTime() >= eventCleanupAt
-				&& HordeCleanupUtil.mayClearCorpse(level.getGameTime(), eventCleanupAt,
-				HordeRuntime.protectedFromCleanup(level, getBoundingBox()))) {
-			HordeCleanupUtil.discard(this);
+				&& !HordeRuntime.protectedFromCleanup(level, getBoundingBox())) {
+			discard();
 			return;
 		}
 

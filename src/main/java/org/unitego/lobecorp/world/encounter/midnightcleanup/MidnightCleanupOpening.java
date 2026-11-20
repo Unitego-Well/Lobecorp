@@ -26,22 +26,19 @@ public class MidnightCleanupOpening {
 	private final Map<UUID, Map<UUID, Observation>> observations = new HashMap<>();
 	private final Map<UUID, Set<UUID>> closed = new HashMap<>();
 
-	private static boolean inside(ServerPlayer player, HordeInstance event) {
-		return inside(player, event, 1);
-	}
-
-	private static boolean inside(ServerPlayer player, HordeInstance event, double widthFactor) {
-		if (!player.level().dimension().equals(event.dimension())) {
-			return false;
-		}
-
+	/// 超出字幕走廊时返回无穷大，内部用同一投影区分完整演出与较宽的字幕范围。
+	private static double corridorDistanceSquared(ServerPlayer player, HordeInstance event, double station) {
 		var point = player.position();
-		double station = event.route().nearest(point, 0, event.route().length());
 		var center = event.route().point(station, 0);
 		var direction = event.route().point(Math.min(event.route().length(), station + 1), 0)
 				.subtract(event.route().point(Math.max(0, station - 1), 0)).normalize();
-		return HordePresenceUtil.contains(point, station, center, direction, 0, event.route().length(),
-				event.rules().width() * widthFactor / 2);
+		if (!HordePresenceUtil.contains(point, station, center, direction, 0, event.route().length(),
+				event.rules().width() * SUBTITLE_WIDTH_FACTOR / 2)) {
+			return Double.POSITIVE_INFINITY;
+		}
+
+		double dx = point.x - center.x, dz = point.z - center.z;
+		return dx * dx + dz * dz;
 	}
 
 	public static Identifier speedModifierId() {
@@ -78,29 +75,36 @@ public class MidnightCleanupOpening {
 			return;
 		}
 
+		var seen = played.computeIfAbsent(event.id(), _ -> new HashSet<>());
+		var positions = observations.computeIfAbsent(event.id(), _ -> new HashMap<>());
 		for (var player : server.getPlayerList().getPlayers()) {
-			if (!inside(player, event, SUBTITLE_WIDTH_FACTOR) || player.isSpectator() || !player.isAlive()) {
-				var previous = observations.get(event.id());
-				if (previous != null) {
-					previous.remove(player.getUUID());
-				}
+			var id = player.getUUID();
+			if (seen.contains(id)) {
+				continue;
+			}
+
+			if (player.isSpectator() || !player.isAlive() || !player.level().dimension().equals(event.dimension())) {
+				positions.remove(id);
 				continue;
 			}
 
 			double station = event.route().nearest(player.position(), 0, event.route().length());
+			double distance = corridorDistanceSquared(player, event, station);
+			if (!Double.isFinite(distance)) {
+				positions.remove(id);
+				continue;
+			}
+
 			double arrival = HordePresenceUtil.arrival(station, event.tick(), event.movementSpeed());
-			boolean originalCorridor = inside(player, event);
-			var previous = observations.computeIfAbsent(event.id(), _ -> new HashMap<>())
-					.put(player.getUUID(), new Observation(event.tick(), arrival, originalCorridor));
+			double halfWidth = event.rules().width() / 2;
+			boolean originalCorridor = distance <= halfWidth * halfWidth;
 			if (event.finished() || arrival > MidnightCleanupEncounter.OPENING_WARNING_TICKS) {
+				positions.put(id, new Observation(event.tick(), arrival, originalCorridor));
 				continue;
 			}
 
-			var seen = played.computeIfAbsent(event.id(), _ -> new HashSet<>());
-			if (!seen.add(player.getUUID())) {
-				continue;
-			}
-
+			var previous = positions.remove(id);
+			seen.add(id);
 			boolean crossedWindow = previous != null && previous.tick() == event.tick() - 1
 					&& previous.inside() && previous.arrival() > MidnightCleanupEncounter.OPENING_WARNING_TICKS;
 			boolean initialWindow = previous == null && event.tick() <= 1
@@ -119,8 +123,7 @@ public class MidnightCleanupOpening {
 			var toward = center.subtract(player.getEyePosition());
 			float targetYaw = (float) Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90;
 			float targetPitch = (float) -Math.toDegrees(Math.atan2(toward.y, toward.horizontalDistance()));
-			locks.put(player, new Lock(event.id(), server.getTickCount() + MidnightCleanupViewUtil.CENTER_END,
-					player.getYRot(), player.getXRot(), targetYaw, targetPitch));
+			locks.put(player, new Lock(event.id(), server.getTickCount() + MidnightCleanupViewUtil.CENTER_END));
 			send(player, event.id(), true, false, targetYaw, targetPitch);
 		}
 	}
@@ -133,24 +136,10 @@ public class MidnightCleanupOpening {
 			if (server.getTickCount() >= lock.until() || !player.isAlive() || player.isSpectator()
 					|| server.getPlayerList().getPlayer(player.getUUID()) != player || event == null
 					|| !player.level().dimension().equals(event.dimension())) {
-				if (server.getTickCount() >= lock.until() && player.isAlive() && !player.isSpectator()
-						&& event != null && player.level().dimension().equals(event.dimension())) {
-					var toward = event.route().point(HordePresenceUtil.center(event.head(), event.tail()), 0).subtract(player.getEyePosition());
-					float yaw = (float) Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90;
-					float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, toward.horizontalDistance()));
-					player.setYRot(yaw);
-					player.setXRot(pitch);
-					player.setYHeadRot(yaw);
-				}
 				release(player);
 				return true;
 			}
 
-			float age = MidnightCleanupViewUtil.CENTER_END - (lock.until() - server.getTickCount());
-			var angles = MidnightCleanupViewUtil.sample(lock.startYaw(), lock.startPitch(), lock.yaw(), lock.pitch(), age);
-			player.setYRot(angles.yaw());
-			player.setXRot(angles.pitch());
-			player.setYHeadRot(angles.yaw());
 			return false;
 		});
 		played.keySet().removeIf(id -> !data.events().containsKey(id));
@@ -184,12 +173,27 @@ public class MidnightCleanupOpening {
 		if (!event.presentationEnabled() || !MidnightCleanupEncounter.ID.equals(event.profile())) {
 			return;
 		}
+		// 站程从零开始，起点尚未到收尾时刻时整条线路都无需逐玩家判断。
+		if (!forced && event.closingRemaining(0) >= 0) {
+			return;
+		}
+
+		var sent = closed.computeIfAbsent(event.id(), _ -> new HashSet<>());
 		for (var player : server.getPlayerList().getPlayers()) {
-			if (!player.isAlive() || player.isSpectator() || !inside(player, event, SUBTITLE_WIDTH_FACTOR)
-					|| !forced && event.closingRemaining(player.position()) >= 0) {
+			if (sent.contains(player.getUUID()) || !player.isAlive() || player.isSpectator()
+					|| !player.level().dimension().equals(event.dimension())) {
 				continue;
 			}
-			if (closed.computeIfAbsent(event.id(), _ -> new HashSet<>()).add(player.getUUID())) {
+
+			var lock = locks.get(player);
+			boolean interrupted = forced && lock != null && lock.event().equals(event.id());
+			double station = event.route().nearest(player.position(), 0, event.route().length());
+			if (!forced && event.closingRemaining(station) >= 0
+					|| !interrupted && !Double.isFinite(corridorDistanceSquared(player, event, station))) {
+				continue;
+			}
+
+			if (sent.add(player.getUUID())) {
 				skip(player, event.id());
 				sendBanner(player, event.id(), false);
 			}
@@ -216,6 +220,6 @@ public class MidnightCleanupOpening {
 	private record Observation(long tick, double arrival, boolean inside) {
 	}
 
-	private record Lock(UUID event, int until, float startYaw, float startPitch, float yaw, float pitch) {
+	private record Lock(UUID event, int until) {
 	}
 }

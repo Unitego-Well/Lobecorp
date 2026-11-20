@@ -1,45 +1,27 @@
 package org.unitego.lobecorp.client.horde;
 
-import com.google.gson.JsonParser;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class HordeOptimizationTest {
 	@Test
-	public void failureSequenceSurvivesFrameResetForStrictBenchmarkValidation() {
-		long before = HordeRenderMetrics.failureSequence();
-		HordeRenderMetrics.beginFrame(false);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.FAILURES, 1);
-		HordeRenderMetrics.endFrame();
-		HordeRenderMetrics.beginFrame(false);
-		assertEquals(0, HordeRenderMetrics.value(HordeRenderMetrics.Counter.FAILURES));
-		assertEquals(before + 1, HordeRenderMetrics.failureSequence());
-		HordeRenderMetrics.endFrame();
-	}
-
-	@TempDir
-	public Path temporary;
-
-	@Test
 	public void coverageReusesGeometryButHonorsLightHeightChanges() {
 		var cache = new HordeLightCoverage();
 		var bounds = new AABB(-17, -32, -1, 16, 48, 1);
-		long[] first = cache.candidates(bounds, -1, 2, 0);
-		assertSame(first, cache.candidates(bounds, -1, 2, 1));
-		assertEquals(1, cache.builds());
+		cache.beginTick(0);
+		long[] first = cache.candidates(bounds, -1, 2);
+		cache.beginTick(1);
+		assertSame(first, cache.candidates(bounds, -1, 2));
 		for (long key : first) {
 			assertTrue(SectionPos.y(key) >= -1 && SectionPos.y(key) < 2);
 		}
-		assertNotSame(first, cache.candidates(bounds, 0, 1, 2));
-		assertEquals(2, cache.builds());
+		cache.beginTick(2);
+		assertNotSame(first, cache.candidates(bounds, 0, 1));
 	}
 
 	@Test
@@ -48,27 +30,31 @@ public class HordeOptimizationTest {
 		var calls = new AtomicInteger();
 		long low = SectionPos.asLong(-1875000, -4, 1874999);
 		long high = SectionPos.asLong(-1875000, 19, 1874999);
-		assertTrue(cache.loaded(low, 0, column -> {
+		cache.beginTick(0);
+		assertTrue(cache.loaded(low, column -> {
 			calls.incrementAndGet();
 			assertEquals(-1875000, SectionPos.x(column));
 			assertEquals(1874999, SectionPos.z(column));
 			return true;
 		}));
-		assertTrue(cache.loaded(high, 0, _ -> fail("同列同刻重复查询")));
-		assertFalse(cache.loaded(high, 1, _ -> {
+		assertTrue(cache.loaded(high, _ -> fail("同列同刻重复查询")));
+		cache.beginTick(1);
+		assertFalse(cache.loaded(high, _ -> {
 			calls.incrementAndGet();
 			return false;
 		}));
-		assertFalse(cache.loaded(low, 1, _ -> fail("未加载结果也应缓存")));
+		assertFalse(cache.loaded(low, _ -> fail("未加载结果也应缓存")));
 		assertEquals(2, calls.get());
 		cache.clear();
-		assertEquals(0, cache.queries());
+		cache.beginTick(1);
+		assertTrue(cache.loaded(low, _ -> true));
 	}
 
 	@Test
 	public void farWorldCoverageKeepsVanillaSectionCoordinateBits() {
 		var cache = new HordeLightCoverage();
-		long[] values = cache.candidates(new AABB(29999984, 0, -30000000, 29999999, 15, -29999985), -4, 20, 0);
+		cache.beginTick(0);
+		long[] values = cache.candidates(new AABB(29999984, 0, -30000000, 29999999, 15, -29999985), -4, 20);
 		assertEquals(1, values.length);
 		assertEquals(1874999, SectionPos.x(values[0]));
 		assertEquals(-1875000, SectionPos.z(values[0]));
@@ -91,42 +77,4 @@ public class HordeOptimizationTest {
 		assertArrayEquals(new int[0], new HordeVertexLayout(new int[0], 14, 1000).ends());
 	}
 
-	@Test
-	public void cpuCaptureSavesEarlyFailurePhaseAndMissingGpuAsNull() throws Exception {
-		Path path = temporary.resolve("stages.jsonl");
-		HordeRenderMetrics.start(path, false);
-		try {
-			HordeRenderMetrics.phase(HordeRenderMetrics.Phase.STABILIZE);
-			HordeRenderMetrics.beginFrame(true);
-			long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.PREPARE);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.FAILURES, 1);
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.PREPARE, started);
-			HordeRenderMetrics.endFrame();
-		} finally {
-			HordeRenderMetrics.finish();
-		}
-		var lines = Files.readAllLines(path);
-		var header = JsonParser.parseString(lines.getFirst()).getAsJsonObject();
-		assertEquals(1, header.get("frames").getAsInt());
-		assertFalse(header.get("gpu_enabled").getAsBoolean());
-		var row = JsonParser.parseString(lines.get(1)).getAsJsonObject();
-		assertEquals("STABILIZE", row.get("phase").getAsString());
-		assertEquals(1, row.getAsJsonObject("counts").get("failures").getAsInt());
-		var prepare = row.getAsJsonObject("stages").getAsJsonObject("prepare");
-		assertEquals(1, prepare.get("calls").getAsInt());
-		assertTrue(prepare.get("gpu_sample_ns").isJsonNull());
-	}
-
-	@Test
-	public void captureOwnershipIsNotOverwrittenAndZeroFramesStillSave() throws Exception {
-		Path path = temporary.resolve("empty.jsonl");
-		HordeRenderMetrics.start(path, false);
-		try {
-			assertThrows(IllegalStateException.class, () -> HordeRenderMetrics.start(temporary.resolve("other.jsonl"), false));
-		} finally {
-			HordeRenderMetrics.finish();
-		}
-		assertEquals(1, Files.readAllLines(path).size());
-		assertFalse(Files.exists(temporary.resolve("other.jsonl")));
-	}
 }

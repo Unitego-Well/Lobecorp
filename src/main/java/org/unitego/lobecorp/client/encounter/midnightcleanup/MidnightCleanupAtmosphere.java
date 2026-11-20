@@ -21,7 +21,7 @@ import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -31,7 +31,7 @@ public class MidnightCleanupAtmosphere {
 	private static final DirectionalSkyCoverage SKY = new DirectionalSkyCoverage(
 			new DirectionalSkyCoverage.Profile(MidnightCleanupEncounter.SKY_MINIMUM_COVERAGE, MidnightCleanupEncounter.SKY_NEAR_DISTANCE,
 					MidnightCleanupEncounter.SKY_FAR_DISTANCE, MidnightCleanupEncounter.SKY_LATERAL_FADE, MidnightCleanupEncounter.SKY_RESPONSE_TICKS));
-	private static final Map<UUID, Double> started = new HashMap<>();
+	private static final Map<UUID, Opening> started = new LinkedHashMap<>();
 	private static final PostEffectStack SCREEN = new PostEffectStack();
 	private static ClientLevel world;
 	private static double sampledAt = Double.NaN;
@@ -73,15 +73,14 @@ public class MidnightCleanupAtmosphere {
 			resetPresence();
 			world = level;
 		}
-		if (!started.containsKey(event)) {
-			started.put(event, (double) level.getGameTime());
-			if (strength == 0) {
-				selected = event;
-				double radians = Math.toRadians(yaw);
-				direction = new Vec3(-Math.sin(radians), 0, Math.cos(radians));
-				SKY.reset(direction);
-				coverage = SKY.minimum(direction).coverage();
-			}
+		double radians = Math.toRadians(yaw);
+		var facing = new Vec3(-Math.sin(radians), 0, Math.cos(radians));
+		if (started.putIfAbsent(event, new Opening(level.getGameTime(), facing)) == null
+				&& selected == null && skyStrength == 0) {
+			selected = event;
+			direction = facing;
+			SKY.reset(facing);
+			coverage = SKY.minimum(facing).coverage();
 		}
 	}
 
@@ -160,32 +159,45 @@ public class MidnightCleanupAtmosphere {
 		double chosenCoverage = -1;
 		boolean insideWave = false;
 		if (HordeVisualConfig.ENABLED.get() && player.isAlive() && !player.isSpectator()) {
+			var observer = player.position();
 			for (var event : events) {
-				if (!event.ready || event.failed || event.tide == null || !MidnightCleanupEncounter.ID.equals(event.profile)
-						|| event.time(partial) >= event.stop + event.length / event.speed) {
+				if (!event.ready || event.failed || event.tide == null) {
 					continue;
 				}
 
-				double arrival = event.tide.particleStation(player.position()) / event.speed - event.time(partial);
-				Double began = started.get(event.id);
-				if (began == null) {
+				double time = event.time(partial);
+				if (time >= event.stop + event.length / event.speed) {
+					continue;
+				}
+
+				double projected = event.tide.particleStation(observer);
+				double arrival = HordePresenceUtil.arrival(projected, time, event.speed);
+				if (!started.containsKey(event.id)) {
 					if (arrival > 0) {
 						continue;
 					}
-					// 已到达的重连/迟到快照恢复既有氛围，不补播镜头。
-					began = now;
-					started.put(event.id, began);
+
+					// 已到达的重连快照从当前天空继续，不补播镜头。
+					started.put(event.id, new Opening(now, direction));
 				}
-				insideWave |= inside(event, player.position(), partial);
-				double time = event.time(partial);
-				double station = Math.clamp(event.tide.particleStation(player.position()),
-						HordePresenceUtil.tail(time, event.stop, event.speed, event.length),
-						HordePresenceUtil.head(time, event.speed, event.length));
-				if (event.tide.world(station, 0).distanceTo(player.position())
-						> MidnightCleanupEncounter.SKY_FAR_DISTANCE + event.rules.width() / 2) {
+
+				double head = HordePresenceUtil.head(time, event.speed, event.length);
+				double tail = HordePresenceUtil.tail(time, event.stop, event.speed, event.length);
+				double station = Math.clamp(projected, tail, head);
+				var center = event.tide.world(station, 0);
+				var forward = event.tide.forward(station);
+				double halfWidth = event.rules.width() / 2;
+				if (!insideWave) {
+					insideWave = HordePresenceUtil.contains(observer, projected,
+							station == projected ? center : event.tide.world(projected, 0),
+							station == projected ? forward : event.tide.forward(projected), tail, head, halfWidth);
+				}
+
+				if (center.distanceTo(observer) > MidnightCleanupEncounter.SKY_FAR_DISTANCE + halfWidth) {
 					continue;
 				}
-				var sample = sampleSky(event, player.position(), partial);
+
+				var sample = sampleSky(observer, event.tide.world(head, 0), center, forward, halfWidth, arrival);
 				double value = sample.coverage();
 				if (chosen == null || event.id.equals(selected) || !chosen.id.equals(selected) && value > chosenCoverage) {
 					chosen = event;
@@ -198,10 +210,16 @@ public class MidnightCleanupAtmosphere {
 		UUID pending = null;
 		if (chosen == null && HordeVisualConfig.ENABLED.get() && player.isAlive() && !player.isSpectator()) {
 			for (var entry : started.entrySet()) {
-				if (now - entry.getValue() < MidnightCleanupEncounter.OPENING_TICKS
+				if (now - entry.getValue().time() < MidnightCleanupEncounter.OPENING_TICKS
 						&& events.stream().noneMatch(event -> event.id.equals(entry.getKey()) && event.ready)) {
-					pending = entry.getKey();
-					break;
+					if (entry.getKey().equals(selected)) {
+						pending = selected;
+						break;
+					}
+
+					if (pending == null) {
+						pending = entry.getKey();
+					}
 				}
 			}
 		}
@@ -218,7 +236,7 @@ public class MidnightCleanupAtmosphere {
 			coverage = sample.coverage();
 		} else if (pending != null) {
 			selected = pending;
-			var sample = SKY.update(SKY.minimum(direction), elapsed);
+			var sample = SKY.update(SKY.minimum(started.get(pending).direction()), elapsed);
 			direction = sample.direction();
 			coverage = sample.coverage();
 		} else if (skyStrength == 0) {
@@ -228,25 +246,12 @@ public class MidnightCleanupAtmosphere {
 		}
 	}
 
-	private static DirectionalSkyCoverage.Sample sampleSky(HordeClient.ClientHorde event, Vec3 observer, float partial) {
-		double time = event.time(partial);
-		double head = HordePresenceUtil.head(time, event.speed, event.length);
-		double tail = HordePresenceUtil.tail(time, event.stop, event.speed, event.length);
-		double station = Math.clamp(event.tide.particleStation(observer), tail, head);
-		var sample = SKY.sample(observer, event.tide.world(head, 0), event.tide.world(station, 0),
-				event.tide.forward(station), event.rules.width() / 2);
-		double arrival = HordePresenceUtil.arrival(event.tide.particleStation(observer), time, event.speed);
+	private static DirectionalSkyCoverage.Sample sampleSky(Vec3 observer, Vec3 head, Vec3 center, Vec3 forward,
+	                                                       double halfWidth, double arrival) {
+		var sample = SKY.sample(observer, head, center, forward, halfWidth);
 		float approach = TimelineUtil.phase((float) arrival, MidnightCleanupEncounter.OPENING_WARNING_TICKS, 0);
 		float limit = MidnightCleanupEncounter.SKY_MINIMUM_COVERAGE + MidnightCleanupEncounter.SKY_APPROACH_COVERAGE * approach * approach;
 		return new DirectionalSkyCoverage.Sample(sample.direction(), Math.min(sample.coverage(), limit));
-	}
-
-	private static boolean inside(HordeClient.ClientHorde event, Vec3 point, float partial) {
-		double time = event.time(partial);
-		double station = event.tide.particleStation(point);
-		return HordePresenceUtil.contains(point, station, event.tide.world(station, 0), event.tide.forward(station),
-				HordePresenceUtil.tail(time, event.stop, event.speed, event.length),
-				HordePresenceUtil.head(time, event.speed, event.length), event.rules.width() / 2);
 	}
 
 	private static void resetPresence() {
@@ -277,6 +282,9 @@ public class MidnightCleanupAtmosphere {
 		}
 		effect = null;
 		failed = false;
+	}
+
+	private record Opening(double time, Vec3 direction) {
 	}
 
 	public record Sky(Vec3 direction, float strength, float coverage, float time) {

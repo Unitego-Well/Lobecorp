@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.config;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /// 默认使用A渲染，显式default保留旧A对照；实验项只改变渲染实现，不改变逻辑单位数量。
@@ -14,16 +15,12 @@ public enum HordePathVariant {
 			return valueOf(value.toUpperCase(Locale.ROOT));
 		} catch (IllegalArgumentException exception) {
 			throw new IllegalArgumentException("Unknown lobecorp.horde.variant: " + value
-					+ "; allowed: " + java.util.Arrays.toString(values()), exception);
+					+ "; allowed: " + Arrays.toString(values()), exception);
 		}
 	}
 
 	public static HordePathVariant current() {
 		return CURRENT;
-	}
-
-	public static boolean optimized() {
-		return true;
 	}
 
 	public static boolean motionKernel() {

@@ -14,6 +14,8 @@ import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -92,7 +94,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 			int z = gridOrigin.getZ() + index / columns * GRID_SPACING;
 			int variant = index % SweeperVariant.values().length;
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:sweeper30:" + context.seed() + ":" + noAi + ":" + index)
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					.getBytes(StandardCharsets.UTF_8));
 			specs.add(new BenchServerWorkload.Spec(uuid, x, z, noAi ? 0 : 32, level -> {
 				var sweeper = new Sweeper(OrdealEntityTypes.SWEEPER.get(), level);
 				sweeper.setVariant(SweeperVariant.values()[variant]);
@@ -317,7 +319,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 			if (!value.get("cleanup_complete").getAsBoolean()) {
 				throw new IllegalStateException("清道夫30环境探针清理未完成，详见环境制品");
 			}
-		} catch (java.io.IOException exception) {
+		} catch (IOException exception) {
 			throw new IllegalStateException("无法保存清道夫30基准环境", exception);
 		} finally {
 			environment = null;

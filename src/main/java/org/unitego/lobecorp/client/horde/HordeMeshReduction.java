@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.config.HordePathVariant;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -468,9 +467,8 @@ public class HordeMeshReduction {
 		var projection = cardProjection(full);
 		int count = CARD_DIRECTIONS * 4;
 		var vertices = new float[count * STRIDE];
-		// 优化路径只缓存一份八向几何；动画图集仍保留全部帧。
-		int geometryFrames = HordePathVariant.optimized() ? 1 : full.frames();
-		var frames = new float[geometryFrames * count * FRAME_STRIDE];
+		// 方向片共用一份几何，贴图保留全部动画帧。
+		var frames = new float[count * FRAME_STRIDE];
 		for (int face = 0; face < CARD_DIRECTIONS; face++) {
 			var normal = cardAxes(face)[2];
 			for (int corner = 0; corner < 4; corner++) {
@@ -483,12 +481,10 @@ public class HordeMeshReduction {
 				}
 				vertices[target + 3] = (face * 2 + (corner == 1 || corner == 2 ? 1 : 0)) / (CARD_DIRECTIONS * 2f);
 				vertices[target + 4] = corner >= 2 ? 1f : 0f;
-				for (int frame = 0; frame < geometryFrames; frame++) {
-					int posed = (frame * count + vertex) * FRAME_STRIDE;
-					for (int axis = 0; axis < 3; axis++) {
-						frames[posed + axis] = (float) point[axis];
-						frames[posed + 3 + axis] = (float) normal[axis];
-					}
+				int posed = vertex * FRAME_STRIDE;
+				for (int axis = 0; axis < 3; axis++) {
+					frames[posed + axis] = (float) point[axis];
+					frames[posed + 3 + axis] = (float) normal[axis];
 				}
 			}
 		}

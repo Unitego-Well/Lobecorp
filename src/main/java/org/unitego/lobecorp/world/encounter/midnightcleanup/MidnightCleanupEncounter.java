@@ -192,8 +192,6 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	public static final int CLEANUP_INTERVAL_MIN = 160;
 	public static final int CLEANUP_LOOP_INTERVAL_MIN = 8;
 	public static final int CLEANUP_END_DELAY = 28;
-	/// 代表声源点的最小间距平方，单位为格平方。
-	public static final int AUDIO_POINT_SEPARATION_SQUARED = 16;
 	public static final int SOUND_POINT_ATTEMPTS = 8;
 	/// 刀光频率在原粒子时间轴内采样，不复制权威配置倍率。
 	public static final int SLASH_INTERVAL_MIN = 1;

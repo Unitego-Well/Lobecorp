@@ -1,11 +1,8 @@
 #version 330
 uniform sampler2D LayerHistory;
-// 沿用原有112字节参数布局；矩阵与球体字段在散射中不使用。
 layout(std140) uniform HordeLayerMaskParameters {
-    mat4 LayerModelView;
     ivec4 MaskViewport;
     ivec4 MaskSettings;
-    vec4 MaskBounds;
 };
 uint decodeId(vec4 color) {
     uvec4 bytes = uvec4(round(color * 255.0));

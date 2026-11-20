@@ -5,6 +5,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
 	"client": [
+		"bench.HordePreparedAccessor",
+		"bench.HordeIterationLodMixin",
+		"bench.HordeIterationDepthMixin",
+		"bench.HordeDrawCaptureMixin",
 		"photon.performance.client.FXObjectMixin",
 		"photon.performance.client.EmitterMixin",
 		"photon.performance.client.ByteBufferBuilderMixin",

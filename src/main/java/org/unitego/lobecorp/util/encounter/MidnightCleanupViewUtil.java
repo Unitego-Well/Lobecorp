@@ -4,7 +4,7 @@ import net.minecraft.util.Mth;
 import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
-/// 服务端朝向锁与客户端演出共用的游戏刻时间轴；不依赖固定地图坐标。
+/// 深夜清扫运镜与演出时间轴。
 public class MidnightCleanupViewUtil {
 
 	public static final int IMPACT_END = MidnightCleanupEncounter.IMPACT_END;
@@ -16,8 +16,8 @@ public class MidnightCleanupViewUtil {
 	public static Angles sample(float startYaw, float startPitch, float targetYaw, float targetPitch, float age) {
 		float restore = phase(age, RECOVERY_START, CENTER_END);
 		float center = startYaw + Mth.wrapDegrees(targetYaw - startYaw);
-		float yaw = center + MidnightCleanupEncounter.viewYaw(age) * (1 - restore);
-		float pitch = targetPitch + MidnightCleanupEncounter.viewPitch(age) * (1 - restore);
+		float yaw = Mth.lerp(restore, center + MidnightCleanupEncounter.viewYaw(age), startYaw);
+		float pitch = Mth.lerp(restore, targetPitch + MidnightCleanupEncounter.viewPitch(age), startPitch);
 		return new Angles(yaw, Math.clamp(pitch, -90, 90));
 	}
 

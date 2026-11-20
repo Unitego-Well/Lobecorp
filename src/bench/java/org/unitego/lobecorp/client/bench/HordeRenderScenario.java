@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.bench;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
@@ -20,8 +21,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.client.horde.HordeClient;
-import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
-import org.unitego.lobecorp.client.horde.HordeRenderMetrics;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
@@ -33,6 +32,8 @@ import org.unitego.lobecorp.world.horde.HordeStartRequest;
 import org.unitego.lobecorp.world.horde.HordeStopMode;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -76,13 +77,12 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 	private int temporaryHeightSamples;
 	private boolean initialized;
 	private boolean previousEnabled;
-	private boolean ownsStageCapture;
+	private HordeDrawCapture draws;
 	private boolean ownsEvent;
 	private boolean poseSaved;
 	private boolean configurationSaved;
 	private UUID gpuCaptureToken;
 	private HordeBenchmarkEnvironment environment;
-	private long renderFailureBaseline;
 	private static final BenchMetricDescriptor VISIBLE_PIXELS = new BenchMetricDescriptor(
 			"lobecorp.horde_render.visible_pixels", "count", MetricDirection.NEUTRAL);
 	private static final BenchMetricDescriptor WARDEN_COUNT = new BenchMetricDescriptor(
@@ -106,21 +106,8 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 	private boolean measureComplete;
 	private int visiblePixels = -1;
 	private int[] visibleBounds = new int[0];
-	private static final BenchMetricDescriptor[] STAGE_CPU = Arrays.stream(HordeRenderMetrics.Stage.values())
-			.map(stage -> new BenchMetricDescriptor("lobecorp.horde.stage." + stage.name().toLowerCase(Locale.ROOT) + ".cpu", "ns", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-	private static final BenchMetricDescriptor DRAW_GPU = new BenchMetricDescriptor(
-			"lobecorp.horde.draw_gpu_elapsed", "ns", MetricDirection.NEUTRAL);
-	private static final BenchMetricDescriptor[] STAGE_GPU = Arrays.stream(HordeRenderMetrics.Stage.values())
-			.map(stage -> new BenchMetricDescriptor("lobecorp.horde.stage." + stage.name().toLowerCase(Locale.ROOT) + ".gpu_frame_sum", "ns", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-	private static final BenchMetricDescriptor[] COUNTERS = Arrays.stream(HordeRenderMetrics.Counter.values())
-			.map(counter -> new BenchMetricDescriptor("lobecorp.horde." + counter.name().toLowerCase(Locale.ROOT), counter == HordeRenderMetrics.Counter.PENETRATION_MAX ? "microblocks" : counter.name().endsWith("_BYTES") ? "bytes" : "count", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-
 	@Override
 	public void setup(BenchClientContext context) {
-		renderFailureBaseline = HordeRenderMetrics.failureSequence();
 		originalPose = context.automation().pose();
 		poseSaved = true;
 		origin = context.player().position();
@@ -144,17 +131,14 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		BenchWindow.ensure(window);
 		BenchSpark.start(context);
 		setNight(context);
-		HordeRenderMetrics.start(context.resultDirectory().resolve("artifacts/stages/horde-stages.jsonl"),
-				true, HordeRenderMetrics.GpuMode.FULL_STAGE_SUM);
-		ownsStageCapture = true;
+		draws = HordeDrawCapture.start(context.resultDirectory().resolve("artifacts/horde-camera-draws.jsonl"));
 	}
 
 	@Override
 	public BenchClientStepResult stabilize(BenchClientContext context) {
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.STABILIZE);
+		draws.phase(HordeDrawCapture.Phase.STABILIZE);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
-		requireGpuProgress();
 		if (!initialized && !initialize(context)) {
 			return BenchClientStepResult.CONTINUE;
 		}
@@ -335,7 +319,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				wardenRepicks++;
 			}
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:horde-warden:" + context.seed() + ":" + index)
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					.getBytes(StandardCharsets.UTF_8));
 			int anchorX = x;
 			int anchorZ = z;
 			specs.add(new BenchServerWorkload.Spec(uuid, anchorX, anchorZ, 32, level -> {
@@ -464,13 +448,12 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult warmup(BenchClientContext context) {
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.WARMUP);
+		draws.phase(HordeDrawCapture.Phase.WARMUP);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
-		requireGpuProgress();
 		advance();
 		if (++phaseTicks < LobecorpBenchConfig.WARMUP_TICKS) {
 			return BenchClientStepResult.CONTINUE;
@@ -504,26 +487,13 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult measure(BenchClientContext context) {
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.MEASURE);
+		draws.phase(HordeDrawCapture.Phase.MEASURE);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
 		BenchSpark.capture(context, "horde-profile.txt");
-		requireGpuProgress();
-		drainGpu(context);
-		if (phaseTicks > 0 && context.frames().sampleCount() > firstFrame) {
-			for (var stage : HordeRenderMetrics.Stage.values()) {
-				context.metrics().record(STAGE_CPU[stage.ordinal()], HordeRenderMetrics.cpu(stage));
-			}
-			for (var counter : HordeRenderMetrics.Counter.values()) {
-				long value = HordeRenderMetrics.value(counter);
-				if (value >= 0) {
-					context.metrics().record(COUNTERS[counter.ordinal()], value);
-				}
-			}
-		}
 		advance();
 		if (phaseTicks == 0) {
 			firstFrame = context.frames().sampleCount();
@@ -534,7 +504,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				throw new IllegalStateException("已有GPU捕获正在进行，不能替换其他捕获");
 			}
 			environment = new HordeBenchmarkEnvironment();
-			gpuCaptureToken = PhotonFrameCapture.start("horde_bench_gpu", 30, HordeRenderMetrics::worldGpuFrame);
+			gpuCaptureToken = PhotonFrameCapture.start("horde_bench_gpu", 30, () -> true);
 		}
 		if (wardenWorkload != null) {
 			context.metrics().record(WARDEN_COUNT, wardenWorkload.synced(context));
@@ -544,11 +514,11 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (configuredCount < 0) {
 			this.count = (int) Math.min(Integer.MAX_VALUE, count);
 		} else if (count != this.count) {
-			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeGpuRenderer.statistics());
+			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeClient.statistics());
 		}
 		context.metrics().record(INSTANCES, count);
 		if (HordeClient.batches().stream().anyMatch(batch -> batch.event().failed)) {
-			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeGpuRenderer.statistics());
+			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeClient.statistics());
 		}
 		int total = LobecorpBenchConfig.hordeMeasureTicks();
 		// 避让视觉取证：早期/后期各截一张，沿用同一第一人称位姿，供矩阵轮次对比“两侧绕过、不停顿”。
@@ -580,13 +550,15 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 
 	@Override
 	public void verify(BenchClientContext context) throws Exception {
-		drainGpu(context);
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.VERIFY);
-		requireGpuProgress();
+		draws.phase(HordeDrawCapture.Phase.VERIFY);
+		if (draws.failures() != 0) {
+			throw new AssertionError("基准期间浪潮绘制失败：" + HordeClient.statistics());
+		}
+
 		if (!measureComplete || context.frames().sampleCount() <= firstFrame || screenshotPath == null
 				|| baselineScreenshotPath == null
 				|| !Files.isRegularFile(screenshotPath) || !Files.isRegularFile(baselineScreenshotPath)
-				|| !realEvent && !HordeGpuRenderer.statistics().contains("instances=" + count)) {
+				|| !realEvent && draws.instances() != count) {
 			throw new AssertionError("GPU horde did not produce the expected drawing and contrast screenshots");
 		}
 		if (passAScreenshot == null || !passAScreenshot.isDone() || passBScreenshot == null || !passBScreenshot.isDone()) {
@@ -685,12 +657,11 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 
 	@Override
 	public void teardown(BenchClientContext context) throws Exception {
-		Throwable failure = null;
-		if (ownsStageCapture) {
-			failure = cleanup(failure, () -> HordeRenderMetrics.phase(HordeRenderMetrics.Phase.TEARDOWN));
+		if (draws != null) {
+			draws.phase(HordeDrawCapture.Phase.TEARDOWN);
 		}
-		failure = cleanup(failure, () -> saveEnvironment(context));
-		failure = cleanup(failure, () -> saveStages(context));
+		Throwable failure = cleanup(null, () -> saveEnvironment(context));
+		failure = cleanup(failure, () -> saveDraws(context));
 		failure = cleanup(failure, BenchSpark::stop);
 		failure = cleanup(failure, BenchWindow::restore);
 		if (wardenWorkload != null) {
@@ -779,18 +750,12 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		return previous;
 	}
 
-	private void drainGpu(BenchClientContext context) {
-		HordeRenderMetrics.drainGpuSums((stage, nanos) -> context.metrics().record(STAGE_GPU[stage.ordinal()], nanos));
-		HordeRenderMetrics.drainDrawTotals(nanos -> context.metrics().record(DRAW_GPU, nanos));
-	}
-
 	private void saveEnvironment(BenchClientContext context) {
 		if (environment == null) {
 			return;
 		}
 		environment.close();
 		var value = environment.snapshot();
-		value.add("render_resources", HordeGpuRenderer.resourceStatistics());
 		value.addProperty("camera_pose", context.automation().pose().toString());
 		value.addProperty("camera_ground_y", groundY);
 		value.addProperty("camera_eye_height_above_ground", context.automation().pose().y() - groundY);
@@ -841,7 +806,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (wardenWorkload != null) {
 			var wardenList = new JsonArray();
 			for (var uuid : wardenWorkload.uuids()) {
-				var warden = new com.google.gson.JsonObject();
+				var warden = new JsonObject();
 				warden.addProperty("uuid", uuid.toString());
 				var entity = context.level().getEntity(uuid);
 				warden.addProperty("client_present", entity != null);
@@ -857,9 +822,8 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		}
 		value.addProperty("unlimited_benchmark_fallback", configuredCount == -1);
 		value.addProperty("route", "(160,y,0) -> (-160,y,0), relative to benchmark origin");
-		value.addProperty("stage_capture_mode", "FULL_STAGE_SUM");
-		value.addProperty("gpu_window", "World: 30 seconds; stage sum and Horde draw total: whole capture; three non-nested cohorts share render_frame_id");
-		value.addProperty("metric_sample_scope", "CPU and counters: latest completed Horde draw per client tick after MEASURE begins; GPU: every fully covered MEASURE stage row");
+		value.addProperty("draw_metrics_source", "artifacts/horde-camera-draws.jsonl");
+		value.addProperty("gpu_window", "whole world frames during the 30 second capture");
 		value.addProperty("event_header", header == null ? null : header.toString());
 		var output = context.resultDirectory().resolve("artifacts/stages/horde-environment.json");
 		try {
@@ -876,23 +840,13 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		}
 	}
 
-	private void requireGpuProgress() {
-		if (HordeRenderMetrics.failureSequence() != renderFailureBaseline) {
-			throw new AssertionError("群体GPU绘制曾失败，不能仅以实例计数判定通过：" + HordeGpuRenderer.statistics());
-		}
-	}
-
-	private void saveStages(BenchClientContext context) {
-		if (!ownsStageCapture) {
-			return;
-		}
-		ownsStageCapture = false;
-		try {
-			var path = HordeRenderMetrics.finish();
-			drainGpu(context);
-			context.artifacts().register(path, "application/x-ndjson");
-		} catch (IOException exception) {
-			throw new IllegalStateException("群体阶段统计保存失败", exception);
+	private void saveDraws(BenchClientContext context) {
+		if (draws != null) {
+			try {
+				context.artifacts().register(draws.finish(), "application/x-ndjson");
+			} catch (IOException failure) {
+				throw new UncheckedIOException("无法保存浪潮绘制采样", failure);
+			}
 		}
 	}
 }

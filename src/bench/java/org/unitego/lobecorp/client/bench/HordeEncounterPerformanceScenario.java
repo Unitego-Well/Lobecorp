@@ -3,7 +3,6 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
@@ -24,6 +23,9 @@ import org.unitego.lobecorp.world.horde.HordeStartRequest;
 import org.unitego.lobecorp.world.horde.HordeStartResult;
 import org.unitego.lobecorp.world.horde.HordeStopMode;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,7 +45,6 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 	private static final long SPARK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(30);
 	private final JsonArray samples = new JsonArray();
 	private CompletableFuture<HordeStartResult> start;
-	private long failures;
 	private long lastFrame = -1;
 	private int warmupTicks;
 	private volatile long eventStartTick;
@@ -52,7 +53,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 	private final Path log = Path.of("logs/latest.log");
 	private int measureTicks;
 	private long nonemptySamples;
-	private boolean stageOwned;
+	private HordeDrawCapture draws;
 	private boolean sparkOwned;
 	private final HordeEncounterSpark spark = new HordeEncounterSpark();
 	private boolean stopped;
@@ -60,7 +61,6 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 	private UUID gpuToken;
 	private boolean encounterRemoved;
 	private long actualMeasureStartTick = -1;
-	private long positiveStageFrames;
 	private long measureStartNs;
 	private long measureEndNs;
 	private long captureEndNs;
@@ -87,11 +87,8 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		}
 
 		captureStartNs = System.nanoTime();
-		failures = HordeRenderMetrics.failureSequence();
-		gpuToken = PhotonFrameCapture.start("horde_encounter_performance", PhotonFrameCapture.maxSeconds(), HordeRenderMetrics::worldGpuFrame);
-		HordeRenderMetrics.start(context.resultDirectory().resolve("artifacts/stages/horde-encounter-stages.jsonl"),
-				true, HordeRenderMetrics.GpuMode.FULL_STAGE_SUM);
-		stageOwned = true;
+		gpuToken = PhotonFrameCapture.start("horde_encounter_performance", PhotonFrameCapture.maxSeconds(), () -> true);
+		draws = HordeDrawCapture.start(context.resultDirectory().resolve("artifacts/horde-encounter-draws.jsonl"));
 		var center = context.player().position();
 		double angle = Math.toRadians(context.player().getYRot());
 		var offset = new Vec3(-Math.sin(angle), 0, Math.cos(angle)).scale(MidnightCleanupEncounter.TEMPLATE_LENGTH / 2);
@@ -121,7 +118,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult stabilize(BenchClientContext context) {
-		observe(context, HordeRenderMetrics.Phase.STABILIZE);
+		observe(context, HordeDrawCapture.Phase.STABILIZE);
 		if (!start.isDone()) {
 			return BenchClientStepResult.CONTINUE;
 		}
@@ -132,7 +129,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult warmup(BenchClientContext context) {
-		observe(context, HordeRenderMetrics.Phase.WARMUP);
+		observe(context, HordeDrawCapture.Phase.WARMUP);
 		warmupTicks++;
 		return eventTick(context) >= measureStartTick ? BenchClientStepResult.COMPLETE : BenchClientStepResult.CONTINUE;
 	}
@@ -148,13 +145,13 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 			}
 		}
 		if (eventTick(context) < measureStartTick + MEASURE_TICKS) {
-			observe(context, HordeRenderMetrics.Phase.MEASURE);
+			observe(context, HordeDrawCapture.Phase.MEASURE);
 			measureTicks++;
 			return BenchClientStepResult.CONTINUE;
 		}
 
 		measureEndNs = System.nanoTime();
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.VERIFY);
+		draws.phase(HordeDrawCapture.Phase.VERIFY);
 		return BenchClientStepResult.COMPLETE;
 	}
 
@@ -212,11 +209,8 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		}
 	}
 
-	private void observe(BenchClientContext context, HordeRenderMetrics.Phase phase) {
-		HordeRenderMetrics.phase(phase);
-		if (HordeRenderMetrics.failureSequence() != failures) {
-			throw new AssertionError("本轮出现Horde渲染错误");
-		}
+	private void observe(BenchClientContext context, HordeDrawCapture.Phase phase) {
+		draws.phase(phase);
 		long frame = context.frames().sampleCount();
 		if (frame == lastFrame) {
 			return;
@@ -235,7 +229,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		}
 		long instances = HordeClient.batches().stream().mapToLong(HordeClient.Batch::count).sum();
 		row.addProperty("submittedInstances", instances);
-		if (phase == HordeRenderMetrics.Phase.MEASURE && instances > 0) {
+		if (phase == HordeDrawCapture.Phase.MEASURE && instances > 0) {
 			nonemptySamples++;
 		}
 		long window = context.minecraft().getWindow().handle();
@@ -256,16 +250,16 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		}
 		try (var input = Files.newInputStream(log)) {
 			input.skipNBytes(logOffset);
-			var text = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			var text = new String(input.readAllBytes(), StandardCharsets.UTF_8);
 			if (text.lines().anyMatch(line -> line.contains("/ERROR]") || line.contains("/FATAL]"))) {
 				throw new AssertionError("本轮新增错误日志，包含动画错误时同样判fail");
 			}
 		}
-		if (nonemptySamples == 0 || HordeRenderMetrics.failureSequence() != failures) {
+		if (nonemptySamples == 0 || draws.positiveMeasureFrames() == 0 || draws.failures() != 0) {
 			throw new AssertionError("workloadCorrect失败：空负载或渲染错误");
 		}
-		if (HordePathVariant.layered() && HordeVisualConfig.LAYER_COUNT.get() > 0 && !HordeGpuRenderer.layerSupported()) {
-			throw new AssertionError("分层剔除未受支持：" + HordeGpuRenderer.layerStatus());
+		if (HordePathVariant.layered() && HordeVisualConfig.LAYER_COUNT.get() > 0 && draws.layerFailure() != null) {
+			throw new AssertionError("分层剔除未受支持：" + draws.layerFailure());
 		}
 		verified = true;
 		writeReport(context, false);
@@ -273,7 +267,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 
 	private void writeReport(BenchClientContext context, boolean correct) throws Exception {
 		var report = new JsonObject();
-		report.addProperty("schemaVersion", 1);
+		report.addProperty("schemaVersion", 2);
 		report.addProperty("variantSchemaVersion", 2);
 		report.addProperty("variantMode", HordePathVariant.current().name().toLowerCase(Locale.ROOT));
 		var flags = new JsonObject();
@@ -293,9 +287,10 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		flags.addProperty("policyShaderPackActive", HordeRenderPolicy.settings().shaderPackActive());
 		flags.addProperty("layered", HordePathVariant.layered());
 		flags.addProperty("layerCount", HordeVisualConfig.LAYER_COUNT.get());
-		flags.addProperty("layerSupported", HordeGpuRenderer.layerSupported());
-		flags.addProperty("layerStatus", HordeGpuRenderer.layerStatus());
-		flags.addProperty("layerVisibleCount", HordeGpuRenderer.layerVisibleCount());
+		if (draws != null && draws.layerStatus() != null) {
+			flags.addProperty("layerSupported", draws.layerFailure() == null);
+			flags.addProperty("layerStatus", draws.layerStatus());
+		}
 		report.add("effectiveFlags", flags);
 		report.addProperty("testConditionsVersion", 3);
 		report.addProperty("debugOverlayPolicy", "vanilla_API_hidden_at_setup; Bench_only_open_request_guard; assert_unchanged_in_observe; no_OS_input");
@@ -318,7 +313,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		report.addProperty("sparkLocalPath", HordeEncounterSpark.LOCAL_PATH);
 		report.addProperty("sparkSaved", spark.saved());
 		report.addProperty("sparkLocalValidated", spark.saved());
-		report.addProperty("stageMetricsSource", "artifacts/stages/horde-encounter-stages.jsonl");
+		report.addProperty("drawMetricsSource", "artifacts/horde-encounter-draws.jsonl");
 		report.addProperty("serverUnitsScope", "not_collected_no_mob_or_render_count_substitution");
 		report.addProperty("eventId", start != null && start.isDone() && !start.isCompletedExceptionally()
 				? String.valueOf(start.join().eventId()) : "unavailable");
@@ -326,7 +321,10 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		report.addProperty("length", MidnightCleanupEncounter.TEMPLATE_LENGTH);
 		report.addProperty("durationTicks", MidnightCleanupEncounter.TEMPLATE_TICKS);
 		report.addProperty("nonemptyMeasureSamples", nonemptySamples);
-		report.addProperty("positiveStageFrames", positiveStageFrames);
+		if (draws != null) {
+			report.addProperty("positiveMeasureDraws", draws.positiveMeasureFrames());
+			report.addProperty("renderFailures", draws.failures());
+		}
 		report.addProperty("actualMeasureStartEventTick", actualMeasureStartTick);
 		report.addProperty("warmupTicks", warmupTicks);
 		report.addProperty("measureStartEventTick", measureStartTick);
@@ -347,63 +345,47 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 		}
 		stopped = true;
 		try {
-			HordeRenderMetrics.phase(HordeRenderMetrics.Phase.TEARDOWN);
-			captureEndNs = System.nanoTime();
-			if (sparkOwned) {
-				spark.stop(context);
-				sparkOwned = false;
-			}
-			if (gpuToken != null) {
-				boolean completeCapture = PhotonFrameCapture.active();
-				PhotonFrameCapture.stop();
-				var capture = PhotonFrameCapture.snapshot();
-				if (!completeCapture || !capture.has("capture_id")
-						|| !gpuToken.toString().equals(capture.get("capture_id").getAsString())
-						|| !capture.has("saved_path") || capture.get("saved_path").isJsonNull()) {
-					throw new AssertionError("GPU全程捕获提前结束或未保存，时长/容量上限不能视为完整");
+			try {
+				if (draws != null) {
+					draws.phase(HordeDrawCapture.Phase.TEARDOWN);
 				}
-				var gpu = context.resultDirectory().resolve("artifacts/gpu/horde-encounter-gpu.json");
-				Files.createDirectories(gpu.getParent());
-				Files.copy(Path.of(capture.get("saved_path").getAsString()), gpu, StandardCopyOption.REPLACE_EXISTING);
-				context.artifacts().register(gpu, "application/json");
-			}
-			var stages = HordeRenderMetrics.finish();
-			stageOwned = false;
-			context.artifacts().register(stages, "application/x-ndjson");
-			try (var lines = Files.lines(stages)) {
-				var header = JsonParser.parseString(lines.findFirst().orElseThrow()).getAsJsonObject();
-				if (header.get("frames").getAsLong() == 0 || header.get("gpu_completed").getAsLong() == 0
-						|| header.get("gpu_errors").getAsLong() != 0) {
-					throw new AssertionError("阶段GPU采集为空或存在错误");
+				captureEndNs = System.nanoTime();
+				if (sparkOwned) {
+					spark.stop(context);
+					sparkOwned = false;
+				}
+				if (gpuToken != null) {
+					boolean completeCapture = PhotonFrameCapture.active();
+					PhotonFrameCapture.stop();
+					var capture = PhotonFrameCapture.snapshot();
+					if (!completeCapture || !capture.has("capture_id")
+							|| !gpuToken.toString().equals(capture.get("capture_id").getAsString())
+							|| !capture.has("saved_path") || capture.get("saved_path").isJsonNull()) {
+						throw new AssertionError("GPU全程捕获提前结束或未保存，时长/容量上限不能视为完整");
+					}
+					var gpu = context.resultDirectory().resolve("artifacts/gpu/horde-encounter-gpu.json");
+					Files.createDirectories(gpu.getParent());
+					Files.copy(Path.of(capture.get("saved_path").getAsString()), gpu, StandardCopyOption.REPLACE_EXISTING);
+					context.artifacts().register(gpu, "application/json");
+				}
+				long deadline = System.nanoTime() + SPARK_TIMEOUT_NS;
+				// 处理客户端队列中的网络/聊天任务，避免阻塞Spark回执投递。
+				context.minecraft().managedBlock(() -> {
+					try {
+						spark.capture(context);
+					} catch (IOException exception) {
+						throw new UncheckedIOException(exception);
+					}
+					return spark.saved() || System.nanoTime() >= deadline;
+				});
+				spark.requireSaved();
+			} finally {
+				if (draws != null) {
+					context.artifacts().register(draws.finish(), "application/x-ndjson");
 				}
 			}
-			try (var lines = Files.lines(stages)) {
-				positiveStageFrames = lines.skip(1).map(JsonParser::parseString).map(element -> element.getAsJsonObject())
-						.filter(row -> row.get("phase").getAsString().equals("MEASURE"))
-						.filter(row -> row.getAsJsonObject("counts").get("instances").getAsLong() > 0).count();
-			}
-			if (positiveStageFrames == 0) {
-				throw new AssertionError("稳定测量窗实际绘制实例为空");
-			}
-			long deadline = System.nanoTime() + SPARK_TIMEOUT_NS;
-			// 处理客户端队列中的网络/聊天任务，避免阻塞Spark回执投递。
-			context.minecraft().managedBlock(() -> {
-				try {
-					spark.capture(context);
-				} catch (java.io.IOException exception) {
-					throw new java.io.UncheckedIOException(exception);
-				}
-				return spark.saved() || System.nanoTime() >= deadline;
-			});
-			spark.requireSaved();
 			collectionComplete = true;
-			writeReport(context, verified);
 		} finally {
-			if (stageOwned) {
-				stageOwned = false;
-				var path = HordeRenderMetrics.finish();
-				context.artifacts().register(path, "application/x-ndjson");
-			}
 			if (start != null) {
 				var server = context.minecraft().getSingleplayerServer();
 				start.thenAcceptAsync(result -> {
@@ -415,7 +397,7 @@ public class HordeEncounterPerformanceScenario implements BenchClientScenario {
 						encounterRemoved = true;
 					}
 				}, server).get(30, TimeUnit.SECONDS);
-				writeReport(context, verified && collectionComplete && encounterRemoved && spark.saved() && positiveStageFrames > 0);
+				writeReport(context, verified && collectionComplete && encounterRemoved);
 				if (!encounterRemoved) {
 					throw new AssertionError("本次遭遇未清理完成");
 				}

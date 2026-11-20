@@ -6,58 +6,21 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/// 检查准备期快照的失效条件，以及删除同时间重复几何更新的等价前提；不初始化渲染器。
+/// 检查同一姿态时间的分割几何、退场和重入。
 public class HordeSplitPreparationTest {
 	@Test
-	public void snapshotDetectsDirectRegionChangesWithoutVersionChanges() throws ReflectiveOperationException {
-		var event = event();
-		event.regions.put("local", box(0));
-		var snapshot = snapshot(event, 20);
-		assertTrue(matches(snapshot, event, 20));
-
-		event.regions.put("local", box(4));
-		assertFalse(matches(snapshot, event, 20));
-		event.regions.put("local", box(0));
-		assertTrue(matches(snapshot, event, 20));
-		event.regions.put("target:other", box(8));
-		assertFalse(matches(snapshot, event, 20));
-		event.regions.clear();
-		assertFalse(matches(snapshot, event, 20));
-	}
-
-	@Test
-	public void timeAndOriginChangesInvalidateTheSnapshot() throws ReflectiveOperationException {
-		var event = event();
-		var snapshot = snapshot(event, 20);
-		assertFalse(matches(snapshot, event, 21));
-		assertFalse(matches(snapshot, event, 19));
-		assertFalse(matches(snapshot, event, Double.NaN));
-		assertFalse(matches(snapshot(event, Double.NaN), event, Double.NaN));
-		event.origin = new Vec3(1, 0, 0);
-		assertFalse(matches(snapshot, event, 20));
-		event.origin = Vec3.ZERO;
-		assertTrue(matches(snapshot, event, 20));
-	}
-
-	@Test
-	public void separatePreparationsObserveSameTimeRegionChangesAndRebuild() throws ReflectiveOperationException {
-		var event = event();
-		var first = snapshot(event, 20);
-		event.regions.put("local", box(0));
-		var second = snapshot(event, 20);
-		assertFalse(matches(first, event, 20));
-		assertTrue(matches(second, event, 20));
-
-		event.split.updateCircles(event.regions, event.origin, 20);
-		assertEquals(0, event.split.circles().getFirst().radius());
-		event.split.close();
-		event.split.updateCircles(event.regions, event.origin, 20);
-		assertEquals(0, event.split.circles().getFirst().radius());
-		event.split.close();
+	public void closedSplitRebuildsAtTheSameTime() {
+		var regions = Map.of("local", box(0));
+		try (var split = new HordeSplitState()) {
+			split.updateCircles(regions, Vec3.ZERO, 20);
+			assertEquals(0, split.circles().getFirst().radius());
+			split.close();
+			split.updateCircles(regions, Vec3.ZERO, 20);
+			assertEquals(0, split.circles().getFirst().radius());
+		}
 	}
 
 	@Test
@@ -211,28 +174,6 @@ public class HordeSplitPreparationTest {
 
 	private static HordeClient.RegionBox centeredBox(double x, double z, double radius) {
 		return new HordeClient.RegionBox(x - radius, 0, z - radius, radius * 2, 2, radius * 2);
-	}
-
-	private static HordeClient.ClientHorde event() throws ReflectiveOperationException {
-		var constructor = HordeClient.ClientHorde.class.getDeclaredConstructor(UUID.class);
-		constructor.setAccessible(true);
-		var event = constructor.newInstance(UUID.randomUUID());
-		event.origin = Vec3.ZERO;
-		return event;
-	}
-
-	private static Object snapshot(HordeClient.ClientHorde event, double time) throws ReflectiveOperationException {
-		var type = Class.forName("org.unitego.lobecorp.client.horde.HordeGpuRenderer$SplitPreparation");
-		var constructor = type.getDeclaredConstructor(HordeClient.ClientHorde.class, double.class);
-		constructor.setAccessible(true);
-		return constructor.newInstance(event, time);
-	}
-
-	private static boolean matches(Object snapshot, HordeClient.ClientHorde event, double time)
-			throws ReflectiveOperationException {
-		var method = snapshot.getClass().getDeclaredMethod("matches", HordeClient.ClientHorde.class, double.class);
-		method.setAccessible(true);
-		return (boolean) method.invoke(snapshot, event, time);
 	}
 
 	private static HordeClient.RegionBox box(double x) {

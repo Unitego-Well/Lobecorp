@@ -12,7 +12,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
@@ -56,6 +55,8 @@ public class HordeClient {
 			String kind = packet.getStringOr("kind", "");
 			if (kind.equals("remove")) {
 				closeEvent(EVENTS.remove(id));
+				HordeGroundParticles.remove(id);
+				HordeClientHooks.removed(id);
 				SNAPSHOT_REQUESTS.remove(id);
 				HordeGpuRenderer.remove(id);
 				return;
@@ -184,11 +185,8 @@ public class HordeClient {
 
 	public static List<Batch> extract(float partialTick, Frustum frustum) {
 		ambientFrustum = frustum;
-		HordeDebugState.beginFrame();
-		HordeDebugState.setEvents(EVENTS.size());
-		long extractionStarted = HordeRenderMetrics.extractStarted();
 		var minecraft = Minecraft.getInstance();
-		if (minecraft.level == null || !HordeVisualConfig.ENABLED.get()) {
+		if (EVENTS.isEmpty() || minecraft.level == null || !HordeVisualConfig.ENABLED.get()) {
 			lastBatches = List.of();
 			return lastBatches;
 		}
@@ -199,9 +197,7 @@ public class HordeClient {
 				HordeGpuRenderer.requestResources(event.visual);
 			}
 		}
-		if (!EVENTS.isEmpty()) {
-			HordeGpuRenderer.prepareResources();
-		}
+		HordeGpuRenderer.prepareResources();
 
 		var camera = minecraft.gameRenderer.getMainCamera().position();
 		var batches = new ArrayList<Batch>();
@@ -248,22 +244,6 @@ public class HordeClient {
 			batches = limited;
 		}
 		lastBatches = List.copyOf(batches);
-		long submitted = 0;
-		for (var batch : lastBatches) {
-			submitted += batch.count();
-		}
-		HordeDebugState.setBatches(lastBatches.size(), submitted);
-		for (var event : EVENTS.values()) {
-			if (!event.ready || event.failed) {
-				continue;
-			}
-			double now = event.time(partialTick);
-			double head = HordeTide.head(now, event.speed);
-			HordeDebugState.setTide(head, Math.max(0, head - event.length), 0,
-					(long) Math.floor(Math.max(0, Math.min(head, event.length)) / event.rowSpacing()));
-			break;
-		}
-		HordeRenderMetrics.extracted(extractionStarted, lastBatches.size());
 		return lastBatches;
 	}
 
@@ -325,7 +305,7 @@ public class HordeClient {
 			rows += Math.max(0, HordeTide.head(now, event.speed) / event.rowSpacing());
 			splits += event.split.count();
 		}
-		return "blocks=" + lastBatches.size() + ", submitted=" + submitted + ", tideHead="
+		return "Horde events=" + EVENTS.size() + ", batches=" + lastBatches.size() + ", submitted=" + submitted + ", tideHead="
 				+ String.format("%.1f", head) + ", rows=" + Math.round(rows) + ", splits=" + splits;
 	}
 
@@ -351,7 +331,6 @@ public class HordeClient {
 		ambientFrustum = null;
 		HordeRendering.clear();
 		HordeClientHooks.closeSession();
-		HordeDebugState.reset();
 	}
 
 	public record Block(int index, double first, double last, int firstColumn, int columns, AABB bounds, Vec3 center) {
@@ -368,10 +347,9 @@ public class HordeClient {
 		private static final int REFINEMENT_TICKS = 5;
 		private static final double REGION_LINGER_TICKS = 30;
 		public final UUID id;
-		public final java.util.BitSet changedHeights = new java.util.BitSet();
-		public final java.util.BitSet changedRoute = new java.util.BitSet();
+		public final BitSet changedHeights = new BitSet();
+		public final BitSet changedRoute = new BitSet();
 		public final Map<String, RegionBox> regions = new TreeMap<>();
-		public final Map<String, RegionBox> previousRegions = new TreeMap<>();
 		/// 分割割圆表：CPU 平滑后上传，GPU 只做连续让步。
 		public final HordeSplitState split = new HordeSplitState();
 		/// 粒子快照随客户端事件拥有，不依赖可见GPU批次。
@@ -398,7 +376,6 @@ public class HordeClient {
 		private long pendingGeometryRevision = -1;
 		private final Map<Integer, HordeRoute.Node> pendingGeometry = new TreeMap<>();
 		public List<Block> blocks = List.of();
-		public double regionsChanged;
 		public float entityHeight;
 		public double length;
 		public double speed;
@@ -411,7 +388,6 @@ public class HordeClient {
 		public boolean presentationEnabled;
 		public int spawnCutoffTicks;
 		public boolean failed;
-		public long regionVersion;
 		/// 本地显示间距在接收事件头时固定，不参与服务端规则或同步。
 		private double rowSpacing = 1.8;
 		private double columnSpacing = 1.8;
@@ -611,7 +587,7 @@ public class HordeClient {
 				return;
 			}
 
-			var changed = new java.util.BitSet();
+			var changed = new BitSet();
 			refinements.entrySet().removeIf(entry -> {
 				int index = entry.getKey();
 				var refinement = entry.getValue();
@@ -643,6 +619,7 @@ public class HordeClient {
 			for (int node = dirtyRouteNodes.nextSetBit(0); node >= 0; node = dirtyRouteNodes.nextSetBit(node + 1)) {
 				updateRouteNode(node);
 			}
+			tide.refreshProjection(changed);
 			updateBlocks(dirtyGroups);
 		}
 
@@ -675,13 +652,11 @@ public class HordeClient {
 			heightColumns = nodes[0].heightCount();
 			groundWidth = nodes[0].sampleWidth();
 			heightData = new float[nodes.length * heightColumns];
-			if (HordePathVariant.optimized()) {
-				nodeMinimumHeights = new double[nodes.length];
-				nodeMaximumHeights = new double[nodes.length];
-				// prepareBlocks 会读取后续节点，必须先完成全路线极值缓存。
-				for (int i = 0; i < nodes.length; i++) {
-					updateHeightBounds(i);
-				}
+			nodeMinimumHeights = new double[nodes.length];
+			nodeMaximumHeights = new double[nodes.length];
+			// prepareBlocks 会读取后续节点，必须先完成全路线极值缓存。
+			for (int i = 0; i < nodes.length; i++) {
+				updateHeightBounds(i);
 			}
 			int lookupCount = (int) Math.ceil(length) + 1;
 			routeData = new float[Math.addExact(Math.multiplyExact(nodes.length, 16), lookupCount)];
@@ -738,9 +713,7 @@ public class HordeClient {
 			for (int h = 0; h < heightColumns; h++) {
 				heightData[index * heightColumns + h] = (float) (nodes[index].height((h / (double) (heightColumns - 1) - 0.5) * width) - origin.y);
 			}
-			if (HordePathVariant.optimized()) {
-				updateHeightBounds(index);
-			}
+			updateHeightBounds(index);
 			changedHeights.set(index);
 		}
 
@@ -817,20 +790,8 @@ public class HordeClient {
 					maxZ = Math.max(maxZ, z);
 				}
 			}
-			double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-			if (HordePathVariant.optimized()) {
-				minY = Math.min(nodeMinimumHeights[segment], nodeMinimumHeights[segment + 1]);
-				maxY = Math.max(nodeMaximumHeights[segment], nodeMaximumHeights[segment + 1]);
-			} else {
-				double width = groundWidth;
-				for (int i = segment; i <= segment + 1; i++) {
-					for (int h = 0; h < heightColumns; h++) {
-						double y = nodes[i].height((h / (double) (heightColumns - 1) - 0.5) * width);
-						minY = Math.min(minY, y);
-						maxY = Math.max(maxY, y);
-					}
-				}
-			}
+			double minY = Math.min(nodeMinimumHeights[segment], nodeMinimumHeights[segment + 1]);
+			double maxY = Math.max(nodeMaximumHeights[segment], nodeMaximumHeights[segment + 1]);
 			return new AABB(Math.min(a.x, b.x) + minX - MODEL_PADDING, minY - MODEL_PADDING,
 					Math.min(a.z, b.z) + minZ - MODEL_PADDING, Math.max(a.x, b.x) + maxX + MODEL_PADDING,
 					maxY + MODEL_PADDING, Math.max(a.z, b.z) + maxZ + MODEL_PADDING);
@@ -888,14 +849,9 @@ public class HordeClient {
 				lingeringTargets.put(memberKey, new LingeringGap(box, member, now + REGION_LINGER_TICKS));
 			}
 
-			if (!regions.equals(updated) || !previousRegions.equals(regions)) {
-				HordeDebugState.gapChanged();
-				previousRegions.clear();
-				previousRegions.putAll(regions);
+			if (!regions.equals(updated)) {
 				regions.clear();
 				regions.putAll(updated);
-				regionsChanged = now;
-				regionVersion++;
 			}
 		}
 

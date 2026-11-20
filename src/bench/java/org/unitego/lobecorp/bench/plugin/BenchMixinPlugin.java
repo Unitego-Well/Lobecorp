@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -17,6 +18,8 @@ public class BenchMixinPlugin implements IMixinConfigPlugin {
 	private static final Set<String> FAST_RUN_SCENARIOS = Set.of(
 			"lobecorp.photon-12-run-cow25", "lobecorp.photon-12-run-queen25",
 			"lobecorp.photon-12-run-laser3", "lobecorp.photon-12-run-blank45");
+	private static final Set<String> HORDE_DRAW_SCENARIOS = Set.of("lobecorp.horde-encounter-performance",
+			"lobecorp.horde-camera-diagnostic", "lobecorp.horde-tide-acceptance");
 	private static final Set<String> BENCH_MIXINS = Set.of(
 			"org.unitego.lobecorp.mixin.photon.performance.client.FXObjectMixin",
 			"org.unitego.lobecorp.mixin.photon.performance.client.EmitterMixin",
@@ -26,6 +29,10 @@ public class BenchMixinPlugin implements IMixinConfigPlugin {
 	@Override
 	public @Nullable List<String> getMixins() {
 		var scenario = System.getProperty("modBench.scenarios", "");
+		if (scenario.equals("lobecorp.midnight-cleanup-comparison")) {
+			return List.of("bench.BenchWindowPreservationMixin");
+		}
+
 		if (FAST_RUN_SCENARIOS.contains(scenario)) {
 			return List.of("bench.BenchWindowPreservationMixin", "bench.PhotonRunMinecraftMixin",
 					"bench.PhotonRunSkillObservationMixin", "bench.PhotonQuietEntityRenderObservationMixin");
@@ -107,6 +114,15 @@ public class BenchMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (mixinClassName.endsWith(".bench.HordeIterationLodMixin") || mixinClassName.endsWith(".bench.HordeIterationDepthMixin")) {
+			return "lobecorp.horde-encounter-performance".equals(System.getProperty("modBench.scenarios"))
+					&& Boolean.getBoolean("lobecorp.bench.hordeIterationWork");
+		}
+		if (mixinClassName.endsWith(".bench.HordeDrawCaptureMixin") || mixinClassName.endsWith(".bench.HordePreparedAccessor")) {
+			String scenarios = System.getProperty("modBench.scenarios", "");
+			return scenarios.isBlank() || Arrays.stream(scenarios.split(",")).map(String::trim).anyMatch(HORDE_DRAW_SCENARIOS::contains);
+		}
+
 		if (BENCH_MIXINS.contains(mixinClassName)) {
 			var scenario = System.getProperty("modBench.scenarios", "");
 			// 插件阶段不加载客户端诊断类，仅在显式请求提交采样时装载。

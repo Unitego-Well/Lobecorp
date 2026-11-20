@@ -125,7 +125,6 @@ public class HordeLodSelection implements AutoCloseable {
 				.putFloat(RenderSystem.getDevice().isZZeroToOne() ? 1 : 0).putFloat(HordePathVariant.sceneOcclusion() ? depthPyramid.levels() : 1);
 		visibilityUpload.putFloat(depth.getWidth(0)).putFloat(depth.getHeight(0)).putFloat(0).putFloat(0).flip();
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(visibilityParameters.slice(), visibilityUpload);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, VISIBILITY_BYTES);
 		write(width, capacity, 0, count, HordeGpuRenderer.motionValues());
 		render(CANDIDATES, sorting[0], motion, null);
 		int current = 0;
@@ -150,41 +149,31 @@ public class HordeLodSelection implements AutoCloseable {
 				current = 1 - current;
 			}
 		}
-		// 记录候选测试工作量，不代表最终选中人数。
 		if (HordeRenderPolicy.selectedScatter()) {
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.LOD_SELECTED_TESTS, CAPACITY);
 			write(selected.width, count, selected.height, 0, 0);
 			render(SELECTED_SCATTER, selected, sorting[current].view, null);
 		} else {
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.LOD_SELECTED_TESTS, count);
 			write(width, count, 0, 0, HordeGpuRenderer.motionValues());
 			render(CLASSIFY, selected, motion, sorting[current].view);
 		}
 		if (!Arrays.equals(previousRanges, ranges)) {
-			if (HordePathVariant.optimized()) {
-				var image = materialRanges == null ? null : materialRanges.texture().getPixels();
-				long pixels = image == null ? 0 : (long) image.getWidth() * image.getHeight();
-				if (materialRanges == null || ranges.length > pixels) {
-					// 按物理像素容量增长；上限附近退回精确长度，避免越过设备高度限制。
-					long limit = 1024L * RenderSystem.getDevice().getMaxTextureSize();
-					if (ranges.length > limit) {
-						throw new IllegalArgumentException("群体数据纹理超过设备尺寸：Horde LOD material ranges");
-					}
-					long grown = Math.max(ranges.length, pixels + Math.max(1, pixels / 2));
-					int allocation = (int) Math.min(Integer.MAX_VALUE, Math.min(limit, grown));
-					var next = new HordeDataTexture("Horde LOD material ranges", Arrays.copyOf(ranges, allocation));
-					if (materialRanges != null) {
-						materialRanges.close();
-					}
-					materialRanges = next;
-				} else {
-					materialRanges.update(0, ranges, 0, ranges.length);
+			var image = materialRanges == null ? null : materialRanges.texture().getPixels();
+			long pixels = image == null ? 0 : (long) image.getWidth() * image.getHeight();
+			if (materialRanges == null || ranges.length > pixels) {
+				// 按物理像素容量增长；上限附近退回精确长度，避免越过设备高度限制。
+				long limit = 1024L * RenderSystem.getDevice().getMaxTextureSize();
+				if (ranges.length > limit) {
+					throw new IllegalArgumentException("群体数据纹理超过设备尺寸：Horde LOD material ranges");
 				}
-			} else {
+				long grown = Math.max(ranges.length, pixels + Math.max(1, pixels / 2));
+				int allocation = (int) Math.min(Integer.MAX_VALUE, Math.min(limit, grown));
+				var next = new HordeDataTexture("Horde LOD material ranges", Arrays.copyOf(ranges, allocation));
 				if (materialRanges != null) {
 					materialRanges.close();
 				}
-				materialRanges = new HordeDataTexture("Horde LOD material ranges", ranges);
+				materialRanges = next;
+			} else {
+				materialRanges.update(0, ranges, 0, ranges.length);
 			}
 			// Shader 仅消费 LodRange.z 个三元组，缩短后不读取旧尾部。
 			if (previousRanges == null || previousRanges.length != ranges.length) {
@@ -204,7 +193,6 @@ public class HordeLodSelection implements AutoCloseable {
 		parameterUpload.putInt(a).putInt(b).putInt(c).putInt(d)
 				.putInt(0).putInt(motionStride).putInt(0).putInt(0).position(0);
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(parameters.slice(), parameterUpload);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, PARAMETER_BYTES);
 	}
 
 	private void render(RenderPipeline pipeline, Target output, GpuTextureView first, GpuTextureView second) {
@@ -235,8 +223,6 @@ public class HordeLodSelection implements AutoCloseable {
 				pass.bindTexture("HordeLodRanges", second, nearest);
 			}
 			pass.draw(0, pipeline == SELECTED_SCATTER ? CAPACITY : 3);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 		}
 	}
 

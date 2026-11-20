@@ -24,6 +24,11 @@ public class MidnightCleanupDisplay implements IEncounterDisplay {
 				&& MidnightCleanupEncounter.ID.equals(instance.profile)).toList();
 	}
 
+	public static void removeEffects(UUID instance) {
+		MidnightCleanupAtmosphere.remove(instance);
+		MidnightCleanupMusic.remove(instance);
+	}
+
 	@Override
 	public void receive(UUID instance, CompoundTag body) {
 		if (!body.getBooleanOr("opening", true)) {
@@ -70,8 +75,7 @@ public class MidnightCleanupDisplay implements IEncounterDisplay {
 		for (var id : visible) {
 			if (!active.contains(id)) {
 				EncounterHud.INSTANCE.hide(id);
-				MidnightCleanupAtmosphere.remove(id);
-				MidnightCleanupMusic.remove(id);
+				removeEffects(id);
 			}
 		}
 		visible.clear();

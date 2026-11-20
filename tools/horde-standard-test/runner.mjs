@@ -78,17 +78,27 @@ function audit(row, source) {
     const iteration = row.experimentFamily === 'a-iteration-1';
     const selected = ['a_selected', 'a_next'].includes(row.variant);
     const depth = ['a_depth', 'a_next'].includes(row.variant);
-    const activeStages = result.measureStages?.filter(frame => frame.counts?.instances > 0) ?? [];
+    const drawReport = result.report.schemaVersion === 2;
+    const frames = drawReport ? result.measureDraws : result.measureStages;
+    const activeDraws = frames?.filter(row => (drawReport ? row.drawnInstances : row.counts?.instances) > 0) ?? [];
+    const drawWork = drawReport
+        ? result.drawHeader?.scope === 'horde_draw' && activeDraws.length === result.report.positiveMeasureDraws
+            && result.report.renderFailures === 0 && frames?.every(row => row.failed === false)
+            && result.gpu?.summary?.gpu_completed > 0 && result.gpu.summary.gpu_errors === 0
+        : result.report.positiveStageFrames > 0 && frames?.every(row => row.counts?.failures === 0)
+            && result.stageHeader?.gpu_completed > 0 && result.stageHeader.gpu_errors === 0;
     const flags = result.report.effectiveFlags ?? {};
+    const work = iteration ? activeDraws.map(frame => drawReport ? frame.iteration : {
+        lodSelectedTests: frame.counts.lod_selected_tests, depthUpdatedPixels: frame.counts.depth_updated_pixels,
+        depthTargetPixels: frame.counts.depth_target_pixels
+    }) : [];
     const iterationWork = !iteration || (flags.selectedScatter === selected && flags.depthScissor === depth
         && flags.motionKernel === true && flags.avoidanceKernel === true && flags.irisKernel === true
         && flags.layered === false && flags.detailLod === true && flags.sceneOcclusion === true
-        && activeStages.length > 0 && activeStages.every(frame => {
-            const c = frame.counts;
-            return (selected ? c.lod_selected_tests === 128 : c.lod_selected_tests > 0)
-                && c.depth_updated_pixels > 0 && c.depth_updated_pixels <= c.depth_target_pixels
-                && (depth || c.depth_updated_pixels === c.depth_target_pixels);
-        }) && (!depth || activeStages.some(frame => frame.counts.depth_updated_pixels < frame.counts.depth_target_pixels)));
+        && work.length > 0 && work.every(c => c && (selected ? c.lodSelectedTests === 128 : c.lodSelectedTests > 0)
+            && c.depthUpdatedPixels > 0 && c.depthUpdatedPixels <= c.depthTargetPixels
+            && (depth || c.depthUpdatedPixels === c.depthTargetPixels))
+        && (!depth || work.some(c => c.depthUpdatedPixels < c.depthTargetPixels)));
     const checks = {
         iterationWork,
         runtimeIsolation: !row.runtimeSnapshot || (() => {
@@ -116,8 +126,7 @@ function audit(row, source) {
             && durationSeconds >= 19.8
             && durationSeconds <= 20.2
             && result.report.samples?.some(sample => sample.phase === 'MEASURE' && sample.submittedInstances > 0)
-            && result.report.positiveStageFrames > 0 && result.measureStages?.some(frame => frame.counts?.instances > 0)
-            && result.measureStages.every(frame => frame.counts?.failures === 0)
+            && activeDraws.length > 0 && drawWork
             && Math.abs(result.report.actualMeasureStartEventTick - result.report.measureStartEventTick) <= 2,
         debugOverlay: row.properties['lobecorp.horde.bench.controlledDebugOverlay'] !== true
             || (result.report.testConditionsVersion >= 2 && result.report.setupGate.debugOverlayAfter === false
@@ -162,7 +171,8 @@ async function main() {
             fingerprintPolicy: runtimeSnapshot ? 'immutable runtime snapshot plus current harness; live workspace excluded' : 'live workspace and build outputs', variant: slot.replace(/_(normal|shader)$/, ''), shader: slot.endsWith('_shader'), dir: path.join(base, slot + '_' + attempt),
             worldId: runId, root, scenario, sourceFingerprint: source,
             screenshots: false, preserveProductionCount: true,
-            properties: {'lobecorp.horde.bench.requireVariantSchemaVersion': 2, 'lobecorp.horde.variant': slot.replace(/_(normal|shader)$/, ''), 'modBench.scenarios': scenario, 'modBench.jfr': false,
+            properties: {...(experimentFamily === 'a-iteration-1' ? {'lobecorp.bench.hordeIterationWork': true} : {}),
+                'lobecorp.horde.bench.requireVariantSchemaVersion': 2, 'lobecorp.horde.variant': slot.replace(/_(normal|shader)$/, ''), 'modBench.scenarios': scenario, 'modBench.jfr': false,
                 'lobecorp.performance.capture.maxSeconds': 600,
                 'modBench.client.requireWindowFocus': false,
                 'lobecorp.horde.bench.controlledDebugOverlay': true,

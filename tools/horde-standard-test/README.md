@@ -4,12 +4,12 @@
 
 ```powershell
 .\gradlew.bat prepareBenchClientRun compileBenchJava
-node tools/horde-standard-test/runner.mjs --dry-run --batch midnight-r2 --slots A_normal
-node tools/horde-standard-test/runner.mjs --run --batch midnight-r2 --slots A_normal
-node tools/horde-standard-test/runner.mjs --audit --batch midnight-r2 --slots A_normal
+node tools/horde-standard-test/runner.mjs --dry-run --batch midnight-r2 --slots a_normal
+node tools/horde-standard-test/runner.mjs --run --batch midnight-r2 --slots a_normal
+node tools/horde-standard-test/runner.mjs --audit --batch midnight-r2 --slots a_normal
 ```
 
-先由主线授权运行单格 A normal，通过后才选矩阵 `baseline_normal,A_normal,B_normal,C_normal,baseline_shader,A_shader,B_shader,C_shader`。重复运行创建新 attempt，不覆盖证据。源码或编译资源变化后使用新 batch。
+单格使用 `a_normal`，通过 `--modes` 选择本次需要比较的模式。每次启动创建独立 attempt，源码或编译资源变化后使用新 batch。
 
 ## 已实现接线
 
@@ -20,17 +20,16 @@ node tools/horde-standard-test/runner.mjs --audit --batch midnight-r2 --slots A_
 - PID必须匹配本工作区、精确worldId与CreationDate；启动等待240秒，场景及制品等待600秒。测量期间只读本地文件，不连接游戏MCP、不截图、不操作焦点。
 - cleanup始终执行；PID未知时按本轮唯一worldId恢复识别，CloseMainWindow等待15秒，必要时重核身份后Stop-Process再等15秒。保留存档和制品，不批量终止Java。只有场景真实encounterRemoved回执和进程退出同时成立才confirmed。
 
-## Euler数据契约
+## 绘制报告契约
 
-场景 `src/bench/java/org/unitego/lobecorp/client/bench/HordeEncounterPerformanceScenario.java`，ID `lobecorp.horde-encounter-performance`。setup通过服务端 `Encounters.start`，正式模板数量不覆盖。
+`lobecorp.horde-encounter-performance` 从正式的 `Encounters.start` 进入测量。场景报告 `results/artifacts/horde-encounter-performance.json` 使用 `schemaVersion=2`。固定测量窗、真实事件 ID、清理结果和每刻批次提交量仍随报告导出。
 
-读取 `results/artifacts/horde-encounter-performance.json`：schemaVersion=1、scenarioId、workloadCorrect、eventId、encounterRemoved、positiveStageFrames、measureTicks、固定测量起止tick、actualMeasureStartEventTick、samples。tick样本的submittedInstances是客户端批次提交总量；不把它称作服务端单位数或可见绘制数。服务端逻辑行列尚未采集，保留 `serverUnitsScope=not_collected_no_mob_or_render_count_substitution`，不构造相等门禁。
+- `artifacts/horde-encounter-draws.jsonl` 的首行给出 `scope=horde_draw` 和记录数。每次绘制记录开始时间 `nanoTime`、整次 CPU 耗时 `cpuNanos`、阶段 `phase`、成功提交组的逻辑实例数 `drawnInstances` 及异常标志 `failed`。卡片与替代它的高模只计一次。场景的 `positiveMeasureDraws` 只计 MEASURE 中有成功提交且整次绘制成功的记录。
+- 帧间隔取自 BenchMod 的 `client.frame.interval`。整帧 GPU 数据取自 `artifacts/gpu/horde-encounter-gpu.json`。Spark 本地制品为 `artifacts/spark/horde-encounter.sparkprofile`，JFR 位于本轮 attempt 的 `run.jfr`。
+- `a-iteration-1` 批次会启用 Bench 专用的 `lobecorp.bench.hordeIterationWork`。只有这个实验记录实际走过的 LOD 选择工作量、深度金字塔目标像素和更新像素。其他场景不安装这两个探针。
+- 冻结运行时产生的 `schemaVersion=1` 报告仍从 `artifacts/stages/horde-encounter-stages.jsonl` 读取既有阶段数据。新旧批次可比较的共同指标是帧时间和整帧 GPU 数据。
 
-真实逐帧计数与CPU/GPU来源为 `artifacts/stages/horde-encounter-stages.jsonl`：测量帧counts.instances>0、failures=0，header gpu_completed>0、gpu_errors=0。要求场景positiveStageFrames>0、400测量tick、起始偏差不超过2tick。整帧GPU读取 `artifacts/gpu/horde-encounter-gpu.json`。Spark必须存在合法本轮链接 `artifacts/spark/horde-encounter-profile.txt`；唯一JFR为attempt根run.jfr，正常退出后检查非空及JFR文件头。框架summary所选场景须PASSED且workloadCorrect。独立日志新增ERROR/FATAL失败。
-
-新契约要求Spark从setup最早context可用起至teardown、GPU从最早context可用起至teardown；实际边界以Euler更新报告为准，旧setup_through_measure_end报告不能代表全程完成。JFR非空与GPU JSON存在只证明产物已导出；内部采样覆盖和性能结论仍由主线分析，不能以脚本完成代替性能验收。
-
-## 启动前明确阻塞
+## 早期启动阻塞记录
 
 当前Bench0.1.5-beta失败路径会主动截图；已有 `ClientAutomationNoScreenshotMixin` 仅允许旧Photon场景，`BenchMixinPlugin`也尚未为新场景启用。adapter preflight要求这两个源码入口显式包含新ID，缺失则拒绝启动。主线须在其授权文件范围接线、编译后运行；这不是虚构禁截图属性。runner自身无截图API。游戏存档图标不作为主动截图。
 
@@ -44,7 +43,7 @@ slot前缀baseline/A/B/C分别显式传入lobecorp.horde.variant=baseline/a/b/c�
 
 格式参考（负载已失效，仅参考字段）：build/agent-backups/20261110-horde-card-performance/before-normal/results/summary.json，schema=1.0.0，scenarios条目使用id/status/failure。历史格式确实含workloadCorrect，但runner不将其替代新场景报告；新负载以Euler report.workloadCorrect为准。只要求精确选中新ID的条目PASSED，不把其他SKIPPED场景误判失败。
 
-## 全程采集最新契约
+## 旧版阶段报告的全程采集契约
 
 唯一JFR参数：`-XX:StartFlightRecording=filename=<attempt绝对路径>/run.jfr,settings=profile,dumponexit=true`，保留stackdepth256，modBench.jfr=false避免双录制。preflight拒绝模板或Java环境变量中额外StartFlightRecording。collect不要求退出前文件完整；cleanup正常退出后记录cleanup.jfr，runner在cleanup之后audit。强制终止即使留下文件也不算全程完成。当前检查非空及JFR魔数，内部事件时间覆盖仍需分析。
 
@@ -149,13 +148,13 @@ $env:HORDE_RUNTIME_SNAPSHOT = '<上一步snapshotRoot>'
 
 新开发入口“Horde 开发 - A 光影分流”，模式a_adaptive，独立目录run/horde-study/a_adaptive、端口19894。仅该模式读取lobecorp-client.toml的events.midnight_cleanup.wave.display.adaptive六项开关：native/iris各自的GroupedMotion、SelectedScatter、DepthScissor。普通默认分组运动+候选散射，光影默认保留A运动内核且关闭候选散射；深度有效区两边默认关闭。irisGroupedMotion=false可仅在光影状态使用旧运动内核；Iris仅安装但未开启shaderpack仍走native。Config变更在下一次渲染刷新锁存，切换variant本身需要重启。
 
-原A作为对照保留。未来恢复运行授权后，`--modes a,a_adaptive --run-matrix`采集4格，intent家族a-adaptive-1；不与旧20格或8格混批。Bench报告实际锁存policy与即时shaderActive；实际是否执行仍以stage数据为准。本次只通过编译、6项普通JVM策略测试和静态/Data检查，游戏/GPU/性能测试仍暂停，不能宣称FPS提高。现有旧运行快照不含新代码，未来测试须创建新快照。
+原A作为对照保留。未来恢复运行授权后，`--modes a,a_adaptive --run-matrix`采集4格，intent家族a-adaptive-1；不与旧20格或8格混批。Bench报告实际锁存policy与即时shaderActive；实际执行由该版本采集的专项数据证明。本次只通过编译、6项普通JVM策略测试和静态/Data检查，游戏/GPU/性能测试仍暂停，不能宣称FPS提高。现有旧运行快照不含新代码，未来测试须创建新快照。
 
 ## 当前A基底迭代（独立8格）
 
 `node tools/horde-standard-test/runner.mjs --batch a-iteration-NEW --modes a,a_selected,a_depth,a_next --run-matrix` 以当前A为同期对照，自动执行普通/光影8格并报告。`--all --run-matrix` 仍为原20格，不自动加入迭代项；两种实验族不得混入同一batch。每次源码变化使用新batch。
 
-a_selected由最终top128候选直接散射selected标记，并统一selected/compact的key距离档额度；a_depth复用已初始化的远深度padding，只更新实际源尺寸对应矩形；a_next组合两项。A本身保持原实现。配置报告新增selectedScatter/depthScissor，原schema2模式含义不改写；迭代intent标为a-iteration-1。统计额外报告depth_target_pixels/depth_updated_pixels/lod_selected_tests，审计要求配置和实际工作量一致。像素工作量不等于耗时或可见人数。
+a_selected由最终top128候选直接散射selected标记，并统一selected/compact的key距离档额度；a_depth复用已初始化的远深度padding，只更新实际源尺寸对应矩形；a_next组合两项。A本身保持原实现。配置报告新增selectedScatter/depthScissor，原schema2模式含义不改写；迭代intent标为a-iteration-1。新版绘制记录的 `iteration` 对象保存 `depthTargetPixels`、`depthUpdatedPixels` 和 `lodSelectedTests`，旧批次沿用阶段报告中的三个同含义字段。审计核对实际提交的分支工作量。像素工作量不等于耗时或可见人数。
 
 新IDE开发入口为A候选散射、A深度有效区、A组合迭代，仍可直接启动。-1/0/5层配置只属于B，不参与本轮。当前B闪烁尚未视觉通过，不能将其计数下降当作等效果优化。协议2历史矩阵和全部失败证据保留。
 
@@ -167,7 +166,7 @@ a_selected由最终top128候选直接散射selected标记，并统一selected/co
 
 模式：default为旧A默认对照；a为GPU集中计算；b为a上的分层（默认5，-1关闭、0隐藏）；no_hiz关闭候选遮挡及深度金字塔；no_facing_cache跳过朝向缓存；no_motion_opt/no_avoidance_opt/no_iris_opt分别使用旧内核作同功能对照；no_detail_lod为全卡片降细节参考；no_hidden_faces保留原模型隐藏面。
 
-no_detail_lod不参加等画质胜负；no_facing_cache_normal、no_iris_opt_normal未运行对应功能，标为不适用。flags表示配置，实际执行以stage数据为准。粒子、光影、逻辑数量保持不变，B可降低实际绘制数。B包含同步flags和高模ID读回，这项成本必须计入，不宣称纯GPU零同步。unsupported层剔除在正常游戏保守显示完整列表，在基准中失败，不冒充提速。
+no_detail_lod不参加等画质胜负；no_facing_cache_normal、no_iris_opt_normal未运行对应功能，标为不适用。flags表示配置，实际执行以该报告版本提供的绘制或专项数据为准。粒子、光影、逻辑数量保持不变，B可降低实际绘制数。B包含同步flags和高模ID读回，这项成本必须计入，不宣称纯GPU零同步。unsupported层剔除在正常游戏保守显示完整列表，在基准中失败，不冒充提速。
 
 Bench原始帧统计为主，保留分位数、四档严格长帧次数/时长/超额及连续段；20格历史结果和失败attempt均保留。旧run/horde-dev存档未删除，新入口在run/horde-study各独立目录。
 

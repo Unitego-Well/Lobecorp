@@ -1,7 +1,5 @@
 package org.unitego.lobecorp.client.horde;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -22,7 +20,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -54,11 +51,6 @@ public class HordeGpuRenderer {
 	private static final float SPLIT_STRENGTH = 1.0f;
 	private static final float SPLIT_LEAD = 2.5f;
 	private static final float SPLIT_MAXIMUM_OFFSET = 16.0f;
-	private static final int MAX_RETRY_SECONDS = 5;
-	// 开发测量开关：默认复用同一次准备内的分割更新，仅显式设为 false 时跳过去重。
-	private static final String SPLIT_DEDUPLICATION_PROPERTY = "lobecorp.horde.splitDeduplication";
-	private static final boolean SPLIT_DEDUPLICATION = !"false".equalsIgnoreCase(
-			System.getProperty(SPLIT_DEDUPLICATION_PROPERTY));
 	private static final int MOTION_ROW_WIDTH = 1024;
 	private static final VertexFormat FORMAT = VertexFormat.builder()
 			.add("Position", VertexFormatElement.POSITION).add("UV0", VertexFormatElement.UV0)
@@ -96,16 +88,11 @@ public class HordeGpuRenderer {
 	private static final long PREPARATION_BUDGET_NS = 3_000_000L;
 	private static final Set<GeometryKey> PENDING_VISUALS = new LinkedHashSet<>();
 	// 0=MOTION，1=Iris顶点烘焙，2=地形，3=Iris动画，4/5=原生模型，6/7=片，8=避让，9～14=LOD与深度筛选。
-	private static final int PIPELINE_COUNT = 16;
 	private static final int[] NATIVE_PIPELINE_ORDER = {2, 3, 1, 8, 0, 15, 9, 10, 11, 12, 13, 14, 4, 5, 6, 7};
 	private static final int[] IRIS_PIPELINE_ORDER = {1, 3, 2, 8, 0, 15, 9, 10, 11, 12, 13, 14, 4, 5, 6, 7};
-	private static final boolean[] COMPILED_PIPELINES = new boolean[PIPELINE_COUNT];
-	private static final int[] PIPELINE_FAILURES = new int[PIPELINE_COUNT];
-	private static final long[] PIPELINE_RETRY_AT = new long[PIPELINE_COUNT];
-	private static final Map<GeometryKey, PreparationRetry> VISUAL_RETRIES = new HashMap<>();
+	private static final Set<GeometryKey> FAILED_VISUALS = new HashSet<>();
 	private static final Map<HordeVisualDefinition, GeometryKey[]> MODEL_KEYS = new HashMap<>();
-	private static int resourceFailures;
-	private static long retryAtNanos;
+	private static boolean drawFailureLogged;
 	private static final RenderPipeline FACING = RenderPipeline.builder()
 			.withLocation(Lobecorp.id("pipeline/horde_card_facing"))
 			.withVertexShader(Lobecorp.id("core/horde_motion"))
@@ -140,10 +127,6 @@ public class HordeGpuRenderer {
 	private static GpuBuffer layerDrawParameters;
 	private static ByteBuffer layerDrawUpload;
 	private static boolean layerMapActive;
-	private static String layerStatus = "disabled";
-	private static int layerInputCount, layerVisibleCount;
-	private static boolean layerSupported = true;
-	private static long layerReadbackBytes;
 	private static HordeDataTexture layerCompact;
 	private static GpuBuffer compactReadback;
 	private static GpuTexture facing;
@@ -154,13 +137,7 @@ public class HordeGpuRenderer {
 	private static int motionHeight;
 	private static GpuBuffer parameters;
 	private static ByteBuffer upload;
-	private static long drawn;
-	private static int batches;
-	private static long uploadedBytes;
-	private static long gpuCopiedBytes;
-	private static long preparations;
 	private static int nextPipeline;
-	private static int compiledPipelineCount;
 	private static boolean pipelineIrisMode;
 	private static int pipelineGeneration;
 	private static boolean renderPathDirty;
@@ -237,82 +214,63 @@ public class HordeGpuRenderer {
 		boolean iris = irisPath();
 		for (int tier = 0; tier <= 3; tier += 3) {
 			var key = meshKey(visual, tier);
-			if (!GEOMETRY.containsKey(key) || iris && !IRIS_ANIMATIONS.containsKey(key)) {
+			if (!FAILED_VISUALS.contains(key) && (!GEOMETRY.containsKey(key) || iris && !IRIS_ANIMATIONS.containsKey(key))) {
 				PENDING_VISUALS.add(key);
 			}
 		}
 	}
 
-	/// 菜单前只检查公共几何，不依赖进入世界后才确定的Iris实体格式。
-	public static boolean resourcesReady(HordeVisualDefinition visual) {
-		return GEOMETRY.containsKey(meshKey(visual, 0)) && GEOMETRY.containsKey(meshKey(visual, 3));
+	/// 菜单只等待本资源代际能够准备的公共几何。Iris 帧资源在世界绘制时准备。
+	public static boolean prewarmFinished(HordeVisualDefinition visual) {
+		var full = meshKey(visual, 0);
+		var card = meshKey(visual, 3);
+		return (GEOMETRY.containsKey(full) || FAILED_VISUALS.contains(full))
+				&& (GEOMETRY.containsKey(card) || FAILED_VISUALS.contains(card));
 	}
 
 	/// 每帧在绘制前推进；驱动编译和单次上传不可抢占，预算仅约束步骤之间的调度。
 	public static void prepareResources() {
-		long started = System.nanoTime();
-		preparePipeline(started);
-		prepareVisuals(started);
-		HordeMeshCache.advance(PREPARATION_BUDGET_NS - (System.nanoTime() - started));
-		if (System.nanoTime() - started < PREPARATION_BUDGET_NS) {
-			HordeClientHooks.prepare();
-		}
-	}
-
-	private static void preparePipeline(long started) {
 		synchronizeRenderPath();
-		boolean iris = HordeRenderPolicy.settings().shaderPackActive();
-
-		if (compiledPipelineCount == PIPELINE_COUNT) {
-			return;
-		}
-
-		var order = iris ? IRIS_PIPELINE_ORDER : NATIVE_PIPELINE_ORDER;
-		for (int checked = 0; checked < PIPELINE_COUNT; checked++) {
-			int index = order[nextPipeline];
-			nextPipeline = (nextPipeline + 1) % PIPELINE_COUNT;
-			if (COMPILED_PIPELINES[index] || System.nanoTime() < PIPELINE_RETRY_AT[index]) {
-				continue;
+		var order = pipelineIrisMode ? IRIS_PIPELINE_ORDER : NATIVE_PIPELINE_ORDER;
+		if (nextPipeline < order.length || !PENDING_VISUALS.isEmpty() || HordeMeshCache.hasPendingWork()) {
+			long started = System.nanoTime();
+			if (nextPipeline < order.length) {
+				preparePipeline(order[nextPipeline++]);
 			}
 
+			prepareVisuals(started);
+			HordeMeshCache.advance(PREPARATION_BUDGET_NS - (System.nanoTime() - started));
 			if (System.nanoTime() - started >= PREPARATION_BUDGET_NS) {
 				return;
 			}
+		}
 
-			try {
-				var device = RenderSystem.getDevice();
-				boolean valid = switch (index) {
-					case 0 ->
-							device.precompilePipeline(HordeRenderPolicy.motionKernel() ? MOTION_LINES : MOTION).isValid();
-					case 1 -> device.precompilePipeline(IrisVertices.bake(false)).isValid();
-					case 2 -> HordeTerrainState.precompile();
-					case 3 -> HordeIrisAnimation.precompile();
-					case 4 -> device.precompilePipeline(NORMAL).isValid();
-					case 5 -> device.precompilePipeline(REVERSE).isValid();
-					case 6 -> device.precompilePipeline(CARD_NORMAL).isValid();
-					case 7 -> device.precompilePipeline(CARD_REVERSE).isValid();
-					case 8 -> HordeAvoidanceState.precompile();
-					case 15 ->
-							!HordePathVariant.facingCache() || device.precompilePipeline(HordePathVariant.facingKernel() ? FACING_LINES : FACING).isValid();
-					case 9, 10, 11, 12, 13, 14 -> HordeLodSelection.precompile(index - 9);
-					default -> throw new IllegalStateException("群体管线预热步骤无效");
-				};
-				if (!valid) {
-					throw new IllegalStateException("群体管线预编译结果无效");
-				}
+		HordeClientHooks.prepare();
+	}
 
-				COMPILED_PIPELINES[index] = true;
-				compiledPipelineCount++;
-				PIPELINE_FAILURES[index] = 0;
-				PIPELINE_RETRY_AT[index] = 0;
-			} catch (RuntimeException failure) {
-				int attempts = Math.min(PIPELINE_FAILURES[index] + 1, MAX_RETRY_SECONDS);
-				PIPELINE_FAILURES[index] = attempts;
-				PIPELINE_RETRY_AT[index] = System.nanoTime() + attempts * 1_000_000_000L;
-				Lobecorp.LOGGER.error("群体管线预热步骤 {} 失败，保留其他资源并延后重试", index, failure);
+	private static void preparePipeline(int index) {
+		try {
+			var device = RenderSystem.getDevice();
+			boolean valid = switch (index) {
+				case 0 -> device.precompilePipeline(HordeRenderPolicy.motionKernel() ? MOTION_LINES : MOTION).isValid();
+				case 1 -> device.precompilePipeline(IrisVertices.bake(false)).isValid();
+				case 2 -> HordeTerrainState.precompile();
+				case 3 -> HordeIrisAnimation.precompile();
+				case 4 -> device.precompilePipeline(NORMAL).isValid();
+				case 5 -> device.precompilePipeline(REVERSE).isValid();
+				case 6 -> device.precompilePipeline(CARD_NORMAL).isValid();
+				case 7 -> device.precompilePipeline(CARD_REVERSE).isValid();
+				case 8 -> HordeAvoidanceState.precompile();
+				case 15 ->
+						!HordePathVariant.facingCache() || device.precompilePipeline(HordePathVariant.facingKernel() ? FACING_LINES : FACING).isValid();
+				case 9, 10, 11, 12, 13, 14 -> HordeLodSelection.precompile(index - 9);
+				default -> throw new IllegalStateException("群体管线预热步骤无效");
+			};
+			if (!valid) {
+				Lobecorp.LOGGER.error("群体预热管线 {} 无效", index);
 			}
-
-			return;
+		} catch (RuntimeException failure) {
+			Lobecorp.LOGGER.error("群体管线 {} 预热失败", index, failure);
 		}
 	}
 
@@ -355,10 +313,8 @@ public class HordeGpuRenderer {
 	}
 
 	private static void resetPipelineWarmup(boolean iris) {
-		Arrays.fill(COMPILED_PIPELINES, false);
-		compiledPipelineCount = 0;
-		Arrays.fill(PIPELINE_FAILURES, 0);
-		Arrays.fill(PIPELINE_RETRY_AT, 0);
+		FAILED_VISUALS.clear();
+		drawFailureLogged = false;
 		nextPipeline = 0;
 		pipelineIrisMode = iris;
 		pipelineGeneration = HordeIrisShadows.shaderGeneration();
@@ -369,25 +325,12 @@ public class HordeGpuRenderer {
 		while (iterator.hasNext() && System.nanoTime() - started < PREPARATION_BUDGET_NS) {
 			var key = iterator.next();
 			var visual = key.visual();
-			var retry = VISUAL_RETRIES.get(key);
-			if (retry != null && System.nanoTime() < retry.atNanos()) {
-				continue;
-			}
-
-			HordeMeshCache.Model model;
 			try {
-				model = HordeMeshCache.ready(visual, key.tier());
-			} catch (RuntimeException _) {
-				iterator.remove();
-				VISUAL_RETRIES.remove(key);
-				continue;
-			}
+				var model = HordeMeshCache.ready(visual, key.tier());
+				if (model == null) {
+					continue;
+				}
 
-			if (model == null) {
-				continue;
-			}
-
-			try {
 				var geometry = GEOMETRY.get(key);
 				if (geometry == null) {
 					geometry = geometry(visual, model);
@@ -402,63 +345,37 @@ public class HordeGpuRenderer {
 						IRIS_ANIMATIONS.put(key, new HordeIrisAnimation(geometry.model(), geometry.animation(), geometry.uvs()));
 					} catch (RuntimeException | OutOfMemoryError failure) {
 						IRIS.disable(failure);
-						throw failure;
 					}
 				}
-
-				iterator.remove();
-				VISUAL_RETRIES.remove(key);
 			} catch (RuntimeException | OutOfMemoryError failure) {
-				int attempts = retry == null ? 1 : Math.min(retry.failures() + 1, MAX_RETRY_SECONDS);
-				VISUAL_RETRIES.put(key, new PreparationRetry(attempts, System.nanoTime() + attempts * 1_000_000_000L));
-				Lobecorp.LOGGER.error("群体资源预热失败 {}，保留其他资源并延后重试", visual.model(), failure);
+				FAILED_VISUALS.add(key);
+				Lobecorp.LOGGER.error("群体资源 {} 档位 {} 准备失败，资源或渲染路径更新后重新准备", visual.model(), key.tier(), failure);
 			}
+
+			iterator.remove();
 		}
 	}
 
 	public static void draw(List<HordeClient.Batch> source, Matrix4fc modelView, boolean reverse) {
-		HordeRenderMetrics.beginFrame(HordeIrisShadows.active());
-		HordeClientHooks.metrics();
-		drawn = 0;
-		uploadedBytes = 0;
 		try {
-
 			drawPrepared(source, modelView, reverse);
-			resourceFailures = 0;
 		} catch (RuntimeException exception) {
-			int attempts = resourceFailures + 1;
-			resourceFailures = attempts;
-			// 只限制报错频率；保留有效资源和GPU历史，下一帧继续尝试，不整潮清空。
-			long now = System.nanoTime();
-			if (attempts == 1 || now - retryAtNanos >= 0) {
-				retryAtNanos = now + Math.min(attempts, MAX_RETRY_SECONDS) * 1_000_000_000L;
-				Lobecorp.LOGGER.error("群体GPU绘制失败，保留有效资源与平滑历史并在下一帧重试", exception);
+			if (!drawFailureLogged) {
+				drawFailureLogged = true;
+				Lobecorp.LOGGER.error("群体 GPU 绘制失败", exception);
 			}
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.FAILURES, 1);
-		} finally {
-			HordeRenderMetrics.set(HordeRenderMetrics.Counter.INSTANCES, drawn);
-			HordeRenderMetrics.set(HordeRenderMetrics.Counter.UPLOAD_BYTES, uploadedBytes + HordeRenderMetrics.value(HordeRenderMetrics.Counter.UPLOAD_BYTES));
-			HordeRenderMetrics.endFrame();
 		}
 	}
 
 	private static void drawPrepared(List<HordeClient.Batch> source, Matrix4fc modelView, boolean reverse) {
+		if (source.isEmpty()) {
+			return;
+		}
+
 		synchronizeRenderPath();
 		parameterVisual = null;
 		layerMapActive = false;
-		layerSupported = true;
-		layerReadbackBytes = 0;
-		layerInputCount = 0;
-		layerVisibleCount = 0;
-		layerStatus = "disabled";
-		HordeDebugState.beginDraw();
-		drawn = 0;
-		batches = 0;
-		HordeDebugState.setGroups(0);
-		uploadedBytes = 0;
-		gpuCopiedBytes = 0;
-		if (source.isEmpty() || HordePathVariant.layered() && HordeVisualConfig.LAYER_COUNT.get() == 0) {
-			layerStatus = "hidden";
+		if (HordePathVariant.layered() && HordeVisualConfig.LAYER_COUNT.get() == 0) {
 			return;
 		}
 		var minecraft = Minecraft.getInstance();
@@ -468,14 +385,7 @@ public class HordeGpuRenderer {
 		if (colorTarget == null || depthTarget == null) {
 			return;
 		}
-		List<Prepared> prepared;
-		long preparationStarted = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.PREPARE);
-		try {
-			prepared = prepare(source);
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.PREPARE, preparationStarted);
-		}
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.LOGICAL_BATCHES, prepared.size());
+		var prepared = prepare(source);
 		if (prepared.isEmpty()) {
 			return;
 		}
@@ -487,16 +397,8 @@ public class HordeGpuRenderer {
 		if (HordePathVariant.facingCache() && irisPath()) {
 			ensureFacing(totalInstances);
 		}
-		List<Prepared> detailed;
-		long motionStarted = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.MOTION);
-		try {
-			prepareFrameMotion(prepared);
-			detailed = selectFrameLod(prepared, totalInstances, modelView, depthTarget, reverse);
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.MOTION, motionStarted);
-		}
-		layerInputCount = totalInstances;
-		layerVisibleCount = totalInstances;
+		prepareFrameMotion(prepared);
+		var detailed = selectFrameLod(prepared, totalInstances, modelView, depthTarget, reverse);
 		if (HordePathVariant.layered() && HordeVisualConfig.LAYER_COUNT.get() > 0
 				&& HordeVisualConfig.LAYER_COUNT.get() < totalInstances) {
 			var selection = applyLayers(prepared, detailed, totalInstances, modelView, depthTarget, reverse);
@@ -506,7 +408,6 @@ public class HordeGpuRenderer {
 		if (prepared.isEmpty() && detailed.isEmpty()) {
 			return;
 		}
-		int groupCount = 0;
 		for (int first = 0; first < prepared.size(); ) {
 			int last = first;
 			int instances = 0;
@@ -515,15 +416,11 @@ public class HordeGpuRenderer {
 			}
 			var group = prepared.subList(first, last);
 			drawGroup(group, modelView, reverse, colorTarget, depthTarget);
-			groupCount++;
 			first = last;
 		}
 		if (!detailed.isEmpty()) {
 			drawGroup(detailed, modelView, reverse, colorTarget, depthTarget);
 		}
-		HordeDebugState.setGroups(groupCount);
-		HordeDebugState.drawn(drawn);
-
 	}
 
 	private static void prepareFrameMotion(List<Prepared> prepared) {
@@ -548,7 +445,6 @@ public class HordeGpuRenderer {
 			}
 			upload.position(0).limit(bytes);
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(parameters.slice(0, bytes), upload);
-			uploadedBytes += bytes;
 			drawMotion(group, stride);
 			first = last;
 		}
@@ -574,7 +470,6 @@ public class HordeGpuRenderer {
 		upload.position(0).limit(bytes);
 		var device = RenderSystem.getDevice();
 		device.createCommandEncoder().writeToBuffer(parameters.slice(0, bytes), upload);
-		uploadedBytes += bytes;
 		var transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1), new Vector3f(), new Matrix4f());
 		var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 		int max = all.stream().mapToInt(item -> item.verticesPerInstance() / 4 * 6).max().orElse(0);
@@ -582,11 +477,8 @@ public class HordeGpuRenderer {
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 		var linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 		var draws = new ArrayList<HordeLayerCulling.Draw>(all.size());
-		var center = all.getFirst().geometry().layerCenter();
-		float radius = 0;
 		for (int i = 0; i < all.size(); i++) {
 			var item = all.get(i);
-			radius = Math.max(radius, item.geometry().layerRadius() + (float) item.geometry().layerCenter().distanceTo(center));
 			var slice = parameters.slice((long) i * stride, PARAMETER_BYTES);
 			boolean card = item.geometry().model.tier() == 3;
 			var pipeline = card ? (reverse ? PEEL_CARD_REVERSE : PEEL_CARD) : (reverse ? PEEL_MODEL_REVERSE : PEEL_MODEL);
@@ -603,31 +495,15 @@ public class HordeGpuRenderer {
 				pass.setVertexBuffer(0, item.geometry().vertices());
 				pass.setIndexBuffer(indexBuffer, indices.type());
 				pass.drawIndexed(0, 0, item.verticesPerInstance() / 4 * 6, item.count());
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 			}));
 		}
-		long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.LAYERS, instances);
-		HordeLayerCulling.Result result;
-		try {
-			result = LAYERS.select(new HordeLayerCulling.Input(HordeVisualConfig.LAYER_COUNT.get(), instances,
-					depth.getWidth(0), depth.getHeight(0), reverse, depth, motionView, modelView,
-					new Vector3f((float) center.x, (float) center.y, (float) center.z), Math.nextUp(radius + 0.001f),
-					512L * 1024 * 1024, draws, RenderSystem::bindDefaultUniforms));
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.LAYERS, started);
-		}
-		layerStatus = result.status();
-		layerSupported = result.supported();
-		layerReadbackBytes = result.readbackBytes();
+		var result = LAYERS.select(new HordeLayerCulling.Input(HordeVisualConfig.LAYER_COUNT.get(), instances,
+				depth.getWidth(0), depth.getHeight(0), reverse, depth,
+				512L * 1024 * 1024, draws, RenderSystem::bindDefaultUniforms));
 		if (!result.supported()) {
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DEGRADED, 1);
 			return new Selection(cards, details);
 		}
 		int[] ids = result.visibleIDs();
-		layerVisibleCount = ids.length;
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.LAYER_INPUT, instances);
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.LAYER_VISIBLE, ids.length);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.LAYER_READBACK_BYTES, layerReadbackBytes);
 		visibleIDs = updateWordsTexture(visibleIDs, "Horde compact visible IDs", ids);
 		visibleFlags = LAYERS.flagsView();
 		var compactCards = new ArrayList<Prepared>();
@@ -648,7 +524,7 @@ public class HordeGpuRenderer {
 		if (current == null || (long) current.texture().getPixels().getWidth() * current.texture().getPixels().getHeight() < data.length) {
 			// 可见数量逐帧增长时按容量扩展，避免反复销毁并上传整张纹理。
 			int capacity = Math.max(1024, Integer.highestOneBit(Math.max(1, data.length - 1)) << 1);
-			var next = new HordeDataTexture(label, java.util.Arrays.copyOf(data, capacity));
+			var next = new HordeDataTexture(label, Arrays.copyOf(data, capacity));
 			if (current != null) {
 				current.close();
 			}
@@ -700,8 +576,6 @@ public class HordeGpuRenderer {
 				}
 			}
 		}
-		layerReadbackBytes += bytes;
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.LAYER_READBACK_BYTES, bytes);
 		layerCompact = updateWordsTexture(layerCompact, "Horde layer selected IDs", ids);
 		var result = new ArrayList<Prepared>();
 		var seen = new BitSet();
@@ -744,7 +618,6 @@ public class HordeGpuRenderer {
 		}
 		layerDrawUpload.position(0).limit(required);
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(layerDrawParameters.slice(0, required), layerDrawUpload);
-		uploadedBytes += required;
 	}
 
 	private static void bindLayerDraw(RenderPass pass, int index, int stride) {
@@ -752,18 +625,6 @@ public class HordeGpuRenderer {
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 		pass.bindTexture("HordeVisibleIDs", visibleIDs.texture().getTextureView(), nearest);
 		pass.bindTexture("HordeVisibleFlags", visibleFlags, nearest);
-	}
-
-	public static boolean layerSupported() {
-		return layerSupported;
-	}
-
-	public static String layerStatus() {
-		return layerStatus;
-	}
-
-	public static int layerVisibleCount() {
-		return layerVisibleCount;
 	}
 
 	private static List<Prepared> selectFrameLod(List<Prepared> prepared, int instances, Matrix4fc modelView,
@@ -801,7 +662,7 @@ public class HordeGpuRenderer {
 			}
 		}
 		LOD.select(motionView, instances, materials.size(), ranges,
-				modelView, visibilityRadius, depth, reverse, HordePathVariant.optimized());
+				modelView, visibilityRadius, depth, reverse, true);
 		return detailed;
 	}
 
@@ -818,36 +679,18 @@ public class HordeGpuRenderer {
 			writeParameters(item, 0, 0);
 			upload.flip();
 			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(parameters.slice(0, PARAMETER_BYTES), upload);
-			long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.MOTION);
-			try {
-				item.event().avoidance.update(item.batch().time(), parameters.slice(0, PARAMETER_BYTES),
-						item.event().route.texture().getTextureView(), item.event().terrain.view(),
-						item.batch().event().split.view());
-			} finally {
-				HordeRenderMetrics.end(HordeRenderMetrics.Stage.MOTION, started);
-			}
-			uploadedBytes += PARAMETER_BYTES;
+			item.event().avoidance.update(item.batch().time(), parameters.slice(0, PARAMETER_BYTES),
+					item.event().route.texture().getTextureView(), item.event().terrain.view(),
+					item.batch().event().split.view());
 		}
 	}
 
 	private static void prepareLight(List<Prepared> prepared) {
-		long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.LIGHT);
-		try {
-			LIGHT.prepare(prepared, item -> item.batch().block());
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.LIGHT, started);
-		}
+		LIGHT.prepare(prepared, item -> item.batch().block());
 	}
 
 	private static void drawGroup(List<Prepared> prepared, Matrix4fc modelView, boolean reverse,
 	                              GpuTextureView colorTarget, GpuTextureView depthTarget) {
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.GROUPS, 1);
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.LIGHT_SECTIONS, LIGHT.activeSections());
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.LIGHT_SLOTS, LIGHT.sections());
-		int total = 0;
-		for (var item : prepared) {
-			total = Math.addExact(total, item.count());
-		}
 		boolean iris = irisPath();
 		HordeVertexLayout layout = null;
 		if (iris) {
@@ -864,9 +707,6 @@ public class HordeGpuRenderer {
 				}
 			}
 		}
-		if (HordeIrisShadows.active() && (!iris || !IRIS.degradation.isEmpty())) {
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DEGRADED, 1);
-		}
 		int alignment = RenderSystem.getDevice().getUniformOffsetAlignment();
 		int stride = Math.ceilDiv(PARAMETER_BYTES, alignment) * alignment;
 		int required = Math.multiplyExact(prepared.size(), stride);
@@ -878,7 +718,6 @@ public class HordeGpuRenderer {
 		}
 		upload.position(0).limit(required);
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(parameters.slice(0, required), upload);
-		uploadedBytes += required;
 		if (layerMapActive) {
 			prepareLayerDraw(prepared, stride);
 		}
@@ -894,16 +733,11 @@ public class HordeGpuRenderer {
 			return;
 		}
 
-		long baseStarted = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.BASE, total);
-		try {
-			// 方向片单独使用透明裁剪与背面剔除管线。
-			drawNativePass(prepared, layerMapActive ? (reverse ? CARD_REVERSE_LAYER : CARD_NORMAL_LAYER) : (reverse ? CARD_REVERSE : CARD_NORMAL), true,
-					transforms, indexBuffer, indices.type(), colorTarget, depthTarget, linear, nearest, stride);
-			drawNativePass(prepared, layerMapActive ? (reverse ? REVERSE_LAYER : NORMAL_LAYER) : (reverse ? REVERSE : NORMAL), false,
-					transforms, indexBuffer, indices.type(), colorTarget, depthTarget, linear, nearest, stride);
-		} finally {
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.BASE, baseStarted);
-		}
+		// 方向片单独使用透明裁剪与背面剔除管线。
+		drawNativePass(prepared, layerMapActive ? (reverse ? CARD_REVERSE_LAYER : CARD_NORMAL_LAYER) : (reverse ? CARD_REVERSE : CARD_NORMAL), true,
+				transforms, indexBuffer, indices.type(), colorTarget, depthTarget, linear, nearest, stride);
+		drawNativePass(prepared, layerMapActive ? (reverse ? REVERSE_LAYER : NORMAL_LAYER) : (reverse ? REVERSE : NORMAL), false,
+				transforms, indexBuffer, indices.type(), colorTarget, depthTarget, linear, nearest, stride);
 	}
 
 	/// 按是否片档拆成两趟绘制：片档开启背面剔除，完整模型保持双面。
@@ -929,7 +763,7 @@ public class HordeGpuRenderer {
 			pass.setUniform("DynamicTransforms", transforms);
 			pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(), linear);
 			pass.bindTexture("HordeMotion", motionView, nearest);
-			pass.bindTexture("HordeCardFacing", HordePathVariant.optimized() && facingView != null ? facingView : motionView, nearest);
+			pass.bindTexture("HordeCardFacing", facingView != null ? facingView : motionView, nearest);
 			pass.bindTexture("HordeLodSelected", HordePathVariant.detailLod() ? LOD.selected() : motionView, nearest);
 			pass.bindTexture("HordeLodCompact", compactView(), nearest);
 			pass.setIndexBuffer(indexBuffer, indexType);
@@ -951,75 +785,33 @@ public class HordeGpuRenderer {
 					pass.setVertexBuffer(0, boundGeometry.vertices);
 				}
 				pass.drawIndexed(0, 0, item.verticesPerInstance() / 4 * 6, item.count());
-				if (item.material() == -1) {
-					drawn += item.count();
-				}
-				batches++;
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 			}
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 		}
 	}
 
 	private static List<Prepared> prepare(List<HordeClient.Batch> source) {
 		var prepared = new ArrayList<Prepared>();
-		// 只在本次准备中复用成功的分割更新，重入或下一次准备仍重新更新。
-		var splitUpdates = SPLIT_DEDUPLICATION
-				? new IdentityHashMap<HordeClient.ClientHorde, SplitPreparation>()
-				: null;
+		// 同一份提取结果中，一个事件的批次共享姿态时间和区域。下一次绘制重新准备。
+		var visuals = new IdentityHashMap<HordeClient.ClientHorde, PreparedVisual>();
+		boolean iris = irisPath();
 		for (var batch : source) {
 			var event = batch.event();
-			if (event.failed) {
-				continue;
-			}
-			int tier = 3;
-			var key = meshKey(event.visual, tier);
-			try {
-				if (HordeMeshCache.ready(event.visual, tier) == null) {
-					requestResources(event.visual);
+			var visual = visuals.get(event);
+			if (visual == null) {
+				if (visuals.containsKey(event) || event.failed) {
 					continue;
 				}
-			} catch (RuntimeException exception) {
-				event.failed = true;
-				remove(event.id);
-				prepared.removeIf(item -> item.batch().event() == event);
-				Lobecorp.LOGGER.error("停止群体事件虚拟显示 {}：模型数据准备失败", event.id, exception);
-				continue;
-			}
-			var geometry = GEOMETRY.get(key);
-			if (GEOMETRY.get(meshKey(event.visual, 0)) == null
-					|| GEOMETRY.get(meshKey(event.visual, 3)) == null
-					|| irisPath() && (!IRIS_ANIMATIONS.containsKey(meshKey(event.visual, 0))
-					|| !IRIS_ANIMATIONS.containsKey(meshKey(event.visual, 3)))) {
-				requestResources(event.visual);
-				continue;
-			}
-			if (geometry == null || irisPath() && !IRIS_ANIMATIONS.containsKey(key)) {
-				requestResources(event.visual);
-				continue;
-			}
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.LOD_CARD_BLOCKS, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.LOD_CARD_INSTANCES, batch.count());
-			var data = EVENTS.computeIfAbsent(event.id, _ -> new EventData(event));
-			data.updateHeights(event);
-			if (splitUpdates == null) {
-				event.split.update(event, batch.time());
-			} else {
-				var splitUpdate = splitUpdates.get(event);
-				if (splitUpdate == null || !splitUpdate.matches(event, batch.time())) {
-					var nextSplitUpdate = new SplitPreparation(event, batch.time());
-					event.split.update(event, batch.time());
-					splitUpdates.put(event, nextSplitUpdate);
+
+				visual = prepareVisual(event, batch.time(), iris);
+				visuals.put(event, visual);
+				if (visual == null) {
+					continue;
 				}
 			}
 
-			data.terrain.update(event, data.heights, batch.time());
-			data.avoidance.prepare(event, batch.time());
-			int verticesPerInstance = verticesPerInstance(geometry);
 			for (int offset = 0; offset < batch.count(); ) {
-				int limit = irisPath() ? IRIS.instanceLimit(verticesPerInstance) : INSTANCES_PER_DRAW;
-				int count = Math.min(limit, batch.count() - offset);
-				prepared.add(new Prepared(batch, geometry, data, offset, count, verticesPerInstance, 0, -1));
+				int count = Math.min(visual.limit(), batch.count() - offset);
+				prepared.add(new Prepared(batch, visual.geometry(), visual.data(), offset, count, visual.vertices(), 0, -1));
 				offset += count;
 			}
 		}
@@ -1033,6 +825,30 @@ public class HordeGpuRenderer {
 			motionOffset += item.count();
 		}
 		return prepared;
+	}
+
+	private static @Nullable PreparedVisual prepareVisual(HordeClient.ClientHorde event, double time, boolean iris) {
+		var cardKey = meshKey(event.visual, 3);
+		var fullKey = meshKey(event.visual, 0);
+		var geometry = GEOMETRY.get(cardKey);
+		if (geometry == null || !GEOMETRY.containsKey(fullKey)
+				|| iris && (!IRIS_ANIMATIONS.containsKey(fullKey) || !IRIS_ANIMATIONS.containsKey(cardKey))) {
+			if (HordeMeshCache.failed(event.visual)) {
+				event.failed = true;
+				remove(event.id);
+			} else {
+				requestResources(event.visual);
+			}
+			return null;
+		}
+
+		var data = EVENTS.computeIfAbsent(event.id, _ -> new EventData(event));
+		data.updateHeights(event);
+		event.split.update(event, time);
+		data.terrain.update(event, data.heights, time);
+		data.avoidance.prepare(event, time);
+		int vertices = verticesPerInstance(geometry);
+		return new PreparedVisual(geometry, data, vertices, iris ? IRIS.instanceLimit(vertices) : INSTANCES_PER_DRAW);
 	}
 
 	/// 每个片实例输出四个顶点，源帧缓存十个观察方向。
@@ -1053,8 +869,6 @@ public class HordeGpuRenderer {
 		long row = batch.firstRow() + offset / batch.block().columns();
 		int columnOffset = (int) (offset % batch.block().columns());
 		var split = event.split;
-		HordeDebugState.addSplit(split);
-		HordeRenderMetrics.set(HordeRenderMetrics.Counter.REGIONS, split.count());
 		put((float) (event.origin.x - camera.x), (float) (event.origin.y - camera.y),
 				(float) (event.origin.z - camera.z), (float) batch.time());
 		put((float) camera.x, (float) camera.y, (float) camera.z, (float) event.speed);
@@ -1072,7 +886,7 @@ public class HordeGpuRenderer {
 		put(event.lightProbeHeight, event.heightColumns, IrisVertices.rowWidth(), (float) HordeSamplingUtil.MAX_VISUAL_OFFSET);
 		upload.putInt(motionOffset).putInt(item.count()).putInt(motionWidth).putInt(IRIS.wordsPerVertex);
 		// 分割让步：数量、纹理宽度（0 表示按实际纹理自适应）、提前带宽、调试标志。
-		put(split.count(), 0, splitBand(event.speed), HordeVisualConfig.STATISTICS.get() ? 1 : 0);
+		put(split.count(), 0, splitBand(event.speed), 0);
 		put(SPLIT_STRENGTH, SPLIT_LEAD, SPLIT_MAXIMUM_OFFSET, parameterRadius);
 		// 光照区段缺失时的回退亮度：露天（方块光0、天空光15），不伪造洞穴亮度也不隐藏单位。
 		put(0, 15, item.material() + 1, 1);
@@ -1153,9 +967,6 @@ public class HordeGpuRenderer {
 						}
 					}
 					var atlas = HordeCardBake.bakeLayers(source, image, glowImage);
-					if (atlas == null) {
-						throw new IllegalStateException("群体片统一图集烘焙失败：" + visual.texture());
-					}
 					// 已交接图像由纹理拥有；构造失败时释放尚未交接的另一层。
 					boolean baseTransferred = false;
 					boolean glowTransferred = false;
@@ -1185,10 +996,8 @@ public class HordeGpuRenderer {
 					}
 				}
 			}
-			preparations++;
-			var bounds = layerBounds(model);
-			return new Geometry(buffer, vertices.length / HordeMeshCache.VERTEX_STRIDE / 4 * 6, animation, uvs, model, base, glow, hasGlow, radius, visibilityRadius, bounds.center(), bounds.radius(), cardAtlas, cardGlowAtlas);
-		} catch (RuntimeException exception) {
+			return new Geometry(buffer, vertices.length / HordeMeshCache.VERTEX_STRIDE / 4 * 6, animation, uvs, model, base, glow, hasGlow, radius, visibilityRadius, cardAtlas, cardGlowAtlas);
+		} catch (RuntimeException | OutOfMemoryError exception) {
 			if (cardAtlas != null) {
 				cardAtlas.close();
 			}
@@ -1208,29 +1017,6 @@ public class HordeGpuRenderer {
 		} finally {
 			MemoryUtil.memFree(data);
 		}
-	}
-
-	private static LayerBounds layerBounds(HordeMeshCache.Model model) {
-		var values = model.frameVertices();
-		double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
-		double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
-		for (int i = 0; i < values.length; i += 6) {
-			minX = Math.min(minX, values[i]);
-			minY = Math.min(minY, values[i + 1]);
-			minZ = Math.min(minZ, values[i + 2]);
-			maxX = Math.max(maxX, values[i]);
-			maxY = Math.max(maxY, values[i + 1]);
-			maxZ = Math.max(maxZ, values[i + 2]);
-		}
-		var center = model.tier() == 3 ? new Vec3((values[0] + values[12]) * 0.5,
-				(values[1] + values[13]) * 0.5, (values[2] + values[14]) * 0.5)
-				: new Vec3((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
-		double radius = 0;
-		for (int i = 0; i < values.length; i += 6) {
-			radius = Math.max(radius, Math.sqrt(Math.pow(values[i] - center.x, 2)
-					+ Math.pow(values[i + 1] - center.y, 2) + Math.pow(values[i + 2] - center.z, 2)));
-		}
-		return new LayerBounds(center, Math.nextUp((float) radius));
 	}
 
 	private static void ensureMotion(int instances) {
@@ -1290,9 +1076,7 @@ public class HordeGpuRenderer {
 		// 纹理构造包含上传命令，必须在打开RenderPass之前全部完成。
 		var poses = new ArrayList<GpuTextureView>(prepared.size());
 		for (var item : prepared) {
-			poses.add(HordePathVariant.optimized()
-					? HordePoseCache.view(item.batch().event().columns, item.geometry().model.animationFrames())
-					: item.event().heights.texture().getTextureView());
+			poses.add(HordePoseCache.view(item.batch().event().columns, item.geometry().model.animationFrames()));
 		}
 
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -1302,7 +1086,6 @@ public class HordeGpuRenderer {
 			if (HordeRenderPolicy.motionKernel()) {
 				pass.setUniform("HordeLineOutput", motionOutput);
 			}
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 			pass.setViewport(0, 0, motionWidth, motionHeight);
 			pass.bindTexture("HordeLight", LIGHT.atlas().getTextureView(), nearest);
 			pass.bindTexture("HordeLightIndex", LIGHT.lookup().getTextureView(), nearest);
@@ -1333,7 +1116,6 @@ public class HordeGpuRenderer {
 				} else {
 					pass.draw(0, 3);
 				}
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 			}
 			pass.disableScissor();
 		}
@@ -1380,7 +1162,6 @@ public class HordeGpuRenderer {
 		}
 		upload.position(0).limit(bytes);
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(parameters.slice(0, bytes), upload);
-		uploadedBytes += bytes;
 		var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 		try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 				() -> "Horde per-instance card facing", facingView, OptionalInt.empty())) {
@@ -1403,13 +1184,11 @@ public class HordeGpuRenderer {
 					} else {
 						pass.draw(0, 3);
 					}
-					HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 				}
 				index++;
 				first = last;
 			}
 			pass.disableScissor();
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 		}
 	}
 
@@ -1493,7 +1272,6 @@ public class HordeGpuRenderer {
 		MODEL_KEYS.clear();
 		PENDING_VISUALS.clear();
 		resetPipelineWarmup(false);
-		VISUAL_RETRIES.clear();
 		IRIS_ANIMATIONS.values().forEach(HordeIrisAnimation::close);
 		IRIS_ANIMATIONS.clear();
 	}
@@ -1551,83 +1329,13 @@ public class HordeGpuRenderer {
 			MemoryUtil.memFree(upload);
 			upload = null;
 		}
-		drawn = 0;
-		batches = 0;
-		retryAtNanos = 0;
-		resourceFailures = 0;
+		drawFailureLogged = false;
 	}
 
-	public static float modelRadius(HordeVisualDefinition visual) {
-		var geometry = GEOMETRY.get(meshKey(visual, 0));
-		return geometry == null ? 0 : geometry.radius();
-	}
-
-	public static JsonObject resourceStatistics() {
-		var result = new JsonObject();
-		long bytes = 0;
-		for (var slot : IRIS.slots) {
-			if (slot.texture != null) {
-				bytes += (long) slot.width * slot.height * 8;
-			}
-		}
-		result.addProperty("iris_workset_owned_bytes", bytes);
-		result.addProperty("avoidance_state_texture_bytes", EVENTS.values().stream()
-				.mapToLong(event -> event.avoidance.textureBytes()).sum());
-		result.addProperty("avoidance_state_words", HordeAvoidanceState.WORDS);
-		result.addProperty("iris_active_miwords", IRIS.budgetWords / (1024 * 1024));
-		result.addProperty("iris_requested_miwords", HordeVisualConfig.IRIS_WORKSET_WORDS.get());
-		result.addProperty("iris_double_buffer", HordeVisualConfig.IRIS_DOUBLE_BUFFER.get());
-		result.addProperty("iris_material_merge", HordeVisualConfig.IRIS_MERGE_MATERIALS.get());
-		result.addProperty("lod_enabled", true);
-		result.addProperty("lod_high_capacity", HordeLodSelection.CAPACITY);
-		result.addProperty("card_distance", HordeLodSelection.MAX_DISTANCE);
-		result.addProperty("lod_distance_step", HordeLodSelection.DISTANCE_STEP);
-		result.addProperty("animation_frames", HordeVisualConfig.ANIMATION_FRAMES.get());
-		result.addProperty("degradation", IRIS.degradation);
-		var models = new JsonArray();
-		GEOMETRY.entrySet().stream().sorted(Comparator.comparing(
-				entry -> entry.getKey().visual().model().toString() + ":" + entry.getKey().tier())).forEach(entry -> {
-			var value = new JsonObject();
-			var model = entry.getValue().model();
-			value.addProperty("model", entry.getKey().visual().model().toString());
-			value.addProperty("tier", model.tier());
-			value.addProperty("vertices_before", model.sourceVertexCount());
-			value.addProperty("vertices_after", model.vertexCount());
-			value.addProperty("frames", model.frames());
-			value.addProperty("duration_seconds", model.duration());
-			value.addProperty("baked_cpu_bytes", (long) model.frameVertices().length * Float.BYTES);
-			value.addProperty("static_gpu_vertex_bytes", entry.getValue().vertices().size());
-			models.add(value);
-		});
-		result.add("models", models);
-		return result;
-	}
-
-	public static String statistics() {
-		return "variant=" + HordePathVariant.current() + ", GPU instances=" + drawn + ", batches=" + batches + ", upload=" + uploadedBytes
-				+ "B, gpuCopy=" + gpuCopiedBytes + "B, lightSections=" + LIGHT.sections() + ", modelBuilds=" + preparations
-				+ ", irisMiWords=" + IRIS.budgetWords / (1024 * 1024) + ", irisSlots=" + IRIS.slotCount()
-				+ ", degraded=" + (HordeIrisShadows.active() && HordeIrisShadows.entityVertexWords() == 0 ? "unsupported_layout" : IRIS.degradation) + ", shadows=0";
-	}
-
-	private record PreparationRetry(int failures, long atNanos) {
-	}
-
-	private record SplitPreparation(double time, Vec3 origin,
-	                                Map<String, HordeClient.RegionBox> regions) {
-		private SplitPreparation(HordeClient.ClientHorde event, double time) {
-			this(time, event.origin, Map.copyOf(event.regions));
-		}
-
-		private boolean matches(HordeClient.ClientHorde event, double nextTime) {
-			return time == nextTime && origin.equals(event.origin) && regions.equals(event.regions);
-		}
+	private record PreparedVisual(Geometry geometry, EventData data, int vertices, int limit) {
 	}
 
 	private record Selection(List<Prepared> cards, List<Prepared> details) {
-	}
-
-	private record LayerBounds(Vec3 center, float radius) {
 	}
 
 	private record GeometryKey(HordeVisualDefinition visual, int tier, int settings) {
@@ -1651,7 +1359,7 @@ public class HordeGpuRenderer {
 	private record Geometry(GpuBuffer vertices, int indices, HordeDataTexture animation, HordeDataTexture uvs,
 	                        HordeMeshCache.Model model,
 	                        AbstractTexture base, AbstractTexture glow, boolean hasGlow, float radius,
-	                        float visibilityRadius, Vec3 layerCenter, float layerRadius,
+	                        float visibilityRadius,
 	                        @Nullable DynamicTexture cardAtlas, @Nullable DynamicTexture cardGlowAtlas) {
 	}
 
@@ -1697,8 +1405,7 @@ public class HordeGpuRenderer {
 		private int configuredWords;
 		private int budgetWords = MAX_WORDS;
 		private long recoveryAt;
-		private long disabledUntil;
-		private String degradation = "";
+		private boolean temporarilyDisabled;
 
 		private static int rowWidth() {
 			int width = Integer.highestOneBit(Math.min(4096, RenderSystem.getDevice().getMaxTextureSize()));
@@ -1709,18 +1416,17 @@ public class HordeGpuRenderer {
 		private void synchronizeBudget() {
 			int requested = Math.min(MAX_WORDS,
 					Integer.highestOneBit(HordeVisualConfig.IRIS_WORKSET_WORDS.get()) * 1024 * 1024);
-			long now = System.nanoTime();
-			if (configuredWords != requested || recoveryAt != 0 && now - recoveryAt >= 0) {
+			if (configuredWords != requested || recoveryAt != 0 && System.nanoTime() - recoveryAt >= 0) {
 				configuredWords = requested;
 				budgetWords = requested;
-				disabledUntil = 0;
+				temporarilyDisabled = false;
 				recoveryAt = 0;
 			}
 		}
 
 		private boolean available() {
 			synchronizeBudget();
-			return disabledUntil == 0 || System.nanoTime() - disabledUntil >= 0;
+			return !temporarilyDisabled;
 		}
 
 		private long capacityWords() {
@@ -1742,12 +1448,10 @@ public class HordeGpuRenderer {
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
 			if (budgetWords > MIN_WORDS) {
 				budgetWords = Math.max(MIN_WORDS, budgetWords / 2);
-				degradation = "workset=" + budgetWords / (1024 * 1024) + "MiWords";
-				Lobecorp.LOGGER.warn("Iris群体工作集缩小为{}，实例数量不变", degradation, failure);
+				Lobecorp.LOGGER.warn("Iris 群体工作集缩小到 {} MiWords", budgetWords / (1024 * 1024), failure);
 				return true;
 			}
-			disabledUntil = recoveryAt;
-			degradation = "native_fallback:" + failure.getClass().getSimpleName();
+			temporarilyDisabled = true;
 			Lobecorp.LOGGER.warn("Iris群体工作集暂不可用，回退实例化并延后恢复", failure);
 			return false;
 		}
@@ -1755,8 +1459,7 @@ public class HordeGpuRenderer {
 		private void disable(Throwable failure) {
 			dropSlots();
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
-			disabledUntil = recoveryAt;
-			degradation = "native_fallback:" + failure.getClass().getSimpleName();
+			temporarilyDisabled = true;
 			Lobecorp.LOGGER.warn("Iris群体帧资源暂不可用，保留模型并回退实例化", failure);
 		}
 
@@ -1773,17 +1476,11 @@ public class HordeGpuRenderer {
 				throw new IllegalArgumentException("Iris群体顶点超过当前工作集容量");
 			}
 			int height = Math.min(maximumRows, Integer.highestOneBit(Math.max(1, rows - 1)) * 2);
-			try {
-				for (int slot = 0; slot < slotCount(); slot++) {
-					slots[slot].prepare(width, height, maximumRows, slot);
-				}
-				if (slotCount() == 1) {
-					slots[1].close();
-				}
-				degradation = budgetWords < configuredWords ? "workset=" + budgetWords / (1024 * 1024) + "MiWords" : "";
-			} catch (RuntimeException | OutOfMemoryError failure) {
-				dropSlots();
-				throw failure;
+			for (int slot = 0; slot < slotCount(); slot++) {
+				slots[slot].prepare(width, height, maximumRows, slot);
+			}
+			if (slotCount() == 1) {
+				slots[1].close();
 			}
 		}
 
@@ -1813,7 +1510,6 @@ public class HordeGpuRenderer {
 			var tail = items.get(last - 1);
 			int vertices = offsets[last - 1] + Math.multiplyExact(tail.count(), tail.verticesPerInstance());
 			int rows = Math.ceilDiv(Math.multiplyExact(vertices, wordsPerVertex), slot.width);
-			long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.EXPAND, vertices);
 			try (var pass = encoder.createRenderPass(() -> "Horde Iris GPU vertex expansion", slot.view, OptionalInt.empty())) {
 				HordeIrisShadows.setNativePipeline(pass, bake(layerMapActive));
 				if (HordePathVariant.irisKernel()) {
@@ -1821,10 +1517,9 @@ public class HordeGpuRenderer {
 				}
 				pass.setViewport(0, 0, slot.width, slot.height);
 				pass.bindTexture("HordeMotion", motionView, nearest);
-				pass.bindTexture("HordeCardFacing", HordePathVariant.optimized() && facingView != null ? facingView : motionView, nearest);
+				pass.bindTexture("HordeCardFacing", facingView != null ? facingView : motionView, nearest);
 				pass.bindTexture("HordeLodSelected", HordePathVariant.detailLod() ? LOD.selected() : motionView, nearest);
 				pass.bindTexture("HordeLodCompact", compactView(), nearest);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 				for (int i = first; i < last; i++) {
 					var item = items.get(i);
 					pass.setUniform("HordeParameters", parameters.slice((long) i * stride, PARAMETER_BYTES));
@@ -1842,28 +1537,12 @@ public class HordeGpuRenderer {
 					} else {
 						pass.draw(0, 3);
 					}
-					HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
-					if (item.material() == -1) {
-						drawn += item.count();
-					}
 				}
 				pass.disableScissor();
-			} finally {
-				HordeRenderMetrics.end(HordeRenderMetrics.Stage.EXPAND, started);
 			}
-			long bytes = (long) slot.width * rows * Integer.BYTES;
-			started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.COPY, bytes);
-			try {
-				// 两槽各自拥有纹理和VBO；有序GPU提交保护复用，不读取或映射回CPU。
-				encoder.copyTextureToBuffer(slot.texture, slot.vertices, 0, () -> {
-				}, 0, 0, 0, slot.width, rows);
-				gpuCopiedBytes += bytes;
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.COPIES, 1);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.COPY_BYTES, bytes);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.EXPANDED_VERTICES, vertices);
-			} finally {
-				HordeRenderMetrics.end(HordeRenderMetrics.Stage.COPY, started);
-			}
+			// 两槽各自拥有纹理和VBO；有序GPU提交保护复用，不读取或映射回CPU。
+			encoder.copyTextureToBuffer(slot.texture, slot.vertices, 0, () -> {
+			}, 0, 0, 0, slot.width, rows);
 			return new Chunk(slot, first, last, vertices);
 		}
 
@@ -1876,7 +1555,6 @@ public class HordeGpuRenderer {
 			var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 			int maximum = chunks.stream().mapToInt(chunk -> chunk.vertices() / 4 * 6).max().orElse(0);
 			var indexBuffer = indices.getBuffer(maximum);
-			int vertices = chunks.stream().mapToInt(Chunk::vertices).sum();
 			boolean glow = false;
 			for (var chunk : chunks) {
 				for (int i = chunk.first(); i < chunk.last(); i++) {
@@ -1885,22 +1563,20 @@ public class HordeGpuRenderer {
 			}
 			// 片档是封闭盒：基础层单独用开启背面剔除的原版管线，完整模型保持双面。
 			drawMaterialPass(items, chunks, offsets, transforms, colorTarget, depthTarget, minecraft,
-					encoder, nearest, linear, indexBuffer, indices.type(), vertices, false, false);
+					encoder, nearest, linear, indexBuffer, indices.type(), false, false);
 			drawMaterialPass(items, chunks, offsets, transforms, colorTarget, depthTarget, minecraft,
-					encoder, nearest, linear, indexBuffer, indices.type(), vertices, false, true);
+					encoder, nearest, linear, indexBuffer, indices.type(), false, true);
 			if (glow) {
 				drawMaterialPass(items, chunks, offsets, transforms, colorTarget, depthTarget, minecraft,
-						encoder, nearest, linear, indexBuffer, indices.type(), vertices, true, false);
+						encoder, nearest, linear, indexBuffer, indices.type(), true, false);
 			}
 		}
 
 		private void drawMaterialPass(List<Prepared> items, List<Chunk> chunks, int[] offsets,
 		                              GpuBufferSlice transforms, GpuTextureView colorTarget, GpuTextureView depthTarget,
 		                              Minecraft minecraft, CommandEncoder encoder, GpuSampler nearest, GpuSampler linear,
-		                              GpuBuffer indexBuffer, VertexFormat.IndexType indexType, int vertices,
+		                              GpuBuffer indexBuffer, VertexFormat.IndexType indexType,
 		                              boolean glowLayer, boolean cardOnly) {
-			var stage = glowLayer ? HordeRenderMetrics.Stage.GLOW : HordeRenderMetrics.Stage.BASE;
-			long started = HordeRenderMetrics.begin(stage, vertices);
 			try (var pass = encoder.createRenderPass(
 					() -> glowLayer ? "Horde Iris glow material" : "Horde Iris merged entity material", colorTarget,
 					OptionalInt.empty(), depthTarget, OptionalDouble.empty())) {
@@ -1913,7 +1589,6 @@ public class HordeGpuRenderer {
 				}
 				pass.bindTexture("Sampler2", minecraft.gameRenderer.lightmap(), linear);
 				pass.setIndexBuffer(indexBuffer, indexType);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 				for (var chunk : chunks) {
 					pass.setVertexBuffer(0, chunk.slot().vertices);
 					for (int i = chunk.first(); i < chunk.last(); ) {
@@ -1942,12 +1617,8 @@ public class HordeGpuRenderer {
 						}
 						pass.bindTexture("Sampler0", material.getTextureView(), material.getSampler());
 						pass.drawIndexed(begin, 0, count / 4 * 6, 1);
-						batches++;
-						HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
 					}
 				}
-			} finally {
-				HordeRenderMetrics.end(stage, started);
 			}
 		}
 
@@ -1964,8 +1635,7 @@ public class HordeGpuRenderer {
 			configuredWords = 0;
 			budgetWords = MAX_WORDS;
 			recoveryAt = 0;
-			disabledUntil = 0;
-			degradation = "";
+			temporarilyDisabled = false;
 		}
 
 		private record Chunk(Slot slot, int first, int last, int vertices) {

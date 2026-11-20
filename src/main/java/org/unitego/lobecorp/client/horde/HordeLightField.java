@@ -38,14 +38,13 @@ public class HordeLightField implements AutoCloseable {
 	private final LinkedHashMap<List<HordeClient.Block>, Group> groups = new LinkedHashMap<>(32, 0.75f, true);
 	private ClientLevel world;
 	private HordeDataTexture borrowed;
-	private long groupTick = Long.MIN_VALUE;
 	private long slotVersion;
 	private DynamicTexture atlas;
 	private HordeDataTexture lookup;
 	private int capacity;
 	private int nextSlot;
 	private int mask;
-	private long frame;
+	private long frame = Long.MIN_VALUE;
 	private boolean mappingDirty = true;
 	private LongSet previous = LongSets.emptySet();
 	private long[] orderedSections = LongArrays.EMPTY_ARRAY;
@@ -88,16 +87,16 @@ public class HordeLightField implements AutoCloseable {
 			borrowed = null;
 		}
 
-		frame = level.getGameTime();
 		inputBlocks.clear();
 		for (var batch : batches) {
 			inputBlocks.add(blockOf.apply(batch));
 		}
 
 		long tick = level.getGameTime();
-		if (groupTick != tick) {
+		if (frame != tick) {
+			frame = tick;
 			groups.clear();
-			groupTick = tick;
+			coverage.beginTick(tick);
 		}
 		var group = groups.get(inputBlocks);
 		if (group == null) {
@@ -108,7 +107,7 @@ public class HordeLightField implements AutoCloseable {
 					blocks.add(block);
 				}
 			}
-			var sections = LongSets.unmodifiable(new LongOpenHashSet(requiredSections(blocks)));
+			var sections = LongSets.unmodifiable(new LongOpenHashSet(requiredSections(level, blocks)));
 			var ordered = sections.toLongArray();
 			LongArrays.quickSort(ordered, HordeLightField::compareSections);
 			group = new Group(sections, ordered);
@@ -119,7 +118,7 @@ public class HordeLightField implements AutoCloseable {
 				}
 			}
 		}
-		var required = group.sections();
+		var required = group.sections;
 		int maximumSlots = RenderSystem.getDevice().getMaxTextureSize() / TILE_HEIGHT * TILES_PER_ROW;
 		if (required.size() > maximumSlots) {
 			throw new IllegalArgumentException("群体单批光照区段超过设备纹理容量");
@@ -127,18 +126,24 @@ public class HordeLightField implements AutoCloseable {
 
 		boolean sectionsChanged = !required.equals(previous);
 		previous = required;
-		orderedSections = group.ordered();
+		orderedSections = group.ordered;
 		if (sectionsChanged) {
 			mappingDirty = true;
 		}
 
-		if (sectionsChanged || frame >= nextEvictionFrame || slots.size() > maximumSlots) {
+		// 同一刻同一组的区段已经触碰并刷新过；只有槽被回收时原映射才失效。
+		boolean refresh = group.slotVersion != slotVersion;
+		if (refresh) {
 			updateSlots(required, maximumSlots);
+			ensureAtlas(Math.max(1, nextSlot));
 		}
 
-		ensureAtlas(Math.max(1, nextSlot));
 		if (mappingDirty) {
 			rebuildLookup();
+		}
+
+		if (!refresh) {
+			return;
 		}
 
 		var block = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
@@ -151,17 +156,39 @@ public class HordeLightField implements AutoCloseable {
 				slot.updated = tick;
 			}
 		}
+		group.slotVersion = slotVersion;
 	}
 
 	private void updateSlots(LongSet required, int maximumSlots) {
-		int additions = 0;
-		for (var iterator = required.iterator(); iterator.hasNext(); ) {
-			if (!slots.containsKey(iterator.nextLong())) {
-				additions++;
+		int shortage = 0;
+		if (slots.size() + required.size() > maximumSlots) {
+			int additions = 0;
+			for (var iterator = required.iterator(); iterator.hasNext(); ) {
+				if (!slots.containsKey(iterator.nextLong())) {
+					additions++;
+				}
 			}
+
+			shortage = Math.max(0, slots.size() + additions - maximumSlots);
 		}
 
-		int shortage = Math.max(0, slots.size() + additions - maximumSlots);
+		if (frame >= nextEvictionFrame || shortage > 0) {
+			evictSlots(required, shortage);
+		}
+		nextEvictionFrame = Math.min(nextEvictionFrame, frame + RETAIN_TICKS + 1);
+
+		for (long section : orderedSections) {
+			if (slots.containsKey(section)) {
+				continue;
+			}
+
+			int index = free.isEmpty() ? nextSlot++ : free.removeInt(free.size() - 1);
+			slots.put(section, new Slot(index));
+			mappingDirty = true;
+		}
+	}
+
+	private void evictSlots(LongSet required, int shortage) {
 		nextEvictionFrame = Long.MAX_VALUE;
 		var iterator = slots.long2ObjectEntrySet().fastIterator();
 		while (iterator.hasNext()) {
@@ -196,40 +223,21 @@ public class HordeLightField implements AutoCloseable {
 				}
 			}
 		}
-
-		for (long section : orderedSections) {
-			if (slots.containsKey(section)) {
-				continue;
-			}
-
-			int index = free.isEmpty() ? nextSlot++ : free.removeInt(free.size() - 1);
-			slots.put(section, new Slot(index));
-			slotVersion++;
-			mappingDirty = true;
-		}
 	}
 
-	private LongSet requiredSections(List<HordeClient.Block> blocks) {
-		var level = Minecraft.getInstance().level;
+	private LongSet requiredSections(ClientLevel level, List<HordeClient.Block> blocks) {
 		required.clear();
-		if (level == null) {
-			return required;
-		}
-		long tick = level.getGameTime();
-		long buildsBefore = coverage.builds();
-		long queriesBefore = coverage.queries();
+		int min = level.getLightEngine().getMinLightSection();
+		int max = level.getLightEngine().getMaxLightSection();
 		LongPredicate loadedColumn = column -> level.getChunkSource().getChunkNow(
 				SectionPos.x(column), SectionPos.z(column)) != null;
 		for (var block : blocks) {
-			for (long key : coverage.candidates(block.bounds(), level.getLightEngine().getMinLightSection(),
-					level.getLightEngine().getMaxLightSection(), tick)) {
-				if (coverage.loaded(key, tick, loadedColumn)) {
+			for (long key : coverage.candidates(block.bounds(), min, max)) {
+				if (coverage.loaded(key, loadedColumn)) {
 					required.add(key);
 				}
 			}
 		}
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.LIGHT_COVERAGE_BUILDS, coverage.builds() - buildsBefore);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.LIGHT_COLUMN_QUERIES, coverage.queries() - queriesBefore);
 		return required;
 	}
 
@@ -368,14 +376,6 @@ public class HordeLightField implements AutoCloseable {
 		return mask;
 	}
 
-	public int activeSections() {
-		return previous.size();
-	}
-
-	public int sections() {
-		return slots.size();
-	}
-
 	@Override
 	public void close() {
 		if (atlas != null) {
@@ -388,7 +388,7 @@ public class HordeLightField implements AutoCloseable {
 		}
 		world = null;
 		groups.clear();
-		groupTick = Long.MIN_VALUE;
+		frame = Long.MIN_VALUE;
 		lookups.values().forEach(cached -> cached.texture().close());
 		lookups.clear();
 		lookup = null;
@@ -407,7 +407,15 @@ public class HordeLightField implements AutoCloseable {
 		mappingDirty = true;
 	}
 
-	private record Group(LongSet sections, long[] ordered) {
+	private static class Group {
+		private final LongSet sections;
+		private final long[] ordered;
+		private long slotVersion = -1;
+
+		private Group(LongSet sections, long[] ordered) {
+			this.sections = sections;
+			this.ordered = ordered;
+		}
 	}
 
 	private record Lookup(HordeDataTexture texture, int mask, long version) {

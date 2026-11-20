@@ -53,6 +53,7 @@ for (const slot of expected) {
             const reportPath = path.join(dir, 'results/artifacts/horde-encounter-performance.json');
             const gpuPath = path.join(dir, 'results/artifacts/gpu/horde-encounter-gpu.json');
             const stagePath = path.join(dir, 'results/artifacts/stages/horde-encounter-stages.jsonl');
+            const drawPath = path.join(dir, 'results/artifacts/horde-encounter-draws.jsonl');
             const r = read(reportPath), g = read(gpuPath), f = g.frames;
             if (schema2 && r.variantSchemaVersion !== 2) throw Error('Variant schema mismatch');
             if (!r.workloadCorrect || !r.collectionComplete || !r.encounterRemoved || !(r.captureStartNs < r.measureStartNs && r.measureStartNs < r.measureEndNs && r.measureEndNs <= r.captureEndNs) || !r.frameTimestampContract?.includes('interval_ns')) throw Error('Incomplete report/clock contract');
@@ -87,7 +88,27 @@ for (const slot of expected) {
                 phases[phase] = {windowNs: [start, end], coveredIntervalMs: sum, frameTimeMs: stats(durations), intervalFps: stats(durations.map(ms => 1000 / ms)), aggregateFps: sum ? durations.length * 1000 / sum : null, longFrames, environment: {scope: 'tick samples only', samples: samples.length, focusedRatio: samples.length ? samples.filter(s => s.focused).length / samples.length : null, dimensions: [...new Set(samples.map(s => `${s.width}x${s.height}`))], submittedInstances: stats(samples.map(s => s.submittedInstances).filter(Number.isFinite))}, stages: {}};
             }
             const stageHeader = {};
-            if (fs.existsSync(stagePath)) {
+            if (r.schemaVersion === 2) {
+                const bins = {};
+                for await (const line of readline.createInterface({input: fs.createReadStream(drawPath), crlfDelay: Infinity})) {
+                    if (!line.trim()) continue;
+                    const row = JSON.parse(line);
+                    if (row.scope === 'horde_draw') continue;
+                    for (const [phase, [start, end]] of Object.entries(windows)) {
+                        if (row.failed || row.nanoTime < start || row.nanoTime > end) continue;
+                        const bin = bins[phase] ??= {cpu: [], instances: [], iteration: {}};
+                        bin.cpu.push(row.cpuNanos / 1e6);
+                        bin.instances.push(row.drawnInstances);
+                        for (const [key, value] of Object.entries(row.iteration ?? {})) {
+                            (bin.iteration[key] ??= []).push(value);
+                        }
+                    }
+                }
+                for (const [phase, bin] of Object.entries(bins)) {
+                    phases[phase].draw = {cpuMs: stats(bin.cpu), instances: stats(bin.instances)};
+                    for (const [key, values] of Object.entries(bin.iteration)) phases[phase].draw[key] = stats(values);
+                }
+            } else if (fs.existsSync(stagePath)) {
                 const bins = {}, countBins = {};
                 for await (const line of readline.createInterface({input: fs.createReadStream(stagePath), crlfDelay: Infinity})) {
                     if (!line.trim()) continue;
@@ -110,7 +131,7 @@ for (const slot of expected) {
                 let lineNumber = 0;
                 for await (const line of readline.createInterface({input: fs.createReadStream(logPath), crlfDelay: Infinity})) {lineNumber++; if (/event=(creation-hints|first-visible)|nativeIsZoomed|foregroundBefore|placementRead/.test(line)) nativeWindowEvidence.push({path: logPath, lineNumber, raw: line});}
             }
-            chosen = {effectiveFlags: r.effectiveFlags ?? null, variantSchemaVersion: schema2 ? 2 : 1, qualityCaveats: slot.startsWith('no_detail_lod_') ? ['All cards: reduced detail, excluded from equal-quality ranking'] : [], applicability: ['no_facing_cache_normal', 'no_iris_opt_normal'].includes(slot) ? 'inactive/not_applicable' : slot.startsWith('no_detail_lod_') ? 'quality-changed' : 'configured; execution requires stage evidence', sourceFingerprint: fs.existsSync(path.join(dir, 'launch-intent.json')) ? read(path.join(dir, 'launch-intent.json')).sourceFingerprint : null, attempt: name, bench: analyzeBench(dir, r.scenarioId), crossBoundary, nativeWindowEvidence: {status: nativeWindowEvidence.length ? 'observed_raw_not_automatically_passed' : 'not_recorded', records: nativeWindowEvidence}, evidence: {receipts: valid.map(n => path.join(dir, n)), report: reportPath, gpu: gpuPath, stages: fs.existsSync(stagePath) ? stagePath : null}, gpuSummary: g.summary, stageHeader, phases};
+            chosen = {effectiveFlags: r.effectiveFlags ?? null, variantSchemaVersion: schema2 ? 2 : 1, qualityCaveats: slot.startsWith('no_detail_lod_') ? ['All cards: reduced detail, excluded from equal-quality ranking'] : [], applicability: ['no_facing_cache_normal', 'no_iris_opt_normal'].includes(slot) ? 'inactive/not_applicable' : slot.startsWith('no_detail_lod_') ? 'quality-changed' : 'configured; inspect the recorded workload for this capture', sourceFingerprint: fs.existsSync(path.join(dir, 'launch-intent.json')) ? read(path.join(dir, 'launch-intent.json')).sourceFingerprint : null, attempt: name, bench: analyzeBench(dir, r.scenarioId), crossBoundary, nativeWindowEvidence: {status: nativeWindowEvidence.length ? 'observed_raw_not_automatically_passed' : 'not_recorded', records: nativeWindowEvidence}, evidence: {receipts: valid.map(n => path.join(dir, n)), report: reportPath, gpu: gpuPath, draws: r.schemaVersion === 2 ? drawPath : null, stages: r.schemaVersion !== 2 && fs.existsSync(stagePath) ? stagePath : null}, gpuSummary: g.summary, stageHeader, phases};
             break;
         } catch (e) {result.rejected.push({attempt: name, reason: e.message});}
     }
@@ -135,7 +156,7 @@ const lines = ['# Horde 性能详细报告（BenchMod 数据优先）', '', anal
     '|配置/Bench阶段|帧数/丢弃|FPS 最小/最大/算术平均|Aggregate FPS|帧时最小/最大/平均 ms|P50/P95/P99 ms|',
     '|---|---:|---|---:|---|---|'];
 if (schema2) {
-    lines.splice(4, 0, '质量边界：no_detail_lod 为全卡片降细节参考，不参与等画质胜负；no_facing_cache_normal 与 no_iris_opt_normal 在普通模式均为 inactive/not_applicable，不能把波动解释为功能收益。effectiveFlags（含 reduceHiddenFaces、shaderActive）表示有效配置，实际是否执行以 stage 数据为准。负提升照实列出；缺失/失败不补零。', '');
+    lines.splice(4, 0, '质量边界：no_detail_lod 为全卡片降细节参考，不参与等画质胜负；no_facing_cache_normal 与 no_iris_opt_normal 在普通模式均为 inactive/not_applicable，不能把波动解释为功能收益。effectiveFlags（含 reduceHiddenFaces、shaderActive）表示有效配置，执行情况见该批次实际采集的绘制或专项实验数据。负提升照实列出；缺失/失败不补零。', '');
     lines.push('', '## 相对新 A 的增益（负值表示更慢）', '', '|配置/阶段|Aggregate FPS 变化|说明|', '|---|---:|---|');
     for (const [slot, entry] of Object.entries(result.slots)) {
         const reference = result.slots['a_' + (slot.endsWith('_shader') ? 'shader' : 'normal')];
@@ -168,7 +189,7 @@ for (const [slot, entry] of Object.entries(result.slots)) {
     lines.push('', `## ${slot} — ${entry.attempt}`, '', ...Object.entries(entry.evidence).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).filter(Boolean).map(p => `[${k}](${p.replaceAll('\\', '/')})`)), '', '|阶段/严格阈值 ms|次数|帧时总和 ms|超额 ms|帧比例|时长比例|连续段数|最长段 ms|', '|---|---:|---:|---:|---:|---:|---:|---:|');
     for (const [phase, p] of Object.entries(entry.phases)) for (const [threshold, l] of Object.entries(p.longFrames)) lines.push(`|${phase}/>${threshold}|${l.count}|${fmt(l.frameDurationMs)}|${fmt(l.excessMs)}|${fmt(l.frameRatio)}|${fmt(l.durationRatio)}|${l.consecutiveSegments}|${fmt(l.longestSegmentMs)}|`);
     lines.push('', '跨边界间隔（归 endPhase，独立于主统计；含 capture cross-start）：', '```json', JSON.stringify(entry.crossBoundary, null, 2), '```', '', '原生窗口日志证据：', '```json', JSON.stringify(entry.nativeWindowEvidence, null, 2), '```');
-    lines.push('', '环境（tick 样本，非逐帧）与独立阶段摘要：', '', '```json', JSON.stringify(Object.fromEntries(Object.entries(entry.phases).map(([k, p]) => [k, {environment: p.environment, stages: p.stages, counts: p.counts}])), null, 2), '```');
+    lines.push('', '环境（tick 样本，非逐帧）与独立阶段摘要：', '', '```json', JSON.stringify(Object.fromEntries(Object.entries(entry.phases).map(([k, p]) => [k, {environment: p.environment, draw: p.draw, stages: p.stages, counts: p.counts}])), null, 2), '```');
 }
 lines.push('', '## 每格状态（失败/未知不补零）', '', '|配置|状态|原因|', '|---|---|---|', ...Object.entries(result.caseStatus).map(([slot, c]) => `|${slot}|${c.status}|${(c.reason ?? '').replaceAll('\n', ' ').replaceAll('|', '/') }|`));
 lines.push('', `缺失：${result.missing.join(', ') || '无'}`, '', '拒绝记录：', '```json', JSON.stringify(result.rejected, null, 2), '```');

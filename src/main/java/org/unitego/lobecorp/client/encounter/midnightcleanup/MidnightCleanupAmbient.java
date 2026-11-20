@@ -15,13 +15,11 @@ import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /// 聚合声源，以及由短时 CPU 粗略流场快照驱动的边界扬尘和潮内刀光。
 public class MidnightCleanupAmbient {
 	private static final List<Source> SOURCES = new ArrayList<>();
-	private static final List<Vec3> AUDIO_POINTS = new ArrayList<>();
 	private static long nextMove, nextAttack, nextCleanup, nextJump, nextLoop, landingAt;
 	private static int cleanupStage, loopsLeft;
 	private static boolean pendingLanding;
@@ -30,26 +28,13 @@ public class MidnightCleanupAmbient {
 	private static Vec3 soundCenter;
 	private static long tick;
 	private static long nextSlashTick;
-	private static int selectedAreas;
-	private static int emittedParticles;
-
-	public static int selectedAreas() {
-		return selectedAreas;
-	}
-
-	public static int emittedParticles() {
-		return emittedParticles;
-	}
 
 	public static void tick() {
-		selectedAreas = 0;
-		emittedParticles = 0;
 		var minecraft = Minecraft.getInstance();
 		if (minecraft.level == null || minecraft.player == null) {
 			stopSounds();
 			HordeGroundFog.clear();
 			HordeGroundCache.clear();
-			AUDIO_POINTS.clear();
 			previousRumble = rumble = 0;
 			return;
 		}
@@ -58,17 +43,16 @@ public class MidnightCleanupAmbient {
 		}
 		tick++;
 		HordeGroundCache.tick();
-		updateAudio();
+		var events = MidnightCleanupDisplay.instances();
+		updateAudio(events);
 		if (HordeVisualConfig.ENABLED.get() && HordeVisualConfig.DUST.get()) {
 			double range = HordeVisualConfig.PARTICLE_RANGE.get();
 			var camera = minecraft.gameRenderer.getMainCamera().position();
-			var particleAreas = MidnightCleanupDisplay.instances().stream()
+			var particleAreas = events.stream()
 					.filter(event -> event.ready && !event.failed && event.tide != null
 							&& event.blocks.stream().anyMatch(block -> block.bounds().distanceToSqr(camera) < range * range)).toList();
 			HordeGroundFog.tick(particleAreas);
-			var ground = HordeGroundParticles.tick(particleAreas, tick);
-			selectedAreas += ground.groups();
-			emittedParticles += ground.particles();
+			HordeGroundParticles.tick(particleAreas, tick);
 			emitVisibleAreas(particleAreas);
 		} else {
 			HordeGroundParticles.clear();
@@ -76,7 +60,7 @@ public class MidnightCleanupAmbient {
 		}
 	}
 
-	private static void updateAudio() {
+	private static void updateAudio(List<HordeClient.ClientHorde> events) {
 		var minecraft = Minecraft.getInstance();
 		var player = minecraft.player;
 		if (player == null) {
@@ -85,30 +69,30 @@ public class MidnightCleanupAmbient {
 
 		var listener = minecraft.gameRenderer.getMainCamera().isInitialized()
 				? minecraft.gameRenderer.getMainCamera().position() : player.getEyePosition();
-		selectAudioPoints(listener);
-		selectSoundRegion(player.position());
 		previousRumble = rumble;
-		float target = HordeVisualConfig.EVENT_SHAKE.get() ? eventRumble(listener) : 0;
+		float target = HordeVisualConfig.EVENT_SHAKE.get() ? eventRumble(events, listener) : 0;
 		rumble += (target - rumble) * MidnightCleanupEncounter.RUMBLE_RESPONSE;
-		SOURCES.removeIf(source -> {
-			if (tick - source.born > MidnightCleanupEncounter.VOICE_IDLE_TICKS && !minecraft.getSoundManager().isActive(source)) {
+		if (HordeVisualConfig.SOUND.get() && HordeVisualConfig.SOUND_VOICES.get() > 0) {
+			selectSoundRegion(events, player.position());
+			SOURCES.removeIf(source -> {
+				if (tick - source.born > MidnightCleanupEncounter.VOICE_IDLE_TICKS && !minecraft.getSoundManager().isActive(source)) {
+					source.end();
+					return true;
+				}
+				return false;
+			});
+			int budget = soundBudget();
+			while (SOURCES.size() > budget) {
+				var source = SOURCES.stream().filter(voice -> voice.kind == 0).findFirst().orElse(SOURCES.getFirst());
 				source.end();
-				return true;
+				SOURCES.remove(source);
 			}
-			return false;
-		});
-		while (SOURCES.size() > soundBudget()) {
-			var source = SOURCES.stream().filter(voice -> voice.kind == 0).findFirst().orElse(SOURCES.getFirst());
-			source.end();
-			SOURCES.remove(source);
-		}
-		if (!HordeVisualConfig.SOUND.get() || HordeVisualConfig.SOUND_VOICES.get() <= 0) {
+		} else {
 			stopSounds();
-			cleanupStage = 0;
-			pendingLanding = false;
-			nextMove = nextAttack = nextCleanup = nextJump = tick * MidnightCleanupEncounter.SOUND_FREQUENCY_MULTIPLIER;
-			return;
+			soundEvent = null;
+			soundCenter = null;
 		}
+
 		if (soundEvent == null) {
 			cleanupStage = 0;
 			pendingLanding = false;
@@ -142,48 +126,6 @@ public class MidnightCleanupAmbient {
 		}
 	}
 
-	private static void selectAudioPoints(Vec3 listener) {
-		var points = new ArrayList<Vec3>();
-		for (var event : MidnightCleanupDisplay.instances()) {
-			if (!event.ready || event.failed || event.tide == null || event.columns <= 0) {
-				continue;
-			}
-			double time = event.time(0);
-			double head = HordePresenceUtil.head(time, event.speed, event.length);
-			double tail = HordePresenceUtil.tail(time, event.stop, event.speed, event.length);
-			if (head <= tail) {
-				continue;
-			}
-			double nearest = Math.clamp(event.tide.stationOf(listener), tail, head);
-			for (double sample : new double[]{nearest, nearest - MidnightCleanupEncounter.AUDIO_SAMPLE_NEAR, nearest + MidnightCleanupEncounter.AUDIO_SAMPLE_NEAR,
-					nearest - MidnightCleanupEncounter.AUDIO_SAMPLE_MIDDLE, nearest + MidnightCleanupEncounter.AUDIO_SAMPLE_MIDDLE,
-					nearest - MidnightCleanupEncounter.AUDIO_SAMPLE_FAR, nearest + MidnightCleanupEncounter.AUDIO_SAMPLE_FAR,
-					nearest - MidnightCleanupEncounter.AUDIO_SAMPLE_DISTANT, nearest + MidnightCleanupEncounter.AUDIO_SAMPLE_DISTANT, head, tail}) {
-				double station = Math.clamp(sample, tail, head);
-				var center = event.tide.world(station, 0);
-				var forward = event.tide.forward(station);
-				double lateral = (listener.x - center.x) * -forward.z + (listener.z - center.z) * forward.x;
-				double half = Math.max(0, (event.columns - 1) * event.columnSpacing() / 2);
-				var point = event.tide.world(station, Math.clamp(lateral, -half, half));
-				if (point.isFinite() && HordeParticleFlow.clear(event.split.circles(), event.origin, point, event.entityHeight)) {
-					points.add(point);
-				}
-			}
-		}
-		points.sort(Comparator.comparingDouble(point -> point.distanceToSqr(listener)));
-		AUDIO_POINTS.clear();
-		for (var point : points) {
-			if (point.distanceToSqr(listener) <= Math.pow(Math.max(HordeVisualConfig.SOUND_RANGE.get(),
-					HordeVisualConfig.EVENT_SHAKE_RANGE.get()), 2)
-					&& AUDIO_POINTS.stream().noneMatch(other -> other.distanceToSqr(point) < MidnightCleanupEncounter.AUDIO_POINT_SEPARATION_SQUARED)) {
-				AUDIO_POINTS.add(point);
-				if (AUDIO_POINTS.size() == Math.max(1, HordeVisualConfig.SOUND_VOICES.get())) {
-					break;
-				}
-			}
-		}
-	}
-
 	private static void advanceCleanup(long now) {
 		if (cleanupStage == 0 && now >= nextCleanup && play(2)) {
 			cleanupStage = 1;
@@ -211,11 +153,11 @@ public class MidnightCleanupAmbient {
 		return low + Minecraft.getInstance().level.getRandom().nextInt(high - low + 1);
 	}
 
-	private static void selectSoundRegion(Vec3 player) {
+	private static void selectSoundRegion(List<HordeClient.ClientHorde> events, Vec3 player) {
 		soundEvent = null;
 		soundCenter = null;
 		double closest = Math.pow(Math.min(MidnightCleanupEncounter.MAX_SOUND_RANGE, HordeVisualConfig.SOUND_RANGE.get()), 2);
-		for (var event : MidnightCleanupDisplay.instances()) {
+		for (var event : events) {
 			if (!event.ready || event.failed || event.tide == null || event.columns <= 0) {
 				continue;
 			}
@@ -312,9 +254,9 @@ public class MidnightCleanupAmbient {
 	}
 
 	/// 震源取活动浪潮的最近横向位置，不依赖声源额度或入场特效。
-	private static float eventRumble(Vec3 listener) {
+	private static float eventRumble(List<HordeClient.ClientHorde> events, Vec3 listener) {
 		float strongest = 0;
-		for (var event : MidnightCleanupDisplay.instances()) {
+		for (var event : events) {
 			if (!event.ready || event.failed || event.tide == null || event.columns <= 0) {
 				continue;
 			}
@@ -355,11 +297,6 @@ public class MidnightCleanupAmbient {
 			source.end();
 		}
 		SOURCES.clear();
-	}
-
-	// 清扫提示不是虚拟浪潮占据证明，不据此在潮外发射刀光或边界碎屑。
-	@SuppressWarnings("unused")
-	public static void queueCleanup(double x, double y, double z) {
 	}
 
 	private static boolean withinParticleRange(Vec3 point) {
@@ -444,7 +381,6 @@ public class MidnightCleanupAmbient {
 				continue;
 			}
 
-			selectedAreas++;
 			int particles = MidnightCleanupEncounter.SLASH_PARTICLES_MIN + random.nextInt(MidnightCleanupEncounter.SLASH_PARTICLES_VARIATION);
 			for (int j = 0; j < particles; j++) {
 				var slash = switch (random.nextInt(MidnightCleanupEncounter.SLASH_STYLE_COUNT)) {
@@ -538,7 +474,6 @@ public class MidnightCleanupAmbient {
 		var particle = Minecraft.getInstance().particleEngine.createParticle(type, point.x, point.y, point.z, 0, 0, 0);
 		if (particle != null) {
 			particle.scale(scale);
-			emittedParticles++;
 		}
 	}
 
@@ -547,7 +482,6 @@ public class MidnightCleanupAmbient {
 		HordeGroundFog.clear();
 		HordeGroundCache.clear();
 		HordeGroundParticles.clear();
-		AUDIO_POINTS.clear();
 		soundEvent = null;
 		soundCenter = null;
 		previousRumble = rumble = 0;
@@ -556,8 +490,6 @@ public class MidnightCleanupAmbient {
 		pendingLanding = false;
 		tick = 0;
 		nextSlashTick = 0;
-		selectedAreas = 0;
-		emittedParticles = 0;
 	}
 
 	private record LocatedSample(HordeClient.ClientHorde event, double time, HordeParticleSamples.Sample sample) {

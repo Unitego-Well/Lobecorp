@@ -2,6 +2,8 @@ package org.unitego.lobecorp.client.horde;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.BitSet;
+
 /// 按进度的潮：单位位置只由波头站程、行列和事件时钟决定，不保存任何逐单位状态。
 ///
 /// 本类与 `horde_motion.glsl` 的 `movingLocation` 使用同一组公式，供粒子候选、调试叠层与无游戏测试复用。
@@ -9,8 +11,8 @@ import net.minecraft.world.phys.Vec3;
 public final class HordeTide {
 	/// CPU路线每节点16个字；上传GPU时另行压缩为六个有效字。
 	private static final int NODE_WORDS = 16;
-	/// 路线弧长查找表从节点数据之后开始。
-	private static final int LOOKUP_BASE = 6;
+	/// 相邻路段的水平包围盒，用作二维和三维最近点查询的距离下界。
+	private static final int PROJECTION_SEGMENTS = 16;
 	private final float[] route;
 	private final float[] heights;
 	private final int nodes;
@@ -19,6 +21,7 @@ public final class HordeTide {
 	private final double length;
 	private final double groundWidth;
 	private final Vec3 origin;
+	private final double[] projectionBounds;
 
 	public HordeTide(float[] route, float[] heights, int nodes, int heightColumns, double length,
 	                 double groundWidth, Vec3 origin) {
@@ -30,6 +33,10 @@ public final class HordeTide {
 		this.groundWidth = groundWidth;
 		this.origin = origin;
 		this.lookupCount = Math.max(1, (int) Math.ceil(length) + 1);
+		projectionBounds = new double[Math.ceilDiv(nodes - 1, PROJECTION_SEGMENTS) * 4];
+		for (int group = 0; group < projectionBounds.length / 4; group++) {
+			updateProjectionGroup(group);
+		}
 	}
 
 	/// 波头站程：事件已行进弧长。
@@ -142,24 +149,99 @@ public final class HordeTide {
 		return magnitude > 0.0001 ? new Vec3(x / magnitude, 0, z / magnitude) : new Vec3(0, 0, 1);
 	}
 
-	/// 每次粒子采样仅做一次线段投影，避免相机落在长路段中间时错过附近行。
+	/// 粒子投影只考虑水平距离，保证坡道和高空视角都使用原来的站程。
 	public double particleStation(Vec3 world) {
-		var point = world.subtract(origin);
-		double best = Double.POSITIVE_INFINITY;
-		double station = 0;
-		for (int node = 0; node + 1 < nodes; node++) {
-			int a = node * NODE_WORDS;
-			int b = a + NODE_WORDS;
-			double dx = route[b] - route[a];
-			double dz = route[b + 2] - route[a + 2];
-			double weight = clamp(((point.x - route[a]) * dx + (point.z - route[a + 2]) * dz)
-					/ Math.max(dx * dx + dz * dz, 0.0001), 0, 1);
-			double x = point.x - mix(route[a], route[b], weight);
-			double z = point.z - mix(route[a + 2], route[b + 2], weight);
-			double distance = x * x + z * z;
-			if (distance < best) {
-				best = distance;
-				station = mix(route[a + 3], route[b + 3], weight);
+		return nearestStation(world, true);
+	}
+
+	/// 平滑接收新路线后，只刷新与变动节点相邻的段组；高度变化无需扩大水平包围。
+	public void refreshProjection(BitSet changed) {
+		int updated = -1;
+		for (int node = changed.nextSetBit(0); node >= 0; node = changed.nextSetBit(node + 1)) {
+			int first = Math.max(0, node - 1) / PROJECTION_SEGMENTS;
+			int last = Math.min(nodes - 2, node) / PROJECTION_SEGMENTS;
+			for (int group = Math.max(first, updated + 1); group <= last; group++) {
+				updateProjectionGroup(group);
+				updated = group;
+			}
+		}
+	}
+
+	private void updateProjectionGroup(int group) {
+		int first = group * PROJECTION_SEGMENTS;
+		int end = Math.min(nodes - 1, first + PROJECTION_SEGMENTS);
+		double minX = route[first * NODE_WORDS], maxX = minX;
+		double minZ = route[first * NODE_WORDS + 2], maxZ = minZ;
+		for (int node = first + 1; node <= end; node++) {
+			int i = node * NODE_WORDS;
+			minX = Math.min(minX, route[i]);
+			maxX = Math.max(maxX, route[i]);
+			minZ = Math.min(minZ, route[i + 2]);
+			maxZ = Math.max(maxZ, route[i + 2]);
+		}
+
+		int i = group * 4;
+		projectionBounds[i] = minX;
+		projectionBounds[i + 1] = maxX;
+		projectionBounds[i + 2] = minZ;
+		projectionBounds[i + 3] = maxZ;
+	}
+
+	private double distanceToGroup(int group, double x, double z) {
+		int i = group * 4;
+		double dx = Math.max(0, Math.max(projectionBounds[i] - x, x - projectionBounds[i + 1]));
+		double dz = Math.max(0, Math.max(projectionBounds[i + 2] - z, z - projectionBounds[i + 3]));
+		return dx * dx + dz * dz;
+	}
+
+	private double nearestStation(Vec3 world, boolean horizontal) {
+		double x = world.x - origin.x, y = world.y - origin.y, z = world.z - origin.z;
+		int groups = projectionBounds.length / 4;
+		int preferred = 0;
+		double lower = Double.POSITIVE_INFINITY;
+		for (int group = 0; group < groups; group++) {
+			double bound = distanceToGroup(group, x, z);
+			if (bound < lower) {
+				lower = bound;
+				preferred = group;
+			}
+		}
+
+		double best = Double.POSITIVE_INFINITY, station = 0;
+		int bestSegment = Integer.MAX_VALUE;
+		for (int pass = -1; pass < groups; pass++) {
+			int group = pass < 0 ? preferred : pass;
+			if (pass >= 0 && (group == preferred || distanceToGroup(group, x, z) > best)) {
+				continue;
+			}
+
+			int first = group * PROJECTION_SEGMENTS;
+			int end = Math.min(nodes - 1, first + PROJECTION_SEGMENTS);
+			for (int node = first; node < end; node++) {
+				int a = node * NODE_WORDS, b = a + NODE_WORDS;
+				double ax = route[a], ay = route[a + 1], az = route[a + 2];
+				double dx = route[b] - ax, dz = route[b + 2] - az;
+				double dy = horizontal ? 0 : route[b + 1] - ay;
+				double weight;
+				if (horizontal) {
+					// 粒子原来从 float 路线相减取得切向，与既有细分边界保持一致。
+					double hx = route[b] - route[a], hz = route[b + 2] - route[a + 2];
+					weight = clamp(((x - ax) * hx + (z - az) * hz) / Math.max(hx * hx + hz * hz, 0.0001), 0, 1);
+				} else {
+					double squared = dx * dx + dy * dy + dz * dz;
+					weight = squared == 0 ? 0 : clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / squared, 0, 1);
+				}
+
+				double px = x - (ax + dx * weight), pz = z - (az + dz * weight);
+				double py = horizontal ? 0 : y - (ay + dy * weight);
+				double distance = px * px + py * py + pz * pz;
+				// 自交和重叠段的等距情形沿用原扫描顺序，取编号最小的路段。
+				if (distance < best || distance == best && node < bestSegment) {
+					best = distance;
+					bestSegment = node;
+					station = horizontal ? mix(route[a + 3], route[b + 3], weight)
+							: route[a + 3] + (route[b + 3] - route[a + 3]) * weight;
+				}
 			}
 		}
 
@@ -198,22 +280,7 @@ public final class HordeTide {
 
 	/// 与服务端路线投影使用相同的三维线段距离，避免计数器按最近节点跳变。
 	public double projectedStation(Vec3 world) {
-		var point = world.subtract(origin);
-		double nearest = Double.POSITIVE_INFINITY;
-		double station = 0;
-		for (int node = 0; node + 1 < nodes; node++) {
-			int first = node * NODE_WORDS, second = first + NODE_WORDS;
-			var from = new Vec3(route[first], route[first + 1], route[first + 2]);
-			var to = new Vec3(route[second], route[second + 1], route[second + 2]);
-			var delta = to.subtract(from);
-			double weight = delta.lengthSqr() == 0 ? 0 : Math.clamp(point.subtract(from).dot(delta) / delta.lengthSqr(), 0, 1);
-			double distance = from.add(delta.scale(weight)).distanceToSqr(point);
-			if (distance < nearest) {
-				nearest = distance;
-				station = route[first + 3] + (route[second + 3] - route[first + 3]) * weight;
-			}
-		}
-		return station;
+		return nearestStation(world, false);
 	}
 
 	/// 世界坐标在路线上的最近站程；供粒子与调试把相机位置换算成行号。

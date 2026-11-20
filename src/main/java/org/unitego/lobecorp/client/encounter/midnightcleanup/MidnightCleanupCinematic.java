@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.encounter.midnightcleanup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -13,16 +14,15 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.visual.PresentationTimeline;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
+import org.unitego.lobecorp.client.visual.camera.CameraControl.Frame;
 import org.unitego.lobecorp.client.visual.camera.ICameraController;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.client.visual.text.CinematicText;
 import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
 import org.unitego.lobecorp.registry.translation.MidnightCleanupTranslationKeys;
 import org.unitego.lobecorp.util.encounter.MidnightCleanupViewUtil;
-import org.unitego.lobecorp.util.horde.HordePresenceUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 
@@ -39,11 +39,10 @@ public class MidnightCleanupCinematic {
 	private static final PresentationTimeline timeline = new PresentationTimeline();
 	private static final ArrayDeque<Presentation> pending = new ArrayDeque<>();
 	private static ClientLevel world;
-	private static long began;
 	private static int duration;
 	private static boolean opening;
 	private static boolean bannerOnly;
-	private static boolean released;
+	private static LocalPlayer cameraOwner;
 	private static float startYaw, startPitch, targetYaw, targetPitch;
 	private static UUID eventId;
 
@@ -82,11 +81,9 @@ public class MidnightCleanupCinematic {
 			return;
 		}
 
-		began = world.getGameTime();
 		eventId = presentation.event();
 		opening = presentation.opening();
 		bannerOnly = presentation.bannerOnly();
-		released = false;
 		if (opening) {
 			MidnightCleanupAtmosphere.start(presentation.event(), presentation.yaw());
 		}
@@ -94,26 +91,22 @@ public class MidnightCleanupCinematic {
 		timeline.start(world.getGameTime(), duration, MidnightCleanupCinematic::releaseControl);
 		var player = Minecraft.getInstance().player;
 		if (opening && !bannerOnly && player != null) {
+			cameraOwner = player;
 			startYaw = player.getYRot();
 			startPitch = player.getXRot();
 			targetYaw = Float.isFinite(presentation.yaw()) ? presentation.yaw() : startYaw;
 			targetPitch = Float.isFinite(presentation.pitch()) ? presentation.pitch() : startPitch;
-			player.setYRot(targetYaw);
-			player.setXRot(targetPitch);
-			player.setYHeadRot(targetYaw);
-			player.yRotO = targetYaw;
-			player.xRotO = targetPitch;
 			PlayerInteractionControl.acquire(MidnightCleanupCinematic.class, MidnightCleanupEncounter.CONTROL_PRIORITY, MidnightCleanupCinematic::controlsView,
 					PlayerInteractionControl.Policy.CINEMATIC, MidnightCleanupCinematic::skip);
 			CameraControl.register(MidnightCleanupCinematic.class, MidnightCleanupEncounter.CONTROL_PRIORITY, MidnightCleanupCinematic::controlsView, new ICameraController() {
 				@Override
-				public Vec3 position(Vec3 normal, float partial) {
-					return cameraPosition(normal, partial);
+				public Frame independent(float partial) {
+					return cameraFrame(player, partial);
 				}
 
 				@Override
-				public void angles(ViewportEvent.ComputeCameraAngles event) {
-					camera(event);
+				public boolean hidesGameplay() {
+					return true;
 				}
 
 				@Override
@@ -132,98 +125,45 @@ public class MidnightCleanupCinematic {
 		releaseControl();
 		bannerOnly = true;
 		duration = MidnightCleanupEncounter.CLOSING_TICKS;
-		began = world.getGameTime();
-		timeline.start(began, duration, MidnightCleanupCinematic::releaseControl);
+		timeline.start(world.getGameTime(), duration, MidnightCleanupCinematic::releaseControl);
 	}
 
 	private static void releaseControl() {
-		if (!released && opening && !bannerOnly && world == Minecraft.getInstance().level) {
-			var player = Minecraft.getInstance().player;
-			if (player != null) {
-				for (var event : HordeClient.events()) {
-					if (event.id.equals(eventId) && event.ready && event.tide != null) {
-						double time = event.time(0);
-						double head = HordePresenceUtil.head(time, event.speed, event.length);
-						double tail = HordePresenceUtil.tail(time, event.stop, event.speed, event.length);
-						var toward = event.tide.world(HordePresenceUtil.center(head, tail), 0).subtract(player.getEyePosition());
-						targetYaw = (float) Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90;
-						targetPitch = (float) -Math.toDegrees(Math.atan2(toward.y, toward.horizontalDistance()));
-						break;
-					}
-				}
-				player.setYRot(targetYaw);
-				player.setXRot(targetPitch);
-				player.setYHeadRot(targetYaw);
-				player.yRotO = targetYaw;
-				player.xRotO = targetPitch;
-			}
-		}
-		released = true;
+		cameraOwner = null;
 		PlayerInteractionControl.release(MidnightCleanupCinematic.class);
 		CameraControl.unregister(MidnightCleanupCinematic.class);
 	}
 
-	public static boolean hidesHud() {
-		return controlsView();
+	public static void tick() {
+		if (active() && cameraOwner != null && !controlsView()) {
+			releaseControl();
+		}
 	}
 
-	public static boolean controlsView() {
-		if (!active() || !opening || bannerOnly) {
-			return false;
-		}
-		if (timeline.time(world.getGameTime()) < MidnightCleanupViewUtil.CENTER_END) {
-			return true;
-		}
-		releaseControl();
-		return false;
-	}
-
-	public static void holdView() {
-		var player = Minecraft.getInstance().player;
-		if (!controlsView() || player == null) {
-			return;
-		}
-
-		float age = timeline.time(world.getGameTime());
-		var current = MidnightCleanupViewUtil.sample(startYaw, startPitch, targetYaw, targetPitch, age);
-		var previous = MidnightCleanupViewUtil.sample(startYaw, startPitch, targetYaw, targetPitch, age - 1);
-		player.setYRot(current.yaw());
-		player.setXRot(current.pitch());
-		player.setYHeadRot(current.yaw());
-		player.yRotO = previous.yaw();
-		player.xRotO = previous.pitch();
-	}
-
-	/// 观察阶段只接管基础角度，事件浪潮震动由共同入口继续叠加。
-	public static boolean camera(ViewportEvent.ComputeCameraAngles event) {
-		if (!controlsView()) {
-			return false;
-		}
-
+	private static boolean controlsView() {
 		var minecraft = Minecraft.getInstance();
-		float partial = minecraft.isPaused() ? 0 : (float) event.getPartialTick();
-		float age = timeline.time(world.getGameTime() + partial);
+		return cameraOwner != null && cameraOwner == minecraft.player && cameraOwner.isAlive() && !cameraOwner.isSpectator()
+				&& world == minecraft.level && timeline.time(world.getGameTime()) < MidnightCleanupViewUtil.CENTER_END;
+	}
+
+	private static Frame cameraFrame(LocalPlayer player, float partial) {
+		float framePartial = Minecraft.getInstance().isPaused() ? 0 : partial;
+		float age = timeline.time(world.getGameTime() + framePartial);
 		var angles = MidnightCleanupViewUtil.sample(startYaw, startPitch, targetYaw, targetPitch, age);
-		event.setYaw(angles.yaw());
-		event.setPitch(angles.pitch());
-		event.setRoll(event.getRoll() + MidnightCleanupViewUtil.roll(age));
-		return true;
+		var eye = player.getEyePosition(framePartial);
+		var position = cameraPosition(player, eye, age);
+		return new Frame(position, angles.yaw(), angles.pitch(), MidnightCleanupViewUtil.roll(age));
 	}
 
-	/// 只偏移本帧相机，不移动玩家；遇到实心方块时缩短偏移。
-	public static Vec3 cameraPosition(Vec3 normal, float partial) {
-		var minecraft = Minecraft.getInstance();
-		if (!controlsView() || minecraft.player == null) {
-			return normal;
-		}
-		float age = timeline.time(world.getGameTime() + (minecraft.isPaused() ? 0 : partial));
+	/// 实心方块挡住运镜路径时，把机位缩回可见一侧。
+	private static Vec3 cameraPosition(LocalPlayer player, Vec3 normal, float age) {
 		double yaw = Math.toRadians(targetYaw);
 		float side = MidnightCleanupViewUtil.side(age);
 		float forward = MidnightCleanupViewUtil.forward(age);
 		var desired = normal.add(Math.cos(yaw) * side - Math.sin(yaw) * forward,
 				MidnightCleanupViewUtil.height(age), Math.sin(yaw) * side + Math.cos(yaw) * forward);
 		var hit = world.clip(new ClipContext(normal, desired, ClipContext.Block.VISUAL,
-				ClipContext.Fluid.NONE, minecraft.player));
+				ClipContext.Fluid.NONE, player));
 		if (hit.getType() == HitResult.Type.MISS) {
 			return desired;
 		}
@@ -280,7 +220,7 @@ public class MidnightCleanupCinematic {
 			return false;
 		}
 		var player = Minecraft.getInstance().player;
-		if (player == null || !player.isAlive() || player.isSpectator()) {
+		if (player == null || !player.isAlive() || player.isSpectator() || cameraOwner != null && cameraOwner != player) {
 			clear();
 			return false;
 		}

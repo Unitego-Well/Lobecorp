@@ -7,7 +7,6 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.lwjgl.system.MemoryUtil;
-import org.unitego.lobecorp.config.HordePathVariant;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -81,11 +80,7 @@ public class HordeNearTerrain {
 		}
 
 		// 先处理窗口迁移，避免将本刻预算花在已离开的窗口；同刻新失效仍立即隐藏。
-		if (HordePathVariant.optimized()) {
-			refreshInvalidated();
-		} else {
-			flushInvalidated();
-		}
+		refreshInvalidated();
 		if (!newTick) {
 			return;
 		}
@@ -159,22 +154,6 @@ public class HordeNearTerrain {
 			texture.update(first * WORDS, values, first * WORDS, (last - first) * WORDS);
 			first = changed.nextSetBit(last);
 		}
-	}
-
-	private static void flushInvalidated() {
-		if (!invalidated) {
-			return;
-		}
-		invalidated = false;
-		for (int first = invalid.nextSetBit(0); first >= 0; ) {
-			int last = invalid.nextClearBit(first);
-			for (int i = first; i < last; i++) {
-				values[i * WORDS] = UNKNOWN;
-			}
-			texture.update(first * WORDS, values, first * WORDS, (last - first) * WORDS);
-			first = invalid.nextSetBit(last);
-		}
-		invalid.clear();
 	}
 
 	public static GpuTextureView view() {

@@ -1,5 +1,9 @@
 # BenchMod 基准工具链
 
+## 深夜清扫当前采集入口
+
+正式遭遇和开场镜头基准使用 Bench 源集中的整次绘制采样。帧间隔由 BenchMod 记录，整帧 GPU 时间由帧采集器记录。下方分阶段 GPU 计时与逐批计数属于旧批次格式。[当前报告契约](../../tools/horde-standard-test/README.md#绘制报告契约)
+
 ## 2026-11-08 开幕右摆诊断准备（未运行）
 
 新增独立场景lobecorp.horde-camera-diagnostic，按显式modBench.scenarios选择，复用HordeRenderScenario工作负载/Spark/逐帧与GPU阶段采集，不修改原horde-render场景。世界和玩家就绪、screen/overlay消失连续10秒后才调用原夹具setup；30秒捕获内计划两次真实客户端presentation回放，并标注左/右/回修/回中/望远/读字/消散阶段，额外保存按render_frame_id关联的tick相机样本。它不验证服务端入场触发/移动锁，tick快照和渲染时钟请求不能冒充逐帧精确游戏阶段。
@@ -447,7 +451,7 @@
 - 新增lobecorp.corpse-render，默认64尸体，可用-Dlobecorp.bench.corpseRenderCount=256改256；600tick测量，GPU28秒明确为子窗口。固定布局、实际静态批绘/兜底计数、失败基线和对象归属均记录；只清理自身实体/捕获/探针并恢复原姿态。
 - Horde schema3：render_frame_id共同关联；WORLD/STAGE_SUM/HORDE_DRAW_TOTAL三组非嵌套，重复/漏绘标失配。独立draw不含extract预热，15%为覆盖审计，阶段和不能逐帧与世界相减。新增UNITS、UNIT_STATS、各LOD块数、自适应缩档、历史复制及穿透/拒绝覆盖；未知不写0。穿透counter单位microblocks，除1e6为格；GPU标量尾部未完成保留null。
 - FULL_STAGE_SUM GPU指标按完整draw row累计；CPU/工作量Bench指标按tick取最近一次draw，层级父阶段包含子阶段，不能相加。Iris展开复制、单位历史复制、8字节统计回读是不同通道；新增统计自身耗时包含在draw中。
-- 本轮只执行IDEA BenchMod Compile（退出0）与无窗口Data（退出0），未运行任何上述场景、JUnit、客户端/服务器基准或Debug；没有新性能、光影或画面数据，不写PASSED。Data日志为C:/Users/wang_/AppData/Local/JetBrains/IntelliJIdea2026.2/tmp/ij_run__Data_16117074889087978056.log；生成23份实际资源无删除，仅两份语言及两份缓存变化。
+- 本轮只执行IDEA BenchMod Compile（退出0）与无窗口Data（退出0），未运行任何上述场景、JUnit、客户端/服务器基准或Debug；没有新性能、光影或画面数据，不写PASSED。本机 Data 日志（未随仓库发布）为%LOCALAPPDATA%/JetBrains/IntelliJIdea2026.2/tmp/ij_run__Data_16117074889087978056.log；生成23份实际资源无删除，仅两份语言及两份缓存变化。
 - 各任务代码/回滚/门禁详见[执行文档第9节](../design/horde/horde-extreme-execution-plan.md#9-2026-10-25-本轮执行记录代码已写入运行门禁未执行)；全部剩余问题只维护[horde-issues.md](../records/horde/horde-issues.md)。
 
 
@@ -465,7 +469,7 @@
 
 事实、推断、待验证假设、逐项优化建议、代码位置和参考文献统一写在[唯一问题页的2026-10-25诊断节](../records/horde/horde-issues.md)，本页不另建待办。Iris每轮六条Missing program在测量前；退出仍有指挥家GUI/执行器/保存异常。截图浪潮可见，不能证明一万单位全部可见。没有单独归因为主机回读、温度或Sodium本身；GPU频率/功耗/竞争没有同步采集。
 
-归档根：C:/Users/wang_/AppData/Local/Temp/horde-sodium-diagnosis-20261025-6d507349；ordinary、iris、iris-clean保留summary、JSONL、JFR、GPU、截图与日志，根目录保存同口径聚合JSON及只读JFR分析工具。初次大文本JFR导出已中止并删除，原始记录未改；为隔离导出收尾竞争另做了干净复测。没有修改模组代码，864份源码/着色器指纹未变。手工仅切换隔离Iris开关，当前Iris/Sodium选项/options.txt哈希与原值一致，Shader ZIP未变；NeoForge自动纠正隔离lobecorp-client.toml已记录，不假称该文件恢复原哈希。没有进入或改动run/client用户世界。
+本机归档根（未随仓库发布）：%TEMP%/horde-sodium-diagnosis-20261025-6d507349；ordinary、iris、iris-clean保留summary、JSONL、JFR、GPU、截图与日志，根目录保存同口径聚合JSON及只读JFR分析工具。初次大文本JFR导出已中止并删除，原始记录未改；为隔离导出收尾竞争另做了干净复测。没有修改模组代码，864份源码/着色器指纹未变。手工仅切换隔离Iris开关，当前Iris/Sodium选项/options.txt哈希与原值一致，Shader ZIP未变；NeoForge自动纠正隔离lobecorp-client.toml已记录，不假称该文件恢复原哈希。没有进入或改动run/client用户世界。
 
 Horde工作的总览和问题分别由[Horde 总览](../records/horde/horde-index.md)与[问题汇总](../records/horde/horde-issues.md)维护；下列记录来自当时的 `.workspace/lobecorp_horde`、`codex/horde`，不将原始root文档视为该工作区的实时进度或验收。
 
@@ -504,7 +508,7 @@ Iris硬件复验使用同一独立测试世界、ComplementaryReimagined_r5.9.3�
 
 本轮BenchMod Server（2cd82417）退出1，ReRetro Damage Indicators在专服加载MultiBufferSource失败，同时有Photon/LDLib反射Particle缺类；没有生成server summary，未取得服务端性能数据。没有擅自移除第三方依赖。客户端收尾重复出现ConductorControls鼠标恢复异常，场景PASSED不代表退出无异常。
 
-完整结果分别保存在C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d/baseline-client、after-client-1/2/3，包含summary、报告、原始样本、JFR、GPU捕获和截图；Iris报告为同根iris-layout56-10000.json，专服失败证据在server-start-failure。所有未解决项仅维护于horde-issues.md。
+完整结果分别保存在%TEMP%/horde-rewrite-20261023-7e6b6a3d/baseline-client、after-client-1/2/3，包含summary、报告、原始样本、JFR、GPU捕获和截图；Iris报告为同根iris-layout56-10000.json，专服失败证据在server-start-failure。所有未解决项仅维护于horde-issues.md。
 
 ## Mixin 配置与打包边界
 
@@ -568,13 +572,13 @@ IDEA Data运行完成，日志为 BUILD SUCCESSFUL（25秒），23份生成资�
 - 64实体：5320帧，平均5.83ms，P95 8.18ms，P99 10.73ms。
 - 10000浪潮实例：15631帧，平均3.84ms，P95 7.60ms，P99 8.21ms，数量全程10000；稳定阶段最大555.17ms，测量阶段最大50.08ms。
 - 独立30秒GameRenderer采样：GPU1719样本、均值5.08ms/P95 6.66ms，Render CPU均值1.39ms，每帧渲染线程分配平均约203KB。GPU计时仅涵盖GameRenderer.render，不是浪潮单独耗时；30秒与60秒测量窗口不同，不能混算FPS或归因。
-- 完整报告、截图、JSONL、JFR、Spark与GPU结果已保存到C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d/baseline-client，原始报告位于build/modBench/raw-results/default/client。后续运行前保留此副本；单轮不能证明全部批评已解决。
+- 完整报告、截图、JSONL、JFR、Spark与GPU结果已保存到%TEMP%/horde-rewrite-20261023-7e6b6a3d/baseline-client，原始报告位于build/modBench/raw-results/default/client。后续运行前保留此副本；单轮不能证明全部批评已解决。
 
 ## 2026-10-24 修改后第一轮
 
 同一Sodium/Iris及窗口环境，summary为PASSED，两个场景通过；源码为开放线路/1.2格默认密度/整数区域及新发光实现，工作区未提交。64实体均值12.04ms/P95 14.88ms/P99 17.40ms；10000实例均值3.38ms/P95 7.25ms/P99 8.74ms。后者平均值下降，但P99及真实实体对照退化，不宣称整体优化成功。
 
-30秒GameRenderer样本：GPU均值2.40ms/P95 5.05ms，CPU均值3.39ms/P95 4.91ms，渲染线程分配均值约265KB；完整窗口最大化、聚焦、VSync关闭、260上限。新线路、密度、发光及采样期间IDE索引活动都是对照差异，需复测后再归因。副本为C:/Users/wang_/AppData/Local/Temp/horde-rewrite-20261023-7e6b6a3d/after-client-1。
+30秒GameRenderer样本：GPU均值2.40ms/P95 5.05ms，CPU均值3.39ms/P95 4.91ms，渲染线程分配均值约265KB；完整窗口最大化、聚焦、VSync关闭、260上限。新线路、密度、发光及采样期间IDE索引活动都是对照差异，需复测后再归因。副本为%TEMP%/horde-rewrite-20261023-7e6b6a3d/after-client-1。
 
 基准结束后日志另有ConductorControls退出鼠标恢复异常，场景通过和退出生命周期分别判断，详见H23。配置迁移本轮已在隔离客户端实际执行，备份目录为build/modBench/runs/default/client/config/lobecorp-client-backups/migration-9580139753885649609，值保持仍需回读核对。
 
@@ -599,4 +603,4 @@ IDEA Data运行完成，日志为 BUILD SUCCESSFUL（25秒），23份生成资�
 
 原始dev的BenchMod接入编译/生产包隔离和Data历史结果保留在[修改记录](../records/changes.md)。恢复基线引用为 `refs/backups/before-benchmod-sync-horde-recovery-20261022/{head,index}`，旧快照为6328b11，BenchMod接入为1f30bde。已结束的安装步骤、PID和重复检查输出不再单独保留过程页；旧Debug异常、配置换行和缺失快照均转入[问题汇总](../records/horde/horde-issues.md)。
 
-本轮文档合并备份：`C:/Users/wang_/AppData/Local/Temp/horde-docs-consolidation-20261023-kwqkdh3p`，含全文、SHA256清单和修改前Git差异；这份备份不是当前运行结果。
+本轮文档合并备份：`%TEMP%/horde-docs-consolidation-20261023-kwqkdh3p`，含全文、SHA256清单和修改前Git差异；这份备份不是当前运行结果。

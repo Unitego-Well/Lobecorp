@@ -1,14 +1,19 @@
 package org.unitego.lobecorp.client.horde;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.client.horde.HordeGroundCache.Sample;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /// 地面覆盖单元按世界坐标固定；碎屑独立分散补发。
 public class HordeGroundParticles {
@@ -16,24 +21,22 @@ public class HordeGroundParticles {
 	private static final int CELL_STRIDE = 137;
 	private static final Map<UUID, Long> cursors = new HashMap<>();
 
-	public static Emission tick(List<HordeClient.ClientHorde> events, long tick) {
+	public static void tick(List<HordeClient.ClientHorde> events, long tick) {
 		var minecraft = Minecraft.getInstance();
 		var level = minecraft.level;
 		var player = minecraft.player;
 		if (level == null || player == null) {
 			clear();
-			return new Emission(0, 0);
+			return;
 		}
 
-		if (minecraft.options.particles().get() == ParticleStatus.MINIMAL) {
-			return new Emission(0, 0);
+		var density = minecraft.options.particles().get();
+		if (density == ParticleStatus.MINIMAL) {
+			return;
 		}
 
-		var present = new HashSet<UUID>();
-		HordeClient.events().forEach(event -> present.add(event.id));
 		var camera = minecraft.gameRenderer.getMainCamera().position();
 		double range = HordeVisualConfig.PARTICLE_RANGE.get();
-		cursors.keySet().removeIf(id -> !present.contains(id));
 		int due = 0;
 		for (int step = 0; step < HordeVisualConfig.PARTICLE_FREQUENCY_MULTIPLIER; step++) {
 			if ((tick * HordeVisualConfig.PARTICLE_FREQUENCY_MULTIPLIER + step) % HordeVisualConfig.PARTICLE_INTERVAL.get() == 0) {
@@ -44,67 +47,44 @@ public class HordeGroundParticles {
 		int radius = (int) Math.ceil(range / CELL_SIZE), side = radius * 2 + 1;
 		int firstX = (int) Math.floor(camera.x / CELL_SIZE) - radius;
 		int firstZ = (int) Math.floor(camera.z / CELL_SIZE) - radius;
-		int count = side * side, groups = 0, particles = 0;
+		int count = side * side;
 		for (var event : events) {
-			if (!event.ready || event.failed || event.tide == null) {
-				continue;
-			}
-
 			long cursor = cursors.getOrDefault(event.id, 0L);
 			for (long emitted = 0; emitted < budget; emitted++) {
 				int index = (int) ((cursor++ % count) * CELL_STRIDE % count);
 				int x = firstX + index % side, z = firstZ + index / side;
-				var emission = emitCell(event, x, z, camera, range);
-				groups += emission.groups();
-				particles += emission.particles();
+				emitCell(level, density, event, x, z, camera, range);
 			}
 			cursors.put(event.id, cursor);
 		}
-		return new Emission(groups, particles);
 	}
 
-	private static Emission emitCell(HordeClient.ClientHorde event, int x, int z, Vec3 camera, double range) {
-		var minecraft = Minecraft.getInstance();
-		var level = minecraft.level;
-		if (level == null || minecraft.options.particles().get() == ParticleStatus.MINIMAL) {
-			return new Emission(0, 0);
+	private static void emitCell(ClientLevel level, ParticleStatus density, HordeClient.ClientHorde event,
+	                             int cellX, int cellZ, Vec3 camera, double range) {
+		var center = new Vec3((cellX + 0.5) * CELL_SIZE, camera.y, (cellZ + 0.5) * CELL_SIZE);
+		if (surface(event, center, camera, range) == null) {
+			return;
 		}
 
-		var point = ground(event, new Vec3((x + 0.5) * CELL_SIZE, camera.y, (z + 0.5) * CELL_SIZE), camera, range);
-		if (point == null) {
-			return new Emission(0, 0);
-		}
-
-		int particles = 0;
 		var random = level.getRandom();
-		var debrisCandidate = point.add((random.nextDouble() - 0.5) * CELL_SIZE * 0.8, 0,
+		var candidate = center.add((random.nextDouble() - 0.5) * CELL_SIZE * 0.8, 0,
 				(random.nextDouble() - 0.5) * CELL_SIZE * 0.8);
-		var debris = ground(event, debrisCandidate, camera, range);
-		if (debris != null && allowed()) {
-			var sampled = HordeGroundCache.sample(debris.x, debris.z);
-			var surface = sampled == null ? level.getBlockState(BlockPos.containing(debris.add(0, -0.05, 0))) : sampled.state();
-			if (!surface.isAir() && surface.getFluidState().isEmpty()
-					&& minecraft.particleEngine.createParticle(new BlockParticleOption(ParticleTypes.BLOCK, surface),
-					debris.x, debris.y + 0.04, debris.z, (random.nextDouble() - 0.5) * 0.12, 0.035,
-					(random.nextDouble() - 0.5) * 0.12) != null) {
-				particles++;
-			}
+		var sample = surface(event, candidate, camera, range);
+		if (sample == null || density == ParticleStatus.DECREASED && random.nextInt(3) == 0) {
+			return;
 		}
 
-		return new Emission(1, particles);
+		var state = sample.state();
+		if (!state.isAir() && state.getFluidState().isEmpty()) {
+			Minecraft.getInstance().particleEngine.createParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
+					candidate.x, (sample.height() + 0.02) + 0.04, candidate.z, (random.nextDouble() - 0.5) * 0.12, 0.035,
+					(random.nextDouble() - 0.5) * 0.12);
+		}
 	}
 
-	private static Vec3 ground(HordeClient.ClientHorde event, Vec3 candidate, Vec3 camera, double range) {
+	private static @Nullable Sample surface(HordeClient.ClientHorde event, Vec3 candidate, Vec3 camera, double range) {
 		double dx = candidate.x - camera.x, dz = candidate.z - camera.z;
 		if (dx * dx + dz * dz > range * range) {
-			return null;
-		}
-
-		var minecraft = Minecraft.getInstance();
-		var level = minecraft.level;
-		var player = minecraft.player;
-		if (level == null || player == null || !level.getChunkSource().hasChunk((int) Math.floor(candidate.x / 16),
-				(int) Math.floor(candidate.z / 16))) {
 			return null;
 		}
 
@@ -129,21 +109,14 @@ public class HordeGroundParticles {
 		if (point.distanceToSqr(camera) > range * range) {
 			return null;
 		}
-		return point;
+		return sample;
 	}
 
-	private static boolean allowed() {
-		var minecraft = Minecraft.getInstance();
-		var level = minecraft.level;
-		var setting = minecraft.options.particles().get();
-		return level != null && setting != ParticleStatus.MINIMAL
-				&& (setting != ParticleStatus.DECREASED || level.getRandom().nextInt(3) != 0);
+	public static void remove(UUID eventId) {
+		cursors.remove(eventId);
 	}
 
 	public static void clear() {
 		cursors.clear();
-	}
-
-	public record Emission(int groups, int particles) {
 	}
 }

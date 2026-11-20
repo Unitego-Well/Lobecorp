@@ -1,7 +1,8 @@
-package org.unitego.lobecorp.mixin.conductor.client;
+package org.unitego.lobecorp.mixin.minecraft.client;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -11,6 +12,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.unitego.lobecorp.client.visual.camera.AttackFacingClient;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 
 @Mixin(Camera.class)
@@ -27,12 +29,19 @@ public abstract class CameraMixin {
 	@Shadow
 	protected abstract void setRotation(float yRot, float xRot, float roll);
 
+	@Shadow
+	public abstract Vec3 position();
+
 	@Inject(method = "alignWithEntity", at = @At("HEAD"), cancellable = true)
-	private void lobecorp$conductorView(float partialTicks, CallbackInfo callback) {
+	private void lobecorp$applyIndependentCamera(float partialTicks, CallbackInfo callback) {
 		var view = CameraControl.independent(partialTicks);
 		lobecorp$independentCamera = view != null;
 
 		if (view == null) {
+			if (((Camera) (Object) this).entity() instanceof LivingEntity entity) {
+				AttackFacingClient.updateView(entity, partialTicks);
+			}
+
 			return;
 		}
 
@@ -41,8 +50,13 @@ public abstract class CameraMixin {
 				(Camera) (Object) this, partialTicks, view.yaw(), view.pitch(), view.roll()));
 		setPosition(CameraControl.position(view.position(), partialTicks));
 		setRotation(angles.getYaw(), angles.getPitch(), angles.getRoll());
-		detached = true;
+		detached = !CameraControl.hidesGameplay();
 		callback.cancel();
+	}
+
+	@Inject(method = "alignWithEntity", at = @At("TAIL"))
+	private void lobecorp$applyCameraOffset(float partialTicks, CallbackInfo callback) {
+		setPosition(CameraControl.position(position(), partialTicks));
 	}
 
 	@Inject(method = "extractRenderState", at = @At("TAIL"))

@@ -1,7 +1,10 @@
 # 网络协议与同步
 
-核对日期：2026-11-15。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前
-NETWORK_VERSION 为 43；本文不代表联机测试通过。
+核对日期为 2026-11-20。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `58`。
+
+协议 58 的 `warp_anchor_rift` 同步迁跃锚使用者、出发维度、脚部位置、阶段和服务端游戏刻。实际传送成功与取消分别驱动完整闭合和中途收回。参见[迁跃锚](warp-anchor.md)。
+
+协议 57 的 `spacetime_rift` 由服务端发送给正在追踪锚点区块的客户端，包含维度、方块坐标和开启、停留、闭合的刻数。停留为 `-1` 时循环保持，手动关闭复用 Photon 的 `section block … release`。分段时钟和粒子模拟由每个客户端实例推进。
 
 协议 43 新增 S2C `MeleeApproachPayload`，仅向操作者发送服务端算出的单次水平速度分量。客户端在下一次自身移动中消费，不回传自定义坐标；实际位置及旁观者同步沿用原版移动协议。C2S 操作包的 `forward` 与朝向在缓存攻击中保留各自快照。
 

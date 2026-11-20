@@ -17,6 +17,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
 import org.unitego.lobecorp.registry.translation.WarpTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.FoodItems;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
@@ -193,9 +194,11 @@ public class WarpAnchorItem extends Item {
 			return InteractionResult.FAIL;
 		}
 
-		if (!level.isClientSide()) {
-			var data = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
-			stack.set(LcDataComponents.WARP_ANCHOR.get(), data.beginCharge(player, player.isShiftKeyDown()));
+		if (player instanceof ServerPlayer serverPlayer) {
+			var charge = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY)
+					.beginCharge(player, player.isShiftKeyDown());
+			stack.set(LcDataComponents.WARP_ANCHOR.get(), charge);
+			WarpAnchorRiftPayload.broadcast(serverPlayer, charge, WarpAnchorRiftPayload.Phase.OPEN);
 		}
 		return InteractionResult.CONSUME;
 	}
@@ -208,7 +211,6 @@ public class WarpAnchorItem extends Item {
 
 		var data = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
 		if (data.hasMoved(user)) {
-			stack.set(LcDataComponents.WARP_ANCHOR.get(), data.finishCharge());
 			user.stopUsingItem();
 		}
 	}
@@ -219,12 +221,12 @@ public class WarpAnchorItem extends Item {
 	}
 
 	@Override
-	public boolean releaseUsing(ItemStack stack, Level level, LivingEntity user, int remainingTime) {
-		if (!level.isClientSide()) {
+	public void onStopUsing(ItemStack stack, LivingEntity user, int remainingTime) {
+		if (user instanceof ServerPlayer player) {
 			var data = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
+			WarpAnchorRiftPayload.broadcast(player, data, WarpAnchorRiftPayload.Phase.CANCEL);
 			stack.set(LcDataComponents.WARP_ANCHOR.get(), data.finishCharge());
 		}
-		return false;
 	}
 
 	@Override
@@ -233,22 +235,24 @@ public class WarpAnchorItem extends Item {
 			return stack;
 		}
 
-		var data = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
-		if (data.hasMoved(player)) {
-			stack.set(LcDataComponents.WARP_ANCHOR.get(), data.finishCharge());
+		var charge = stack.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
+		var data = charge.finishCharge();
+		stack.set(LcDataComponents.WARP_ANCHOR.get(), data);
+		if (charge.hasMoved(player)) {
+			WarpAnchorRiftPayload.broadcast(player, charge, WarpAnchorRiftPayload.Phase.CANCEL);
 			return stack;
 		}
 
-		boolean clearing = data.clearing();
-		data = data.finishCharge();
-		stack.set(LcDataComponents.WARP_ANCHOR.get(), data);
 		var fuel = findFuel(player);
 		if (fuel.isEmpty()) {
+			WarpAnchorRiftPayload.broadcast(player, charge, WarpAnchorRiftPayload.Phase.CANCEL);
 			message(player, WarpTranslationKeys.FUEL_REQUIRED);
 			return stack;
 		}
 
-		boolean completed = clearing ? clear(stack, data, player) : activate(stack, data, player);
+		boolean completed = charge.clearing() ? clear(stack, data, player) : activate(stack, data, player);
+		WarpAnchorRiftPayload.broadcast(player, charge,
+				completed ? WarpAnchorRiftPayload.Phase.TRANSFER : WarpAnchorRiftPayload.Phase.CANCEL);
 		if (completed) {
 			fuel.shrink(1);
 		}

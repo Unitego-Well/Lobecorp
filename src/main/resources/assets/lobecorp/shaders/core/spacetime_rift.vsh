@@ -5,10 +5,11 @@
 #moj_import <minecraft:projection.glsl>
 #moj_import <photon:particle.glsl>
 
-out float sphericalVertexDistance;
-out float cylindricalVertexDistance;
-out vec2 texCoord0;
-flat out vec2 ageAndSeed;
+out vec2 planePosition;
+out vec3 viewPosition;
+out vec2 fogDistance;
+flat out vec3 riftState;
+flat out vec4 projectionEye;
 
 void main() {
     ParticleData data = getParticleData();
@@ -16,9 +17,13 @@ void main() {
 #ifdef PARTICLE_INSTANCE
     position += ModelOffset;
 #endif
-    gl_Position = ProjMat * ModelViewMat * vec4(position, 1.0);
-    sphericalVertexDistance = fog_spherical_distance(position);
-    cylindricalVertexDistance = fog_cylindrical_distance(position);
-    texCoord0 = data.UV;
-    ageAndSeed = data.Color.rg;
+    vec4 view = ModelViewMat * vec4(position, 1.0);
+    gl_Position = ProjMat * view;
+    planePosition = data.UV * 2.0 - 1.0;
+    viewPosition = view.xyz;
+    fogDistance = vec2(fog_spherical_distance(position), fog_cylindrical_distance(position));
+    // The rim emitters read this same particle color when choosing their spawn points.
+    vec2 seedBytes = floor(data.Color.gb * 255.0 + 0.5);
+    riftState = vec3(data.Color.r, dot(seedBytes, vec2(256.0, 1.0)), 1.0 - data.Color.a);
+    projectionEye = inverse(ProjMat) * vec4(0.0, 0.0, 1.0, 0.0);
 }

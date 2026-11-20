@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDataSyncUtil;
@@ -16,6 +17,9 @@ public class EntityDataSyncEvents {
 	public static void onStartTracking(PlayerEvent.StartTracking event) {
 		if (event.getEntity() instanceof ServerPlayer player) {
 			LcAnimationSync.track(player, event.getTarget());
+			if (event.getTarget() instanceof ServerPlayer user) {
+				WarpAnchorRiftPayload.syncTracking(player, user);
+			}
 
 			if (event.getTarget() instanceof LivingEntity entity) {
 				sendInitial(player, entity);

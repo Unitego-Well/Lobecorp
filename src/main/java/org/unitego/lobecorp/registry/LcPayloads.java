@@ -28,7 +28,7 @@ import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 
 public interface LcPayloads {
 	/// 当前客户端载荷协议版本。
-	String NETWORK_VERSION = "43";
+	String NETWORK_VERSION = "58";
 
 	public static void register(RegisterPayloadHandlersEvent event) {
 		PayloadRegistrar registrar = event.registrar(NETWORK_VERSION);
@@ -70,6 +70,8 @@ public interface LcPayloads {
 		playToClient(registrar, PlayerDamageFilterPayload.TYPE, PlayerDamageFilterPayload.STREAM_CODEC);
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);
 		playToClient(registrar, EncounterStatePayload.TYPE, EncounterStatePayload.STREAM_CODEC);
+		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
+		playToClient(registrar, WarpAnchorRiftPayload.TYPE, WarpAnchorRiftPayload.STREAM_CODEC);
 	}
 
 	private static void clientAndServer(PayloadRegistrar registrar) {

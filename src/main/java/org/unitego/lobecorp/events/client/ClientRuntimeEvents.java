@@ -42,7 +42,6 @@ import org.unitego.lobecorp.client.hud.filter.DamageFilter;
 import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
 import org.unitego.lobecorp.client.item.equipment.EgoEquipmentClient;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
-import org.unitego.lobecorp.client.particle.WarpAnchorParticles;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
@@ -247,7 +246,6 @@ public class ClientRuntimeEvents {
 
 		LcPlayerAnimationRuntime.tick();
 		ScreenParticles.tick();
-		WarpAnchorParticles.tick();
 		DamageFilter.INSTANCE.tick();
 		RationalityFilter.INSTANCE.tick();
 		ConductorClient.tick();

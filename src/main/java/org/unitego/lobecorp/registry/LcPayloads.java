@@ -9,12 +9,15 @@ import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.network.IToPayload;
 import org.unitego.lobecorp.network.tc.*;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationContentPayload;
+import org.unitego.lobecorp.network.ts.animation.LcAnimationContentRequestPayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationRemovePayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
 import org.unitego.lobecorp.network.tc.attachment.LcAttachmentStatePayload;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
+import org.unitego.lobecorp.network.tc.equipment.MagicBulletCutPayload;
+import org.unitego.lobecorp.network.tc.equipment.SolemnShotPayload;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
 import org.unitego.lobecorp.network.tc.text.TextParticleStatePayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityEventPayload;
@@ -22,6 +25,7 @@ import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityStatePayload;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
 import org.unitego.lobecorp.network.ts.ConductorViewPayload;
 import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
+import org.unitego.lobecorp.network.ts.ComprehensionAttackPayload;
 import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
@@ -40,9 +44,11 @@ public interface LcPayloads {
 	private static void server(PayloadRegistrar registrar) {
 		playToServer(registrar, ItemOperationPayload.TYPE, ItemOperationPayload.STREAM_CODEC);
 		playToServer(registrar, DamageActionPayload.TYPE, DamageActionPayload.STREAM_CODEC);
+		playToServer(registrar, ComprehensionAttackPayload.TYPE, ComprehensionAttackPayload.STREAM_CODEC);
 		playToServer(registrar, ConductorCommandPayload.TYPE, ConductorCommandPayload.STREAM_CODEC);
 		playToServer(registrar, ConductorViewPayload.TYPE, ConductorViewPayload.STREAM_CODEC);
 		playToServer(registrar, HordeSnapshotRequestPayload.TYPE, HordeSnapshotRequestPayload.STREAM_CODEC);
+		playToServer(registrar, LcAnimationContentRequestPayload.TYPE, LcAnimationContentRequestPayload.STREAM_CODEC);
 		playToServer(registrar, EncounterSkipPayload.TYPE, EncounterSkipPayload.STREAM_CODEC);
 	}
 
@@ -70,6 +76,8 @@ public interface LcPayloads {
 		playToClient(registrar, PlayerDamageFilterPayload.TYPE, PlayerDamageFilterPayload.STREAM_CODEC);
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);
 		playToClient(registrar, EncounterStatePayload.TYPE, EncounterStatePayload.STREAM_CODEC);
+		playToClient(registrar, MagicBulletCutPayload.TYPE, MagicBulletCutPayload.STREAM_CODEC);
+		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
 		playToClient(registrar, WarpAnchorRiftPayload.TYPE, WarpAnchorRiftPayload.STREAM_CODEC);
 	}

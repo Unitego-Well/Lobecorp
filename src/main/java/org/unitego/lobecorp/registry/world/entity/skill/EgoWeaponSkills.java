@@ -6,11 +6,15 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
+import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.SkillEffectEntry;
 import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAimSkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.LoveAndHateAttack;
+import org.unitego.lobecorp.world.entity.skill.equipment.SolemnLamentSkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.MagicBulletSkill;
 import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAttackSkill;
 
 import java.util.function.Function;
@@ -98,18 +102,23 @@ public interface EgoWeaponSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> EXUVIAE_AIM = registerAim("exuviae_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> HYPOCRISY_ATTACK = registerAttack("hypocrisy_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> HYPOCRISY_AIM = registerAim("hypocrisy_weapon");
-	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK = registerAttack("in_the_name_of_love_and_hate_weapon");
+	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK = registerLoveAndHate(
+			"equipment/in_the_name_of_love_and_hate_weapon/attack", "Staff Combo", "杖击连段", LoveAndHateAttack.Combo::new, 0);
+	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_SPECIAL = registerLoveAndHate(
+			"equipment/in_the_name_of_love_and_hate_weapon/special", "Love and Hate", "爱与恨", LoveAndHateAttack.Special::new, 10 * 20);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_AIM = registerAim("in_the_name_of_love_and_hate_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> CRIMSON_SCAR_ATTACK = registerAttack("crimson_scar_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> CRIMSON_SCAR_AIM = registerAim("crimson_scar_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> COBALT_SCAR_ATTACK = registerAttack("cobalt_scar_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> COBALT_SCAR_AIM = registerAim("cobalt_scar_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_BLACK_ATTACK = registerAttack("solemn_lament_black_weapon");
-	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_BLACK_AIM = registerAim("solemn_lament_black_weapon");
+	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_BLACK_AIM = registerSolemnAim("solemn_lament_black_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_WHITE_ATTACK = registerAttack("solemn_lament_white_weapon");
-	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_WHITE_AIM = registerAim("solemn_lament_white_weapon");
+	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> SOLEMN_LAMENT_WHITE_AIM = registerSolemnAim("solemn_lament_white_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> MAGIC_BULLET_ATTACK = registerAttack("magic_bullet_weapon");
-	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> MAGIC_BULLET_AIM = registerAim("magic_bullet_weapon");
+	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> MAGIC_BULLET_AIM = register(
+			"equipment/magic_bullet_weapon/aim", MagicBulletSkill::new,
+			properties -> properties.group(LcEntitySkillGroups.PASSIVE).durationTicks(-1));
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> BLACK_SWAN_ATTACK = registerAttack("black_swan_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> BLACK_SWAN_AIM = registerAim("black_swan_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> ECSTASY_ATTACK = registerAttack("ecstasy_weapon");
@@ -161,6 +170,15 @@ public interface EgoWeaponSkills {
 		REGISTER.register(bus);
 	}
 
+	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> registerLoveAndHate(
+			String name, String english, String chinese, Function<EntitySkill.Properties, ? extends EntitySkill<Player>> factory,
+			int cooldownTicks) {
+		var holder = register(name, factory, properties -> properties.group(LcEntitySkillGroups.CURRENT)
+				.durationTicks(-1).cooldownTicks(cooldownTicks));
+		LangHandler.creates(REGISTER.getNamespace(), LangHandler.translationKey("entity_skill", name), english, chinese);
+		return holder;
+	}
+
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> registerAttack(String name) {
 		return register("equipment/" + name + "/attack", WeaponAttackSkill::new, properties -> properties
 				.group(LcEntitySkillGroups.WEAPON)
@@ -175,6 +193,11 @@ public interface EgoWeaponSkills {
 		return register("equipment/" + name + "/aim", WeaponAimSkill::new, properties -> properties
 				.group(LcEntitySkillGroups.PASSIVE)
 				.durationTicks(-1));
+	}
+
+	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> registerSolemnAim(String name) {
+		return register("equipment/" + name + "/aim", SolemnLamentSkill::new, properties -> properties
+				.group(LcEntitySkillGroups.PASSIVE).durationTicks(-1));
 	}
 
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> register(

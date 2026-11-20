@@ -3,8 +3,11 @@
 	"package": "org.unitego.lobecorp.mixin",
 	"plugin": "org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": [],
+	"mixins": ["geckolib.ActorBoneAnimationEntryMixin", "geckolib.MolangVariableMixin", "geckolib.MolangVariableAssignmentMixin"],
 	"client": [
+		"geckolib.client.GeckoLibResourcesAccessor",
+		"geckolib.client.PitGeoRendererMixin",
+		"geckolib.client.PitGeoCubeMixin",
 		"geckolib.AnimationControllerMaskMixin",
 		"geckolib.client.RenderPassInfoMixin",
 		"geckolib.client.AnimationControllerMixin",

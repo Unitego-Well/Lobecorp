@@ -6,6 +6,10 @@
 
 协议 57 的 `spacetime_rift` 由服务端发送给正在追踪锚点区块的客户端，包含维度、方块坐标和开启、停留、闭合的刻数。停留为 `-1` 时循环保持，手动关闭复用 Photon 的 `section block … release`。分段时钟和粒子模拟由每个客户端实例推进。
 
+协议 51 通过实体状态同步增加明确的攻击相机接管标志。客户端对强制朝向平滑过渡，近战头身锁定单独生效。
+
+协议 50 在伤害数字 S2C 载荷中增加服务端发生刻 `gameTick`。客户端用它判断同刻并排，服务端和客户端需要使用相同版本。参见[屏幕伤害粒子](../client/screen-damage-particles.md)。
+
 协议 43 新增 S2C `MeleeApproachPayload`，仅向操作者发送服务端算出的单次水平速度分量。客户端在下一次自身移动中消费，不回传自定义坐标；实际位置及旁观者同步沿用原版移动协议。C2S 操作包的 `forward` 与朝向在缓存攻击中保留各自快照。
 
 2026-11-15：伤害数字通知新增服务端确认的 `damageChannel`，避免仅凭注册伤害类型丢失动态四色标签。新增反馈类别 7 区分非伤害理智减少；反馈数值允许零。客户端合并键增加通道，且零值独立显示；其余维度、来源、目标和固定发生点规则保持。
@@ -39,7 +43,8 @@ ServerPlayer；network.tc 的 [IToClientPayload](../../../src/main/java/org/unit
 | S → C | [LcCustomAnimationSettingsSyncPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/LcCustomAnimationSettingsSyncPayload.java)                                                                                                                                                                         | 自定义动画设置同步                             |
 | S → C | [HitboxCreatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxCreatePayload.java)、[HitboxUpdatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxUpdatePayload.java)、[HitboxRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxRemovePayload.java) | 命中框客户端快照创建、更新与移除               |
 | S → C | [LcAnimationContentPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationContentPayload.java) | 按版本分块传输完整模型与动画内容 |
-| S → C | [LcAnimationStatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationStatePayload.java) | 服务端动画时间、姿态、参数、世界变换 |
+| S → C | [LcAnimationStatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationStatePayload.java) | 播放状态全量基线与增量，不含骨骼姿态 |
+| C → S | [LcAnimationContentRequestPayload](../../../src/main/java/org/unitego/lobecorp/network/ts/animation/LcAnimationContentRequestPayload.java) | 请求限频重发当前可见实例的资源 |
 | S → C | [LcAnimationRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationRemovePayload.java) | 移除客户端播放帧，保留显式显示登记 |
 | S → C | [LcAttachmentStatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/attachment/LcAttachmentStatePayload.java) | 通用绑定全量／更新／移除及物品显示描述 |
 | S → C | [TextParticleStatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/text/TextParticleStatePayload.java) | 当前 Level 的文本展示实例全量／更新／移除 |
@@ -72,11 +77,13 @@ ServerPlayer；network.tc 的 [IToClientPayload](../../../src/main/java/org/unit
 
 ## 服务端动画内容与状态帧
 
-`LcAnimationSync` 使用同一分类下新增的三种 S2C 载荷。完整 GeoJSON 与动画 JSON 按内容版本以 24 KiB 分块发送，状态帧引用版本并携带播放 UUID、时间、姿态、参数查询快照、owner 世界变换与根通道；客户端缺少内容时等待重组及版本校验后安装。回调、伤害过滤器与服务端目标引用不传输，客户端接收和视觉采样不执行服务端时间线行为。
+`LcAnimationSync` 对远程连接按版本分块发送模型和动画定义，集成服内存连接直接交接独立定义副本，不发送资源载荷。状态帧首次发送全量基线，后续只发送变化字段组；正常播放时间推进不触发状态包。客户端等待资源期间先合并增量，准备失败可按实例请求重发。两端独立采样骨骼，不传输姿态、回调、伤害过滤器或服务端目标引用。
 
 实体播放按追踪关系和玩家本人发送，无来源实体的通用 owner 播放发送给同 Level 玩家；新追踪者读取当前快照，不重放历史事件。发送缓存归当前连接所有，玩家重生替换 ServerPlayer 时保留实例历史，以便清理旧帧。运行中实例固定内容版本，数据包重载不自动替换；显式 `editContent` 只生成该实例的新版本。客户端同 ID 资源可以覆盖视觉，不反向改变服务端位置、碰撞或命中，纹理不在新增内容传输内。
 
 协议 14 在同一 state/remove 通道增加玩家姿态策略、播放修订、服务器／阶段／终止时刻、终止原因和代码修饰骨骼绝对结果。玩家软停止保留终止快照直到淡出结束；停止追踪、来源失效和世界清理立即删除。第一／第三人称共用这些状态，没有增加第二种玩家动画触发同步，详见[玩家动画](../animation/player-animation.md)。
+
+协议 44 在动画状态中增加视觉退场标记、开始时刻和物品轨道适用的物理手，供仍使用服务端播放的玩家片段保持既有入场权重并继续视觉采样；玩法行为在退场开始时结束。手持武器的待机／移动循环改由客户端本地处理，不再为其新增状态帧。不新增载荷类型或旧协议兼容。
 
 remove 载荷不注销独立模型／物品显示；重追踪后可恢复原登记。显示接入方须明确调用 `LcAnimationDisplays.remove(targetId)` 结束登记，否则到 `clearWorld` 统一清理。现有技能生命周期同步继续使用原载荷，未迁移技能。内容路径、显式行为、显示 API 和清理顺序见[服务端动画、根运动与空间附着](../animation/animation-runtime.md)。
 

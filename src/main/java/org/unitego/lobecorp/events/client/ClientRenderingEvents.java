@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.events.client;
 
+import com.geckolib.event.entity.CompileEntityRenderStateEvent;
+import com.geckolib.event.replacedentity.CompileReplacedEntityRenderStateEvent;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -14,11 +16,25 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCine
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
 import org.unitego.lobecorp.client.horde.HordeRendering;
 import org.unitego.lobecorp.client.hud.RuntimeOverlayHud;
+import org.unitego.lobecorp.client.item.equipment.MagicBulletTrail;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
+import org.unitego.lobecorp.client.render.IrisRenderBridge;
+import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderDispatcher;
+import org.unitego.lobecorp.client.visual.camera.CameraControl;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class ClientRenderingEvents {
+	@SubscribeEvent
+	public static void onGeoEntityState(CompileEntityRenderStateEvent<?, ?> event) {
+		PitRendering.extractEntity(event.getAnimatable(), event.getRenderState());
+	}
+
+	@SubscribeEvent
+	public static void onGeoReplacedEntityState(CompileReplacedEntityRenderStateEvent<?, ?, ?> event) {
+		PitRendering.extractEntity(event.getReplacedEntity(), event.getRenderState());
+	}
+
 	@SubscribeEvent
 	public static void onNameTag(RenderNameTagEvent.CanRender event) {
 		ConductorRendering.onNameTag(event);
@@ -30,6 +46,8 @@ public class ClientRenderingEvents {
 		ConductorRendering.onExtract(event);
 		LcAnimationDisplays.onExtract(event);
 		VirtualEntityRenderDispatcher.extract(event);
+		PitRendering.extract(event);
+		MagicBulletTrail.extract(event);
 		HordeRendering.extract(event);
 		if (!Minecraft.getInstance().isPaused()) {
 			MidnightCleanupAtmosphere.extract(event.getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -61,6 +79,10 @@ public class ClientRenderingEvents {
 	public static void onHordeShaderSky(RenderLevelStageEvent.AfterLevel event) {
 		MidnightCleanupSky.draw(event, true);
 		EntityForegroundParticles.renderAfterLevel(event.getModelViewMatrix());
+		if (IrisRenderBridge.active()) {
+			PitRendering.render(event.getModelViewMatrix());
+			MagicBulletTrail.render(event.getModelViewMatrix());
+		}
 	}
 
 	@SubscribeEvent
@@ -76,6 +98,10 @@ public class ClientRenderingEvents {
 	@SubscribeEvent
 	public static void onTranslucentFeatures(RenderLevelStageEvent.AfterTranslucentFeatures event) {
 		EntityForegroundParticles.renderWorldStage();
+		if (!IrisRenderBridge.active()) {
+			PitRendering.render(null);
+			MagicBulletTrail.render(null);
+		}
 	}
 
 	@SubscribeEvent
@@ -83,10 +109,10 @@ public class ClientRenderingEvents {
 		ConductorRendering.onHand(event);
 	}
 
-	/// 完整开幕在总GUI入口接管，取消后NeoForge不会再分发普通图层或Post。
+	/// 演出机位接管总 GUI 入口，保留演出字幕的绘制。
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onGuiPre(RenderGuiEvent.Pre event) {
-		if (MidnightCleanupCinematic.hidesHud()) {
+		if (CameraControl.hidesGameplay()) {
 			MidnightCleanupCinematic.render(event.getGuiGraphics());
 			event.setCanceled(true);
 		}
@@ -94,12 +120,11 @@ public class ClientRenderingEvents {
 
 	@SubscribeEvent
 	public static void onGui(RenderGuiEvent.Post event) {
-		if (!MidnightCleanupCinematic.hidesHud()) {
-			if (Minecraft.getInstance().level != null) {
-				ConductorRendering.onGui(event.getGuiGraphics());
-			}
-			RuntimeOverlayHud.INSTANCE.render(event);
+		if (Minecraft.getInstance().level != null) {
+			ConductorRendering.onGui(event.getGuiGraphics());
 		}
+
+		RuntimeOverlayHud.render(event);
 		MidnightCleanupCinematic.render(event.getGuiGraphics());
 	}
 }

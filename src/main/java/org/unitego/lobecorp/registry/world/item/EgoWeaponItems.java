@@ -3,12 +3,15 @@ package org.unitego.lobecorp.registry.world.item;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.UseEffects;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.world.entity.skill.effect.equipment.MagicBulletEffect;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
 import org.unitego.lobecorp.registry.sound.EgoEquipmentSoundEvents;
@@ -34,9 +37,10 @@ import java.util.function.Supplier;
 public interface EgoWeaponItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
 
+	/// 圣宣射线的判定半径，单位为格。
+	double SOLEMN_HIT_RADIUS = 0.12;
+
 	Supplier<SoundEvent> SHOT = () -> SoundEvents.CROSSBOW_SHOOT;
-	IWeaponAttackAnimation SOLEMN_LAMENT_ANIMATION = new PairedWeaponAnimation(
-			EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_FIRE, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_DOUBLE_FIRE);
 	WeaponHeldAnimations SOLEMN_LAMENT_HELD_ANIMATIONS = WeaponHeldAnimations.builder()
 			.single(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_IDLE, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_RUN)
 			.mirrored(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_IDLE_MIRRORED, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_RUN_MIRRORED)
@@ -533,7 +537,6 @@ public interface EgoWeaponItems {
 			.component(WeaponVisuals.noneVisuals()));
 
 	DeferredItem<EgoWeaponItem> IN_THE_NAME_OF_LOVE_AND_HATE = register("In The Name Of Love And Hate", "以爱与恨之名", new EgoWeaponItem.Builder("in_the_name_of_love_and_hate_weapon", EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK, EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_AIM)
-			.component(new FixedWeaponAnimation(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_STAFF_TO_PISTOL))
 			.component(LOVE_AND_HATE_HELD_ANIMATIONS)
 			.level(DangerLevel.WAW)
 			.damage(6.5F)
@@ -542,13 +545,11 @@ public interface EgoWeaponItems {
 			.damageTypes(new WeaponDamageTypes(
 					List.of(LcDamageType.PHYSICS, LcDamageType.SPIRIT, LcDamageType.EROSION, LcDamageType.THE_SOUL),
 					WeaponDamageTypes.Selection.RANDOM))
-			.attack(new RangedAttackDefinition(80.0, new ProjectileShotComponent(10, 10, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+			.attack(new SkillAttackDefinition(3.0, EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK,
+					EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_SPECIAL))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
-			.component(WeaponVisuals.geoIconVisuals())
-			.component(new PlayerChannelRecoveryComponent())
-			.pending(EquipmentMigrationTranslationKeys.LOVE_AND_HATE_RECOVERY_MAPPING));
+			.component(WeaponVisuals.geoIconVisuals()));
 
 	DeferredItem<EgoWeaponItem> CRIMSON_SCAR = register("Crimson Scar", "猩红创痕", new EgoWeaponItem.Builder("crimson_scar_weapon", EgoWeaponSkills.CRIMSON_SCAR_ATTACK, EgoWeaponSkills.CRIMSON_SCAR_AIM)
 			.level(DangerLevel.WAW)
@@ -575,50 +576,45 @@ public interface EgoWeaponItems {
 			.component(new LowHealthDamageComponent(.5F, true, 1.5F))
 			.pending(EgoEquipmentTranslationKeys.PENDING_COBALT_SCAR));
 
-	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_BLACK = registerAmbidextrous("Solemn Lament Black", "圣宣-黑", new EgoWeaponItem.Builder("solemn_lament_black_weapon", EgoWeaponSkills.SOLEMN_LAMENT_BLACK_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_BLACK_AIM)
-			.component(SOLEMN_LAMENT_ANIMATION)
+	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_BLACK = registerSolemn("Solemn Lament Black", "圣宣-黑", new EgoWeaponItem.Builder("solemn_lament_black_weapon", EgoWeaponSkills.SOLEMN_LAMENT_BLACK_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_BLACK_AIM)
 			.component(SOLEMN_LAMENT_HELD_ANIMATIONS)
 			.level(DangerLevel.WAW)
 			.damage(2.0F)
 			.speed(0.5)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false,
+			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
 					EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK::get),
-					RangedAttackDefinition.HandPolicy.BOTH, false, EgoEquipmentSoundEvents.SOLEMN_BLACK::get))
-			.pending(EquipmentMigrationTranslationKeys.HITSCAN_TARGET_ORDER)
+					RangedAttackDefinition.HandPolicy.BOTH, true, EgoEquipmentSoundEvents.SOLEMN_BLACK::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));
 
-	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_WHITE = registerAmbidextrous("Solemn Lament White", "圣宣-白", new EgoWeaponItem.Builder("solemn_lament_white_weapon", EgoWeaponSkills.SOLEMN_LAMENT_WHITE_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_WHITE_AIM)
-			.component(SOLEMN_LAMENT_ANIMATION)
+	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_WHITE = registerSolemn("Solemn Lament White", "圣宣-白", new EgoWeaponItem.Builder("solemn_lament_white_weapon", EgoWeaponSkills.SOLEMN_LAMENT_WHITE_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_WHITE_AIM)
 			.component(SOLEMN_LAMENT_HELD_ANIMATIONS)
 			.level(DangerLevel.WAW)
 			.damage(2.0F)
 			.speed(0.5)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false,
+			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
 					EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE::get),
-					RangedAttackDefinition.HandPolicy.BOTH, false, EgoEquipmentSoundEvents.SOLEMN_WHITE::get))
-			.pending(EquipmentMigrationTranslationKeys.HITSCAN_TARGET_ORDER)
+					RangedAttackDefinition.HandPolicy.BOTH, true, EgoEquipmentSoundEvents.SOLEMN_WHITE::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));
 
 	DeferredItem<EgoWeaponItem> MAGIC_BULLET = register("Magic Bullet", "魔弹", new EgoWeaponItem.Builder("magic_bullet_weapon", EgoWeaponSkills.MAGIC_BULLET_ATTACK, EgoWeaponSkills.MAGIC_BULLET_AIM)
-			.component(new FixedWeaponAnimation(EgoWeaponAnimationDefinitions.MAGIC_BULLET_FIRE))
 			.component(MAGIC_BULLET_HELD_ANIMATIONS)
 			.level(DangerLevel.WAW)
 			.damage(21.0F)
 			.speed(2.33)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 3, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(50.0, new ProjectileShotComponent(10, 100, true, .75F, true),
+			.attack(new RangedAttackDefinition(MagicBulletEffect.RANGE, MagicBulletEffect::fire,
 					RangedAttackDefinition.HandPolicy.MAIN_HAND, true, SHOT))
 			.component(new RepeatedAttackComponent(1))
-			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
+			.component(new TargetFilterComponent(TargetFilterComponent.Mode.FRIENDLY_FIRE))
 			.component(WeaponVisuals.geoIconVisuals()));
 
 	DeferredItem<EgoWeaponItem> BLACK_SWAN = register("Black Swan", "黑天鹅", new EgoWeaponItem.Builder("black_swan_weapon", EgoWeaponSkills.BLACK_SWAN_ATTACK, EgoWeaponSkills.BLACK_SWAN_AIM)
@@ -779,7 +775,7 @@ public interface EgoWeaponItems {
 			.attack(new MeleeAttackDefinition(4.0))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
-			.component(WeaponVisuals.noneVisuals())
+			.component(WeaponVisuals.iconVisuals())
 			.component(new LifestealComponent(.25F)));
 
 	DeferredItem<EgoWeaponItem> JUSTITIA = register("Justitia", "正义裁决者", new EgoWeaponItem.Builder("justitia_weapon", EgoWeaponSkills.JUSTITIA_ATTACK, EgoWeaponSkills.JUSTITIA_AIM)
@@ -909,22 +905,21 @@ public interface EgoWeaponItems {
 			.component(new SlowOnHitComponent(100)));
 
 	private static DeferredItem<EgoWeaponItem> register(String english, String chinese, EgoWeaponItem.Builder builder) {
-		return registerAmbidextrous(english, chinese, builder.component(ItemHandType.SINGLE_HAND));
-	}
-
-	private static DeferredItem<EgoWeaponItem> registerAmbidextrous(String english, String chinese, EgoWeaponItem.Builder builder) {
 		return LcItems.register(REGISTER, builder.id(), english, chinese, builder.factory());
 	}
 
+	private static DeferredItem<EgoWeaponItem> registerSolemn(String english, String chinese, EgoWeaponItem.Builder builder) {
+		return LcItems.register(REGISTER, builder.id(), english, chinese, builder.factory(), properties -> properties.component(
+				DataComponents.USE_EFFECTS, new UseEffects(UseEffects.DEFAULT.canSprint(), UseEffects.DEFAULT.interactVibrations(), 0.5F)));
+	}
+
 	private static DeferredItem<EgoCrossbowItem> registerCrossbow(String english, String chinese, EgoWeaponItem.Builder builder) {
-		return LcItems.register(REGISTER, builder.id(), english, chinese,
-				builder.component(ItemHandType.SINGLE_HAND).crossbowFactory());
+		return LcItems.register(REGISTER, builder.id(), english, chinese, builder.crossbowFactory());
 	}
 
 	private static DeferredItem<EgoWeaponItem> register(String english, String chinese, EgoWeaponItem.Builder builder,
 	                                                    BiFunction<Item.Properties, List<IWeaponComponent>, ? extends EgoWeaponItem> constructor) {
-		return LcItems.register(REGISTER, builder.id(), english, chinese,
-				builder.component(ItemHandType.SINGLE_HAND).factory(constructor));
+		return LcItems.register(REGISTER, builder.id(), english, chinese, builder.factory(constructor));
 	}
 
 	static void init(IEventBus bus) {

@@ -13,7 +13,7 @@ import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoWeaponEffectUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponEffectUtil;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.horde.HordeSavedData;

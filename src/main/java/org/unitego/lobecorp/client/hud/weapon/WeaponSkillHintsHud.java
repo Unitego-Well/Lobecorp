@@ -18,7 +18,7 @@ import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.skill.MultiStageSkill;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;

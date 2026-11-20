@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.unitego.lobecorp.api.IDamageSourceExpand;
 import org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource;
-import org.unitego.lobecorp.world.item.equipment.EgoWeaponDamageContext;
+import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponDamageContext;
 
 import java.util.Collections;
 import java.util.HashSet;

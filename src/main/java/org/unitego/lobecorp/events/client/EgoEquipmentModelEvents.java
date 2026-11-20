@@ -5,7 +5,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.item.equipment.RedEyesHuntingProperty;
+import org.unitego.lobecorp.client.item.weapon.RedEyesHuntingProperty;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class EgoEquipmentModelEvents {

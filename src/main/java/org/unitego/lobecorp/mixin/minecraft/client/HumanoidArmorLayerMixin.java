@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.unitego.lobecorp.client.item.equipment.LcEquipmentPose;
+import org.unitego.lobecorp.client.animation.LcEquipmentPose;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 
 @Mixin(HumanoidArmorLayer.class)

@@ -12,10 +12,10 @@ import org.unitego.lobecorp.registry.world.entity.skill.SuspendedBellSkills;
 import org.unitego.lobecorp.registry.world.entity.skill.EgoWeaponSkills;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
-import org.unitego.lobecorp.world.item.component.equipment.RepeatedAttackComponent;
-import org.unitego.lobecorp.world.item.component.equipment.TargetFilterComponent;
-import org.unitego.lobecorp.world.item.component.equipment.WeaponVisuals;
-import org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition;
+import org.unitego.lobecorp.world.item.component.weapon.RepeatedAttackComponent;
+import org.unitego.lobecorp.world.item.component.weapon.TargetFilterComponent;
+import org.unitego.lobecorp.world.item.component.weapon.WeaponVisuals;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.SuspendedBellItem;
 

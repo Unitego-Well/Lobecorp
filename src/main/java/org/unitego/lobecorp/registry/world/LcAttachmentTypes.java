@@ -31,9 +31,9 @@ import org.unitego.lobecorp.world.entity.skill.EntitySkillState;
 import org.unitego.lobecorp.world.entity.state.EntityStateAttachment;
 import org.unitego.lobecorp.world.hitbox.HitboxLevelData;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
-import org.unitego.lobecorp.world.item.equipment.DailyKillState;
+import org.unitego.lobecorp.world.item.equipment.weapon.DailyKillState;
 import org.unitego.lobecorp.world.item.equipment.EquipmentSynergyState;
-import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
+import org.unitego.lobecorp.world.item.equipment.weapon.WeaponUseState;
 import org.unitego.lobecorp.world.item.operation.ItemOperationState;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityLevelData;
 

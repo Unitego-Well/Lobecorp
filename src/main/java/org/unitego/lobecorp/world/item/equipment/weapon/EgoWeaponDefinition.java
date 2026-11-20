@@ -2,8 +2,8 @@ package org.unitego.lobecorp.world.item.equipment.weapon;
 
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
-import org.unitego.lobecorp.world.item.component.equipment.IWeaponComponent;
-import org.unitego.lobecorp.world.item.equipment.attack.WeaponAttackDefinition;
+import org.unitego.lobecorp.world.item.component.weapon.IWeaponComponent;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.WeaponAttackDefinition;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
 

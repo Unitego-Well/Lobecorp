@@ -4,7 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponSkillSource;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponSkillSource;
 
 /// 一次实体技能施放请求。
 ///

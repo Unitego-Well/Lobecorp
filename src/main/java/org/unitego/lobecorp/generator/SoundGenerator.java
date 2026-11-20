@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.common.data.SoundDefinition;
 import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.sound.EgoEquipmentSoundEvents;
+import org.unitego.lobecorp.registry.sound.EgoWeaponSoundEvents;
 import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.registry.sound.MidnightCleanupSoundEvents;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
@@ -25,10 +25,10 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 				VioletOrdealSoundEvents.FRUIT_DEATH, VioletOrdealSoundEvents.GRANT_IDLE, VioletOrdealSoundEvents.GRANT_DEATH)) {
 			add(event, definition().with(sound(event.getId())));
 		}
-		for (var event : List.of(EgoEquipmentSoundEvents.SOLEMN_BLACK,
-				EgoEquipmentSoundEvents.SOLEMN_WHITE,
-				EgoEquipmentSoundEvents.SOLEMN_BLACK_STRONG,
-				EgoEquipmentSoundEvents.SOLEMN_WHITE_STRONG)) {
+		for (var event : List.of(EgoWeaponSoundEvents.SOLEMN_BLACK,
+				EgoWeaponSoundEvents.SOLEMN_WHITE,
+				EgoWeaponSoundEvents.SOLEMN_BLACK_STRONG,
+				EgoWeaponSoundEvents.SOLEMN_WHITE_STRONG)) {
 			add(event, definition().with(sound(Lobecorp.id("equipment/" + event.getId().getPath()))));
 		}
 		add(EnkephalinSoundEvents.OPEN, definition().with(sound(Lobecorp.id("enkephalin/open")).volume(0.5).pitch(0.5).attenuationDistance(8)));

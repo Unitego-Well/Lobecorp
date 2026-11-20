@@ -10,6 +10,9 @@ public class ClientConfig {
 	public static final ModConfigSpec.BooleanValue CORPSE_BATCH = BUILDER
 			.translation(ClientConfigTranslationKeys.CORPSE_BATCH)
 			.define("corpseBatch", true);
+	public static final ModConfigSpec.BooleanValue MERGE_ATTRIBUTE_TOOLTIPS = BUILDER
+			.translation(ClientConfigTranslationKeys.MERGE_ATTRIBUTE_TOOLTIPS)
+			.define("mergeAttributeTooltips", true);
 
 	/// 调用方在同一监视器内完成整组定义，防止并行类初始化交错push/pop。
 	public static ModConfigSpec.Builder section(String key, String translationKey) {

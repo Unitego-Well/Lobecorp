@@ -5,6 +5,8 @@ import static org.unitego.lobecorp.registry.translation.TranslationRegistry.regi
 public interface ClientConfigTranslationKeys {
 	String HUD_STYLE_PREFIX = "lobecorp.configuration.client.hud.style.";
 	String CORPSE_BATCH = register("lobecorp.configuration.client.corpseBatch", "Batch frozen corpse models", "批量绘制冻结尸体");
+	String MERGE_ATTRIBUTE_TOOLTIPS = register("lobecorp.configuration.client.mergeAttributeTooltips",
+			"Merge item attribute tooltips", "合并物品属性提示");
 	String HUD_STYLE_DEFAULT = register("lobecorp.configuration.client.hud.style.default", "Default", "默认");
 	String HUD_STYLE_VANILLA = register("lobecorp.configuration.client.hud.style.vanilla", "Vanilla", "原版");
 	String HUD_STYLE_NEW = register("lobecorp.configuration.client.hud.style.new", "new", "new");

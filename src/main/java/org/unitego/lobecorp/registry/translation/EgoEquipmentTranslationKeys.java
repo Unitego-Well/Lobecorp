@@ -1,8 +1,19 @@
 package org.unitego.lobecorp.registry.translation;
 
+import net.minecraft.world.entity.EquipmentSlot;
+
 public interface EgoEquipmentTranslationKeys {
-	String MAIN_OFF_HAND = TranslationRegistry.register("tooltip.lobecorp.equipment.main_off_hand", "Main Hand / Offhand", "主手／副手");
-	String BACK = TranslationRegistry.register("tooltip.lobecorp.equipment.back", "Back", "后背");
+	String MAIN_OFF_HAND = TranslationRegistry.register("tooltip.lobecorp.equipment.main_off_hand", "When in Main Hand, Offhand:", "在主手，副手时：");
+	String WHEN_IN_SLOTS = TranslationRegistry.register("tooltip.lobecorp.equipment.when_in_slots", "When in %s:", "在%s时：");
+	String SLOT_SEPARATOR = TranslationRegistry.register("tooltip.lobecorp.equipment.slot_separator", ", ", "，");
+	String SLOT_MAIN_HAND = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.main_hand", "Main Hand", "主手");
+	String SLOT_OFF_HAND = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.off_hand", "Offhand", "副手");
+	String SLOT_FEET = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.feet", "Feet", "脚部");
+	String SLOT_LEGS = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.legs", "Legs", "腿部");
+	String SLOT_CHEST = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.chest", "Chest", "胸部");
+	String SLOT_HEAD = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.head", "Head", "头部");
+	String SLOT_BODY = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.body", "Body", "身体");
+	String SLOT_SADDLE = TranslationRegistry.register("tooltip.lobecorp.equipment.slot.saddle", "Saddle", "鞍位");
 	String CANNOT_USE = TranslationRegistry.register("tooltip.lobecorp.equipment.cannot_use", "Current attributes do not meet the usage requirements.", "当前属性不满足使用条件。");
 	String LEVEL = TranslationRegistry.register("tooltip.lobecorp.equipment.level", "Danger level: %s", "危险等级：%s");
 	String REQUIREMENT = TranslationRegistry.register("tooltip.lobecorp.equipment.requirement", "%s requirement: %s", "%s要求：%s");
@@ -27,4 +38,17 @@ public interface EgoEquipmentTranslationKeys {
 	String PENDING_TWILIGHT = TranslationRegistry.register("tooltip.lobecorp.equipment.pending.twilight", "Pending equipment feature; see migration notes.", "特殊攻击内容与间隔尚未定义；四色伤害与111要求已实现。");
 	String PENDING_SMILE = TranslationRegistry.register("tooltip.lobecorp.equipment.pending.smile", "Pending equipment feature; see migration notes.", "特殊范围攻击尺寸、减速幅度与时长尚未定义；单目标序列与每日击杀加成已实现。");
 	String PENDING_RED_EYES_TACHI = TranslationRegistry.register("tooltip.lobecorp.equipment.pending.red_eyes_tachi", "Pending equipment feature; see migration notes.", "狩猎状态启动条件尚未定义。");
+
+	static String slotName(EquipmentSlot slot) {
+		return switch (slot) {
+			case MAINHAND -> SLOT_MAIN_HAND;
+			case OFFHAND -> SLOT_OFF_HAND;
+			case FEET -> SLOT_FEET;
+			case LEGS -> SLOT_LEGS;
+			case CHEST -> SLOT_CHEST;
+			case HEAD -> SLOT_HEAD;
+			case BODY -> SLOT_BODY;
+			case SADDLE -> SLOT_SADDLE;
+		};
+	}
 }

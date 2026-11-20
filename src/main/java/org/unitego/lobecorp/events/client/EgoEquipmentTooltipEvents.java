@@ -14,7 +14,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.item.tooltip.ItemAttributeTooltip;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipComposer;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.registry.translation.EgoEquipmentTranslationKeys;
@@ -39,7 +38,6 @@ public class EgoEquipmentTooltipEvents {
 			return;
 		}
 
-		ItemAttributeTooltip.normalize(tooltip);
 		var advanced = advancedLines(stack, event.getFlags(), tooltip);
 		var danger = DangerLevelUtil.get(stack)
 				.map(level -> Component.literal(level.name()).withColor(level.rgb()))

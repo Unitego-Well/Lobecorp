@@ -13,10 +13,6 @@ public interface EquipmentMigrationTranslationKeys {
 			"item.lobecorp.fragments_from_somewhere_weapon.pending.combat_boundary",
 			"Pending: combat entry is undefined; the 10% chance of +40% maximum rationality for 30 seconds below Prudence V is disabled.",
 			"缺定义：入战边界未定义；谨慎低于V时入战有10%概率提高40%精神上限30秒的效果暂不启用。");
-	String LOVE_AND_HATE_RECOVERY_MAPPING = TranslationRegistry.register(
-			"item.lobecorp.in_the_name_of_love_and_hate_weapon.pending.recovery_mapping",
-			"Pending: employee targets and soul-channel recovery are undefined. The existing player and soul-recovery mapping is retained temporarily.",
-			"缺定义：员工范围与灵魂通道恢复映射未定，暂时保留现有玩家与灵魂恢复映射。");
 	String PINK_PREPARATION = TranslationRegistry.register(
 			"item.lobecorp.pink_weapon.pending.preparation",
 			"Pending: preparation posture and target retention conditions are undefined; ordinary attacks remain enabled without a direction tolerance.",

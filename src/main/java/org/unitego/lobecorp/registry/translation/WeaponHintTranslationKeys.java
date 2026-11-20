@@ -8,17 +8,20 @@ public interface WeaponHintTranslationKeys {
 	String COMBOS = TranslationRegistry.register("hud.lobecorp.weapon.combos", "Actions / Combos", "操作 / 连招");
 	String ATTACK = TranslationRegistry.register("hud.lobecorp.weapon.attack", "Attack", "攻击");
 	String USE = TranslationRegistry.register("hud.lobecorp.weapon.use", "Use", "使用");
-	String SHORT = TranslationRegistry.register("hud.lobecorp.weapon.short", "Tap %s", "短按 %s");
-	String LONG = TranslationRegistry.register("hud.lobecorp.weapon.long", "Hold %s", "长按 %s");
-	String RELEASE = TranslationRegistry.register("hud.lobecorp.weapon.release", "Release %s", "松开 %s");
-	String COOLDOWN = TranslationRegistry.register("hud.lobecorp.weapon.cooldown", "%s  %.1fs", "%s  %.1f秒");
+	String SHORT = TranslationRegistry.register("hud.lobecorp.weapon.short", "Press %s", "按%s");
+	String KEY_SUFFIX = TranslationRegistry.register("hud.lobecorp.weapon.key_suffix", "", "键");
+	String LONG = TranslationRegistry.register("hud.lobecorp.weapon.long", "Hold %s", "长按%s");
+	String RELEASE = TranslationRegistry.register("hud.lobecorp.weapon.release", "Release %s", "松开%s");
+	String COOLDOWN = TranslationRegistry.register("hud.lobecorp.weapon.cooldown", "%s  %ss", "%s  %s秒");
 	String UNKNOWN = TranslationRegistry.register("hud.lobecorp.weapon.skill", "Skill %s", "技能 %s");
 	String PRIMARY = TranslationRegistry.register("hud.lobecorp.weapon.primary", "Normal attack", "普通攻击");
 	String SECONDARY = TranslationRegistry.register("hud.lobecorp.weapon.secondary", "Special skill", "特殊技能");
 	String AIM = TranslationRegistry.register("hud.lobecorp.weapon.aim", "Aim", "瞄准");
+	String SHOOT = TranslationRegistry.register("hud.lobecorp.weapon.shoot", "Fire", "射击");
 	String DIVE_CONDITION = TranslationRegistry.register("hud.lobecorp.weapon.dive_condition",
 			"Air + sneak + look down: release to dive", "空中＋潜行＋低头：松开俯冲");
-	String NEXT = TranslationRegistry.register("hud.lobecorp.weapon.next", "Next strike %s / %s", "接下一段 %s / %s");
+	String NEXT = TranslationRegistry.register("hud.lobecorp.weapon.next", "%s/%s", "%s/%s段");
+	String STAGE_COUNT = TranslationRegistry.register("hud.lobecorp.weapon.stage_count", "%s stages", "共%s段");
 	String CONFIG = TranslationRegistry.register("lobecorp.config.weaponHints", "Weapon hints", "武器提示");
 	String SHOW_SKILLS = TranslationRegistry.register("lobecorp.config.weaponHints.skills", "Show skill list", "显示左下技能提示");
 	String SHOW_COMBOS = TranslationRegistry.register("lobecorp.config.weaponHints.combos", "Show actions and combos", "显示右下操作与连招提示");

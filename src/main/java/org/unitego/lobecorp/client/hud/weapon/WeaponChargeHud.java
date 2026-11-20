@@ -11,6 +11,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.AbstractHud;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.world.item.component.equipment.ProjectileShotComponent;
 import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
 import org.unitego.lobecorp.world.item.equipment.attack.RangedAttackDefinition;
@@ -58,9 +59,9 @@ public class WeaponChargeHud extends AbstractHud {
 		}
 
 		var stack = player.getItemInHand(hand);
-		if (stack.is(org.unitego.lobecorp.registry.world.item.EgoWeaponItems.MAGIC_BULLET.get())
-				|| stack.is(org.unitego.lobecorp.registry.world.item.EgoWeaponItems.SOLEMN_LAMENT_BLACK.get())
-				|| stack.is(org.unitego.lobecorp.registry.world.item.EgoWeaponItems.SOLEMN_LAMENT_WHITE.get())) {
+		if (stack.is(EgoWeaponItems.MAGIC_BULLET.get())
+				|| stack.is(EgoWeaponItems.SOLEMN_LAMENT_BLACK.get())
+				|| stack.is(EgoWeaponItems.SOLEMN_LAMENT_WHITE.get())) {
 			return;
 		}
 		if (!(stack.getItem() instanceof EgoWeaponItem weapon)

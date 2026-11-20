@@ -1,6 +1,6 @@
 {
-  "repository": "E:/xm/mc/mod/Unitego-Well/minecraft-mcp",
-  "commit": "53084e20743d7dcdb158ee431286147070119f84",
+  "repository": "../minecraft-mcp",
+  "commit": "22d8412c7b9cb84213a4d9c630bc8a421dd9d808",
   "version": "0.3.0",
   "minecraft": "26.1.2",
   "neoforge": "26.1.2.100",
@@ -8,19 +8,7 @@
   "artifacts": [
     {
       "path": "lib/minecraft-mcp-0.3.0.jar",
-      "sha256": "98527e6833322a6d99d6e06593ac7b706d51ee0299b8b5d3da73860d9b9575f3"
-    },
-    {
-      "path": "lib/minecraft-mcp/bridge/LICENSE-APACHE",
-      "sha256": "6d1d968fb225eca367cb7f0b8831ab012a35d92b547e945e17ef8e7b05c3e5cc"
-    },
-    {
-      "path": "lib/minecraft-mcp/bridge/LICENSE-MIT",
-      "sha256": "ae15d5fe05adeabea2c91a3f5beb09015485c59168ea9bc58acf98dc8c0d7c0b"
-    },
-    {
-      "path": "lib/minecraft-mcp/bridge/package.json",
-      "sha256": "91ac4a79f7b6ef0f1e380beb1fe319784811edd1c001da2bbade8c8f76e9fb09"
+      "sha256": "796ae27b5b334c2698ac70b10e0591618425af331f4e54222c8ba69f1cdd9e8c"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/chunk-2N3LQOVT.js",
@@ -48,7 +36,7 @@
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/cli.js",
-      "sha256": "9cf8605361a6f4ccee1759f5b8d8ebd940c072d2522897bce29ca832ad8e54ac"
+      "sha256": "5a68f8cfac9cad6231c78f845d3b77b819d8aaa6a557fde5b164c2a22858cac8"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/consts-SUU5BEZB.js",
@@ -56,7 +44,7 @@
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/index.js",
-      "sha256": "3978256a1d8461ece907f3e1be608bbdb3b13192ca7d84a4a677d39699344716"
+      "sha256": "de50791ad7e8e05ba5c28d53aaf2d91493ecccd6195dd0f6ebe7d6dea87b5430"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/scanner-5QQNCZUK.js",
@@ -75,6 +63,18 @@
       "sha256": "b1694ef06e075d0b13064e14c77686dd975c62b5a68f4ea504f4188710ad629f"
     },
     {
+      "path": "lib/minecraft-mcp/bridge/LICENSE-APACHE",
+      "sha256": "6d1d968fb225eca367cb7f0b8831ab012a35d92b547e945e17ef8e7b05c3e5cc"
+    },
+    {
+      "path": "lib/minecraft-mcp/bridge/LICENSE-MIT",
+      "sha256": "ae15d5fe05adeabea2c91a3f5beb09015485c59168ea9bc58acf98dc8c0d7c0b"
+    },
+    {
+      "path": "lib/minecraft-mcp/bridge/package.json",
+      "sha256": "91ac4a79f7b6ef0f1e380beb1fe319784811edd1c001da2bbade8c8f76e9fb09"
+    },
+    {
       "path": "lib/minecraft-mcp/bridge/scripts/check-effect-tools.mjs",
       "sha256": "9d259f4bb5d78351aec0a66445f1d6c1a14a31c1abb75b62eb8dd3ace788f4e8"
     },
@@ -90,5 +90,6 @@
       "path": "lib/minecraft-mcp/bridge/scripts/report-resource-acceptance.mjs",
       "sha256": "9a468d83ba9407c5ab83afb166b2b5721c8321b6a5dcefda9917b0b67ac548a0"
     }
-  ]
+  ],
+  "sourceWorkingTreeModified": true
 }

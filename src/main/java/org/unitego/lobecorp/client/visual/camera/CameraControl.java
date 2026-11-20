@@ -35,6 +35,11 @@ public class CameraControl {
 		return controller == null ? null : controller.independent(partial);
 	}
 
+	public static boolean hidesGameplay() {
+		var controller = controller();
+		return controller != null && controller.hidesGameplay();
+	}
+
 	public static Vec3 position(Vec3 normal, float partial) {
 		var controller = controller();
 		return controller == null ? normal : controller.position(normal, partial);

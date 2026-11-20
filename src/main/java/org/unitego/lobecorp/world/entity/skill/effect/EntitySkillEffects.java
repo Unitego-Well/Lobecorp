@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillFact;
@@ -18,7 +19,7 @@ public interface EntitySkillEffects {
 		if (!(runtime.owner().level() instanceof ServerLevel level) || !(fact.target() instanceof LivingEntity target)) {
 			return false;
 		}
-		return hurt(runtime, target, level, (float) (runtime.owner().getAttributeValue(Attributes.ATTACK_DAMAGE) * amount));
+		return hurt(runtime, target, level, (float) (attackDamage(runtime) * amount));
 	}
 
 	static boolean melee(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
@@ -39,7 +40,7 @@ public interface EntitySkillEffects {
 			return false;
 		}
 		if (fact.kind().equals("activate")) {
-			runtime.setData(SNAPSHOT_DAMAGE, (float) (runtime.owner().getAttributeValue(Attributes.ATTACK_DAMAGE) * amount));
+			runtime.setData(SNAPSHOT_DAMAGE, (float) (attackDamage(runtime) * amount));
 			return true;
 		}
 		var damage = runtime.getData(SNAPSHOT_DAMAGE);
@@ -66,6 +67,12 @@ public interface EntitySkillEffects {
 		target.knockback(1, owner.getX() - target.getX(), owner.getZ() - target.getZ());
 		target.addEffect(new MobEffectInstance(LcMobEffects.STUN, 60, 0), owner);
 		return true;
+	}
+
+	private static double attackDamage(EntitySkillRuntime<?> runtime) {
+		var source = runtime.weaponSource();
+		return source == null ? runtime.owner().getAttributeValue(Attributes.ATTACK_DAMAGE)
+				: HandAttackAttributeUtil.damage(runtime.owner(), source.hand());
 	}
 
 	private static boolean hurt(EntitySkillRuntime<?> runtime, LivingEntity target, ServerLevel level, float damage) {

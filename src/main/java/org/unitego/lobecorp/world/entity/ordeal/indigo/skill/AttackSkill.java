@@ -7,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.util.TypedDataKey;
@@ -65,7 +64,7 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 						context.level().sendParticles(strikeParticle, hitPos.x, hitPos.y, hitPos.z,
 								1, 0, 0, 0, 0));
 				return true;
-			}
+			}, HitboxPurpose.MELEE
 	);
 
 	public AttackSkill(Properties properties) {
@@ -108,7 +107,7 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 
 	@Override
 	public boolean canUse(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
-		if (runtime.targetPosition() != null && ConductorController.isExplicitSkillCast(entity, runtime.skill().definition())) {
+		if (runtime.targetPosition() != null && runtime.commanded()) {
 			runtime.setData(DIRECTION_CAST, true);
 			return true;
 		}

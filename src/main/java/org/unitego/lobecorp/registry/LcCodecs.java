@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import org.unitego.lobecorp.serialization.codecs.SetCodec;
@@ -22,9 +23,9 @@ public interface LcCodecs {
 	static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
 		return Codec.STRING.comapFlatMap(value -> {
 			try {
-				return com.mojang.serialization.DataResult.success(Enum.valueOf(type, value));
+				return DataResult.success(Enum.valueOf(type, value));
 			} catch (IllegalArgumentException exception) {
-				return com.mojang.serialization.DataResult.error(() -> "Unknown " + type.getSimpleName() + ": " + value);
+				return DataResult.error(() -> "Unknown " + type.getSimpleName() + ": " + value);
 			}
 		}, Enum::name);
 	}

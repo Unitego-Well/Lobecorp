@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.entity.skill.equipment;
 
 import com.geckolib.animatable.GeoItem;
 import com.mojang.serialization.Codec;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,9 +10,11 @@ import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
@@ -22,6 +25,7 @@ import org.unitego.lobecorp.world.entity.skill.IConfigurableSkill;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
@@ -128,7 +132,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 			var input = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 			var head = SuspendedBellHead.find(player, runtime.weaponSource().hand());
 			if (motion(runtime) == SuspendedBellMotion.BRACE && (head == null || !head.anchored())) {
-				org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.endRuntime(runtime);
+				EntitySkillUtil.endRuntime(runtime);
 				return true;
 			}
 			var next = motion(runtime) == SuspendedBellMotion.CHARGE ? input.shift ? SuspendedBellMotion.SPIN : SuspendedBellMotion.A1
@@ -158,7 +162,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 		}
 		if (motion == SuspendedBellMotion.BRACE && !player.level().isClientSide()
 				&& SuspendedBellHead.find(player, runtime.weaponSource().hand()) == null) {
-			org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.endRuntime(runtime);
+			EntitySkillUtil.endRuntime(runtime);
 			return;
 		}
 		if (motion == SuspendedBellMotion.BRACE && !player.onGround()) {
@@ -174,6 +178,10 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 
 	@Override
 	public void onEnd(Player player, EntitySkillRuntime<Player> runtime) {
+		var animation = runtime.getData(PLAYER_ANIMATION);
+		if (animation != null) {
+			animation.retireVisual();
+		}
 	}
 
 	@Override
@@ -190,8 +198,8 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 	}
 
 	@Override
-	public net.minecraft.nbt.CompoundTag snapshot(EntitySkillRuntime<?> runtime) {
-		var tag = new net.minecraft.nbt.CompoundTag();
+	public CompoundTag snapshot(EntitySkillRuntime<?> runtime) {
+		var tag = new CompoundTag();
 		tag.putString("motion", motion(runtime).getSerializedName());
 		tag.putBoolean("contacted", Boolean.TRUE.equals(runtime.getData(CONTACTED)));
 		return tag;
@@ -199,14 +207,14 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 
 	@Override
 	@SuppressWarnings("unchecked")
-	public void restore(EntitySkillRuntime<?> runtime, net.minecraft.nbt.CompoundTag state) {
+	public void restore(EntitySkillRuntime<?> runtime, CompoundTag state) {
 		var next = SuspendedBellMotion.fromName(state.getStringOr("motion", motion(runtime).getSerializedName()));
 		boolean changed = next != motion(runtime);
 		runtime.setData(MOTION, next);
 		if (state.getBooleanOr("contacted", false)) {
 			runtime.setData(CONTACTED, true);
 		}
-		boolean baseline = !runtime.receivedCallback(org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback.WINDUP_START);
+		boolean baseline = !runtime.receivedCallback(EntitySkillSyncPayload.Callback.WINDUP_START);
 		if ((changed || baseline) && runtime.owner() instanceof Player player) {
 			animate(player, (EntitySkillRuntime<Player>) runtime);
 			if (baseline && player.level().isClientSide() && runtime.getData(GEO_INSTANCE) != null
@@ -216,7 +224,7 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 				if (controller != null) {
 					controller.setAnimationTime(runtime.elapsedTicks() / 20.0);
 				}
-				runtime.observeCallback(org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback.WINDUP_START);
+				runtime.observeCallback(EntitySkillSyncPayload.Callback.WINDUP_START);
 			}
 		}
 	}
@@ -273,9 +281,9 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 				hit -> {
 					runtime.setData(CONTACTED, true);
 					runtime.markSuccessful();
-					runtime.emit(new SkillFact("contact", hit.target(), hit.target().position()));
+					SkillContactUtil.apply(hit);
 					return true;
-				});
+				}, HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, center, 1, runtime);
 		hitbox.setSource(player);
 		hitbox.activate();

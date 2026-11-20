@@ -16,6 +16,12 @@ public final class EntityStateTypes {
 			Lobecorp.id("block_slot_switch"), Codec.BOOL, false, values -> values.stream().anyMatch(Boolean::booleanValue)));
 	public static final EntityStateType<Boolean> BLOCK_ITEM_DROP = register(new EntityStateType<>(
 			Lobecorp.id("block_item_drop"), Codec.BOOL, false, values -> values.stream().anyMatch(Boolean::booleanValue)));
+	/// 施放时固定角色头部俯仰，与本地相机分离。
+	public static final EntityStateType<Float> LOCK_ATTACK_PITCH = register(new EntityStateType<>(
+			Lobecorp.id("lock_attack_pitch"), Codec.FLOAT, Float.NaN, List::getLast));
+	/// 仅需要实际转动相机的攻击声明此状态。
+	public static final EntityStateType<Boolean> FORCE_ATTACK_VIEW = register(new EntityStateType<>(
+			Lobecorp.id("force_attack_view"), Codec.BOOL, false, values -> values.stream().anyMatch(Boolean::booleanValue)));
 	public static final EntityStateType<Float> LOCK_BODY_YAW = register(new EntityStateType<>(
 			Lobecorp.id("lock_body_yaw"), Codec.FLOAT, Float.NaN, List::getLast));
 	/// 出招期间把身体朝向对齐到头部水平朝向，服务端与客户端共用同一判定。

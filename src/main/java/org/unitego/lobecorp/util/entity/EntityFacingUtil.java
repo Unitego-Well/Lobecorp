@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 
 /// 技能共用的目标方向、受限转向和瞄准判定；只更新当前角度，保留插值旧值。
 public class EntityFacingUtil {
@@ -97,6 +98,12 @@ public class EntityFacingUtil {
 		Vec3 offset = position.scale(entity.getScale()).subtract(0.0, entity.getEyeHeight(), 0.0);
 		return entity.getEyePosition().add(offset.xRot(entity.getXRot() * Mth.DEG_TO_RAD)
 				.yRot(-entity.yBodyRot * Mth.DEG_TO_RAD));
+	}
+
+	/// 近战锁定时取角色头部俯仰，避免读取自由转动的相机。
+	public static float headPitch(LivingEntity entity) {
+		float pitch = EntityStateTypes.LOCK_ATTACK_PITCH.resolve(entity);
+		return Float.isNaN(pitch) ? entity.getXRot() : pitch;
 	}
 
 	private static boolean aligned(float current, float target) {

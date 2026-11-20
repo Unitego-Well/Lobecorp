@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.events;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -16,13 +17,12 @@ import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
-import net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
-import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
@@ -32,6 +32,7 @@ import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.ConductorSnapshotPayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
@@ -46,26 +47,21 @@ import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatEvents;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
-import org.unitego.lobecorp.world.entity.skill.equipment.LifeForADaredevilSkill;
+import org.unitego.lobecorp.world.entity.state.EntityStateSync;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
+import org.unitego.lobecorp.world.item.component.WarpAnchor;
+import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
-	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onSwapHandItems(LivingSwapItemsEvent.Hands event) {
-		if (event.getEntity() instanceof Player
-				&& !ItemHands.canEquip(event.getItemSwappedToMainHand(), event.getItemSwappedToOffHand())) {
-			event.setCanceled(true);
-		}
-	}
-
 	@SubscribeEvent
-	public static void onStartTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
-		if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer receiver
+	public static void onStartTracking(PlayerEvent.StartTracking event) {
+		if (event.getEntity() instanceof ServerPlayer receiver
 				&& event.getTarget() instanceof LivingEntity target) {
-			org.unitego.lobecorp.world.entity.state.EntityStateSync.sendBaseline(receiver, target);
+			EntityStateSync.sendBaseline(receiver, target);
 		}
 	}
 
@@ -125,7 +121,7 @@ public class LivingEntityEvents {
 			}
 			ContinuousDamageUtil.tick(livingEntity);
 			if (livingEntity instanceof Player player) {
-				org.unitego.lobecorp.api.item.ItemOperations.refreshSources(player);
+				ItemOperations.refreshSources(player);
 			}
 			EgoEquipmentUtil.tick(livingEntity);
 			LcDamageUtil.refreshResources(livingEntity);
@@ -140,18 +136,14 @@ public class LivingEntityEvents {
 				EntitySkillUtil.tick(livingEntity);
 			}
 			if (livingEntity instanceof Player player) {
-				org.unitego.lobecorp.api.item.ItemOperations.tick(player);
-				LcHeldWeaponAnimations.tick(player);
+				ItemOperations.tick(player);
 			}
 
 			LcServerAnimations.tick(livingEntity);
-			if (livingEntity instanceof Player player) {
-				LifeForADaredevilSkill.afterAnimationTick(player);
-			}
 			EntityGrabUtil.tick(livingEntity);
-			var states = livingEntity.getExistingDataOrNull(org.unitego.lobecorp.registry.world.LcAttachmentTypes.ENTITY_STATES);
+			var states = livingEntity.getExistingDataOrNull(LcAttachmentTypes.ENTITY_STATES);
 			if (states != null && states.takeDirty()) {
-				org.unitego.lobecorp.world.entity.state.EntityStateSync.send(livingEntity, states);
+				EntityStateSync.send(livingEntity, states);
 			}
 		} else if (!event.getEntity().level().isClientSide()) {
 			LcServerAnimations.tick(event.getEntity());
@@ -187,6 +179,10 @@ public class LivingEntityEvents {
 	@SubscribeEvent
 	public static void onLivingDamagePost(LivingDamageEvent.Post event) {
 		CombatEvents.onDamagePost(event);
+		if (event.getHealthDamage() > 0) {
+			ResourceRecoveryUtil.onDamage(event.getEntity());
+		}
+
 		EgoEquipmentEventUtil.hurt(event);
 		if (!ContinuousDamageUtil.isContinuous(event.getSource())) {
 			if (event.getHealthDamage() > 0) {
@@ -246,6 +242,11 @@ public class LivingEntityEvents {
 
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);
 		if (entity instanceof Player player) {
+			var used = player.getUseItem();
+			if (used.getItem() instanceof WarpAnchorItem
+					&& used.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY).chargeOrigin().isPresent()) {
+				player.stopUsingItem();
+			}
 			LcHeldWeaponAnimations.clear(player);
 		}
 

@@ -1,12 +1,14 @@
 package org.unitego.lobecorp.world.entity.skill;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDebugUtil;
@@ -16,6 +18,7 @@ import org.unitego.lobecorp.world.entity.state.EntityStateHandle;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.entity.state.EntityStates;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,13 +28,17 @@ import java.util.Map;
 public final class EntitySkillRuntime<T extends LivingEntity> {
 	private long id;
 	private long inputId;
-	private final java.util.EnumSet<EntitySkillSyncPayload.Callback> callbacks =
-			java.util.EnumSet.noneOf(EntitySkillSyncPayload.Callback.class);
+	private boolean commanded;
+	private final EnumSet<EntitySkillSyncPayload.Callback> callbacks =
+			EnumSet.noneOf(EntitySkillSyncPayload.Callback.class);
 	private final T owner;
 	private final IEntitySkill<T> skill;
 	private final Map<TypedDataKey<?>, Object> data = new HashMap<>();
 	private @Nullable WeaponSkillSource weaponSource;
 	private @Nullable EntityStateHandle bodyYawLock;
+	private @Nullable EntityStateHandle attackPitchLock;
+	private @Nullable EntityStateHandle forcedView;
+	private @Nullable EntityStateHandle attackMovementLock;
 	private SkillState state;
 	private int ticksLeft;
 	private int activeTicks;
@@ -86,6 +93,14 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 		inputId = value;
 	}
 
+	public boolean commanded() {
+		return commanded;
+	}
+
+	public void setCommanded(boolean commanded) {
+		this.commanded = commanded;
+	}
+
 	public void confirmId(long value) {
 		id = value;
 	}
@@ -97,6 +112,11 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 
 	public @Nullable WeaponSkillSource weaponSource() {
 		return weaponSource;
+	}
+
+	public boolean isOrdinaryWeaponRecovery() {
+		return state == SkillState.RECOVERY && (weaponSource != null || skill.logic().standardAttackControls())
+				&& skill.logic().ordinaryWeaponRecovery(this);
 	}
 
 	public void setWeaponSource(@Nullable WeaponSkillSource source) {
@@ -133,17 +153,68 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 		if (skill.logic() instanceof MultiStageSkill<?> multiStage) {
 			multiStage.beginStage(this);
 		}
-		if (!owner.level().isClientSide() && owner instanceof Player player
-				&& (skill.group() == LcEntitySkillGroups.CURRENT.get() || skill.group() == LcEntitySkillGroups.WEAPON.get())) {
-			float yaw = player.getYRot();
-			player.yBodyRot = yaw;
-			player.yBodyRotO = yaw;
-			player.setYBodyRot(yaw);
-			bodyYawLock = EntityStates.push(player, EntityStateTypes.LOCK_BODY_YAW, yaw);
+		if (!owner.level().isClientSide()) {
+			boolean standard = skill.logic().standardAttackControls();
+			boolean lockHead = skill.logic().locksAttackHead()
+					|| weaponSource != null && !weaponSource.weapon().attackDefinition().remote();
+			if (standard || lockHead || owner instanceof Player
+					&& (skill.group() == LcEntitySkillGroups.CURRENT.get() || skill.group() == LcEntitySkillGroups.WEAPON.get())) {
+				float yaw = owner instanceof Player ? owner.getYRot() : owner.yBodyRot;
+				float pitch = owner.getXRot();
+				if (owner instanceof Player player && weaponSource != null && inputId > 0) {
+					var operation = player.getExistingDataOrNull(LcAttachmentTypes.ITEM_OPERATIONS);
+					if (operation != null && operation.processingInput == inputId) {
+						if (Float.isFinite(operation.yaw)) {
+							yaw = operation.yaw;
+						}
+						if (Float.isFinite(operation.pitch)) {
+							pitch = Mth.clamp(operation.pitch, -90.0F, 90.0F);
+						}
+					}
+				}
+
+				lockFacing(yaw, pitch, lockHead);
+			}
+
+			if (standard) {
+				attackMovementLock = EntityStates.push(owner, EntityStateTypes.BLOCK_MOVE_INPUT, true);
+			}
 		}
 		EntitySkillDebugUtil.log(this, "windup-start");
 		skill.onWindupStart(owner, this);
 		sync(EntitySkillSyncPayload.Callback.WINDUP_START);
+	}
+
+	/// 需要强制调整相机的技能调用此入口，服务端立即应用目标角度，客户端平滑跟随。
+	public void forceAttackFacing(float yaw, float pitch) {
+		if (owner.level().isClientSide()) {
+			return;
+		}
+
+		lockFacing(yaw, pitch, true);
+		owner.setYRot(yaw);
+		owner.setXRot(pitch);
+		if (forcedView == null && owner instanceof Player) {
+			forcedView = EntityStates.push(owner, EntityStateTypes.FORCE_ATTACK_VIEW, true);
+		}
+	}
+
+	private void lockFacing(float yaw, float pitch, boolean lockHead) {
+		owner.setYBodyRot(yaw);
+		if (bodyYawLock == null) {
+			bodyYawLock = EntityStates.push(owner, EntityStateTypes.LOCK_BODY_YAW, yaw);
+		} else {
+			bodyYawLock.update(yaw);
+		}
+
+		if (lockHead) {
+			owner.setYHeadRot(yaw);
+			if (attackPitchLock == null) {
+				attackPitchLock = EntityStates.push(owner, EntityStateTypes.LOCK_ATTACK_PITCH, pitch);
+			} else {
+				attackPitchLock.update(pitch);
+			}
+		}
 	}
 
 	public void onWindupTick() {
@@ -167,7 +238,9 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			return;
 		}
 		EntitySkillDebugUtil.log(this, "effect-end");
-		releaseBodyYaw();
+		if (attackPitchLock == null || skill.logic().ordinaryWeaponRecovery(this)) {
+			releaseAttackControls();
+		}
 		sync(EntitySkillSyncPayload.Callback.END);
 		skill.onEnd(owner, this);
 	}
@@ -177,7 +250,7 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			return;
 		}
 		EntitySkillDebugUtil.log(this, "recovery-end");
-		releaseBodyYaw();
+		releaseAttackControls();
 		sync(EntitySkillSyncPayload.Callback.RECOVERY_END);
 		skill.onRecoveryEnd(owner, this);
 	}
@@ -195,15 +268,30 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			return;
 		}
 		EntitySkillDebugUtil.log(this, "cancel");
-		releaseBodyYaw();
+		releaseAttackControls();
 		sync(EntitySkillSyncPayload.Callback.CANCEL);
 		skill.onCancel(owner, this);
 	}
 
-	private void releaseBodyYaw() {
+	private void releaseAttackControls() {
 		if (bodyYawLock != null) {
 			bodyYawLock.remove();
 			bodyYawLock = null;
+		}
+
+		if (attackPitchLock != null) {
+			attackPitchLock.remove();
+			attackPitchLock = null;
+		}
+
+		if (forcedView != null) {
+			forcedView.remove();
+			forcedView = null;
+		}
+
+		if (attackMovementLock != null) {
+			attackMovementLock.remove();
+			attackMovementLock = null;
 		}
 	}
 

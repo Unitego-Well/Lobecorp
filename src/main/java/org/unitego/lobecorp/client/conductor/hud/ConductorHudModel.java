@@ -8,7 +8,9 @@ import org.unitego.lobecorp.conductor.data.ConductorData;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /// 指挥家 HUD 的持久显示状态；不持有 UI、图形上下文或宿主引用。
 public class ConductorHudModel {
@@ -98,7 +100,7 @@ public class ConductorHudModel {
 		previousSearch = query;
 	}
 
-	public List<String> teams(int revision, java.util.function.Supplier<java.util.Set<String>> names) {
+	public List<String> teams(int revision, Supplier<Set<String>> names) {
 		if (teamNamesRevision != revision) {
 			teamNames = names.get().stream().sorted().toList();
 			teamNamesRevision = revision;

@@ -49,7 +49,7 @@ public interface IEntitySkillAccess {
 	/// @return 当前运行实例附件的不可变快照
 	List<EntitySkillRuntime<?>> activeSkills();
 
-	default boolean control(long runtimeId, net.minecraft.resources.Identifier action) {
+	default boolean control(long runtimeId, Identifier action) {
 		for (var runtime : activeSkills()) {
 			if (runtime.id() == runtimeId) {
 				return runtime.control(action);

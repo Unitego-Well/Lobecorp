@@ -5,11 +5,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
 import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDataSyncUtil;
+import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class EntityDataSyncEvents {
@@ -56,10 +59,10 @@ public class EntityDataSyncEvents {
 
 	private static void sendInitial(ServerPlayer player, LivingEntity entity) {
 		EntitySkillDataSyncUtil.sendInitial(player, entity);
-		for (var runtime : org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.getActiveSkills(entity)) {
-			net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-					org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.snapshot(runtime,
-							org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback.SNAPSHOT));
+		for (var runtime : EntitySkillUtil.getActiveSkills(entity)) {
+			PacketDistributor.sendToPlayer(player,
+					EntitySkillSyncPayload.snapshot(runtime,
+							EntitySkillSyncPayload.Callback.SNAPSHOT));
 		}
 		ConductorAttachmentUtil.sendInitial(player, entity);
 	}

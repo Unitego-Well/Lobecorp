@@ -10,12 +10,13 @@ import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageType;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 public interface LcRegistries {
 	Registry<PanicType> PANIC_TYPE = new RegistryBuilder<>(LcRegistrieKeys.PANIC_TYPE).sync(true).create();
 	Registry<SoulType> SOUL_TYPE = new RegistryBuilder<>(LcRegistrieKeys.SOUL_TYPE).sync(true).create();
-	Registry<org.unitego.lobecorp.world.entity.skill.ISkillEffect> SKILL_EFFECT =
+	Registry<ISkillEffect> SKILL_EFFECT =
 			new RegistryBuilder<>(LcRegistrieKeys.SKILL_EFFECT).sync(true).create();
 	Registry<VirtualEntityType<?>> VIRTUAL_ENTITY_TYPE =
 			new RegistryBuilder<>(LcRegistrieKeys.VIRTUAL_ENTITY_TYPE).sync(true).create();

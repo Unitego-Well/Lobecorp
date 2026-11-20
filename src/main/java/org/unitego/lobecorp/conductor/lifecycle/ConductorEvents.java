@@ -40,7 +40,7 @@ public class ConductorEvents {
 			return;
 		}
 		if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel level)
-				|| ConductorController.isExplicitSkillCast(mob, event.getSkill())) {
+				|| event.getRuntime().commanded()) {
 			return;
 		}
 

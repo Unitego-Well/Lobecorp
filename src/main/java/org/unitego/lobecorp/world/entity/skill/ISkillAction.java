@@ -16,6 +16,21 @@ public interface ISkillAction<T extends LivingEntity> {
 		return false;
 	}
 
+	/// 普通武器后摇允许移动和后续操作结束；软后摇继续占用技能组。
+	default boolean ordinaryWeaponRecovery(EntitySkillRuntime<?> runtime) {
+		return true;
+	}
+
+	/// 使用新攻击的默认移动与转向规则，既有专属攻击可继续管理自身控制。
+	default boolean standardAttackControls() {
+		return false;
+	}
+
+	/// 近战外也可声明固定头部的表现，不接管相机。
+	default boolean locksAttackHead() {
+		return standardAttackControls();
+	}
+
 	default boolean finishRecoveryOnMovement() {
 		return false;
 	}

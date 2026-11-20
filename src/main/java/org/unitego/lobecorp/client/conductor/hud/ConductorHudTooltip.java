@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -36,7 +37,7 @@ import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme.*;
 /// 指挥家 HUD 的悬浮提示生成与绘制。
 public class ConductorHudTooltip {
 	private static final String RANGE_INTERVAL_FORMAT = "%s–%s";
-	private final Map<LivingEntity, Map<MobEffectInstance, EffectProgress>> effectProgress = new java.util.WeakHashMap<>();
+	private final Map<LivingEntity, Map<MobEffectInstance, EffectProgress>> effectProgress = new WeakHashMap<>();
 	private final ConductorHudTooltipState state = new ConductorHudTooltipState();
 	private List<Component> preparedLines = List.of();
 	private List<EffectIcon> preparedEffects = List.of();
@@ -177,7 +178,7 @@ public class ConductorHudTooltip {
 		Minecraft minecraft = Minecraft.getInstance();
 		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
 		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
-		return Component.literal(entity != null ? net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
+		return Component.literal(entity != null ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
 				: info == null ? UNKNOWN_MARK : info.type());
 	}
 

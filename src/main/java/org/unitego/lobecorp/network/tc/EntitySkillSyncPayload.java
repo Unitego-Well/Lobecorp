@@ -1,7 +1,8 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,6 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -17,6 +19,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
@@ -26,6 +29,7 @@ import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.unitego.lobecorp.Lobecorp.id;
 
@@ -44,9 +48,9 @@ public record EntitySkillSyncPayload(
 		int sourceItem,
 		long inputId,
 		Optional<ItemSkillEntry> configuration,
-		net.minecraft.nbt.CompoundTag runtimeState,
+		CompoundTag runtimeState,
 		int elapsedTicks,
-		Optional<java.util.UUID> sourceIdentity
+		Optional<UUID> sourceIdentity
 ) implements IToClientPayload {
 	/// 实体技能运行态同步载荷类型。
 	public static final CustomPacketPayload.Type<EntitySkillSyncPayload> TYPE = new CustomPacketPayload.Type<>(id("entity_skill_sync"));
@@ -136,7 +140,7 @@ public record EntitySkillSyncPayload(
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		Entity entity = player.level().getEntity(ownerId);
 
 		if (!(entity instanceof LivingEntity owner)) {
@@ -155,16 +159,16 @@ public record EntitySkillSyncPayload(
 
 	@SuppressWarnings("unchecked")
 	private <T extends LivingEntity> void runCallback(T owner, IEntitySkill<?> skill) {
-		if (owner == net.minecraft.client.Minecraft.getInstance().player && sourceHand >= 0
+		if (owner == Minecraft.getInstance().player && sourceHand >= 0
 				&& sourceHand < InteractionHand.values().length && sourceIdentity.isPresent()
 				&& !sourceIdentity.get().equals(owner.getItemInHand(InteractionHand.values()[sourceHand])
-				.get(org.unitego.lobecorp.registry.world.item.LcDataComponents.WEAPON_SOURCE_ID))) {
+				.get(LcDataComponents.WEAPON_SOURCE_ID))) {
 			return;
 		}
 		var data = EntitySkillUtil.activeRuntimeData(owner);
 		EntitySkillRuntime<?> existing = data.find(runtimeId);
 		boolean predicted = false;
-		if (existing == null && inputId != 0 && owner == net.minecraft.client.Minecraft.getInstance().player) {
+		if (existing == null && inputId != 0 && owner == Minecraft.getInstance().player) {
 			existing = data.predictions.remove(inputId);
 			if (existing != null && !existing.skill().id().equals(skillId)) {
 				existing = null;

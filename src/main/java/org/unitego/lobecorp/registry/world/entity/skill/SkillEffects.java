@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry.world.entity.skill;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -10,6 +11,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
@@ -18,6 +20,9 @@ import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponSkillEffec
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
 import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
+import org.unitego.lobecorp.world.hitbox.HitboxManager;
+import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 
 import java.util.function.Supplier;
@@ -55,7 +60,7 @@ public interface SkillEffects {
 				}
 				var other = runtime.skill().definition() == SweeperSkills.SWEEP.get()
 						? SweeperSkills.REASSEMBLE.get() : SweeperSkills.SWEEP.get();
-				org.unitego.lobecorp.util.entity.skill.EntitySkillUtil.setCooldown(runtime.owner(), other, (int) amount);
+				EntitySkillUtil.setCooldown(runtime.owner(), other, (int) amount);
 				return true;
 			});
 	DeferredHolder<ISkillEffect, ISkillEffect> BELL_LINK = register("bell_link", () -> (runtime, fact, amount) -> {
@@ -71,7 +76,7 @@ public interface SkillEffects {
 					var released = new SuspendedBellHead(player, hand, amount,
 							SuspendedBellSkill.motion(runtime) == SuspendedBellMotion.GROUND_CAST);
 					if (fact.kind().equals("throw_down")) {
-						released.setVelocity(new net.minecraft.world.phys.Vec3(0, -1.4, 0));
+						released.setVelocity(new Vec3(0, -1.4, 0));
 					}
 					VirtualEntities.add(released);
 				}
@@ -125,12 +130,12 @@ public interface SkillEffects {
 			case "land" -> {
 				player.resetFallDistance();
 				var source = runtime.weaponSource();
-				var template = new org.unitego.lobecorp.world.hitbox.HitboxTemplate(
-						new org.unitego.lobecorp.world.hitbox.geometry.SphereSize(3),
+				var template = new HitboxTemplate(
+						new SphereSize(3),
 						target -> target instanceof LivingEntity living && EgoEquipmentUtil.accepts(player, living, source.weapon()),
 						hit -> hit.target() instanceof LivingEntity target
 								&& EgoEquipmentUtil.damage(player, target, source.weapon(), (float) amount, true));
-				var box = org.unitego.lobecorp.world.hitbox.HitboxManager.create(template,
+				var box = HitboxManager.create(template,
 						(ServerLevel) player.level(), fact.position(), 1, runtime);
 				box.setSource(player);
 				box.activate();

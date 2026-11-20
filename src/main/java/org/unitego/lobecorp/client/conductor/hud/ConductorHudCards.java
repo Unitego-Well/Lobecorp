@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.conductor.data.ConductorData;
@@ -92,8 +93,8 @@ public class ConductorHudCards {
 						return null;
 					}
 				})
-				.filter(java.util.Objects::nonNull).filter(this::matchesSearch)
-				.sorted(java.util.Comparator.comparing(UUID::toString)).toList();
+				.filter(Objects::nonNull).filter(this::matchesSearch)
+				.sorted(Comparator.comparing(UUID::toString)).toList();
 
 		if (!members.equals(model.rosterMembers())) {
 			model.setRosterMembers(members);
@@ -108,14 +109,14 @@ public class ConductorHudCards {
 
 		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
 		ConductorData.Unit unit = ConductorClient.unit(member);
-		String query = model.appliedRosterSearch().toLowerCase(java.util.Locale.ROOT);
+		String query = model.appliedRosterSearch().toLowerCase(Locale.ROOT);
 		String name = info == null ? "" : info.name();
 		String type = info == null ? "" : info.type();
 		String dimension = unit == null ? "" : unit.dimension();
-		return member.toString().toLowerCase(java.util.Locale.ROOT).contains(query)
-				|| name.toLowerCase(java.util.Locale.ROOT).contains(query)
-				|| type.toLowerCase(java.util.Locale.ROOT).contains(query)
-				|| dimension.toLowerCase(java.util.Locale.ROOT).contains(query);
+		return member.toString().toLowerCase(Locale.ROOT).contains(query)
+				|| name.toLowerCase(Locale.ROOT).contains(query)
+				|| type.toLowerCase(Locale.ROOT).contains(query)
+				|| dimension.toLowerCase(Locale.ROOT).contains(query);
 	}
 
 	public void rebuildSelection() {
@@ -271,7 +272,7 @@ public class ConductorHudCards {
 	}
 
 	/// 绘制已采样的生命值；读取快照，不推进插值。
-	public void healthBar(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int x, int y, int width,
+	public void healthBar(GuiGraphicsExtractor graphics, int x, int y, int width,
 	                      float ratio, float shown) {
 		int color = ratio > HEALTH_HIGH ? HP_GREEN : ratio >= HEALTH_LOW ? HP_YELLOW : HP_RED;
 		int light = ratio > HEALTH_HIGH ? HP_GREEN_HI : ratio >= HEALTH_LOW ? HP_YELLOW_HI : HP_RED_HI;

@@ -37,7 +37,7 @@ public class ConductorHudRenderer {
 	private final ConductorHudCards cards;
 	private final ConductorHudTooltip tooltip;
 	private final ConductorHudAnimationState animation = new ConductorHudAnimationState();
-	private final Map<String, Integer> buttonOffsets = new java.util.HashMap<>();
+	private final Map<String, Integer> buttonOffsets = new HashMap<>();
 	private @Nullable String hoveredId = "";
 	private String pressedId = "";
 	private long releasedAt;

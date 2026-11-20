@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.state;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 
@@ -28,7 +29,7 @@ public final class EntityStates {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> boolean updateTyped(LivingEntity entity, EntityStateType<T> type, java.util.UUID id, Object value) {
+	private static <T> boolean updateTyped(LivingEntity entity, EntityStateType<T> type, UUID id, Object value) {
 		var attachment = entity.getData(LcAttachmentTypes.ENTITY_STATES);
 		var stack = attachment.stack(type);
 		if (stack == null || !stack.update(id, (T) value)) {
@@ -57,7 +58,7 @@ public final class EntityStates {
 		return true;
 	}
 
-	public static EntityStateStack<?> stack(LivingEntity entity, net.minecraft.resources.Identifier id) {
+	public static EntityStateStack<?> stack(LivingEntity entity, Identifier id) {
 		var attachment = entity.getExistingDataOrNull(LcAttachmentTypes.ENTITY_STATES);
 		if (attachment == null) {
 			return null;

@@ -22,7 +22,7 @@ public class WeaponAttackSkill extends EntitySkill<Player> {
 	@Override
 	public boolean canUse(Player player, EntitySkillRuntime<Player> runtime) {
 		var source = runtime.weaponSource();
-		return source != null && source.valid(player)
+		return source != null && source.valid(player) && !SolemnLamentSkill.matches(source.stack())
 				&& !(source.weapon().attackDefinition() instanceof NativeCrossbowAttackDefinition);
 	}
 
@@ -60,7 +60,10 @@ public class WeaponAttackSkill extends EntitySkill<Player> {
 	@Override
 	public void onEnd(Player player, EntitySkillRuntime<Player> runtime) {
 		runtime.emit(new SkillFact("ended", null, player.position()));
-		stopAnimation(runtime);
+		var animation = runtime.getData(PLAYER_ANIMATION);
+		if (animation != null) {
+			animation.retireVisual();
+		}
 	}
 
 	@Override

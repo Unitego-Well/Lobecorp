@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
@@ -14,6 +15,7 @@ import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.client.conductor.ConductorControls;
 import org.unitego.lobecorp.client.conductor.ConductorLdlibScreen;
+import org.unitego.lobecorp.conductor.ability.ConductorTargetingResolver;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorTargeting;
 import org.unitego.lobecorp.conductor.data.ConductorData;
@@ -94,7 +96,7 @@ public class ConductorHudInput {
 		}
 
 		float step = direction * SCROLL_STEP / extent;
-		list.verticalScroller.setNormalizedValue(net.minecraft.util.Mth.clamp(list.verticalScroller.getNormalizedValue() + step, 0, 1), true);
+		list.verticalScroller.setNormalizedValue(Mth.clamp(list.verticalScroller.getNormalizedValue() + step, 0, 1), true);
 	}
 
 	private static boolean hasRemoteSelection(Minecraft minecraft) {
@@ -570,7 +572,7 @@ public class ConductorHudInput {
 					if (extent > 0) {
 						var axis = horizontal ? scroller.horizontalScroller : scroller.verticalScroller;
 						float step = (scrollDeltaY > 0 ? -SCROLL_STEP : SCROLL_STEP) / extent;
-						axis.setNormalizedValue(net.minecraft.util.Mth.clamp(axis.getNormalizedValue() + step, 0, 1), true);
+						axis.setNormalizedValue(Mth.clamp(axis.getNormalizedValue() + step, 0, 1), true);
 					}
 
 					return true;
@@ -635,7 +637,7 @@ public class ConductorHudInput {
 			return;
 		}
 
-		IConductorTargeting targeting = org.unitego.lobecorp.conductor.ability.ConductorTargetingResolver.find(mob, skill);
+		IConductorTargeting targeting = ConductorTargetingResolver.find(mob, skill);
 
 		if (targeting == null) {
 			return;

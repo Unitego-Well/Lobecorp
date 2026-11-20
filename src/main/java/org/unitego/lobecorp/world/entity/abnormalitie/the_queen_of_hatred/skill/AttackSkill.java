@@ -5,7 +5,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
@@ -35,7 +34,7 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 				}
 
 				return true;
-			});
+			}, SweepSkill.meleeHitboxTemplate().purpose());
 
 	public AttackSkill(Properties properties) {
 		super(properties, COMBO_LENGTH);
@@ -53,7 +52,7 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 
 	@Override
 	public boolean canUse(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		if (runtime.targetPosition() != null && ConductorController.isExplicitSkillCast(queen, runtime.skill().definition())) {
+		if (runtime.targetPosition() != null && runtime.commanded()) {
 			runtime.setData(DIRECTION_CAST, true);
 			return true;
 		}

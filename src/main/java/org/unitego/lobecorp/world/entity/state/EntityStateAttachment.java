@@ -3,6 +3,7 @@ package org.unitego.lobecorp.world.entity.state;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -50,7 +51,7 @@ public final class EntityStateAttachment {
 	}
 
 	public Map<Identifier, EntityStateStack<?>> stacks() {
-		return java.util.Collections.unmodifiableMap(stacks);
+		return Collections.unmodifiableMap(stacks);
 	}
 
 	public boolean isEmpty() {

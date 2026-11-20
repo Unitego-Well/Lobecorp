@@ -2,10 +2,13 @@ package org.unitego.lobecorp.world.entity.state;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.unitego.lobecorp.network.tc.EntityStatePayload;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,7 +22,7 @@ public final class EntityStateSync {
 		if (entity.level().isClientSide()) {
 			return;
 		}
-		var entries = new LinkedHashMap<net.minecraft.resources.Identifier, Map<UUID, Object>>();
+		var entries = new LinkedHashMap<Identifier, Map<UUID, Object>>();
 		attachment.stacks().forEach((id, stack) ->
 				entries.put(id, new LinkedHashMap<>(stack.entries())));
 		PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity,
@@ -30,11 +33,11 @@ public final class EntityStateSync {
 		if (receiver.level() != target.level()) {
 			return;
 		}
-		var attachment = target.getExistingDataOrNull(org.unitego.lobecorp.registry.world.LcAttachmentTypes.ENTITY_STATES);
+		var attachment = target.getExistingDataOrNull(LcAttachmentTypes.ENTITY_STATES);
 		if (attachment == null) {
 			return;
 		}
-		var entries = new LinkedHashMap<net.minecraft.resources.Identifier, Map<UUID, Object>>();
+		var entries = new LinkedHashMap<Identifier, Map<UUID, Object>>();
 		attachment.stacks().forEach((id, stack) -> entries.put(id, new LinkedHashMap<>(stack.entries())));
 		PacketDistributor.sendToPlayer(receiver,
 				new EntityStatePayload(new EntityStateSnapshot(target.getId(), attachment.revision(), entries)));
@@ -46,7 +49,7 @@ public final class EntityStateSync {
 		buffer.writeVarLong(snapshot.revision());
 		buffer.writeVarInt(snapshot.entries().size());
 		snapshot.entries().forEach((typeId, values) -> {
-			net.minecraft.resources.Identifier.STREAM_CODEC.encode(buffer, typeId);
+			Identifier.STREAM_CODEC.encode(buffer, typeId);
 			buffer.writeVarInt(values.size());
 			var type = EntityStateTypes.get(typeId);
 			if (type == null) {
@@ -62,10 +65,10 @@ public final class EntityStateSync {
 	public static EntityStateSnapshot read(RegistryFriendlyByteBuf buffer) {
 		int entityId = buffer.readVarInt();
 		long revision = buffer.readVarLong();
-		var entries = new LinkedHashMap<net.minecraft.resources.Identifier, Map<UUID, Object>>();
+		var entries = new LinkedHashMap<Identifier, Map<UUID, Object>>();
 		int typeCount = buffer.readVarInt();
 		for (int index = 0; index < typeCount; index++) {
-			var typeId = net.minecraft.resources.Identifier.STREAM_CODEC.decode(buffer);
+			var typeId = Identifier.STREAM_CODEC.decode(buffer);
 			var type = EntityStateTypes.get(typeId);
 			if (type == null) {
 				throw new IllegalStateException("Unknown entity state type: " + typeId);
@@ -80,14 +83,15 @@ public final class EntityStateSync {
 		return new EntityStateSnapshot(entityId, revision, entries);
 	}
 
-	public static void apply(net.minecraft.world.level.Level level, EntityStateSnapshot snapshot) {
+	public static void apply(Level level, EntityStateSnapshot snapshot) {
 		if (!(level.getEntity(snapshot.entityId()) instanceof LivingEntity entity)) {
 			return;
 		}
-		var attachment = entity.getData(org.unitego.lobecorp.registry.world.LcAttachmentTypes.ENTITY_STATES);
+		var attachment = entity.getData(LcAttachmentTypes.ENTITY_STATES);
 		if (snapshot.revision() < attachment.revision()) {
 			return;
 		}
+		float previousBodyYaw = EntityStateTypes.LOCK_BODY_YAW.resolve(entity);
 		attachment.beginSnapshot(snapshot.revision());
 		snapshot.entries().forEach((typeId, values) -> {
 			var type = EntityStateTypes.get(typeId);
@@ -97,5 +101,10 @@ public final class EntityStateSync {
 			var stack = attachment.getOrCreate(type);
 			values.forEach((handle, value) -> stack.restore(handle, value));
 		});
+
+		if (Float.isFinite(previousBodyYaw) && Float.isNaN(EntityStateTypes.LOCK_BODY_YAW.resolve(entity))) {
+			// 让本地普通姿态接续锁定的最终朝向，头部和相机继续各自更新。
+			entity.setYBodyRot(previousBodyYaw);
+		}
 	}
 }

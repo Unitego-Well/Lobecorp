@@ -4,8 +4,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 
 /// 由 [Properties] 集中提供基础配置的实体技能基类。
 /// 构造后基础配置不可变，具体技能只需实现生命周期回调和额外业务条件。
@@ -32,9 +34,9 @@ public abstract class EntitySkill<T extends LivingEntity> implements ISkillActio
 		private boolean overridable = true;
 		private boolean interruptsSkills = true;
 		private Set<EntitySkillRuntime.SkillState> interruptibleBySkillsDuring = Set.of();
-		private java.util.function.ToIntFunction<EntitySkillRuntime<?>> completionCooldown;
+		private ToIntFunction<EntitySkillRuntime<?>> completionCooldown;
 		private int cancellationCooldown = -1;
-		private java.util.List<SkillEffectEntry> effects = java.util.List.of();
+		private List<SkillEffectEntry> effects = List.of();
 		private int sequenceCooldown;
 
 		public <T extends LivingEntity> ConfiguredSkill<T> wrap(EntitySkill<T> action) {
@@ -51,11 +53,11 @@ public abstract class EntitySkill<T extends LivingEntity> implements ISkillActio
 		}
 
 		public Properties effects(SkillEffectEntry... entries) {
-			effects = java.util.List.of(entries);
+			effects = List.of(entries);
 			return this;
 		}
 
-		public Properties completionCooldown(java.util.function.ToIntFunction<EntitySkillRuntime<?>> rule) {
+		public Properties completionCooldown(ToIntFunction<EntitySkillRuntime<?>> rule) {
 			completionCooldown = rule;
 			return this;
 		}

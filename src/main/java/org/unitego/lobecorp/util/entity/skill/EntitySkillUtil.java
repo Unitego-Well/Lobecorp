@@ -2,6 +2,7 @@ package org.unitego.lobecorp.util.entity.skill;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -353,6 +354,7 @@ public class EntitySkillUtil {
 		candidate.setTarget(request.target());
 		candidate.setTargetPosition(request.targetPosition());
 		candidate.setWeaponSource(source);
+		candidate.setCommanded(request.commanded());
 		if (!candidate.canUse()) {
 			return false;
 		}
@@ -455,6 +457,7 @@ public class EntitySkillUtil {
 		runtime.setTargetPosition(request.targetPosition());
 		runtime.setWeaponSource(request.weaponSource());
 		runtime.setInputId(request.inputId());
+		runtime.setCommanded(request.commanded());
 		runtime.setTicksLeft(scaledTicks(runtime, skill.windupTicks()));
 
 		if (!runtime.canUse()) {
@@ -490,6 +493,11 @@ public class EntitySkillUtil {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.GROUP_FULL, null);
 		}
 
+		for (var previous : List.copyOf(activeSkills(entity))) {
+			if (previous.isOrdinaryWeaponRecovery()) {
+				finish(previous);
+			}
+		}
 		for (EntitySkillRuntime<?> replaced : replacements) {
 			if (replaced.skill().logic() instanceof MultiStageBasicSkill<?> basic
 					&& replaced.state() == EntitySkillRuntime.SkillState.RECOVERY) {
@@ -552,7 +560,7 @@ public class EntitySkillUtil {
 
 	private static List<EntitySkillRuntime<?>> replacementsFor(LivingEntity entity, IEntitySkill<?> skill) {
 		List<EntitySkillRuntime<?>> inGroup = activeSkills(entity).stream()
-				.filter(runtime -> runtime.skill().group() == skill.group()).toList();
+				.filter(runtime -> !runtime.isOrdinaryWeaponRecovery() && runtime.skill().group() == skill.group()).toList();
 		int needed = inGroup.size() - getGroups(entity).getOrDefault(skill.group(), 0) + 1;
 		List<EntitySkillRuntime<?>> result = new ArrayList<>();
 
@@ -588,6 +596,9 @@ public class EntitySkillUtil {
 
 	@SuppressWarnings("unchecked")
 	private static <T extends LivingEntity> boolean canOverride(EntitySkillRuntime<?> runtime, IEntitySkill<?> replacement) {
+		if (runtime.isOrdinaryWeaponRecovery()) {
+			return true;
+		}
 		EntitySkillRuntime<T> typed = (EntitySkillRuntime<T>) runtime;
 		return replacement.interruptsSkills() && typed.isInterruptibleBySkill()
 				&& (typed.state() != EntitySkillRuntime.SkillState.WINDUP
@@ -628,10 +639,17 @@ public class EntitySkillUtil {
 	}
 
 	public static void endRuntime(EntitySkillRuntime<?> runtime) {
+		endRuntime(runtime, scaledTicks(runtime, runtime.skill().recoveryTicks()));
+	}
+
+	public static void endRuntime(EntitySkillRuntime<?> runtime, int recoveryTicks) {
+		if (runtime.state() == EntitySkillRuntime.SkillState.RECOVERY) {
+			return;
+		}
 		runtime.onEnd();
 
 		if (isCurrent(runtime)) {
-			enterRecovery(runtime);
+			enterRecovery(runtime, recoveryTicks);
 
 			if (isCurrent(runtime)) {
 				advanceImmediateStates(runtime);
@@ -784,7 +802,7 @@ public class EntitySkillUtil {
 	/// @param entity 要查询的实体
 	/// @return 至少存在一个锁定移动的运行实例时返回 {@code true}
 	public static boolean isMovementLocked(LivingEntity entity) {
-		return activeSkills(entity).stream().anyMatch(runtime -> runtime.skill().locksMovement());
+		return activeSkills(entity).stream().anyMatch(runtime -> !runtime.isOrdinaryWeaponRecovery() && runtime.skill().locksMovement());
 	}
 
 	/// 检查实体是否正在运行属于指定原版注册表标签的技能。
@@ -870,7 +888,9 @@ public class EntitySkillUtil {
 			return;
 		}
 
-		applyMovementLocks(entity, runtime.skill());
+		if (!runtime.isOrdinaryWeaponRecovery()) {
+			applyMovementLocks(entity, runtime.skill());
+		}
 		runtime.incrementElapsedTicks();
 
 		switch (runtime.state()) {
@@ -920,9 +940,7 @@ public class EntitySkillUtil {
 			}
 
 			case RECOVERY -> {
-				if (entity instanceof net.minecraft.server.level.ServerPlayer player
-						&& runtime.skill().logic().finishRecoveryOnMovement()
-						&& player.getLastClientMoveIntent().horizontalDistanceSqr() > 0) {
+				if (movingInterruptsRecovery(runtime)) {
 					finish(runtime);
 					return;
 				}
@@ -955,9 +973,14 @@ public class EntitySkillUtil {
 		}
 	}
 
-	private static void enterRecovery(EntitySkillRuntime<?> runtime) {
+	private static boolean movingInterruptsRecovery(EntitySkillRuntime<?> runtime) {
+		return (runtime.isOrdinaryWeaponRecovery() || runtime.skill().logic().finishRecoveryOnMovement())
+				&& runtime.owner() instanceof ServerPlayer player && player.getLastClientMoveIntent().horizontalDistanceSqr() > 0;
+	}
+
+	private static void enterRecovery(EntitySkillRuntime<?> runtime, int ticks) {
 		runtime.setState(EntitySkillRuntime.SkillState.RECOVERY);
-		runtime.setTicksLeft(scaledTicks(runtime, runtime.skill().recoveryTicks()));
+		runtime.setTicksLeft(movingInterruptsRecovery(runtime) ? 0 : ticks);
 
 		if (isCurrent(runtime) && runtime.state() == EntitySkillRuntime.SkillState.RECOVERY) {
 			EntitySkillSyncPayload.send(runtime, EntitySkillSyncPayload.Callback.ENTER_RECOVERY);
@@ -982,7 +1005,7 @@ public class EntitySkillUtil {
 			runtime.onEnd();
 
 			if (isCurrent(runtime)) {
-				enterRecovery(runtime);
+				enterRecovery(runtime, scaledTicks(runtime, runtime.skill().recoveryTicks()));
 			}
 		}
 

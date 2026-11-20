@@ -15,8 +15,14 @@ public record EntitySkillCastRequest<T extends LivingEntity>(
 		@Nullable Entity target,
 		@Nullable Vec3 targetPosition,
 		@Nullable WeaponSkillSource weaponSource,
-		long inputId
+		long inputId,
+		boolean commanded
 ) {
+	public EntitySkillCastRequest(IEntitySkill<T> skill, @Nullable Entity target, @Nullable Vec3 position,
+	                              @Nullable WeaponSkillSource source, long inputId) {
+		this(skill, target, position, source, inputId, false);
+	}
+
 	public EntitySkillCastRequest(IEntitySkill<T> skill, @Nullable Entity target, @Nullable Vec3 position,
 	                              @Nullable WeaponSkillSource source) {
 		this(skill, target, position, source, 0);
@@ -29,5 +35,10 @@ public record EntitySkillCastRequest<T extends LivingEntity>(
 	/// 创建没有实体目标和坐标目标的自身施放请求。
 	public static <T extends LivingEntity> EntitySkillCastRequest<T> of(IEntitySkill<T> skill) {
 		return new EntitySkillCastRequest<>(skill, null, null);
+	}
+
+	public static <T extends LivingEntity> EntitySkillCastRequest<T> commanded(IEntitySkill<T> skill,
+	                                                                           @Nullable Entity target, @Nullable Vec3 position) {
+		return new EntitySkillCastRequest<>(skill, target, position, null, 0, true);
 	}
 }

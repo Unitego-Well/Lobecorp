@@ -56,7 +56,9 @@ public class PlayerInteractionControl {
 
 	public static boolean turnBlocked() {
 		prune();
-		return requests.values().stream().anyMatch(request -> request.policy().turn());
+		var player = Minecraft.getInstance().player;
+		return player != null && EntityStateTypes.FORCE_ATTACK_VIEW.resolve(player)
+				|| requests.values().stream().anyMatch(request -> request.policy().turn());
 	}
 
 	public static boolean keyboard(long window, int action, KeyEvent event) {

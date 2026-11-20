@@ -18,6 +18,7 @@ import org.unitego.lobecorp.world.entity.ordeal.indigo.skill.LeapSkill;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.skill.ReassembleSkill;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.skill.SweepSkill;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
+import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.skill.MultiStageSkill;
@@ -73,7 +74,7 @@ public class EntitySkillConductorAbility implements IConductorAbility {
 
 	@Override
 	public int totalCooldownTicks(Mob mob) {
-		return skill.logic() instanceof MultiStageSkill<?> && skill instanceof org.unitego.lobecorp.world.entity.skill.ConfiguredSkill<?> configured
+		return skill.logic() instanceof MultiStageSkill<?> && skill instanceof ConfiguredSkill<?> configured
 				? configured.settings().sequenceCooldown()
 				: skill.cooldownTicks();
 	}

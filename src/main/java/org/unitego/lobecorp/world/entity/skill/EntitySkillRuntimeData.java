@@ -1,7 +1,11 @@
 package org.unitego.lobecorp.world.entity.skill;
 
+import org.unitego.lobecorp.Lobecorp;
+
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,7 +16,7 @@ import java.util.Map;
 public class EntitySkillRuntimeData {
 	private static final int MAX_REQUESTS_PER_TICK = 64;
 	private static final int MAX_EFFECTS_PER_TICK = 256;
-	private final java.util.ArrayDeque<Runnable> effects = new java.util.ArrayDeque<>();
+	private final ArrayDeque<Runnable> effects = new ArrayDeque<>();
 	private int budgetTick = Integer.MIN_VALUE;
 	private int requests;
 	private int effectCount;
@@ -22,7 +26,7 @@ public class EntitySkillRuntimeData {
 	public Map<MultiStageSkill<?>, MultiStageSkill.Sequence> multiStageSequences = new HashMap<>();
 	/// 当前实体内下一个运行实例 ID；仅用于本次加载期间的客户端同步关联。
 	public long nextRuntimeId = 1L;
-	public final Map<Long, EntitySkillRuntime<?>> predictions = new java.util.LinkedHashMap<>();
+	public final Map<Long, EntitySkillRuntime<?>> predictions = new LinkedHashMap<>();
 
 	public void rememberPrediction(EntitySkillRuntime<?> runtime) {
 		if (runtime.inputId() != 0) {
@@ -62,7 +66,7 @@ public class EntitySkillRuntimeData {
 			}
 			if (!effects.isEmpty()) {
 				effects.clear();
-				org.unitego.lobecorp.Lobecorp.LOGGER.warn("技能即时效果达到每实体单刻处理上限");
+				Lobecorp.LOGGER.warn("技能即时效果达到每实体单刻处理上限");
 			}
 		} finally {
 			dispatching = false;

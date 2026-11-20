@@ -5,11 +5,13 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.animation.resource.LcAnimationResources;
 import org.unitego.lobecorp.api.encounter.Encounters;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
@@ -17,6 +19,8 @@ import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.particle.text.TextParticles;
+import org.unitego.lobecorp.world.entity.skill.equipment.LifeForADaredevilSkill;
+import org.unitego.lobecorp.world.entity.skill.equipment.LoveAndHateAttack;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
@@ -24,7 +28,7 @@ import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class WorldTickEvents {
 	@SubscribeEvent
-	public static void onVirtualLevelUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+	public static void onVirtualLevelUnload(LevelEvent.Unload event) {
 		if (event.getLevel() instanceof Level level) {
 			VirtualEntities.clear(level);
 		}
@@ -46,6 +50,11 @@ public class WorldTickEvents {
 		VirtualEntities.finishTick(event.getLevel());
 
 		if (event.getLevel() instanceof ServerLevel serverLevel) {
+			// 先结算跨过窗口末端的刀路，再进入后摇并释放攻击绑定。
+			serverLevel.players().forEach(player -> {
+				LifeForADaredevilSkill.afterHitboxTick(player);
+				LoveAndHateAttack.afterHitboxTick(player);
+			});
 			LcAnimationSync.sync(serverLevel);
 			TextParticles.tick(serverLevel);
 		}
@@ -71,6 +80,7 @@ public class WorldTickEvents {
 		try {
 			LcServerAnimations.clear(event.getServer());
 		} finally {
+			LcAnimationResources.clear();
 			AnimationHitboxes.clear(event.getServer());
 			LcHeldWeaponAnimations.clear(event.getServer());
 			LcAttachments.clear(event.getServer());

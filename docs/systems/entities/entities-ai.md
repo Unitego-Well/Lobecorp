@@ -19,11 +19,13 @@
 
 弹幕前摇 40 tick，每次发射 5～7 枚果实，优先施放距离 5～10 格；每枚 8 点侵蚀伤害。独立弹幕 [FruitBullet](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/effect/FruitBullet.java) 使用现有虚拟实体、服务端动画、方块截断与命中框结算，发射后独立于施放生命周期，最多存在 160 tick。未新增 Minecraft 投射物类型或同步协议。
 
-模型与动画位于 `data/lobecorp/geckolib/`，专用纹理位于 `assets/lobecorp/geckolib/textures/entity/`。训练兔兔、果实与果实弹幕使用原始 Gecko 资源。“请给我们爱”当前以用户提供并原样保存的 [Blockbench 源模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/grant_us_love.bbmodel) 为准，由 [导出脚本](../../../tools/export_grant_us_love_model.py) 转为原生 Gecko 几何与动画：30 根骨骼、48 个方块、13 个方块旋转、15 个膨胀方块，以及 256×256 内嵌纹理。保持原始尺寸、枢轴、box UV、骨骼层级与 Catmull-Rom 插值，共 168 个关键帧；`idle` 循环 2 秒，`defense` 为 0.6 秒并保持末帧，通过 `main` 控制器的同名触发入口使用，不自动增加防御玩法。
+模型与动画位于 `data/lobecorp/geckolib/`，专用纹理位于 `assets/lobecorp/geckolib/textures/entity/`。训练兔兔、果实与果实弹幕使用原始 Gecko 资源。“请给我们爱”以用户提供的 [Blockbench 源模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/grant_us_love.bbmodel) 为准，由 [导出脚本](../../../tools/export_grant_us_love_model.py) 转为原生 Gecko 几何：30 根骨骼、48 个方块、13 个方块旋转和 15 个膨胀方块，保留尺寸、枢轴、box UV 与骨骼层级。实体不注册骨骼动画控制器，不使用运行时动画文件；源模型中的动画保留为可编辑素材，导出脚本不再转换或生成动画。
 
-当前渲染复用 `EntityGeoModel` 与 `VioletOrdealRenderer`，不再加载旧三角网格。新源模型没有发光遮罩，已移除旧贴图对应的遮罩；果实通过显式 `withGlow` 工厂保留原发光与描边顺序。[资源迁移脚本](../../../tools/migrate_violet_creature_resources.py) 同样读取仓库中的 `.bbmodel`，不再使用旧 Grant 网格、矩阵动画或覆盖新纹理。可编辑源文件不进入运行资源产物。
+当前渲染复用 `EntityGeoModel` 与 `VioletOrdealRenderer`，两种紫罗兰生物都通过 `withGlow` 接入各自的 `_glowmask.png`，保持发光层在指挥家描边层之前。参考旧渲染器的周期变化，当前层按世界时间和部分刻计算约 10 秒一周期、2/3～1 的发光强度，通过现有图层的不透明度调节；与旧项目的 RGB 加法混合并非完全相同。果实的模型及遮罩与旧资源一致；“请给我们爱”使用现有与基础贴图对齐的遮罩。静态 UV 核对发现旧遮罩的 183 个非透明像素不在当前模型的任何有效面上，是否影响可见纹路仍需游戏验收。缺少遮罩时通用层跳过发光。
 
-三种生物均有刷怪蛋、中英文名称、危险等级、属性与客户端渲染登记。果实和驻守实体的声音定义、实体标签、技能标签与物品模型通过 DataGen 生成；训练兔兔没有旧刷怪蛋图，物品图标使用原版鸡蛋。游戏行为、模型朝向、动画过渡、发光与音效仍需实际游戏验收；编译或 Data 通过不代表这些项目已验收。
+[资源迁移脚本](../../../tools/migrate_violet_creature_resources.py) 读取仓库中的 `.bbmodel`，不再使用旧 Grant 网格或矩阵动画。模型导出默认保留目标目录已有的基础贴图，仅在目标贴图不存在时写入源模型内嵌贴图；显式使用 `--replace-texture` 可重写贴图，替换后须同时核对发光遮罩。可编辑源文件不进入运行资源产物。
+
+三种生物均有刷怪蛋、中英文名称、危险等级、属性与客户端渲染登记。果实和驻守实体的声音定义、实体标签、技能标签与物品模型通过 DataGen 生成；训练兔兔没有旧刷怪蛋图，物品图标使用原版鸡蛋。游戏行为、模型朝向、果实动画、发光与音效仍需实际游戏验收；编译或 Data 通过不代表这些项目已验收。
 
 ## 职责与入口
 

@@ -3,7 +3,6 @@ package org.unitego.lobecorp.world.entity.ordeal.violet;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -17,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidType;
 import org.jspecify.annotations.NonNull;
-import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
 import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -25,8 +23,6 @@ import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
 import org.unitego.lobecorp.world.entity.combat.ICombatant;
 
 public class GrantUsLove extends PathfinderMob implements IVioletOrdeal, Enemy, GeoEntity, ICombatant {
-	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
-	private static final RawAnimation DEFENSE = RawAnimation.begin().thenPlayAndHold("defense");
 	private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
 
 	public GrantUsLove(EntityType<? extends GrantUsLove> type, Level level) {
@@ -120,10 +116,6 @@ public class GrantUsLove extends PathfinderMob implements IVioletOrdeal, Enemy, 
 
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new LcAnimationControllerBuilder<GrantUsLove>("main", 2,
-				state -> state.setAndContinue(IDLE))
-				.triggerableAnim("defense", DEFENSE)
-				.build());
 	}
 
 	@Override

@@ -85,53 +85,11 @@ def export_bones(model):
     return bones
 
 
-def export_animations(model, bones):
-    known_bones = {bone["name"] for bone in bones}
-    animations = {}
-    for animation in model["animations"]:
-        loop = {"loop": True, "hold": "hold_on_last_frame", "once": False}[animation["loop"]]
-        clip = {"loop": loop, "animation_length": animation["length"], "bones": {}}
-        if animation.get("override"):
-            clip["override_previous_animation"] = True
-        for animator in animation["animators"].values():
-            frames = animator.get("keyframes", [])
-            if not frames:
-                continue
-            if animator["type"] != "bone" or animator["name"] not in known_bones:
-                raise ValueError("Unknown animation bone or effect animator")
-            if animator.get("rotation_global") or animator.get("quaternion_interpolation"):
-                raise ValueError("Unsupported bone rotation mode")
-            channels = {}
-            for channel in ("rotation", "position", "scale"):
-                keyframes = sorted((frame for frame in frames if frame["channel"] == channel), key=lambda frame: frame["time"])
-                if not keyframes:
-                    continue
-                values = {}
-                for frame in keyframes:
-                    if frame["interpolation"] != "catmullrom" or len(frame["data_points"]) != 1:
-                        raise ValueError("Unsupported interpolation or discontinuous keyframe")
-                    point = frame["data_points"][0]
-                    vector = [float(point[axis] or 0) for axis in ("x", "y", "z")]
-                    if channel == "rotation":
-                        vector = mirrored_rotation(vector)
-                    elif channel == "position":
-                        vector = mirrored_position(vector)
-                    timestamp = f'{frame["time"]:.10f}'.rstrip("0").rstrip(".")
-                    if timestamp in values:
-                        raise ValueError("Duplicate keyframe time")
-                    values[timestamp] = {"post": {"vector": vector}, "lerp_mode": "catmullrom"}
-                channels[channel] = values
-            clip["bones"][animator["name"]] = channels
-        animations[animation["name"]] = clip
-    return animations
-
-
-def export_model(model_path, target):
+def export_model(model_path, target, replace_texture=False):
     model = json.loads(model_path.read_text(encoding="utf-8"))
     if model["meta"]["model_format"] != "geckolib_model" or len(model["textures"]) != 1:
         raise ValueError("Expected a single-texture GeckoLib model")
     bones = export_bones(model)
-    animations = export_animations(model, bones)
     texture_source = model["textures"][0]["source"]
     if not texture_source.startswith("data:image/png;base64,"):
         raise ValueError("Expected an embedded PNG texture")
@@ -154,18 +112,19 @@ def export_model(model_path, target):
         }],
     }
     write_json(target / "data/lobecorp/geckolib/models/entity/grant_us_love.geo.json", geometry)
-    write_json(target / "data/lobecorp/geckolib/animations/entity/grant_us_love.animation.json",
-               {"format_version": "1.8.0", "geckolib_format_version": 2, "animations": animations})
     texture_path = target / "assets/lobecorp/geckolib/textures/entity/grant_us_love.png"
     texture_path.parent.mkdir(parents=True, exist_ok=True)
-    texture_path.write_bytes(texture)
+    texture_written = replace_texture or not texture_path.exists()
+    if texture_written:
+        texture_path.write_bytes(texture)
     return {"bones": len(bones), "cubes": sum(len(bone.get("cubes", [])) for bone in bones),
-            "animations": list(animations), "texture_bytes": len(texture)}
+            "texture_written": texture_written, "source_texture_bytes": len(texture)}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--target", type=Path, required=True)
+    parser.add_argument("--replace-texture", action="store_true")
     arguments = parser.parse_args()
-    print(json.dumps(export_model(arguments.model, arguments.target)))
+    print(json.dumps(export_model(arguments.model, arguments.target, arguments.replace_texture)))

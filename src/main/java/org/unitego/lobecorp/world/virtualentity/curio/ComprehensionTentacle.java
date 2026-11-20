@@ -15,8 +15,11 @@ public enum ComprehensionTentacle {
 	private final String clip;
 	private final String root;
 	private final List<String> bones;
+	private final List<String> hitBones;
 	private final String started;
 	private final List<String> aim;
+	private final List<String> target;
+	private final String ikWeight;
 
 	private ComprehensionTentacle(boolean left, String clip, String bone) {
 		this.left = left;
@@ -29,9 +32,13 @@ public enum ComprehensionTentacle {
 			chain.add(bone + index);
 		}
 		bones = List.copyOf(chain);
+		hitBones = List.copyOf(chain.subList(chain.size() - 3, chain.size()));
 		started = "v." + clip + ".started";
 		aim = List.of("v." + clip + ".aim_x", "v." + clip + ".aim_y",
 				"v." + clip + ".aim_z", "v." + clip + ".aim_w");
+		target = List.of("v." + clip + ".ik_target_x", "v." + clip + ".ik_target_y",
+				"v." + clip + ".ik_target_z");
+		ikWeight = "v." + clip + ".ik";
 	}
 
 	public boolean left() {
@@ -54,11 +61,23 @@ public enum ComprehensionTentacle {
 		return bones;
 	}
 
+	public List<String> hitBones() {
+		return hitBones;
+	}
+
 	public String started() {
 		return started;
 	}
 
 	public List<String> aim() {
 		return aim;
+	}
+
+	public List<String> target() {
+		return target;
+	}
+
+	public String ikWeight() {
+		return ikWeight;
 	}
 }

@@ -15,6 +15,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachmentAnchors;
@@ -28,6 +29,7 @@ import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHost;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
@@ -36,16 +38,16 @@ import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 import top.theillusivec4.curios.api.SlotContext;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 public class ComprehensionBack extends StaticVirtualEntity {
-	/// 沿用理解背饰现有的索敌距离，单位为格。
 	private static final double RANGE = 2.6;
-	/// 资源在 0.5 秒开始伸展、1 秒结束持势，窗口按同一服务端播放时钟计算。
-	private static final double HIT_START = .5, HIT_END = 1;
+	private static final BoxSize TIP_HITBOX = new BoxSize(.15, .15, .15);
+	private static final double DAMAGE_MULTIPLIER = .25;
+	private static final int COOLDOWN_TICKS = 20;
 	private int ownerId = -1;
 	private String slot = "";
 	private int slotIndex;
@@ -53,7 +55,10 @@ public class ComprehensionBack extends StaticVirtualEntity {
 	private boolean cosmetic;
 	private long modelId;
 	private long lastEquipped;
+	private long lastTargetScan = Long.MIN_VALUE;
 	private final long[] cooldowns = new long[ComprehensionTentacle.values().length];
+	private final double[] attackStarts = new double[ComprehensionTentacle.values().length];
+	private final LivingEntity[] attackTargets = new LivingEntity[ComprehensionTentacle.values().length];
 	private final List<AnimationHitboxBinding> hitboxes = new ArrayList<>();
 	private @Nullable LivingEntity target;
 	private @Nullable LcAnimationInstance animation;
@@ -62,6 +67,7 @@ public class ComprehensionBack extends StaticVirtualEntity {
 
 	public ComprehensionBack(VirtualEntityType<?> type, Level level) {
 		super(type, level);
+		Arrays.fill(attackStarts, -1);
 	}
 
 	public ComprehensionBack(SlotContext context) {
@@ -151,20 +157,32 @@ public class ComprehensionBack extends StaticVirtualEntity {
 		if (bodyAttachment != null) {
 			bodyAttachment.update();
 		}
-		if (cosmetic) {
-			return;
-		}
-		target = selectTarget(owner);
-		if (target == null) {
-			return;
-		}
+	}
 
-		for (var tentacle : ComprehensionTentacle.values()) {
-			if (tentacle.left() == left && level().getGameTime() >= cooldowns[tentacle.ordinal()]
-					&& owner.getRandom().nextBoolean()) {
-				cooldowns[tentacle.ordinal()] = level().getGameTime() + owner.getRandom().nextInt(40, 60);
-				attack(owner, target, tentacle);
+	public static void onAttackInput(Player player) {
+		if (!(player.level() instanceof ServerLevel) || !player.isAlive() || player.isSpectator()) {
+			return;
+		}
+		ComprehensionBack chosenBack = null;
+		ComprehensionTentacle chosenTentacle = null;
+		int available = 0;
+		long tick = player.level().getGameTime();
+		for (var entity : VirtualEntities.attachedTo(player)) {
+			if (!(entity instanceof ComprehensionBack back) || back.isRemoved() || back.cosmetic
+					|| back.animation == null || back.animation.isStopped() || back.model == null
+					|| tick - back.lastEquipped > 1) {
+				continue;
 			}
+			for (var tentacle : ComprehensionTentacle.values()) {
+				if (tentacle.left() == back.left && tick >= back.cooldowns[tentacle.ordinal()]
+						&& back.model.clip(tentacle) != null && player.getRandom().nextInt(++available) == 0) {
+					chosenBack = back;
+					chosenTentacle = tentacle;
+				}
+			}
+		}
+		if (chosenBack != null && chosenTentacle != null) {
+			chosenBack.attack(player, chosenTentacle);
 		}
 	}
 
@@ -193,47 +211,45 @@ public class ComprehensionBack extends StaticVirtualEntity {
 		return nearest;
 	}
 
-	private void attack(LivingEntity owner, LivingEntity selected, ComprehensionTentacle tentacle) {
+	private void attack(Player owner, ComprehensionTentacle tentacle) {
 		if (animation == null || model == null || !(level() instanceof ServerLevel level)) {
 			return;
 		}
 
-		double start = animation.timeSeconds();
-		var aim = tentacle.aim();
-		for (int index = 0; index < aim.size(); index++) {
-			animation.setParameter(aim.get(index), index == 3 ? 1 : 0);
+		var clip = model.clip(tentacle);
+		if (clip == null) {
+			return;
 		}
+
+		double start = animation.timeSeconds();
 		animation.setParameter(tentacle.started(), start);
-		aim(selected, tentacle, start);
-		Set<UUID> struck = new HashSet<>();
-		for (var collider : model.colliders(tentacle)) {
-			var size = collider.size();
-			double scale = owner.getScale();
-			var template = new HitboxTemplate(new BoxSize(size.width() * scale, size.height() * scale, size.depth() * scale),
-					entity -> entity == selected && valid(owner, selected) && !struck.contains(selected.getUUID()),
+		int duration = (int) Math.ceil(clip.durationSeconds() * LcAnimationInstance.TICKS_PER_SECOND);
+		cooldowns[tentacle.ordinal()] = level.getGameTime() + duration + COOLDOWN_TICKS;
+			var template = new HitboxTemplate(TIP_HITBOX,
+					entity -> entity instanceof LivingEntity living && CombatUtil.canTarget(owner, living),
 					context -> {
+						if (!(context.target() instanceof LivingEntity selected)) {
+							return false;
+						}
 						var attribute = owner.getAttribute(Attributes.ATTACK_DAMAGE);
 						if (attribute == null || attribute.getValue() <= 0) {
 							return false;
 						}
-						var source = owner instanceof Player player ? owner.damageSources().playerAttack(player)
-								: owner.damageSources().mobAttack(owner);
+						var source = owner.damageSources().playerAttack(owner);
 						source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
 						source.addBypassesCooldow();
-						boolean applied = selected.hurtServer(level, source, (float) attribute.getValue());
-						if (applied) {
-							struck.add(selected.getUUID());
-						}
-						return applied;
-					});
+						source.lobecorp$setLcDamageType(LcDamageType.EROSION);
+						return selected.hurtServer(level, source,
+								(float) (attribute.getValue() * DAMAGE_MULTIPLIER));
+					}, HitboxPurpose.MELEE);
 			var hitbox = HitboxManager.create(template, level, position(),
-					(int) Math.ceil(model.clip(tentacle).durationSeconds() * 20) + 2);
+					duration + 2);
 			hitbox.setSource(owner);
-			var binding = AnimationHitboxes.bind(animation, hitbox, collider.bone(), null,
-					collider.offset(), start + HIT_START, start + HIT_END);
-			binding.setTrajectorySamples(4);
+			var binding = AnimationHitboxes.bind(animation, hitbox, tentacle.tip(), null,
+					LcTransform.identity(), start + ComprehensionBackAnimation.HIT_START,
+					start + ComprehensionBackAnimation.HIT_END);
+			binding.setTrajectorySamples(4, true);
 			hitboxes.add(binding);
-		}
 	}
 
 	private void aim(LivingEntity selected, ComprehensionTentacle tentacle, double start) {
@@ -254,10 +270,48 @@ public class ComprehensionBack extends StaticVirtualEntity {
 		var to = inverse.transform(new Vector3f((float) desired.x, (float) desired.y, (float) desired.z));
 		var correction = new Quaternionf().rotationTo(from, to);
 		var parameters = tentacle.aim();
-		animation.setParameter(parameters.get(0), correction.x);
-		animation.setParameter(parameters.get(1), correction.y);
-		animation.setParameter(parameters.get(2), correction.z);
-		animation.setParameter(parameters.get(3), correction.w);
+		animation.setParameters(Map.of(parameters.get(0), (double) correction.x,
+				parameters.get(1), (double) correction.y,
+				parameters.get(2), (double) correction.z,
+				parameters.get(3), (double) correction.w));
+	}
+
+	private void updateAttacks(LivingEntity owner) {
+		if (animation == null || model == null) {
+			return;
+		}
+
+		double now = animation.timeSeconds();
+		for (var tentacle : ComprehensionTentacle.values()) {
+			int index = tentacle.ordinal();
+			double start = attackStarts[index];
+			if (start < 0) {
+				continue;
+			}
+
+			var clip = model.clip(tentacle);
+			var selected = attackTargets[index];
+			double elapsed = now - start;
+			if (clip == null || elapsed >= clip.durationSeconds() || selected == null
+					|| elapsed < ComprehensionBackAnimation.HIT_START
+					&& (!CombatUtil.canTarget(owner, selected) || !valid(owner, selected))) {
+				if (elapsed < ComprehensionBackAnimation.HIT_START) {
+					cooldowns[index] = level().getGameTime() + COOLDOWN_TICKS;
+				}
+				endAttack(tentacle);
+				continue;
+			}
+
+			if (elapsed < ComprehensionBackAnimation.HIT_START) {
+				aim(selected, tentacle, animation.timeSeconds());
+			}
+		}
+	}
+
+	private void endAttack(ComprehensionTentacle tentacle) {
+		int index = tentacle.ordinal();
+		attackStarts[index] = -1;
+		attackTargets[index] = null;
 	}
 
 	@Override
@@ -269,6 +323,8 @@ public class ComprehensionBack extends StaticVirtualEntity {
 			animation = null;
 		}
 		target = null;
+		Arrays.fill(attackStarts, -1);
+		Arrays.fill(attackTargets, null);
 	}
 
 	@Override

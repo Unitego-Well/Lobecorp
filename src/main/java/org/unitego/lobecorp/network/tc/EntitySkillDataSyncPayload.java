@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -80,7 +80,7 @@ public record EntitySkillDataSyncPayload(
 	/// 客户端世界由游戏持有，派发时不关闭。
 	@Override
 	@SuppressWarnings("resource")
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		if (player.level().getEntity(ownerId) instanceof LivingEntity entity) {
 			EntitySkillDataSyncUtil.apply(entity, this);
 		}

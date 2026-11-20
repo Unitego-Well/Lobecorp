@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc.attachment;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -181,7 +181,7 @@ public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAtt
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		LcClientAttachments.accept(full, serverTick, updates, removed, items);
 	}
 }

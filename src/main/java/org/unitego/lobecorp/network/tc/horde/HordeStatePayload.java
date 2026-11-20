@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc.horde;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -22,7 +22,7 @@ public record HordeStatePayload(CompoundTag data) implements IToClientPayload {
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		HordeClient.apply(data);
 	}
 }

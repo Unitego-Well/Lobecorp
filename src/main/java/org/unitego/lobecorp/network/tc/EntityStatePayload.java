@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -31,7 +31,7 @@ public record EntityStatePayload(EntityStateSnapshot snapshot) implements IToCli
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		EntityStateSync.apply(player.level(), snapshot);
 	}
 }

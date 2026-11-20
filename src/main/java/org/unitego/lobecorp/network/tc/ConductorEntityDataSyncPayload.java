@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -171,7 +171,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 	// Level 由玩家持有，收包入口不能关闭共享客户端世界。
 	@SuppressWarnings("resource")
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		ConductorAttachmentUtil.applySync(player.level().getEntity(entityId), this);
 	}
 

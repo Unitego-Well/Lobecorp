@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc.damage;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -41,7 +41,7 @@ public record PlayerDamageFilterPayload(ResourceKey<Level> dimension, UUID targe
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		if (player.getUUID().equals(target) && player.level().dimension().equals(dimension)) {
 			DamageFilter.INSTANCE.receiveHit(channels);
 		}

@@ -10,7 +10,6 @@ import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -19,7 +18,7 @@ import java.util.Set;
 public class LcDamageContext {
 	private static final float SPIRIT_HEALTH_MULTIPLIER = 0.5F;
 	private static final float SOUL_HEALTH_MULTIPLIER = 1.5F;
-	private static final double DEPLETED_SOUL_HEALTH_MULTIPLIER = 0.5;
+	private static final double SOUL_OVERFLOW_HEALTH_RATIO = 1.0;
 	private final Set<LcDamageType> types;
 	private float shieldReduction;
 	private float physicsDamage;
@@ -28,6 +27,9 @@ public class LcDamageContext {
 	private float soulDamage;
 	private float spiritHealthDamage;
 	private float soulHealthDamage;
+	private float soulOverflowHealthDamage;
+	private float soulChange;
+	private float healthBeforeSoulHit;
 	private double healthRecovery;
 	private float pendingHealing;
 	private boolean prepared;
@@ -55,8 +57,20 @@ public class LcDamageContext {
 		return (float) Math.min(amount, Float.MAX_VALUE);
 	}
 
+	protected static float convertSoulOverflow(float overflow, float maxSoul, float maxHealth) {
+		if (!(overflow > 0) || !Float.isFinite(maxSoul) || maxSoul <= 0 || !Float.isFinite(maxHealth) || maxHealth <= 0) {
+			return 0;
+		}
+
+		return finiteDamage((double) overflow / maxSoul * SOUL_OVERFLOW_HEALTH_RATIO * maxHealth);
+	}
+
 	public boolean hasIndependentResources() {
 		return types.contains(LcDamageType.SPIRIT) || types.contains(LcDamageType.THE_SOUL);
+	}
+
+	public boolean hasSoulChannel() {
+		return types.contains(LcDamageType.THE_SOUL);
 	}
 
 	public boolean hasHealthDamage() {
@@ -87,8 +101,12 @@ public class LcDamageContext {
 		return pendingHealing > 0;
 	}
 
+	public boolean hasSoulOverflowHealthDamage() {
+		return soulOverflowHealthDamage > 0;
+	}
+
 	public boolean hasHealthFeedback(LivingEntity entity) {
-		return hasHealthDamage() || getResourceHealthDamage() > 0
+		return hasHealthDamage() || getResourceHealthDamage() > 0 || hasSoulOverflowHealthDamage()
 				|| types.contains(LcDamageType.SPIRIT) && !entity.getAttributes().hasAttribute(LcAttributes.MAX_RATIONALITY)
 				|| types.contains(LcDamageType.THE_SOUL) && !entity.getAttributes().hasAttribute(LcAttributes.MAX_THE_SOUL);
 	}
@@ -103,7 +121,7 @@ public class LcDamageContext {
 		if (spiritHealthDamage > 0) {
 			return LcDamageType.SPIRIT;
 		}
-		if (soulHealthDamage > 0) {
+		if (hasSoulChannel()) {
 			return LcDamageType.THE_SOUL;
 		}
 		return types.contains(LcDamageType.EROSION) ? LcDamageType.EROSION
@@ -131,12 +149,7 @@ public class LcDamageContext {
 		}
 
 		if (!entity.getAttributes().hasAttribute(LcAttributes.MAX_THE_SOUL)) {
-			float converted = Math.copySign(finiteDamage(Math.abs((double) soulDamage) * SOUL_HEALTH_MULTIPLIER), soulDamage);
-			soulHealthDamage = Math.max(0.0F, converted);
-			healthRecovery += Math.max(0.0, -(double) converted);
-			soulDamage = 0.0F;
-		} else if (soulDamage > 0.0F && ResourceBreakUtil.state(entity).soulBroken()) {
-			soulHealthDamage = finiteDamage(soulDamage * DEPLETED_SOUL_HEALTH_MULTIPLIER * entity.getMaxHealth());
+			soulHealthDamage = finiteDamage(Math.max(0.0, soulDamage) * SOUL_HEALTH_MULTIPLIER);
 			soulDamage = 0.0F;
 		}
 
@@ -166,8 +179,46 @@ public class LcDamageContext {
 		return finiteDamage(Math.max(0.0, scaled - defenseValue));
 	}
 
-	/// 在原版护甲、保护、抗性及 Pre 阶段完成后合并回血，不向 DamageContainer 写入负伤害。
-	public float combineHealth(LivingEntity entity, float damage) {
+	/// 普通通道先完成减伤和回血抵消，再加入不接受第二轮减伤的灵魂溢出。
+	public float combineHealth(LivingEntity entity, DamageSource source, float damage) {
+		if (hasSoulChannel()) {
+			healthBeforeSoulHit = entity.getHealth();
+		}
+
+		float regular = combineReducedHealth(entity, damage);
+		soulOverflowHealthDamage = resolveSoulOverflow(entity, source);
+		return finiteDamage((double) regular + soulOverflowHealthDamage);
+	}
+
+	public float absorptionEligibleDamage(float damage) {
+		return Math.max(0, damage - soulOverflowHealthDamage);
+	}
+
+	private float resolveSoulOverflow(LivingEntity entity, DamageSource source) {
+		if (soulDamage <= 0) {
+			return 0;
+		}
+
+		float beforeShield = soulDamage;
+		float afterShield = LcShieldUtil.absorb(entity, LcDamageType.THE_SOUL, beforeShield);
+		shieldAbsorbed |= afterShield < beforeShield;
+		float overflow = applySoulDamage(entity, source, afterShield);
+		float healthDamage = convertSoulOverflow(overflow, LcDamageUtil.getMaxTheSoul(entity), entity.getMaxHealth());
+		if (afterShield > 0) {
+			filterChannels |= 1 << LcDamageType.THE_SOUL.ordinal();
+		}
+
+		return healthDamage;
+	}
+
+	private float applySoulDamage(LivingEntity entity, DamageSource source, float amount) {
+		float before = LcDamageUtil.getTheSoul(entity);
+		float overflow = LcDamageUtil.applySoulDamage(entity, source, amount);
+		soulChange = LcDamageUtil.getTheSoul(entity) - before;
+		return overflow;
+	}
+
+	private float combineReducedHealth(LivingEntity entity, float damage) {
 		double remaining = (double) damage - healthRecovery;
 		pendingHealing = finiteDamage(Math.max(0.0, -remaining));
 		accepted = true;
@@ -215,31 +266,35 @@ public class LcDamageContext {
 			return;
 		}
 
+		boolean soulHit = hasSoulChannel();
+		// 在生命恢复或不死图腾介入前读取实际扣血，包含扣魂时生命上限压低造成的损失。
+		float healthLoss = soulHit ? Math.max(0.0F, healthBeforeSoulHit - entity.getHealth()) : 0.0F;
+		float healthGain = 0.0F;
 		if (pendingHealing > 0.0F) {
 			float before = entity.getHealth();
 			entity.heal(pendingHealing);
-			DamageParticles.send(entity, source, entity.getHealth() - before, DamageParticlePayload.RECOVERY);
+			healthGain = entity.getHealth() - before;
+			if (!soulHit || healthGain > 0.0F) {
+				DamageParticles.send(entity, source, healthGain, DamageParticlePayload.RECOVERY);
+			}
 		}
 
 		if (types.contains(LcDamageType.SPIRIT) && entity.getAttributes().hasAttribute(LcAttributes.MAX_RATIONALITY)) {
 			float beforeShield = spiritDamage;
 			spiritDamage = LcShieldUtil.absorb(entity, LcDamageType.SPIRIT, spiritDamage);
 			shieldAbsorbed |= beforeShield > 0 && spiritDamage < beforeShield;
-			LcDamageUtil.applyResourceDamage(entity, LcDamageType.SPIRIT, spiritDamage, source);
+			LcDamageUtil.applySpiritDamage(entity, source, spiritDamage);
 			if (spiritDamage > 0) {
 				filterChannels |= 1 << LcDamageType.SPIRIT.ordinal();
 			}
 		}
 
-		if (types.contains(LcDamageType.THE_SOUL) && entity.getAttributes().hasAttribute(LcAttributes.MAX_THE_SOUL)
-				&& soulHealthDamage == 0) {
-			float beforeShield = soulDamage;
-			soulDamage = LcShieldUtil.absorb(entity, LcDamageType.THE_SOUL, soulDamage);
-			shieldAbsorbed |= beforeShield > 0 && soulDamage < beforeShield;
-			LcDamageUtil.applyResourceDamage(entity, LcDamageType.THE_SOUL, soulDamage, source);
-			if (soulDamage > 0) {
-				filterChannels |= 1 << LcDamageType.THE_SOUL.ordinal();
+		if (soulHit) {
+			if (soulDamage <= 0 && entity.getAttributes().hasAttribute(LcAttributes.MAX_THE_SOUL)) {
+				applySoulDamage(entity, source, soulDamage);
 			}
+
+			DamageParticles.soulHit(entity, source, healthFeedbackType(), healthLoss, soulChange, healthGain > 0.0F);
 		}
 
 		entity.lobecorp$setShieldBlocked(shieldAbsorbed && filterChannels == 0);

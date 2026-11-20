@@ -3,6 +3,7 @@ package org.unitego.lobecorp.api;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 
 /// 通过 Interface Injection 暴露生物资源、护盾反馈和当前伤害容器。
@@ -57,6 +58,14 @@ public interface ILivingEntityExpand {
 
 	@Nullable
 	default DamageContainer lobecorp$getDamageContainer() {
+		throw new NoMixinException();
+	}
+
+	default @Nullable DamageParticleHitContext lobecorp$getDamageParticleHit() {
+		throw new NoMixinException();
+	}
+
+	default void lobecorp$setDamageParticleHit(@Nullable DamageParticleHitContext hit) {
 		throw new NoMixinException();
 	}
 }

@@ -12,6 +12,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 public class ScreenParticleRenderer {
 
 	/// 初次显示的放大与回落分别持续的客户端 tick 数。
@@ -19,9 +21,11 @@ public class ScreenParticleRenderer {
 	private static final float SETTLE_TICKS = 5;
 	private static final float INITIAL_SCALE = 0.65F;
 	private static final float PEAK_SCALE = 1.25F;
-	/// 漂移使用 GUI 像素，达到终点后保持，合并延长寿命不会倒退。
+	/// 单次上浮使用 GUI 像素，以最近一次命中为起点。
 	private static final float DRIFT_PIXELS = 18;
 	private static final float DRIFT_TICKS = 20;
+	/// 伤害数字在相机视平面内的最大随机偏移，单位为格。
+	private static final double MAX_DAMAGE_OFFSET = 0.12;
 	/// 仅按剩余客户端 tick 淡出，不随合并后总寿命重新归一。
 	private static final float FADE_TICKS = 6;
 	/// 累计伤害与最新目标最大生命的比值，震动强度最多按 200% 计算。
@@ -30,7 +34,7 @@ public class ScreenParticleRenderer {
 	private static final float LARGE_DAMAGE_RATIO = 1;
 	private static final float ZERO_DAMAGE_SCALE = 0.7F;
 	private static final float LARGE_DAMAGE_SCALE = 2;
-	private static final float BASE_SCALE = 1.15F;
+	private static final float BASE_SCALE = 0.575F;
 	private static final float DISTANCE_SCALE_RANGE = 10;
 	/// 每次命中后十个客户端 tick 内线性衰减，平移以 GUI 像素、角度以弧度计。
 	private static final float SHAKE_TICKS = 10;
@@ -47,6 +51,8 @@ public class ScreenParticleRenderer {
 	private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
 	private static final Matrix4f INVERSE_VIEW_PROJECTION = new Matrix4f();
 	private static final Vector3f CAMERA_FORWARD = new Vector3f();
+	private static final Vector3f CAMERA_LEFT = new Vector3f();
+	private static final Vector3f CAMERA_UP = new Vector3f();
 	private static final Vector4f PROJECTED = new Vector4f();
 	private static Vec3 cameraPosition = Vec3.ZERO;
 	private static boolean projectionReady;
@@ -70,6 +76,8 @@ public class ScreenParticleRenderer {
 		camera.getViewRotationProjectionMatrix(VIEW_PROJECTION);
 		cameraPosition = camera.position();
 		CAMERA_FORWARD.set(camera.forwardVector());
+		CAMERA_LEFT.set(camera.leftVector());
+		CAMERA_UP.set(camera.upVector());
 		zeroToOneDepth = RenderSystem.getDevice().isZZeroToOne();
 		projectionReady = VIEW_PROJECTION.isFinite();
 	}
@@ -110,7 +118,21 @@ public class ScreenParticleRenderer {
 		return anchor.isFinite() ? anchor : null;
 	}
 
-	/// 覆盖当前数字的描边、弹出峰值与震动边界，供原有列表并排布局。
+	public static @Nullable Vec3 randomDamageOffset() {
+		if (!projectionReady) {
+			return null;
+		}
+
+		var random = ThreadLocalRandom.current();
+		double angle = random.nextDouble(Math.TAU);
+		double radius = random.nextDouble(MAX_DAMAGE_OFFSET);
+		double left = Math.cos(angle) * radius;
+		double up = Math.sin(angle) * radius;
+		return new Vec3(CAMERA_LEFT.x * left + CAMERA_UP.x * up,
+				CAMERA_LEFT.y * left + CAMERA_UP.y * up, CAMERA_LEFT.z * left + CAMERA_UP.z * up);
+	}
+
+	/// 覆盖数字的描边、弹出峰值与震动边界，供同刻并排布局。
 	public static float layoutWidth(IScreenParticleContent content, float damageRatio) {
 		return layoutWidth(content, damageRatio, 1);
 	}
@@ -149,13 +171,6 @@ public class ScreenParticleRenderer {
 	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
 	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX,
 	                          boolean number, float proximityScale) {
-		render(graphics, content, position, ageTicks, remainingTicks, damageRatio, impactAge, offsetX,
-				number, proximityScale, 0);
-	}
-
-	public static void render(GuiGraphicsExtractor graphics, IScreenParticleContent content, Vec3 position,
-	                          float ageTicks, float remainingTicks, float damageRatio, float impactAge, float offsetX,
-	                          boolean number, float proximityScale, float firstMergeAge) {
 		if (!(remainingTicks > 0) || !project(position)) {
 			return;
 		}
@@ -167,7 +182,8 @@ public class ScreenParticleRenderer {
 		boolean damageStyle = !Float.isNaN(damageRatio);
 		float ratio = damageStyle ? Mth.clamp(damageRatio, 0, MAX_DAMAGE_RATIO) : 0;
 		float scale = (number ? BASE_SCALE * proximityScale : 1) * scale(age) * (damageStyle ? damageScale(ratio) : 1);
-		float drift = DRIFT_PIXELS * Math.min(age, Math.max(DRIFT_TICKS, firstMergeAge)) / DRIFT_TICKS;
+		float driftAge = number ? impactAge : age;
+		float drift = DRIFT_PIXELS * Mth.clamp(driftAge / DRIFT_TICKS, 0, 1);
 		float opacity = Mth.clamp(remainingTicks / FADE_TICKS, 0, 1);
 		float impact = Math.max(impactAge, 0);
 		float shake = damageStyle ? ratio / MAX_DAMAGE_RATIO * (1 - Mth.clamp(impact / SHAKE_TICKS, 0, 1)) : 0;

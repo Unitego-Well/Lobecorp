@@ -93,9 +93,6 @@ public class RationalityBarComponent extends StatusBarComponent {
 		} else {
 			super.renderGauge(graphics, x, y);
 		}
-
-		int zeroX = Math.round(x + 14 + 39);
-		graphics.fill(zeroX, Math.round(y + 2), zeroX + 1, Math.round(y + 9), 0xBBFFFFFF);
 	}
 
 	@Override

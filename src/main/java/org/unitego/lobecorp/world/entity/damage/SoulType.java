@@ -1,11 +1,15 @@
 package org.unitego.lobecorp.world.entity.damage;
 
-public record SoulType(double healthLossMultiplier, int weaknessAmplifier) {
+public record SoulType(double healthLossMultiplier, int weaknessAmplifier, double depletedDamageBonus) {
 	public SoulType {
 		if (!Double.isFinite(healthLossMultiplier) || healthLossMultiplier < 0
-				|| weaknessAmplifier < -1) {
-			throw new IllegalArgumentException("灵魂损失的生命上限倍率须为有限非负数，虚弱等级不得小于 -1");
+				|| weaknessAmplifier < -1 || !Double.isFinite(depletedDamageBonus) || depletedDamageBonus < 0) {
+			throw new IllegalArgumentException("生命上限削减和耗尽易伤比例须为有限非负数，虚弱等级不得小于 -1");
 		}
+	}
+
+	public SoulType(double healthLossMultiplier, int weaknessAmplifier) {
+		this(healthLossMultiplier, weaknessAmplifier, 0.0);
 	}
 
 	public double healthPenaltyRatio(float current, float maximum) {

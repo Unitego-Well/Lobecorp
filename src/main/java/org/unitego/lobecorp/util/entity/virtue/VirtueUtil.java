@@ -13,6 +13,8 @@ import org.unitego.lobecorp.api.virtue.VirtueRating;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
+import java.util.Locale;
+
 /// 可用于任意持有四德属性的生物，属性同步与持久化由引擎负责。
 public class VirtueUtil {
 	public static void setPoints(LivingEntity entity, VirtueType type, double points) {
@@ -83,7 +85,7 @@ public class VirtueUtil {
 
 	private static void refresh(LivingEntity entity, VirtueType type) {
 		double points = points(entity, type);
-		var id = Lobecorp.id("virtue/" + type.name().toLowerCase(java.util.Locale.ROOT));
+		var id = Lobecorp.id("virtue/" + type.name().toLowerCase(Locale.ROOT));
 		switch (type) {
 			case FORTITUDE -> apply(entity, Attributes.MAX_HEALTH, id, points);
 			case PRUDENCE -> apply(entity, LcAttributes.MAX_RATIONALITY, id, points);

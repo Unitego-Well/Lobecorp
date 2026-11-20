@@ -8,10 +8,10 @@ public interface ResourceBreakTranslationKeys {
 	String AGITATED = register("panic_type.lobecorp.agitated", "Agitated", "躁动");
 	String FINAL_CURTAIN = register("soul_type.lobecorp.final_curtain", "Final Curtain", "终幕");
 	String FINAL_CURTAIN_DESCRIPTION = register("soul_type.lobecorp.final_curtain.description",
-			"Each Soul loss reduces maximum Health by its fraction of maximum Soul times 0.1 times current maximum Health. Fully restore Soul to clear the accumulated reduction.",
-			"每次按实际灵魂损失比例 × 0.1 × 当前最大生命值上限削减生命上限；灵魂恢复满后解除累计削减。");
+			"Missing Soul reduces maximum Health by its missing fraction times 10%. Soul depletion increases all damage taken by 10% until Soul is full.",
+			"按当前缺失灵魂的比例 × 10% 削减生命上限。灵魂耗尽时，受到的所有伤害提高 10%，直至灵魂回满。");
 	String FRACTURED_ECHO = register("soul_type.lobecorp.fractured_echo", "Fractured Echo", "残响");
 	String FRACTURED_ECHO_DESCRIPTION = register("soul_type.lobecorp.fractured_echo.description",
-			"Each Soul loss reduces maximum Health by its fraction of maximum Soul times 0.5 times current maximum Health. Depletion sustains Weakness I. Fully restore Soul to clear the penalties.",
-			"每次按实际灵魂损失比例 × 0.5 × 当前最大生命值上限削减生命上限；归零维持虚弱 I，灵魂恢复满后解除。");
+			"Missing Soul reduces maximum Health by its missing fraction times 50%. Soul depletion increases all damage taken by 5% and sustains Weakness I until Soul is full.",
+			"按当前缺失灵魂的比例 × 50% 削减生命上限。灵魂耗尽时，受到的所有伤害提高 5%，并维持虚弱 I，直至灵魂回满。");
 }

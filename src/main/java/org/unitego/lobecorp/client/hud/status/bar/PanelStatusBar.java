@@ -248,11 +248,6 @@ public class PanelStatusBar extends StatusBarComponent {
 			}
 			cursor += width;
 		}
-		if (rationality && maximumValue > 0) {
-			int zeroX = Math.round(x + CONTENT_X + (valueWidth + frameWidth - boxWidth) / 2);
-			graphics.fill(zeroX, Math.round(y + CONTENT_Y), zeroX + 1,
-					Math.round(y + CONTENT_Y + BAR_HEIGHT), 0xBBFFFFFF);
-		}
 		numbers.render(graphics, x, y);
 	}
 

@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.config.client.DamageParticleConfig;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 
@@ -25,6 +26,7 @@ public class ScreenParticles {
 	private static final ArrayDeque<Entry> DRAW_ORDER = new ArrayDeque<>();
 	private static final ArrayDeque<Entry> POOL = new ArrayDeque<>();
 	private static final Map<MergeKey, List<Entry>> MERGED = new HashMap<>();
+	private static final Map<LayoutKey, Layout> LAYOUTS = new HashMap<>();
 	private static ClientLevel level;
 	private static long clientTick;
 
@@ -56,6 +58,7 @@ public class ScreenParticles {
 		entry.damageChannel = payload.damageChannel();
 		entry.damageIcon = ScreenDamageContent.appearanceFor(entry.feedbackKind, entry.damageChannel).icon();
 		entry.amount = payload.amount();
+		updateLayout(entry, payload);
 		entry.lastHitTick = clientTick;
 		updateDamageRatio(entry, payload.maxHealth());
 		updateDamageContent(entry);
@@ -133,13 +136,18 @@ public class ScreenParticles {
 		ScreenParticleRenderer.beginFrame(graphics);
 		// 使用本地客户端时钟的部分刻；该接口仍会在暂停时返回固定的暂停残余值。
 		float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
-		float totalWidth = 0;
+		for (var layout : LAYOUTS.values()) {
+			layout.totalWidth = 0;
+			layout.cursor = 0;
+		}
+
 		for (var entry : DRAW_ORDER) {
-			if (entry.centered && entry.formattedAmount != null && entry.expiresTick - clientTick - partialTick > 0) {
-				totalWidth += ScreenParticleRenderer.layoutWidth(entry.content, entry.damageRatio, distanceScale(entry));
+			var layout = LAYOUTS.get(entry.layoutKey);
+			if (layout != null && entry.expiresTick - clientTick - partialTick > 0) {
+				layout.totalWidth += ScreenParticleRenderer.layoutWidth(entry.content, entry.damageRatio, distanceScale(entry));
 			}
 		}
-		float cursor = -totalWidth / 2;
+
 		for (var entry : DRAW_ORDER) {
 			float age = clientTick - entry.bornTick + partialTick;
 			float remaining = entry.expiresTick - clientTick - partialTick;
@@ -148,35 +156,74 @@ public class ScreenParticles {
 			}
 
 			if (entry.renderAnchor == null) {
-				entry.renderAnchor = entry.centered ? ScreenParticleRenderer.centerAnchor(entry.position) : entry.position;
+				entry.renderAnchor = renderAnchor(entry);
 				if (entry.renderAnchor == null) {
 					continue;
 				}
 			}
 
+			boolean number = entry.formattedAmount != null;
+			float proximityScale = number ? distanceScale(entry) : 1;
 			float offset = 0;
-			if (entry.centered && entry.formattedAmount != null) {
-				float width = ScreenParticleRenderer.layoutWidth(entry.content, entry.damageRatio, distanceScale(entry));
-				offset = cursor + width / 2;
-				cursor += width;
+			var layout = LAYOUTS.get(entry.layoutKey);
+			if (layout != null) {
+				float width = ScreenParticleRenderer.layoutWidth(entry.content, entry.damageRatio, proximityScale);
+				offset = layout.cursor + (width - layout.totalWidth) / 2;
+				layout.cursor += width;
 			}
+
 			float impactAge = clientTick - entry.lastHitTick + partialTick;
 			ScreenParticleRenderer.render(graphics, entry.content, entry.renderAnchor, age, remaining,
-					entry.damageRatio, impactAge, offset, entry.formattedAmount != null,
-					entry.formattedAmount == null ? 1 : distanceScale(entry),
-					entry.formattedAmount == null ? 0 : entry.firstMergeTick < 0
-							? Float.POSITIVE_INFINITY : entry.firstMergeTick - entry.bornTick + 1);
+					entry.damageRatio, impactAge, offset, number, proximityScale);
 		}
 	}
 
+	private static @Nullable Vec3 renderAnchor(Entry entry) {
+		var base = entry.centered ? ScreenParticleRenderer.centerAnchor(entry.latestPosition) : entry.latestPosition;
+		if (base == null || entry.formattedAmount == null) {
+			return base;
+		}
+
+		if (entry.randomOffset == null) {
+			entry.randomOffset = ScreenParticleRenderer.randomDamageOffset();
+		}
+
+		return entry.randomOffset == null ? null : base.add(entry.randomOffset);
+	}
+
 	private static float distanceScale(Entry entry) {
-		var position = entry.centered || entry.renderAnchor == null ? entry.position : entry.renderAnchor;
-		return ScreenParticleRenderer.distanceScale(position);
+		return ScreenParticleRenderer.distanceScale(entry.latestPosition);
+	}
+
+	private static void updateLayout(Entry entry, DamageParticlePayload payload) {
+		var key = payload.gameTick() < 0 ? null : new LayoutKey(payload.gameTick(), entry.centered ? null : payload.target());
+		if (Objects.equals(key, entry.layoutKey)) {
+			return;
+		}
+
+		releaseLayout(entry);
+		if (key != null) {
+			entry.layoutKey = key;
+			LAYOUTS.computeIfAbsent(key, _ -> new Layout()).entries++;
+		}
+	}
+
+	private static void releaseLayout(Entry entry) {
+		if (entry.layoutKey == null) {
+			return;
+		}
+
+		var layout = LAYOUTS.get(entry.layoutKey);
+		if (--layout.entries == 0) {
+			LAYOUTS.remove(entry.layoutKey);
+		}
+		entry.layoutKey = null;
 	}
 
 	/// 登录、退出及切换世界时丢弃活跃与空闲内容引用，不关闭字体或纹理管理器拥有的资源。
 	public static void clear() {
 		MERGED.clear();
+		LAYOUTS.clear();
 		for (var entry : ACTIVE) {
 			entry.reset();
 		}
@@ -224,10 +271,9 @@ public class ScreenParticles {
 		}
 
 		entry.amount += payload.amount();
-		if (entry.firstMergeTick < 0) {
-			entry.firstMergeTick = clientTick;
-		}
-		entry.renderAnchor = payload.position();
+		entry.latestPosition = payload.position();
+		entry.renderAnchor = null;
+		updateLayout(entry, payload);
 		entry.lastHitTick = clientTick;
 		entry.expiresTick = clientTick + lifetime;
 		updateDamageRatio(entry, payload.maxHealth());
@@ -277,6 +323,7 @@ public class ScreenParticles {
 		}
 
 		entry.position = position;
+		entry.latestPosition = position;
 		entry.centered = centered;
 		entry.bornTick = clientTick;
 		entry.expiresTick = clientTick + lifetime;
@@ -310,6 +357,7 @@ public class ScreenParticles {
 
 	private static void release(Entry entry, int poolCapacity) {
 		DRAW_ORDER.remove(entry);
+		releaseLayout(entry);
 		if (entry.mergeKey != null) {
 			var candidates = MERGED.get(entry.mergeKey);
 			if (candidates != null) {
@@ -330,16 +378,28 @@ public class ScreenParticles {
 	                        int damageChannel) {
 	}
 
+	/// 本人近战共用屏幕中心组，世界定位数字按目标分组。
+	private record LayoutKey(long gameTick, @Nullable UUID target) {
+	}
+
+	private static class Layout {
+		private int entries;
+		private float totalWidth;
+		private float cursor;
+	}
+
 	private static class Entry {
 
 		private IScreenParticleContent content;
 		private Vec3 position;
+		private Vec3 latestPosition;
 		private Vec3 renderAnchor;
+		private Vec3 randomOffset;
+		private LayoutKey layoutKey;
 		private boolean centered;
 		private long bornTick;
 		private long expiresTick;
 		private long lastHitTick;
-		private long firstMergeTick = -1;
 		private double amount;
 		private int feedbackKind;
 		private int damageChannel = -1;
@@ -354,12 +414,14 @@ public class ScreenParticles {
 		private void reset() {
 			content = null;
 			position = null;
+			latestPosition = null;
 			renderAnchor = null;
+			randomOffset = null;
+			layoutKey = null;
 			centered = false;
 			bornTick = 0;
 			expiresTick = 0;
 			lastHitTick = 0;
-			firstMergeTick = -1;
 			amount = 0;
 			feedbackKind = DamageParticlePayload.DAMAGE;
 			damageChannel = -1;

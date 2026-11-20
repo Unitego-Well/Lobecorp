@@ -6,17 +6,19 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
-import net.neoforged.neoforge.common.Tags;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.PanicTypes;
 import org.unitego.lobecorp.registry.world.entity.SoulTypes;
-import org.unitego.lobecorp.registry.world.tag.LcEntityTypeTags;
+import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.PanicType;
 import org.unitego.lobecorp.world.entity.damage.SoulType;
@@ -25,6 +27,7 @@ import java.util.Optional;
 
 public class ResourceBreakUtil {
 	private static final Identifier SOUL_HEALTH_PENALTY = Lobecorp.id("soul_fracture_health");
+	private static final Identifier SOUL_DAMAGE_VULNERABILITY = Lobecorp.id("soul_fracture_damage_taken");
 	private static final int WEAKNESS_REFRESH_TICKS = 2;
 
 	public static ResourceBreakState state(LivingEntity entity) {
@@ -48,7 +51,7 @@ public class ResourceBreakUtil {
 		}
 
 		var old = state(entity);
-		boolean boss = entity.is(Tags.EntityTypes.BOSSES) || entity.is(LcEntityTypeTags.BOSS);
+		boolean boss = EntityUtil.isBoss(entity);
 		Holder<PanicType> panic = boss ? PanicTypes.AGITATED
 				: entity instanceof Enemy || entity.getType().getCategory() == MobCategory.MONSTER
 				? PanicTypes.ATROPHIED : PanicTypes.PANIC;
@@ -147,6 +150,10 @@ public class ResourceBreakUtil {
 			}
 		}
 
+		if (soul != old.soulBroken()) {
+			ResourceRecoveryUtil.soulDepletionChanged(entity, soul);
+		}
+
 		applySoul(entity, next);
 	}
 
@@ -167,26 +174,37 @@ public class ResourceBreakUtil {
 	}
 
 	private static void applySoul(LivingEntity entity, ResourceBreakState state) {
-		var health = entity.getAttribute(Attributes.MAX_HEALTH);
-		if (health != null) {
-			var modifier = health.getModifier(SOUL_HEALTH_PENALTY);
-			if (state.soulHealthPenaltyRatio() <= 0) {
-				if (modifier != null) {
-					health.removeModifier(SOUL_HEALTH_PENALTY);
-				}
-			} else if (modifier == null || modifier.amount() != -state.soulHealthPenaltyRatio()
-					|| modifier.operation() != AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
-				health.removeModifier(SOUL_HEALTH_PENALTY);
-				health.addTransientModifier(new AttributeModifier(SOUL_HEALTH_PENALTY, -state.soulHealthPenaltyRatio(),
-						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-				entity.setHealth(Math.min(entity.getHealth(), entity.getMaxHealth()));
-			}
+		double healthPenalty = state.soulHealthPenaltyRatio();
+		if (updateMultiplier(entity.getAttribute(Attributes.MAX_HEALTH), SOUL_HEALTH_PENALTY, -healthPenalty)
+				&& healthPenalty > 0) {
+			entity.setHealth(Math.min(entity.getHealth(), entity.getMaxHealth()));
 		}
 
 		var type = state.soulType().filter(Holder::isBound).map(Holder::value).orElse(null);
+		double damageBonus = state.soulBroken() && type != null ? type.depletedDamageBonus() : 0.0;
+		updateMultiplier(entity.getAttribute(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), SOUL_DAMAGE_VULNERABILITY, damageBonus);
 		if (state.soulBroken() && type != null && type.weaknessAmplifier() >= 0) {
 			entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, WEAKNESS_REFRESH_TICKS,
 					type.weaknessAmplifier(), false, false, true));
 		}
+	}
+
+	private static boolean updateMultiplier(@Nullable AttributeInstance attribute, Identifier id, double amount) {
+		if (attribute == null) {
+			return false;
+		}
+
+		if (amount == 0.0) {
+			return attribute.removeModifier(id);
+		}
+
+		var previous = attribute.getModifier(id);
+		var operation = AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+		if (previous != null && previous.amount() == amount && previous.operation() == operation) {
+			return false;
+		}
+
+		attribute.addOrUpdateTransientModifier(new AttributeModifier(id, amount, operation));
+		return true;
 	}
 }

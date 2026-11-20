@@ -14,6 +14,8 @@ public class ScreenDamageContent implements IScreenParticleContent {
 	private static final Identifier SPIRIT = texture("spirit");
 	private static final Identifier EROSION = texture("erosion");
 	private static final Identifier THE_SOUL = texture("the_soul");
+	private static final Identifier HEALTH_ADD = texture("full_add");
+	private static final Identifier HEALTH_REDUCE = texture("full_reduce");
 	private static final Identifier RATIONALITY_ADD = texture("rationality_add");
 	private static final Identifier RATIONALITY_REDUCE = texture("rationality_reduce");
 	private static final Identifier MAGIC = texture("magic");
@@ -21,8 +23,9 @@ public class ScreenDamageContent implements IScreenParticleContent {
 	private static final Appearance SPIRIT_STYLE = new Appearance(0xFFB02F73, 0xFFFFDDEF, SPIRIT);
 	private static final Appearance EROSION_STYLE = new Appearance(0xFF1D002D, 0xFF7218BA, EROSION);
 	private static final Appearance SOUL_STYLE = new Appearance(0xFF004264, 0xFF60F5FA, THE_SOUL);
+	private static final Appearance HEALTH_STYLE = new Appearance(0xFF3E1010, 0xFFD3211D, HEALTH_REDUCE);
 	private static final Appearance MAGIC_STYLE = new Appearance(0xFF1D002D, 0xFFC33ED9, MAGIC);
-	private static final Appearance RECOVERY_STYLE = new Appearance(0xFF279F24, 0xFFA2EA5F, null);
+	private static final Appearance RECOVERY_STYLE = new Appearance(0xFF279F24, 0xFFA2EA5F, HEALTH_ADD);
 	private static final Appearance SOUL_RECOVERY_STYLE = new Appearance(0xFF279F24, 0xFFA2EA5F, THE_SOUL);
 	private static final Appearance RATIONALITY_GAIN_STYLE = new Appearance(0xFF003594, 0xFFA8F9FF, RATIONALITY_ADD);
 	private static final Appearance RATIONALITY_LOSS_STYLE = new Appearance(0xFF3E1010, 0xFFD3211D, RATIONALITY_REDUCE);
@@ -40,6 +43,7 @@ public class ScreenDamageContent implements IScreenParticleContent {
 			case DamageParticlePayload.RATIONALITY_LOSS -> RATIONALITY_LOSS_STYLE;
 			case DamageParticlePayload.DAMAGE_SPIRIT -> SPIRIT_STYLE;
 			case DamageParticlePayload.DAMAGE_SOUL -> SOUL_STYLE;
+			case DamageParticlePayload.DAMAGE -> channel == LcDamageType.THE_SOUL.ordinal() ? HEALTH_STYLE : damageAppearance(channel);
 			case DamageParticlePayload.RECOVERY -> RECOVERY_STYLE;
 			case DamageParticlePayload.RECOVERY_SOUL -> SOUL_RECOVERY_STYLE;
 			default -> damageAppearance(channel);

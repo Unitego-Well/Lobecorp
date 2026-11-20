@@ -84,16 +84,21 @@ public class LcDamageUtil {
 		setResource(entity, LcDamageType.THE_SOUL, value, null);
 	}
 
-	public static void applyResourceDamage(LivingEntity entity, LcDamageType type, float damage, DamageSource source) {
-		damage = EgoCurioUtil.resourceDamage(entity, type, damage);
-		float current = type == LcDamageType.SPIRIT ? getRationality(entity) : getTheSoul(entity);
-		setResource(entity, type, current - damage, source);
-		float after = type == LcDamageType.SPIRIT ? getRationality(entity) : getTheSoul(entity);
-		boolean spirit = type == LcDamageType.SPIRIT;
-		int kind = damage < 0
-				? (spirit ? DamageParticlePayload.RECOVERY_SPIRIT : DamageParticlePayload.RECOVERY_SOUL)
-				: (spirit ? DamageParticlePayload.DAMAGE_SPIRIT : DamageParticlePayload.DAMAGE_SOUL);
-		DamageParticles.send(entity, source, damage < 0 ? Math.abs(after - current) : damage, kind, type);
+	public static void applySpiritDamage(LivingEntity entity, DamageSource source, float damage) {
+		damage = EgoCurioUtil.resourceDamage(entity, LcDamageType.SPIRIT, damage);
+		float current = getRationality(entity);
+		setResource(entity, LcDamageType.SPIRIT, current - damage, source);
+		int kind = damage < 0 ? DamageParticlePayload.RECOVERY_SPIRIT : DamageParticlePayload.DAMAGE_SPIRIT;
+		float applied = damage < 0 ? Math.abs(getRationality(entity) - current) : damage;
+		DamageParticles.send(entity, source, applied, kind, LcDamageType.SPIRIT);
+	}
+
+	/// 灵魂提示与实际扣血一起发送，此处只提交资源变化并返回溢出量。
+	public static float applySoulDamage(LivingEntity entity, DamageSource source, float damage) {
+		damage = EgoCurioUtil.resourceDamage(entity, LcDamageType.THE_SOUL, damage);
+		float current = getTheSoul(entity);
+		setResource(entity, LcDamageType.THE_SOUL, current - damage, source);
+		return damage > current ? damage - current : 0.0F;
 	}
 
 	public static void refreshResources(LivingEntity entity) {
@@ -199,7 +204,7 @@ public class LcDamageUtil {
 			return damage;
 		}
 
-		float remaining = context.combineHealth(entity, damage);
+		float remaining = context.combineHealth(entity, container.getSource(), damage);
 		container.setNewDamage(remaining);
 		return remaining;
 	}

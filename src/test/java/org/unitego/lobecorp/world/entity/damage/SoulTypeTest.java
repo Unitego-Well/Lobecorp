@@ -23,4 +23,13 @@ public class SoulTypeTest {
 		assertEquals(0.5, type.healthPenaltyRatio(0, 20), 1e-9);
 		assertEquals(0, type.healthPenaltyRatio(0, 0), 1e-9);
 	}
+
+	@Test
+	public void overflowUsesSoulCapacityAndEffectiveHealth() {
+		assertEquals(12.5F, LcDamageContext.convertSoulOverflow(5, 20, 50));
+		assertEquals(25.0F, LcDamageContext.convertSoulOverflow(5, 20, 100));
+		assertEquals(20.0F, LcDamageContext.convertSoulOverflow(8, 20, 50));
+		assertEquals(0, LcDamageContext.convertSoulOverflow(0, 20, 50));
+		assertEquals(0, LcDamageContext.convertSoulOverflow(8, 0, 50));
+	}
 }

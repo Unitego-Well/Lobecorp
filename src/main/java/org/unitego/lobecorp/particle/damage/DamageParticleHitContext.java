@@ -14,12 +14,10 @@ import org.unitego.lobecorp.Lobecorp;
 
 /// 一次同步伤害调用内的命中上下文；退出作用域后恢复外层上下文，不跨 tick 保存。
 public class DamageParticleHitContext implements AutoCloseable {
-	private static final ThreadLocal<DamageParticleHitContext> CURRENT = new ThreadLocal<>();
-
 	@Nullable
 	private final DamageParticleHitContext previous;
 	@Nullable
-	private final Entity target;
+	private final LivingEntity target;
 	@Nullable
 	private final DamageSource source;
 	@Nullable
@@ -32,13 +30,15 @@ public class DamageParticleHitContext implements AutoCloseable {
 	private DamageParticleHitContext(@Nullable Entity target, @Nullable DamageSource source,
 	                                 @Nullable Projectile projectile,
 	                                 @Nullable Vec3 position, boolean melee) {
-		this.previous = CURRENT.get();
-		this.target = target;
+		this.target = target instanceof LivingEntity living ? living : null;
+		this.previous = this.target == null ? null : this.target.lobecorp$getDamageParticleHit();
 		this.source = source;
 		this.projectile = projectile;
 		this.position = position;
 		this.melee = melee;
-		CURRENT.set(this);
+		if (this.target != null) {
+			this.target.lobecorp$setDamageParticleHit(this);
+		}
 	}
 
 	/// 为调用方已知的世界命中点建立作用域，只匹配相同目标与 DamageSource 实例。
@@ -62,16 +62,22 @@ public class DamageParticleHitContext implements AutoCloseable {
 
 	/// 优先使用明确作用域；没有命中数据时使用身体中心，玩家近战仅估算视线与 AABB 交点。
 	public static Hit resolve(LivingEntity target, DamageSource source) {
-		for (DamageParticleHitContext context = CURRENT.get(); context != null; context = context.previous) {
-			if (context.closed) {
+		var hitboxMelee = source.lobecorp$getHitboxMelee();
+		var hitboxPosition = source.sourcePositionRaw();
+		if (hitboxMelee != null && hitboxPosition != null) {
+			return new Hit(hitboxPosition, hitboxMelee);
+		}
+
+		for (var context = target.lobecorp$getDamageParticleHit(); context != null; context = context.previous) {
+			if (context.closed || context.position == null) {
 				continue;
 			}
-			if (context.target == target && context.source == source && context.position != null) {
+
+			if (context.source == source) {
 				return new Hit(context.position, context.melee);
 			}
 
-			if (context.target == target && context.projectile != null
-					&& source.getDirectEntity() == context.projectile && context.position != null) {
+			if (context.projectile != null && source.getDirectEntity() == context.projectile) {
 				return new Hit(context.position, false);
 			}
 		}
@@ -102,24 +108,20 @@ public class DamageParticleHitContext implements AutoCloseable {
 
 	@Override
 	public void close() {
-		if (closed) {
+		if (closed || target == null) {
 			return;
 		}
 
-		var current = CURRENT.get();
+		var current = target.lobecorp$getDamageParticleHit();
 		if (current != this) {
 			Lobecorp.LOGGER.warn("伤害命中上下文乱序关闭，已标记失效并保留当前作用域：目标={}，来源={}",
-					target == null ? null : target.getUUID(), source);
+					target.getUUID(), source);
 		}
 		closed = true;
 		while (current != null && current.closed) {
 			current = current.previous;
 		}
-		if (current == null) {
-			CURRENT.remove();
-		} else {
-			CURRENT.set(current);
-		}
+		target.lobecorp$setDamageParticleHit(current);
 	}
 
 	/// 已冻结的世界位置与近战语义；估算点和中心回退不表示模型表面碰撞。

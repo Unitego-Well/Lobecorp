@@ -4,6 +4,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,7 +22,7 @@ import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import java.util.Optional;
 import java.util.UUID;
 
-/// 服务端确认伤害后发送一次屏幕粒子通知；不保存表现实例或推进客户端动画。
+/// 服务端按结算通道发送数字快照，客户端负责表现实例与动画。
 public class DamageParticles {
 	/// 伤害发生位置周围的接收半径，单位为格。
 	private static final double SYNC_RANGE = 32.0;
@@ -29,12 +30,27 @@ public class DamageParticles {
 	@SuppressWarnings("resource")
 	public static void onDamage(LivingDamageEvent.Post event) {
 		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
-		if (context != null && (!context.hasHealthFeedback(event.getEntity()) || context.hasPendingHealing())) {
+		if (context != null && (context.hasSoulChannel() || !context.hasHealthFeedback(event.getEntity())
+				|| context.hasPendingHealing())) {
 			return;
 		}
 
 		send(event.getEntity(), event.getSource(), healthAndAbsorption(event), DamageParticlePayload.DAMAGE,
-				context == null ? channel(event.getSource()) : context.healthFeedbackType());
+				context == null ? null : context.healthFeedbackType());
+	}
+
+	public static void soulHit(LivingEntity entity, DamageSource source, @Nullable LcDamageType healthChannel,
+	                           float healthLoss, float soulChange, boolean recoveredHealth) {
+		if (soulChange != 0.0F) {
+			int kind = soulChange > 0.0F ? DamageParticlePayload.RECOVERY_SOUL : DamageParticlePayload.DAMAGE_SOUL;
+			send(entity, source, Math.abs(soulChange), kind, LcDamageType.THE_SOUL);
+		}
+
+		if (healthLoss > 0.0F) {
+			send(entity, source, healthLoss, DamageParticlePayload.DAMAGE, healthChannel);
+		} else if (soulChange == 0.0F && !recoveredHealth) {
+			send(entity, source, 0.0F, DamageParticlePayload.DAMAGE_SOUL, LcDamageType.THE_SOUL);
+		}
 	}
 
 	public static void onResourceChanged(LivingResourceChangeEvent event) {
@@ -56,7 +72,7 @@ public class DamageParticles {
 	}
 
 	public static void send(LivingEntity target, DamageSource source, float amount, int kind) {
-		send(target, source, amount, kind, channel(source));
+		send(target, source, amount, kind, null);
 	}
 
 	public static void send(LivingEntity target, DamageSource source, float amount, int kind,
@@ -74,9 +90,10 @@ public class DamageParticles {
 		Vec3 position = hit.position();
 		Entity causingEntity = source.getEntity();
 		Optional<UUID> attacker = causingEntity == null ? Optional.empty() : Optional.of(causingEntity.getUUID());
+		var displayChannel = channel == null ? channel(source) : channel;
 		var payload = new DamageParticlePayload(level.dimension(), target.getUUID(), attacker,
 				damageType, position, amount, target.getMaxHealth(), hit.melee(), kind,
-				channel == null ? -1 : channel.ordinal());
+				displayChannel == null ? -1 : displayChannel.ordinal(), level.getGameTime());
 		PacketDistributor.sendToPlayersNear(level, null, position.x, position.y, position.z, SYNC_RANGE, payload);
 	}
 
@@ -91,7 +108,8 @@ public class DamageParticles {
 			}
 		}
 
-		return source.is(Tags.DamageTypes.IS_PHYSICAL) ? LcDamageType.PHYSICS : null;
+		return source.is(DamageTypeTags.BYPASSES_ARMOR) && !source.is(Tags.DamageTypes.IS_PHYSICAL)
+				? null : LcDamageType.PHYSICS;
 	}
 
 	/// 为自定义命中传入碰撞点和近战语义；作用域覆盖同步伤害调用，并在所有退出路径释放。

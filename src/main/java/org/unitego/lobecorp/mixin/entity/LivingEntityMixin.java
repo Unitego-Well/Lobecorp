@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.WaypointTransmitter;
@@ -25,12 +26,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.api.ILivingEntityExpand;
+import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
+import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 
 import java.util.Stack;
 
@@ -50,6 +53,8 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 	private boolean lobecorp$shieldBlocked;
 	@Unique
 	private boolean lobecorp$capturingShieldBlock;
+	@Unique
+	private @Nullable DamageParticleHitContext lobecorp$damageParticleHit;
 
 	public LivingEntityMixin(EntityType<?> type, Level level) {
 		super(type, level);
@@ -87,6 +92,16 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		return damageContainers.isEmpty() ? null : damageContainers.peek();
 	}
 
+	@Override
+	public @Nullable DamageParticleHitContext lobecorp$getDamageParticleHit() {
+		return lobecorp$damageParticleHit;
+	}
+
+	@Override
+	public void lobecorp$setDamageParticleHit(@Nullable DamageParticleHitContext hit) {
+		lobecorp$damageParticleHit = hit;
+	}
+
 	@WrapMethod(method = "hurtServer")
 	private boolean lobecorp$withShieldFeedback(ServerLevel level, DamageSource source, float damage, Operation<Boolean> original) {
 		boolean previousBlocked = lobecorp$shieldBlocked;
@@ -94,7 +109,7 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		lobecorp$capturingShieldBlock = false;
 		lobecorp$shieldBlocked = false;
 		try {
-			return original.call(level, source, damage);
+			return HitboxEffectContext.applyDamage(this, source, resolved -> original.call(level, resolved, damage));
 		} finally {
 			lobecorp$capturingShieldBlock = captureThis;
 			if (!captureThis) {
@@ -231,9 +246,20 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		LivingEntity entity = lobecorp$getLivingEntity();
 		float lockedYaw = EntityStateTypes.LOCK_BODY_YAW.resolve(entity);
 		if (!entity.isPassenger() && !Float.isNaN(lockedYaw)) {
-			yBodyRot = lockedYaw;
-			yBodyRotO = lockedYaw;
+			if (entity.level().isClientSide()) {
+				return;
+			}
+
 			entity.setYBodyRot(lockedYaw);
+			float lockedPitch = EntityStateTypes.LOCK_ATTACK_PITCH.resolve(entity);
+			if (!Float.isNaN(lockedPitch)) {
+				entity.setYHeadRot(lockedYaw);
+				if (!(entity instanceof Player) || EntityStateTypes.FORCE_ATTACK_VIEW.resolve(entity)) {
+					entity.setYRot(lockedYaw);
+					entity.setXRot(lockedPitch);
+				}
+			}
+
 			return;
 		}
 		if (!entity.isPassenger() && EntityStateTypes.ALIGN_BODY_TO_HEAD.resolve(entity)) {

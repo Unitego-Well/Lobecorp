@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc.damage;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -24,7 +24,7 @@ import static org.unitego.lobecorp.Lobecorp.id;
 /// 一次已结算伤害的不可变快照；最大生命值取自此次服务端伤害结算，位置冻结在发生世界。
 public record DamageParticlePayload(ResourceKey<Level> dimension, UUID target, Optional<UUID> attacker,
                                     Identifier damageType, Vec3 position, float amount, float maxHealth,
-                                    boolean melee, int feedbackKind, int damageChannel) implements IToClientPayload {
+                                    boolean melee, int feedbackKind, int damageChannel, long gameTick) implements IToClientPayload {
 	public static final int DAMAGE = 0, SHIELD = 1, RECOVERY = 2, RECOVERY_SPIRIT = 3,
 			RECOVERY_SOUL = 4, DAMAGE_SPIRIT = 5, DAMAGE_SOUL = 6, RATIONALITY_LOSS = 7;
 	public static final Type<DamageParticlePayload> TYPE = new Type<>(id("damage_particle"));
@@ -38,9 +38,16 @@ public record DamageParticlePayload(ResourceKey<Level> dimension, UUID target, O
 			ByteBufCodecs.FLOAT, DamageParticlePayload::maxHealth,
 			ByteBufCodecs.VAR_INT, payload -> payload.feedbackKind() << 1 | (payload.melee() ? 1 : 0),
 			ByteBufCodecs.VAR_INT, DamageParticlePayload::damageChannel,
-			(dimension, target, attacker, damageType, position, amount, maxHealth, presentation, channel) ->
+			ByteBufCodecs.VAR_LONG, DamageParticlePayload::gameTick,
+			(dimension, target, attacker, damageType, position, amount, maxHealth, presentation, channel, gameTick) ->
 					new DamageParticlePayload(dimension, target, attacker, damageType, position, amount, maxHealth,
-							(presentation & 1) != 0, presentation >>> 1, channel));
+							(presentation & 1) != 0, presentation >>> 1, channel, gameTick));
+
+	public DamageParticlePayload(ResourceKey<Level> dimension, UUID target, Optional<UUID> attacker,
+	                             Identifier damageType, Vec3 position, float amount, float maxHealth,
+	                             boolean melee, int feedbackKind, int damageChannel) {
+		this(dimension, target, attacker, damageType, position, amount, maxHealth, melee, feedbackKind, damageChannel, -1);
+	}
 
 	public DamageParticlePayload(ResourceKey<Level> dimension, UUID target, Optional<UUID> attacker,
 	                             Identifier damageType, Vec3 position, float amount, float maxHealth,
@@ -59,7 +66,7 @@ public record DamageParticlePayload(ResourceKey<Level> dimension, UUID target, O
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		ScreenParticles.receive(this);
 	}
 }

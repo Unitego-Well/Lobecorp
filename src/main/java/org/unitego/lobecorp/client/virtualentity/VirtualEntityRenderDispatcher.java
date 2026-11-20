@@ -9,6 +9,9 @@ import net.minecraft.util.context.ContextKey;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.joml.Matrix4f;
+import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
@@ -22,10 +25,11 @@ import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 public interface VirtualEntityRenderDispatcher {
 	ContextKey<List<Frame>> FRAMES = new ContextKey<>(Lobecorp.id("virtual_entity_frames"));
-	java.util.concurrent.atomic.AtomicReference<List<Frame>> CURRENT = new java.util.concurrent.atomic.AtomicReference<>(List.of());
+	AtomicReference<List<Frame>> CURRENT = new AtomicReference<>(List.of());
 
 	static void clear() {
 		CURRENT.set(List.of());
@@ -62,7 +66,7 @@ public interface VirtualEntityRenderDispatcher {
 		if (placement == null) {
 			return;
 		}
-		var position = placement.matrix.getTranslation(new org.joml.Vector3f());
+		var position = placement.matrix.getTranslation(new Vector3f());
 		var block = BlockPos.containing(position.x, position.y, position.z);
 		if (!entity.level().hasChunkAt(block)) {
 			return;
@@ -97,12 +101,17 @@ public interface VirtualEntityRenderDispatcher {
 		return new Placement(root, binding, new Matrix4f());
 	}
 
-	static void submit(SubmitCustomGeometryEvent event) {
+	public static void submit(SubmitCustomGeometryEvent event) {
 		var frames = event.getLevelRenderState().getRenderData(FRAMES);
-		if (frames == null) {
+		if (frames == null || frames.isEmpty()) {
 			return;
 		}
 		var camera = event.getLevelRenderState().cameraRenderState;
+		var basis = new Matrix4d(event.getPoseStack().last().pose());
+		var worldFromRender = validMapping(basis) ? new Matrix4d()
+				.translation(camera.pos.x, camera.pos.y, camera.pos.z)
+				.mul(basis.invert()) : null;
+		boolean mapped = worldFromRender != null && validMapping(worldFromRender);
 		for (var frame : frames) {
 			if (frame.binding != null && frame.binding.snapshot().renderAnchor() != null) {
 				continue;
@@ -117,15 +126,21 @@ public interface VirtualEntityRenderDispatcher {
 				} else {
 					continue;
 				}
-				frame.display.submit(poses, event.getSubmitNodeCollector(), camera, frame.light);
+				if (mapped) {
+					frame.display.submit(poses, event.getSubmitNodeCollector(), camera, frame.light, worldFromRender);
+				} else {
+					frame.display.submit(poses, event.getSubmitNodeCollector(), camera, frame.light);
+				}
 			} finally {
 				poses.popPose();
 			}
 		}
 	}
 
-	static void submitAnchors(LcRenderAnchorContext context, SubmitNodeCollector collector,
+	public static void submitAnchors(LcRenderAnchorContext context, SubmitNodeCollector collector,
 	                          CameraRenderState camera, int light) {
+		var worldFromRender = new Matrix4d(context.worldFromRender());
+		boolean mapped = validMapping(worldFromRender);
 		for (var frame : CURRENT.get()) {
 			if (frame.binding == null) {
 				continue;
@@ -134,9 +149,18 @@ public interface VirtualEntityRenderDispatcher {
 			if (matrix != null) {
 				var poses = new PoseStack();
 				poses.mulPose(matrix.mul(frame.offset));
-				frame.display.submit(poses, collector, camera, light);
+				if (mapped) {
+					frame.display.submit(poses, collector, camera, light, worldFromRender);
+				} else {
+					frame.display.submit(poses, collector, camera, light);
+				}
 			}
 		}
+	}
+
+	private static boolean validMapping(Matrix4dc matrix) {
+		double determinant = matrix.determinant();
+		return matrix.isFinite() && Double.isFinite(determinant) && determinant != 0;
 	}
 
 	record Frame(Matrix4f matrix, ILcAnimationDisplay.Frame display, int light,

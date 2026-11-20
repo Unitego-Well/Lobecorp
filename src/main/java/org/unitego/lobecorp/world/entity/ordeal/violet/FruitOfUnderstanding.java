@@ -25,6 +25,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.animation.ILcCustomAnimatable;
 import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
+import org.unitego.lobecorp.animation.LcMovementAnimationController;
 import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.VioletOrdealSkills;
@@ -45,6 +46,7 @@ public class FruitOfUnderstanding extends PathfinderMob implements IVioletOrdeal
 	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
 	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
 	private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
+	private final LcMovementAnimationController movement = new LcMovementAnimationController();
 	private long nextWalkSound;
 
 	public FruitOfUnderstanding(EntityType<? extends FruitOfUnderstanding> type, Level level) {
@@ -165,7 +167,12 @@ public class FruitOfUnderstanding extends PathfinderMob implements IVioletOrdeal
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 		controllers.add(new LcAnimationControllerBuilder<FruitOfUnderstanding>("main", 3,
-				state -> state.setAndContinue(state.isMoving() ? WALK : IDLE))
+				state -> {
+					movement.update(this, state.renderState().getPartialTick());
+					state.setControllerSpeed(1);
+					return state.setAndContinue(movement.moving() ? WALK : IDLE);
+				})
+				.movement(LcMovementAnimationController.TRANSITION_TICKS, IDLE, WALK)
 				.triggerableAnim("normal_attack", RawAnimation.begin().thenPlay("normal_attack"))
 				.triggerableAnim("bullet_attack", RawAnimation.begin().thenPlay("bullet_attack"))
 				.triggerableAnim("self_destruct_charge", RawAnimation.begin().thenLoop("self_destruct_charge"))

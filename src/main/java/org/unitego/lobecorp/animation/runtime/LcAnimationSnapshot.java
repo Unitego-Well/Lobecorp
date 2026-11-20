@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.animation.runtime;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
@@ -21,16 +22,30 @@ public record LcAnimationSnapshot(UUID instanceId, int ownerEntityId, Identifier
                                   @Nullable String rootBone, Set<LcRootMotion.Axis> rootAxes,
                                   @Nullable LcPlayerAnimationPolicy playerPolicy, long serverTick,
                                   long playbackRevision, long startedTick, long stoppedTick,
-                                  LcAnimationTermination termination, LcSkeletalPose poseOverrides) {
+                                  LcAnimationTermination termination, LcSkeletalPose poseOverrides,
+                                  boolean visualRetirement, long visualRetirementTick, Set<HumanoidArm> visualItemArms) {
 	public LcAnimationSnapshot {
 		parameters = Map.copyOf(parameters);
 		rootAxes = Set.copyOf(rootAxes);
+		visualItemArms = Set.copyOf(visualItemArms);
 	}
 
 	/// 终止帧冻结姿态与参数，只刷新服务器时钟以供晚追踪定位淡出进度。
 	public LcAnimationSnapshot atServerTick(long tick) {
 		return new LcAnimationSnapshot(instanceId, ownerEntityId, definitionId, content, animationName,
 				timeSeconds, speed, paused, stopped, pose, parameters, worldTransform, rootBone,
-				rootAxes, playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides);
+				rootAxes, playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides,
+				visualRetirement, visualRetirementTick, visualItemArms);
 	}
+
+	public LcAnimationSnapshot withPoseOverrides(LcSkeletalPose overrides) {
+		if (poseOverrides == overrides) {
+			return this;
+		}
+		return new LcAnimationSnapshot(instanceId, ownerEntityId, definitionId, content, animationName, timeSeconds,
+				speed, paused, stopped, pose, parameters, worldTransform, rootBone, rootAxes, playerPolicy, serverTick,
+				playbackRevision, startedTick, stoppedTick, termination, overrides, visualRetirement, visualRetirementTick,
+				visualItemArms);
+	}
+
 }

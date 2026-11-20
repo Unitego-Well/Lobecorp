@@ -2,6 +2,7 @@ package org.unitego.lobecorp.animation;
 
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.AnimationController;
+import java.util.List;
 
 /// 动画控制器骨骼遮罩的 Mixin 桥接契约。
 public interface LcAnimationControllerMask<T extends GeoAnimatable> {
@@ -11,6 +12,10 @@ public interface LcAnimationControllerMask<T extends GeoAnimatable> {
 	}
 
 	boolean lobecorp$isBoneInfluenced(String boneName);
+
+	void lobecorp$addMask(LcBoneMask mask);
+
+	List<LcBoneMask> lobecorp$masks();
 
 	AnimationController<T> lobecorp$lockBones(String... boneNames);
 

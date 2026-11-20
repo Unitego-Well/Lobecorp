@@ -4,16 +4,23 @@ import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
+import org.unitego.lobecorp.animation.LcBoneMask;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
+import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
+import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.animation.resource.LcAnimationSource;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
@@ -22,8 +29,12 @@ public class LcAnimationDefinition {
 	private static final String UNKNOWN_BEHAVIOR = "Animation behavior key is not part of this definition: ";
 
 	private final LcAnimationSource source;
+	private final List<LcBoneMask> boneMasks;
 	private final LcAnimationTimeline timeline;
 	private final Map<String, ToDoubleFunction<LcAnimationContext>> queries;
+	private final BiFunction<ILcAnimationQueries, LcSkeletalPose, LcSkeletalPose> poseSampler;
+	private final @Nullable ContextualPoseSampler contextualPoseSampler;
+	private final Map<String, Set<Channel>> poseChannels;
 	private final @Nullable LcRootMotion rootMotion;
 	private final @Nullable LcPlayerAnimationPolicy playerPolicy;
 	private final @Nullable Identifier effectId;
@@ -32,8 +43,12 @@ public class LcAnimationDefinition {
 
 	protected LcAnimationDefinition(Builder<?> builder) {
 		source = builder.source.build();
+		boneMasks = List.copyOf(builder.boneMasks);
 		timeline = builder.timeline.build();
 		queries = Map.copyOf(builder.queries);
+		poseSampler = builder.poseSampler;
+		contextualPoseSampler = builder.contextualPoseSampler;
+		poseChannels = Map.copyOf(builder.poseChannels);
 		rootMotion = builder.rootMotion;
 		playerPolicy = builder.playerPolicy;
 		effectId = builder.effectId;
@@ -43,8 +58,12 @@ public class LcAnimationDefinition {
 
 	protected LcAnimationDefinition(LcAnimationDefinition original) {
 		source = original.source;
+		boneMasks = original.boneMasks;
 		timeline = original.timeline;
 		queries = original.queries;
+		poseSampler = original.poseSampler;
+		contextualPoseSampler = original.contextualPoseSampler;
+		poseChannels = original.poseChannels;
 		rootMotion = original.rootMotion;
 		playerPolicy = original.playerPolicy;
 		effectId = original.effectId;
@@ -88,8 +107,33 @@ public class LcAnimationDefinition {
 		return timeline;
 	}
 
+	public List<LcBoneMask> boneMasks() {
+		return boneMasks;
+	}
+
 	public Map<String, ToDoubleFunction<LcAnimationContext>> queries() {
 		return queries;
+	}
+
+	public Map<String, Set<Channel>> poseChannels() {
+		return poseChannels;
+	}
+
+	public LcSkeletalPose samplePose(ILcAnimationQueries queries, LcSkeletalPose pose) {
+		return poseSampler.apply(queries, pose);
+	}
+
+	public LcSkeletalPose samplePose(ILcAnimationQueries queries, LcSkeletalPose pose, double playbackTime,
+	                                Map<String, Double> parameters, Function<String, LcAnimationClip> clips) {
+		var sampled = samplePose(queries, pose);
+		return contextualPoseSampler == null ? sampled
+				: contextualPoseSampler.sample(sampled, playbackTime, parameters, queries, clips);
+	}
+
+	@FunctionalInterface
+	public interface ContextualPoseSampler {
+		LcSkeletalPose sample(LcSkeletalPose pose, double playbackTime, Map<String, Double> parameters,
+		                      ILcAnimationQueries queries, Function<String, LcAnimationClip> clips);
 	}
 
 	public @Nullable LcRootMotion rootMotion() {
@@ -109,19 +153,23 @@ public class LcAnimationDefinition {
 	}
 
 	public LcSkeleton skeleton(LcAnimationContent content) {
-		return LcSkeleton.parse(content.modelJson());
+		return LcGeckoResources.serverSkeleton(content);
 	}
 
 	public LcAnimationClip clip(LcAnimationContent content) {
-		return LcAnimationClip.parse(content.animationJson(), animationName());
+		return LcGeckoResources.serverAnimation(content, animationName());
 	}
 
 	public abstract static class Builder<B extends Builder<B>> {
 		private static final String DUPLICATE_BEHAVIOR = "Duplicate animation behavior key: ";
 
 		private final LcAnimationSource.Builder source;
+		private final List<LcBoneMask> boneMasks = new ArrayList<>();
 		private final LcAnimationTimeline.Builder timeline = LcAnimationTimeline.builder();
 		private final Map<String, ToDoubleFunction<LcAnimationContext>> queries = new LinkedHashMap<>();
+		private BiFunction<ILcAnimationQueries, LcSkeletalPose, LcSkeletalPose> poseSampler = (queries, pose) -> pose;
+		private @Nullable ContextualPoseSampler contextualPoseSampler;
+		private final Map<String, Set<Channel>> poseChannels = new LinkedHashMap<>();
 		private final List<Supplier<? extends ILcAnimationBehavior>> behaviors = new ArrayList<>();
 		private final Map<LcAnimationBehaviorKey<?>, Integer> behaviorIndices = new IdentityHashMap<>();
 		@Nullable
@@ -136,6 +184,11 @@ public class LcAnimationDefinition {
 		}
 
 		protected abstract B self();
+
+		public B boneMask(LcBoneMask mask) {
+			boneMasks.add(Objects.requireNonNull(mask));
+			return self();
+		}
 
 		public B editModel(Consumer<JsonObject> edit) {
 			source.editModel(edit);
@@ -167,6 +220,27 @@ public class LcAnimationDefinition {
 
 		public B query(String name, ToDoubleFunction<LcAnimationContext> query) {
 			queries.put(Objects.requireNonNull(name), Objects.requireNonNull(query));
+			return self();
+		}
+
+		public B poseSampler(BiFunction<ILcAnimationQueries, LcSkeletalPose, LcSkeletalPose> sampler) {
+			poseSampler = Objects.requireNonNull(sampler);
+			return self();
+		}
+
+		public B poseSampler(ContextualPoseSampler sampler) {
+			contextualPoseSampler = Objects.requireNonNull(sampler);
+			return self();
+		}
+
+		/// 声明代码采样写入的通道，零值或与原轨道相同的值也保留所有权。
+		public B poseChannels(Set<String> bones, Set<Channel> channels) {
+			for (var bone : bones) {
+				var owned = EnumSet.noneOf(Channel.class);
+				owned.addAll(poseChannels.getOrDefault(bone, Set.of()));
+				owned.addAll(channels);
+				poseChannels.put(bone, Set.copyOf(owned));
+			}
 			return self();
 		}
 

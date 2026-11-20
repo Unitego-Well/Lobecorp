@@ -88,6 +88,7 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	/// 脱离战斗后开始使用生物质回血的延迟 tick
 	private static final int BIOMASS_HEAL_COMBAT_DELAY_TICKS = 2 * TICKS_PER_SECOND;
 	private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
+	private final LcMovementAnimationController movement = new LcMovementAnimationController();
 	private final SweeperAi ai = SweeperAi.create(this);
 	private long lastCombatGameTime;
 	@Nullable
@@ -369,21 +370,24 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	@Override
 	public void registerControllers(AnimatableManager.@NonNull ControllerRegistrar controllers) {
 		controllers.add(LcAnimationControllerUtil.withDistanceLod(LcAnimationControllerUtil.withoutInitialFadeIn(new LcAnimationControllerBuilder<Sweeper>("locomotion", 2, state -> {
-			if (!walkAnimation.isMoving() || !state.isMoving()) {
+			movement.update(this, state.renderState().getPartialTick());
+			if (!movement.moving()) {
 				state.setControllerSpeed(1);
 				return state.setAndContinue(SweeperAnim.IDLE.getAnimation());
 			}
 
-			double v = getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.5;
-			if (getDeltaMovement().lengthSqr() > v * v) {
-				state.setControllerSpeed(0.5f + walkAnimation.speed());
+			double runThreshold = getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.5;
+			if (getDeltaMovement().lengthSqr() > runThreshold * runThreshold) {
+				state.setControllerSpeed(0.5f + (float) movement.speed());
 				return state.setAndContinue(SweeperAnim.RUN.getAnimation());
 			}
 
-			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + walkAnimation.speed());
+			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + movement.speed());
 			state.setControllerSpeed(0.5f + speed);
 			return state.setAndContinue(SweeperAnim.MOVE.getAnimation());
 		})
+				.movement(LcMovementAnimationController.TRANSITION_TICKS, SweeperAnim.IDLE.getAnimation(),
+						SweeperAnim.MOVE.getAnimation(), SweeperAnim.RUN.getAnimation())
 				.blendType(LcControllerBlendType.ADDITIVE)
 				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
 				.build())));

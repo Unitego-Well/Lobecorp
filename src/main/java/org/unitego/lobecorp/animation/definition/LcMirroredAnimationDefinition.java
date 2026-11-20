@@ -3,8 +3,11 @@ package org.unitego.lobecorp.animation.definition;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
+import org.unitego.lobecorp.animation.LcBoneMask;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
 
@@ -14,11 +17,9 @@ public class LcMirroredAnimationDefinition extends LcAnimationDefinition {
 	private final Identifier derivedAnimation;
 	private final LcAnimationDefinition original;
 	private final LcAnimationMirror mirror;
+	private final List<LcBoneMask> mirroredMasks;
+	private final Map<String, Set<Channel>> mirroredPoseChannels;
 	private final @Nullable LcPlayerAnimationPolicy mirroredPolicy;
-	private @Nullable LcAnimationContent cached;
-	private @Nullable LcSkeleton cachedSkeleton;
-	private @Nullable LcAnimationClip cachedClip;
-	private @Nullable String sourceVersion;
 
 	public LcMirroredAnimationDefinition(Identifier id, LcAnimationDefinition original, LcAnimationMirror mirror) {
 		super(original);
@@ -28,9 +29,22 @@ public class LcMirroredAnimationDefinition extends LcAnimationDefinition {
 		derivedAnimation = id;
 		this.original = original;
 		this.mirror = mirror;
+		mirroredMasks = original.boneMasks().stream().map(mask -> mask.mirrored(mirror::bone)).toList();
+		mirroredPoseChannels = original.poseChannels().entrySet().stream()
+				.collect(Collectors.toUnmodifiableMap(entry -> mirror.bone(entry.getKey()), Map.Entry::getValue));
 		var policy = original.playerPolicy();
 		mirroredPolicy = policy == null ? null
 				: policy.withBones(policy.bones().stream().map(mirror::bone).collect(Collectors.toSet()));
+	}
+
+	@Override
+	public List<LcBoneMask> boneMasks() {
+		return mirroredMasks;
+	}
+
+	@Override
+	public Map<String, Set<Channel>> poseChannels() {
+		return mirroredPoseChannels;
 	}
 
 	@Override
@@ -39,29 +53,9 @@ public class LcMirroredAnimationDefinition extends LcAnimationDefinition {
 	}
 
 	@Override
-	public synchronized LcAnimationContent derive(LcAnimationContent content) {
-		if (cached != null && content.version().equals(sourceVersion)) {
-			return cached;
-		}
-
+	public LcAnimationContent derive(LcAnimationContent content) {
 		var source = original.derive(content);
-		cached = LcAnimationContent.of(source.modelId(), derivedAnimation, source.modelJson(),
-				mirror.derive(source.animationJson(), animationName(), source.animationId()));
-		cachedSkeleton = LcSkeleton.parse(cached.modelJson());
-		cachedClip = LcAnimationClip.parse(cached.animationJson(), animationName());
-		sourceVersion = content.version();
-		return cached;
-	}
-
-	@Override
-	public synchronized LcSkeleton skeleton(LcAnimationContent content) {
-		return cached != null && cached.version().equals(content.version()) && cachedSkeleton != null
-				? cachedSkeleton : super.skeleton(content);
-	}
-
-	@Override
-	public synchronized LcAnimationClip clip(LcAnimationContent content) {
-		return cached != null && cached.version().equals(content.version()) && cachedClip != null
-				? cachedClip : super.clip(content);
+		return LcAnimationContent.of(source.modelId(), derivedAnimation, source.copyModelDefinition(),
+				mirror.derive(source.copyAnimationDefinition(), animationName(), source.animationId()));
 	}
 }

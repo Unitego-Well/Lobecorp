@@ -10,7 +10,7 @@ import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
@@ -237,14 +237,17 @@ public class LcClientAttachments {
 			return fallback;
 		}
 
-		var anchor = root;
+		var anchor = root.matrix();
 		if (reference.bone() != null) {
-			var skeleton = LcClientAnimationResources.skeleton(animation.content());
-			anchor = reference.locator() == null ? skeleton.boneTransform(pose, reference.bone(), root)
-					: skeleton.locatorTransform(pose, reference.bone(), reference.locator(), root);
+			var skeleton = LcGeckoResources.skeleton(animation.content());
+			var bone = skeleton.bones().get(reference.bone());
+			if (bone == null || reference.locator() != null && !bone.locators().containsKey(reference.locator())) {
+				return fallback;
+			}
+			anchor = skeleton.anchorMatrix(pose, reference.bone(), reference.locator(), root);
 		}
 
-		return new Matrix4f(anchor.matrix()).mul(new Matrix4f(snapshot.offset().matrix()));
+		return new Matrix4f(anchor.mul(snapshot.offset().matrix()));
 	}
 
 	private static void removeServer(UUID id) {

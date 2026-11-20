@@ -61,13 +61,17 @@ public class GeckoEvaluationClientScenario implements BenchClientScenario {
 		var resourceId = Lobecorp.id("bench/gecko/" + fixtureIndex);
 		var content = LcAnimationContent.of(resourceId, resourceId, fixture.model(), fixture.animation());
 		var skeleton = LcSkeleton.parse(fixture.model());
+		var player = Minecraft.getInstance().player;
+		if (player == null) {
+			throw new IllegalStateException("GeckoLib 客户端对照采样需要已加载的本地玩家");
+		}
 		for (double time : fixture.times()) {
-			var snapshot = new LcAnimationSnapshot(UUID.randomUUID(), Minecraft.getInstance().player.getId(),
+			var snapshot = new LcAnimationSnapshot(UUID.randomUUID(), player.getId(),
 					resourceId, content, fixture.clip(), time, 1, false, false, LcSkeletalPose.empty(),
 					GeckoEvaluationFixtures.PARAMETERS, LcTransform.identity(), null, Set.of(),
 					LcPlayerAnimationPolicy.fullOverride(), 0, 0, 0, 0,
-					LcAnimationTermination.NONE, LcSkeletalPose.empty());
-			var sampled = LcPlayerAnimationSampler.sample(snapshot, time, Minecraft.getInstance().player,
+					LcAnimationTermination.NONE, LcSkeletalPose.empty(), false, 0, Set.of());
+			var sampled = LcPlayerAnimationSampler.sample(snapshot, time, player,
 					new AvatarRenderState(), .5f);
 			var actual = GeckoEvaluationFixtures.flatten(sampled, skeleton);
 			compare("native-client", fixture.id(), time, actual, GeckoEvaluationFixtures.flatten(

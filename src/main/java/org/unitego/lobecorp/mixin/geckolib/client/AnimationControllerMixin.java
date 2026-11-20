@@ -16,6 +16,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcAnimationControllerTransitions;
+import org.unitego.lobecorp.animation.LcBoneMask;
+import org.unitego.lobecorp.animation.LcAnimationControllerMask;
+import org.unitego.lobecorp.client.animation.LcBoneMaskState;
 import org.unitego.lobecorp.animation.LcAnimationLodAccess;
 import org.unitego.lobecorp.client.animation.LcAnimationLodCache;
 import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
@@ -27,6 +30,10 @@ import org.unitego.lobecorp.util.animation.LcVisualQualityUtil;
 public abstract class AnimationControllerMixin<T extends GeoAnimatable> implements LcAnimationLodAccess {
 	@Unique
 	private boolean lobecorp$distanceLod;
+	@Unique
+	private LcBoneMask.Playback lobecorp$maskPlayback;
+	@Unique
+	private int lobecorp$maskRevision;
 	@Unique
 	private LcAnimationLodCache lobecorp$poseCache;
 	@Unique
@@ -41,12 +48,26 @@ public abstract class AnimationControllerMixin<T extends GeoAnimatable> implemen
 	@ModifyReturnValue(method = "extractControllerState", at = @At("RETURN"))
 	private ControllerState lobecorp$distanceSampling(ControllerState result, T animatable, GeoRenderState renderState,
 	                                                  AnimatableManager<T> manager, MolangQueries.Actor<T> actor, GeoModel<T> model) {
-		if (result == null || !lobecorp$distanceLod || !VisualQualityConfig.ANIMATIONS.get()
+		var controller = (AnimationController<?>) (Object) this;
+		var rules = LcAnimationControllerMask.of(controller).lobecorp$masks();
+		if (result == null) {
+			lobecorp$maskPlayback = null;
+			return null;
+		}
+		if (!rules.isEmpty()) {
+			var revision = LcAnimationControllerTransitions.of(controller).lobecorp$getAnimationTriggerRevision();
+			if (lobecorp$maskPlayback == null || revision != lobecorp$maskRevision) {
+				lobecorp$maskPlayback = new LcBoneMask.Playback();
+				lobecorp$maskRevision = revision;
+			}
+			((LcBoneMaskState) (Object) result).lobecorp$setBoneWeights(lobecorp$maskPlayback.sample(
+					controller.getCurrentRawAnimation(), rules, renderState, renderState.getAnimatableAge()));
+		}
+		if (!lobecorp$distanceLod || !VisualQualityConfig.ANIMATIONS.get()
 				|| !(animatable instanceof Entity entity) || entity.level() != Minecraft.getInstance().level) {
 			return result;
 		}
 		var id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-		var controller = (AnimationController<?>) (Object) this;
 		if (!id.getNamespace().equals(Lobecorp.NAMESPACE) || VisualQualityConfig.ANIMATION_EXEMPT.get().contains(id.toString())
 				|| VisualQualityConfig.CONTROLLER_EXEMPT.get().contains(controller.getName())) {
 			lobecorp$poseCache = null;

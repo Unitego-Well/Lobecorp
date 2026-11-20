@@ -1,11 +1,17 @@
 package org.unitego.lobecorp.animation.runtime;
 
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
+import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationTestFixture.State;
+import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
 
 import java.util.List;
 
@@ -29,6 +35,33 @@ public class LcAnimationRuntimeTest {
 
 	private static double position(LcAnimationInstance instance) {
 		return instance.ownerTarget().transform().position().z;
+	}
+
+	@Test
+	public void serverOwnedPoseSurvivesAnOverrideDeltaAndCanBeCleared() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var initial = fixture.play(fixture.definition(key).build()).snapshot();
+		var override = LcSkeletalPose.empty().withEulerRotation("right_arm", new Vec3(.5, 4, 0));
+		var modified = initial.withPoseOverrides(override).atServerTick(1);
+		var delta = LcAnimationStatePayload.delta(modified, initial);
+		assertNotNull(delta);
+		assertFalse(delta.full());
+
+		var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+		var baseline = LcAnimationStatePayload.of(initial);
+		try {
+			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, baseline);
+			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, delta);
+			var decoded = LcAnimationStatePayload.STREAM_CODEC.decode(buffer);
+			var merged = LcAnimationStatePayload.STREAM_CODEC.decode(buffer).merge(decoded);
+			assertEquals(override, merged.snapshot(initial.content()).poseOverrides());
+			assertNull(LcAnimationStatePayload.delta(modified.atServerTick(2), modified));
+			var cleared = LcAnimationStatePayload.delta(modified.withPoseOverrides(LcSkeletalPose.empty()), modified);
+			assertNotNull(cleared);
+			assertTrue(cleared.merge(merged).snapshot(initial.content()).poseOverrides().bones().isEmpty());
+		} finally {
+			buffer.release();
+		}
 	}
 
 	@Test

@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
@@ -46,8 +46,8 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 	                               double itemSpeed, long startedTick) {
 		this.player = player;
 		level = player.level();
-		rig = Objects.requireNonNull(LcPlayerRig.parse(LcAnimationResources.get(level.getServer())
-				.model(LcPlayerRig.MODEL_ID)), "玩家骨架缺少附件配置");
+		rig = Objects.requireNonNull(LcGeckoResources.serverModel(LcPlayerRig.MODEL_ID).playerRig(),
+				"玩家骨架缺少附件配置");
 		owner = new EntityAnimationTarget(player, Set.of(EntityAnimationTarget.Channel.POSITION));
 		this.stack = stack.copy();
 		itemOptions = new LcAnimationPlaybackOptions(itemSpeed, options.transitions());

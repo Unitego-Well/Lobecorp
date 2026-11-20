@@ -3,6 +3,7 @@ package org.unitego.lobecorp.animation.runtime;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
@@ -130,7 +131,8 @@ public class LcAnimationContext implements ILcAnimationQueries {
 			case "q.max_health" -> entity instanceof LivingEntity living ? living.getMaxHealth() : 0;
 			case "q.body_y_rotation" -> entity instanceof LivingEntity living ? living.yBodyRot : 0;
 			case "q.head_y_rotation" -> entity instanceof LivingEntity living ? living.getYHeadRot() : 0;
-			case "q.head_x_rotation" -> entity == null ? 0 : entity.getXRot();
+			case "q.head_x_rotation" -> entity instanceof LivingEntity living ? EntityFacingUtil.headPitch(living)
+					: entity == null ? 0 : entity.getXRot();
 			default -> 0;
 		};
 	}

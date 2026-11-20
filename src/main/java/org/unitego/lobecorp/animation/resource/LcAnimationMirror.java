@@ -28,7 +28,11 @@ public class LcAnimationMirror {
 	}
 
 	public static @Nullable Source source(String json) {
-		var metadata = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject(METADATA);
+		return source(JsonParser.parseString(json).getAsJsonObject());
+	}
+
+	public static @Nullable Source source(JsonObject definition) {
+		var metadata = definition.getAsJsonObject(METADATA);
 		if (metadata == null) {
 			return null;
 		}
@@ -102,7 +106,10 @@ public class LcAnimationMirror {
 	}
 
 	public String derive(String json, String clip, Identifier sourceAnimation) {
-		var root = JsonParser.parseString(json).getAsJsonObject();
+		return derive(JsonParser.parseString(json).getAsJsonObject(), clip, sourceAnimation).toString();
+	}
+
+	public JsonObject derive(JsonObject root, String clip, Identifier sourceAnimation) {
 		var animation = Objects.requireNonNull(root.getAsJsonObject("animations").getAsJsonObject(clip), clip);
 		var original = Objects.requireNonNull(animation.getAsJsonObject("bones"), clip);
 		var mirrored = new JsonObject();
@@ -128,7 +135,7 @@ public class LcAnimationMirror {
 		});
 		metadata.add("pairs", pairs);
 		root.add(METADATA, metadata);
-		return root.toString();
+		return root;
 	}
 
 	public record Source(Identifier animation, String clip, LcAnimationMirror mirror) {

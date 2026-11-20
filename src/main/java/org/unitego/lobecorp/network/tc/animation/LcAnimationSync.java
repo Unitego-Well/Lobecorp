@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.unitego.lobecorp.animation.hitbox.AnimationHitboxRuntime;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -22,6 +23,7 @@ import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /// 追踪关系只决定收件人；同步不会回放技能或动画时间线事件。
 @SuppressWarnings("resource")
@@ -32,18 +34,38 @@ public class LcAnimationSync {
 	/// 只缓存不可变内容编码；连接发送基线仍由各玩家持有。
 	private static final int CONTENT_CACHE_BYTES = 8 * 1024 * 1024, CONTENT_CACHE_ENTRIES = 64;
 	private static final Map<String, EncodedContent> ENCODED_CONTENT = new LinkedHashMap<>(16, 0.75F, true);
+	private static final Map<String, LcAnimationContent> LOCAL_CONTENT = new ConcurrentHashMap<>();
 	private static int encodedBytes;
+	private static final int CONTENT_RETRY_TICKS = 40;
+
+	public static void resendContent(ServerPlayer player, UUID instanceId) {
+		var state = state(player);
+		var snapshot = state.snapshots.get(instanceId);
+		var now = player.level().getGameTime();
+		if (snapshot == null || !visibleTo(player.level(), player, snapshot)
+				|| now < state.nextContentRetry || player.connection.getConnection().isMemoryConnection()) {
+			return;
+		}
+		state.nextContentRetry = now + CONTENT_RETRY_TICKS;
+		sendContent(player, snapshot.content());
+	}
+
+	public static @Nullable LcAnimationContent takeLocalContent(String version) {
+		return LOCAL_CONTENT.remove(version);
+	}
 
 	public static void track(ServerPlayer player, Entity entity) {
 		TRACKERS.computeIfAbsent(entity, _ -> new HashSet<>()).add(player.getUUID());
 		for (var snapshot : LcServerAnimations.snapshots(entity)) {
-			send(player, snapshot);
+			send(player, snapshot, true);
 		}
 
+		AnimationHitboxRuntime.syncTracking(entity, true, packet -> PacketDistributor.sendToPlayer(player, packet));
 		syncAttachments(player);
 	}
 
 	public static void untrack(ServerPlayer player, Entity entity) {
+		AnimationHitboxRuntime.syncTracking(entity, false, packet -> PacketDistributor.sendToPlayer(player, packet));
 		var trackers = TRACKERS.get(entity);
 		if (trackers != null) {
 			trackers.remove(player.getUUID());
@@ -67,29 +89,26 @@ public class LcAnimationSync {
 		var items = LcAttachedItems.snapshots(level);
 		for (var player : level.players()) {
 			var state = state(player);
-			Map<UUID, LcAnimationSnapshot> visible = new LinkedHashMap<>();
+			Set<UUID> visible = new HashSet<>();
 			for (var snapshot : snapshots) {
 				if (!visibleTo(level, player, snapshot)) {
 					continue;
 				}
 
-				visible.put(snapshot.instanceId(), snapshot);
-				if (!snapshot.equals(state.snapshots.get(snapshot.instanceId()))) {
-					send(player, snapshot);
-				}
+				visible.add(snapshot.instanceId());
+				send(player, snapshot, false);
 			}
 
 			for (var id : List.copyOf(state.snapshots.keySet())) {
-				if (!visible.containsKey(id)) {
+				if (!visible.contains(id)) {
 					var previous = state.snapshots.get(id);
 					PacketDistributor.sendToPlayer(player, new LcAnimationRemovePayload(id,
 							previous.stopped() ? previous.termination() : LcAnimationTermination.UNAVAILABLE));
+					state.snapshots.remove(id);
 				}
 			}
 
-			state.snapshots.clear();
-			state.snapshots.putAll(visible);
-			syncAttachments(level, player, state, visible.keySet(), attachments, items);
+			syncAttachments(level, player, state, visible, attachments, items);
 		}
 	}
 
@@ -143,6 +162,7 @@ public class LcAnimationSync {
 		TRACKERS.keySet().removeIf(entity -> entity.level() instanceof ServerLevel level && level.getServer() == server);
 		PLAYERS.keySet().removeIf(connection -> connection.player.level().getServer() == server);
 		ENCODED_CONTENT.clear();
+		LOCAL_CONTENT.clear();
 		encodedBytes = 0;
 	}
 
@@ -163,9 +183,7 @@ public class LcAnimationSync {
 		for (var snapshot : animations) {
 			if (visibleTo(level, player, snapshot)) {
 				visible.add(snapshot.instanceId());
-				if (!snapshot.equals(state.snapshots.get(snapshot.instanceId()))) {
-					send(player, snapshot);
-				}
+				send(player, snapshot, false);
 			}
 		}
 
@@ -245,19 +263,34 @@ public class LcAnimationSync {
 			state.attachments.clear();
 			state.items.clear();
 			state.attachmentsInitialized = false;
+			state.nextContentRetry = 0;
 			state.dimension = player.level().dimension();
 		}
 
 		return state;
 	}
 
-	private static void send(ServerPlayer player, LcAnimationSnapshot snapshot) {
+	private static void send(ServerPlayer player, LcAnimationSnapshot snapshot, boolean full) {
 		var state = state(player);
-		if (state.content.add(snapshot.content().version())) {
+		var previous = state.snapshots.get(snapshot.instanceId());
+		var payload = full || previous == null ? LcAnimationStatePayload.of(snapshot)
+				: LcAnimationStatePayload.delta(snapshot, previous);
+		if (payload == null) {
+			return;
+		}
+
+		if (player.connection.getConnection().isMemoryConnection()) {
+			if (payload.full()) {
+				var content = snapshot.content();
+				LOCAL_CONTENT.computeIfAbsent(content.version(), _ -> new LcAnimationContent(content.modelId(),
+						content.animationId(), content.copyModelDefinition(), content.copyAnimationDefinition(),
+						content.version(), null, null, null));
+			}
+		} else if (state.content.add(snapshot.content().version())) {
 			sendContent(player, snapshot.content());
 		}
 
-		PacketDistributor.sendToPlayer(player, LcAnimationStatePayload.of(snapshot));
+		PacketDistributor.sendToPlayer(player, payload);
 		state.snapshots.put(snapshot.instanceId(), snapshot);
 	}
 
@@ -276,8 +309,8 @@ public class LcAnimationSync {
 		}
 
 		var json = new JsonObject();
-		json.addProperty("model", content.modelJson());
-		json.addProperty("animation", content.animationJson());
+		json.add("model", content.copyModelDefinition());
+		json.add("animation", content.copyAnimationDefinition());
 		var bytes = json.toString().getBytes(StandardCharsets.UTF_8);
 		var count = Math.ceilDiv(bytes.length, LcAnimationContentPayload.CHUNK_BYTES);
 		var parts = new ArrayList<byte[]>(count);
@@ -310,5 +343,6 @@ public class LcAnimationSync {
 		private final Map<UUID, LcAttachedItemSnapshot> items = new HashMap<>();
 		private @Nullable ResourceKey<Level> dimension;
 		private boolean attachmentsInitialized;
+		private long nextContentRetry;
 	}
 }

@@ -5,6 +5,7 @@ import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 
 import java.util.Objects;
 import java.util.function.Supplier;
+import com.google.common.base.Suppliers;
 
 public final class LcAnimationDefinitionRef {
 	private final Identifier id;
@@ -13,7 +14,8 @@ public final class LcAnimationDefinitionRef {
 
 	public LcAnimationDefinitionRef(Identifier id, Supplier<? extends LcAnimationDefinition> definition) {
 		this.id = Objects.requireNonNull(id);
-		this.definition = Objects.requireNonNull(definition);
+		Objects.requireNonNull(definition);
+		this.definition = Suppliers.memoize(() -> Objects.requireNonNull(definition.get()));
 	}
 
 	public Identifier id() {

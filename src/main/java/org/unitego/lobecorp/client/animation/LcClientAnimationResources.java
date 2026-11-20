@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.client.animation;
 
+import com.google.gson.JsonParser;
+import com.geckolib.loading.definition.geometry.Geometry;
+
+
 import com.geckolib.cache.BakedAnimationCache;
 import com.geckolib.cache.BakedModelCache;
 import com.geckolib.cache.GeckoLibResources;
@@ -14,6 +18,7 @@ import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -28,11 +33,12 @@ public class LcClientAnimationResources {
 	private static final String ANIMATION_PREFIX = "geckolib/animations/";
 	private static final Map<Identifier, Optional<String>> LOCAL_MODELS = new HashMap<>();
 	private static final Map<Identifier, Optional<String>> LOCAL_ANIMATIONS = new HashMap<>();
+	private static final Map<LcAnimationDefinitionRef, Optional<LcAnimationContent>> LOCAL_CONTENTS = new HashMap<>();
 	private static final Map<String, Optional<LcAnimationMirror.Source>> MIRROR_SOURCES = new HashMap<>();
 	private static final Map<String, LcAnimationContent> MIRRORED_VISUAL_CONTENT = new HashMap<>();
 	private static final Map<LcClientAnimationResourceIndex.LocalClipKey,
 			LcClientAnimationResourceIndex.LocalClipBatch> LOCAL_CLIP_BATCHES = new HashMap<>();
-	private static final Map<LcClientAnimationResourceIndex.LocalSkeletonKey, LcSkeleton> SKELETONS = new HashMap<>();
+	private static final Map<Identifier, Optional<LcSkeleton>> SKELETONS = new HashMap<>();
 	private static final Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID.withPath(
 			MODEL_PREFIX + LcPlayerRig.MODEL_ID.getPath() + ".geo.json");
 	private static final Map<String, LcClientAnimationResourceIndex.ContentPreparation> CONTENT_PREPARATIONS =
@@ -48,12 +54,13 @@ public class LcClientAnimationResources {
 	public static BakedGeoModel model(LcAnimationContent content) {
 		refresh();
 		var current = index;
-		if (current != null && current.localModels().containsKey(content.modelId())) {
-			return current.localModels().get(content.modelId());
+		if (current != null) {
+			var local = current.localModels().get(content.modelId());
+			return local != null ? local : Objects.requireNonNull(prepareContent(content).model());
 		}
 
-		if (localModel(content) != null) {
-			return GeckoLibResources.getBakedModels().getModel(content.modelId());
+		if (localSkeleton(content) != null) {
+			return Objects.requireNonNull(GeckoLibResources.getBakedModels().cache().get(content.modelId()));
 		}
 
 		return Objects.requireNonNull(prepareContent(content).model());
@@ -62,30 +69,43 @@ public class LcClientAnimationResources {
 	public static @Nullable Animation animation(LcAnimationContent content, String name) {
 		refresh();
 		if (mirrorSource(content).isPresent()) {
-			var prepared = prepareContent(visualContent(content)).animations();
-			return prepared == null ? null : prepared.getAnimation(name);
+			var visual = visualContent(content);
+			var clip = prepareContent(visual).clips().get(new LcClientAnimationResourceIndex.ContentClipKey(visual.version(), name));
+			if (clip != null) {
+				return clip.animation();
+			}
+			var base = prepareContent(content).clips().get(new LcClientAnimationResourceIndex.ContentClipKey(content.version(), name));
+			return base == null ? null : base.animation();
 		}
 
 		var current = index;
 		if (current != null) {
 			var baked = current.localAnimations().get(content.animationId());
 			if (baked != null) {
-				return baked.getAnimation(name);
+				var animation = baked.getAnimation(name);
+				if (animation != null) {
+					return animation;
+				}
 			}
 		}
 
 		if (localAnimation(content) != null) {
-			return GeckoLibResources.getBakedAnimations().getAnimation(content.animationId(), new Identifier[0], name);
+			var animation = GeckoLibResources.getBakedAnimations().getAnimation(content.animationId(), new Identifier[0], name);
+			if (animation != null) {
+				return animation;
+			}
 		}
 
-		var prepared = prepareContent(content).animations();
-		return prepared == null ? null : prepared.getAnimation(name);
+		var prepared = prepareContent(content);
+		var clip = prepared.clips().get(new LcClientAnimationResourceIndex.ContentClipKey(content.version(), name));
+		return clip == null ? null : clip.animation();
 	}
 
 	public static @Nullable LcAnimationClip visualClip(LcAnimationContent content, String name) {
 		refresh();
 		if (mirrorSource(content).isPresent()) {
-			return contentClip(visualContent(content), name);
+			var visual = visualContent(content);
+			return prepareContent(visual).clips().get(new LcClientAnimationResourceIndex.ContentClipKey(visual.version(), name));
 		}
 
 		var current = index;
@@ -116,19 +136,28 @@ public class LcClientAnimationResources {
 		throw new IllegalArgumentException("服务器动画中不存在 clip：" + content.animationId() + "/" + name);
 	}
 
-	public static String visualAnimationJson(LcAnimationContent content) {
+	public static @Nullable LcAnimationContent localContent(LcAnimationDefinitionRef reference) {
 		refresh();
-		if (mirrorSource(content).isPresent()) {
-			return visualContent(content).animationJson();
+		return LOCAL_CONTENTS.computeIfAbsent(reference, LcClientAnimationResources::prepareLocalContent).orElse(null);
+	}
+
+	private static Optional<LcAnimationContent> prepareLocalContent(LcAnimationDefinitionRef reference) {
+		var definition = reference.resolve();
+		var modelFile = definition.modelId().withPath(MODEL_PREFIX + definition.modelId().getPath() + ".geo.json");
+		var animationFile = definition.animationId().withPath(ANIMATION_PREFIX + definition.animationId().getPath() + ".animation.json");
+		var model = LOCAL_MODELS.computeIfAbsent(modelFile, LcClientAnimationResources::read).orElse(null);
+		var animation = LOCAL_ANIMATIONS.computeIfAbsent(animationFile, LcClientAnimationResources::read).orElse(null);
+		if (model == null || animation == null) {
+			return Optional.empty();
 		}
 
-		var local = localAnimation(content);
-		return local == null ? content.animationJson() : local;
+		var content = LcAnimationContent.of(definition.modelId(), definition.animationId(), model, animation);
+		return Optional.of(LcGeckoResources.derived(reference, content));
 	}
 
 	private static Optional<LcAnimationMirror.Source> mirrorSource(LcAnimationContent content) {
 		return MIRROR_SOURCES.computeIfAbsent(content.version(),
-				_ -> Optional.ofNullable(LcAnimationMirror.source(content.animationJson())));
+				_ -> Optional.ofNullable(LcAnimationMirror.source(content.copyAnimationDefinition())));
 	}
 
 	private static LcAnimationContent visualContent(LcAnimationContent content) {
@@ -136,8 +165,16 @@ public class LcClientAnimationResources {
 			var source = mirrorSource(content).orElseThrow();
 			var file = source.animation().withPath(ANIMATION_PREFIX + source.animation().getPath() + ".animation.json");
 			var local = LOCAL_ANIMATIONS.computeIfAbsent(file, LcClientAnimationResources::read).orElse(null);
-			return local == null ? content : LcAnimationContent.of(content.modelId(), content.animationId(),
-					content.modelJson(), source.mirror().derive(local, source.clip(), source.animation()));
+			if (local == null) {
+				return content;
+			}
+			try {
+				return LcAnimationContent.of(content.modelId(), content.animationId(), content.copyModelDefinition(),
+						source.mirror().derive(JsonParser.parseString(local).getAsJsonObject(), source.clip(), source.animation()));
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("本地镜像动画覆盖无法准备，使用服务端基础资源：{}", source.animation(), exception);
+				return content;
+			}
 		});
 	}
 
@@ -156,25 +193,45 @@ public class LcClientAnimationResources {
 		});
 	}
 
+	public static void discardContentPreparation(String version) {
+		CONTENT_PREPARATIONS.remove(version);
+	}
+
+	public static boolean hasPreparedClip(LcAnimationContent content, String name) {
+		var preparation = prepareContent(content);
+		return preparation.model() != null && preparation.skeleton() != null && preparation.clips().containsKey(
+				new LcClientAnimationResourceIndex.ContentClipKey(content.version(), name));
+	}
+
 	public static LcSkeleton skeleton(LcAnimationContent content) {
 		refresh();
+		var local = localSkeleton(content);
+		return local != null ? local : Objects.requireNonNull(prepareContent(content).skeleton());
+	}
+
+	private static @Nullable LcSkeleton localSkeleton(LcAnimationContent content) {
 		var current = index;
 		if (current != null) {
-			var prepared = current.localSkeletons().get(new LcClientAnimationResourceIndex.LocalSkeletonKey(
+			return current.localSkeletons().get(new LcClientAnimationResourceIndex.LocalSkeletonKey(
 					current.revision(), content.modelId()));
-			if (prepared != null) {
-				return prepared;
+		}
+
+		return SKELETONS.computeIfAbsent(content.modelId(), modelId -> {
+			var local = localModel(content);
+			var baked = GeckoLibResources.getBakedModels().cache().get(modelId);
+			if (local == null || baked == null) {
+				return Optional.empty();
 			}
-		}
 
-		var local = localModel(content);
-		if (local == null) {
-			return Objects.requireNonNull(prepareContent(content).skeleton());
-		}
-
-		var revision = current == null ? 0 : current.revision();
-		return SKELETONS.computeIfAbsent(new LcClientAnimationResourceIndex.LocalSkeletonKey(revision, content.modelId()),
-				_ -> LcSkeleton.parse(local));
+			try {
+				var definition = JsonParser.parseString(local).getAsJsonObject();
+				var geometry = Geometry.GSON.fromJson(definition, Geometry.class);
+				return Optional.of(LcSkeleton.fromGeometry(geometry, definition, baked));
+			} catch (RuntimeException invalid) {
+				Lobecorp.LOGGER.warn("忽略无法准备骨架的本地模型：{}", modelId, invalid);
+				return Optional.empty();
+			}
+		}).orElse(null);
 	}
 
 	/// 读取玩家模型随资源声明的映射与附件基准；资源代次变化时重新解析。
@@ -226,7 +283,15 @@ public class LcClientAnimationResources {
 		}
 
 		try {
-			var parsed = LcAnimationClip.parseAll(json);
+			var baked = GeckoLibResources.getBakedAnimations().cache().get(content.animationId());
+			LcAnimationClip.Batch parsed;
+			if (baked != null) {
+				var clips = new HashMap<String, LcAnimationClip>();
+				baked.animations().forEach((name, animation) -> clips.put(name, LcAnimationClip.baked(animation)));
+				parsed = new LcAnimationClip.Batch(clips, Map.of());
+			} else {
+				parsed = LcAnimationClip.parseAll(json);
+			}
 			var batch = new LcClientAnimationResourceIndex.LocalClipBatch(parsed.clips(), parsed.failures(), key);
 			LOCAL_CLIP_BATCHES.put(key, batch);
 			if (!parsed.failures().isEmpty()) {
@@ -270,6 +335,7 @@ public class LcClientAnimationResources {
 			observedAnimations = animations;
 			index = null;
 			LOCAL_MODELS.clear();
+			LOCAL_CONTENTS.clear();
 			LOCAL_ANIMATIONS.clear();
 			LOCAL_CLIP_BATCHES.clear();
 			MIRROR_SOURCES.clear();
@@ -295,6 +361,7 @@ public class LcClientAnimationResources {
 		observedModels = prepared.modelGeneration();
 		observedAnimations = prepared.animationGeneration();
 		LOCAL_MODELS.clear();
+		LOCAL_CONTENTS.clear();
 		LOCAL_ANIMATIONS.clear();
 		LOCAL_CLIP_BATCHES.clear();
 		SKELETONS.clear();
@@ -309,6 +376,16 @@ public class LcClientAnimationResources {
 		return index;
 	}
 
+	public static void adoptAnimations(BakedAnimationCache animations) {
+		observedAnimations = animations;
+		var current = index;
+		if (current != null) {
+			index = new LcClientAnimationResourceIndex(current.revision(), current.modelGeneration(), animations,
+					current.localModels(), current.localAnimations(), current.localClips(),
+					current.localSkeletons(), current.failures());
+		}
+	}
+
 	/// 连接内容只清服务器内容缓存，不丢弃本地资源代次。
 	public static void clearConnectionContent() {
 		CONTENT_PREPARATIONS.clear();
@@ -319,6 +396,7 @@ public class LcClientAnimationResources {
 	public static void clear() {
 		latestRequestedRevision++;
 		LOCAL_MODELS.clear();
+		LOCAL_CONTENTS.clear();
 		LOCAL_ANIMATIONS.clear();
 		LOCAL_CLIP_BATCHES.clear();
 		SKELETONS.clear();

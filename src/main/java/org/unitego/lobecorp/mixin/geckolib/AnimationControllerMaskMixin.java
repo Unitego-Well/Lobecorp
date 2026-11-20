@@ -14,9 +14,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.*;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -24,31 +27,33 @@ import java.util.Set;
 @Mixin(AnimationController.class)
 public abstract class AnimationControllerMaskMixin<T extends GeoAnimatable> implements LcAnimationControllerMask<T>, LcAnimationControllerTransitions<T> {
 	@Unique
-	private final Set<String> lobecorp$lockedBones = new HashSet<>();
+	private Set<String> lobecorp$lockedBones;
 	@Unique
-	private final Set<String> lobecorp$enabledBones = new HashSet<>();
+	private Set<String> lobecorp$enabledBones;
+	@Unique
+	private List<LcBoneMask> lobecorp$masks;
 	@Shadow
 	protected RawAnimation currentRawAnimation;
 	@Unique
-	private LcTransitionMode lobecorp$animationTransitionMode = LcTransitionMode.SEQUENTIAL;
+	private LcTransitionMode lobecorp$animationTransitionMode;
 	@Unique
-	private LcControllerBlendType lobecorp$blendType = LcControllerBlendType.ADDITIVE;
+	private LcControllerBlendType lobecorp$blendType;
 	@Unique
-	private int lobecorp$fadeInTicks = 3;
+	private int lobecorp$fadeInTicks;
 	@Unique
 	private boolean lobecorp$initialFadeInSkipped;
 	@Unique
-	private int lobecorp$fadeOutTicks = 5;
+	private int lobecorp$fadeOutTicks;
 	@Unique
-	private LcTransitionMode lobecorp$fadeInTransitionMode = LcTransitionMode.OVERLAP;
+	private LcTransitionMode lobecorp$fadeInTransitionMode;
 	@Unique
-	private LcTransitionMode lobecorp$fadeOutTransitionMode = LcTransitionMode.SEQUENTIAL;
+	private LcTransitionMode lobecorp$fadeOutTransitionMode;
 	@Unique
-	private LcRotationTransitionMode lobecorp$fadeInRotationTransitionMode = LcRotationTransitionMode.NORMAL;
+	private LcRotationTransitionMode lobecorp$fadeInRotationTransitionMode;
 	@Unique
-	private LcRotationTransitionMode lobecorp$fadeOutRotationTransitionMode = LcRotationTransitionMode.SHORTEST_PATH;
+	private LcRotationTransitionMode lobecorp$fadeOutRotationTransitionMode;
 	@Unique
-	private LcRotationTransitionMode lobecorp$rotationTransitionMode = LcRotationTransitionMode.NORMAL;
+	private LcRotationTransitionMode lobecorp$rotationTransitionMode;
 	@Unique
 	private boolean lobecorp$animationTransitionPaused;
 	@Unique
@@ -57,6 +62,31 @@ public abstract class AnimationControllerMaskMixin<T extends GeoAnimatable> impl
 	private RawAnimation lobecorp$previousRawAnimation;
 	@Unique
 	private int lobecorp$animationTriggerRevision;
+	@Unique
+	private int lobecorp$movementTransitionTicks;
+	@Unique
+	private Set<RawAnimation> lobecorp$movementAnimations;
+
+	@Inject(
+			method = "<init>(Ljava/lang/String;ILcom/geckolib/animation/AnimationController$AnimationStateHandler;)V",
+			at = @At("RETURN"),
+			require = 1
+	)
+	private void lobecorp$initializeControllerDefaults(CallbackInfo callback) {
+		this.lobecorp$lockedBones = new HashSet<>();
+		this.lobecorp$enabledBones = new HashSet<>();
+		this.lobecorp$masks = List.of();
+		this.lobecorp$animationTransitionMode = LcTransitionMode.SEQUENTIAL;
+		this.lobecorp$blendType = LcControllerBlendType.ADDITIVE;
+		this.lobecorp$fadeInTicks = 3;
+		this.lobecorp$fadeOutTicks = 5;
+		this.lobecorp$fadeInTransitionMode = LcTransitionMode.OVERLAP;
+		this.lobecorp$fadeOutTransitionMode = LcTransitionMode.SEQUENTIAL;
+		this.lobecorp$fadeInRotationTransitionMode = LcRotationTransitionMode.NORMAL;
+		this.lobecorp$fadeOutRotationTransitionMode = LcRotationTransitionMode.SHORTEST_PATH;
+		this.lobecorp$rotationTransitionMode = LcRotationTransitionMode.NORMAL;
+		this.lobecorp$movementAnimations = Set.of();
+	}
 
 	@Inject(method = "setAnimation", at = @At("HEAD"))
 	private void lobecorp$capturePreviousAnimation(RawAnimation rawAnimation, CallbackInfo ci) {
@@ -115,6 +145,18 @@ public abstract class AnimationControllerMaskMixin<T extends GeoAnimatable> impl
 		}
 
 		return original.call(rawAnimation, animatable, model, transitionTicks);
+	}
+
+	@Override
+	public void lobecorp$addMask(LcBoneMask mask) {
+		var rules = new ArrayList<>(lobecorp$masks);
+		rules.add(Objects.requireNonNull(mask));
+		lobecorp$masks = List.copyOf(rules);
+	}
+
+	@Override
+	public List<LcBoneMask> lobecorp$masks() {
+		return lobecorp$masks;
 	}
 
 	@Override
@@ -290,6 +332,23 @@ public abstract class AnimationControllerMaskMixin<T extends GeoAnimatable> impl
 	@Override
 	public int lobecorp$getAnimationTriggerRevision() {
 		return this.lobecorp$animationTriggerRevision;
+	}
+
+	@Override
+	public int lobecorp$getMovementTransitionTicks() {
+		return this.lobecorp$movementTransitionTicks;
+	}
+
+	@Override
+	public AnimationController<T> lobecorp$setMovementTransition(int ticks, Set<RawAnimation> animations) {
+		this.lobecorp$movementTransitionTicks = Math.max(0, ticks);
+		this.lobecorp$movementAnimations = Set.copyOf(animations);
+		return this.lobecorp$getController();
+	}
+
+	@Override
+	public boolean lobecorp$isMovementAnimation(@Nullable RawAnimation animation) {
+		return animation != null && this.lobecorp$movementAnimations.contains(animation);
 	}
 
 	@Unique

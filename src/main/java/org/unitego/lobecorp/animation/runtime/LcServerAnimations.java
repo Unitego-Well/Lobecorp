@@ -7,7 +7,7 @@ import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
-import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
@@ -42,7 +42,7 @@ public class LcServerAnimations {
 			return null;
 		}
 		var resolved = LcAnimationDefinitions.resolve(definition);
-		var content = LcAnimationResources.get(level.getServer()).resolve(resolved.modelId(), resolved.animationId());
+		var content = LcGeckoResources.serverContent(resolved.modelId(), resolved.animationId());
 		var instance = new LcAnimationInstance(level, entity, owner, definition.id(), resolved, content);
 		add(level, instance);
 		return instance;
@@ -54,7 +54,7 @@ public class LcServerAnimations {
 			return null;
 		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
-		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, entity, owner, definitionId, definition, content);
 		add(level, instance);
 		return instance;
@@ -65,7 +65,7 @@ public class LcServerAnimations {
 			return null;
 		}
 		var definition = LcAnimationDefinitions.resolve(reference);
-		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, null, owner, reference.id(), definition, content);
 		add(level, instance);
 		return instance;
@@ -76,7 +76,7 @@ public class LcServerAnimations {
 			return null;
 		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
-		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, null, owner, definitionId, definition, content);
 		add(level, instance);
 		return instance;
@@ -107,7 +107,7 @@ public class LcServerAnimations {
 		var current = new ArrayList<>(runtime.instances.values());
 		current.forEach(LcAnimationInstance::advance);
 		for (var instance : current) {
-			if (!instance.isStopped() || instance.playerPolicy() == null || !instance.termination().allowsFade()) {
+			if (!instance.isFullyStopped() || instance.playerPolicy() == null || !instance.termination().allowsFade()) {
 				continue;
 			}
 
@@ -118,7 +118,7 @@ public class LcServerAnimations {
 			}
 		}
 		runtime.instances.values().removeIf(instance -> {
-			if (!instance.isStopped()) {
+			if (!instance.isFullyStopped()) {
 				return false;
 			}
 			runtime.removeEntityInstance(instance);
@@ -154,7 +154,7 @@ public class LcServerAnimations {
 		var snapshots = new ArrayList<LcAnimationSnapshot>();
 
 		for (var instance : List.copyOf(runtime.instances.values())) {
-			if (instance.isStopped() && (instance.playerPolicy() == null || !instance.termination().allowsFade())) {
+			if (instance.isFullyStopped() && (instance.playerPolicy() == null || !instance.termination().allowsFade())) {
 				continue;
 			}
 

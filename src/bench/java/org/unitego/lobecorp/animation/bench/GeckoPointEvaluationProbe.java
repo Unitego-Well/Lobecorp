@@ -6,7 +6,6 @@ import com.geckolib.animation.state.EasingState;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.loading.definition.animation.ActorAnimations;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangParser;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 
 import java.util.HashMap;

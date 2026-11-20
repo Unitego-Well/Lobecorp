@@ -42,7 +42,7 @@ public interface TheQueenOfHatredAnimationDefinitions {
 
 	private static LcAnimationDefinition create(String animation, Identifier effect) {
 		return LcAnimationDefinition.wrap(RESOURCE, RESOURCE, animation)
-				.behavior(() -> new LcBonePitchBehavior(UPPER_BODY, AIM_PITCH))
+				.poseSampler((queries, pose) -> aimPose(pose, (float) queries.get(AIM_PITCH)))
 				.effect(effect)
 				.build();
 	}

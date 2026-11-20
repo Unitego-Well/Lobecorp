@@ -1,10 +1,11 @@
 package org.unitego.lobecorp.network.tc.animation;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.joml.Quaternionf;
@@ -17,6 +18,7 @@ import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
+import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
@@ -24,15 +26,21 @@ import org.unitego.lobecorp.network.tc.IToClientPayload;
 import java.util.*;
 
 /// 数值帧只引用已分块传输的内容版本，不重复携带模型与动画文本。
-public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identifier definitionId,
+public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEntityId, @Nullable Identifier definitionId,
                                       String contentVersion, String animationName, double timeSeconds,
-                                      double speed, boolean paused, boolean stopped, LcSkeletalPose pose,
+                                      double speed, boolean paused, boolean stopped,
                                       Map<String, Double> parameters, LcTransform worldTransform,
                                       @Nullable String rootBone,
                                       Set<LcRootMotion.Axis> rootAxes, @Nullable LcPlayerAnimationPolicy playerPolicy,
                                       long serverTick, long playbackRevision, long startedTick, long stoppedTick,
                                       LcAnimationTermination termination,
-                                      LcSkeletalPose poseOverrides) implements IToClientPayload {
+                                      boolean visualRetirement,
+                                      long visualRetirementTick, Set<HumanoidArm> visualItemArms,
+                                      LcSkeletalPose poseOverrides,
+                                      Set<String> removedParameters) implements IToClientPayload {
+	private static final int IDENTITY = 1, CLOCK = 2, PARAMETERS = 4, WORLD = 8, ROOT = 16,
+			POLICY = 32, RETIREMENT = 64, ITEMS = 128, OVERRIDES = 256, FULL = 511;
+	private static final Set<String> CLOCK_QUERIES = Set.of("q.anim_time", "q.delta_time", "q.life_time");
 	public static final Type<LcAnimationStatePayload> TYPE = new Type<>(Lobecorp.id("animation_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, LcAnimationStatePayload> STREAM_CODEC =
 			StreamCodec.of(LcAnimationStatePayload::encode, LcAnimationStatePayload::decode);
@@ -40,85 +48,209 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 	public LcAnimationStatePayload {
 		parameters = Map.copyOf(parameters);
 		rootAxes = Set.copyOf(rootAxes);
+		visualItemArms = Set.copyOf(visualItemArms);
+		removedParameters = Set.copyOf(removedParameters);
 	}
 
 	public static LcAnimationStatePayload of(LcAnimationSnapshot snapshot) {
-		return new LcAnimationStatePayload(snapshot.instanceId(), snapshot.ownerEntityId(), snapshot.definitionId(),
+		return of(snapshot, FULL, snapshot.parameters(), Set.of());
+	}
+
+	public static @Nullable LcAnimationStatePayload delta(LcAnimationSnapshot snapshot, LcAnimationSnapshot previous) {
+		int fields = 0;
+		if (snapshot.ownerEntityId() != previous.ownerEntityId() || !snapshot.definitionId().equals(previous.definitionId())
+				|| !snapshot.content().version().equals(previous.content().version())) {
+			return of(snapshot);
+		}
+
+		if (!snapshot.animationName().equals(previous.animationName()) || snapshot.playbackRevision() != previous.playbackRevision()
+				|| snapshot.speed() != previous.speed() || snapshot.paused() != previous.paused()
+				|| snapshot.stopped() != previous.stopped() || snapshot.startedTick() != previous.startedTick()
+				|| snapshot.stoppedTick() != previous.stoppedTick() || snapshot.termination() != previous.termination()) {
+			fields |= CLOCK;
+		}
+		if (!snapshot.worldTransform().equals(previous.worldTransform())) {
+			fields |= WORLD;
+		}
+		if (!Objects.equals(snapshot.rootBone(), previous.rootBone()) || !snapshot.rootAxes().equals(previous.rootAxes())) {
+			fields |= ROOT;
+		}
+		if (!Objects.equals(snapshot.playerPolicy(), previous.playerPolicy())) {
+			fields |= POLICY;
+		}
+		if (snapshot.visualRetirement() != previous.visualRetirement() || snapshot.visualRetirementTick() != previous.visualRetirementTick()) {
+			fields |= RETIREMENT;
+		}
+		if (!snapshot.visualItemArms().equals(previous.visualItemArms())) {
+			fields |= ITEMS;
+		}
+		if (!snapshot.poseOverrides().equals(previous.poseOverrides())) {
+			fields |= OVERRIDES;
+		}
+		Map<String, Double> changed = new LinkedHashMap<>();
+		Set<String> removed = new LinkedHashSet<>();
+		if (!snapshot.parameters().equals(previous.parameters())) {
+			snapshot.parameters().forEach((name, value) -> {
+				if (!CLOCK_QUERIES.contains(name) && !value.equals(previous.parameters().get(name))) {
+					changed.put(name, value);
+				}
+			});
+			removed.addAll(previous.parameters().keySet());
+			removed.removeAll(snapshot.parameters().keySet());
+			removed.removeAll(CLOCK_QUERIES);
+			if (!changed.isEmpty() || !removed.isEmpty()) {
+				fields |= PARAMETERS;
+			}
+		}
+		return fields == 0 ? null : of(snapshot, fields, changed, removed);
+	}
+
+	private static LcAnimationStatePayload of(LcAnimationSnapshot snapshot, int fields,
+	                                          Map<String, Double> parameters, Set<String> removed) {
+		return new LcAnimationStatePayload(snapshot.instanceId(), fields, snapshot.ownerEntityId(), snapshot.definitionId(),
 				snapshot.content().version(), snapshot.animationName(), snapshot.timeSeconds(), snapshot.speed(),
-				snapshot.paused(), snapshot.stopped(), snapshot.pose(), snapshot.parameters(),
+				snapshot.paused(), snapshot.stopped(), parameters,
 				snapshot.worldTransform(), snapshot.rootBone(), snapshot.rootAxes(),
 				snapshot.playerPolicy(), snapshot.serverTick(), snapshot.playbackRevision(), snapshot.startedTick(),
-				snapshot.stoppedTick(), snapshot.termination(), snapshot.poseOverrides());
+				snapshot.stoppedTick(), snapshot.termination(), snapshot.visualRetirement(),
+				snapshot.visualRetirementTick(), snapshot.visualItemArms(), snapshot.poseOverrides(), removed);
 	}
 
 	private static void encode(RegistryFriendlyByteBuf buffer, LcAnimationStatePayload payload) {
 		buffer.writeUUID(payload.instanceId());
-		buffer.writeVarInt(payload.ownerEntityId());
-		Identifier.STREAM_CODEC.encode(buffer, payload.definitionId());
-		buffer.writeUtf(payload.contentVersion());
-		buffer.writeUtf(payload.animationName());
-		buffer.writeDouble(payload.timeSeconds());
-		buffer.writeDouble(payload.speed());
-		buffer.writeBoolean(payload.paused());
-		buffer.writeBoolean(payload.stopped());
-		writePose(buffer, payload.pose());
-		buffer.writeVarInt(payload.parameters().size());
-		payload.parameters().forEach((name, value) -> {
-			buffer.writeUtf(name);
-			buffer.writeDouble(value);
-		});
-		writeTransform(buffer, payload.worldTransform());
-		writeNullable(buffer, payload.rootBone());
-		buffer.writeVarInt(payload.rootAxes().size());
-		for (var axis : payload.rootAxes()) {
-			buffer.writeEnum(axis);
-		}
-
-		writePolicy(buffer, payload.playerPolicy());
+		buffer.writeVarInt(payload.fields());
 		buffer.writeLong(payload.serverTick());
-		buffer.writeLong(payload.playbackRevision());
-		buffer.writeLong(payload.startedTick());
-		buffer.writeLong(payload.stoppedTick());
-		buffer.writeEnum(payload.termination());
-		writePose(buffer, payload.poseOverrides());
+		if (payload.has(IDENTITY)) {
+			buffer.writeVarInt(payload.ownerEntityId());
+			Identifier.STREAM_CODEC.encode(buffer, Objects.requireNonNull(payload.definitionId()));
+			buffer.writeUtf(payload.contentVersion());
+		}
+		if (payload.has(CLOCK)) {
+			buffer.writeUtf(payload.animationName());
+			buffer.writeDouble(payload.timeSeconds());
+			buffer.writeDouble(payload.speed());
+			buffer.writeBoolean(payload.paused());
+			buffer.writeBoolean(payload.stopped());
+			buffer.writeLong(payload.playbackRevision());
+			buffer.writeLong(payload.startedTick());
+			buffer.writeLong(payload.stoppedTick());
+			buffer.writeEnum(payload.termination());
+		}
+		if (payload.has(PARAMETERS)) {
+			buffer.writeVarInt(payload.parameters().size());
+			payload.parameters().forEach((name, value) -> {
+				buffer.writeUtf(name);
+				buffer.writeDouble(value);
+			});
+			buffer.writeVarInt(payload.removedParameters().size());
+			payload.removedParameters().forEach(buffer::writeUtf);
+		}
+		if (payload.has(WORLD)) {
+			writeTransform(buffer, payload.worldTransform());
+		}
+		if (payload.has(ROOT)) {
+			writeNullable(buffer, payload.rootBone());
+			writeEnums(buffer, payload.rootAxes());
+		}
+		if (payload.has(POLICY)) {
+			writePolicy(buffer, payload.playerPolicy());
+		}
+		if (payload.has(RETIREMENT)) {
+			buffer.writeBoolean(payload.visualRetirement());
+			buffer.writeLong(payload.visualRetirementTick());
+		}
+		if (payload.has(ITEMS)) {
+			writeEnums(buffer, payload.visualItemArms());
+		}
+		if (payload.has(OVERRIDES)) {
+			writeOverrides(buffer, payload.poseOverrides());
+		}
 	}
 
 	private static LcAnimationStatePayload decode(RegistryFriendlyByteBuf buffer) {
 		var id = buffer.readUUID();
-		var owner = buffer.readVarInt();
-		var definition = Identifier.STREAM_CODEC.decode(buffer);
-		var version = buffer.readUtf();
-		var animation = buffer.readUtf();
-		var time = buffer.readDouble();
-		var speed = buffer.readDouble();
-		var paused = buffer.readBoolean();
-		var stopped = buffer.readBoolean();
-		var pose = readPose(buffer);
+		int fields = buffer.readVarInt();
+		long serverTick = buffer.readLong();
+		boolean identity = (fields & IDENTITY) != 0;
+		boolean clock = (fields & CLOCK) != 0;
+		var owner = identity ? buffer.readVarInt() : 0;
+		var definition = identity ? Identifier.STREAM_CODEC.decode(buffer) : null;
+		var version = identity ? buffer.readUtf() : "";
+		var animation = clock ? buffer.readUtf() : "";
+		var time = clock ? buffer.readDouble() : 0;
+		var speed = clock ? buffer.readDouble() : 0;
+		var paused = clock && buffer.readBoolean();
+		var stopped = clock && buffer.readBoolean();
+		var revision = clock ? buffer.readLong() : 0;
+		var startedTick = clock ? buffer.readLong() : 0;
+		var stoppedTick = clock ? buffer.readLong() : 0;
+		var termination = clock ? buffer.readEnum(LcAnimationTermination.class) : LcAnimationTermination.UNAVAILABLE;
 		Map<String, Double> parameters = new LinkedHashMap<>();
-		var parameterCount = buffer.readVarInt();
-		for (int index = 0; index < parameterCount; index++) {
-			parameters.put(buffer.readUtf(), buffer.readDouble());
+		Set<String> removed = new LinkedHashSet<>();
+		if ((fields & PARAMETERS) != 0) {
+			var parameterCount = buffer.readVarInt();
+			for (int index = 0; index < parameterCount; index++) {
+				parameters.put(buffer.readUtf(), buffer.readDouble());
+			}
+			var removedCount = buffer.readVarInt();
+			for (int index = 0; index < removedCount; index++) {
+				removed.add(buffer.readUtf());
+			}
 		}
+		var world = (fields & WORLD) != 0 ? readTransform(buffer) : LcTransform.identity();
+		boolean root = (fields & ROOT) != 0;
+		var rootBone = root ? readNullable(buffer) : null;
+		var axes = root ? readEnums(buffer, LcRootMotion.Axis.class) : Set.<LcRootMotion.Axis>of();
+		var policy = (fields & POLICY) != 0 ? readPolicy(buffer) : null;
+		boolean retirement = (fields & RETIREMENT) != 0;
+		var visualRetirement = retirement && buffer.readBoolean();
+		var visualRetirementTick = retirement ? buffer.readLong() : 0;
+		var arms = (fields & ITEMS) != 0 ? readEnums(buffer, HumanoidArm.class) : Set.<HumanoidArm>of();
+		var overrides = (fields & OVERRIDES) != 0 ? readOverrides(buffer) : LcSkeletalPose.empty();
+		return new LcAnimationStatePayload(id, fields, owner, definition, version, animation, time, speed, paused,
+				stopped, parameters, world, rootBone, axes, policy, serverTick, revision,
+				startedTick, stoppedTick, termination, visualRetirement, visualRetirementTick, arms, overrides, removed);
+	}
 
-		var world = readTransform(buffer);
-		var rootBone = readNullable(buffer);
-		Set<LcRootMotion.Axis> axes = EnumSet.noneOf(LcRootMotion.Axis.class);
-		var axisCount = buffer.readVarInt();
-		for (int index = 0; index < axisCount; index++) {
-			axes.add(buffer.readEnum(LcRootMotion.Axis.class));
+	private static void writeOverrides(RegistryFriendlyByteBuf buffer, LcSkeletalPose pose) {
+		buffer.writeVarInt(pose.bones().size());
+		pose.bones().forEach((bone, transform) -> {
+			buffer.writeUtf(bone);
+			writeTransform(buffer, transform);
+			var angles = pose.eulerRotations().get(bone);
+			buffer.writeBoolean(angles != null);
+			if (angles != null) {
+				writeVector(buffer, angles);
+			}
+		});
+	}
+
+	private static LcSkeletalPose readOverrides(RegistryFriendlyByteBuf buffer) {
+		var bones = new LinkedHashMap<String, LcTransform>();
+		var angles = new LinkedHashMap<String, Vec3>();
+		int count = buffer.readVarInt();
+		for (int index = 0; index < count; index++) {
+			var bone = buffer.readUtf();
+			bones.put(bone, readTransform(buffer));
+			if (buffer.readBoolean()) {
+				angles.put(bone, readVector(buffer));
+			}
 		}
+		return new LcSkeletalPose(bones, angles);
+	}
 
-		var policy = readPolicy(buffer);
-		var serverTick = buffer.readLong();
-		var revision = buffer.readLong();
-		var startedTick = buffer.readLong();
-		var stoppedTick = buffer.readLong();
-		var termination = buffer.readEnum(LcAnimationTermination.class);
-		var overrides = readPose(buffer);
+	private static <E extends Enum<E>> void writeEnums(RegistryFriendlyByteBuf buffer, Set<E> values) {
+		buffer.writeVarInt(values.size());
+		values.forEach(buffer::writeEnum);
+	}
 
-		return new LcAnimationStatePayload(id, owner, definition, version, animation, time, speed, paused,
-				stopped, pose, parameters, world, rootBone, axes, policy, serverTick, revision,
-				startedTick, stoppedTick, termination, overrides);
+	private static <E extends Enum<E>> Set<E> readEnums(RegistryFriendlyByteBuf buffer, Class<E> type) {
+		var values = EnumSet.noneOf(type);
+		int count = buffer.readVarInt();
+		for (int index = 0; index < count; index++) {
+			values.add(buffer.readEnum(type));
+		}
+		return values;
 	}
 
 	private static void writePolicy(RegistryFriendlyByteBuf buffer, @Nullable LcPlayerAnimationPolicy policy) {
@@ -171,35 +303,6 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 				LcAnimationTransitionSettings.STREAM_CODEC.decode(buffer), buffer.readBoolean());
 	}
 
-	private static void writePose(RegistryFriendlyByteBuf buffer, LcSkeletalPose pose) {
-		buffer.writeVarInt(pose.bones().size());
-		pose.bones().forEach((name, transform) -> {
-			buffer.writeUtf(name);
-			writeTransform(buffer, transform);
-		});
-		buffer.writeVarInt(pose.eulerRotations().size());
-		pose.eulerRotations().forEach((name, angles) -> {
-			buffer.writeUtf(name);
-			writeVector(buffer, angles);
-		});
-	}
-
-	private static LcSkeletalPose readPose(RegistryFriendlyByteBuf buffer) {
-		Map<String, LcTransform> bones = new LinkedHashMap<>();
-		var boneCount = buffer.readVarInt();
-		for (int index = 0; index < boneCount; index++) {
-			bones.put(buffer.readUtf(), readTransform(buffer));
-		}
-
-		Map<String, Vec3> rotations = new LinkedHashMap<>();
-		var rotationCount = buffer.readVarInt();
-		for (int index = 0; index < rotationCount; index++) {
-			rotations.put(buffer.readUtf(), readVector(buffer));
-		}
-
-		return new LcSkeletalPose(bones, rotations);
-	}
-
 	private static void writeTransform(RegistryFriendlyByteBuf buffer, LcTransform transform) {
 		writeVector(buffer, transform.position());
 		var rotation = transform.rotation();
@@ -237,10 +340,51 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 		return buffer.readBoolean() ? buffer.readUtf() : null;
 	}
 
+	private boolean has(int field) {
+		return (fields & field) != 0;
+	}
+
+	public boolean full() {
+		return fields == FULL;
+	}
+
+	public LcAnimationStatePayload merge(LcAnimationStatePayload previous) {
+		if (full()) {
+			return this;
+		}
+		var merged = new LinkedHashMap<>(previous.parameters);
+		removedParameters.forEach(merged::remove);
+		merged.putAll(parameters);
+		boolean clock = has(CLOCK);
+		boolean root = has(ROOT);
+		boolean retirement = has(RETIREMENT);
+		return new LcAnimationStatePayload(instanceId, FULL, previous.ownerEntityId, previous.definitionId,
+				previous.contentVersion, clock ? animationName : previous.animationName,
+				clock ? timeSeconds : previous.timeAt(serverTick), clock ? speed : previous.speed,
+				clock ? paused : previous.paused, clock ? stopped : previous.stopped, merged,
+				has(WORLD) ? worldTransform : previous.worldTransform, root ? rootBone : previous.rootBone,
+				root ? rootAxes : previous.rootAxes, has(POLICY) ? playerPolicy : previous.playerPolicy,
+				serverTick, clock ? playbackRevision : previous.playbackRevision, clock ? startedTick : previous.startedTick,
+				clock ? stoppedTick : previous.stoppedTick, clock ? termination : previous.termination,
+				retirement ? visualRetirement : previous.visualRetirement,
+				retirement ? visualRetirementTick : previous.visualRetirementTick,
+				has(ITEMS) ? visualItemArms : previous.visualItemArms,
+				has(OVERRIDES) ? poseOverrides : previous.poseOverrides, Set.of());
+	}
+
 	public LcAnimationSnapshot snapshot(LcAnimationContent content) {
-		return new LcAnimationSnapshot(instanceId, ownerEntityId, definitionId, content, animationName,
-				timeSeconds, speed, paused, stopped, pose, parameters, worldTransform, rootBone, rootAxes,
-				playerPolicy, serverTick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides);
+		return snapshot(content, serverTick);
+	}
+
+	private double timeAt(long tick) {
+		return LcAnimationClock.sampleTime(timeSeconds, serverTick, tick, speed, paused || stopped);
+	}
+
+	public LcAnimationSnapshot snapshot(LcAnimationContent content, long tick) {
+		return new LcAnimationSnapshot(instanceId, ownerEntityId, Objects.requireNonNull(definitionId), content, animationName,
+				timeAt(tick), speed, paused, stopped, LcSkeletalPose.empty(), parameters, worldTransform, rootBone, rootAxes,
+				playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides,
+				visualRetirement, visualRetirementTick, visualItemArms);
 	}
 
 	@Override
@@ -249,7 +393,7 @@ public record LcAnimationStatePayload(UUID instanceId, int ownerEntityId, Identi
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		LcClientAnimations.accept(this);
 	}
 }

@@ -6,9 +6,22 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// 仅验证纯分块重组，不初始化客户端或代替内容 ready 集成验收。
 public class LcClientAnimationContentsTest {
+	@Test
+	public void slowAndStalledTransfersRetainVerifiedSlots() {
+		var pending = new LcClientAnimationContents.Reassembly();
+		pending.receive("slow", 0, 3, bytes("a"), 0);
+		pending.receive("slow", 1, 3, bytes("b"), 2_000_000_000L);
+		assertFalse(pending.stalled("slow", 4_000_000_000L));
+		pending.receive("slow", 1, 3, bytes("b"), 4_000_000_000L);
+		assertTrue(pending.stalled("slow", 5_000_000_000L));
+		assertArrayEquals(bytes("abc"), pending.receive("slow", 2, 3, bytes("c"), 6_000_000_000L));
+	}
+
 	@Test
 	public void assemblesSequentialChunksOnlyAfterLastSlot() {
 		var pending = new LcClientAnimationContents.Reassembly();

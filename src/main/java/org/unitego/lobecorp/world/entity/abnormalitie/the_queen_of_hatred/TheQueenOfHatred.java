@@ -69,10 +69,11 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 	private static final Identifier PHASE_TWO_ATTACK_DAMAGE_ID = Lobecorp.id("queen_phase_two_attack_damage");
 	/// 坐姿碰撞箱的高度，单位为方块。
 	private static final float SITTING_COLLISION_HEIGHT = 1.4F;
-	/// 移动动画切换的过渡时长，单位为 tick。
+	/// 坐姿等非移动动画切换的过渡时长，单位为 tick。
 	private static final int LOCOMOTION_ANIMATION_TRANSITION_TICKS = 2;
 	private final TheQueenOfHatredAi ai = new TheQueenOfHatredAi();
 	private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
+	private final LcMovementAnimationController movement = new LcMovementAnimationController();
 	private float skillLockedYRot;
 	private float skillLockedYHeadRot;
 	private float skillLockedYBodyRot;
@@ -328,6 +329,7 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 		controllers.add(LcAnimationControllerUtil.withDistanceLod(LcAnimationControllerUtil.withoutInitialFadeIn(new LcAnimationControllerBuilder<TheQueenOfHatred>("locomotion",
 				LOCOMOTION_ANIMATION_TRANSITION_TICKS, state -> {
 			if (isSittingFadeOut()) {
+				movement.reset();
 				return PlayState.STOP;
 			}
 
@@ -337,21 +339,25 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 			state.controller().setTransitionTicks(
 					cancelledSittingAnimation ? 0 : LOCOMOTION_ANIMATION_TRANSITION_TICKS);
 			if (isSitting()) {
+				movement.reset();
 				state.setControllerSpeed(1);
 				return state.setAndContinue((isSittingEdge()
 						? TheQueenOfHatredAnim.SIT_SEQUENCE_2
 						: TheQueenOfHatredAnim.SIT_SEQUENCE).getAnimation());
 			}
 
-			if (!walkAnimation.isMoving() || !state.isMoving()) {
+			movement.update(this, state.renderState().getPartialTick());
+			if (!movement.moving()) {
 				state.setControllerSpeed(1);
 				return state.setAndContinue(TheQueenOfHatredAnim.IDLE.getAnimation());
 			}
 
-			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + walkAnimation.speed());
+			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + movement.speed());
 			state.setControllerSpeed(0.5f + speed);
 			return state.setAndContinue(TheQueenOfHatredAnim.WALK.getAnimation());
 		}).blendType(LcControllerBlendType.ADDITIVE)
+				.movement(LcMovementAnimationController.TRANSITION_TICKS, TheQueenOfHatredAnim.IDLE.getAnimation(),
+						TheQueenOfHatredAnim.WALK.getAnimation())
 				.fadeOutTicks(SITTING_FADE_OUT_TICKS)
 				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
 				.build())));

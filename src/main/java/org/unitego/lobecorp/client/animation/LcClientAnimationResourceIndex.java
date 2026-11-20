@@ -1,12 +1,13 @@
 package org.unitego.lobecorp.client.animation;
 
+
 import com.geckolib.cache.BakedAnimationCache;
 import com.geckolib.cache.BakedModelCache;
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.loading.definition.animation.ActorAnimations;
-import com.geckolib.loading.loader.GeckoLibGsonLoader;
+import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.loading.math.MathParser;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
@@ -24,6 +25,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /// 一个本地资源代次内共享的只读模型、动画、骨架与 LC 关键帧准备结果。
 ///
@@ -74,12 +76,14 @@ public record LcClientAnimationResourceIndex(
 
 				if (baked == null) {
 					failures.put("model:" + file, "GeckoLib 未烘焙本地模型");
-				} else {
-					baked.boneLookup().get();
-					bakedModels.put(modelId, baked);
+					continue;
 				}
 
-				skeletons.put(new LocalSkeletonKey(revision, modelId), LcSkeleton.parse(json));
+				baked.boneLookup().get();
+				var definition = JsonParser.parseString(json).getAsJsonObject();
+				var geometry = Geometry.GSON.fromJson(definition, Geometry.class);
+				skeletons.put(new LocalSkeletonKey(revision, modelId), LcSkeleton.fromGeometry(geometry, definition, baked));
+				bakedModels.put(modelId, baked);
 			} catch (IOException | RuntimeException exception) {
 				failures.put("model:" + file, failure(exception));
 			}
@@ -100,7 +104,8 @@ public record LcClientAnimationResourceIndex(
 					bakedAnimations.put(animationId, baked);
 				}
 
-				var batch = LcAnimationClip.compileAll(definitions);
+				var batch = baked != null
+						? nativeClips(baked) : LcAnimationClip.compileAll(definitions);
 				batch.clips().forEach((name, clip) ->
 						clips.put(new LocalClipKey(revision, animationId, name), clip));
 				batch.failures().forEach((name, failure) ->
@@ -117,6 +122,12 @@ public record LcClientAnimationResourceIndex(
 				clips, skeletons, failures);
 	}
 
+	private static LcAnimationClip.Batch nativeClips(BakedAnimations animations) {
+		var clips = new LinkedHashMap<String, LcAnimationClip>();
+		animations.animations().forEach((name, animation) -> clips.put(name, LcAnimationClip.baked(animation)));
+		return new LcAnimationClip.Batch(clips, Map.of());
+	}
+
 	/// 服务器内容准备按完整 version 隔离；单类失败只记录，不阻断内容发布。
 	public static ContentPreparation prepareContent(LcAnimationContent content) {
 		return prepareContent(content, LcClientAnimationResourceIndex::bakeAnimations);
@@ -124,7 +135,7 @@ public record LcClientAnimationResourceIndex(
 
 	@SuppressWarnings("UnstableApiUsage")
 	static ContentPreparation prepareContent(LcAnimationContent content,
-	                                         java.util.function.Function<ActorAnimations, BakedAnimations> baker) {
+	                                         Function<ActorAnimations, BakedAnimations> baker) {
 		Objects.requireNonNull(content);
 		Objects.requireNonNull(baker);
 		Map<String, String> failures = new LinkedHashMap<>();
@@ -134,28 +145,25 @@ public record LcClientAnimationResourceIndex(
 		Map<ContentClipKey, LcAnimationClip> clips = new LinkedHashMap<>();
 
 		try {
-			model = new GeckoLibGsonLoader().bakeGeckoLibModelFile(content.modelId(),
-					JsonParser.parseString(content.modelJson()).getAsJsonObject());
-			model.boneLookup().get();
+			var json = content.copyModelDefinition();
+			var geometry = Geometry.GSON.fromJson(json, Geometry.class);
+			var bakedModel = geometry.bake(content.modelId());
+			bakedModel.boneLookup().get();
+			skeleton = LcSkeleton.fromGeometry(geometry, json, bakedModel);
+			model = bakedModel;
 		} catch (RuntimeException exception) {
 			failures.put("model:" + content.modelId(), failure(exception));
 		}
 
 		try {
-			skeleton = LcSkeleton.parse(content.modelJson());
-		} catch (RuntimeException exception) {
-			failures.put("skeleton:" + content.modelId(), failure(exception));
-		}
-
-		try {
-			var definitions = ActorAnimations.GSON.fromJson(content.animationJson(), ActorAnimations.class);
+			var definitions = ActorAnimations.GSON.fromJson(content.copyAnimationDefinition(), ActorAnimations.class);
 			try {
 				animations = baker.apply(definitions);
 			} catch (RuntimeException exception) {
 				failures.put("animation:" + content.animationId(), failure(exception));
 			}
 
-			var batch = LcAnimationClip.compileAll(definitions);
+			var batch = animations != null ? nativeClips(animations) : LcAnimationClip.compileAll(definitions);
 			batch.clips().forEach((name, clip) ->
 					clips.put(new ContentClipKey(content.version(), name), clip));
 			batch.failures().forEach((name, failure) ->

@@ -8,4 +8,5 @@
 | 正文 | [实体动画与视觉同步](animation.md) |
 | 正文 | [通用空间附着](attachments.md) |
 | 正文 | [玩家动画](player-animation.md) |
+| 正文 | [GeckoLib 双端资源入口](geckolib-resources.md) |
 | 正文 | [演出公共控制 API](presentation-controls.md) |

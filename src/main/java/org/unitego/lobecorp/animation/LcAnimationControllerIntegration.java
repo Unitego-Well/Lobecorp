@@ -2,20 +2,29 @@ package org.unitego.lobecorp.animation;
 
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
+import org.unitego.lobecorp.client.animation.LcBoneMaskState;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.loading.math.MathParser;
+import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import org.unitego.lobecorp.animation.LcAnimationControllerRuntime.ControllerRuntime;
+import org.unitego.lobecorp.animation.LcAnimationControllerRuntime.MovementTrack;
 import org.unitego.lobecorp.animation.LcAnimationControllerRuntime.RuntimeData;
 import org.unitego.lobecorp.animation.LcAnimationPose.Pose;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.unitego.lobecorp.animation.LcAnimationControllerRuntime.transitionProgress;
 
@@ -25,6 +34,7 @@ public class LcAnimationControllerIntegration {
 	private static final String RUNTIME_DATA_ID = "lobecorp_animation_controller_runtime";
 	/// 每个可动画实例独立保存的控制器运行数据票据。
 	private static final DataTicket<RuntimeData> RUNTIME_DATA = DataTicket.create(RUNTIME_DATA_ID, RuntimeData.class);
+	private static final double MIN_MOVEMENT_TRACK_WEIGHT = 1.0E-4;
 
 	public static <R extends GeoRenderState> void apply(RenderPassInfo<R> renderPassInfo, BoneSnapshots snapshots) {
 		AnimatableManager<?> manager = renderPassInfo.renderState().getGeckolibData(DataTickets.ANIMATABLE_MANAGER);
@@ -53,31 +63,42 @@ public class LcAnimationControllerIntegration {
 			if (active) {
 				applyActiveController(renderPassInfo, snapshots, controller, state, transitions, controllerRuntime, renderAge);
 			} else if (controllerRuntime.initialized && controllerRuntime.weight > 0) {
-				applyControllerExit(snapshots, controller, controllerRuntime, renderAge, transitions);
+				applyControllerExit(renderPassInfo, snapshots, controller, controllerRuntime, renderAge, transitions);
 			} else if (controllerRuntime.initialized && controllerRuntime.weight == 0) {
 				controllerRuntime.reset(transitions);
 			}
 		}
 	}
 
-	private static void applyControllerExit(BoneSnapshots snapshots, AnimationController<?> controller, ControllerRuntime controllerRuntime, double renderAge, LcAnimationControllerTransitions<?> transitions) {
+	private static void applyControllerExit(RenderPassInfo<?> renderPassInfo, BoneSnapshots snapshots, AnimationController<?> controller, ControllerRuntime controllerRuntime, double renderAge, LcAnimationControllerTransitions<?> transitions) {
+		boolean movement = transitions.lobecorp$isMovementAnimation(controllerRuntime.rawAnimation)
+				&& controllerRuntime.lastControllerState != null;
 		if (!controllerRuntime.weightTransition || controllerRuntime.weightTarget != 0) {
+			controllerRuntime.updateWeight(renderAge, transitions);
 			controllerRuntime.controllerExiting = true;
-			controllerRuntime.beginWeightTransition(0, renderAge, transitions.lobecorp$getFadeOutTicks(), transitions);
+			controllerRuntime.movementExit = movement;
+			if (movement) {
+				captureMovementSources(controllerRuntime, renderAge);
+			}
+			controllerRuntime.beginWeightTransition(0, renderAge, movement
+					? transitions.lobecorp$getMovementTransitionTicks() : transitions.lobecorp$getFadeOutTicks(), transitions);
 		}
 
 		controllerRuntime.updateWeight(renderAge, transitions);
-		if (controllerRuntime.lastPose != null) {
-			LcAnimationPose.applyPose(controllerRuntime.lastPose, controllerRuntime.weight * controllerRuntime.animationWeight,
+		Pose pose = movement && !controllerRuntime.movementSources.isEmpty()
+				? movementSourcePose(renderPassInfo, controllerRuntime.lastControllerState, controller, transitions, controllerRuntime, renderAge)
+				: controllerRuntime.lastPose;
+		if (pose != null) {
+			LcAnimationPose.applyPose(pose, controllerRuntime.weight * controllerRuntime.animationWeight,
 					controllerRuntime.additive,
 					transitions.lobecorp$getFadeOutRotationTransitionMode(), controller, snapshots,
-					controllerRuntime.layerRotations, renderAge);
+					controllerRuntime.layerRotations, renderAge, ((LcBoneMaskState) (Object) controllerRuntime.lastControllerState).lobecorp$boneWeights());
 		}
 	}
 
 	private static <R extends GeoRenderState> void applyActiveController(RenderPassInfo<R> renderPassInfo, BoneSnapshots snapshots, AnimationController<?> controller, ControllerState state, LcAnimationControllerTransitions<?> transitions, ControllerRuntime controllerRuntime, double renderAge) {
 		updateAnimationTransition(renderPassInfo, controller, state, transitions, controllerRuntime, renderAge);
-		applyActivePose(snapshots, controller, transitions, controllerRuntime, renderAge);
+		applyActivePose(renderPassInfo, snapshots, controller, state, transitions, controllerRuntime, renderAge);
 	}
 
 	private static <R extends GeoRenderState> void updateAnimationTransition(RenderPassInfo<R> renderPassInfo, AnimationController<?> controller, ControllerState state, LcAnimationControllerTransitions<?> transitions, ControllerRuntime controllerRuntime, double renderAge) {
@@ -88,15 +109,36 @@ public class LcAnimationControllerIntegration {
 		boolean triggerChanged = controllerRuntime.animationTriggerRevision != animationTriggerRevision;
 		boolean animationChanged = controllerRuntime.animation != animation || controllerRuntime.rawAnimation != rawAnimation
 				|| triggerChanged;
+		boolean movementChanged = animationChanged && !triggerChanged
+				&& transitions.lobecorp$getMovementTransitionTicks() > 0
+				&& transitions.lobecorp$isMovementAnimation(controllerRuntime.rawAnimation)
+				&& transitions.lobecorp$isMovementAnimation(rawAnimation);
 		boolean controllerWeightTransitioning = controllerRuntime.weightTransition;
 		if (animationChanged) {
 			controllerRuntime.animationRotations.clear();
 			controllerRuntime.layerRotations.clear();
+			if (!movementChanged) {
+				controllerRuntime.movementSources = List.of();
+				controllerRuntime.movementRotations.clear();
+			}
+		}
+		if (movementChanged) {
+			captureMovementSources(controllerRuntime, renderAge);
 		}
 
-		if (animationChanged && controllerRuntime.weightTransition && controllerRuntime.weightTarget != 1) {
+		if (controllerRuntime.initialized && controllerRuntime.controllerExiting
+				&& (animationChanged || controllerRuntime.movementExit)) {
+			controllerRuntime.updateWeight(renderAge, transitions);
 			controllerRuntime.controllerExiting = false;
-			controllerRuntime.beginWeightTransition(1, renderAge, transitions.lobecorp$getFadeInTicks(), transitions);
+			controllerRuntime.movementExit = false;
+			boolean movementResumed = transitions.lobecorp$isMovementAnimation(rawAnimation);
+			controllerRuntime.beginWeightTransition(1, renderAge, movementResumed
+					? transitions.lobecorp$getMovementTransitionTicks() : transitions.lobecorp$getFadeInTicks(), transitions);
+			if (movementResumed && !animationChanged && !controllerRuntime.movementSources.isEmpty()) {
+				controllerRuntime.animationTransition = true;
+				controllerRuntime.animationTransitionStart = renderAge;
+				controllerRuntime.animationTransitionTicks = transitions.lobecorp$getMovementTransitionTicks();
+			}
 		}
 
 		if (!controllerRuntime.initialized) {
@@ -110,6 +152,22 @@ public class LcAnimationControllerIntegration {
 			controllerRuntime.animation = animation;
 			controllerRuntime.rawAnimation = rawAnimation;
 			controllerRuntime.animationTriggerRevision = animationTriggerRevision;
+			controllerRuntime.pose = targetPose;
+			transitions.lobecorp$setAnimationTransitionPaused(false);
+		} else if (movementChanged) {
+			controllerRuntime.animation = animation;
+			controllerRuntime.rawAnimation = rawAnimation;
+			controllerRuntime.animationTriggerRevision = animationTriggerRevision;
+			controllerRuntime.animationSource = controllerRuntime.lastPose;
+			controllerRuntime.animationTransitionStart = renderAge;
+			controllerRuntime.animationTransitionTicks = transitions.lobecorp$getMovementTransitionTicks();
+			controllerRuntime.animationTransition = true;
+			controllerRuntime.animationWeightFadingOut = false;
+			controllerRuntime.animationWeightTransition = false;
+			controllerRuntime.animationWeight = 1;
+			controllerRuntime.pendingAnimation = null;
+			controllerRuntime.pendingRawAnimation = null;
+			controllerRuntime.pendingAnimationPose = null;
 			controllerRuntime.pose = targetPose;
 			transitions.lobecorp$setAnimationTransitionPaused(false);
 		} else if (controllerRuntime.animationWeightFadingOut
@@ -150,9 +208,9 @@ public class LcAnimationControllerIntegration {
 			controllerRuntime.animationSource = controllerRuntime.lastPose != null
 					? controllerRuntime.lastPose
 					: controllerRuntime.pose;
-			controllerRuntime.animationTransition = controller.getTransitionTicks() > 0;
-			controllerRuntime.animationTransitionStart = renderAge;
 			controllerRuntime.animationTransitionTicks = controller.getTransitionTicks();
+			controllerRuntime.animationTransition = controllerRuntime.animationTransitionTicks > 0;
+			controllerRuntime.animationTransitionStart = renderAge;
 			controllerRuntime.pose = targetPose;
 			transitions.lobecorp$setAnimationTransitionPaused(controllerRuntime.animationTransition
 					&& transitions.lobecorp$getAnimationTransitionMode() == LcTransitionMode.SEQUENTIAL);
@@ -161,7 +219,10 @@ public class LcAnimationControllerIntegration {
 		}
 	}
 
-	private static void applyActivePose(BoneSnapshots snapshots, AnimationController<?> controller, LcAnimationControllerTransitions<?> transitions, ControllerRuntime controllerRuntime, double renderAge) {
+	private static <R extends GeoRenderState> void applyActivePose(RenderPassInfo<R> renderPassInfo, BoneSnapshots snapshots,
+	                                                               AnimationController<?> controller, ControllerState state,
+	                                                               LcAnimationControllerTransitions<?> transitions,
+	                                                               ControllerRuntime controllerRuntime, double renderAge) {
 		if (!controllerRuntime.controllerExiting && transitions.lobecorp$getFadeOutTransitionMode() == LcTransitionMode.OVERLAP
 				&& shouldOverlapControllerExit(controller, transitions.lobecorp$getFadeOutTicks())) {
 			controllerRuntime.controllerExiting = true;
@@ -176,18 +237,28 @@ public class LcAnimationControllerIntegration {
 		controllerRuntime.updateWeight(renderAge, transitions);
 		double animationProgress = transitionProgress(renderAge, controllerRuntime.animationTransitionStart,
 				controllerRuntime.animationTransitionTicks);
+		Pose source = controllerRuntime.movementSources.isEmpty() ? controllerRuntime.animationSource
+				: movementSourcePose(renderPassInfo, state, controller, transitions, controllerRuntime, renderAge);
 		Pose pose = controllerRuntime.animationTransition
-				? LcAnimationPose.blendPoses(controllerRuntime.animationSource, controllerRuntime.pose, animationProgress,
+				? LcAnimationPose.blendPoses(source, controllerRuntime.pose, animationProgress,
 				transitions.lobecorp$getRotationTransitionMode(), controllerRuntime.animationRotations, renderAge)
 				: controllerRuntime.pose;
 		if (controllerRuntime.animationTransition && animationProgress >= 1) {
 			controllerRuntime.animationTransition = false;
 			controllerRuntime.animationSource = null;
+			controllerRuntime.movementSources = List.of();
+			controllerRuntime.movementRotations.clear();
 			controllerRuntime.animationRotations.clear();
 			transitions.lobecorp$setAnimationTransitionPaused(false);
+		} else if (!controllerRuntime.animationTransition) {
+			controllerRuntime.movementSources = List.of();
 		}
 
 		controllerRuntime.lastPose = pose;
+		controllerRuntime.lastAnimationPoint = state.animationPoint();
+		controllerRuntime.lastControllerState = state;
+		controllerRuntime.lastAnimationAge = renderAge;
+		controllerRuntime.lastAnimationSpeed = controller.getAnimationSpeed();
 		controllerRuntime.additive = transitions.lobecorp$getBlendType() == LcControllerBlendType.ADDITIVE;
 		LcRotationTransitionMode weightRotationTransitionMode = controllerRuntime.weightTransition
 				? controllerRuntime.weightTarget == 1
@@ -200,7 +271,64 @@ public class LcAnimationControllerIntegration {
 				: transitions.lobecorp$getRotationTransitionMode();
 		LcAnimationPose.applyPose(pose, controllerRuntime.weight * controllerRuntime.animationWeight,
 				controllerRuntime.additive, weightRotationTransitionMode, controller, snapshots,
-				controllerRuntime.layerRotations, renderAge);
+				controllerRuntime.layerRotations, renderAge, ((LcBoneMaskState) (Object) state).lobecorp$boneWeights());
+	}
+
+	private static void captureMovementSources(ControllerRuntime runtime, double renderAge) {
+		if (runtime.lastAnimationPoint == null || runtime.lastControllerState == null) {
+			return;
+		}
+
+		var sources = new ArrayList<MovementTrack>();
+		double progress = runtime.animationTransition
+				? transitionProgress(renderAge, runtime.animationTransitionStart, runtime.animationTransitionTicks) : 1;
+		if (runtime.animationTransition && runtime.movementSources.isEmpty() && runtime.animationSource != null && progress < 1) {
+			sources.add(new MovementTrack(null, runtime.animationSource, renderAge, 0, 1 - progress, null));
+		}
+		for (var source : runtime.movementSources) {
+			double weight = source.weight() * (1 - progress);
+			if (weight > MIN_MOVEMENT_TRACK_WEIGHT) {
+				sources.add(new MovementTrack(source.point(), source.pose(), source.age(), source.speed(), weight, source.queries()));
+			}
+		}
+		if (progress > 0) {
+			sources.add(new MovementTrack(runtime.lastAnimationPoint, null, runtime.lastAnimationAge,
+					runtime.lastAnimationSpeed, progress, runtime.lastControllerState.queryValues()));
+		}
+		runtime.movementSources = List.copyOf(sources);
+	}
+
+	private static Pose movementSourcePose(RenderPassInfo<?> renderPassInfo, ControllerState state,
+	                                       AnimationController<?> controller, LcAnimationControllerTransitions<?> transitions,
+	                                       ControllerRuntime runtime, double renderAge) {
+		Pose result = null;
+		double total = 0;
+		for (var source : runtime.movementSources) {
+			Pose sampled = source.pose();
+			if (sampled == null && source.point() != null && source.queries() != null) {
+				AnimationPoint previous = source.point();
+				Animation animation = previous.animation();
+				double elapsedTicks = Math.max(0, renderAge - source.age());
+				double time = previous.animTime() + elapsedTicks / 20.0 * source.speed();
+				LoopType loopType = previous.loopType() == LoopType.DEFAULT ? animation.loopType() : previous.loopType();
+				time = loopType == LoopType.LOOP && animation.length() > 0
+						? time % animation.length() : Math.min(time, animation.length());
+				AnimationPoint point = AnimationPoint.createFor(animation, previous.easingOverride(), previous.loopType(), time);
+				var queries = new Reference2DoubleOpenHashMap<>(source.queries());
+				queries.putAll(state.queryValues());
+				queries.put(MathParser.getVariableFor(MolangQueries.ANIM_TIME), time);
+				var sample = new ControllerState(point, null, -1, 0, false, state.easingOverride(),
+						renderPassInfo.renderState(), queries);
+				sampled = LcAnimationPose.createPose(renderPassInfo, point, sample, controller, transitions.lobecorp$getBlendType());
+			}
+			if (sampled == null) {
+				continue;
+			}
+			total += source.weight();
+			result = result == null ? sampled : LcAnimationPose.blendPoses(result, sampled, source.weight() / total,
+					transitions.lobecorp$getRotationTransitionMode(), runtime.movementRotations, renderAge);
+		}
+		return result == null ? runtime.animationSource : result;
 	}
 
 	private static void beginAnimationTransition(ControllerRuntime runtime, Animation animation, RawAnimation rawAnimation,

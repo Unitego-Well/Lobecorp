@@ -30,7 +30,10 @@ public record LcPlayerRig(List<String> bodyBones, Map<String, String> modelParts
 	}
 
 	public static @Nullable LcPlayerRig parse(String modelJson) {
-		var root = JsonParser.parseString(modelJson).getAsJsonObject();
+		return parse(JsonParser.parseString(modelJson).getAsJsonObject());
+	}
+
+	public static @Nullable LcPlayerRig parse(JsonObject root) {
 		var section = root.getAsJsonObject(SECTION);
 		if (section == null) {
 			return null;

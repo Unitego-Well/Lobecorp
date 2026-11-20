@@ -14,6 +14,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.attachment.LcTransform;
+import org.joml.Quaternionf;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,6 +51,19 @@ public class LcAnimationLodCacheTest {
 		@Override
 		public <R extends GeoRenderState> void render(RenderPassInfo<R> pass, PoseStack pose, VertexConsumer consumer, int light, int overlay, int color) {
 		}
+	}
+
+	@Test
+	public void maskedEntityLayerKeepsLowerBoneTransform() {
+		var snapshot = BoneSnapshot.create(new Bone());
+		BoneSnapshots bones = name -> Optional.of(snapshot);
+		var lower = new LcSkeletalPose(Map.of("bone", new LcTransform(new Vec3(1, 0, 0), new Quaternionf(), new Vec3(1, 1, 1))));
+		var upper = new LcSkeletalPose(Map.of("bone", new LcTransform(new Vec3(3, 0, 0), new Quaternionf(), new Vec3(1, 1, 1))));
+		LcAnimationBoneAdapter.apply(lower, bones, 1, Map.of());
+		LcAnimationBoneAdapter.apply(upper, bones, 1, Map.of("bone", 0.0));
+		assertEquals(16F, snapshot.getTranslateX());
+		LcAnimationBoneAdapter.apply(upper, bones, 1, Map.of("bone", 0.5));
+		assertEquals(32F, snapshot.getTranslateX());
 	}
 
 	@Test

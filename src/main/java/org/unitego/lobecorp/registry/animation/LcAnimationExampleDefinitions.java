@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.registry.animation;
 
+import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangContext;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.unitego.lobecorp.Lobecorp;
@@ -8,7 +10,6 @@ import org.unitego.lobecorp.animation.demo.LcAnimationDemo;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemoSession;
 import org.unitego.lobecorp.animation.demo.LcPlayerAnimationDemo;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.Map;
@@ -23,6 +24,7 @@ public interface LcAnimationExampleDefinitions {
 	String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
 
 	public static void init() {
+		LcMolangContext.registerQuery(LcAnimationDemo.FLOURISH_QUERY, LcAnimationDemo.FLOURISH_PARAMETER);
 	}
 
 	private static LcAnimationDefinitionRef register(String path, Supplier<LcAnimationDefinition> definition) {
@@ -60,17 +62,12 @@ public interface LcAnimationExampleDefinitions {
 						LcAnimationDemo.ANIMATION_NAME)
 				.editAnimation(LcAnimationExampleDefinitions::addHeadRotation)
 				.editAnimation(LcAnimationExampleDefinitions::addPlayerDraw)
-				.query(LcAnimationDemo.FLOURISH_QUERY, LcAnimationExampleDefinitions::flourish)
 				.onTick(LcAnimationDemoSession::tick)
 				.at(0, LcAnimationDemoSession::attachBlade)
 				.at(LcAnimationDemo.HAND_TIME, LcAnimationDemoSession::moveToHand)
 				.at(LcAnimationDemo.WORLD_TIME, LcAnimationDemoSession::moveToWorld)
 				.onStop(LcAnimationDemoSession::finish)
 				.build();
-	}
-
-	private static double flourish(LcAnimationContext context) {
-		return context.get(LcAnimationDemo.FLOURISH_PARAMETER);
 	}
 
 	private static void addPlayerDraw(JsonObject animation) {

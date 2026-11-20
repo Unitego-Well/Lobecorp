@@ -1,7 +1,8 @@
-package org.unitego.lobecorp.animation.adapter.geckolib;
+package org.unitego.lobecorp.animation.bench;
 
 import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MathValue;
+import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.loading.math.Operator;
 import com.mojang.datafixers.util.Either;
 import org.jspecify.annotations.NullMarked;
@@ -9,6 +10,11 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
 
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -19,7 +25,13 @@ public class LcMolangParser extends MathParser {
 	private static final String INVALID_ASSIGNMENT = "Molang 赋值目标必须是变量";
 	private static final ILcAnimationQueries EMPTY_QUERIES = _ -> 0;
 
-	private final ThreadLocal<@Nullable ILcAnimationQueries> activeQueries = new ThreadLocal<>();
+	private static final ThreadLocal<@Nullable ILcAnimationQueries> ACTIVE_QUERIES = new ThreadLocal<>();
+	private static final Map<String, String> QUERY_PARAMETERS = new ConcurrentHashMap<>();
+	private final Set<String> queryNames = new LinkedHashSet<>();
+
+	public Set<String> queryNames() {
+		return Set.copyOf(queryNames);
+	}
 
 	public LcMolangParser() {
 		super();
@@ -42,17 +54,36 @@ public class LcMolangParser extends MathParser {
 	}
 
 	public <T> T evaluate(ILcAnimationQueries queries, Supplier<T> evaluation) {
+		return withQueries(queries, evaluation);
+	}
+
+	public static <T> T withQueries(ILcAnimationQueries queries, Supplier<T> evaluation) {
 		Objects.requireNonNull(queries);
-		var previous = activeQueries.get();
-		activeQueries.set(queries);
+		var previous = ACTIVE_QUERIES.get();
+		var temporary = new HashMap<String, Double>();
+		ACTIVE_QUERIES.set(new ILcAnimationQueries() {
+			@Override
+			public double get(String name) {
+				return name.startsWith("temp.") ? temporary.getOrDefault(name, 0.0) : queries.get(name);
+			}
+
+			@Override
+			public void set(String name, double value) {
+				if (name.startsWith("temp.")) {
+					temporary.put(name, value);
+				} else {
+					queries.set(name, value);
+				}
+			}
+		});
 
 		try {
 			return evaluation.get();
 		} finally {
 			if (previous == null) {
-				activeQueries.remove();
+				ACTIVE_QUERIES.remove();
 			} else {
-				activeQueries.set(previous);
+				ACTIVE_QUERIES.set(previous);
 			}
 		}
 	}
@@ -71,9 +102,15 @@ public class LcMolangParser extends MathParser {
 
 		var negative = name.startsWith("-");
 		var variableName = normalize(negative ? name.substring(1) : name);
+		if (variableName.startsWith("query.")) {
+			queryNames.add(variableName);
+		}
+		if (QUERY_PARAMETERS.containsKey(variableName)) {
+			return super.compileSingleValue(Either.left(negative ? "-" + variableName : variableName));
+		}
 		MathValue variable = _ -> read(variableName);
 
-		return Optional.of(negative ? _ -> -variable.get(null) : variable);
+		return Optional.of(negative ? state -> -variable.get(state) : variable);
 	}
 
 	@Override
@@ -93,9 +130,12 @@ public class LcMolangParser extends MathParser {
 			}
 
 			var variableName = normalize(name);
+			if (variableName.startsWith("query.")) {
+				throw new IllegalArgumentException(INVALID_ASSIGNMENT);
+			}
 			var value = parseSymbols(symbols.subList(index + 1, symbols.size()));
-			return Optional.of(_ -> {
-				context().set(variableName, value.get(null));
+			return Optional.of(state -> {
+				context().set(variableName, value.get(state));
 				return 0;
 			});
 		}
@@ -116,11 +156,28 @@ public class LcMolangParser extends MathParser {
 			case "e" -> Math.E;
 			case "true" -> 1;
 			case "false" -> 0;
-			default -> context().get(name);
+			default -> query(name);
 		};
 	}
 
-	private ILcAnimationQueries context() {
-		return Objects.requireNonNullElse(activeQueries.get(), EMPTY_QUERIES);
+	public static double query(String name) {
+		return resolveQuery(context(), name);
+	}
+
+	private static double resolveQuery(ILcAnimationQueries queries, String name) {
+		var canonical = normalize(name);
+		var parameter = QUERY_PARAMETERS.get(canonical);
+		return queries.get(parameter == null ? name : parameter);
+	}
+
+	public static void registerQuery(String name, String parameter) {
+		var queryName = normalize(name);
+		var parameterName = normalize(parameter);
+		MolangQueries.setVariableFunction(queryName, _ -> query(parameterName));
+		QUERY_PARAMETERS.put(queryName, parameterName);
+	}
+
+	private static ILcAnimationQueries context() {
+		return Objects.requireNonNullElse(ACTIVE_QUERIES.get(), EMPTY_QUERIES);
 	}
 }

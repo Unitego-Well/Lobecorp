@@ -5,6 +5,8 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.AnimationController.AnimationStateHandler;
 import com.geckolib.animation.RawAnimation;
 
+import java.util.Set;
+
 /// 按项目的遮罩、混合与过渡规则构建 GeckoLib 动画控制器。
 public class LcAnimationControllerBuilder<T extends GeoAnimatable> {
 	private final AnimationController<T> controller;
@@ -17,6 +19,11 @@ public class LcAnimationControllerBuilder<T extends GeoAnimatable> {
 
 	public LcAnimationControllerBuilder<T> blendType(LcControllerBlendType blendType) {
 		this.transitions.lobecorp$setBlendType(blendType);
+		return this;
+	}
+
+	public LcAnimationControllerBuilder<T> boneMask(LcBoneMask mask) {
+		LcAnimationControllerMask.of(controller).lobecorp$addMask(mask);
 		return this;
 	}
 
@@ -62,6 +69,12 @@ public class LcAnimationControllerBuilder<T extends GeoAnimatable> {
 
 	public LcAnimationControllerBuilder<T> triggerableAnim(String name, RawAnimation animation) {
 		this.controller.triggerableAnim(name, animation);
+		return this;
+	}
+
+	/// 标记移动片段；移动片段之间切换时继续采样退场动画并按固定时长交叉过渡。
+	public LcAnimationControllerBuilder<T> movement(int transitionTicks, RawAnimation... animations) {
+		this.transitions.lobecorp$setMovementTransition(transitionTicks, Set.of(animations));
 		return this;
 	}
 

@@ -10,12 +10,14 @@ import net.minecraft.server.packs.metadata.MetadataSectionType;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -95,10 +97,10 @@ public final class AnimationDataPackProjection {
 		var prepared = snapshot;
 		if (prepared == null) {
 			try {
-				prepared = prepare(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get());
+				prepared = prepare(FMLPaths.GAMEDIR.get());
 				snapshot = prepared;
 			} catch (IOException exception) {
-				throw new java.io.UncheckedIOException(exception);
+				throw new UncheckedIOException(exception);
 			}
 		}
 		for (var pack : packs) {

@@ -1,13 +1,14 @@
 package org.unitego.lobecorp.animation.pose;
 
+import com.geckolib.loading.math.MathParser;
+import com.google.gson.JsonObject;
+
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.loading.definition.animation.ActorAnimations;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.adapter.geckolib.LcGeckoPoseEvaluator;
-import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangParser;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 
 import java.util.*;
@@ -20,14 +21,12 @@ public class LcAnimationClip {
 	private final double durationSeconds;
 	private final boolean looping;
 	private final Animation animation;
-	private final LcMolangParser expressions;
 	private final Map<String, Set<Channel>> channels;
 
-	private LcAnimationClip(double durationSeconds, boolean looping, Animation animation, LcMolangParser expressions) {
+	private LcAnimationClip(double durationSeconds, boolean looping, Animation animation) {
 		this.durationSeconds = durationSeconds;
 		this.looping = looping;
 		this.animation = animation;
-		this.expressions = expressions;
 		var ownership = new LinkedHashMap<String, Set<Channel>>();
 		for (var bone : animation.boneAnimations()) {
 			var selected = EnumSet.noneOf(Channel.class);
@@ -53,9 +52,24 @@ public class LcAnimationClip {
 		return channels;
 	}
 
+	public Animation animation() {
+		return animation;
+	}
+
+	public static LcAnimationClip baked(Animation animation) {
+		return new LcAnimationClip(animation.length(), animation.loopType() == LoopType.LOOP,
+				animation);
+	}
+
 	@SuppressWarnings("UnstableApiUsage")
 	public static Batch parseAll(String animationJson) {
-		return compileAll(ActorAnimations.GSON.fromJson(animationJson, ActorAnimations.class));
+		var definitions = ActorAnimations.GSON.fromJson(animationJson, ActorAnimations.class);
+		return compileAll(definitions);
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
+	public static Batch parseAll(JsonObject animation) {
+		return compileAll(ActorAnimations.GSON.fromJson(animation, ActorAnimations.class));
 	}
 
 	/// 同一动画文件只解析一次；每个名称仍使用独立的 LC Molang 解析器。
@@ -65,10 +79,11 @@ public class LcAnimationClip {
 		var animations = Objects.requireNonNull(definitions.animations());
 		Map<String, LcAnimationClip> clips = new LinkedHashMap<>();
 		Map<String, String> failures = new LinkedHashMap<>();
+		var nativeParser = MathParser.createWithDeduplication();
 
 		for (var name : animations.keySet()) {
 			try {
-				clips.put(name, compile(definitions, name));
+				clips.put(name, compile(definitions, name, nativeParser));
 			} catch (RuntimeException exception) {
 				failures.put(name, failure(exception));
 			}
@@ -79,23 +94,22 @@ public class LcAnimationClip {
 
 	@SuppressWarnings("UnstableApiUsage")
 	public static LcAnimationClip parse(String animationJson, String animationName) {
-		return compile(ActorAnimations.GSON.fromJson(animationJson, ActorAnimations.class), animationName);
+		return compile(ActorAnimations.GSON.fromJson(animationJson, ActorAnimations.class), animationName,
+				MathParser.createWithDeduplication());
 	}
 
 	@SuppressWarnings("UnstableApiUsage")
-	private static LcAnimationClip compile(ActorAnimations definitions, String animationName) {
+	private static LcAnimationClip compile(ActorAnimations definitions, String animationName, MathParser nativeParser) {
 		var animation = Objects.requireNonNull(definitions.animations().get(animationName),
 				MISSING_ANIMATION + animationName);
-		var parser = new LcMolangParser();
-		var nativeAnimation = new ActorAnimations(definitions.formatVersion(), Map.of(animationName, animation))
-				.bake(Lobecorp.id("runtime_animation"), parser).getAnimation(animationName);
+		var nativeAnimation = animation.bake(animationName, nativeParser);
 		var duration = nativeAnimation.length();
 
 		if (!Double.isFinite(duration) || duration < 0) {
 			throw new IllegalArgumentException(INVALID_DURATION + animationName);
 		}
 
-		return new LcAnimationClip(duration, nativeAnimation.loopType() == LoopType.LOOP, nativeAnimation, parser);
+		return new LcAnimationClip(duration, nativeAnimation.loopType() == LoopType.LOOP, nativeAnimation);
 	}
 
 	private static String failure(Exception exception) {
@@ -122,7 +136,7 @@ public class LcAnimationClip {
 		var sampleTime = Math.clamp(seconds, 0, durationSeconds);
 		var context = new SampleQueries(Objects.requireNonNull(queries), sampleTime);
 		return LcGeckoPoseEvaluator.sample(AnimationPoint.createFor(animation, null, animation.loopType(), sampleTime),
-				expressions, context, 0);
+				context, 0);
 	}
 
 	/// 批量编译结果；失败项单独保留，不覆盖其他已成功编译的动画。

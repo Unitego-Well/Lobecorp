@@ -1,17 +1,19 @@
 package org.unitego.lobecorp.registry.animation;
 
-import com.google.common.base.Suppliers;
+import org.unitego.lobecorp.Lobecorp;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.definition.LcMirroredAnimationDefinition;
 import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
 import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /// 仅保存代码定义的延迟入口；世界、资源版本和播放状态不存放在此处。
@@ -35,6 +37,10 @@ public class LcAnimationDefinitions {
 		return reference.resolve();
 	}
 
+	public static Optional<LcAnimationDefinition> find(Identifier id) {
+		return Optional.ofNullable(DEFINITIONS.get(id)).map(LcAnimationDefinitionRef::resolve);
+	}
+
 	public static LcAnimationDefinitionRef registerMirrored(Identifier id, LcAnimationDefinitionRef original,
 	                                                       LcAnimationMirror mirror) {
 		Objects.requireNonNull(mirror);
@@ -43,7 +49,7 @@ public class LcAnimationDefinitions {
 		}
 
 		var reference = register(id,
-				Suppliers.memoize(() -> new LcMirroredAnimationDefinition(id, original.resolve(), mirror)));
+				() -> new LcMirroredAnimationDefinition(id, original.resolve(), mirror));
 		DERIVED.add(reference);
 		return reference;
 	}
@@ -51,9 +57,20 @@ public class LcAnimationDefinitions {
 	public static void prepareDerived(LcAnimationResources resources) {
 		for (var reference : DERIVED) {
 			if (reference.resolve() instanceof LcMirroredAnimationDefinition mirrored) {
-				mirrored.derive(resources.resolve(mirrored.modelId(), mirrored.animationId()));
+				try {
+					var content = LcGeckoResources.serverDerived(reference.id(), mirrored,
+							resources.resolve(mirrored.modelId(), mirrored.animationId()));
+					LcGeckoResources.serverAnimation(content, mirrored.animationName());
+					LcGeckoResources.publishAnimation(content.animationId(), LcGeckoResources.serverAnimations(content));
+				} catch (RuntimeException exception) {
+					Lobecorp.LOGGER.error("镜像动画准备失败：{}", reference.id(), exception);
+				}
 			}
 		}
+	}
+
+	public static List<LcAnimationDefinitionRef> mirrored() {
+		return List.copyOf(DERIVED);
 	}
 
 	public static LcAnimationDefinition resolve(Identifier id) {

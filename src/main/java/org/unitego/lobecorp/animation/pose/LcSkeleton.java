@@ -1,7 +1,10 @@
 package org.unitego.lobecorp.animation.pose;
 
 import com.geckolib.loading.definition.geometry.Geometry;
+import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.loading.definition.geometry.GeometryBone;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonObject;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Quaternionf;
@@ -23,17 +26,33 @@ public class LcSkeleton {
 
 	private final Map<String, Bone> bones;
 	private final @Nullable LcPlayerRig playerRig;
+	private final Map<String, List<Cube>> cubes;
 
-	private LcSkeleton(Map<String, Bone> bones, @Nullable LcPlayerRig playerRig) {
+	private LcSkeleton(Map<String, Bone> bones, @Nullable LcPlayerRig playerRig, Map<String, List<Cube>> cubes) {
 		this.bones = Collections.unmodifiableMap(new LinkedHashMap<>(bones));
 		this.playerRig = playerRig;
+		this.cubes = Map.copyOf(cubes);
 		validateHierarchy();
 	}
 
 	@SuppressWarnings("UnstableApiUsage")
 	public static LcSkeleton parse(String modelJson) {
 		// 版本适配点：复用 GeckoLib 5.5.2 的完整 GeoJSON 解析，不创建渲染骨骼或模型。
-		var geometry = Geometry.GSON.fromJson(modelJson, Geometry.class);
+		return parse(JsonParser.parseString(modelJson).getAsJsonObject());
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
+	public static LcSkeleton parse(JsonObject json) {
+		return fromGeometry(Geometry.GSON.fromJson(json, Geometry.class), json);
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
+	public static LcSkeleton fromGeometry(Geometry geometry, JsonObject json) {
+		return fromGeometry(geometry, json, null);
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
+	public static LcSkeleton fromGeometry(Geometry geometry, JsonObject json, @Nullable BakedGeoModel baked) {
 		var definitions = geometry.definitions();
 
 		if (definitions.length == 0) {
@@ -45,7 +64,7 @@ public class LcSkeleton {
 
 		if (sourceBones != null) {
 			for (var source : sourceBones) {
-				var bone = parseBone(source);
+				var bone = parseBone(source, baked);
 
 				if (result.putIfAbsent(bone.name(), bone) != null) {
 					throw new IllegalArgumentException(DUPLICATE_BONE + bone.name());
@@ -53,11 +72,41 @@ public class LcSkeleton {
 			}
 		}
 
-		return new LcSkeleton(result, LcPlayerRig.parse(modelJson));
+		return new LcSkeleton(result, LcPlayerRig.parse(json), parseCubes(sourceBones));
 	}
 
 	@SuppressWarnings("UnstableApiUsage")
-	private static Bone parseBone(GeometryBone source) {
+	private static Map<String, List<Cube>> parseCubes(GeometryBone @Nullable [] bones) {
+		Map<String, List<Cube>> result = new LinkedHashMap<>();
+		if (bones == null) {
+			return result;
+		}
+		for (var bone : bones) {
+			var entries = bone.cubes();
+			if (entries == null) {
+				continue;
+			}
+			var cubes = new ArrayList<Cube>();
+			for (var cube : entries) {
+				var inflate = cube.inflate() == null ? bone.inflate() : cube.inflate();
+				cubes.add(new Cube(cube.origin() == null ? Vec3.ZERO : cube.origin(),
+						cube.size() == null ? Vec3.ZERO : cube.size(), cube.pivot(),
+						cube.rotation() == null ? Vec3.ZERO : cube.rotation(), inflate == null ? 0 : inflate));
+			}
+			result.put(bone.name(), List.copyOf(cubes));
+		}
+		return result;
+	}
+
+	public List<Cube> cubes(String bone) {
+		return cubes.getOrDefault(bone, List.of());
+	}
+
+	public record Cube(Vec3 origin, Vec3 size, @Nullable Vec3 pivot, Vec3 rotation, double inflate) {
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
+	private static Bone parseBone(GeometryBone source, @Nullable BakedGeoModel baked) {
 		var locators = new LinkedHashMap<String, LcTransform>();
 
 		if (source.locators() != null) {
@@ -70,6 +119,13 @@ public class LcSkeleton {
 			}
 		}
 
+		var nativeBone = baked == null ? null : baked.getBone(source.name()).orElse(null);
+		if (nativeBone != null) {
+			var parent = nativeBone.parent();
+			return new Bone(source.name(), parent == null ? null : parent.name(),
+					new Vec3(-nativeBone.pivotX(), nativeBone.pivotY(), -nativeBone.pivotZ()).scale(1 / MODEL_UNITS_PER_BLOCK),
+					new Vec3(-nativeBone.baseRotX(), nativeBone.baseRotY(), -nativeBone.baseRotZ()), locators);
+		}
 		return new Bone(source.name(), source.parent(), sourcePosition(source.pivot()),
 				sourceRotation(source.rotation()), locators);
 	}
@@ -99,18 +155,27 @@ public class LcSkeleton {
 		return boneMatrix(pose, requireBone(bone), worldRoot);
 	}
 
+	public Matrix4d anchorMatrix(LcSkeletalPose pose, String bone, @Nullable String locator, LcTransform worldRoot) {
+		return locator == null ? boneMatrix(pose, bone, worldRoot) : locatorMatrix(pose, bone, locator, worldRoot);
+	}
+
 	public LcTransform locatorTransform(LcSkeletalPose pose, String bone, String locator, LcTransform worldRoot) {
 		return LcTransform.fromMatrix(locatorMatrix(pose, bone, locator, worldRoot));
 	}
 
 	public Matrix4d locatorMatrix(LcSkeletalPose pose, String bone, String locator, LcTransform worldRoot) {
 		var definition = requireBone(bone);
-		var local = Objects.requireNonNull(definition.locators().get(locator), MISSING_LOCATOR + bone + "/" + locator);
+		return boneMatrix(pose, definition, worldRoot).mul(locatorOffset(definition, locator));
+	}
+
+	public Matrix4d locatorOffset(String bone, String locator) {
+		return locatorOffset(requireBone(bone), locator);
+	}
+
+	private static Matrix4d locatorOffset(Bone definition, String locator) {
+		var local = Objects.requireNonNull(definition.locators().get(locator), MISSING_LOCATOR + definition.name() + "/" + locator);
 		var pivot = definition.pivot();
-		var matrix = boneMatrix(pose, definition, worldRoot)
-				.translate(-pivot.x, -pivot.y, -pivot.z)
-				.mul(local.matrix());
-		return matrix;
+		return new Matrix4d().translation(-pivot.x, -pivot.y, -pivot.z).mul(local.matrix());
 	}
 
 	private Matrix4d boneMatrix(LcSkeletalPose pose, Bone target, LcTransform worldRoot) {

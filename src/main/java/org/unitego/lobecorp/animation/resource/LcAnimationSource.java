@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.animation.resource;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -41,8 +40,13 @@ public class LcAnimationSource {
 	}
 
 	public LcAnimationContent derive(LcAnimationContent source) {
-		var model = JsonParser.parseString(source.modelJson()).getAsJsonObject();
-		var animation = JsonParser.parseString(source.animationJson()).getAsJsonObject();
+		if (modelEdits.isEmpty() && animationEdits.isEmpty()
+				&& modelId.equals(source.modelId()) && animationId.equals(source.animationId())) {
+			return source;
+		}
+
+		var model = source.copyModelDefinition();
+		var animation = source.copyAnimationDefinition();
 		modelEdits.forEach(edit -> edit.accept(model));
 		animationEdits.forEach(edit -> edit.accept(animation));
 		return LcAnimationContent.of(modelId, animationId, model.toString(), animation.toString());

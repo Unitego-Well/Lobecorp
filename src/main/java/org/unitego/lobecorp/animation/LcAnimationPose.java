@@ -22,7 +22,11 @@ import java.util.*;
 public class LcAnimationPose {
 	protected static Pose createPose(RenderPassInfo<?> renderPassInfo, ControllerState sourceState, AnimationController<?> controller,
 	                                 LcControllerBlendType blendType) {
-		AnimationPoint animationPoint = sourceState.animationPoint();
+		return createPose(renderPassInfo, sourceState.animationPoint(), sourceState, controller, blendType);
+	}
+
+	protected static Pose createPose(RenderPassInfo<?> renderPassInfo, AnimationPoint animationPoint, ControllerState sourceState,
+	                                 AnimationController<?> controller, LcControllerBlendType blendType) {
 		var sampleState = new ControllerState(animationPoint, null, -1, 0, false,
 				sourceState.easingOverride(), sourceState.renderState(), sourceState.queryValues());
 		if ((Object) sourceState instanceof LcAnimationLodStateAccess source && (Object) sampleState instanceof LcAnimationLodStateAccess target) {
@@ -133,7 +137,7 @@ public class LcAnimationPose {
 
 	protected static void applyPose(Pose pose, double weight, boolean additive, LcRotationTransitionMode rotationTransitionMode,
 	                                AnimationController<?> controller, BoneSnapshots snapshots,
-	                                RotationHistory rotations, double renderAge) {
+	                                RotationHistory rotations, double renderAge, Map<String, Double> boneWeights) {
 		rotations.beginFrame(renderAge, rotationTransitionMode, additive);
 		if (pose == null || weight <= 0) {
 			return;
@@ -144,9 +148,13 @@ public class LcAnimationPose {
 				continue;
 			}
 
+			double effective = weight * boneWeights.getOrDefault(channel.boneName(), 1.0);
+			if (effective <= 0) {
+				continue;
+			}
 			BoneSnapshot layer = pose.bones.get(channel.boneName());
 			snapshots.get(channel.boneName()).ifPresent(target ->
-					mixTransform(target, layer, channel.transform(), weight, additive, rotationTransitionMode, rotations, channel.boneName())
+					mixTransform(target, layer, channel.transform(), effective, additive, rotationTransitionMode, rotations, channel.boneName())
 			);
 		}
 	}

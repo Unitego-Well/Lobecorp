@@ -54,4 +54,47 @@ public record LcSkeletalPose(Map<String, LcTransform> bones, Map<String, Vec3> e
 		angles.remove(bone);
 		return new LcSkeletalPose(result, angles);
 	}
+
+	public LcSkeletalPose overlay(LcSkeletalPose overrides) {
+		if (overrides.bones().isEmpty()) {
+			return this;
+		}
+
+		var result = new LinkedHashMap<>(bones);
+		var angles = new LinkedHashMap<>(eulerRotations);
+		result.putAll(overrides.bones());
+		overrides.bones().keySet().forEach(angles::remove);
+		angles.putAll(overrides.eulerRotations());
+		return new LcSkeletalPose(result, angles);
+	}
+
+	public LcSkeletalPose interpolateFrom(LcSkeletalPose previous, double weight) {
+		if (bones.isEmpty() || previous.bones.isEmpty() || weight >= 1 || equals(previous)) {
+			return this;
+		}
+
+		var result = new LinkedHashMap<>(bones);
+		var angles = new LinkedHashMap<>(eulerRotations);
+		for (var entry : bones.entrySet()) {
+			var bone = entry.getKey();
+			var before = previous.bones.get(bone);
+			if (before == null) {
+				continue;
+			}
+
+			var target = before.interpolate(entry.getValue(), weight);
+			var oldAngles = previous.eulerRotations.get(bone);
+			var newAngles = eulerRotations.get(bone);
+			if (oldAngles != null && newAngles != null) {
+				var interpolated = oldAngles.lerp(newAngles, weight);
+				angles.put(bone, interpolated);
+				target = new LcTransform(target.position(), target.rotation()
+						.rotationZYX((float) interpolated.z, (float) interpolated.y, (float) interpolated.x), target.scale());
+			} else {
+				angles.remove(bone);
+			}
+			result.put(bone, target);
+		}
+		return new LcSkeletalPose(result, angles);
+	}
 }

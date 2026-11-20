@@ -1,11 +1,12 @@
 package org.unitego.lobecorp.animation.runtime;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
@@ -19,6 +20,7 @@ import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil.Event;
@@ -53,6 +55,7 @@ public class LcAnimationInstance {
 	private LcPlayerAnimationPolicy playerPolicy;
 	private long startedTick;
 	private long stoppedTick = -1;
+	private long visualRetirementTick = -1;
 	private long playbackRevision;
 	private LcAnimationTermination termination = LcAnimationTermination.NONE;
 	private double timeSeconds;
@@ -60,8 +63,11 @@ public class LcAnimationInstance {
 	private boolean paused;
 	private long freezeUntilTick;
 	private boolean stopped;
+	private boolean visualRetirement;
+	private Set<HumanoidArm> visualItemArms = Set.of();
 	private boolean finishPending;
 	private boolean automaticStop = true;
+	private boolean stopAfterFirstPass;
 	private int startedBehaviorCount;
 	private long lastTick = Long.MIN_VALUE;
 	private long timelineRevision;
@@ -80,7 +86,7 @@ public class LcAnimationInstance {
 		this.definition = definition;
 		this.playerPolicy = definition.playerPolicy();
 		this.startedTick = level.getGameTime();
-		installContent(definition.derive(source));
+		installContent(LcGeckoResources.serverDerived(definitionId, definition, source));
 		this.behaviors = definition.createBehaviors();
 		var sampled = sampleResult(0, 0, parameters);
 		rawPose = sampled.pose();
@@ -95,7 +101,10 @@ public class LcAnimationInstance {
 
 		for (var name : names) {
 			bones.put(name, modified.get(name));
-			rotations.put(name, modified.rotationAngles(name));
+			var angles = modified.eulerRotations().get(name);
+			if (angles != null) {
+				rotations.put(name, angles);
+			}
 		}
 
 		return new LcSkeletalPose(bones, rotations);
@@ -145,12 +154,26 @@ public class LcAnimationInstance {
 		return timeSeconds;
 	}
 
+	public boolean completedFirstPass() {
+		return timeSeconds >= clip.durationSeconds();
+	}
+
 	public LcSkeletalPose pose() {
 		return pose;
 	}
 
 	public boolean isStopped() {
+		return stopped || visualRetirement;
+	}
+
+	public boolean isFullyStopped() {
 		return stopped;
+	}
+
+	public void setVisualItemArms(Set<HumanoidArm> arms) {
+		if (!isStopped()) {
+			visualItemArms = Set.copyOf(arms);
+		}
 	}
 
 	public LcAnimationTermination termination() {
@@ -205,6 +228,76 @@ public class LcAnimationInstance {
 		}
 	}
 
+	public void removeParameter(String name) {
+		if (stopped || name == null || name.isBlank()) {
+			return;
+		}
+		var key = name.replace("variable.", "v.").replace("temp.", "t.");
+		if (key.startsWith("q.") || key.startsWith("query.")) {
+			return;
+		}
+		if (!key.startsWith("v.") && !key.startsWith("t.")) {
+			key = "v." + key;
+		}
+		var previous = parameters.remove(key);
+		if (previous == null) {
+			return;
+		}
+		try {
+			rebasePose();
+		} catch (RuntimeException | Error exception) {
+			parameters.put(key, previous);
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画参数删除失败，已保留原参数：{}", name, exception);
+		}
+	}
+
+	/// 批量写入参数只重建一次采样基线；无效项忽略，全部未变化时不触发重采样。
+	public void setParameters(Map<String, Double> values) {
+		if (stopped || values == null || values.isEmpty()) {
+			return;
+		}
+
+		var previousParameters = new LinkedHashMap<>(parameters);
+		boolean changed = false;
+		for (var entry : values.entrySet()) {
+			String name = entry.getKey();
+			Double value = entry.getValue();
+			if (name == null || value == null || !Double.isFinite(value)) {
+				continue;
+			}
+
+			String parameter = name.replace("variable.", "v.").replace("temp.", "t.");
+			if (parameter.startsWith("q.") || parameter.startsWith("query.")) {
+				continue;
+			}
+			if (!parameter.startsWith("v.") && !parameter.startsWith("t.")) {
+				parameter = "v." + parameter;
+			}
+
+			Double previous = parameters.put(parameter, value);
+			if (previous == null || Double.compare(previous, value) != 0) {
+				changed = true;
+			}
+		}
+		if (!changed) {
+			return;
+		}
+
+		try {
+			rebasePose();
+		} catch (RuntimeException | Error exception) {
+			parameters.clear();
+			parameters.putAll(previousParameters);
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("动画参数批量更新失败，已保留原参数", exception);
+		}
+	}
+
 	public Map<String, Double> parameters() {
 		return Map.copyOf(parameters);
 	}
@@ -216,7 +309,7 @@ public class LcAnimationInstance {
 			return;
 		}
 
-		var sampled = sampleResult(sampleTime(timeSeconds), 0, new LinkedHashMap<>(parameters));
+		var sampled = sampleResult(timeSeconds, 0, new LinkedHashMap<>(parameters));
 		var consumed = consumeRootChannels(sampled.pose());
 		var overrides = consumeOverrideRootChannels(sampled.overrides());
 		rawPose = sampled.pose();
@@ -240,6 +333,12 @@ public class LcAnimationInstance {
 		}
 	}
 
+	/// 播完一次片段后停止，允许技能将停末帧片段作为一次性表现释放。
+	public void stopAfterFirstPass() {
+		stopAfterFirstPass = true;
+		automaticStop = true;
+	}
+
 	public void setPaused(boolean value) {
 		paused = value;
 	}
@@ -254,7 +353,7 @@ public class LcAnimationInstance {
 		timeSeconds = seconds;
 
 		try {
-			var sampled = sampleResult(sampleTime(seconds), 0, new LinkedHashMap<>(parameters));
+			var sampled = sampleResult(seconds, 0, new LinkedHashMap<>(parameters));
 			var consumed = consumeRootChannels(sampled.pose());
 			rawPose = sampled.pose();
 			poseOverrides = consumeOverrideRootChannels(sampled.overrides());
@@ -283,12 +382,13 @@ public class LcAnimationInstance {
 		var previousClip = clip;
 
 		try {
-			var model = JsonParser.parseString(content.modelJson()).getAsJsonObject();
-			var animation = JsonParser.parseString(content.animationJson()).getAsJsonObject();
+			var model = content.copyModelDefinition();
+			var animation = content.copyAnimationDefinition();
 			modelEdit.accept(model);
 			animationEdit.accept(animation);
-			installContent(LcAnimationContent.of(content.modelId(), content.animationId(), model.toString(), animation.toString()));
-			var sampled = sampleResult(sampleTime(timeSeconds), 0, new LinkedHashMap<>(parameters));
+			var edited = LcAnimationContent.of(content.modelId(), content.animationId(), model, animation);
+			installContent(LcGeckoResources.prepareServerContent(edited));
+			var sampled = sampleResult(timeSeconds, 0, new LinkedHashMap<>(parameters));
 			var consumed = consumeRootChannels(sampled.pose());
 			rawPose = sampled.pose();
 			poseOverrides = consumeOverrideRootChannels(sampled.overrides());
@@ -329,11 +429,17 @@ public class LcAnimationInstance {
 		return paused || level.getGameTime() < freezeUntilTick;
 	}
 
-	public LcTransform sampleAnchor(double seconds, String bone, @org.jspecify.annotations.Nullable String locator) {
-		var sampled = consumeRootChannels(sample(sampleTime(seconds), new LinkedHashMap<>(parameters)));
+	public LcTransform sampleAnchor(double seconds, String bone, @Nullable String locator) {
+		return LcTransform.fromMatrix(anchorMatrix(samplePose(seconds), bone, locator));
+	}
+
+	public LcSkeletalPose samplePose(double seconds) {
+		return consumeRootChannels(sample(seconds, new LinkedHashMap<>(parameters)));
+	}
+
+	public Matrix4d anchorMatrix(LcSkeletalPose sampled, String bone, @Nullable String locator) {
 		var root = ownerTarget.transform();
-		return locator == null ? skeleton.boneTransform(sampled, bone, root)
-				: skeleton.locatorTransform(sampled, bone, locator, root);
+		return skeleton.anchorMatrix(sampled, bone, locator, root);
 	}
 
 	/// 仅此入口创建的绑定随本次播放释放；独立绑定不归动画所有。
@@ -400,6 +506,13 @@ public class LcAnimationInstance {
 			return;
 		}
 
+		if (visualRetirement) {
+			double delta = clockPaused() ? 0 : speed / TICKS_PER_SECOND;
+			timeSeconds = clip.looping() ? timeSeconds + delta
+					: Math.min(timeSeconds + delta, clip.durationSeconds());
+			return;
+		}
+
 		if (finishPending) {
 			stop(LcAnimationTermination.FINISHED);
 			return;
@@ -432,11 +545,11 @@ public class LcAnimationInstance {
 		double previousTime = timeSeconds;
 		var beforeSampling = new LinkedHashMap<>(parameters);
 		var previousPose = beforeTick.equals(parameters) ? rawPose
-				: sample(sampleTime(previousTime), new LinkedHashMap<>(beforeSampling));
+				: sample(previousTime, new LinkedHashMap<>(beforeSampling));
 		timeSeconds = clip.looping() ? timeSeconds + delta
 				: Math.clamp(timeSeconds + delta, previousTime, Math.max(previousTime, clip.durationSeconds()));
 		lastDeltaSeconds = timeSeconds - previousTime;
-		var sampled = sampleResult(sampleTime(timeSeconds), lastDeltaSeconds, parameters);
+		var sampled = sampleResult(timeSeconds, lastDeltaSeconds, parameters);
 		rawPose = sampled.pose();
 		poseOverrides = consumeOverrideRootChannels(sampled.overrides());
 		applyRootMotion(previousPose, previousTime, beforeSampling);
@@ -449,13 +562,25 @@ public class LcAnimationInstance {
 		fireActions(previousTime, timeSeconds);
 
 		if (!stopped && revision == timelineRevision) {
-			finishPending = automaticStop && !clip.looping() && !clip.holdsLastFrame()
+			finishPending = automaticStop && (stopAfterFirstPass || !clip.looping() && !clip.holdsLastFrame())
 					&& timeSeconds >= clip.durationSeconds();
 		}
 	}
 
 	public void stop() {
 		stop(LcAnimationTermination.STOPPED);
+	}
+
+	public void retireVisual() {
+		if (stopped || visualRetirement) {
+			return;
+		}
+
+		visualRetirement = true;
+		visualRetirementTick = level.getGameTime();
+		termination = LcAnimationTermination.STOPPED;
+		timelineRevision++;
+		releaseBehaviors();
 	}
 
 	public void stop(LcAnimationTermination reason) {
@@ -472,6 +597,12 @@ public class LcAnimationInstance {
 		stoppedTick = level.getGameTime();
 		timelineRevision++;
 		logDebug(Event.SERVER_STOP);
+		if (!visualRetirement) {
+			releaseBehaviors();
+		}
+	}
+
+	private void releaseBehaviors() {
 		LcAttachments.releaseWriter(level, ownerTarget.identity(), this);
 		attachments.forEach(LcAttachmentBinding::release);
 		attachments.clear();
@@ -507,7 +638,7 @@ public class LcAnimationInstance {
 				definition.animationName(), timeSeconds, speed, clockPaused(), stopped, pose, context().snapshotParameters(),
 				ownerTarget.transform(), root == null ? null : root.bone(),
 				root == null ? Set.of() : root.axes(), playerPolicy, level.getGameTime(), playbackRevision,
-				startedTick, stoppedTick, termination, poseOverrides);
+				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, visualItemArms);
 	}
 
 	private void installContent(LcAnimationContent next) {
@@ -533,8 +664,13 @@ public class LcAnimationInstance {
 	}
 
 	private SampleResult sampleResult(double seconds, double delta, Map<String, Double> variables) {
-		var context = new LcAnimationContext(this, seconds, delta, variables);
-		LcSkeletalPose sampled = clip.sample(seconds, context);
+		return sampleResult(seconds, sampleTime(seconds), delta, variables);
+	}
+
+	private SampleResult sampleResult(double seconds, double time, double delta, Map<String, Double> variables) {
+		var context = new LcAnimationContext(this, time, delta, variables);
+		LcSkeletalPose sampled = definition.samplePose(context, clip.sample(time, context), seconds, Map.copyOf(variables),
+				name -> LcGeckoResources.serverAnimation(content, name));
 		var ownedBones = new LinkedHashSet<String>();
 
 		for (var behavior : behaviors) {
@@ -577,7 +713,8 @@ public class LcAnimationInstance {
 
 			if (cycles != 0) {
 				Vec3 start = sample(0, new LinkedHashMap<>(variables)).get(root.bone()).position();
-				Vec3 end = sample(duration, new LinkedHashMap<>(variables)).get(root.bone()).position();
+				Vec3 end = sampleResult(duration, duration, 0, new LinkedHashMap<>(variables))
+						.pose().get(root.bone()).position();
 				delta = delta.add(end.subtract(start).scale(cycles));
 			}
 		}

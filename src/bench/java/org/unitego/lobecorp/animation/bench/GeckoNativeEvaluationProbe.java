@@ -5,6 +5,8 @@ import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.animation.state.ControllerState;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.loader.GeckoLibGsonLoader;
@@ -13,7 +15,6 @@ import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4d;
-import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangParser;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 
@@ -129,7 +130,7 @@ public class GeckoNativeEvaluationProbe {
 		return new Compiled(parser, animation, model);
 	}
 
-	private record Compiled(LcMolangParser parser, com.geckolib.cache.animation.Animation animation,
-	                        com.geckolib.cache.model.BakedGeoModel model) {
+	private record Compiled(LcMolangParser parser, Animation animation,
+	                        BakedGeoModel model) {
 	}
 }

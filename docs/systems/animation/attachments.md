@@ -100,7 +100,7 @@ LcAttachedItems.register(binding, stack, ItemDisplayContext.FIXED, null, null);
 尚未开始的显示不提交，也不额外等待一次不可见物品的淡出；`OVERLAP` 允许旧、新对象同时过渡。
 空 ItemStack 在命令、显示登记和快照入口拒绝，命令错误使用中英文翻译键。
 
-物品自身局部 TRS 通过 `LcClientAnimations.visualPose` 读取。默认循环已确认存在跨周期 Euler 回零被旧快照插值解释为反向半圈的问题；客户端现在仅在同一播放修订跨循环时，从同步的派生内容片段采样资源旋转，保留原位移、缩放及代码声明拥有骨骼的绝对结果。修订发生时直接使用当前姿态和世界变换，不混入旧修订。根因证据、缓存及维护边界见[循环边界的旋转跳变](animation-runtime.md#循环边界的旋转跳变)；不要通过改切锚校正或重启物品自身动画掩盖这类采样问题。
+物品自身局部 TRS 通过 `LcClientAnimations.visualPose` 读取。客户端按当前播放时钟采样循环片段，不再插值网络骨骼快照；修订发生时直接使用当前姿态和世界变换，不混入旧修订。见[客户端采样与循环边界](animation-runtime.md#客户端采样与循环边界)。
 
 循环修复不改变服务端实际位置、附着生命周期或物品过渡设置。2026-10-12 后续修复另行处理长淡化中运动旋转目标跨 180° 的换向：`LcAnimationDisplays` 按绑定 UUID 保存物品入场／出场各自的连续相对旋转状态，通过 [LcRotationTransitionUtil](../../../src/main/java/org/unitego/lobecorp/util/animation/LcRotationTransitionUtil.java) 延续分支。显示对象随快照重建时保留状态；动画修订、开始时刻、动画／骨骼标识、过渡设置或模型／动画资源代改变时重新建立状态，停止时刻改变只重置出场状态，注销或世界清理时释放。
 

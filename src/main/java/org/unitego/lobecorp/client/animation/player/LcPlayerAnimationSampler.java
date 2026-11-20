@@ -9,24 +9,17 @@ import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.constant.DataTickets;
-import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.loading.math.MathParser;
-import com.geckolib.loading.math.MathValue;
 import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.loading.math.value.Variable;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.util.ClientUtil;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.datafixers.util.Either;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.adapter.geckolib.LcGeckoPoseEvaluator;
-import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangParser;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
@@ -34,7 +27,8 @@ import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 
 import java.util.*;
 
@@ -42,20 +36,12 @@ import java.util.*;
 @SuppressWarnings("UnstableApiUsage")
 public class LcPlayerAnimationSampler {
 	private static final double TICKS_PER_SECOND = 20;
-	private static final String MISSING_ANIMATION = "玩家动画资源中不存在动画：";
-	private static final String INVALID_TIME = "玩家动画采样时间必须是有限的非负秒数";
-	private static final String UNKNOWN_QUERY = "玩家动画缺少查询提供器：";
 	private static final Map<ClipKey, NativeClip> CLIPS = new HashMap<>();
 	private static @Nullable Object resourceGeneration;
 	private static long resourceRevision;
 
 	public static LcSkeletalPose sample(LcAnimationSnapshot snapshot, double timeSeconds, Player player,
 	                                    AvatarRenderState state, float partialTick) {
-		return sample(snapshot, timeSeconds, player, state, partialTick, snapshot.poseOverrides());
-	}
-
-	public static LcSkeletalPose sample(LcAnimationSnapshot snapshot, double timeSeconds, Player player,
-	                                    AvatarRenderState state, float partialTick, LcSkeletalPose poseOverrides) {
 		if (!Double.isFinite(timeSeconds) || timeSeconds < 0) {
 			return LcSkeletalPose.empty();
 		}
@@ -67,10 +53,16 @@ public class LcPlayerAnimationSampler {
 		var point = clip.timeline().createAnimationPoint(time, null, null);
 		var renderState = (GeoRenderState) state;
 		renderState.addGeckolibData(DataTickets.PARTIAL_TICK, partialTick);
-		renderState.addGeckolibData(DataTickets.IS_MOVING, player.getDeltaMovement().horizontalDistanceSqr() > 0);
+		renderState.addGeckolibData(DataTickets.IS_MOVING, LcClientHeldWeaponAnimations.moving(player));
 		var controller = new SnapshotController(point, time, snapshot.speed());
-		var queries = queries(clip.parser(), snapshot, player, renderState, controller, time, partialTick);
-		return finish(snapshot, LcGeckoPoseEvaluator.sample(point, clip.parser(), queries, partialTick), poseOverrides);
+		var queries = queries(animation, snapshot, player, renderState, controller, time, partialTick);
+		var sampled = LcGeckoPoseEvaluator.sample(point, queries, partialTick);
+		var pose = LcAnimationDefinitions.find(snapshot.definitionId())
+				.map(definition -> definition.samplePose(queries, sampled, timeSeconds, snapshot.parameters(), name -> {
+					var visual = LcGeckoResources.visualClip(snapshot.content(), name);
+					return visual == null ? LcGeckoResources.contentClip(snapshot.content(), name) : visual;
+				})).orElse(sampled);
+		return finish(snapshot, pose.overlay(snapshot.poseOverrides()));
 	}
 
 	private static NativeClip clip(LcAnimationContent content, String name) {
@@ -84,45 +76,38 @@ public class LcPlayerAnimationSampler {
 		}
 
 		return CLIPS.computeIfAbsent(new ClipKey(content.version(), name), _ -> {
-			var parser = new PlayerParser();
-			var json = JsonParser.parseString(animationJson(content)).getAsJsonObject();
-			var selected = json.getAsJsonObject("animations").get(name);
-			if (selected == null) {
-				throw new IllegalArgumentException(MISSING_ANIMATION + name);
+			var prepared = LcGeckoResources.visualClip(content, name);
+			if (prepared == null) {
+				prepared = LcGeckoResources.contentClip(content, name);
 			}
-
-			var definitions = new JsonObject();
-			definitions.add(name, selected);
-			json.add("animations", definitions);
-			var animations = new GeckoLibGsonLoader().bakeGeckoLibAnimationsFile(content.animationId(),
-					json, parser);
-			var animation = animations.getAnimation(name);
-
-			if (animation == null) {
-				throw new IllegalArgumentException(MISSING_ANIMATION + name);
-			}
-
+			var animation = prepared.animation();
 			var stage = new AnimationTimeline.Stage(0, animation.length(), false, animation, animation.loopType());
-			return new NativeClip(animation, new AnimationTimeline(new AnimationTimeline.Stage[]{stage}), parser);
+			return new NativeClip(animation, new AnimationTimeline(new AnimationTimeline.Stage[]{stage}));
 		});
 	}
 
-	private static String animationJson(LcAnimationContent content) {
-		return LcClientAnimationResources.visualAnimationJson(content);
-	}
-
 	@SuppressWarnings({"rawtypes", "unchecked"})
-	private static PlayerQueries queries(PlayerParser parser, LcAnimationSnapshot snapshot, Player player,
+	private static PlayerQueries queries(Animation animation, LcAnimationSnapshot snapshot, Player player,
 	                                     GeoRenderState state, SnapshotController controller,
 	                                     double time, float partialTick) {
 		var values = new HashMap<String, Double>();
 		snapshot.parameters().forEach((name, value) -> values.put(normalize(name), value));
 		values.put(MolangQueries.ANIM_TIME, time);
+		if (!snapshot.stopped()) {
+			values.put("query.head_x_rotation", (double) player.getViewXRot(partialTick));
+		} else {
+			values.putIfAbsent("query.head_x_rotation", (double) player.getViewXRot(partialTick));
+		}
+		values.remove(MolangQueries.LIFE_TIME);
+		values.put("query.delta_time", snapshot.paused() || snapshot.stopped() ? 0 : snapshot.speed() / TICKS_PER_SECOND);
 		values.putIfAbsent(MolangQueries.CONTROLLER_SPEED, snapshot.speed());
 		var nativeValues = new Reference2DoubleOpenHashMap<Variable>();
 		var nativeQueries = new LinkedHashSet<Variable>();
 
-		for (var name : parser.queryNames) {
+		var queryNames = new LinkedHashSet<String>();
+		animation.usedVariables().stream().map(Variable::name).filter(name -> name.startsWith("query."))
+				.forEach(queryNames::add);
+		for (var name : queryNames) {
 			if (!MolangQueries.isExistingVariable(name)) {
 				continue;
 			}
@@ -160,16 +145,9 @@ public class LcPlayerAnimationSampler {
 		return name;
 	}
 
-	private static LcSkeletalPose finish(LcAnimationSnapshot snapshot, LcSkeletalPose samples,
-	                                     LcSkeletalPose poseOverrides) {
+	private static LcSkeletalPose finish(LcAnimationSnapshot snapshot, LcSkeletalPose samples) {
 		var bones = new LinkedHashMap<>(samples.bones());
 		var angles = new LinkedHashMap<>(samples.eulerRotations());
-
-		// 同步代码声明拥有的骨骼绝对姿态，不在客户端执行回调。
-		poseOverrides.bones().forEach((name, transform) -> {
-			bones.put(name, transform);
-			angles.put(name, poseOverrides.rotationAngles(name));
-		});
 
 		var rootBone = snapshot.rootBone();
 		if (rootBone != null && bones.containsKey(rootBone)) {
@@ -192,7 +170,7 @@ public class LcPlayerAnimationSampler {
 	private record ClipKey(String contentVersion, String animationName) {
 	}
 
-	private record NativeClip(Animation animation, AnimationTimeline timeline, PlayerParser parser) {
+	private record NativeClip(Animation animation, AnimationTimeline timeline) {
 	}
 
 	private static class SnapshotController extends AnimationController<GeoAnimatable> {
@@ -204,30 +182,11 @@ public class LcPlayerAnimationSampler {
 		}
 	}
 
-	@NullMarked
-	private static class PlayerParser extends LcMolangParser {
-		private final Set<String> queryNames = new LinkedHashSet<>();
-
-		@Override
-		protected Optional<MathValue> compileSingleValue(Either<String, List<MathValue>> symbol) {
-			var name = symbol.left().orElse(null);
-
-			if (name != null && !name.startsWith("!") && !isNumeric(name) && !isFunctionRegistered(name)) {
-				var variable = normalize(name.startsWith("-") ? name.substring(1) : name);
-
-				if (variable.startsWith("query.")) {
-					queryNames.add(variable);
-				}
-			}
-
-			return super.compileSingleValue(symbol);
-		}
-	}
-
 	private record PlayerQueries(Map<String, Double> values,
 	                             Reference2DoubleOpenHashMap<Variable> nativeValues) implements ILcAnimationQueries {
 		@Override
 		public double get(String name) {
+			name = normalize(name);
 			var value = values.get(name);
 			if (value != null) {
 				return value;
@@ -249,6 +208,7 @@ public class LcPlayerAnimationSampler {
 
 		@Override
 		public void set(String name, double value) {
+			name = normalize(name);
 			if (name.startsWith("query.")) {
 				ILcAnimationQueries.super.set(name, value);
 				return;

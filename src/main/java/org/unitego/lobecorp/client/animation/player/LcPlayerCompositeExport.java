@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.animation.player;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -30,6 +31,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.*;
 
 public class LcPlayerCompositeExport {
@@ -101,7 +103,7 @@ public class LcPlayerCompositeExport {
 		Files.createDirectories(directory);
 		var path = directory.resolve(name + ".bbmodel");
 		try (var writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
-				java.nio.file.StandardOpenOption.CREATE_NEW)) {
+				StandardOpenOption.CREATE_NEW)) {
 			new GsonBuilder().setPrettyPrinting().create().toJson(document, writer);
 		}
 		return path;
@@ -131,7 +133,7 @@ public class LcPlayerCompositeExport {
 	}
 
 	private static Matrix4d display(Identifier model, String context) throws IOException {
-		var definitions = new LinkedHashMap<String, com.google.gson.JsonElement>();
+		var definitions = new LinkedHashMap<String, JsonElement>();
 		loadDisplay(model, definitions, new ArrayList<>());
 		var definition = definitions.get(context);
 		if (definition == null && context.equals("thirdperson_lefthand")) {
@@ -146,7 +148,7 @@ public class LcPlayerCompositeExport {
 		return new Matrix4d(poses.last().pose());
 	}
 
-	private static void loadDisplay(Identifier model, Map<String, com.google.gson.JsonElement> result,
+	private static void loadDisplay(Identifier model, Map<String, JsonElement> result,
 	                                List<Identifier> visited) throws IOException {
 		if (visited.contains(model)) {
 			throw new IllegalArgumentException("物品模型父级循环：" + model);

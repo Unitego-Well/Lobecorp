@@ -1,5 +1,13 @@
 # 玩家动画
 
+## 2026-11-17 客户端手持动画
+
+`LcClientHeldWeaponAnimations` 每客户端 tick 更新持物配置、物理手与双持组，双持由共享 `WeaponHeldAnimations` 组件身份识别。每次世界渲染提取递增帧编号，同帧重复采样复用时钟状态；移动根据插值位置差判断，速度平滑使用经过的渲染 tick 时长。待机倍率固定为 1，移动倍率为平滑水平速度除以组参考速度，原始速度低于退出阈值时立即开始切换。乘客和超过 8 格的单次位置跳变按静止处理。
+
+淡入、淡出和组内切换统一 2 tick。有待机时与待机交叉混合，无待机或失去配置时淡回下层。快速反向切换复用尚未淡出的片段相位，从最后一次显示的同层姿态重新过渡。第一、第三人称和其他玩家使用同一客户端会话。手持策略强制使用 REGULAR 层，POSTURE 和 ACTION 继续覆盖持枪姿态与攻击。片段实例身份按定义及物理手集合缓存，重新选中片段时递增播放修订。
+
+Java 25 编译已通过。IDEA 最后一轮错误检查超时且返回空列表，该轮结果不作为完整检查通过证据。游戏停步、快速反向、双持、物品轨道和视觉混合尚未实机验收。
+
 ## 2026-11-16 行为姿态与采样基线
 
 当前代码姿态入口统一为 `ILcAnimationBehavior.modifyPose` 与 `ownedBones`。类型化行为键可让现有 `query/at` 闭包访问本次播放状态；定义、专用自类型 Builder、行为键示例及生命周期详见[服务端动画](animation-runtime.md#类型化行为状态与生命周期)。本文下方历史实机记录保留其当时证据范围。
@@ -19,16 +27,16 @@
 - [LcAnimationInstance](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcAnimationInstance.java) 的 `setPlayerPolicy` 修改本次策略，可由原有 `at/onTick` 驱动。
 - [LcPlayerAnimationRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/animation/LcPlayerAnimationRegistration.java) 复用唯一客户端 render-state 注册事件；[LcPlayerAnimationRuntime](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationRuntime.java) 在状态提取阶段冻结本帧输入。
 
-未声明玩家接入的资源播放不会接管玩家姿态。第一人称默认执行完整原版手臂与持物流程；只有本帧存在 `firstPersonArms=true` 且策略 `weight>0` 的动画层时才启用独立双臂路径。无动画、未声明或权重为 0 时均沿用原版布局。已启用玩家动画时，仅覆盖当前片段实际编排且策略允许的通道，缺失通道保留下层；头部仅旋转通道叠加视线，平移和缩放按权重覆盖，显式配置视线来源时不再重复叠加。显式 `ADDITIVE` 混合对头部同样只叠加旋转，其他骨骼仍保留原有叠加规则。
+未声明玩家接入的资源播放不会接管玩家姿态。第一人称在有效层声明 `firstPersonArms=true` 时使用独立双臂，淡出到期切回原版手臂与持物流程。片段按实际拥有且策略允许的通道覆盖或叠加，缺失通道保留下层。需要保留原版视线时在定义中声明 `VANILLA_LOOK` 来源，将它一次性混入该片段的目标姿态。头部与其他骨骼使用同一套混合类型和遮罩规则。
 
 ## 2026-11-15 统一求值与坐标
 
 - 玩家采样与服务端 `LcAnimationClip` 共用 `LcGeckoPoseEvaluator`，直接使用 GeckoLib 的关键帧定位和 `AnimationProcessor.findAnimationPointValue`。服务端使用显式 partial tick 上下文，不调用默认渲染查询；静态骨骼旋转仍由骨架层组合。
 - 客户端按连续播放时钟采样，不能外推后再与上一 tick 的时间混合。`query.anim_time` 使用本次采样时间，不能被旧网络快照中的同名值固定。
-- 层按注册权重、层 ID、层内优先级、实例身份稳定排序。片段拥有的骨骼／通道从实际轨道获取，显式零值仍算拥有；代码姿态覆盖声明的骨骼拥有全部通道。
-- EGO 持物增量由物品骨骼相对父骨骼的动画矩阵与绑定矩阵之差推导，经原版持物握持矩阵换算到物品局部空间。第一、第三人称使用同一计算；使用层权重与淡入淡出进度，收招回到单位增量。脑啡肽专用持物接入保持原规则。
+- 层按注册权重、层 ID、层内优先级、实例身份稳定排序。片段拥有实际轨道与 `poseChannels` 声明的通道，显式零值仍算拥有。服务端覆盖拥有声明骨骼的全部通道。
+- EGO 持物增量由物品骨骼相对父骨骼的动画矩阵与绑定矩阵之差推导，经原版持物握持矩阵换算到物品局部空间。第一、第三人称的 EGO 持物与手臂使用同一帧混合结果，收招回到单位增量。脑啡肽专用持物接入沿用原规则。
 - 完整骨骼矩阵通过 `LcSkeleton.boneMatrix/locatorMatrix` 获取。带非均匀缩放的父子链可能产生剪切，不应提前往返分解为 TRS；需要模型部件 TRS 或旋转框时才在边界转换。
-- 绝死之心恢复动画定位器命中框；玩家动画不再重复触发不存在对应骨骼的物品 Geo 动画。命中框调试从服务端内容求值，不受客户端本地模型覆盖改变；玩家模型表现仍允许本地资源覆盖。
+- 绝死之心使用服务端动画定位器结算命中；玩家动画不再重复触发不存在对应骨骼的物品 Geo 动画。客户端调试和玩家模型表现可使用本地资源覆盖，不改变服务端命中结果。
 
 上述契约不代表第三方姿态与服务端一致，也不代替客户端视觉验收。独立无头场景为 `lobecorp.animation-alignment`。
 
@@ -67,7 +75,9 @@ var policy = LcPlayerAnimationPolicy.fullOverride()
 
 [LcPlayerAnimationSampler](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationSampler.java) 以同步快照为唯一播放事实，使用 GeckoLib 5.5.2 原生 loader、AnimationTimeline 和 AnimationProcessor 求值。暂停、变速与 seek 由权威快照决定；晚追踪直接定位当前时间，不回放历史关键帧事件。没有为同一播放再调用原生触发同步。
 
-实例变量通过现有 LcMolangParser 隔离，标准查询使用快照值或真实 Player 上下文；应显式提供业务所需的自定义查询，服务端未匹配显式提供器或内置查询的未知查询返回 0。资源 JSON 修改随完整内容同步，本地同 ID GeckoLib assets 可覆盖视觉模型／动画，不反写服务端位置或行为。
+GeckoLib 原生编译表达式。玩家采样把标准查询和自定义播放参数装入本次 `ControllerState`，变量赋值不会修改共享变量。状态同步不携带姿态；远程客户端按版本安装资源副本，本地同 ID 资源可覆盖视觉模型和动画，不反写服务端位置或行为。
+
+玩家骨骼调试框在实体提交阶段使用 `setupAnim` 完成后的模型部件矩阵和可见性，不另外采样单层动画或复用上一帧锚点。
 
 [LcPlayerPoseBridge](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerPoseBridge.java) 根据动画骨架相对绑定姿态的变形映射原版模型，处理父子层级与坐标轴。默认部位名称为 `root/head/body/right_arm/left_arm/right_leg/left_leg`。模型局部姿态保存完整平移、旋转和缩放；宽／细手臂以及各实际盔甲模型使用自身初始姿态。皮肤外层继续继承父部位。
 
@@ -97,6 +107,8 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 ## 代码姿态修饰所有权
 
+纯姿态采样器在资源采样后求值，使用 `poseChannels(bones, channels)` 声明可以写入的通道。例如瞄准俯仰只声明左右臂的旋转，与素材的平移或缩放轨道共同参与混合。镜像定义同时镜像通道声明。
+
 服务端 `ILcAnimationBehavior.modifyPose(context, pose)` 使用 ServerLevel 上下文，不在客户端执行 Java 回调；通过 Builder 的 `behavior(factory)` 或 `behavior(key)` 登记行为：
 
 - `ownedBones()` 返回显式集合时声明拥有的骨骼，客户端应用这些骨骼的绝对局部 TRS／Euler 结果。
@@ -112,15 +124,21 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 淡入淡出复用 LcAnimationTransitionSettings，时长单位为 tick。默认 fullOverride 不指定时长，调用方通过代码声明；示例使用 8 tick。稳定播放不混合原版与退出过渡返回原版是不同阶段。
 
-原版→自定义、自定义替换／策略变更及自定义→原版均保留各层当前已显示的贡献作为过渡起点。返回原版时目标持续随原版状态变化。多个实例分别处理淡入淡出后按显式优先级合成，骨骼和 TRS 遮罩控制作用范围，不用某个实例的进度替其他实例淡化。
+`LcPlayerAnimationMixer` 在同一层内先按优先级求出当前活动片段的目标，再在同一个实时下层姿态上过渡。进入、替换、策略修订或退出，以该模型最后显示的层贡献为起点；只在旧片段存在的通道也持续淡回下层。替换采用新片段的过渡方式，时长取进入和退出声明中较长者。第一帧从客户端实际显示时刻计时，播放采样仍使用同步时钟。已经软停止且首次被观察到的片段，按其实际剩余时间淡出。
 
 过渡中再次修订或停止时，把本层当前输入／输出及基底保留比例压为有界快照；保持当下显示值和后续低层基底响应，不累积递归历史或回放旧 SLERP 曲线。首次观察已软停止的播放时，以同步的冻结终止姿态和真实剩余进度构造淡出。
+
+手持切换和技能收尾共用逐层过渡规则。同层旧结果冻结在最后显示的姿态，未淡出的手持片段保留播放相位供快速反向切换使用。软后摇和普通后摇的玩法时点仍由技能决定，视觉层独立在对应退场时长内返回当前待机或移动姿态。
+
+持续瞄准的头身对齐使用共用的客户端朝向过渡，进入时从上次显示的朝向转到实时头部方向，离开时回到实时原版朝向。角色渲染朝向的过渡不参与服务端射击方向计算。
+
+手持武器的待机与移动循环由客户端会话本地选择、计时、调速和淡出，不再创建服务端循环播放实例，也不新增循环状态同步。攻击、技能和其他影响玩法结果的动画仍沿用服务端权威路径。
 
 `SHORTEST_PATH` 在同一阶段内通过 [LcRotationTransitionUtil](../../../src/main/java/org/unitego/lobecorp/util/animation/LcRotationTransitionUtil.java) 延续相对旋转分支，避免运动目标跨 180° 时逐帧重新选短弧而突然反向。Direct 的策略权重与外层淡入／替换／淡出分别保存每骨骼的不可变采样结果；SEQUENTIAL 两半段切换时重置外层状态，播放修订或停止阶段变化时也不沿用旧外层分支。当前原版基底继续参与计算，不能用固定旋转偏移替代动态混合。四元数输出延续邻近的等价 ZYX 分支，供后续层及冻结贡献读取；`NORMAL` 仍按原始 Euler 值插值并保留圈数。
 
 `LcPlayerPoseContribution.evaluate` 返回姿态和下一份贡献，不修改输入历史；`LcPlayerPoseBridge` 只在新的冻结帧提交一次。冻结旧输出与重复模型渲染不会额外推进连续状态。状态随实例层、实际模型历史和资源代一同释放，不建立跨播放的旋转缓存；相邻采样已经丢失的圈数及资源／代码主动跳变不由此推断或修正。本轮执行结果见[修改记录](../../records/changes.md)。
 
-协议 14 扩展现有状态／移除载荷，携带策略、修订号、阶段开始时刻、停止时刻、终止原因和代码修饰结果。当前协议 16 在同一策略编解码内增加 `firstPersonArms` 布尔值，仍复用完整内容同步、自身玩家与新追踪快照，不新增第一人称触发载荷。
+协议 14 扩展现有状态／移除载荷，协议 16 增加 `firstPersonArms`；当前协议 44 的动画状态另携带视觉退场标记、开始时刻和物品轨道适用的物理手。播放、第一人称和晚追踪仍复用现有动画状态及内容同步。
 
 软停止立即结束服务端逻辑、释放附着并执行一次停止回调，只保留冻结终止快照供视觉淡出。停止追踪、来源失效、世界卸载等硬清理立即释放视觉状态。客户端尾部不运行逻辑回调或历史动作。
 
@@ -165,7 +183,7 @@ IDEA 诊断、编译、Data 与用户要求的 MCP + Debug 验证结果须以本
 
 本轮单人 Client Debug 实测无动画时 `frames=0`、`open=null`，并实际查看原版第一人称回退（历史引用，当前工作区缺失：`../../run/client/screenshots/player-first-person-gated-vanilla-20261012.png`）。同一暂停玩家实例 `cf73d0d1-2ed2-491f-abb9-62f7b2e77918` 在 `firstPersonArms=false` 时 `open=null`，改为 true 后取得 scope，作用域内 `active=true`、关闭后为 false；已实际查看显式动画双臂（历史引用，当前工作区缺失：`../../run/client/screenshots/player-first-person-gated-active-20261012.png`）。
 
-随后使用新代码的 Client Debug 会话，从服务端直接停止玩家实例 `519f03d8-dd39-4afe-8ea4-51d121fa36b9` 与物品实例，等待淡出到期后客户端实测 `frames=0`、`pending=0`、`openNull=true`、`active=false`。该检查确认结束后恢复原版路径；本轮未取得淡出中间权重，不把这次到期检查记作完整淡出过程证据。物品循环旋转的修复后数值见[动画运行时](animation-runtime.md#循环边界修复后验证2026-10-12)。
+随后使用新代码的 Client Debug 会话，从服务端直接停止玩家实例 `519f03d8-dd39-4afe-8ea4-51d121fa36b9` 与物品实例，等待淡出到期后客户端实测 `frames=0`、`pending=0`、`openNull=true`、`active=false`。该检查确认结束后恢复原版路径；本轮未取得淡出中间权重，不把这次到期检查记作完整淡出过程证据。物品循环旋转的旧协议实测见[历史验证](animation-runtime.md#旧快照循环边界验证2026-10-12历史)。
 
 最终 7 个相关 Java 文件 IDEA 复查无新增诊断，项目编译成功，Data 退出码为 0，25 个生成文件的集合及逐文件文本均保持不变。本轮一次 Client Debug 在 18:11:44 出现 PID 36000 的 native `hs_err`，位置涉及 Render thread 的 `DirectMethodHandle`，根因尚未查明；随后使用原配置重启完成旋转与停止回退检查，不代表该 native 崩溃已解决。
 

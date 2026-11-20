@@ -8,13 +8,17 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
+import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.PlayerModelType;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 
 import java.util.List;
+import java.util.Map;
 
 public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRenderState> {
 	private static final List<String> ARMOR_BONES = List.of(
@@ -43,6 +47,19 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 	}
 
 	@Override
+	public void adjustRenderPose(RenderPassInfo<HumanoidRenderState> pass) {
+		var captured = pass.renderState().getGeckolibData(LcDataTickets.EQUIPMENT_POSE);
+		if (captured != null) {
+			var root = captured.get("root").pose();
+			var poses = pass.poseStack();
+			poses.translate(root.x() / 16, root.y() / 16, root.z() / 16);
+			poses.mulPose(new Quaternionf().rotationZYX(root.zRot(), root.yRot(), root.xRot()));
+			poses.scale(root.xScale(), root.yScale(), root.zScale());
+		}
+		super.adjustRenderPose(pass);
+	}
+
+	@Override
 	public List<ArmorSegment> getSegmentsForSlot(HumanoidRenderState state, EquipmentSlot slot) {
 		return slot == EquipmentSlot.LEGS
 				? List.of(ArmorSegment.CHEST, ArmorSegment.LEFT_LEG, ArmorSegment.RIGHT_LEG)
@@ -62,6 +79,11 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 
 	@Override
 	public void adjustModelBonesForRender(RenderPassInfo<HumanoidRenderState> pass, BoneSnapshots snapshots) {
+		applyPose(pass, snapshots, pass.renderState().getGeckolibData(LcDataTickets.EQUIPMENT_POSE));
+	}
+
+	private void applyPose(RenderPassInfo<HumanoidRenderState> pass, BoneSnapshots snapshots,
+	                       @Nullable Map<String, LcEquipmentPose.Part> captured) {
 		ARMOR_BONES.forEach(name -> snapshots.ifPresent(name, snapshot ->
 				snapshot.skipRender(true)
 						.skipChildrenRender(true)));
@@ -77,16 +99,29 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 		// 不沿源模型的 biped* 祖先重复叠加，也不修改共享骨骼或重新 setupAnim。
 		for (var segment : getSegmentsForSlot(state, slot)) {
 			var part = segment.modelPartGetter.apply(base);
-			var position = segment.modelPartMatcher.apply(new Vector3f(part.x, part.y, part.z));
+			var key = switch (segment) {
+				case HEAD -> "head";
+				case CHEST -> "body";
+				case LEFT_ARM -> "left_arm";
+				case RIGHT_ARM -> "right_arm";
+				case LEFT_LEG, LEFT_FOOT -> "left_leg";
+				case RIGHT_LEG, RIGHT_FOOT -> "right_leg";
+			};
+			var pose = captured == null ? part.storePose() : captured.get(key).pose();
+			boolean visible = captured == null ? part.visible : captured.get(key).visible();
+			var position = segment.modelPartMatcher.apply(new Vector3f(pose.x(), pose.y(), pose.z()));
 			snapshots.ifPresent(getBoneNameForSegment(state, segment), snapshot ->
-					snapshot.setRotX(-part.xRot)
-							.setRotY(-part.yRot)
-							.setRotZ(part.zRot)
+					snapshot.setRotX(-pose.xRot())
+							.setRotY(-pose.yRot())
+							.setRotZ(pose.zRot())
 							.setTranslateX(position.x)
 							.setTranslateY(position.y)
 							.setTranslateZ(position.z)
-							.skipRender(!part.visible)
-							.skipChildrenRender(!part.visible));
+							.setScaleX(pose.xScale())
+							.setScaleY(pose.yScale())
+							.setScaleZ(pose.zScale())
+							.skipRender(!visible)
+							.skipChildrenRender(!visible));
 		}
 	}
 }

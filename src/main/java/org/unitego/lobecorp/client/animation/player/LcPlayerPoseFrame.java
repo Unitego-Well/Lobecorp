@@ -11,11 +11,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /// 状态提取阶段冻结的原生采样、兼容来源与各播放实例的过渡进度。
-public record LcPlayerPoseFrame(UUID playerId, List<Layer> layers, List<PlayerFrame> playbacks,
+public record LcPlayerPoseFrame(UUID playerId, double renderTick, List<Layer> layers,
                                 Map<Identifier, LcSkeletalPose> externalSources) {
 	public LcPlayerPoseFrame {
 		layers = List.copyOf(layers);
-		playbacks = List.copyOf(playbacks);
 		externalSources = Map.copyOf(externalSources);
 	}
 
@@ -24,6 +23,6 @@ public record LcPlayerPoseFrame(UUID playerId, List<Layer> layers, List<PlayerFr
 	}
 
 	public record Layer(PlayerFrame frame, LcSkeletalPose pose, LcPlayerAnimationPolicy policy,
-	                    Map<String, Set<LcPlayerAnimationPolicy.Channel>> channels) {
+	                    Map<String, Set<LcPlayerAnimationPolicy.Channel>> channels, Map<String, Double> boneWeights) {
 	}
 }

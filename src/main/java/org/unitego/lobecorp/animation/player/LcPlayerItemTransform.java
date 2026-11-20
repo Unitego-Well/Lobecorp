@@ -1,11 +1,16 @@
 package org.unitego.lobecorp.animation.player;
 
+import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Matrix4d;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.attachment.LcTransform;
 
 public class LcPlayerItemTransform {
+	public static String bone(HumanoidArm arm) {
+		return arm == HumanoidArm.RIGHT ? "right_item" : "left_item";
+	}
+
 	public static LcTransform correction(LcSkeleton skeleton, LcSkeletalPose pose, String name, boolean left) {
 		var bone = skeleton.bones().get(name);
 		if (bone == null) {

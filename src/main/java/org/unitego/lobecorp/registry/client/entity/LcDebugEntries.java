@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
 import net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent;
-import org.unitego.lobecorp.client.animation.player.PlayerBoneDebugRenderer;
 import org.unitego.lobecorp.client.entity.skill.debug.EntitySkillDebugRenderer;
 import org.unitego.lobecorp.client.entity.skill.effect.debug.EntitySkillEffectDebugRenderer;
 import org.unitego.lobecorp.client.entity.state.debug.EntityStateDebugRenderer;
@@ -69,10 +68,6 @@ public interface LcDebugEntries {
 
 		if (isEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
 			event.register(HitboxDebugRenderer::new);
-		}
-
-		if (isEnabled(PLAYER_BONES)) {
-			event.register(PlayerBoneDebugRenderer::new);
 		}
 
 		boolean localServerHitboxesEnabled = isDebugRenderingEnabled(DEBUG_SHOW_LOCAL_SERVER_ENTITY_HIT_BOXES);

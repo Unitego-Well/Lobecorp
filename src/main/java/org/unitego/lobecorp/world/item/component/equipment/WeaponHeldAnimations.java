@@ -27,7 +27,7 @@ public class WeaponHeldAnimations implements IWeaponComponent {
 		return new Builder();
 	}
 
-	public LcAnimationDefinitionRef select(boolean bothHands, HumanoidArm arm, boolean moving) {
+	public @Nullable LcAnimationDefinitionRef select(boolean bothHands, HumanoidArm arm, boolean moving) {
 		var selected = bothHands && paired != null ? paired
 				: arm == HumanoidArm.LEFT && mirrored != null ? mirrored : single;
 		return moving ? selected.moving() : selected.idle();
@@ -35,6 +35,10 @@ public class WeaponHeldAnimations implements IWeaponComponent {
 
 	public double referenceSpeed() {
 		return referenceSpeed;
+	}
+
+	public boolean usesPaired(boolean bothHands) {
+		return bothHands && paired != null;
 	}
 
 	public boolean contains(Identifier definition) {
@@ -45,17 +49,16 @@ public class WeaponHeldAnimations implements IWeaponComponent {
 	public boolean animates(Identifier definition, HumanoidArm arm) {
 		return paired != null && paired.contains(definition)
 				|| arm == HumanoidArm.RIGHT && single.contains(definition)
-				|| arm == HumanoidArm.LEFT && mirrored != null && mirrored.contains(definition);
+				|| arm == HumanoidArm.LEFT && (mirrored == null ? single : mirrored).contains(definition);
 	}
 
-	public record Clips(LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
+	public record Clips(@Nullable LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
 		public Clips {
-			Objects.requireNonNull(idle);
 			Objects.requireNonNull(moving);
 		}
 
 		public boolean contains(Identifier definition) {
-			return idle.id().equals(definition) || moving.id().equals(definition);
+			return idle != null && idle.id().equals(definition) || moving.id().equals(definition);
 		}
 	}
 
@@ -65,17 +68,17 @@ public class WeaponHeldAnimations implements IWeaponComponent {
 		private @Nullable Clips paired;
 		private double referenceSpeed;
 
-		public Builder single(LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
+		public Builder single(@Nullable LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
 			single = new Clips(idle, moving);
 			return this;
 		}
 
-		public Builder mirrored(LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
+		public Builder mirrored(@Nullable LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
 			mirrored = new Clips(idle, moving);
 			return this;
 		}
 
-		public Builder paired(LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
+		public Builder paired(@Nullable LcAnimationDefinitionRef idle, LcAnimationDefinitionRef moving) {
 			paired = new Clips(idle, moving);
 			return this;
 		}

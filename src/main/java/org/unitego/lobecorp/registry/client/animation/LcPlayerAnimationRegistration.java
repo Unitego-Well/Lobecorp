@@ -45,7 +45,7 @@ public interface LcPlayerAnimationRegistration {
 				}
 
 				state.setRenderData(LcPlayerRenderAnchors.SOURCE, player.getUUID());
-				LcPlayerAnimationRuntime.prepare(player, state, state.ageInTicks - entity.tickCount);
+				LcPlayerAnimationRuntime.prepare(player, state, state.partialTick);
 			}
 		});
 	}

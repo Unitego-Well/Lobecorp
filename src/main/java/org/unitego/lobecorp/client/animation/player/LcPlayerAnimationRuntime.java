@@ -10,10 +10,17 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
+import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
+import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerPoseSources;
+import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.lobecorp.animation.LcBoneMask;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 
 import java.util.*;
@@ -27,26 +34,45 @@ public class LcPlayerAnimationRuntime {
 	private static Object animationGeneration = GeckoLibResources.getBakedAnimations();
 
 	/// 没有手臂策略时不构造独立玩家状态，仍按原规则清理空播放历史与资源代次。
-	public static boolean firstPersonRequested(Player player) {
+	public static boolean firstPersonRequested(Player player, PlayerModel model) {
 		refreshResources();
-		if (LcClientAnimations.hasPlayerAnimation(player.getId(), true)) {
+		if (LcClientAnimations.hasPlayerAnimation(player.getId(), true)
+				|| LcClientHeldWeaponAnimations.hasFirstPersonAnimation(player.getId())) {
 			return true;
 		}
-		if (!LcClientAnimations.hasPlayerAnimation(player.getId(), false)) {
-			HISTORIES.remove(player.getUUID());
-		}
-		return false;
+		var history = HISTORIES.get(player.getUUID());
+		var view = history == null ? null : history.models.get(model);
+		return view != null && view.mixer.firstPersonActive();
 	}
 
+	public static boolean hasFirstPersonPose(LcPlayerPoseFrame frame, PlayerModel model) {
+		var view = modelHistory(frame, model);
+		return view != null && view.mixer.firstPersonActive();
+	}
+
+	@SuppressWarnings("UnstableApiUsage")
 	public static void prepare(Player player, AvatarRenderState state, float partialTick) {
 		if (!((Object) state instanceof GeoRenderState geoState)) {
 			return;
 		}
 
 		refreshResources();
-		var frames = LcClientAnimations.playerFrames(player.getId(), partialTick);
-		if (frames.isEmpty()) {
-			HISTORIES.remove(player.getUUID());
+		geoState.getDataMap().remove(LcDataTickets.PLAYER_COMPOSED_POSE);
+		var frames = new ArrayList<>(LcClientAnimations.playerFrames(player.getId(), partialTick));
+		geoState.addGeckolibData(EgoWeaponAnimationDefinitions.MOVEMENT_LEG_WEIGHT,
+				LcClientHeldWeaponAnimations.movementLegWeight(player, partialTick));
+		frames.addAll(LcClientHeldWeaponAnimations.frames(player.getId(), partialTick));
+		frames.sort(Comparator.comparingInt((LcClientAnimations.PlayerFrame frame) ->
+						PlayerAnimationLayers.weight(
+								Objects.requireNonNull(frame.snapshot().playerPolicy()).layer()))
+				.thenComparing(frame -> Objects.requireNonNull(frame.snapshot().playerPolicy()).layer())
+				.thenComparingInt(frame -> Objects.requireNonNull(frame.snapshot().playerPolicy()).priority())
+				.thenComparingLong(frame -> frame.snapshot().startedTick())
+				.thenComparing(frame -> frame.snapshot().instanceId()));
+		double renderTick = player.tickCount + (double) partialTick;
+		var history = frames.isEmpty() ? HISTORIES.get(player.getUUID()) : HISTORIES.computeIfAbsent(player.getUUID(), _ -> new History());
+		if (history != null && !history.masks.isEmpty()) {
+			history.masks.keySet().retainAll(frames.stream().map(frame -> frame.snapshot().instanceId()).toList());
 		}
 
 		var layers = new ArrayList<LcPlayerPoseFrame.Layer>();
@@ -59,7 +85,7 @@ public class LcPlayerAnimationRuntime {
 			LcSkeletalPose pose;
 			try {
 				pose = LcPlayerAnimationSampler.sample(frame.snapshot(), frame.timeSeconds(), player, state,
-						partialTick, frame.poseOverrides());
+						partialTick);
 			} catch (RuntimeException | Error exception) {
 				LcAnimationDebugUtil.sampleFailure(frame.snapshot(), frame.timeSeconds(), exception);
 				if (exception instanceof Error error) {
@@ -68,13 +94,20 @@ public class LcPlayerAnimationRuntime {
 				continue;
 			}
 
-			var clip = LcClientAnimationResources.visualClip(frame.snapshot().content(), frame.snapshot().animationName());
+			var clip = LcGeckoResources.visualClip(frame.snapshot().content(), frame.snapshot().animationName());
 			if (clip == null) {
-				clip = LcClientAnimationResources.contentClip(frame.snapshot().content(), frame.snapshot().animationName());
+				clip = LcGeckoResources.contentClip(frame.snapshot().content(), frame.snapshot().animationName());
 			}
+			var definition = LcAnimationDefinitions.find(frame.snapshot().definitionId());
 			var channels = new LinkedHashMap<>(clip.channels());
-			frame.poseOverrides().bones().keySet().forEach(name -> channels.put(name, Set.of(Channel.values())));
-			layers.add(new LcPlayerPoseFrame.Layer(frame, pose, policy, Map.copyOf(channels)));
+			definition.ifPresent(value -> value.poseChannels().forEach((bone, owned) -> channels.merge(bone, owned,
+					LcPlayerAnimationRuntime::unionChannels)));
+			frame.snapshot().poseOverrides().bones().keySet().forEach(bone -> channels.put(bone, Set.of(Channel.values())));
+			var rules = definition.map(LcAnimationDefinition::boneMasks).orElse(List.of());
+			Map<String, Double> weights = rules.isEmpty() ? Map.of() : Objects.requireNonNull(history).masks
+					.computeIfAbsent(frame.snapshot().instanceId(), _ -> new LcBoneMask.Playback())
+					.sample(frame.snapshot().playbackRevision(), rules, geoState, renderTick);
+			layers.add(new LcPlayerPoseFrame.Layer(frame, pose, policy, Map.copyOf(channels), weights));
 		}
 
 		var external = new LinkedHashMap<Identifier, LcSkeletalPose>();
@@ -85,16 +118,53 @@ public class LcPlayerAnimationRuntime {
 			}
 		}
 
-		geoState.addGeckolibData(POSE_FRAME, new LcPlayerPoseFrame(player.getUUID(), layers, frames, external));
+		geoState.addGeckolibData(POSE_FRAME, new LcPlayerPoseFrame(player.getUUID(), renderTick, layers, external));
+	}
+
+	private static Set<Channel> unionChannels(Set<Channel> first, Set<Channel> second) {
+		var channels = EnumSet.noneOf(Channel.class);
+		channels.addAll(first);
+		channels.addAll(second);
+		return Set.copyOf(channels);
 	}
 
 	public static @Nullable LcPlayerPoseFrame frame(AvatarRenderState state) {
 		return (Object) state instanceof GeoRenderState geoState ? geoState.getGeckolibData(POSE_FRAME) : null;
 	}
 
-	public static ModelHistory modelHistory(LcPlayerPoseFrame frame, PlayerModel model) {
+	public static @Nullable ModelHistory modelHistory(LcPlayerPoseFrame frame, PlayerModel model) {
+		if (!frame.active()) {
+			var history = HISTORIES.get(frame.playerId());
+			return history == null ? null : history.models.get(model);
+		}
 		return HISTORIES.computeIfAbsent(frame.playerId(), _ -> new History()).models
 				.computeIfAbsent(model, _ -> new ModelHistory());
+	}
+
+	public static void discardPlayback(LcAnimationSnapshot snapshot) {
+		var level = Minecraft.getInstance().level;
+		var policy = snapshot.playerPolicy();
+		if (policy == null || level == null || !(level.getEntity(snapshot.ownerEntityId()) instanceof Player player)) {
+			return;
+		}
+		var history = HISTORIES.get(player.getUUID());
+		if (history != null) {
+			for (var model : history.models.values()) {
+				model.mixer.discard(policy.layer(), snapshot.instanceId());
+				model.playbacks.remove(snapshot.instanceId());
+			}
+		}
+	}
+
+	public static void releaseModel(LcPlayerPoseFrame frame, PlayerModel model) {
+		var history = HISTORIES.get(frame.playerId());
+		if (history == null) {
+			return;
+		}
+		history.models.remove(model);
+		if (history.models.isEmpty() && history.masks.isEmpty()) {
+			HISTORIES.remove(frame.playerId());
+		}
 	}
 
 	public static void tick() {
@@ -105,10 +175,7 @@ public class LcPlayerAnimationRuntime {
 			return;
 		}
 
-		boolean removed = HISTORIES.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
-		if (removed) {
-			LcPlayerAnimationSampler.clear();
-		}
+		HISTORIES.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
 	}
 
 	private static void refreshResources() {
@@ -122,28 +189,26 @@ public class LcPlayerAnimationRuntime {
 		animationGeneration = animations;
 		HISTORIES.clear();
 		LcPlayerAnimationSampler.clear();
-		LcPlayerPoseBridge.clear();
 	}
 
 	public static void clear() {
 		HISTORIES.clear();
 		LcPlayerAnimationSampler.clear();
-		LcPlayerPoseBridge.clear();
 	}
 
 	private static class History {
+		private final Map<UUID, LcBoneMask.Playback> masks = new HashMap<>();
 		private final Map<PlayerModel, ModelHistory> models = new IdentityHashMap<>();
 	}
 
 	/// 每个实际模型独立保存姿态；盔甲模型不复用主玩家模型的枢轴或可变字段。
 	public static class ModelHistory {
-		public final Map<UUID, LayerHistory> layers = new HashMap<>();
+		public final LcPlayerAnimationMixer mixer = new LcPlayerAnimationMixer();
+		public final Map<UUID, MappedPlayback> playbacks = new HashMap<>();
 		public @Nullable LcPlayerModelPose displayed;
 		public @Nullable LcPlayerPoseFrame frame;
 	}
 
-	public record LayerHistory(long revision, boolean stopped, LcPlayerPoseContribution origin,
-	                           LcPlayerPoseContribution displayed, boolean replacement,
-	                           LcPlayerModelPose mapped, LcPlayerModelPose base) {
+	public record MappedPlayback(long revision, boolean stopped, LcPlayerModelPose mapped) {
 	}
 }

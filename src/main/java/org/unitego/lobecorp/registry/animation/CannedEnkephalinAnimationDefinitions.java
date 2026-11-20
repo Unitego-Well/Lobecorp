@@ -7,12 +7,14 @@ import net.minecraft.sounds.SoundSource;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
 import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
 
 import java.util.Set;
+import java.util.Map;
 import java.util.function.Supplier;
 
 public interface CannedEnkephalinAnimationDefinitions {
@@ -40,6 +42,7 @@ public interface CannedEnkephalinAnimationDefinitions {
 	private static LcAnimationDefinition create(Identifier animation) {
 		return LcAnimationDefinition.wrap(MODEL, animation, "canned_enkephalin")
 				.playerAnimation(LcPlayerAnimationPolicy.fullOverride().withBones(Set.of("head", "right_arm", "left_arm"))
+						.withSources(Map.of(LcPlayerAnimationSources.VANILLA_LOOK, 1.0))
 						.withFirstPersonArms(true))
 				.onTick(CannedEnkephalinAnimation::tick).onStop(CannedEnkephalinAnimation::finish)
 				.at(0.625, instance -> sound(instance, EnkephalinSoundEvents.OPEN.get()))

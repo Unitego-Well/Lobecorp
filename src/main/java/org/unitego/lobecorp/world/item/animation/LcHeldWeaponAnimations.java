@@ -7,6 +7,9 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
+import org.unitego.lobecorp.animation.LcMovementAnimationController;
+import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.item.ItemHands;
@@ -14,14 +17,13 @@ import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.world.item.component.equipment.WeaponHeldAnimations;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class LcHeldWeaponAnimations {
-	/// 水平速度单位为格/tick；起停阈值分离，避免低速抖动反复切换片段。
-	private static final double START_SPEED = 0.01;
-	private static final double STOP_SPEED = 0.005;
-	private static final double SPEED_SMOOTHING = 0.4;
 	private static final double TELEPORT_DISTANCE = 16;
 	private static final Map<Player, Session> SESSIONS = new IdentityHashMap<>();
 
@@ -70,9 +72,11 @@ public class LcHeldWeaponAnimations {
 	private static class Session {
 		private Vec3 previousPosition;
 		private long previousTick;
-		private double speed;
-		private boolean moving;
+		private long updatedTick = Long.MIN_VALUE;
+		private final LcMovementAnimationController movement = new LcMovementAnimationController();
+		private final List<Retiring> retiring = new ArrayList<>();
 		private @Nullable LcAnimationDefinitionRef selected;
+		private Set<HumanoidArm> selectedArms = Set.of();
 		private @Nullable LcAnimationInstance animation;
 
 		private Session(Player player) {
@@ -82,31 +86,103 @@ public class LcHeldWeaponAnimations {
 
 		private void update(Player player, WeaponHeldAnimations configuration, boolean paired, HumanoidArm arm) {
 			long tick = player.level().getGameTime();
+			if (tick == updatedTick) {
+				return;
+			}
+
+			updatedTick = tick;
 			long elapsed = tick - previousTick;
 			var delta = player.position().subtract(previousPosition);
 			previousPosition = player.position();
 			previousTick = tick;
 			boolean reset = elapsed <= 0 || delta.lengthSqr() > TELEPORT_DISTANCE * TELEPORT_DISTANCE;
 			double actualSpeed = reset || player.isPassenger() ? 0 : delta.horizontalDistance() / elapsed;
-			speed = reset ? 0 : speed + (actualSpeed - speed) * SPEED_SMOOTHING;
-			moving = speed > (moving ? STOP_SPEED : START_SPEED);
-			var next = configuration.select(paired, arm, moving);
-			if (selected != next || animation == null || animation.isStopped() || animation.level() != player.level()) {
-				stop();
-				selected = next;
-				animation = LcServerAnimations.play(player, next);
+			if (reset) {
+				movement.reset();
+			} else {
+				movement.updateSmoothed(actualSpeed, tick);
+			}
+
+			retireExpired(tick);
+			var next = configuration.select(paired, arm, movement.moving());
+			var nextArms = configuration.usesPaired(paired)
+					? Set.of(HumanoidArm.RIGHT, HumanoidArm.LEFT) : Set.of(arm);
+			if (next != null && next.equals(selected) && animation != null
+					&& nextArms.equals(selectedArms) && !animation.isStopped() && animation.level() == player.level()) {
+				updateSpeed(configuration);
+				return;
+			}
+
+			if (next == null) {
+				stopCurrent();
+				stopRetiring();
+				return;
 			}
 
 			if (animation != null && !animation.isStopped()) {
-				animation.setSpeed(moving ? speed / configuration.referenceSpeed() : 1);
+				animation.retireVisual();
+				retiring.add(new Retiring(animation, tick + LcMovementAnimationController.TRANSITION_TICKS));
+			}
+			selected = next;
+			selectedArms = nextArms;
+			animation = LcServerAnimations.play(player, next);
+			if (animation != null) {
+				animation.setVisualItemArms(nextArms);
+			}
+			if (animation != null && animation.playerPolicy() != null) {
+				var policy = animation.playerPolicy();
+				var transitions = policy.transitions();
+				animation.setPlayerPolicy(policy.withTransitions(new LcAnimationTransitionSettings(
+						LcMovementAnimationController.TRANSITION_TICKS, LcMovementAnimationController.TRANSITION_TICKS,
+						LcTransitionMode.OVERLAP, LcTransitionMode.OVERLAP, transitions.fadeInRotationTransitionMode(),
+						transitions.fadeOutRotationTransitionMode(), LcTransitionMode.OVERLAP,
+						transitions.rotationTransitionMode(), transitions.blendType())));
+			}
+			updateSpeed(configuration);
+		}
+
+		private void updateSpeed(WeaponHeldAnimations configuration) {
+			if (animation == null || animation.isStopped()) {
+				return;
+			}
+
+			animation.setSpeed(movement.moving() ? movement.playbackSpeed(configuration.referenceSpeed()) : 1);
+		}
+
+		private void retireExpired(long tick) {
+			var iterator = retiring.iterator();
+			while (iterator.hasNext()) {
+				var entry = iterator.next();
+				if (tick < entry.untilTick() && !entry.animation().isFullyStopped()) {
+					continue;
+				}
+
+				entry.animation().stop();
+				iterator.remove();
 			}
 		}
 
-		private void stop() {
+		private void stopCurrent() {
 			if (animation != null) {
+				animation.retireVisual();
 				animation.stop();
 				animation = null;
 			}
+			selected = null;
+			selectedArms = Set.of();
 		}
+
+		private void stop() {
+			stopCurrent();
+			stopRetiring();
+		}
+
+		private void stopRetiring() {
+			retiring.forEach(entry -> entry.animation().stop());
+			retiring.clear();
+		}
+	}
+
+	private record Retiring(LcAnimationInstance animation, long untilTick) {
 	}
 }

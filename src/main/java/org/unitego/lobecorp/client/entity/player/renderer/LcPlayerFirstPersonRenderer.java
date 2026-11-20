@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.entity.player.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import org.unitego.lobecorp.client.particle.equipment.SolemnMuzzleParticles;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -30,22 +31,31 @@ import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.client.attachment.LcPlayerRenderAnchors;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorContext;
+import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
+import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.SlotResult;
+import top.theillusivec4.curios.api.client.ICurioRenderer;
+import top.theillusivec4.curios.client.CuriosClientMod;
 
-import java.util.ArrayDeque;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/// 第一人称使用独立玩家模型，只提交手臂子树与跟随手掌的原版持物层。
+/// 第一人称使用独立玩家模型，为手臂、持物和理解背饰提供同帧姿态。
 @NullMarked
 public class LcPlayerFirstPersonRenderer extends AvatarRenderer<AbstractClientPlayer> {
 
 	private static final Map<PlayerModelType, LcPlayerFirstPersonRenderer> RENDERERS = new EnumMap<>(PlayerModelType.class);
-	private static final ThreadLocal<ArrayDeque<Scope>> SCOPES = ThreadLocal.withInitial(ArrayDeque::new);
+	private static final List<String> BACK_SLOTS = List.of(
+			EgoCurioSlots.identifier(EgoCurioSlots.LEFT_BACK), EgoCurioSlots.identifier(EgoCurioSlots.RIGHT_BACK));
+	private final EntityRendererProvider.Context rendererContext;
 	private final HandLayer handLayer = new HandLayer(this);
 
 	public LcPlayerFirstPersonRenderer(EntityRendererProvider.Context context, boolean slim) {
 		super(context, slim);
+		this.rendererContext = context;
 		layers.clear();
 	}
 
@@ -61,63 +71,80 @@ public class LcPlayerFirstPersonRenderer extends AvatarRenderer<AbstractClientPl
 			return null;
 		}
 
-		if (!LcPlayerAnimationRuntime.firstPersonRequested(player)) {
+		boolean armsRequested = LcPlayerAnimationRuntime.firstPersonRequested(player, renderer.model);
+		if (!armsRequested && !hasComprehensionBack(player)) {
 			return null;
 		}
 
 		var state = renderer.createRenderState(player, partialTick);
 		var frame = LcPlayerAnimationRuntime.frame(state);
-		if (frame == null || frame.layers().stream().noneMatch(layer -> layer.policy().firstPersonArms()
-				&& layer.policy().weight() > 0)) {
+		var backs = state.isInvisible || player.isScoping() ? List.<SlotResult>of()
+				: state.getRenderDataOrDefault(CuriosClientMod.CUSTOM_RENDER, List.of()).stream()
+						.filter(slot -> slot.stack().is(EgoCuriosItems.COMPREHENSION_BACK.get()))
+						.toList();
+		renderer.model.setupAnim(state);
+		boolean animateArms = armsRequested && frame != null && LcPlayerAnimationRuntime.hasFirstPersonPose(frame, renderer.model);
+		if (!animateArms && backs.isEmpty()) {
 			return null;
 		}
 
-		renderer.model.setupAnim(state);
-		var scope = new Scope(renderer, player, state, minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState);
-		SCOPES.get().push(scope);
-		return scope;
+		var camera = minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
+		return new Scope(renderer, player, state, camera, animateArms, backs);
 	}
 
-	public static boolean active() {
-		return !SCOPES.get().isEmpty();
-	}
-
-	public static boolean submitHand(InteractionHand hand, PoseStack poseStack, SubmitNodeCollector collector, int lightCoords) {
-		var scope = SCOPES.get().peek();
-		if (scope == null) {
+	private static boolean hasComprehensionBack(LocalPlayer player) {
+		var inventory = CuriosApi.getCuriosInventory(player).orElse(null);
+		if (inventory == null || player.isInvisible() || player.isScoping()) {
 			return false;
 		}
 
-		if (!scope.player.isScoping()) {
-			var arm = hand == InteractionHand.MAIN_HAND ? scope.state.mainArm : scope.state.mainArm.getOpposite();
-			scope.renderer.submitHand(scope, arm, poseStack, collector, lightCoords);
+		// 仅用于跳过无背饰时的姿态提取，实际展示由 Curios 的渲染数据决定。
+		var back = EgoCuriosItems.COMPREHENSION_BACK.get();
+		for (var identifier : BACK_SLOTS) {
+			var slot = inventory.getCurios().get(identifier);
+			if (slot == null) {
+				continue;
+			}
+
+			var equipped = slot.getStacks();
+			var cosmetic = slot.getCosmeticStacks();
+			for (int index = 0; index < equipped.getSlots(); index++) {
+				if (equipped.getStackInSlot(index).is(back) || cosmetic.getStackInSlot(index).is(back)) {
+					return true;
+				}
+			}
 		}
 
-		return true;
+		return false;
 	}
 
 	private void submitHand(Scope scope, HumanoidArm arm, PoseStack poseStack, SubmitNodeCollector collector, int lightCoords) {
 		var state = scope.state;
 		poseStack.pushPose();
 		try {
-			// 原入口已抵消世界视图；乘回冻结的视图旋转后，按真实身体相对相机的位置绘制。
-			poseStack.mulPose(scope.camera.viewRotationMatrix);
 			var offset = getRenderOffset(state);
-			poseStack.translate(state.x - scope.camera.pos.x + offset.x, state.y - scope.camera.pos.y + offset.y,
-					state.z - scope.camera.pos.z + offset.z);
-			applyBodyPose(state, poseStack);
+			applyFirstPersonBodyPose(scope, poseStack, offset);
 			submitArm(scope, arm, poseStack, collector, lightCoords);
-			handLayer.submitHand(state, arm, poseStack, collector, lightCoords);
 			var worldPoses = new PoseStack();
 			worldPoses.translate(state.x + offset.x, state.y + offset.y, state.z + offset.z);
 			applyBodyPose(state, worldPoses);
 			var worldFromRender = new Matrix4f(worldPoses.last().pose()).mul(new Matrix4f(poseStack.last().pose()).invert());
+			SolemnMuzzleParticles.submitFirstPerson(worldFromRender, () -> handLayer.submitHand(state, arm, poseStack, collector, lightCoords));
 			var context = LcPlayerRenderAnchors.context(model, state, scope.player.getUUID(), poseStack, worldFromRender,
 					LcRenderAnchorContext.FIRST_PERSON_VIEW, Set.of(LcPlayerRenderAnchors.handNode(arm)));
 			LcAnimationDisplays.submitRenderAnchors(context, collector, scope.camera, lightCoords);
 		} finally {
 			poseStack.popPose();
 		}
+	}
+
+	private void applyFirstPersonBodyPose(Scope scope, PoseStack poses, Vec3 offset) {
+		// 原入口已抵消世界视图；乘回冻结的视图旋转后，按真实身体相对相机的位置绘制。
+		var state = scope.state;
+		poses.mulPose(scope.camera.viewRotationMatrix);
+		poses.translate(state.x - scope.camera.pos.x + offset.x, state.y - scope.camera.pos.y + offset.y,
+				state.z - scope.camera.pos.z + offset.z);
+		applyBodyPose(state, poses);
 	}
 
 	private void applyBodyPose(AvatarRenderState state, PoseStack poses) {
@@ -146,27 +173,56 @@ public class LcPlayerFirstPersonRenderer extends AvatarRenderer<AbstractClientPl
 	}
 
 	/// 保持独立模型姿态直到原版完成延迟提交；退出作用域时不恢复或重置模型。
-	public static class Scope implements AutoCloseable {
+	public static class Scope {
 		private final LcPlayerFirstPersonRenderer renderer;
 		private final LocalPlayer player;
 		private final AvatarRenderState state;
 		private final CameraRenderState camera;
+		private final boolean animateArms;
+		private final List<SlotResult> backs;
 
-		private Scope(LcPlayerFirstPersonRenderer renderer, LocalPlayer player, AvatarRenderState state, CameraRenderState camera) {
+		private Scope(LcPlayerFirstPersonRenderer renderer, LocalPlayer player, AvatarRenderState state,
+		              CameraRenderState camera, boolean animateArms, List<SlotResult> backs) {
 			this.renderer = renderer;
 			this.player = player;
 			this.state = state;
 			this.camera = camera;
+			this.animateArms = animateArms;
+			this.backs = backs;
 		}
 
-		@Override
-		public void close() {
-			var scopes = SCOPES.get();
-			scopes.removeFirstOccurrence(this);
-
-			if (scopes.isEmpty()) {
-				SCOPES.remove();
+		public void submitBacks(PoseStack poses, SubmitNodeCollector collector, int light) {
+			if (backs.isEmpty()) {
+				return;
 			}
+
+			poses.pushPose();
+			try {
+				renderer.applyFirstPersonBodyPose(this, poses, renderer.getRenderOffset(state));
+				for (var slot : backs) {
+					ICurioRenderer.get(slot.stack()).render(slot.stack(), slot.slotContext(), poses, collector,
+							light, state, renderer, renderer.rendererContext, state.yRot, state.xRot);
+				}
+			} finally {
+				poses.popPose();
+			}
+		}
+
+		public boolean animatesArms() {
+			return animateArms;
+		}
+
+		public boolean submitHand(InteractionHand hand, PoseStack poses, SubmitNodeCollector collector, int light) {
+			if (!animateArms) {
+				return false;
+			}
+
+			if (!player.isScoping()) {
+				var arm = hand == InteractionHand.MAIN_HAND ? state.mainArm : state.mainArm.getOpposite();
+				renderer.submitHand(this, arm, poses, collector, light);
+			}
+
+			return true;
 		}
 	}
 

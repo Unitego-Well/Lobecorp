@@ -71,7 +71,9 @@
 | `ToolActionComponent` | 剑的原版挖掘规则及剑／斧动作与附魔能力；不引入铁制耐久。旧斧负挖掘速度仍标待适配 |
 | `WeaponVisuals` | 仅保存资源选择和动画片段名，不持有客户端渲染器 |
 
-装备组件位于 `world.item.component.equipment`；饰品组件位于 `world.item.component.curio`。组件是不可变功能定义，不能保存具体穿戴者的可变状态。`WeaponAttackPlan`、`EgoWeaponDamageContext` 和持续伤害来源 `DamageSourceSpec` 仍是职责单一的运行结果／值对象，不是装备配置总包。
+武器组件位于 `world.item.component.weapon`，饰品组件位于 `world.item.component.curio`。组件是不可变功能定义，不能保存具体穿戴者的可变状态。`WeaponAttackPlan`、`EgoWeaponDamageContext` 和持续伤害来源 `DamageSourceSpec` 分别保存各自的运行结果。盔甲和武器的客户端渲染分别在 `client.item.armor` 和 `client.item.weapon`，通用物品操作在 `client.item.operation`，盔甲与饰品共享 `client.animation.LcEquipmentPose`。
+
+`ArmorModelGenerator` 和 `WeaponModelGenerator` 分别生成 `models/item/armor/` 和 `models/item/weapon/` 下的模型。武器的手写 `_special` 基础模型也放在 `models/item/weapon/`，玩家模型导出和 DataGen 共用基础模型 ID 的构造入口。物品定义仍在 `assets/lobecorp/items/`，按物品 ID 关联模型。
 
 ## 运行状态与同步
 

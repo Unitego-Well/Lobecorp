@@ -110,20 +110,13 @@ public class EquipmentItemTagGenerator extends TagsProvider<Item> {
 
 	@Override
 	protected void addTags(HolderLookup.Provider registries) {
-		addEquipmentTags();
 		addArmorTags();
 		addWeaponTags();
+		addEquipmentTags();
 	}
 
 	private void addEquipmentTags() {
-		var weapons = tag(EquipmentItemTags.EGO_WEAPON);
-		for (var weapon : EgoWeaponItems.REGISTER.getEntries()) {
-			weapons.add(weapon.getKey());
-		}
-
-		// 来源 EGO_TOOL、SPECIAL 无已登记成员，仍生成空标签供原层级引用。
 		tag(EquipmentItemTags.EGO_TOOL);
-		tag(EquipmentItemTags.SPECIAL);
 		tag(EquipmentItemTags.EGO)
 				.addTag(EquipmentItemTags.EGO_ARMOUR)
 				.addTag(EquipmentItemTags.EGO_WEAPON)
@@ -165,6 +158,11 @@ public class EquipmentItemTagGenerator extends TagsProvider<Item> {
 	}
 
 	private void addWeaponTags() {
+		var weapons = tag(EquipmentItemTags.EGO_WEAPON);
+		for (var weapon : EgoWeaponItems.REGISTER.getEntries()) {
+			weapons.add(weapon.getKey());
+		}
+		tag(EquipmentItemTags.SPECIAL);
 		addItems(EquipmentItemTags.MELEE, MELEE);
 		tag(EquipmentItemTags.MELEE)
 				.addTag(ItemTags.SWORDS);

@@ -14,7 +14,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
-import org.unitego.lobecorp.world.item.component.equipment.WeaponHeldAnimations;
+import org.unitego.lobecorp.world.item.component.weapon.WeaponHeldAnimations;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.ArrayList;

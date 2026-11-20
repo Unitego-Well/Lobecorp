@@ -8,8 +8,8 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCastRequest;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAttackSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponSkillSource;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponAttackSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponSkillSource;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 

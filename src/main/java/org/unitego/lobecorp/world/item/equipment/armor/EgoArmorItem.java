@@ -7,7 +7,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.equipment.ArmorType;
-import org.unitego.lobecorp.client.item.equipment.EgoArmorRenderProvider;
+import org.unitego.lobecorp.client.item.armor.EgoArmorRenderProvider;
 
 import java.util.function.Consumer;
 

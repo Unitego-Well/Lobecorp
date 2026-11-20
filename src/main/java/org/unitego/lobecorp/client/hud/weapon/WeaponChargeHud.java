@@ -12,9 +12,9 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.AbstractHud;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
-import org.unitego.lobecorp.world.item.component.equipment.ProjectileShotComponent;
-import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
-import org.unitego.lobecorp.world.item.equipment.attack.RangedAttackDefinition;
+import org.unitego.lobecorp.world.item.component.weapon.ProjectileShotComponent;
+import org.unitego.lobecorp.world.item.equipment.weapon.WeaponUseState;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 public class WeaponChargeHud extends AbstractHud {

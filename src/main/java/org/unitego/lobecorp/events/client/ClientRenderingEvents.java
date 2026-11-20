@@ -16,7 +16,7 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCine
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
 import org.unitego.lobecorp.client.horde.HordeRendering;
 import org.unitego.lobecorp.client.hud.RuntimeOverlayHud;
-import org.unitego.lobecorp.client.item.equipment.MagicBulletTrail;
+import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.render.IrisRenderBridge;
 import org.unitego.lobecorp.client.render.pit.PitRendering;

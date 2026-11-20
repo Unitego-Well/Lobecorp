@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.client.damage.DamageActionReports;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
@@ -43,8 +43,8 @@ import org.unitego.lobecorp.client.hud.PlayerStatusHud;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
 import org.unitego.lobecorp.client.hud.filter.DamageFilter;
 import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
-import org.unitego.lobecorp.client.item.equipment.EgoEquipmentClient;
-import org.unitego.lobecorp.client.item.equipment.MagicBulletTrail;
+import org.unitego.lobecorp.client.item.operation.ItemOperationInput;
+import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
 import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.render.pit.PitTerrainMask;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
@@ -243,7 +243,7 @@ public class ClientRuntimeEvents {
 	public static void onClientTick(ClientTickEvent.Post event) {
 		LcClientAnimations.retryPendingContent();
 		DamageActionReports.digging();
-		EgoEquipmentClient.tick();
+		ItemOperationInput.tick();
 		PhotonRuntimeFactory.onTick();
 		var level = Minecraft.getInstance().level;
 		if (level != null) {
@@ -324,7 +324,7 @@ public class ClientRuntimeEvents {
 		var player = minecraft.player;
 		var hit = minecraft.hitResult;
 		boolean block = hit != null && hit.getType() == HitResult.Type.BLOCK;
-		boolean weaponAttack = player != null && !player.isSpectator() && EgoEquipmentUtil.attackReplacesMining(player);
+		boolean weaponAttack = player != null && !player.isSpectator() && EgoWeaponUtil.attackReplacesMining(player);
 		if (!event.isCanceled() && event.isAttack() && player != null && !player.isSpectator()
 				&& !StunMobEffect.preventsActions(player) && (weaponAttack || hit != null && !block)) {
 			var attack = NeoForge.EVENT_BUS.post(new ClientLeftClickAttackEvent(player));
@@ -340,7 +340,7 @@ public class ClientRuntimeEvents {
 				minecraft.gameMode.stopDestroyBlock();
 			}
 		}
-		if (EgoEquipmentClient.use(event.isUseItem())) {
+		if (ItemOperationInput.use(event.isUseItem())) {
 			event.setCanceled(true);
 			event.setSwingHand(false);
 		}
@@ -370,7 +370,7 @@ public class ClientRuntimeEvents {
 				}
 			}
 		}
-		if (EgoEquipmentClient.attack()) {
+		if (ItemOperationInput.attack()) {
 			event.consumeVanillaAttack();
 		}
 	}

@@ -13,7 +13,7 @@ import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDebugUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponSkillSource;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponSkillSource;
 import org.unitego.lobecorp.world.entity.state.EntityStateHandle;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.entity.state.EntityStates;

@@ -9,7 +9,7 @@ import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
 import java.util.UUID;
 import java.util.Map;
-import org.unitego.lobecorp.client.item.equipment.LcEquipmentPose;
+import org.unitego.lobecorp.client.animation.LcEquipmentPose;
 
 public interface LcDataTickets {
 	DataTicket<String> CURIO_SLOT = create("curio_slot", String.class);

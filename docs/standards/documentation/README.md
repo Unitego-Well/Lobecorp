@@ -4,4 +4,5 @@
 
 | 分类 | 入口 |
 |---|---|
-| 正文 | [统一文档管理（DS 与 GPT 共用）](agent-docs.md) |
+| 规范正文 | [统一文档管理（DS 与 GPT 共用）](agent-docs.md) |
+| 写作、合并、迁移与入口核对 | [项目文档维护技能](../../../.agents/skills/lobecorp-documentation/SKILL.md) |

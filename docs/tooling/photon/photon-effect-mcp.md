@@ -1,5 +1,7 @@
 # Photon 特效 MCP
 
+当前任务从[Photon 技能](../../../.agents/skills/lobecorp-photon/SKILL.md)进入。接口参数与事务见[当前 API 索引](photon-effect-mcp-api.md)，连接、输入、截图与 Debug 见[游戏操控技能](../../../.agents/skills/lobecorp-game-control/SKILL.md)。以下维护记录中的旧路径只用于追溯。
+
 ## 2026-10-28 命名与文件事务维护
 
 PhotonEffectNamedUtil.Prepared.commit 在 dry-run 时验证草稿，实际提交直接复用 PhotonNamedAuthoringSession.commit 的内部校验；准备到提交之间的版本、控制器与原树保护继续存在。有变化才新增一条历史，无变化不新增历史，不增加跨阶段缓存。
@@ -111,9 +113,9 @@ MCP 新建、打开和枚举工程仅使用 `/lobecorp photon_editor` 对应的�
 
 | 当前问题 | 读取 |
 |---|---|
-| 制作方法、参考复刻、变量或交付 | 制作 Skill（当前分支缺失，原路径：`../../.codex/skills/lobecorp-effect-authoring/SKILL.md`；见[问题汇总](../../issues.md)） |
+| 制作方法、参考复刻、变量或交付 | [Photon 技能](../../../.agents/skills/lobecorp-photon/SKILL.md) |
 | 工具参数、事务、资源、视角、保存 | [API 对应章节](photon-effect-mcp-api.md) |
-| 连接、截图、控制与 Debug | Minecraft MCP Skill（当前分支缺失，原路径：`../../.codex/skills/lobecorp-minecraft-mcp/SKILL.md`；见[问题汇总](../../issues.md)） |
+| 连接、截图、控制与 Debug | [游戏操控技能](../../../.agents/skills/lobecorp-game-control/SKILL.md) |
 | 当前工程路径、形参、依赖及限制 | 女皇星束（历史路径 `queen-star-beam.md`，本工作区不存在） |
 | 经验与故障模式 | 制作经验（历史路径 `effect-authoring-lessons.md`，本工作区不存在） |
 | 旧参数、采样或当时验收 | 历史记录（历史路径 `photon-effect-authoring-history.md`，本工作区不存在）对应标题 |

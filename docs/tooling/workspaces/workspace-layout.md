@@ -4,7 +4,7 @@
 
 Photon、Horde 已提交成果已按顺序合入 dev。用户确认清理后，两个子工作区的 Git 注册、物理目录、本地 codex/photon 与 codex/horde 分支及旧兼容 junction 均已移除；对应主会话和关联 DS 辅助会话已归档。原始协调会话仍为 `01a1a988-6fa4-7863-b381-75c96de1fddb`，不再调度下方历史工作区或会话。2026-11-07用户另行确认创建憎恶女皇工作：分支 `codex/queen-of-hatred`，真实目录 `.workspace/lobecorp_queen_of_hatred`，从提交全部既有修改后的dev建立；新会话只读加载待命，不自动开发、推送或启动游戏。它不是恢复Photon/Horde。
 
-完整本地归档位于原始根 `.local/workspace-retirement-20261106/`，包含未提交内容、存档、编辑资产和运行资料，未随 Git 发布。两个 ZIP 已逐文件校验；源提交与 WIP 另保留恢复引用。恢复须先核对清单，不自动重建工作区或唤醒归档会话。每日文档检查仍维护dev及工作入口，不代管憎恶女皇工作进度；原频率与静默策略保持。
+完整归档保留在本机独立归档目录，包含未提交内容、存档、编辑资产和运行资料，未随 Git 发布。两个 ZIP 已逐文件校验；源提交与 WIP 另保留恢复引用。恢复须先核对清单，不自动重建工作区或唤醒归档会话。每日文档检查仍维护dev及工作入口，不代管憎恶女皇工作进度；原频率与静默策略保持。
 
 ## 历史工作区布局
 
@@ -12,8 +12,8 @@ Photon、Horde 已提交成果已按顺序合入 dev。用户确认清理后，�
 
 | 历史任务 | 已移除目录 | 已移除兼容入口 |
 | --- | --- | --- |
-| 特效 | `.workspace/lobecorp_photon` | `C:/Users/wang_/.codex/worktrees/7903/Lobecorp` |
-| 清道夫 | `.workspace/lobecorp_horde` | `C:/Users/wang_/.codex/worktrees/horde-recovery/Lobecorp` |
+| 特效 | `.workspace/lobecorp_photon` | `~/.codex/worktrees/7903/Lobecorp` |
+| 清道夫 | `.workspace/lobecorp_horde` | `~/.codex/worktrees/horde-recovery/Lobecorp` |
 
 兼容入口为目录 junction。当前任务已按下方[对话路由](#对话路由)交给新对话接续，直接使用真实目录；旧对话保留并排除后续调度，不修改 Codex 内部数据库。不要用应用的旧工作区清理操作删除兼容入口；Git worktree 已加保护锁，正常编辑和提交不受影响。
 

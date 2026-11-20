@@ -8,9 +8,9 @@
 | 验证 | [验证范围与测试入口](testing.md) |
 | 基准夹具 | [BenchMod](benchmod.md) |
 | 游戏调试 | [调试开关](debugging.md) |
-| Minecraft MCP | [接入、制品、操控和后台控制](minecraft-mcp/README.md) |
+| 游戏操控 | [游戏操控技能](../../.agents/skills/lobecorp-game-control/SKILL.md)、[Minecraft MCP 手册](minecraft-mcp/README.md) |
 | 工作区 | [布局与同步](workspaces/README.md) |
-| Photon | [制作 MCP、API 与性能工具](photon/README.md) |
+| Photon | [Photon 技能](../../.agents/skills/lobecorp-photon/SKILL.md)、[制作 MCP、API 与性能工具](photon/README.md) |
 | 代码工具 | [工具目录](../../tools/README.md) |
 | 架构建图 | [Normify](../../tools/lobecorp-normify/README.md) |
 
@@ -25,11 +25,11 @@
 | 任务 | 优先入口 |
 |---|---|
 | 文件、文本、Git 和普通补丁 | CLI；需要批量有界查询时使用[通用开发脚本](dev-scripts.md) |
-| 类型、引用、调用关系、语义重构、IDE 诊断或未保存文档 | IDEA MCP；按[智能路由](C:/Users/wang_/.agents/skills/windows-jvm-smart-routing/SKILL.md)选具体能力 |
+| 类型、引用、调用关系、语义重构、IDE 诊断或未保存文档 | IDEA MCP；按智能路由（`~/.agents/skills/windows-jvm-smart-routing/SKILL.md`）选具体能力 |
 | 架构模块、依赖分析和图谱维护 | [Normify 技能](../../.agents/skills/lobecorp-normify/SKILL.md)；先确认当前仓库已有结构数据，缺失时不能将空结果当成架构结论。生成或更新数据按实际任务范围执行 |
-| 运行、截图和交互 | [Minecraft MCP](minecraft-mcp/README.md)；涉及游戏测试时遵循[窗口与输入边界](../standards/workflow/game-testing.md#后台输入与测试边界) |
+| 运行、截图和交互 | [游戏操控技能](../../.agents/skills/lobecorp-game-control/SKILL.md) |
 | 游戏场景验证、性能或调试 | 分别选择 [BenchMod](benchmod.md)、spark、IDEA Debug；仅在相应场景和验证范围需要时使用 |
-| Photon 编辑或资源接口 | [Photon 工具](photon/README.md)，先查询实际能力响应 |
+| Photon 编辑或资源接口 | [Photon 技能](../../.agents/skills/lobecorp-photon/SKILL.md)，按任务选择工具并查询实际能力 |
 
 下列工具各司其职：
 

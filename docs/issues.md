@@ -21,7 +21,7 @@
 
 | DS 技能工具不可用 | 2026-10-27 实测 `skill` 工具对全局 `dev-standards` 与项目 `lobecorp-normify` 均返回 unknown；`agent_sync_status` 显示 `skillProvider` 为 available、全局技能已登记，说明当前会话未挂载技能清单。规则已改为按文件路径直接读取 SKILL.md 兜底，不代表技能能力已恢复。 | 确认 DSH 技能挂载或工作区技能同步方式；修复前继续按文件读取，并把缺失入口记录到本清单。 |
 | IDEA 终端 MCP 调用期间界面卡死 | 八份连续转储均停在 `WInputMethod.endCompositionNative → InputContext.focusGained`，终端工具激活窗口是已确认的风险路径。2026-10-23 用户重启后，独立扩展已加载；原始、Photon、Horde 和插件仓库的只读 Git 调用成功，四组调用前后焦点采样未变，专属 Git 进程已结束且无待清理项。 | 使用已验证的后台入口；当前聊天可通过[动态调用示例](reference/development/git-background-example.md#后台-git-调用示例)访问新增工具。底层输入法成因、唯一触发方及中文组合输入场景仍未确认，不重复触发原终端路径。扩展详情由自身总索引维护，入口和证据见[总索引](records/navigation/project-overview-before-20261110.md#中文提交与后台-git-插件)。 |
-| 旧项目专项 Skill 未全部恢复 | 当前五个项目技能位于[技能导航](../.agents/README.md)，2026-11-14 已开放隐式调用并通过 Codex `skills/list` 的启用与发现核验；旧 `.codex/skills` 中的指挥家、实体动画、视觉同步与事件专项不能据此视为全部恢复。 | 使用实际存在的项目技能与系统契约；只有任务需要的旧能力确实缺失时再核对恢复来源，不把历史目录缺失当作现有技能不可用。 |
+| 旧项目专项 Skill 未全部恢复 | 当前入口见[技能导航](../.agents/README.md)。Photon 与 Minecraft 游戏操控已有项目技能入口。旧 `.codex/skills` 中的指挥家、实体动画、视觉同步与事件专项仍按实际能力核对。 | 优先使用现有技能与系统契约，仅在任务确需缺失能力时核对恢复来源。 |
 | 工作区创建脚本与当前布局、外部制品模式不完全一致 | 旧脚本与 Skill 已封存于[总索引记录的本地目录](records/navigation/project-overview-before-20261110.md#本次提交与本地保留)，没有发布为当前工具。 | 在独立脚本任务中适配并验证，不用旧默认策略新建环境。 |
 | reviewed-merge 增强尚不适用于当前地基 | 封存草稿仍包含旧模块路径，且存在退回旧路径识别的差异；当前活动脚本已恢复为原已提交版本。 | 按[本地保留记录](records/navigation/project-overview-before-20261110.md#本次提交与本地保留)单独适配后审查，不直接恢复使用。 |
 | 原始分支构建与资源验收存在历史缺口 | 2026-10-28 本轮 build 编译/打包完成，测试 163 项中 17 失败、1 跳过；17 项逐一定位为缺失 src/main/resources/fxpacks 的根目录前置断言，基线 HEAD 亦无该目录。新增失败状态测试 3/3、G1 制作操作 10/10 通过；reserveBuildIdentity 配置缓存问题仍在。Data 成功（23 文件，written0/removed0）。工程往返与发行资源边界未做运行验收。 | 按当前分支另行确认资源基线与测试夹具范围；不能建空目录、跳过断言或用独立工作区资源冒充通过。缓存任务与工程/视觉验收单独记录；本轮不扩大修复。 |

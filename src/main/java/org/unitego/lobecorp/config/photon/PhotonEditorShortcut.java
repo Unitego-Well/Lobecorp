@@ -1,9 +1,5 @@
 package org.unitego.lobecorp.config.photon;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.stream.Collectors;
-
 public enum PhotonEditorShortcut {
 	FIT_SELECTED("fit_selected", "F"),
 	FIT_ALL("fit_all", "HOME"),
@@ -34,10 +30,6 @@ public enum PhotonEditorShortcut {
 		this.chord = chord;
 		this.scope = scope;
 		this.requiresDrag = requiresDrag;
-	}
-
-	public static Map<String, String> defaultKeys() {
-		return Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(PhotonEditorShortcut::id, PhotonEditorShortcut::chord));
 	}
 
 	public String id() {

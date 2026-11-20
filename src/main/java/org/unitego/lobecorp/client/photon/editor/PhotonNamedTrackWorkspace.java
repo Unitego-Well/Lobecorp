@@ -73,7 +73,6 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 		dialog.group(session, false);
 		dialog.contentContainer.layout(layout -> layout.flexDirection(FlexDirection.COLUMN));
 		var toolbar = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.ROW).flexWrap(FlexWrap.WRAP).gapAll(3));
-		toolbar.addChild(new TextElement().setText(Component.literal(original.getStringOr("name", "") + " / " + definitionId)));
 		toolbar.addChild(new Button().setText("+").setOnClick(event -> {
 			var menu = TreeBuilder.Menu.start();
 			for (var type : PhotonRegistries.TIMELINE_TRACKS) {
@@ -84,11 +83,13 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 		toolbar.addChild(new Button().setText("ldlib.gui.editor.menu.undo").setOnClick(_ -> attempt(context::undo)));
 		toolbar.addChild(new Button().setText("ldlib.gui.editor.menu.redo").setOnClick(_ -> attempt(context::redo)));
 		toolbar.addChild(new Button().setText(DELETE).setOnClick(_ -> attempt(context::deleteSelection)));
-		toolbar.addChild(new NumberConfigurator(TIME, context::currentTimeTicks,
-				value -> attempt(() -> context.time(value.longValue())), 0, false).setRange(0, Long.MAX_VALUE));
-		toolbar.addChild(new Button().setText(PLAY).setOnClick(_ -> attempt(this::startPreview)));
-		toolbar.addChild(new Button().setText(STOP).setOnClick(_ -> stopPreview()));
 		dialog.addContent(toolbar);
+		var transport = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.ROW).flexWrap(FlexWrap.WRAP).gapAll(3));
+		transport.addChild(new NumberConfigurator(TIME, context::currentTimeTicks,
+				value -> attempt(() -> context.time(value.longValue())), 0, false).setRange(0, Long.MAX_VALUE));
+		transport.addChild(new Button().setText(PLAY).setOnClick(_ -> attempt(this::startPreview)));
+		transport.addChild(new Button().setText(STOP).setOnClick(_ -> stopPreview()));
+		dialog.addContent(transport);
 		var rulerRow = new UIElement().layout(layout -> layout.widthPercent(100).height(18).flexDirection(FlexDirection.ROW));
 		rulerRow.addChild(new UIElement().layout(layout -> layout.width(260).flexShrink(0)));
 		var ruler = new UIElement().layout(layout -> layout.flex(1).heightPercent(100));

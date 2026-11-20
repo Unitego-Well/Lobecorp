@@ -5,7 +5,7 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 
 public class PhotonEditorShortcutUtil {
-	/// 扩展动作在原生 Keymap 中使用稳定 ID，旧绑定也迁移至同一 ID。
+	/// 扩展动作在原生 Keymap 中使用稳定 ID。
 	private static final String ACTION_PREFIX = "photon_editor.";
 
 	public static Identifier actionId(String action) {

@@ -523,16 +523,11 @@ listOf(
     "probeEffectRuntime" to listOf("--runtime"),
     "probeEffectAuthoring" to listOf("--authoring"),
     "probeEffectAnimation" to listOf("--animation"),
-    "inspectReferenceEffects" to listOf("inspect"),
-    "createReferenceEffects" to listOf("apply"),
-    "saveReferenceEffects" to listOf("save"),
 ).forEach { (taskName, arguments) ->
     tasks.register<Exec>(taskName) {
         group = "minecraft mcp"
         workingDir(minecraftMcpBridge)
-        val script =
-            if (taskName.endsWith("ReferenceEffects")) "create-reference-effects.mjs" else "check-effect-tools.mjs"
-        commandLine(listOf("node", "scripts/$script") + arguments)
+        commandLine(listOf("node", "scripts/check-effect-tools.mjs") + arguments)
         environment("MC_MCP_PORT", minecraftMcpGamePort.get())
     }
 }

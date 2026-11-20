@@ -17,6 +17,7 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition.*;
 import org.unitego.lobecorp.util.photon.editor.PhotonCompositionExportUtil;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.io.IOException;
 import java.util.*;
@@ -65,9 +66,10 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	private CompoundTag authorData = new CompoundTag();
 
 	public PhotonCompositionWorkspace(PhotonEffectEditor editor) {
-		super("自有激光组合");
+		super(PhotonEditorTranslationKeys.COMPOSITION);
 		this.editor = editor;
 		setFloatable(false);
+		setOnRemove(this::close);
 		var scroll = new ScrollerView();
 		scroll.layout(layout -> layout.flex(1).widthPercent(100));
 		addChild(scroll);

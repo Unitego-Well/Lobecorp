@@ -18,8 +18,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.layout.LayoutProperties;
 import com.lowdragmc.lowdraglib2.gui.util.TreeBuilder;
 import com.lowdragmc.lowdraglib2.syncdata.IPersistedSerializable;
 import com.lowdragmc.lowdraglib2.utils.PersistedParser;
-import com.lowdragmc.lowdraglib2.utils.virtuallevel.DummyWorld;
-import com.lowdragmc.photon.client.PhotonParticleManager;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.timeline.AnimatedProperty;
@@ -52,6 +50,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
+import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorActions;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
@@ -76,14 +75,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	/// 粒子模块的可复制配置路径，与 Photon 原字段对应。
 	private static final List<String> MODULES = List.of("rotationOverLifetime", "colorOverLifetime", "sizeOverLifetime",
 			"velocityOverLifetime", "forceOverLifetime", "uvAnimation", "renderer", "emission", "shape");
-	/// 快捷键对应的独立功能开关。
-	private static final Map<String, String> ACTION_FEATURES = Map.ofEntries(
-			Map.entry("fit_selected", "fit"), Map.entry("fit_all", "fit"),
-			Map.entry("step_back", "step"), Map.entry("step_forward", "step"),
-			Map.entry("step_back_large", "step"), Map.entry("step_forward_large", "step"),
-			Map.entry("duplicate", PhotonEditorTranslationKeys.PRECISE_FEATURE), Map.entry("move", "batch_move"), Map.entry("scale", "time_scale"),
-			Map.entry("range_in", "range_preview"), Map.entry("range_out", "range_preview"),
-			Map.entry("range_loop", "range_preview"), Map.entry("solo", "solo"), Map.entry("cancel", PhotonEditorTranslationKeys.PRECISE_FEATURE));
 	/// 扩展运行时控件和编辑器设置的翻译键前缀。
 	private static final String CONTROL_PREFIX = "photon.lobecorp.";
 	/// Photon 编辑器操作翻译键的公共前缀。
@@ -97,8 +88,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	private Map<RuntimeValue<?>, Object> overrides = new LinkedHashMap<>();
 	private Map<IFXObject, Boolean> visibility = new LinkedHashMap<>();
 	private FXRuntime previewRuntime;
-	private CompoundTag moduleClipboard;
-	private String clipboardModule;
 	private Dialog parameterDialog;
 	private FXRuntime boundRuntime;
 	/// 特效管理工程单独持有一份按需预览运行态，避免与编辑器工程的预览互相覆盖。
@@ -135,7 +124,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	public static void syncTangent(TimelineContext ctx, AnimatedProperty property, int axis, int index, int handle) {
 		var tools = of(ctx.editor());
 
-		if (tools == null || !tools.enabled("tangents")) {
+		if (tools == null) {
 			return;
 		}
 
@@ -181,7 +170,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 
 	public static boolean handlesPreviewEnd(FXTimelineView timeline) {
 		var tools = of(timeline.fxEditor);
-		return tools != null && tools.timeline() == timeline && tools.enabled("range_preview")
+		return tools != null && tools.timeline() == timeline
 				&& tools.loopPreview && tools.previewEnd > tools.previewStart;
 	}
 
@@ -193,16 +182,12 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		return PhotonRuntimePreviewUtil.visible(object);
 	}
 
-	public static boolean controlEnabled(String name, UIElement element) {
-		return enabled(element, name);
-	}
-
-	public static void updateControlRegistration(UIElement element, String name, boolean attached) {
-		if (!attached || !isFeatureControlName(name)) {
+	public static void updateControlVisibility(UIElement element, String name) {
+		if (!isFeatureControlName(name)) {
 			return;
 		}
 
-		boolean display = controlEnabled(name, element);
+		boolean display = allowsExtensionControls(element);
 
 		if ((element.getLayoutStyle().getValueImmediate(LayoutProperties.DISPLAY) == TaffyDisplay.NONE) == display) {
 			element.setDisplay(display);
@@ -212,8 +197,8 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	/// 仅在宿主归属变化或初始化时刷新；每个控件按最近的编辑器解析归属。
 	public static void refreshControls(UIElement root) {
 		root.selfAndAllChildren().filter(PhotonConfiguratorNameAccess.class::isInstance)
-				.forEach(element -> updateControlRegistration(element,
-						((PhotonConfiguratorNameAccess) element).lobecorp$name(), true));
+				.forEach(element -> updateControlVisibility(element,
+						((PhotonConfiguratorNameAccess) element).lobecorp$name()));
 	}
 
 	@SuppressWarnings("BooleanMethodIsAlwaysInverted")
@@ -245,19 +230,9 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		return findEditor(element) instanceof PhotonEffectEditor editor ? editor : null;
 	}
 
-	public static boolean enabled(UIElement element, String feature) {
+	public static boolean allowsExtensionControls(UIElement element) {
 		var editor = findEditor(element);
 		return editor == null || isPhotonEditor(editor);
-	}
-
-	/// 区分扩展与原生编辑器预览；普通世界和未绑定编辑器的运行实例保持开启。
-	public static boolean enabled(FXRuntime runtime, String feature) {
-		if (runtime == null || !(runtime.getRoot().getLevel() instanceof DummyWorld world)
-				|| !(world.getParticleManager() instanceof PhotonParticleManager manager)) {
-			return true;
-		}
-
-		return enabled(manager.sceneView, feature);
 	}
 
 	private static String key(String name) {
@@ -274,8 +249,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			return;
 		}
 
-		editor.menuContainer.addChild(directTab(editor, "documents", tools::documents));
-		editor.menuContainer.addChild(directTab(editor, "settings", editor::openSettingsPanel));
 		editor.menuContainer.addChild(new MenuTab(editor) {
 			@Override
 			protected Component getComponent() {
@@ -289,31 +262,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 				return menu;
 			}
 		}.createMenuTab());
-	}
-
-	private static UIElement directTab(FXEditor editor, String name, Runnable action) {
-		return new MenuTab(editor) {
-			@Override
-			protected Component getComponent() {
-				return Component.translatable(key(name));
-			}
-
-			@Override
-			protected TreeBuilder.Menu createDefaultMenu() {
-				return TreeBuilder.Menu.start();
-			}
-
-			@Override
-			public UIElement createMenuTab() {
-				return super.createMenuTab().addEventListener(UIEvents.MOUSE_DOWN, event -> {
-					event.stopImmediatePropagation();
-
-					if (event.button == 0) {
-						action.run();
-					}
-				}, true);
-			}
-		}.createMenuTab();
 	}
 
 	private static UIElement documentText(Component text) {
@@ -397,52 +345,42 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		}
 	}
 
-	private boolean enabled(String feature) {
-		return isPhotonEditor(editor);
-	}
-
 	private void leaf(TreeBuilder.Menu menu, String feature, Runnable action) {
-		if (enabled(feature)) {
-			menu.leaf(key("feature." + feature), () -> safely(action));
-		}
+		menu.leaf(key("feature." + feature), () -> safely(action));
 	}
 
 	private void toolMenu(TreeBuilder.Menu menu) {
 		menu.leaf(PhotonNamedLibraryPanel.TITLE, () -> PhotonNamedLibraryPanel.open(editor));
-		menu.leaf(key("control"), () -> PhotonActivationPanel.open(editor));
 		menu.leaf(PhotonProjectPreviewPanel.TITLE, () -> PhotonProjectPreviewPanel.open(editor));
-		menu.leaf(PhotonPerformanceTranslationKeys.key("title"), () -> PhotonPerformancePanel.open(editor));
-		if (enabled(PhotonEditorTranslationKeys.TEST_FEATURE)) {
-			PhotonEditorTestMenu.append(editor, menu);
-		}
-
-
-		leaf(menu, PhotonEditorTranslationKeys.PRECISE_FEATURE, () -> editSelection(false));
-		leaf(menu, "time_scale", () -> editSelection(true));
-		leaf(menu, PhotonEditorTranslationKeys.BATCH_EASING_FEATURE, this::chooseEasing);
-
-		if (enabled("fit")) {
-			menu.leaf(key("action.fit_selected"), () -> safely(() -> fit(false)));
-			menu.leaf(key("action.fit_all"), () -> safely(() -> fit(true)));
-		}
-
-		if (enabled("tangents")) {
-			menu.branch(key("feature.tangents"), branch -> {
+		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_CURVES, curves -> {
+			leaf(curves, PhotonEditorTranslationKeys.PRECISE_FEATURE, () -> editSelection(false));
+			leaf(curves, "time_scale", () -> editSelection(true));
+			leaf(curves, PhotonEditorTranslationKeys.BATCH_EASING_FEATURE, this::chooseEasing);
+			curves.branch(key("feature.tangents"), branch -> {
 				for (String preset : List.of("linear", "ease_in", "ease_out", "ease_both", "step", "flat", "align", "break", "reset")) {
 					branch.leaf(key(preset), () -> safely(() -> tangents(preset)));
 				}
 			});
+			curves.leaf(key("action.fit_selected"), () -> safely(() -> fit(false)));
+			curves.leaf(key("action.fit_all"), () -> safely(() -> fit(true)));
+		});
+		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_PREVIEW, preview -> {
+			leaf(preview, "range_preview", this::rangeDialog);
+			leaf(preview, "parameters", this::parameterPanel);
+			leaf(preview, "solo", this::toggleSolo);
+			leaf(preview, "seed", this::seedPanel);
+			leaf(preview, "step", () -> step(1));
+		});
+		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_PARTICLES, particles -> {
+			particles.leaf(key("control"), () -> PhotonActivationPanel.open(editor));
+			leaf(particles, "batch_properties", this::batchPanel);
+			leaf(particles, "presets", this::presetPanel);
+			leaf(particles, "diagnostics", this::diagnostics);
+		});
+		if (Boolean.getBoolean(PhotonMixinPlugin.PROFILE_PROPERTY)) {
+			menu.leaf(PhotonPerformanceTranslationKeys.key("title"), () -> PhotonPerformancePanel.open(editor));
 		}
-		leaf(menu, "range_preview", this::rangeDialog);
-		leaf(menu, "parameters", this::parameterPanel);
-
-		leaf(menu, "batch_properties", this::batchPanel);
-		leaf(menu, "presets", this::presetPanel);
-
-		leaf(menu, "solo", this::toggleSolo);
-		leaf(menu, "seed", this::seedPanel);
-		leaf(menu, "step", () -> step(1));
-		leaf(menu, "diagnostics", this::diagnostics);
+		menu.leaf(key("documents"), this::documents);
 	}
 
 	private Dialog dialog(String title, UIElement content) {
@@ -461,7 +399,8 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		content.addChild(documentText(Component.translatable(key("details"))));
 		content.addChild(documentText(Component.translatable(key("clipboard_help"))));
 
-		for (var action : PhotonEditorSettings.DEFAULT_KEYS.keySet().stream().sorted().toList()) {
+		for (var shortcut : PhotonEditorShortcut.values()) {
+			var action = shortcut.id();
 			content.addChild(documentText(Component.translatable(key("action." + action))
 					.append(Component.literal(": " + PhotonEditorShortcutUtil.binding(editor, action)))));
 		}
@@ -482,8 +421,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	}
 
 	private boolean canRunShortcut(PhotonEditorShortcut action, KeymapContext context) {
-		if (!enabled("shortcuts") || editor.runtime == null || !enabled(ACTION_FEATURES.get(action.id()))
-				|| context.isFocusWithin(Dialog.class)) {
+		if (editor.runtime == null || context.isFocusWithin(Dialog.class)) {
 			return false;
 		}
 
@@ -531,13 +469,9 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			throw new IllegalArgumentException();
 		}
 
-		if (enabled(PhotonEditorTranslationKeys.SCALE_LINK_FEATURE)) {
-			return result.stream().map(selection -> new PhotonCurveEditUtil.Selection(
-					selection.track(), selection.property(),
-					PhotonScaleCurveUtil.linkedKeys(selection.property(), selection.keys()))).toList();
-		}
-
-		return result;
+		return result.stream().map(selection -> new PhotonCurveEditUtil.Selection(
+				selection.track(), selection.property(),
+				PhotonScaleCurveUtil.linkedKeys(selection.property(), selection.keys()))).toList();
 	}
 
 	private void editSelection(boolean scaling) {
@@ -734,15 +668,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			return;
 		}
 
-		if (!enabled("parameters") && parameterDialog != null) {
-			parameterDialog.close();
-		}
-
-		if (!enabled("solo") && !visibility.isEmpty()) {
-			restoreSolo();
-		}
-
-		if (enabled("range_preview") && loopPreview && previewEnd > previewStart) {
+		if (loopPreview && previewEnd > previewStart) {
 			var manager = editor.sceneView.particleManager;
 			boolean playing = manager.isPlaying();
 			double time = manager.getTime();
@@ -755,7 +681,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	}
 
 	public void applyOverrides(FXRuntime runtime) {
-		if (runtime != previewRuntime || !enabled("parameters")) {
+		if (runtime != previewRuntime) {
 			return;
 		}
 
@@ -763,7 +689,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	}
 
 	public boolean previewVisible(FXRuntime runtime, IFXObject object) {
-		if (runtime != previewRuntime || visibility.isEmpty() || !enabled("solo")) {
+		if (runtime != previewRuntime || visibility.isEmpty()) {
 			return true;
 		}
 
@@ -1170,34 +1096,21 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			if (particles.isEmpty()) {
 				throw new IllegalArgumentException();
 			}
-			moduleClipboard = readModule(particles.getFirst(), module[0]);
-			clipboardModule = module[0];
-
-			if (enabled("system_clipboard")) {
-				var data = new CompoundTag();
-				data.putString("module", module[0]);
-				data.put("value", moduleClipboard);
-				PhotonSystemClipboardUtil.write(PhotonSystemClipboardUtil.MODULE, data);
-			}
+			var data = new CompoundTag();
+			data.putString("module", module[0]);
+			data.put("value", readModule(particles.getFirst(), module[0]));
+			PhotonSystemClipboardUtil.write(PhotonSystemClipboardUtil.MODULE, data);
 		})));
 		dialog.addButton(new Button().setText(key("paste_module")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != runtime || particles.isEmpty()) {
 				throw new IllegalArgumentException();
 			}
 
-			if (enabled("system_clipboard")) {
-				var data = PhotonSystemClipboardUtil.read(PhotonSystemClipboardUtil.MODULE);
-
-				if (data == null || !module[0].equals(data.getStringOr("module", "")) || !data.contains("value")) {
-					throw new IllegalArgumentException();
-				}
-				applyModule(particles, module[0], data.getCompoundOrEmpty("value"));
-			} else {
-				if (moduleClipboard == null || !module[0].equals(clipboardModule)) {
-					throw new IllegalArgumentException();
-				}
-				applyModule(particles, module[0], moduleClipboard);
+			var data = PhotonSystemClipboardUtil.read(PhotonSystemClipboardUtil.MODULE);
+			if (data == null || !module[0].equals(data.getStringOr("module", "")) || !data.contains("value")) {
+				throw new IllegalArgumentException();
 			}
+			applyModule(particles, module[0], data.getCompoundOrEmpty("value"));
 		})));
 		dialog.addButton(new Button().setText(key("save_preset")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != runtime || name[0].isBlank()) {

@@ -8,8 +8,6 @@ public interface PhotonEditorTranslationKeys {
 	/// 旧格式检查与翻译键共用的稳定后缀，不依赖运行时检查工具。
 	String REMOVED_DATA_SUFFIX = "removed_runtime_data";
 	String REMOVED_RUNTIME_DATA_KEY = PREFIX + REMOVED_DATA_SUFFIX;
-	/// 独立测试菜单与设置项共用的功能标识。
-	String TEST_FEATURE = "tests";
 	/// 保留悬浮路径共同祖先状态、减少重复样式更新的设置标识。
 	String HOVER_STYLE_DELTA_FEATURE = "hover_style_delta";
 	/// 高速时间轴经过短片段时补处理开始、结束事件的设置标识。
@@ -36,8 +34,6 @@ public interface PhotonEditorTranslationKeys {
 	String TITLE_PATH_TOOLTIP_FEATURE = "title_path_tooltip";
 	/// 导出成功提示与保存通知纵向堆叠的设置标识。
 	String NOTIFICATIONS_FEATURE = "notifications";
-	/// 测试失败日志格式；第二个参数保留异常堆栈。
-	String TEST_FAILURE_LOG = "Photon editor check failed: {}";
 
 	/// 适配曲线视图的扩展开关标识，保持既有设置键。
 	String FIT_VIEW_FEATURE = "fit_view";
@@ -50,8 +46,6 @@ public interface PhotonEditorTranslationKeys {
 
 	String REMOVED_RUNTIME_DATA = TranslationRegistry.register(REMOVED_RUNTIME_DATA_KEY,
 			"This file uses removed custom effect or model features. Loading or writing was blocked; the original file is unchanged.", "该文件包含已移除的自建特效或模型功能，已阻止加载或写入，原文件保持不变。");
-	String TEST_REMOVED = TranslationRegistry.register(key("test.removed"),
-			"Legacy tests for the removed custom runtime are archived. Generic profiling and MCP diagnostics remain available.", "已移除核心的旧回归夹具已归档，通用性能分析和 MCP 调试仍可使用。");
 	String NATIVE_PROJECT_UNSUPPORTED = TranslationRegistry.register(key("native_project_unsupported"),
 			"This project contains extension content that the native editor does not support. Use %s to open it.", "此项目包含原生编辑器不支持的扩展内容，请使用 %s 打开。");
 	String FEATURE_OPAQUE_OCCLUSION = TranslationRegistry.register(key("feature." + OCCLUSION_FEATURE),
@@ -320,38 +314,8 @@ public interface PhotonEditorTranslationKeys {
 	String FEATURE_TITLE_PATH_TOOLTIP = TranslationRegistry.register(key("feature." + TITLE_PATH_TOOLTIP_FEATURE),
 			"Show full path on title hover", "窗口标题悬浮显示完整路径");
 
-	String TESTS = TranslationRegistry.register(key("tests"),
-			"Tests", "测试");
-	String FEATURE_TESTS = TranslationRegistry.register(key("feature." + TEST_FEATURE),
-			"Independent tests", "独立测试入口");
-	String TEST_ALL = TranslationRegistry.register(key("test.all"),
-			"Run all checks", "全部测试");
-	String TEST_CLOCK_PARAMETERS = TranslationRegistry.register(key("test.clock_parameters"),
-			"Clock and parameters", "时钟与参数");
-	String TEST_INSTANCES = TranslationRegistry.register(key("test.instances"),
-			"Instances and triggers", "多实例与触发");
-	String TEST_RUNTIME = TranslationRegistry.register(key("test.runtime"),
-			"Runtime regression", "动画运行回归");
-	String TEST_GUI = TranslationRegistry.register(key("test.gui"),
-			"Editor configuration", "编辑器配置");
-	String TEST_TIMELINE = TranslationRegistry.register(key("test.timeline"),
-			"Shared timeline and native compatibility", "共享时间轴与原生兼容");
-	String TEST_TIMELINE_TOOLTIP = TranslationRegistry.register(key("test.timeline.tooltip"),
-			"Check isolated timeline models, native sampling and format compatibility without modifying the open effect.", "检查独立时间轴模型、原生采样和版本兼容，不修改当前特效。");
-	String TEST_INITIAL_EMISSION = TranslationRegistry.register(key("test.initial_emission"),
-			"Initial particle emission", "零时刻粒子发射");
-	String TEST_INITIAL_EMISSION_TOOLTIP = TranslationRegistry.register(key("test.initial_emission.tooltip"),
-			"Check initial bursts, particle age, pending queues and first-step deduplication in an isolated preview world. Requires a loaded client world.", "在隔离预览世界检查初始爆发、粒子年龄、待加入队列及首步去重；需要已进入客户端世界。");
-	String TEST_OCCLUSION = TranslationRegistry.register(key("test.occlusion"),
-			"Opaque occlusion and native pipelines", "不透明遮挡与原生管线");
-	String TEST_OCCLUSION_TOOLTIP = TranslationRegistry.register(key("test.occlusion.tooltip"),
-			"Check opaque occlusion settings and render pipelines without modifying the open effect. Does not test the rendered image.", "检查不透明遮挡配置和渲染管线，不修改当前特效；不包含实际画面测试。");
-	String TEST_PASSED = TranslationRegistry.register(key("test.passed"),
-			"%s: passed %s assertions", "%s：通过 %s 项断言");
-	String TEST_FAILED = TranslationRegistry.register(key("test.failed"),
-			"%s: failed (%s)", "%s：失败（%s）");
-	String TEST_ISOLATION = TranslationRegistry.register(key("test.isolation"),
-			"Checks use isolated objects and do not modify the open effect. Failures are logged with their stack traces.", "测试使用隔离对象，不修改当前特效；失败详情与堆栈写入日志。");
+	String COMPOSITION = TranslationRegistry.register(key("composition"),
+			"Laser composition", "激光组合");
 
 	/// 编辑器文案初始化时一并加载悬浮说明，不依赖客户端 GUI 工具的登记调用。
 	String TOOLTIPS = PhotonEditorTooltipTranslationKeys.FEATURE_HOVER_STYLE_DELTA;

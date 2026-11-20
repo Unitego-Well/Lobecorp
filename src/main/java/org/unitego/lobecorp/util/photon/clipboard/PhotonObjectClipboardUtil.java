@@ -2,9 +2,6 @@ package org.unitego.lobecorp.util.photon.clipboard;
 
 import com.lowdragmc.lowdraglib2.configurator.EditAction;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
-import com.lowdragmc.lowdraglib2.gui.ui.event.CommandEvents;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.gui.editor.view.FXHierarchyView;
@@ -195,27 +192,6 @@ public class PhotonObjectClipboardUtil {
 		return value;
 	}
 
-	public static void command(FXHierarchyView view, UIEvent event) {
-		if (!PhotonKeyClipboardUtil.systemEnabled(view.fxEditor) || PhotonResourceClipboardUtil.textTarget(event.target)) {
-			return;
-		}
-		boolean copy = CommandEvents.COPY.equals(event.command) && !view.treeList.getSelected().isEmpty();
-		boolean paste = CommandEvents.PASTE.equals(event.command) && OBJECTS.equals(PhotonSystemClipboardUtil.kind());
-
-		if (!copy && !paste) {
-			return;
-		}
-
-		if (UIEvents.EXECUTE_COMMAND.equals(event.type)) {
-			if (copy) {
-				copy(view);
-			} else {
-				paste(view);
-			}
-		}
-
-		event.stopPropagation();
-	}
 
 	public static void invalid(FXHierarchyView view) {
 		Dialog.showNotification(PhotonEditorTranslationKeys.CLIPBOARD, PhotonEditorTranslationKeys.CLIPBOARD_INVALID, null).show(view.fxEditor);

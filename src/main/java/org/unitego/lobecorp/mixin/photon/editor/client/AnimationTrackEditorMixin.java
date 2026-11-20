@@ -31,7 +31,6 @@ import org.unitego.lobecorp.client.photon.editor.PhotonCurveViewAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.client.photon.editor.PhotonTimelinePanAccess;
-import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonKeyClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSubClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
@@ -61,7 +60,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 			target = "Lcom/lowdragmc/photon/gui/editor/view/timeline/AnimationTrackEditor;canPasteInto(Lcom/lowdragmc/photon/client/fx/timeline/AnimatedProperty;)Z"))
 	private boolean lobecorp$canPasteKeys(AnimationTrackEditor editor, AnimatedProperty property, Operation<Boolean> original,
 	                                      @Local(argsOnly = true, name = "ctx") TimelineContext ctx) {
-		if (!(ctx.editor() instanceof PhotonEffectEditor)) {
+		if (!(ctx.editor() instanceof PhotonEffectEditor) || !PhotonSystemClipboardUtil.hasContent()) {
 			return original.call(editor, property);
 		}
 
@@ -69,65 +68,41 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 			return PhotonSubClipboardUtil.compatible(property);
 		}
 
-		return PhotonKeyClipboardUtil.compatible(ctx.editor(), property);
+		return PhotonKeyClipboardUtil.compatible(property);
 	}
 
 	@WrapMethod(method = "copySubSelection")
-	@SuppressWarnings("ConstantValue")
 	private boolean lobecorp$copyKeys(TimelineContext ctx, Track track, TrackUIState state, Operation<Boolean> original) {
+		boolean copied = original.call(ctx, track, state);
 		if (!(ctx.editor() instanceof PhotonEffectEditor)) {
-			return original.call(ctx, track, state);
+			return copied;
 		}
 
 		try {
-			if (PhotonKeyClipboardUtil.copy(ctx, (AnimationTrackUIState) state)) {
+			var selection = (AnimationTrackUIState) state;
+			if (PhotonKeyClipboardUtil.copy(selection) || PhotonSubClipboardUtil.copy(selection)) {
 				FXTimelineViewAccessor.lobecorp$setClipboardKind(3);
 				return true;
 			}
-
-			if (PhotonKeyClipboardUtil.systemEnabled(ctx.editor())) {
-				boolean copied = PhotonSubClipboardUtil.copy((AnimationTrackUIState) state);
-				if (copied) {
-					PhotonKeyClipboardUtil.clear(ctx.editor());
-					FXTimelineViewAccessor.lobecorp$setClipboardKind(3);
-				}
-
-				return copied;
-			}
-		} catch (RuntimeException _) {
+		} catch (RuntimeException invalid) {
 			PhotonTimelineClipboardUtil.invalid(ctx);
-			return false;
 		}
-		boolean copied = original.call(ctx, track, state);
-		if (copied) {
-			PhotonKeyClipboardUtil.clear(ctx.editor());
-			FXTimelineViewAccessor.lobecorp$setClipboardKind(3);
-		}
-
 		return copied;
 	}
 
 	@WrapMethod(method = "pasteSubSelectionAt")
 	private boolean lobecorp$pasteKeys(TimelineContext ctx, Track track, TrackUIState state, double destTick, Operation<Boolean> original) {
-		if (!(ctx.editor() instanceof PhotonEffectEditor)) {
+		if (!(ctx.editor() instanceof PhotonEffectEditor) || !PhotonSystemClipboardUtil.hasContent()) {
 			return original.call(ctx, track, state, destTick);
 		}
 
-		if (PhotonKeyClipboardUtil.systemEnabled(ctx.editor())) {
-			boolean pasted = PhotonSubClipboardUtil.KIND.equals(PhotonSystemClipboardUtil.kind())
-					? PhotonSubClipboardUtil.paste(ctx, track, (AnimationTrackUIState) state, destTick)
-					: PhotonKeyClipboardUtil.paste(ctx, track, (AnimationTrackUIState) state, destTick);
-			if (!pasted && PhotonSystemClipboardUtil.hasContent()) {
-				PhotonTimelineClipboardUtil.invalid(ctx);
-			}
-			return pasted;
+		boolean pasted = PhotonSubClipboardUtil.KIND.equals(PhotonSystemClipboardUtil.kind())
+				? PhotonSubClipboardUtil.paste(ctx, track, (AnimationTrackUIState) state, destTick)
+				: PhotonKeyClipboardUtil.paste(ctx, track, (AnimationTrackUIState) state, destTick);
+		if (!pasted) {
+			PhotonTimelineClipboardUtil.invalid(ctx);
 		}
-
-		if (PhotonKeyClipboardUtil.has(ctx.editor())) {
-			return PhotonKeyClipboardUtil.paste(ctx, track, (AnimationTrackUIState) state, destTick);
-		}
-
-		return original.call(ctx, track, state, destTick);
+		return pasted;
 	}
 
 	@Shadow
@@ -169,7 +144,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 	private int lobecorp$addScaleKeys(AnimatedProperty property, int axis, float tick, float value, Operation<Integer> original,
 	                                  @Local(argsOnly = true, name = "ctx") TimelineContext ctx) {
 		int inserted = PhotonScaleCurveUtil.supports(property)
-				&& PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.SCALE_LINK_FEATURE)
+				&& (ctx.editor() instanceof PhotonEffectEditor)
 				? PhotonScaleCurveUtil.addLinkedKey(property, axis, tick, value, () -> original.call(property, axis, tick, value))
 				: original.call(property, axis, tick, value);
 		if (inserted >= 0) {
@@ -219,7 +194,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 	@Inject(method = "buildExpandedRight", at = @At("HEAD"))
 	private void lobecorp$initializeRange(TimelineContext ctx, Track track, TrackUIState state,
 	                                      CallbackInfoReturnable<UIElement> cir) {
-		if (!PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.FIT_VIEW_FEATURE)) {
+		if (!(ctx.editor() instanceof PhotonEffectEditor)) {
 			return;
 		}
 
@@ -243,7 +218,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 		boolean[] panning = {false};
 		var last = new Vector2f();
 		container.addEventListener(UIEvents.MOUSE_DOWN, event -> {
-			if (!PhotonEditorTools.enabled(container, PhotonEditorTranslationKeys.CURVE_PAN_FEATURE)) {
+			if (!PhotonEditorTools.allowsExtensionControls(container)) {
 				return;
 			}
 
@@ -305,7 +280,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 
 		var gesture = new CurveGesture();
 		gesture.origin = new Vector2f(origin);
-		if (PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.SCALE_LINK_FEATURE)) {
+		if ((ctx.editor() instanceof PhotonEffectEditor)) {
 			gesture.linkedOrigins = PhotonScaleCurveUtil.dragOrigins(property,
 					((AnimationTrackUIStateAccessor) st).lobecorp$getSelectedKeys(), axis, key, handle);
 		}
@@ -316,13 +291,13 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 	@WrapMethod(method = "onKeyframeMouseDown")
 	private void lobecorp$startShiftDrag(TimelineContext ctx, UIEvent e, AnimationTrack track, AnimatedProperty property,
 	                                     AnimationTrackUIState st, int axis, int index, UIElement el, Operation<Void> original) {
-		boolean shift = PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.AXIS_LOCK_FEATURE)
+		boolean shift = (ctx.editor() instanceof PhotonEffectEditor)
 				&& e.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && e.isShiftDown() && !e.isCtrlDown() && !track.lock();
 		AnimationTrackUIStateAccessor access = (AnimationTrackUIStateAccessor) st;
 		Set<Long> before = shift ? new HashSet<>(access.lobecorp$getSelectedKeys()) : null;
 		original.call(ctx, e, track, property, st, axis, index, el);
 		if (e.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && e.isAltDown() && !e.isCtrlDown()
-				&& !e.isShiftDown() && !track.lock() && PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.PRECISE_FEATURE)) {
+				&& !e.isShiftDown() && !track.lock() && (ctx.editor() instanceof PhotonEffectEditor)) {
 			var gesture = lobecorp$gestures.get(st);
 			if (gesture != null) {
 				gesture.copyOnEnd = true;
@@ -349,7 +324,7 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 
 	@WrapMethod(method = "onCurveDrag")
 	private void lobecorp$lockCurveAxis(TimelineContext ctx, UIEvent e, AnimationTrackUIState st, Operation<Void> original) {
-		if (!PhotonEditorTools.enabled(ctx.editor(), PhotonEditorTranslationKeys.AXIS_LOCK_FEATURE)) {
+		if (!(ctx.editor() instanceof PhotonEffectEditor)) {
 			original.call(ctx, e, st);
 			return;
 		}

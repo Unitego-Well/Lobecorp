@@ -2,8 +2,6 @@ package org.unitego.lobecorp.config.photon;
 
 import com.lowdragmc.lowdraglib2.configurator.ui.ConfiguratorGroup;
 import com.lowdragmc.lowdraglib2.configurator.ui.SelectorConfigurator;
-import com.lowdragmc.lowdraglib2.editor.keymap.KeyChord;
-import com.lowdragmc.lowdraglib2.editor.settings.KeymapSettings;
 import com.lowdragmc.lowdraglib2.editor.settings.Settings;
 import com.lowdragmc.lowdraglib2.editor.ui.Editor;
 import com.mojang.serialization.Codec;
@@ -12,7 +10,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.util.photon.editor.PhotonEditorShortcutUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTooltipUtil;
 
 import java.util.LinkedHashMap;
@@ -22,29 +19,19 @@ import java.util.Map;
 public class PhotonEditorSettings implements Settings {
 	/// 扩展编辑器设置的配置 ID。
 	public static final Identifier ID = Lobecorp.id("photon_editor");
-	/// 扩展快捷键的默认绑定；鼠标手势沿用原编辑器。
-	public static final Map<String, String> DEFAULT_KEYS = PhotonEditorShortcut.defaultKeys();
 	public static final Codec<PhotonEditorSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-			Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("keys", Map.of()).forGetter(s -> s.keys),
 			Codec.unboundedMap(Codec.STRING, CompoundTag.CODEC).optionalFieldOf("presets", Map.of()).forGetter(s -> s.presets),
 			Codec.STRING.optionalFieldOf("curveEasingPreset", PhotonEditorTranslationKeys.DEFAULT_CURVE_EASING_PRESET).forGetter(PhotonEditorSettings::curveEasingPreset)
 	).apply(instance, PhotonEditorSettings::new));
 
-	/// 仅保留旧设置的读取入口；迁移成功后删除对应项，恢复原生默认时不再次导入。
-	private Map<String, String> keys;
 	private Map<String, CompoundTag> presets;
 	private String curveEasingPreset;
 
 	public PhotonEditorSettings() {
-		this(Map.of(), Map.of());
+		this(Map.of(), PhotonEditorTranslationKeys.DEFAULT_CURVE_EASING_PRESET);
 	}
 
-	public PhotonEditorSettings(Map<String, String> keys, Map<String, CompoundTag> presets) {
-		this(keys, presets, PhotonEditorTranslationKeys.DEFAULT_CURVE_EASING_PRESET);
-	}
-
-	public PhotonEditorSettings(Map<String, String> keys, Map<String, CompoundTag> presets, String curveEasingPreset) {
-		this.keys = new LinkedHashMap<>(keys);
+	private PhotonEditorSettings(Map<String, CompoundTag> presets, String curveEasingPreset) {
 		this.presets = new LinkedHashMap<>(presets);
 		setCurveEasingPreset(curveEasingPreset);
 	}
@@ -79,31 +66,7 @@ public class PhotonEditorSettings implements Settings {
 
 	@Override
 	public void onApply(Editor editor) {
-		var nativeSettings = KeymapSettings.of(editor);
-		var legacyKeys = keys.entrySet().iterator();
-		boolean migrated = false;
-
-		while (legacyKeys.hasNext()) {
-			var entry = legacyKeys.next();
-
-			if (!DEFAULT_KEYS.containsKey(entry.getKey())) {
-				continue;
-			}
-
-			var chord = KeyChord.parse(entry.getValue());
-
-			if (chord.isEmpty()) {
-				continue;
-			}
-
-			nativeSettings.bindIfUnset(PhotonEditorShortcutUtil.actionId(entry.getKey()), chord.get());
-			legacyKeys.remove();
-			migrated = true;
-		}
-
-		if (migrated) {
-			nativeSettings.onApply(editor);
-		}
+		// 编辑器创建曲线和读取预设时直接使用当前设置。
 	}
 
 	@Override

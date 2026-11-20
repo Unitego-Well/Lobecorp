@@ -19,8 +19,6 @@ public interface PhotonEditorTooltipTranslationKeys {
 			"Show complete paths when tabs in the same editor have matching project types and file names.", "同一编辑器内，类型和文件名相同的标签显示完整路径。");
 	String FEATURE_TITLE_PATH_TOOLTIP = TranslationRegistry.register((PhotonEditorTranslationKeys.PREFIX + "feature." + PhotonEditorTranslationKeys.TITLE_PATH_TOOLTIP_FEATURE) + TOOLTIP_SUFFIX,
 			"Hover over a Photon window tab to see its complete file path, even when the title is compact.", "悬浮 Photon 窗口标签显示完整文件路径，即使标题已缩短也可查看。");
-	String FEATURE_TESTS = TranslationRegistry.register((PhotonEditorTranslationKeys.PREFIX + "feature." + PhotonEditorTranslationKeys.TEST_FEATURE) + TOOLTIP_SUFFIX,
-			"Show Tools > Tests. Checks use isolated objects and leave the open effect unchanged.", "显示“工具 > 测试”；检查使用隔离对象，不修改当前特效。");
 	String FEATURE_PRECISE = TranslationRegistry.register((PhotonEditorTranslationKeys.PREFIX + "feature.precise") + TOOLTIP_SUFFIX,
 			"Edit selected keyframe time and value precisely; locked or overlapping keys are rejected.", "精确修改选中关键帧的时间和值；锁定或时间冲突的关键帧不会修改。");
 	String FEATURE_TIME_SCALE = TranslationRegistry.register((PhotonEditorTranslationKeys.PREFIX + "feature.time_scale") + TOOLTIP_SUFFIX,
@@ -318,7 +316,6 @@ public interface PhotonEditorTooltipTranslationKeys {
 			FEATURE_COMPACT_WINDOW_TITLES,
 			FEATURE_TITLE_PATH_CONFLICTS,
 			FEATURE_TITLE_PATH_TOOLTIP,
-			FEATURE_TESTS,
 			FEATURE_PRECISE,
 			FEATURE_TIME_SCALE,
 			FEATURE_BATCH_MOVE,

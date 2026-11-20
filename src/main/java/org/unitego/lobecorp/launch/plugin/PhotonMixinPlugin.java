@@ -10,6 +10,7 @@ import java.util.Set;
 
 /// 生产 Mixin 的诊断与实验开关选择；不持有 Bench 场景装载或窗口状态。
 public class PhotonMixinPlugin implements IMixinConfigPlugin {
+	public static final String PROFILE_PROPERTY = "lobecorp.photon.diag.profile";
 	private static final Set<String> MATERIAL_MIXINS = Set.of(
 			"org.unitego.lobecorp.mixin.photon.performance.client.MaterialSettingMixin",
 			"org.unitego.lobecorp.mixin.photon.performance.client.MaterialRenderTypesMixin",

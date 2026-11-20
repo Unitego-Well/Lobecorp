@@ -35,9 +35,7 @@
 		"photon.performance.client.ModularUIMixin",
 		"photon.editor.client.WorldSceneRendererProjectionAccessor",
 		"photon.editor.client.ResourceProviderContainerMixin",
-		"photon.editor.client.AssetBrowserMixin",
-		"photon.editor.client.TextFieldMixin",
-		"photon.editor.client.TextAreaMixin"
+		"photon.editor.client.AssetBrowserMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

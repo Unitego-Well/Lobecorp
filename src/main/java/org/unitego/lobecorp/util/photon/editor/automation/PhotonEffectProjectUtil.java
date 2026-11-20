@@ -274,15 +274,6 @@ public class PhotonEffectProjectUtil {
 		return output.buildResult();
 	}
 
-	public static void verifyContainer(IProject project, CompoundTag container) {
-		var restored = copy(project);
-		var reporter = new ProblemReporter.Collector();
-		restored.deserialize(TagValueInput.create(reporter, Platform.getFrozenRegistry(), container.copy()));
-		if (!reporter.isEmpty() || !container.equals(container(restored))) {
-			throw new PhotonEffectCommandException(Code.INVALID_DATA, "完整工程容器经原生读取后不一致。");
-		}
-	}
-
 	public static void decode(IProject project, CompoundTag data) {
 		PhotonEditorProjectGuardUtil.requireSupportedProjectData(data);
 		var reporter = new ProblemReporter.Collector();

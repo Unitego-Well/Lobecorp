@@ -29,13 +29,13 @@ import java.util.Objects;
 
 import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
 import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.INVALID;
-import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TEST_TIMELINE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.PROJECT_PREVIEW_TRACK;
 import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TIME;
 import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.*;
 
-/// 工程测试的制作与定位入口；修改进入工程历史，不写入发布库。
+/// 工程预览的制作与定位入口；修改进入工程历史，不写入发布库。
 public class PhotonProjectPreviewPanel {
-	public static final String TITLE = TEST_TIMELINE;
+	public static final String TITLE = PROJECT_PREVIEW_TRACK;
 	private final FXEditor editor;
 	private final FXProject project;
 	private final FXRuntime runtime;
@@ -62,7 +62,7 @@ public class PhotonProjectPreviewPanel {
 	/// 比较完整原树，防止另一个面板或历史跳转后覆盖较新的测试定义。
 	public static void applyDefinition(FXEditor editor, FXProject project, @Nullable CompoundTag expected, CompoundTag source) {
 		if (editor.getCurrentProject() != project || !Objects.equals(expected, ((PhotonProjectPreviewAccess) project).lobecorp$projectPreview())) {
-			throw new IllegalStateException("工程测试定义已改变，请重新打开制作面板。");
+			throw new IllegalStateException("工程预览定义已改变，请重新打开制作面板。");
 		}
 
 		var before = expected == null ? null : expected.copy();
@@ -75,7 +75,7 @@ public class PhotonProjectPreviewPanel {
 		try {
 			new PhotonNamedPlan(Platform.getFrozenRegistry(), editor.runtime, PhotonProjectPreviewUtil.read(after), true);
 		} catch (IOException invalid) {
-			throw new IllegalArgumentException("工程测试定义无法读取。", invalid);
+			throw new IllegalArgumentException("工程预览定义无法读取。", invalid);
 		}
 
 		if (Objects.equals(before, after)) {
@@ -87,7 +87,7 @@ public class PhotonProjectPreviewPanel {
 
 	private static void restoreDefinition(FXEditor editor, FXProject project, @Nullable CompoundTag source) {
 		if (editor.getCurrentProject() != project) {
-			throw new IllegalStateException("工程测试历史已失效。");
+			throw new IllegalStateException("工程预览历史已失效。");
 		}
 
 		((PhotonProjectPreviewAccess) project).lobecorp$projectPreview(source);
@@ -215,7 +215,7 @@ public class PhotonProjectPreviewPanel {
 
 			if (playback == null || handle == null || !playback.ownsPreview(handle)
 					|| ((PhotonNamedAccess) runtime).lobecorp$namedRuntime() != playback) {
-				throw new IllegalArgumentException("工程测试已停止或场景已重建，请重新启动测试。");
+				throw new IllegalArgumentException("工程预览已停止或场景已重建，请重新启动测试。");
 			}
 
 			playback.seekPreview(time);

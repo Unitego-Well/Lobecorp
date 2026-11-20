@@ -2,41 +2,23 @@ package org.unitego.lobecorp.util.photon.clipboard;
 
 import com.lowdragmc.photon.client.fx.timeline.AnimatedProperty;
 import com.lowdragmc.photon.client.fx.timeline.Track;
-import com.lowdragmc.photon.gui.editor.FXEditor;
 import com.lowdragmc.photon.gui.editor.view.timeline.AnimationTrackEditor.AnimationTrackUIState;
 import com.lowdragmc.photon.gui.editor.view.timeline.TimelineContext;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import org.joml.Vector2f;
-import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
 import org.unitego.lobecorp.util.photon.editor.PhotonCurveEditUtil;
 
 import java.util.*;
 
 public class PhotonKeyClipboardUtil {
-	/// 每个编辑器独立保存值与切线副本，不保留源粒子和轨道引用。
-	private static final Map<FXEditor, Clipboard> CLIPBOARDS = new WeakHashMap<>();
-
-	public static void clear(FXEditor editor) {
-		CLIPBOARDS.remove(editor);
+	public static boolean compatible(AnimatedProperty property) {
+		var clipboard = clipboard();
+		return clipboard != null && clipboard.matches(property);
 	}
 
-	public static boolean systemEnabled(FXEditor editor) {
-		return editor instanceof PhotonEffectEditor;
-	}
-
-	public static boolean has(FXEditor editor) {
-		return clipboard(editor) != null;
-	}
-
-	public static boolean compatible(FXEditor editor, AnimatedProperty property) {
-		var clipboard = clipboard(editor);
-		return clipboard != null && property != null && clipboard.type().equals(property.type().name())
-				&& clipboard.propertyKey().equals(property.type().key());
-	}
-
-	public static boolean copy(TimelineContext ctx, AnimationTrackUIState state) {
+	public static boolean copy(AnimationTrackUIState state) {
 		var access = (AnimationTrackUIStateAccessor) state;
 		var property = access.lobecorp$getSelectedProperty();
 
@@ -59,33 +41,29 @@ public class PhotonKeyClipboardUtil {
 
 		var clipboard = new Clipboard(property.type().name(), property.type().key(), anchor, List.copyOf(keys));
 
-		if (systemEnabled(ctx.editor())) {
-			var data = new CompoundTag();
-			data.putString("type", clipboard.type());
-			data.putString("property", clipboard.propertyKey());
-			data.putFloat("anchor", anchor);
-			var entries = new ListTag();
+		var data = new CompoundTag();
+		data.putString("type", clipboard.type());
+		data.putString("property", clipboard.propertyKey());
+		data.putFloat("anchor", anchor);
+		var entries = new ListTag();
 
-			for (var key : keys) {
-				var entry = new CompoundTag();
-				entry.putInt("axis", key.axis());
-				entry.put("point", vector(key.point()));
+		for (var key : keys) {
+			var entry = new CompoundTag();
+			entry.putInt("axis", key.axis());
+			entry.put("point", vector(key.point()));
 
-				if (key.in() != null) {
-					entry.put("in", vector(key.in()));
-				}
-
-				if (key.out() != null) {
-					entry.put("out", vector(key.out()));
-				}
-				entries.add(entry);
+			if (key.in() != null) {
+				entry.put("in", vector(key.in()));
 			}
 
-			data.put("keys", entries);
-			PhotonSystemClipboardUtil.write(PhotonSystemClipboardUtil.KEYS, data);
+			if (key.out() != null) {
+				entry.put("out", vector(key.out()));
+			}
+			entries.add(entry);
 		}
 
-		CLIPBOARDS.put(ctx.editor(), clipboard);
+		data.put("keys", entries);
+		PhotonSystemClipboardUtil.write(PhotonSystemClipboardUtil.KEYS, data);
 		return true;
 	}
 
@@ -105,10 +83,7 @@ public class PhotonKeyClipboardUtil {
 		return new Vector2f(x, y);
 	}
 
-	private static Clipboard clipboard(FXEditor editor) {
-		if (!systemEnabled(editor)) {
-			return CLIPBOARDS.get(editor);
-		}
+	private static Clipboard clipboard() {
 		var data = PhotonSystemClipboardUtil.read(PhotonSystemClipboardUtil.KEYS);
 
 		if (data == null) {
@@ -157,12 +132,12 @@ public class PhotonKeyClipboardUtil {
 		var access = (AnimationTrackUIStateAccessor) state;
 		var property = access.lobecorp$getSelectedProperty();
 
-		if (track.lock() || !compatible(ctx.editor(), property) || !Double.isFinite(tick) || tick < 0) {
+		if (track.lock() || !Double.isFinite(tick) || tick < 0) {
 			return false;
 		}
-		var clipboard = clipboard(ctx.editor());
+		var clipboard = clipboard();
 
-		if (clipboard == null) {
+		if (clipboard == null || !clipboard.matches(property)) {
 			return false;
 		}
 		float delta = (float) tick - clipboard.anchor();
@@ -257,5 +232,8 @@ public class PhotonKeyClipboardUtil {
 	}
 
 	private record Clipboard(String type, String propertyKey, float anchor, List<Key> keys) {
+		boolean matches(AnimatedProperty property) {
+			return property != null && type.equals(property.type().name()) && propertyKey.equals(property.type().key());
+		}
 	}
 }

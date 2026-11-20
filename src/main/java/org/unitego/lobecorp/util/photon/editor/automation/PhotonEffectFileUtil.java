@@ -26,7 +26,6 @@ import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
@@ -41,7 +40,6 @@ public class PhotonEffectFileUtil {
 		PhotonEffectEditUtil.validate(handle.project());
 		var target = destination(request, handle.project().getSuffix());
 		var container = PhotonEffectProjectUtil.container(handle.project());
-		PhotonEffectProjectUtil.verifyContainer(handle.project(), container);
 		var revision = PhotonEffectProjectUtil.revision(handle.project());
 		var runtime = handle.editor().runtime;
 		boolean overwrite = PhotonEffectJsonUtil.bool(request, "overwrite", false);
@@ -52,11 +50,6 @@ public class PhotonEffectFileUtil {
 			var temporary = temporary(target, suffix);
 			try {
 				NbtIo.write(container, temporary);
-				var document = PhotonResourceReader.read(temporary);
-				var actual = document.nbt();
-				if (!Objects.equals(container, actual)) {
-					throw new PhotonEffectCommandException(Code.INVALID_DATA, "完整工程容器磁盘往返不一致。");
-				}
 				return new Prepared(handle, revision, runtime, target, temporary, overwrite, true, new JsonObject(), container);
 			} catch (Exception | Error failure) {
 				cleanupTemporary(temporary, failure);
@@ -95,25 +88,19 @@ public class PhotonEffectFileUtil {
 			var temporary = temporary(target, suffix);
 			try {
 				var result = new JsonObject();
-				PhotonResourceDocument originalPack = null;
 				if (archive != null) {
+					PhotonResourceDocument originalPack = null;
 					if (Files.exists(target)) {
 						Files.copy(target, temporary);
 						originalPack = PhotonResourceReader.read(temporary);
 					}
 					archive.write(temporary);
+					var document = PhotonResourceReader.read(temporary);
+					archive.verify(document, originalPack);
+					result.addProperty("fileCount", document.entries().size());
 					result.addProperty("fxId", archive.fxId().toString());
 				} else {
 					NbtIo.writeCompressed(definition, temporary);
-				}
-				var document = PhotonResourceReader.read(temporary);
-				var actual = document.nbt();
-				if (archive == null && (!Objects.equals(definition, actual))) {
-					throw new PhotonEffectCommandException(Code.INVALID_DATA, "完整定义磁盘往返不一致。");
-				}
-				if (archive != null) {
-					archive.verify(document, originalPack);
-					result.addProperty("fileCount", document.entries().size());
 				}
 				result.addProperty("projectId", handle.id());
 				result.addProperty("path", target.toString());

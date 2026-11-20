@@ -245,10 +245,6 @@ public interface PhotonAnimationTranslationKeys {
 			"Animation time (ticks)", "动画时间（tick）");
 	public static final String TIME_TOOLTIP = TranslationRegistry.register(key("time.tooltip"),
 			"Authoring coordinates stay unchanged when runtime duration changes.", "运行时调整时长不改变曲线的编辑时间坐标。");
-	public static final String EXAMPLE = TranslationRegistry.register(key("example"),
-			"Magic circle example", "魔法阵动画示例");
-	public static final String EXAMPLE_TOOLTIP = TranslationRegistry.register(key("example.tooltip"),
-			"Add expand, spin, breathe and fade to the selected particle emitter.", "为所选粒子发射器添加展开、旋转、呼吸和淡出。");
 	public static final String INVALID = TranslationRegistry.register(key("invalid"),
 			"Invalid definition or selection", "定义或选择无效");
 	public static final String INVALID_TOOLTIP = TranslationRegistry.register(key("invalid.tooltip"),
@@ -273,9 +269,9 @@ public interface PhotonAnimationTranslationKeys {
 			"Test inputs", "测试实参");
 	public static final String TEST_INPUTS_TOOLTIP = TranslationRegistry.register(key("test_inputs.tooltip"),
 			"Enter inputs for this test; restart or continue applies them without changing saved defaults.", "输入本次测试使用的实参；重启或继续时应用，不修改保存的默认值。");
-	public static final String TEST_TIMELINE = TranslationRegistry.register(key("test_timeline"),
-			"Project-only test timeline", "当前使用项目专用测试时间轴");
-	public static final String TEST_TIMELINE_TOOLTIP = TranslationRegistry.register(key("test_timeline.tooltip"),
+	public static final String PROJECT_PREVIEW_TRACK = TranslationRegistry.register(key("project_preview_track"),
+			"Project preview track", "工程预览轨道");
+	public static final String PROJECT_PREVIEW_TRACK_TOOLTIP = TranslationRegistry.register(key("project_preview_track.tooltip"),
 			"This authoring timeline is saved with the project and omitted from FX and FXPack exports.", "此制作时间轴随项目保存，导出 FX 和 FXPack 时不包含它。");
 	public static final String SCENE_STATE = TranslationRegistry.register(key("scene_state"),
 			"Scene state", "场景状态");

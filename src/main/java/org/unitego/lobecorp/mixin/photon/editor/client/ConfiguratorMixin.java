@@ -25,9 +25,7 @@ public abstract class ConfiguratorMixin implements PhotonConfiguratorNameAccess 
 		var configurator = (Configurator) (Object) this;
 		if (PhotonEditorTools.isFeatureControlName(name)) {
 			configurator.addEventListener(UIEvents.ADDED,
-					_ -> PhotonEditorTools.updateControlRegistration(configurator, name, true));
-			configurator.addEventListener(UIEvents.REMOVED,
-					_ -> PhotonEditorTools.updateControlRegistration(configurator, name, false));
+					_ -> PhotonEditorTools.updateControlVisibility(configurator, name));
 		}
 
 		if ("RendererSetting.layer".equals(name) || "photon.emitter.config.renderer.orderInLayer".equals(name)) {

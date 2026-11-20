@@ -4,6 +4,8 @@ import com.lowdragmc.photon.client.fx.BlockEffectExecutor;
 import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
+import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
+import com.lowdragmc.photon.client.gameobject.emitter.data.MaterialSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.CustomShaderMaterial;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
@@ -12,7 +14,10 @@ import net.minecraft.world.level.Level;
 import org.joml.Vector4f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.spawn.SpacetimeRiftRimShape;
+import org.unitego.lobecorp.mixin.photon.runtime.client.ParticleRuntimeEmissionAccessor;
 import org.unitego.lobecorp.network.tc.SpacetimeRiftPayload;
+
+import java.util.ArrayList;
 
 /// 分段时钟驱动裂岸开度，粒子模拟和洞内动效始终按游戏刻推进。
 public class SpacetimeRiftPlayback extends BlockEffectExecutor {
@@ -27,14 +32,20 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 	private boolean drained;
 
 	protected SpacetimeRiftPlayback(FX definition, Level level, SpacetimeRiftPayload timing, long startedAt) {
-		super(new FX(), level, timing.pos());
+		super(SpacetimeRiftEffect.acquire(definition), level, timing.pos());
 		this.timing = timing;
 		this.startedAt = startedAt;
 		phases = new SpacetimeRiftPhases(timing.openTicks(), timing.holdTicks(), timing.closeTicks());
-		fx.setFxLocation(RESOURCE);
-		fx.getFxData().objects().addAll(definition.getFxData().copy(true).objects());
 		phases.configure(fx.getFxData().timeline());
 		setAllowMulti(true);
+	}
+
+	public static void registerPreload() {
+		FXHelper.keepPreloaded(RESOURCE);
+	}
+
+	public static void prepareFirstPlayback() {
+		SpacetimeRiftEffect.prepare(FXHelper.getCachedFX(RESOURCE));
 	}
 
 	public static void play(Level level, SpacetimeRiftPayload timing) {
@@ -53,26 +64,8 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 			if (!(object instanceof ParticleEmitter emitter)) {
 				continue;
 			}
-			var config = emitter.config;
-			if (config.shape.getShape() instanceof SpacetimeRiftRimShape) {
-				// 延续末组的实际发射间隔；关闭时由当前开度和非强制收尾共同停发。
-				var bursts = config.emission.getBursts();
-				if (!bursts.isEmpty()) {
-					var sustain = bursts.getLast();
-					sustain.cycles = 0;
-					for (var burst : bursts) {
-						burst.time = (int) Math.min(Integer.MAX_VALUE, Math.round(burst.time * (timing.openTicks() / 27.0)));
-						if (burst != sustain) {
-							burst.interval = Math.clamp(Math.round(burst.interval * (timing.openTicks() / 27.0)), 1, Integer.MAX_VALUE);
-						}
-					}
-				}
-				config.setDuration(Integer.MAX_VALUE);
-			} else if (!config.renderer.getMaterials().isEmpty()
-					&& config.renderer.getMaterials().getFirst().getMaterial() instanceof CustomShaderMaterial) {
+			if (!(emitter.config.shape.getShape() instanceof SpacetimeRiftRimShape) && hasSurfaceMaterial(emitter)) {
 				plane = emitter;
-				config.setStartLifetime(NumberFunction.constant(0));
-				config.colorOverLifetime.setEnable(false);
 			}
 		}
 		if (plane == null) {
@@ -83,15 +76,61 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 		if (runtime == null) {
 			return;
 		}
+		for (var object : runtime.fxData.objects()) {
+			if (!(object instanceof ParticleEmitter emitter)) {
+				continue;
+			}
+			if (emitter.config.shape.getShape() instanceof SpacetimeRiftRimShape) {
+				configureRim(emitter);
+			} else if (hasSurfaceMaterial(emitter)) {
+				var state = emitter.runtime();
+				state.startLifetime.set(NumberFunction.constant(0));
+				state.colorOverLifetime.enable.set(false);
+			}
+		}
 		surface = (ParticleEmitter) runtime.objects.get(plane.id());
-		material = (CustomShaderMaterial) surface.config.renderer.getMaterials().getFirst().getMaterial();
-		material.setUniformValue("RiftOpeningRate", timing.openTicks() == 0 ? 0 : 26.88f / timing.openTicks());
+		material = bindSurfaceMaterial();
 		runtime.timelinePlayer.setClockListener(phases::jumped);
-		double elapsed = Math.clamp(level.getGameTime() - startedAt, 0L, (long) timing.openTicks());
+		double elapsed = Math.clamp(level.getGameTime() - startedAt, 0L, timing.openTicks());
 		if (elapsed > 0) {
 			runtime.timelinePlayer.tick((float) elapsed);
 		}
 		applyTime(elapsed);
+	}
+
+	private static boolean hasSurfaceMaterial(ParticleEmitter emitter) {
+		var materials = emitter.config.renderer.getMaterials();
+		return !materials.isEmpty() && materials.getFirst().getMaterial() instanceof CustomShaderMaterial;
+	}
+
+	private void configureRim(ParticleEmitter emitter) {
+		var state = emitter.runtime();
+		state.duration.set(Integer.MAX_VALUE);
+		var authored = emitter.config.emission;
+		if (authored.getBursts().isEmpty()) {
+			return;
+		}
+		var emission = new EmissionSetting();
+		emission.setEmissionMode(authored.getEmissionMode());
+		emission.setEmissionRate(authored.getEmissionRate());
+		emission.setDistanceRate(authored.getDistanceRate());
+		emission.setBursts(phases.timeBursts(authored.getBursts()));
+		((ParticleRuntimeEmissionAccessor) state).lobecorp$setEmission(emission.createRuntime());
+	}
+
+	/// 同时打开的裂缝各自更新时钟和开合速度，其他材质槽继续复用资源定义。
+	private CustomShaderMaterial bindSurfaceMaterial() {
+		var renderer = surface.runtime().renderer;
+		var materials = new ArrayList<>(renderer.getMaterials());
+		var authored = materials.getFirst();
+		var instance = (CustomShaderMaterial) authored.getMaterial().copy();
+		instance.setUniformValue("RiftOpeningRate", timing.openTicks() == 0 ? 0 : 26.88f / timing.openTicks());
+		var slot = new MaterialSetting(instance).setRenderStateSource(authored.getRenderStateSource())
+				.setCull(authored.isCull()).setDepthTest(authored.isDepthTest()).setDepthMask(authored.isDepthMask());
+		slot.setBlend(authored.getBlendMode());
+		materials.set(0, slot);
+		renderer.materials.set(materials);
+		return instance;
 	}
 
 	/// 用服务端结算时的开度进入释放段；粒子依旧按原生寿命收尾。

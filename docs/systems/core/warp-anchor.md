@@ -69,6 +69,8 @@ charge_origin保存在迁跃锚组件内，记录实际传送蓄力开始时的�
 
 服务端向追踪出发区块的客户端发送开启、取消或传送结果，中途开始追踪使用者时补发起始刻。客户端按使用者和出发点定位播放实例，同一位置的多名使用者可以独立取消或完成。普通版与后巷深宵版共用这套表现。
 
+客户端在 Photon 的资源重载阶段预载裂缝定义和两种渲染管线，并为首次使用准备一个尚未绑定世界的运行实例。迁跃锚与裂缝命令共用这份准备结果，只有资源定义仍为同一对象时才认领。每次播放独立持有分段时间线、按开合时长调整的喷发时序和裂面材质参数。资源包重载后使用新定义。[加载顺序](../../../src/main/java/org/unitego/lobecorp/registry/client/photon/PhotonEffectResourceRegistration.java) · [首次实例](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/SpacetimeRiftEffect.java) · [播放逻辑](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/SpacetimeRiftPlayback.java)
+
 ## 相对位置传送（2026-11-12）
 
 使用者作为基准抵达所选目标点；同行实体目标=使用者目标+（实体出发位置−使用者出发位置）。前往固定锚点、地表目标及一次性返回均采用此规则。三维偏移按世界坐标直接平移，不随玩家视角旋转；使用者恢复目标视角，同行实体保留各自朝向。

@@ -30,6 +30,7 @@
 		"photon.runtime.client.BeamParticleMixin",
 		"photon.runtime.client.EmitterMixin",
 		"photon.runtime.client.TileParticleMixin",
+		"photon.runtime.client.ParticleRuntimeEmissionAccessor",
 		"photon.runtime.client.ColorOverLifetimeSettingMixin",
 		"photon.runtime.client.ColorOverLifetimeRuntimeMixin",
 		"photon.runtime.client.ForceOverLifetimeSettingMixin",

@@ -4,7 +4,10 @@ import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.timeline.SectionClock;
 import com.lowdragmc.photon.client.fx.timeline.SignalTrack;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
+import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting.Burst;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,6 +23,35 @@ class SpacetimeRiftPhasesTest {
 		assertEquals("closed", track.signals().getFirst().name());
 		assertEquals(112, track.signals().getFirst().time());
 		assertEquals("close", playback.releaseSection());
+	}
+
+	@Test
+	void retimingOneRiftKeepsTheAuthoredAndConcurrentBurstSchedulesIndependent() {
+		var opening = new Burst();
+		opening.time = 9;
+		opening.interval = 3;
+		opening.cycles = 2;
+		opening.probability = 0.75f;
+		var sustained = new Burst();
+		sustained.time = 18;
+		sustained.interval = 5;
+		sustained.cycles = 4;
+		var authored = List.of(opening, sustained);
+
+		var slow = new SpacetimeRiftPhases(81, -1, 11).timeBursts(authored);
+		var instant = new SpacetimeRiftPhases(0, 20, 11).timeBursts(authored);
+		assertEquals(27, slow.getFirst().time);
+		assertEquals(9, slow.getFirst().interval);
+		assertEquals(2, slow.getFirst().cycles);
+		assertEquals(0.75f, slow.getFirst().probability);
+		assertEquals(54, slow.getLast().time);
+		assertEquals(5, slow.getLast().interval);
+		assertEquals(0, slow.getLast().cycles);
+		assertEquals(0, instant.getFirst().time);
+		assertEquals(1, instant.getFirst().interval);
+		assertEquals(9, opening.time);
+		assertEquals(3, opening.interval);
+		assertEquals(4, sustained.cycles);
 	}
 
 	@Test

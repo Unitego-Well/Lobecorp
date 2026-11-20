@@ -1,0 +1,123 @@
+package org.unitego.lobecorp.client.render.pit;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL31C;
+import org.lwjgl.system.MemoryStack;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class PitTerrainMask {
+	private static final int BUCKETS = 256;
+	private static final int MAX_HOLES = 300;
+	private static final int BUFFER_BYTES = 32 + BUCKETS * Integer.BYTES + MAX_HOLES * 48;
+	private static Frame frame = new Frame(Vec3.ZERO, List.of());
+	private static Frame uploaded;
+	private static int buffer;
+	private static int binding;
+
+	public static void frame(Vec3 camera, List<Cell> cells) {
+		var ordered = new ArrayList<>(cells);
+		ordered.sort(Comparator.comparingDouble(cell -> cell.relative.lengthSqr()));
+		frame = new Frame(camera, List.copyOf(ordered));
+	}
+
+	public static void clearFrame() {
+		frame = new Frame(Vec3.ZERO, List.of());
+	}
+
+	public static void close() {
+		if (buffer != 0) {
+			GL15C.glDeleteBuffers(buffer);
+			buffer = 0;
+		}
+		uploaded = null;
+	}
+
+	public static void bind(int program) {
+		int block = GL31C.glGetUniformBlockIndex(program, "LobecorpPitMask");
+		if (block == GL31C.GL_INVALID_INDEX) {
+			return;
+		}
+		if (buffer == 0) {
+			buffer = GL15C.glGenBuffers();
+			binding = GL11C.glGetInteger(GL31C.GL_MAX_UNIFORM_BUFFER_BINDINGS) - 1;
+		}
+		var current = frame;
+		if (current != uploaded && (uploaded == null || !current.cells.isEmpty() || !uploaded.cells.isEmpty())) {
+			upload(current);
+		}
+		GL31C.glUniformBlockBinding(program, block, binding);
+		int previous = GL11C.glGetInteger(GL31C.GL_UNIFORM_BUFFER_BINDING);
+		GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, binding, buffer);
+		GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, previous);
+		uploaded = current;
+	}
+
+	private static void upload(Frame current) {
+		var cameraBlock = BlockPos.containing(current.camera);
+		var fraction = current.camera.subtract(Vec3.atLowerCornerOf(cameraBlock));
+		var groups = new ArrayList<List<Entry>>(BUCKETS);
+		for (int index = 0; index < BUCKETS; index++) {
+			groups.add(new ArrayList<>());
+		}
+		int count = 0;
+		for (var cell : current.cells) {
+			var grid = cell.pos.subtract(cameraBlock);
+			var group = groups.get(hash(grid));
+			for (var bore : cell.bores) {
+				if (count == MAX_HOLES) {
+					break;
+				}
+				group.add(new Entry(grid, cell.relative, bore));
+				count++;
+			}
+		}
+		try (var stack = MemoryStack.stackPush()) {
+			var data = stack.calloc(BUFFER_BYTES);
+			put(data, fraction, count);
+			data.position(32);
+			int offset = 0;
+			for (var group : groups) {
+				data.putInt(offset << 16 | group.size());
+				offset += group.size();
+			}
+			for (var group : groups) {
+				for (var entry : group) {
+					var bore = entry.bore;
+					put(data, bore.origin().add(entry.relative), (float) bore.radius());
+					put(data, bore.axis(), 0);
+					put(data, Vec3.atLowerCornerOf(entry.grid), 0);
+				}
+			}
+			data.position(0);
+			int previous = GL11C.glGetInteger(GL31C.GL_UNIFORM_BUFFER_BINDING);
+			GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, buffer);
+			GL15C.glBufferData(GL31C.GL_UNIFORM_BUFFER, data, GL15C.GL_STREAM_DRAW);
+			GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, previous);
+		}
+	}
+
+	private static int hash(BlockPos pos) {
+		return (pos.getX() * 73856093 ^ pos.getY() * 19349663 ^ pos.getZ() * 83492791) & (BUCKETS - 1);
+	}
+
+	private static void put(ByteBuffer data, Vec3 vec, float extra) {
+		data.putFloat((float) vec.x).putFloat((float) vec.y).putFloat((float) vec.z).putFloat(extra);
+	}
+
+	public record Cell(BlockPos pos, Vec3 relative, List<PitBore> bores) {
+	}
+
+	private record Frame(Vec3 camera, List<Cell> cells) {
+	}
+
+	private record Entry(BlockPos grid, Vec3 relative, PitBore bore) {
+	}
+}

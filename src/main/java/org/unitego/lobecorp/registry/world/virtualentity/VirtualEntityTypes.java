@@ -8,6 +8,7 @@ import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.RepelSkill.RepelWaveEffect;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect.QueenStarfallEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.equipment.ParadiseSpikeEffect;
+import org.unitego.lobecorp.world.entity.skill.effect.equipment.MagicBulletEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponBurstEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponShotEffect;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
@@ -30,6 +31,8 @@ public interface VirtualEntityTypes {
 			register("dynamic", () -> new VirtualEntityType<>(DynamicVirtualEntity::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<WeaponShotEffect>> WEAPON_SHOT =
 			register("weapon_shot", () -> new VirtualEntityType<>(WeaponShotEffect::new, 96));
+	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<MagicBulletEffect>> MAGIC_BULLET =
+			register("magic_bullet", () -> new VirtualEntityType<>(MagicBulletEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<WeaponBurstEffect>> WEAPON_BURST =
 			register("weapon_burst", () -> new VirtualEntityType<>(WeaponBurstEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<ParadiseSpikeEffect>> PARADISE_SPIKE =

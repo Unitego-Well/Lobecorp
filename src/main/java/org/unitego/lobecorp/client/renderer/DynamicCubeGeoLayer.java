@@ -12,18 +12,15 @@ import com.geckolib.renderer.base.GeoRenderer;
 import com.geckolib.renderer.base.PerBoneRender;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
-import com.geckolib.util.RenderUtil;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.client.render.pit.PitModelBuffer;
+import org.unitego.lobecorp.client.render.pit.PitRendering;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -55,17 +52,20 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 	}
 
 	private static <R extends GeoRenderState> void submitGeometry(RenderPassInfo<R> renderPassInfo, GeoBone bone,
-	                                                              Map<Direction, Float> scales, SubmitNodeCollector renderTasks, DynamicRenderPass renderPass) {
+	                                                              Map<Direction, Float> scales, SubmitNodeCollector renderTasks, DynamicRenderPass renderPass,
+	                                                              boolean buildWalls) {
+		var cuts = renderPassInfo.renderState() instanceof EntityRenderState state ? state.getRenderData(PitRendering.ENTITY_BORES) : null;
 		renderTasks.submitCustomGeometry(renderPassInfo.poseStack(), renderPass.renderType(), (pose, vertexConsumer) -> {
-			PoseStack poseStack = renderPassInfo.poseStack();
+			var output = cuts != null && !cuts.bores().isEmpty() ? new PitModelBuffer(vertexConsumer, cuts, buildWalls) : vertexConsumer;
+			var poseStack = renderPassInfo.poseStack();
 			poseStack.pushPose();
 			poseStack.last().set(pose);
 			bone.translateAwayFromPivotPoint(poseStack);
 
 			for (GeoCube cube : ((CuboidGeoBone) bone).cubes) {
 				poseStack.pushPose();
-				renderCube(cube, bone, scales, poseStack, vertexConsumer,
-						renderPass.packedLight(), renderPass.packedOverlay(), renderPass.renderColor());
+				scaledCube(cube, bone, scales).render(poseStack, output, renderPass.packedLight(),
+						renderPass.packedOverlay(), renderPass.renderColor());
 				poseStack.popPose();
 			}
 
@@ -73,28 +73,19 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 		});
 	}
 
-	private static void renderCube(GeoCube cube, GeoBone bone, Map<Direction, Float> scales,
-	                               PoseStack poseStack, VertexConsumer vertexConsumer,
-	                               int packedLight, int packedOverlay, int renderColor) {
-		cube.translateToPivotPoint(poseStack);
-		cube.rotate(poseStack);
-		cube.translateAwayFromPivotPoint(poseStack);
-		Matrix3f normalPose = poseStack.last().normal();
-		var pose = new Matrix4f(poseStack.last().pose());
-
-		for (GeoQuad quad : cube.quads()) {
-			if (quad == null) {
-				continue;
+	private static GeoCube scaledCube(GeoCube cube, GeoBone bone, Map<Direction, Float> scales) {
+		var quads = cube.quads().clone();
+		for (int i = 0; i < quads.length; i++) {
+			var quad = quads[i];
+			if (quad != null) {
+				quads[i] = new GeoQuad(scaledVertices(quad.vertices(), bone, scales), quad.normalX(),
+						quad.normalY(), quad.normalZ(), quad.direction());
 			}
-
-			Vector3f normal = normalPose.transform(quad.normalVec());
-			RenderUtil.fixInvertedFlatCube(cube, normal);
-			renderVertices(adjustUvs(quad.vertices(), bone, scales), bone, scales, pose, normal,
-					vertexConsumer, packedLight, packedOverlay, renderColor);
 		}
+		return new GeoCube(quads, cube.pivot(), cube.rotation(), cube.size());
 	}
 
-	private static GeoVertex[] adjustUvs(GeoVertex[] vertices, GeoBone bone, Map<Direction, Float> scales) {
+	private static GeoVertex[] scaledVertices(GeoVertex[] vertices, GeoBone bone, Map<Direction, Float> scales) {
 		GeoVertex[] adjustedVertices = new GeoVertex[vertices.length];
 		float pivotX = bone.pivotX() / 16.0F;
 		float pivotY = bone.pivotY() / 16.0F;
@@ -166,7 +157,10 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 				}
 			}
 
-			adjustedVertices[i] = vertex.withUVs(textureU, textureV);
+			float x = scaleCoordinate(vertex.posX(), pivotX, scales.get(Direction.WEST), scales.get(Direction.EAST));
+			float y = scaleCoordinate(vertex.posY(), pivotY, scales.get(Direction.DOWN), scales.get(Direction.UP));
+			float z = scaleCoordinate(vertex.posZ(), pivotZ, scales.get(Direction.NORTH), scales.get(Direction.SOUTH));
+			adjustedVertices[i] = new GeoVertex(x, y, z, textureU, textureV);
 		}
 
 		return adjustedVertices;
@@ -192,26 +186,6 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 			case Y -> first.posY() != second.posY() && first.posX() == second.posX() && first.posZ() == second.posZ();
 			case Z -> first.posZ() != second.posZ() && first.posX() == second.posX() && first.posY() == second.posY();
 		};
-	}
-
-	private static void renderVertices(GeoVertex[] vertices, GeoBone bone, Map<Direction, Float> scales,
-	                                   Matrix4f pose, Vector3f normal,
-	                                   VertexConsumer vertexConsumer, int packedLight, int packedOverlay, int renderColor) {
-		float pivotX = bone.pivotX() / 16.0F;
-		float pivotY = bone.pivotY() / 16.0F;
-		float pivotZ = bone.pivotZ() / 16.0F;
-
-		for (GeoVertex vertex : vertices) {
-			float x = scaleCoordinate(vertex.posX(), pivotX, scales.get(Direction.WEST), scales.get(Direction.EAST));
-			float y = scaleCoordinate(vertex.posY(), pivotY, scales.get(Direction.DOWN), scales.get(Direction.UP));
-			float z = scaleCoordinate(vertex.posZ(), pivotZ, scales.get(Direction.NORTH), scales.get(Direction.SOUTH));
-			vertexConsumer.addVertex(pose, x, y, z)
-					.setColor(renderColor)
-					.setUv(vertex.texU(), vertex.texV())
-					.setOverlay(packedOverlay)
-					.setLight(packedLight)
-					.setNormal(normal.x(), normal.y(), normal.z());
-		}
 	}
 
 	private static float scaleCoordinate(float coordinate, float pivot, float negativeScale, float positiveScale) {
@@ -259,13 +233,13 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 		int packedOverlay = renderPassInfo.packedOverlay();
 		int renderColor = renderPassInfo.renderColor();
 		submitGeometry(renderPassInfo, bone, scales, renderTasks,
-				new DynamicRenderPass(renderType, packedLight, packedOverlay, renderColor));
+				new DynamicRenderPass(renderType, packedLight, packedOverlay, renderColor), true);
 
 		for (RenderPassProvider<R> provider : additionalRenderPasses) {
 			DynamicRenderPass renderPass = provider.createRenderPass(renderPassInfo);
 
 			if (renderPass != null) {
-				submitGeometry(renderPassInfo, bone, scales, renderTasks, renderPass);
+				submitGeometry(renderPassInfo, bone, scales, renderTasks, renderPass, false);
 			}
 		}
 	}

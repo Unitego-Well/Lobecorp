@@ -7,6 +7,7 @@ import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.unitego.lobecorp.generator.lang.EnUsLangGenerator;
 import org.unitego.lobecorp.generator.lang.ZhCnLangGenerator;
+import org.unitego.lobecorp.generator.model.ItemModelProvider;
 import org.unitego.lobecorp.generator.tag.DamageTypeTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntitySkillTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntityTypeTagGenerator;

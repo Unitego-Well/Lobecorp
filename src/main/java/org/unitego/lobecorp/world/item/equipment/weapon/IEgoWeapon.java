@@ -12,8 +12,11 @@ import org.unitego.lobecorp.world.item.component.equipment.IWeaponComponent;
 import org.unitego.lobecorp.world.item.component.equipment.IWeaponPattern;
 import org.unitego.lobecorp.world.item.component.equipment.WeaponVisuals;
 import org.unitego.lobecorp.world.item.equipment.WeaponAttackPlan;
+import org.unitego.lobecorp.world.item.equipment.attack.RangedAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.attack.WeaponAttackDefinition;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,17 +48,17 @@ public interface IEgoWeapon {
 	}
 
 	default IEntitySkill<Player> attackSkill() {
-		return equipment().attack() instanceof org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition custom
+		return equipment().attack() instanceof SkillAttackDefinition custom
 				? custom.normal() : equipment().attackSkill().get();
 	}
 
 	default List<IEntitySkill<Player>> extraSkills() {
-		var result = new java.util.ArrayList<IEntitySkill<Player>>();
+		var result = new ArrayList<IEntitySkill<Player>>();
 		equipment().triggeredSkills().values().forEach(binding -> result.add(binding.skill().get()));
-		if (equipment().attack() instanceof org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition custom) {
+		if (equipment().attack() instanceof SkillAttackDefinition custom) {
 			result.add(custom.special());
 		}
-		if (equipment().attack() instanceof org.unitego.lobecorp.world.item.equipment.attack.RangedAttackDefinition ranged
+		if (equipment().attack() instanceof RangedAttackDefinition ranged
 				&& ranged.aiming()) {
 			result.add(equipment().aimSkill().get());
 		}

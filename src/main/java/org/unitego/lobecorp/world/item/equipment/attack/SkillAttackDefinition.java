@@ -1,7 +1,10 @@
 package org.unitego.lobecorp.world.item.equipment.attack;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.entity.skill.ISkillAction;
 
 import java.util.function.Supplier;
 
@@ -16,7 +19,7 @@ public class SkillAttackDefinition extends WeaponAttackDefinition {
 		this.special = special;
 	}
 
-	public boolean owns(org.unitego.lobecorp.world.entity.skill.ISkillAction<?> skill) {
+	public boolean owns(ISkillAction<?> skill) {
 		return normal.get().logic() == skill || special.get().logic() == skill;
 	}
 
@@ -24,16 +27,16 @@ public class SkillAttackDefinition extends WeaponAttackDefinition {
 		return normal.get();
 	}
 
-	public net.minecraft.resources.Identifier normalId() {
+	public Identifier normalId() {
 		return identifier(normal);
 	}
 
-	public net.minecraft.resources.Identifier specialId() {
+	public Identifier specialId() {
 		return identifier(special);
 	}
 
-	public static net.minecraft.resources.Identifier identifier(Supplier<? extends IEntitySkill<?>> skill) {
-		return skill instanceof net.neoforged.neoforge.registries.DeferredHolder<?, ?> holder
+	public static Identifier identifier(Supplier<? extends IEntitySkill<?>> skill) {
+		return skill instanceof DeferredHolder<?, ?> holder
 				? holder.getId() : skill.get().id();
 	}
 

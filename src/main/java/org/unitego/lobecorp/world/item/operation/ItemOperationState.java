@@ -14,6 +14,7 @@ public class ItemOperationState {
 	private final Map<InteractionHand, Source> sources = new EnumMap<>(InteractionHand.class);
 	private final Map<Integer, Session> sessions = new HashMap<>();
 	private final Map<Integer, Long> sequences = new HashMap<>();
+	protected boolean nativeAttack;
 	public long processingInput;
 	public boolean shift;
 	public boolean forward;
@@ -56,7 +57,7 @@ public class ItemOperationState {
 
 	public record Buffered(ItemOperation operation, ItemOperationPhase phase, long expiresAt,
 	                       long inputId, long runtimeId,
-	                       @Nullable ItemSkillEntry target, boolean forward, float yaw) {
+	                       @Nullable ItemSkillEntry target, boolean forward, float yaw, float pitch) {
 	}
 
 	public static class Session {
@@ -68,6 +69,7 @@ public class ItemOperationState {
 		public long refreshedAt;
 		public boolean longFired;
 		public boolean shortFired;
+		public boolean defaultHold;
 		public long nextRepeat;
 
 		public Session(Source source, long sequence, long time, ItemOperationBinding binding) {

@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.api.item;
 
+import com.geckolib.animatable.GeoItem;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
+import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -17,7 +20,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 public interface ItemOperations {
-	static void enqueue(Player player, org.unitego.lobecorp.network.ts.item.ItemOperationPayload input) {
+	static void enqueue(Player player, ItemOperationPayload input) {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		if (state.pending.size() < 128 && input.inputId() > state.lastInput
 				&& Float.isFinite(input.pitch()) && Float.isFinite(input.yaw())) {
@@ -56,9 +59,16 @@ public interface ItemOperations {
 			}
 			state.sequences().put(key, sequence);
 			session = new ItemOperationState.Session(source, sequence, now, binding);
+			session.defaultHold = binding.longPressTicks() == 0 && binding.repeatTicks() == 0
+					&& item.repeatsOnHold(operation) && session.rules.entries().flatMap(entry -> entry.triggers().stream())
+					.noneMatch(trigger -> trigger.operation() == operation
+							&& (trigger.gesture() == ItemOperationPhase.LONG_PRESS || trigger.gesture() == ItemOperationPhase.REPEAT));
 			state.sessions().put(key, session);
 			if (binding.immediate()) {
 				submit(player, hand, source, operation, phase, 0, binding);
+			} else if (session.defaultHold) {
+				session.shortFired = true;
+				submit(player, hand, source, operation, ItemOperationPhase.SHORT_PRESS, 0, binding);
 			}
 		} else if (session != null && session.sequence == sequence && session.source == source) {
 			session.refreshedAt = now;
@@ -137,6 +147,19 @@ public interface ItemOperations {
 				receive(player, hand, operation, ItemOperationPhase.CANCEL, session.sequence);
 				continue;
 			}
+
+			if (!player.level().isClientSide() && session.defaultHold && now > session.startedAt && now >= session.nextRepeat
+					&& session.source.buffered == null) {
+				session.nextRepeat = now + 1;
+				state.inputRules = session.rules;
+				try {
+					var phase = binding.immediate() ? ItemOperationPhase.PRESS : ItemOperationPhase.SHORT_PRESS;
+					item.onOperation(player, hand, operation, phase, now - session.startedAt);
+				} finally {
+					state.inputRules = null;
+					state.requestedEntry = null;
+				}
+			}
 		}
 		for (var entry : List.copyOf(state.sources().entrySet())) {
 			var source = entry.getValue();
@@ -155,6 +178,8 @@ public interface ItemOperations {
 					state.pinnedEntry = buffered.target();
 					state.forward = buffered.forward();
 					state.yaw = buffered.yaw();
+					float previousPitch = state.pitch;
+					state.pitch = buffered.pitch();
 					try {
 						if (((IItemOperations) source.stack.getItem()).onOperation(player, entry.getKey(),
 								buffered.operation(), buffered.phase(), 0)) {
@@ -165,6 +190,7 @@ public interface ItemOperations {
 						state.processingInput = 0;
 						state.pinnedEntry = null;
 						state.forward = false;
+						state.pitch = previousPitch;
 					}
 				}
 			}
@@ -187,9 +213,9 @@ public interface ItemOperations {
 					&& !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
 				stack.set(LcDataComponents.WEAPON_SOURCE_ID, UUID.randomUUID());
 			}
-			if (!stack.isEmpty() && player.level() instanceof net.minecraft.server.level.ServerLevel level
-					&& stack.getItem() instanceof com.geckolib.animatable.GeoItem) {
-				com.geckolib.animatable.GeoItem.getOrAssignId(stack, level);
+			if (!stack.isEmpty() && player.level() instanceof ServerLevel level
+					&& stack.getItem() instanceof GeoItem) {
+				GeoItem.getOrAssignId(stack, level);
 			}
 			int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : -1;
 			var previous = state.sources().get(hand);
@@ -244,7 +270,7 @@ public interface ItemOperations {
 					.mapToLong(runtime -> runtime.id()).findFirst().orElse(0);
 			source.buffered = new ItemOperationState.Buffered(operation, phase,
 					player.level().getGameTime() + binding.bufferTicks(), state.processingInput, runtimeId,
-					state.requestedEntry, state.forward, state.yaw);
+					state.requestedEntry, state.forward, state.yaw, state.pitch);
 			ItemOperationResultPayload.send(player, state.processingInput, Result.WAITING);
 		} else {
 			ItemOperationResultPayload.send(player, state.processingInput, Result.REJECTED);

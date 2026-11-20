@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.util.entity.skill;
 
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.item.component.equipment.AttackCadenceComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
@@ -15,14 +15,15 @@ public final class WeaponTimeScaleUtil {
 
 	public static double attackSpeed(LivingEntity owner, EntitySkillRuntime<?> runtime) {
 		var source = runtime.weaponSource();
-		return source == null ? 1.0 : attackSpeed(owner, source.weapon());
+		return source == null ? 1.0 : attackSpeed(owner, source.weapon(), source.hand());
 	}
 
 	public static double attackSpeed(LivingEntity owner, IEgoWeapon weapon) {
+		return attackSpeed(owner, weapon, InteractionHand.MAIN_HAND);
+	}
+
+	private static double attackSpeed(LivingEntity owner, IEgoWeapon weapon, InteractionHand hand) {
 		var cadence = weapon.component(AttackCadenceComponent.class);
-		if (cadence.isEmpty() || owner.getAttribute(Attributes.ATTACK_SPEED) == null) {
-			return 1.0;
-		}
-		return Math.max(MINIMUM, owner.getAttributeValue(Attributes.ATTACK_SPEED) / cadence.get().baseSpeed());
+		return cadence.map(component -> Math.max(MINIMUM, component.animationRate(owner, hand))).orElse(1.0);
 	}
 }

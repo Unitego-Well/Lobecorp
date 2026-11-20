@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.item.equipment;
 
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.world.item.component.equipment.IWeaponHitComponent;
 import org.unitego.lobecorp.world.item.component.equipment.IWeaponKillComponent;
@@ -10,7 +11,7 @@ public class EgoWeaponEffectUtil {
 		weapon.components(IWeaponHitComponent.class).forEach(component -> component.hit(owner, target, actual));
 	}
 
-	public static void killed(LivingEntity owner, LivingEntity target, net.minecraft.world.damagesource.DamageSource source) {
+	public static void killed(LivingEntity owner, LivingEntity target, DamageSource source) {
 		var context = source.lobecorp$getEquipmentAttack();
 		var weapon = context != null ? context.weapon()
 				: source.getWeaponItem() != null && source.getWeaponItem().getItem() instanceof IEgoWeapon item ? item : null;

@@ -3,13 +3,13 @@ package org.unitego.lobecorp.world.entity.skill.effect.equipment;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
@@ -41,9 +41,10 @@ public interface WeaponSkillEffects {
 			case "contact" -> {
 				if (!player.level().isClientSide() && fact.target() instanceof LivingEntity target) {
 					var source = runtime.weaponSource();
-					EgoEquipmentUtil.damage(player, target, source.weapon(),
-							(float) (player.getAttributeValue(Attributes.ATTACK_DAMAGE) * amount), true);
+					return EgoEquipmentUtil.damage(player, target, source.weapon(),
+							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true);
 				}
+				return false;
 			}
 			default -> {
 			}
@@ -85,7 +86,7 @@ public interface WeaponSkillEffects {
 		if (weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 			EgoEquipmentUtil.beginCombat(player, weapon);
 			ContinuousDamages.report(player, DamageActions.ATTACK, "", 1);
-			var plan = weapon.plan(player, (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE), source.stack());
+			var plan = weapon.plan(player, HandAttackAttributeUtil.damage(player, source.hand()), source.stack());
 			ranged.shot().shoot(level, player, weapon, source.hand(), plan);
 			level.playSound(null, player.blockPosition(), ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
 			for (var active : EntitySkillUtil.getActiveSkills(player)) {

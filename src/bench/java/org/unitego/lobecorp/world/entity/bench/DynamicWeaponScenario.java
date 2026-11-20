@@ -8,7 +8,9 @@ import com.zhongbai233.bench.api.neoforge.server.BenchServerScenario;
 import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -43,6 +45,7 @@ import org.unitego.lobecorp.world.item.operation.ItemSkillTrigger;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,7 +63,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	private long press;
 	private int checks;
 	private SuspendedBellHead head;
-	private final java.util.List<IEgoWeapon> weapons = new java.util.ArrayList<>();
+	private final List<IEgoWeapon> weapons = new ArrayList<>();
 	private int weaponIndex;
 	private int weaponTicks;
 	private int normalStarted;
@@ -274,11 +277,11 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		if (weaponTicks == 0) {
 			equip(weapon.asItem().getDefaultInstance());
 			if (weapon instanceof EgoCrossbowItem crossbow) {
-				player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+				player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 64));
 				crossbow.use(context.level(), player, InteractionHand.MAIN_HAND);
 				crossbow.onUseTick(context.level(), player, player.getMainHandItem(), 0);
 				crossbow.releaseUsing(player.getMainHandItem(), context.level(), player, 0);
-				require(net.minecraft.world.item.CrossbowItem.isCharged(player.getMainHandItem()), "native crossbow charges");
+				require(CrossbowItem.isCharged(player.getMainHandItem()), "native crossbow charges");
 				nativeStarted++;
 			} else {
 				require(WeaponSkillUtil.cast(player, weapon, InteractionHand.MAIN_HAND, weapon.attackSkill()),

@@ -6,9 +6,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
@@ -20,24 +20,42 @@ import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
+import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
+import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponBurstEffect;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.item.component.equipment.*;
 import org.unitego.lobecorp.world.item.equipment.DailyKillState;
+import org.unitego.lobecorp.world.item.equipment.EgoWeaponDamageContext;
 import org.unitego.lobecorp.world.item.equipment.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.WeaponUseState;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.operation.IItemOperations;
+import org.unitego.lobecorp.world.item.operation.ItemOperation;
 
 import java.util.List;
 import java.util.Optional;
 
 public class EgoEquipmentUtil {
+	public static boolean attackReplacesMining(Player player) {
+		for (var hand : InteractionHand.values()) {
+			var stack = player.getItemInHand(hand);
+			if (ItemHands.canUse(player, hand) && stack.getItem() instanceof IEgoWeapon
+					&& stack.getItem() instanceof IItemOperations operations
+					&& operations.operation(stack, ItemOperation.ATTACK, hand) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static boolean fullSuit(LivingEntity entity, IArmorSuit suit) {
 		return suit.matches(entity);
 	}
@@ -79,7 +97,7 @@ public class EgoEquipmentUtil {
 	}
 
 	public static void fire(Player owner, IEgoWeapon weapon, InteractionHand hand) {
-		org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil.cast(owner, weapon, hand, weapon.attackSkill());
+		WeaponSkillUtil.cast(owner, weapon, hand, weapon.attackSkill());
 	}
 
 	public static boolean attack(Player owner, @Nullable Entity target, IEgoWeapon weapon) {
@@ -87,7 +105,7 @@ public class EgoEquipmentUtil {
 				|| target instanceof LivingEntity living && !accepts(owner, living, weapon)) {
 			return false;
 		}
-		return org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil.cast(owner, weapon,
+		return WeaponSkillUtil.cast(owner, weapon,
 				InteractionHand.MAIN_HAND, weapon.attackSkill());
 	}
 
@@ -100,7 +118,7 @@ public class EgoEquipmentUtil {
 		}
 		beginCombat(owner, weapon);
 		ContinuousDamages.report(owner, DamageActions.ATTACK, "", 1);
-		var plan = plan(owner, weapon, (float) owner.getAttributeValue(Attributes.ATTACK_DAMAGE));
+		var plan = plan(owner, weapon, HandAttackAttributeUtil.damage(owner, InteractionHand.MAIN_HAND));
 		if (target instanceof LivingEntity living) {
 			strike(owner, living, weapon, plan.damage().getFirst(), plan.damage().size() > 1, plan.channels());
 			if (plan.damage().size() > 1) {
@@ -121,7 +139,8 @@ public class EgoEquipmentUtil {
 			return;
 		}
 		var template = new HitboxTemplate(new SphereSize(weapon.attackDefinition().range()), entity -> entity == target,
-				context -> damage(owner, target, weapon, amount, bypass, channels));
+				context -> damage(owner, target, weapon, amount, bypass, channels),
+				weapon.attackDefinition().remote() ? HitboxPurpose.DAMAGE : HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, owner.position().add(0, owner.getBbHeight() * .5, 0), 1);
 		hitbox.setSource(owner);
 		hitbox.setLineOfSightMode(HitboxLineOfSightMode.ENTITY_TO_ENTITY);
@@ -139,19 +158,25 @@ public class EgoEquipmentUtil {
 
 	public static boolean damage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
 	                             boolean bypass, List<LcDamageType> channels, ItemStack stack) {
+		return damageAt(owner, target, weapon, base, bypass, channels, stack, null);
+	}
+
+	/// 结算射线锁定目标的远程伤害，携带服务端接触点。
+	public static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
+	                               boolean bypass, List<LcDamageType> channels, ItemStack stack, @Nullable Vec3 contact) {
 		if (!(owner.level() instanceof ServerLevel level) || !accepts(owner, target, weapon)) {
 			return false;
 		}
 		var source = owner.damageSources().mobAttack(owner);
 		source.lobecorp$setEquipmentAttack(
-				new org.unitego.lobecorp.world.item.equipment.EgoWeaponDamageContext(weapon,
+				new EgoWeaponDamageContext(weapon,
 						new WeaponAttackPlan(List.of(base), channels), base, stack));
 		source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
 		for (var channel : LcDamageType.values()) {
 			source.lobecorp$removeLcDamageType(channel);
 		}
 		channels.forEach(source::lobecorp$addLcDamageType);
-		if (indiscriminate(owner, weapon)) {
+		if (indiscriminate(owner, weapon) || TargetFilterComponent.allowsFriendlyFire(weapon)) {
 			source.lobecorp$add(LcDamageTypeTags.CAN_HURT_ALLIES);
 		}
 		if (bypass) {
@@ -165,7 +190,7 @@ public class EgoEquipmentUtil {
 		float health = target.getHealth();
 		float spirit = target.lobecorp$getRationality();
 		float soul = target.lobecorp$getTheSoul();
-		boolean success = target.hurtServer(level, source, amount);
+		boolean success = target.hurtServer(level, contact == null ? source : source.lobecorp$forHitbox(contact, false), amount);
 		float actual = Math.max(0, health - target.getHealth())
 				+ Math.max(0, spirit - target.lobecorp$getRationality())
 				+ Math.max(0, soul - target.lobecorp$getTheSoul());
@@ -200,7 +225,7 @@ public class EgoEquipmentUtil {
 	public static Optional<HurtRecoveryComponent> hurtRecovery(LivingEntity owner) {
 		HurtRecoveryComponent recovery = null;
 		for (var hand : InteractionHand.values()) {
-			if (owner instanceof Player player && !ItemHands.canUse(player, hand)) {
+			if (!ItemHands.canUse(owner, hand)) {
 				continue;
 			}
 

@@ -9,6 +9,7 @@ import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.item.operation.*;
 
@@ -22,8 +23,8 @@ public class EgoEquipmentClient {
 	private static long nextInput = 1;
 	private static LocalPlayer sessionPlayer;
 
-	public static boolean attack(boolean attack) {
-		return attack && press(ItemOperation.ATTACK);
+	public static boolean attack() {
+		return press(ItemOperation.ATTACK);
 	}
 
 	public static boolean use(boolean use) {
@@ -114,7 +115,7 @@ public class EgoEquipmentClient {
 		if (player == null) {
 			return;
 		}
-		var source = active.stack.get(org.unitego.lobecorp.registry.world.item.LcDataComponents.WEAPON_SOURCE_ID);
+		var source = active.stack.get(LcDataComponents.WEAPON_SOURCE_ID);
 		if (source == null) {
 			return;
 		}

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.entity.skill;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +42,7 @@ public interface WeaponSkillUtil {
 			operations.requestedEntry = null;
 			return false;
 		}
-		var configured = entry.get().resolve(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(weapon.asItem()));
+		var configured = entry.get().resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()));
 		if (configured.isEmpty()) {
 			return false;
 		}
@@ -86,7 +87,7 @@ public interface WeaponSkillUtil {
 			operations.requestedEntry = null;
 			return false;
 		}
-		var resolved = entry.get().resolve(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(weapon.asItem()));
+		var resolved = entry.get().resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()));
 		if (resolved.isEmpty()) {
 			return false;
 		}
@@ -103,7 +104,7 @@ public interface WeaponSkillUtil {
 	private static void approach(Player player, IEgoWeapon weapon, IEntitySkill<?> skill) {
 		var operations = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		if (!player.level().isClientSide() && operations.processingInput > 0 && operations.forward
-				&& !weapon.attackDefinition().remote()
+				&& !weapon.attackDefinition().remote() && !skill.logic().standardAttackControls()
 				&& (skill.isBasicAttack() || skill.logic() instanceof WeaponAttackSkill)) {
 			MeleeApproachUtil.approach(player, weapon);
 		}

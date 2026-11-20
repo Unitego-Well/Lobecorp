@@ -3,6 +3,7 @@ package org.unitego.lobecorp.world.item.equipment;
 import org.unitego.lobecorp.api.LcDamageType;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /// 一次攻击的伤害段与伤害类型；未指定类型时由武器声明补齐。
@@ -43,7 +44,7 @@ public record WeaponAttackPlan(List<Float> damage, List<LcDamageType> channels) 
 		}
 
 		public Builder repeat(int count) {
-			damage = java.util.Collections.nCopies(count, base);
+			damage = Collections.nCopies(count, base);
 			return this;
 		}
 

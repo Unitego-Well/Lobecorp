@@ -25,8 +25,9 @@ public class RangedAttackDefinition extends WeaponAttackDefinition {
 		return shot;
 	}
 
+	@Override
 	public boolean allows(InteractionHand hand) {
-		return hand == InteractionHand.MAIN_HAND || hands == HandPolicy.BOTH;
+		return super.allows(hand) || hands == HandPolicy.BOTH;
 	}
 
 	public boolean aiming() {

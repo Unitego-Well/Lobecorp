@@ -2,25 +2,22 @@ package org.unitego.lobecorp.world.item.operation;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 
 public interface WeaponNativeAttack {
-	ThreadLocal<Player> CURRENT = new ThreadLocal<>();
-
 	static boolean active(Player player) {
-		return CURRENT.get() == player;
+		var operations = player.getExistingDataOrNull(LcAttachmentTypes.ITEM_OPERATIONS);
+		return operations != null && operations.nativeAttack;
 	}
 
 	static void run(Player player, Entity target) {
-		var previous = CURRENT.get();
-		CURRENT.set(player);
+		var operations = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		boolean previous = operations.nativeAttack;
+		operations.nativeAttack = true;
 		try {
 			player.attack(target);
 		} finally {
-			if (previous == null) {
-				CURRENT.remove();
-			} else {
-				CURRENT.set(previous);
-			}
+			operations.nativeAttack = previous;
 		}
 	}
 }

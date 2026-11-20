@@ -3,6 +3,7 @@ package org.unitego.lobecorp.world.item.operation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 
@@ -12,13 +13,18 @@ import java.util.List;
 public interface IItemOperations {
 	@Nullable ItemOperationBinding operation(ItemOperation operation, InteractionHand hand);
 
-	default @Nullable ItemOperationBinding operation(net.minecraft.world.item.ItemStack stack,
+	default @Nullable ItemOperationBinding operation(ItemStack stack,
 	                                                 ItemOperation operation, InteractionHand hand) {
 		return operation(operation, hand);
 	}
 
 	boolean onOperation(Player player, InteractionHand hand, ItemOperation operation,
 	                    ItemOperationPhase phase, long heldTicks);
+
+	/// 已声明持续姿态等单次行为的按键可以关闭默认连发。
+	default boolean repeatsOnHold(ItemOperation operation) {
+		return true;
+	}
 
 	default List<ItemOperationHint> hints(Player player, InteractionHand hand) {
 		var result = new ArrayList<ItemOperationHint>();

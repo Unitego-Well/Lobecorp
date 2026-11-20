@@ -48,7 +48,8 @@ public interface EntityAttributeCreation {
 		for (var type : event.getTypes()) {
 			for (var attribute : List.of(LcAttributes.RATIONALITY_RECOVERY_AMOUNT, LcAttributes.RATIONALITY_RECOVERY_INTERVAL,
 					LcAttributes.RATIONALITY_RECOVERY_DELAY, LcAttributes.SOUL_RECOVERY_AMOUNT, LcAttributes.SOUL_RECOVERY_INTERVAL,
-					LcAttributes.SOUL_RECOVERY_DELAY)) {
+					LcAttributes.SOUL_RECOVERY_DELAY, LcAttributes.ATTACK_DAMAGE_MAIN_HAND, LcAttributes.ATTACK_DAMAGE_OFF_HAND,
+					LcAttributes.ATTACK_SPEED_MAIN_HAND, LcAttributes.ATTACK_SPEED_OFF_HAND)) {
 				if (!event.has(type, attribute)) {
 					event.add(type, attribute);
 				}

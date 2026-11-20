@@ -12,9 +12,11 @@ import org.unitego.lobecorp.network.ts.IToServerPayload;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 
+import java.util.UUID;
+
 public record ItemOperationPayload(InteractionHand hand, ItemOperation operation,
                                    ItemOperationPhase phase, long sequence, long inputId,
-                                   java.util.UUID source, boolean shift, boolean forward, float pitch,
+                                   UUID source, boolean shift, boolean forward, float pitch,
                                    float yaw) implements IToServerPayload {
 	public static final Type<ItemOperationPayload> TYPE = new Type<>(Lobecorp.id("item_operation"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ItemOperationPayload> STREAM_CODEC = StreamCodec.of(

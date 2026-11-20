@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.registry.world;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
@@ -49,6 +50,8 @@ public interface LcAttachmentTypes {
 			register("virtual_entities", () -> AttachmentType.builder(VirtualEntityLevelData::new).build());
 	DeferredHolder<AttachmentType<?>, AttachmentType<ItemOperationState>> ITEM_OPERATIONS =
 			register("item_operations", () -> AttachmentType.builder(ItemOperationState::new).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<Float>> EGO_CROSSBOW_DAMAGE =
+			register("ego_crossbow_damage", () -> AttachmentType.builder(() -> 0.0F).serialize(Codec.FLOAT.fieldOf("damage")).build());
 	/// 临时实体状态栈；不持久化，变化通过独立数据包同步。
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntityStateAttachment>> ENTITY_STATES =
 			register("entity_states", () -> AttachmentType.builder(EntityStateAttachment::new).build());
@@ -90,7 +93,8 @@ public interface LcAttachmentTypes {
 					.sync(ResourceBreakState.STREAM_CODEC).build());
 
 	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecoveryState>> RESOURCE_RECOVERY = register(
-			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new).build());
+			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new)
+					.serialize(ResourceRecoveryState.CODEC.fieldOf("soul_depleted_until")).build());
 
 	/// 固定四色护盾容量与剩余量持久化并同步，死亡重生不复制。
 	DeferredHolder<AttachmentType<?>, AttachmentType<LcShieldState>> LC_SHIELDS = register(

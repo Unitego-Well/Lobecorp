@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.item.equipment.attack;
 
+import net.minecraft.world.InteractionHand;
+
 public abstract class WeaponAttackDefinition {
 	private final double range;
 
@@ -12,6 +14,10 @@ public abstract class WeaponAttackDefinition {
 
 	public double range() {
 		return range;
+	}
+
+	public boolean allows(InteractionHand hand) {
+		return hand == InteractionHand.MAIN_HAND;
 	}
 
 	public abstract boolean remote();

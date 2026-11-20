@@ -22,6 +22,7 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.operation.WeaponNativeAttack;
 import org.unitego.lobecorp.world.level.CityDimensions;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
@@ -62,7 +63,7 @@ public class MobEffectEvents {
 
 		if (!event.isCanceled() && !event.getEntity().level().isClientSide()
 				&& event.getEntity().getMainHandItem().getItem() instanceof IEgoWeapon weapon) {
-			if (!org.unitego.lobecorp.world.item.operation.WeaponNativeAttack.active(event.getEntity())) {
+			if (!WeaponNativeAttack.active(event.getEntity())) {
 				event.setCanceled(true);
 			} else if (!weapon.canUse(event.getEntity())) {
 				event.setCanceled(true);
@@ -152,7 +153,8 @@ public class MobEffectEvents {
 	@SubscribeEvent
 	public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
 		if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.ABORT
-				&& StunMobEffect.preventsActions(event.getEntity())) {
+				&& (StunMobEffect.preventsActions(event.getEntity())
+				|| !event.getEntity().isSpectator() && EgoEquipmentUtil.attackReplacesMining(event.getEntity()))) {
 			event.setCanceled(true);
 		}
 

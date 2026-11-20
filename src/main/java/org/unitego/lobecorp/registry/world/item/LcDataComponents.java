@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry.world.item;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,12 +13,14 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.world.item.component.*;
 
+import java.util.UUID;
+
 public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
 	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
-	DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> WEAPON_SOURCE_ID = register(
-			"weapon_source_id", net.minecraft.core.UUIDUtil.CODEC, net.minecraft.core.UUIDUtil.STREAM_CODEC.cast());
+	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = register(
+			"weapon_source_id", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC.cast());
 	DeferredHolder<DataComponentType<?>, DataComponentType<WarpAnchor>> WARP_ANCHOR = register(
 			"warp_anchor", WarpAnchor.CODEC, WarpAnchor.STREAM_CODEC);
 	/// 物品危险等级；组件缺失即为无等级。实体危险等级使用附件。

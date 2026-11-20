@@ -15,6 +15,7 @@ import org.unitego.lobecorp.world.entity.skill.ISkillConfiguration;
 import org.unitego.lobecorp.world.entity.skill.IConfigurableSkill;
 import org.unitego.lobecorp.world.item.operation.ItemSkillTrigger;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,7 +73,7 @@ public record ItemSkillEntry(Identifier id, UUID installation, int revision, Ide
 
 	public static ItemSkillEntry preset(Identifier id, Identifier logic) {
 		return new ItemSkillEntry(id, UUID.nameUUIDFromBytes(id.toString()
-				.getBytes(java.nio.charset.StandardCharsets.UTF_8)), 0, logic, Optional.empty(), List.of(), List.of(), true, Optional.empty());
+				.getBytes(StandardCharsets.UTF_8)), 0, logic, Optional.empty(), List.of(), List.of(), true, Optional.empty());
 	}
 
 	public ItemSkillEntry configure(ISkillConfiguration value) {

@@ -133,8 +133,8 @@ public abstract class AnimationTrackEditorMixin implements PhotonCurveViewAccess
 	                                                      Operation<AnimatedProperty> original,
 	                                                      @Local(argsOnly = true, name = "ctx") TimelineContext ctx) {
 		var property = original.call(type, target);
-		if (ctx.editor() instanceof PhotonEffectEditor) {
-			PhotonCurveEasingUtil.created(property);
+		if (ctx.editor() instanceof PhotonEffectEditor editor) {
+			PhotonCurveEasingUtil.created(property, editor.curveCreationPreset());
 		}
 		return property;
 	}

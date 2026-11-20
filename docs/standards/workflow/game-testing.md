@@ -21,11 +21,22 @@
 
 - 出现新的测试需求或可能需要新场景时，新增独立场景实现、ID 和配置，保留既有场景；只有用户明确要求修改指定既有场景时，才修改其实现或语义，必要的共享注册仅作追加。
 
+## Photon 专项回归
+
+按本次改动选择对应项目。制作数据用保存重开的工程核对，播放行为从后续模拟 tick 回读，截图检查实际 PNG。工具参数见[Photon MCP API](../../tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)。
+
+| 涉及改动 | 操作与通过条件 |
+|---|---|
+| 分段制作与实例化 | 先建分段与释放设置，保存仅有分段的草稿；检查撤销、重做，加入有时长的轨道后保存重开。用同一份制作数据创建两个运行实例，修改一个实例的分段，另一个实例仍保留原值和释放设置。 |
+| 预览控制 | 在有持续段和收尾段的工程依次验证跳段、排队、推进和释放。观察排队请求在段尾切换；释放后核对目标段、释放标志和进入该段后的局部时间。 |
+| 速度曲线 | 从空轨首次写入贝塞尔关键帧，读回曲线并核对端点。再将基础速度设为 2、速度通道显式留空，保存重开，核对常量关键帧与速度采样均为 2。 |
+| 截图宿主 | 让游戏主窗与独立编辑器显示可区分的内容。依次检查嵌入、弹出、调整 GUI 缩放、停靠后的区域裁剪与实际画面。核对隐藏标签和切换前的旧请求被拒绝，独立窗内新建和打开标签后仍从该窗取图。 |
+
 ## 测试窗口原生最大化
 
-窗口边界遵循[共享原生最大化规则](C:/Users/wang_/.agents/standards/runtime-cleanup.md#测试窗口的原生最大化)。本节只维护Lobecorp启动契约。
+窗口边界遵循共享原生最大化规则（「测试窗口的原生最大化」，`~/.agents/standards/runtime-cleanup.md`）。本节只维护Lobecorp启动契约。
 
-常规 Client 不自动放大窗口或限制最小化，也不启用 `lobecorp.developmentWindowTestPolicy`；Gradle bench 入口显式启用测试策略。Photon 等编辑器嵌入游戏窗口，按游戏主窗口核对状态。
+常规 Client 不自动放大窗口或限制最小化，也不启用 `lobecorp.developmentWindowTestPolicy`；Gradle bench 入口显式启用测试策略。Photon 常规测试默认使用嵌入编辑器；测试独立窗口时，分别核对游戏主窗口与目标工程所在的窗口。
 
 启动时设置`-Dlobecorp.developmentWindowTestPolicy=true -Dlobecorp.developmentWindowTestMode=native`，并在本轮独立gameDir的`config/fml.toml`预先写`earlyWindowControl=false`，保持窗口模式、不要启用全屏。这只关闭该测试目录的NeoForge早期加载窗口，不修改用户原目录或全局配置。
 

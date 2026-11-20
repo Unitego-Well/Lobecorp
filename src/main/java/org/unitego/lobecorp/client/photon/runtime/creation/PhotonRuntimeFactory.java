@@ -51,7 +51,6 @@ public class PhotonRuntimeFactory {
 	// 值不持有作为 key 的 runtime、scene 或其对象，避免弱键经值重新强可达。
 	private static final Map<FXRuntime, Scope> SCOPES = new WeakHashMap<>();
 	private static final ThreadLocal<Integer> COMPILING = ThreadLocal.withInitial(() -> 0);
-	private static final ThreadLocal<Construction> CONSTRUCTION = new ThreadLocal<>();
 	private static final Map<FX, PreparedSourceKey> PREPARED_SOURCES = new WeakHashMap<>();
 	private static final Map<FX, PhotonTemplateProgram> ROOT_PROGRAMS = new WeakHashMap<>();
 	private static final Map<Object, ObjectIdentity> OBJECT_IDENTITIES = new WeakHashMap<>();
@@ -403,18 +402,11 @@ public class PhotonRuntimeFactory {
 				}
 			}
 			var data = new FXData(objects, definition.timeline.instantiate());
-			var previous = CONSTRUCTION.get();
-			CONSTRUCTION.set(new Construction(data, definition, mode));
-			FXRuntime runtime;
-			try {
-				runtime = new FXRuntime(data);
-			} finally {
-				if (previous == null) {
-					CONSTRUCTION.remove();
-				} else {
-					CONSTRUCTION.set(previous);
-				}
+			if (mode == Mode.INDEXED || mode == Mode.HYBRID) {
+				IPhotonRuntimeCreationAccess.LayoutInput.class.cast(data)
+						.lobecorp$setLayout(current -> indexedMap(definition, mode, current));
 			}
+			var runtime = new FXRuntime(data);
 			SCOPES.put(runtime, new Scope(definition, mode));
 			createdRuntimes++;
 
@@ -444,13 +436,9 @@ public class PhotonRuntimeFactory {
 		}
 	}
 
-	public static @Nullable Map<UUID, IFXObject> indexedMap(FXData data, Map<UUID, IFXObject> current) {
-		var construction = CONSTRUCTION.get();
-		if (construction == null || construction.data != data || construction.mode != Mode.INDEXED && construction.mode != Mode.HYBRID) {
-			return null;
-		}
-		var result = new PhotonIndexedObjectMap(construction.definition.layout);
-		if (construction.mode == Mode.HYBRID) {
+	private static Map<UUID, IFXObject> indexedMap(Definition definition, Mode mode, Map<UUID, IFXObject> current) {
+		var result = new PhotonIndexedObjectMap(definition.layout);
+		if (mode == Mode.HYBRID) {
 			// putAll 会物化，逐项装载才能保留数组布局。
 			//noinspection UseBulkOperation
 			current.forEach(result::put);
@@ -1229,9 +1217,6 @@ public class PhotonRuntimeFactory {
 	}
 
 	private record CachedDefinition(WeakReference<FXData> data, Definition definition) {
-	}
-
-	private record Construction(FXData data, Definition definition, Mode mode) {
 	}
 
 	private record PoolKey(Definition definition, Object world, long generation, Mode mode) {

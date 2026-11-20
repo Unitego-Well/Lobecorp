@@ -253,7 +253,7 @@ public class PhotonMigrationMatrixCapture {
 		private long sampledCompleted;
 		private final JsonArray factorySamples = new JsonArray();
 		private Map<String, Long> factoryBefore;
-		private java.util.Map<String, Long> factoryAfter;
+		private Map<String, Long> factoryAfter;
 		private final PhotonMigrationNativeCheck nativeCheck = new PhotonMigrationNativeCheck();
 		private final JsonArray readinessSamples = new JsonArray();
 		private final String runId = System.getProperty(RUN_PROPERTY, "");

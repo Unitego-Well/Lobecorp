@@ -23,6 +23,7 @@ public class PhotonEffectEditor extends FXEditor {
 
 	private @Nullable PhotonCompositionWorkspace compositionWorkspace;
 	private boolean applyingViewScale;
+	private @Nullable String curveCreationPreset;
 
 	public PhotonEffectEditor() {
 		viewMenu.registerMenuCreator((_, menu) -> menu.leaf(PhotonEditorTranslationKeys.COMPOSITION, this::openComposition));
@@ -79,6 +80,20 @@ public class PhotonEffectEditor extends FXEditor {
 
 	public boolean isApplyingViewScale() {
 		return applyingViewScale;
+	}
+
+	public void createCurveWithPreset(String preset, Runnable create) {
+		var previous = curveCreationPreset;
+		curveCreationPreset = preset;
+		try {
+			create.run();
+		} finally {
+			curveCreationPreset = previous;
+		}
+	}
+
+	public @Nullable String curveCreationPreset() {
+		return curveCreationPreset;
 	}
 
 	@Override

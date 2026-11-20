@@ -16,6 +16,7 @@ import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceWindowUtil;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 
 /// 有界时间桶保留最长帧，拖动释放后才申请后台分析；绘制只读所属线程缓存。
@@ -122,7 +123,7 @@ public class PhotonPerformanceFrameChart {
 			maximumNs = Math.max(maximumNs, frames.intervals()[point]);
 			maximumNs = Math.max(maximumNs, Math.max(frames.cpu()[point - 1], frames.gpu()[point - 1]));
 		}
-		legend.setText(Component.translatable(key("chart_legend"), String.format(java.util.Locale.ROOT, "%.2f", maximumNs / 1_000_000d),
+		legend.setText(Component.translatable(key("chart_legend"), String.format(Locale.ROOT, "%.2f", maximumNs / 1_000_000d),
 				frames == null ? 0 : Math.max(0, frames.count() - 1)));
 	}
 

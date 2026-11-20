@@ -30,6 +30,7 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /// 显式开发验收入口：只管理本次临时实例，来源/字节与运行状态分开记录，不替代视觉验收。
 @SuppressWarnings({"unused", "resource"}) // 显式Debug入口；命名运行时由所属PhotonGeoEffect统一释放。
@@ -298,7 +299,7 @@ public class PhotonPackAcceptance {
 			} catch (Exception invalid) {
 				throw new IllegalStateException("验收报告或关闭失败：" + reportName, invalid);
 			}
-		}, CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS, mc));
+		}, CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS, mc));
 	}
 
 	private static void closeInstances() {

@@ -4,11 +4,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.lowdragmc.lowdraglib2.editor.ui.EditorOsWindow;
+import com.lowdragmc.lowdraglib2.editor.ui.EditorWindow;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import net.minecraft.client.Minecraft;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;
@@ -37,6 +41,22 @@ public class PhotonEffectViewUtil {
 		return new Prepared(handle, before, after);
 	}
 
+	private static @Nullable EditorOsWindow detachedWindow(@Nullable EditorWindow window) {
+		if (window == null || !window.isInOsWindow()) {
+			return null;
+		}
+		var host = EditorWindow.osWindowOf(window.windowID);
+		return host != null && host.getEditorWindow() == window && host.isOpen() ? host : null;
+	}
+
+	public static @Nullable RenderTarget detachedTarget(String projectId) {
+		var editor = PhotonEffectProjectUtil.require(projectId).editor();
+		var window = editor.getWindow();
+		var host = detachedWindow(window);
+		var surface = host == null ? null : host.surface();
+		return surface != null && window.getCurrentEditor() == editor ? surface.target() : null;
+	}
+
 	public static JsonObject describe(Handle handle) {
 		requireCurrent(handle);
 		var editor = handle.editor();
@@ -54,10 +74,15 @@ public class PhotonEffectViewUtil {
 		result.add("supportedFields", supported);
 		result.addProperty("active", active);
 		result.addProperty("embedded", embedded);
-		result.addProperty("guiScale", minecraft.getWindow().getGuiScale());
+		var host = detachedWindow(window);
+		var surface = host == null ? null : host.surface();
+		var ui = surface != null && surface.target() != null ? host.getModularUI()
+				: embedded ? ((ModularUIScreen) minecraft.screen).modularUI : null;
+		result.addProperty("captureSource", host != null ? "editor_window" : "game_window");
+		result.addProperty("guiScale", host != null ? host.getGuiScale() : minecraft.getWindow().getGuiScale());
 		var regions = new JsonObject();
-		regions.add("scene", active && embedded ? region(editor.sceneView.sceneEditor.scene) : JsonNull.INSTANCE);
-		regions.add("editor", active && embedded ? region(editor) : JsonNull.INSTANCE);
+		regions.add("scene", active && ui != null ? region(ui, editor.sceneView.sceneEditor.scene) : JsonNull.INSTANCE);
+		regions.add("editor", active && ui != null ? region(ui, editor) : JsonNull.INSTANCE);
 		result.add("captureRegions", regions);
 		return result;
 	}
@@ -129,9 +154,8 @@ public class PhotonEffectViewUtil {
 	}
 
 	/// 隐藏面板或脱离当前游戏界面的视图不提供截图区域，防止截取另一工程。
-	private static JsonElement region(UIElement element) {
-		if (!(Minecraft.getInstance().screen instanceof ModularUIScreen screen)
-				|| !containsUi(screen.modularUI, element.getModularUI())) {
+	private static JsonElement region(ModularUI root, UIElement element) {
+		if (!containsUi(root, element.getModularUI())) {
 			return JsonNull.INSTANCE;
 		}
 

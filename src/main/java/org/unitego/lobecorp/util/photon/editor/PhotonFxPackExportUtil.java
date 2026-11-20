@@ -29,90 +29,71 @@ import java.util.*;
 
 /// 在隔离导出副本中收集普通FX与子效果依赖；保留包内其他条目，不对原件执行GC。
 public class PhotonFxPackExportUtil {
-	private static final ThreadLocal<Boolean> EXPORTING = ThreadLocal.withInitial(() -> false);
-
-	public static boolean preservingPack() {
-		return EXPORTING.get();
-	}
-
-
 	/// 原生实例源由上游按NBT遍历；只替换模型配置，不重新编码其余未知字段。
 
 	public static FXPackExporter.Result export(File file, String namespace, String name, FX copy, HolderLookup.Provider provider) throws IOException {
-		boolean previous = EXPORTING.get();
-		EXPORTING.set(true);
-		try {
-			var dependencies = new LinkedHashMap<Identifier, FX>();
-			collect(copy.serializeNBT(provider), dependencies, new LinkedHashSet<>(), 0);
-			var rootId = Identifier.fromNamespaceAndPath(FXPackExporterAccessor.lobecorp$sanitize(namespace),
-					FXPackExporterAccessor.lobecorp$sanitize(name));
-			verifyExportIdentity(copy, rootId, dependencies, provider);
-			var warnings = new ArrayList<String>();
-			var target = file.toPath();
-			var parent = target.getParent();
+		var dependencies = new LinkedHashMap<Identifier, FX>();
+		collect(copy.serializeNBT(provider), dependencies, new LinkedHashSet<>(), 0);
+		var rootId = Identifier.fromNamespaceAndPath(FXPackExporterAccessor.lobecorp$sanitize(namespace),
+				FXPackExporterAccessor.lobecorp$sanitize(name));
+		verifyExportIdentity(copy, rootId, dependencies, provider);
+		var warnings = new ArrayList<String>();
+		var target = file.toPath();
+		var parent = target.getParent();
 
-			// 临时文件不带 .fxpack 后缀，原生 guard 不会识别；先对正式目标保留旧数据保护与锁定语义。
-			PhotonEditorProjectGuardUtil.requireSupportedFile(file);
+		// 临时文件不带 .fxpack 后缀，原生 guard 不会识别；先对正式目标保留旧数据保护与锁定语义。
+		PhotonEditorProjectGuardUtil.requireSupportedFile(file);
+		if (FXPacks.isFileLocked(file)) {
+			throw new IOException("fx pack " + file + " is in use");
+		}
+
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+
+		var temporary = target.resolveSibling("." + file.getName() + ".lobecorp-" + System.nanoTime() + ".tmp");
+		Throwable primaryFailure = null;
+
+		try {
+			if (Files.exists(target)) {
+				Files.copy(target, temporary, StandardCopyOption.REPLACE_EXISTING);
+			}
+
+			for (var entry : dependencies.entrySet()) {
+				var dependency = new FX();
+				dependency.deserializeNBT(provider, entry.getValue().serializeNBT(provider));
+				var exported = FXPackExporter.exportInto(temporary.toFile(), entry.getKey().getNamespace(), entry.getKey().getPath(), dependency, provider);
+				warnings.addAll(exported.warnings());
+			}
+
+			var result = FXPackExporter.exportInto(temporary.toFile(), namespace, name, copy, provider);
+			warnings.addAll(result.warnings());
+			int fileCount;
+
+			try (var zip = FileSystems.newFileSystem(temporary);
+			     var files = Files.walk(zip.getPath("assets"))) {
+				fileCount = Math.toIntExact(files.filter(Files::isRegularFile).count());
+			}
+
+			// 原子替换失败时不回退为非原子覆盖，保留原目标。
 			if (FXPacks.isFileLocked(file)) {
 				throw new IOException("fx pack " + file + " is in use");
 			}
 
-			if (parent != null) {
-				Files.createDirectories(parent);
-			}
-
-			var temporary = target.resolveSibling("." + file.getName() + ".lobecorp-" + System.nanoTime() + ".tmp");
-			Throwable primaryFailure = null;
-
-			try {
-				if (Files.exists(target)) {
-					Files.copy(target, temporary, StandardCopyOption.REPLACE_EXISTING);
-				}
-
-				for (var entry : dependencies.entrySet()) {
-					var dependency = new FX();
-					dependency.deserializeNBT(provider, entry.getValue().serializeNBT(provider));
-					var exported = FXPackExporter.exportInto(temporary.toFile(), entry.getKey().getNamespace(), entry.getKey().getPath(), dependency, provider);
-					warnings.addAll(exported.warnings());
-				}
-
-				var result = FXPackExporter.exportInto(temporary.toFile(), namespace, name, copy, provider);
-				warnings.addAll(result.warnings());
-				int fileCount;
-
-				try (var zip = FileSystems.newFileSystem(temporary)) {
-
-					try (var files = Files.walk(zip.getPath("assets"))) {
-						fileCount = Math.toIntExact(files.filter(Files::isRegularFile).count());
-					}
-				}
-
-				// 原子替换失败时不回退为非原子覆盖，保留原目标。
-				if (FXPacks.isFileLocked(file)) {
-					throw new IOException("fx pack " + file + " is in use");
-				}
-
-				Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-				return new FXPackExporter.Result(result.fxId(), fileCount, List.copyOf(warnings));
-			} catch (IOException | RuntimeException | Error failure) {
-				primaryFailure = failure;
-				throw failure;
-			} finally {
-				try {
-					Files.deleteIfExists(temporary);
-				} catch (IOException cleanupFailure) {
-					if (primaryFailure != null) {
-						primaryFailure.addSuppressed(cleanupFailure);
-					} else {
-						throw cleanupFailure;
-					}
-				}
-			}
+			Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			return new FXPackExporter.Result(result.fxId(), fileCount, List.copyOf(warnings));
+		} catch (IOException | RuntimeException | Error failure) {
+			primaryFailure = failure;
+			throw failure;
 		} finally {
-			if (previous) {
-				EXPORTING.set(true);
-			} else {
-				EXPORTING.remove();
+			try {
+				Files.deleteIfExists(temporary);
+			} catch (IOException cleanupFailure) {
+				if (primaryFailure != null) {
+					primaryFailure.addSuppressed(cleanupFailure);
+				} else {
+					throw cleanupFailure;
+				}
 			}
 		}
 	}

@@ -224,7 +224,7 @@ public class PhotonPerformanceReportUtil {
 				var node = node(capture, aggregate.node());
 				var values = samples.get(new Key(aggregate.threadId(), aggregate.node(), aggregate.stage()));
 				long[] sorted = values == null ? new long[0] : values.toLongArray();
-				java.util.Arrays.sort(sorted);
+				Arrays.sort(sorted);
 				row(writer, aggregate.threadId(), node.id(), node.parent(), contexts.get(node.id()), node.kind(), node.name(), node.definitionId(),
 						node.resource(), aggregate.stage(), aggregate.calls(), aggregate.inclusiveNs(), aggregate.selfNs(),
 						aggregate.calls() == 0 ? "" : aggregate.selfNs() / aggregate.calls(), aggregate.maximumNs(), sorted.length,

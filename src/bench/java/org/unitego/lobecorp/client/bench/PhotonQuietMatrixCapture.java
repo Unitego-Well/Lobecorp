@@ -43,6 +43,7 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 
+import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -248,7 +249,7 @@ public class PhotonQuietMatrixCapture {
 
 	/// 只校验本场景实际加载的 Sodium/Iris 制品来源，不依赖 VM 自报的 expectedShader。
 	private static void requireArtifactSet() {
-		var mods = net.neoforged.fml.ModList.get();
+		var mods = ModList.get();
 		var sodium = mods.getModFileById("sodium");
 		var iris = mods.getModFileById("iris");
 		if (sodium == null || iris == null) {
@@ -277,7 +278,7 @@ public class PhotonQuietMatrixCapture {
 			if (!Files.isSameFile(actual, expected)) {
 				throw new IllegalStateException("quiet_unexpected_sodium_iris_artifact: " + actual);
 			}
-		} catch (java.io.IOException problem) {
+		} catch (IOException problem) {
 			throw new IllegalStateException("quiet_unexpected_sodium_iris_artifact: " + actual, problem);
 		}
 	}
@@ -1425,7 +1426,7 @@ public class PhotonQuietMatrixCapture {
 
 		private String modArtifact(String modId) {
 			try {
-				var file = net.neoforged.fml.ModList.get().getModFileById(modId);
+				var file = ModList.get().getModFileById(modId);
 				return file == null ? "missing" : file.getFile().getFilePath().getFileName().toString();
 			} catch (RuntimeException | LinkageError problem) {
 				return "unavailable:" + problem.getClass().getSimpleName();

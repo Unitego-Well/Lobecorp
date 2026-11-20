@@ -157,8 +157,6 @@ public class PhotonEffectProjectUtil {
 
 		if (existing.isEmpty()) {
 			window.hostAsScreen();
-		} else if (window.isInOsWindow()) {
-			window.dockIntoGameWindow();
 		}
 
 		FXEditor editor;
@@ -306,6 +304,18 @@ public class PhotonEffectProjectUtil {
 		result.addProperty("dirty", editor.isCurrentProjectDirty());
 		result.addProperty("playing", editor.sceneView.particleManager.isPlaying());
 		result.addProperty("time", editor.sceneView.particleManager.getTime(0));
+		if (editor.runtime != null) {
+			var player = editor.runtime.timelinePlayer;
+			var control = player.sections();
+			var sections = new JsonObject();
+			sections.addProperty("current", control.current());
+			sections.addProperty("pass", control.pass());
+			sections.addProperty("released", control.isReleased());
+			sections.addProperty("hasRelease", control.hasRelease());
+			sections.addProperty("following", editor.timelineView.isFollowingSections());
+			sections.addProperty("localTime", player.localTime());
+			result.add("sectionState", sections);
+		}
 		result.addProperty("undoCount", editor.historyView.getUndoStack().size());
 		result.addProperty("redoCount", editor.historyView.getRedoStack().size());
 
@@ -444,8 +454,6 @@ public class PhotonEffectProjectUtil {
 
 				if (newWindow) {
 					window.hostAsScreen();
-				} else if (window.isInOsWindow() && !window.dockIntoGameWindow()) {
-					throw new PhotonEffectCommandException(Code.INTERNAL_ERROR);
 				}
 
 				return result;

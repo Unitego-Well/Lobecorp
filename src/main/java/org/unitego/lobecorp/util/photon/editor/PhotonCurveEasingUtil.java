@@ -17,6 +17,7 @@ import com.lowdragmc.photon.client.gameobject.FXObject;
 import com.lowdragmc.photon.gui.editor.view.timeline.TimelineContext;
 import dev.vfyjxf.taffy.style.TaffyDimension;
 import org.joml.Vector2f;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
@@ -29,15 +30,14 @@ public class PhotonCurveEasingUtil {
 	private static final int DIALOG_WIDTH = 260;
 	/// 贝塞尔控制点在线性段上的默认比例。
 	private static final float HANDLE_FRACTION = 1f / 3f;
-	/// 创建确认期间的预设作用域，避免影响其他曲线创建或撤销。
-	private static final ThreadLocal<String> CREATION_PRESET = new ThreadLocal<>();
 	/// 只保留当前编辑曲线的新增键预设，弱键随预览及项目对象一起释放。
 	private static final Map<AnimatedProperty, String> CREATED_PRESETS = new WeakHashMap<>();
 
 	public static void addProperty(TimelineContext context, AnimationTrack track, AnimatedPropertyType type, Runnable add) {
 		var runtime = context.runtime();
 
-		if (!(context.editor() instanceof PhotonEffectEditor) || runtime == null || track.lock() || type.stepped() || type instanceof ColorPropertyType) {
+		if (!(context.editor() instanceof PhotonEffectEditor editor) || runtime == null || track.lock()
+				|| type.stepped() || type instanceof ColorPropertyType) {
 			add.run();
 			return;
 		}
@@ -60,24 +60,11 @@ public class PhotonCurveEasingUtil {
 				throw new IllegalArgumentException();
 			}
 
-			String previous = CREATION_PRESET.get();
-			CREATION_PRESET.set(preset);
-
-			try {
-				add.run();
-			} finally {
-				if (previous == null) {
-					CREATION_PRESET.remove();
-				} else {
-					CREATION_PRESET.set(previous);
-				}
-			}
+			editor.createCurveWithPreset(preset, add);
 		});
 	}
 
-	public static void created(AnimatedProperty property) {
-		String preset = CREATION_PRESET.get();
-
+	public static void created(AnimatedProperty property, @Nullable String preset) {
 		if (preset == null || property instanceof ColorAnimatedProperty || property.type().stepped()) {
 			return;
 		}

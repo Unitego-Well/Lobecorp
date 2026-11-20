@@ -5,7 +5,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.PhotonRegistries;
+import com.lowdragmc.photon.client.fx.timeline.Clip;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
+import com.lowdragmc.photon.client.gameobject.particle.ParticleLifetime;
 import net.minecraft.client.Minecraft;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.PhotonPreviewTimeAccess;
@@ -256,6 +258,22 @@ public class PhotonEffectAutomation {
 
 	private static Action preview(Handle handle, JsonObject request) {
 		var action = PhotonEffectJsonUtil.string(request, "action");
+		if ("jump".equals(action) || "queue".equals(action) || "advance".equals(action) || "release".equals(action)) {
+			var section = "jump".equals(action) || "queue".equals(action) ? PhotonEffectJsonUtil.string(request, "section") : "";
+			return () -> {
+				var editor = handle.editor();
+				var control = editor.runtime == null ? null : editor.runtime.sections();
+				boolean accepted = control != null && editor.timelineView.isFollowingSections() && switch (action) {
+					case "jump" -> control.jumpTo(section);
+					case "queue" -> control.queue(section);
+					case "advance" -> control.advance();
+					default -> control.release();
+				};
+				var result = PhotonEffectProjectUtil.describe(handle);
+				result.addProperty("accepted", accepted);
+				return result;
+			};
+		}
 		double time = "seek".equals(action) ? PhotonEffectJsonUtil.number(request, "time") : 0;
 
 		if (!Double.isFinite(time) || time < 0 || time > MAX_SEEK_TICKS || !"play".equals(action) && !"pause".equals(action)
@@ -284,10 +302,23 @@ public class PhotonEffectAutomation {
 		};
 	}
 
+	private static JsonArray enumNames(Enum<?>[] modes) {
+		var names = new JsonArray();
+		for (var mode : modes) {
+			names.add(mode.name());
+		}
+		return names;
+	}
+
 	private static JsonObject capabilities() {
 		var result = new JsonObject();
 		result.addProperty("protocolVersion", 1);
 		result.addProperty("projectCloseAvailable", true);
+		result.add("sectionActions", JsonParser.parseString("[\"jump\",\"queue\",\"advance\",\"release\"]"));
+		result.addProperty("sectionArgument", "jump/queue: section");
+		result.add("clipExitModes", enumNames(Clip.ExitMode.values()));
+		result.add("clipSeamModes", enumNames(Clip.SeamMode.values()));
+		result.add("particleLifetimeModes", enumNames(ParticleLifetime.Mode.values()));
 		result.add("operations", JsonParser.parseString(OPERATION_SCHEMA));
 		result.add("animationOperations", PhotonEffectNamedUtil.operations());
 		result.addProperty("animationProtocolVersion", 1);

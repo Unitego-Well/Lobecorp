@@ -16,6 +16,7 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.resource.ContextAwareReloadListener;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceLimits;
@@ -302,7 +303,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 						PhotonOwnedPreparationScheduler.commit(task);
 					} catch (QueenBeamResourcePreparation.UnsupportedEffect invalid) {
 						PhotonOwnedPreparationScheduler.cancel(task.id());
-						org.unitego.lobecorp.Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
+						Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
 					} catch (RuntimeException invalid) {
 						PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, invalid);
 					}

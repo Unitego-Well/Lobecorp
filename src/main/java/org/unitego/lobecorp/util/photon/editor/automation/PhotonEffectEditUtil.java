@@ -6,11 +6,15 @@ import com.lowdragmc.lowdraglib2.configurator.EditAction;
 import com.lowdragmc.lowdraglib2.editor.project.IProject;
 import com.lowdragmc.photon.PhotonRegistries;
 import com.lowdragmc.photon.client.fx.FXRuntime;
+import com.lowdragmc.photon.client.fx.timeline.AnimatedProperty;
 import com.lowdragmc.photon.client.fx.timeline.Track;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.gui.editor.FXProject;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
@@ -199,11 +203,39 @@ public class PhotonEffectEditUtil {
 	private static void setTimeline(FXProject project, JsonObject operation) {
 		var timeline = project.getFx().getFxData().timeline();
 		var original = timeline.serializeNBT(Platform.getFrozenRegistry());
-		var data = (CompoundTag) PhotonEffectJsonUtil.tag(PhotonEffectJsonUtil.object(operation, "timeline"), original);
+		var data = timelineData(PhotonEffectJsonUtil.object(operation, "timeline"), original, Platform.getFrozenRegistry());
 		timeline.deserializeNBT(Platform.getFrozenRegistry(), data);
 
 		if (!PhotonEffectJsonUtil.json(data).equals(PhotonEffectJsonUtil.json(timeline.serializeNBT(Platform.getFrozenRegistry())))) {
 			throw new PhotonEffectCommandException(Code.INVALID_DATA, "timeline");
+		}
+	}
+
+	public static CompoundTag timelineData(JsonObject input, CompoundTag original, HolderLookup.Provider provider) {
+		var data = (CompoundTag) PhotonEffectJsonUtil.tag(input, original);
+		seedEmptySpeedChannels(data.getListOrEmpty("tracks"), provider);
+		return data;
+	}
+
+	/// 原生空曲线采样为零。将显式空速度通道写成基础速度处的常量关键帧。
+	private static void seedEmptySpeedChannels(ListTag tracks, HolderLookup.Provider provider) {
+		for (int index = 0; index < tracks.size(); index++) {
+			var track = tracks.getCompoundOrEmpty(index);
+			var data = track.getCompoundOrEmpty("data");
+			if ("group".equals(track.getStringOr("type", ""))) {
+				seedEmptySpeedChannels(data.getListOrEmpty("children"), provider);
+			} else if ("speed".equals(track.getStringOr("type", ""))) {
+				for (var item : data.getListOrEmpty("properties")) {
+					if (item instanceof CompoundTag property && "speed".equals(property.getStringOr("type", ""))
+							&& property.get("channels") instanceof ListTag channels
+							&& (channels.isEmpty() || channels.size() == 1 && channels.getFirst() instanceof ListTag axis && axis.isEmpty())
+							&& property.get("base") instanceof ListTag base && base.size() == 1 && base.getFirst() instanceof NumericTag) {
+						var values = AnimatedProperty.readFloatsFromTag(base);
+						channels.clear();
+						channels.add(AnimatedProperty.seedChannels(values)[0].serializeNBT(provider));
+					}
+				}
+			}
 		}
 	}
 

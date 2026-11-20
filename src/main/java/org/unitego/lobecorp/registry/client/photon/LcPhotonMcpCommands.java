@@ -2,6 +2,8 @@ package org.unitego.lobecorp.registry.client.photon;
 
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectAutomation;
 import xyz.langyo.minecraft.mcp.common.McpExtensionRegistry;
+import xyz.langyo.minecraft.mcp.common.ScreenshotHelper;
+import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectViewUtil;
 
 import java.util.List;
 
@@ -19,6 +21,7 @@ public class LcPhotonMcpCommands {
 			return;
 		}
 
+		ScreenshotHelper.registerEditorWindowTarget(PhotonEffectViewUtil::detachedTarget);
 		for (var command : READ_COMMANDS) {
 			McpExtensionRegistry.register(command, false, request -> PhotonEffectAutomation.execute(command, request, false));
 		}

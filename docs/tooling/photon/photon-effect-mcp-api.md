@@ -1,5 +1,26 @@
 # Photon 特效 MCP API
 
+## 原生时间轴分段与窗口截图（2026-11-19）
+
+### 分段与速度曲线
+
+普通 FX 工程通过 `effect_edit_batch` 的 `set_timeline` 提交完整时间轴。可以先建分段和释放设置，再添加轨道；只有分段的草稿也能保存。运行实例各自持有分段副本，并继承制作时的释放段和释放时机。速度轨道的单个数值基础速度配合显式空通道时，写入会生成一个位于第 0 tick 的常量关键帧。例如基础速度为 2 时，重新打开工程后仍按 2 采样。
+
+播放时通过 `effect_preview` 控制普通 FX 的原生时间轴；命名动画句柄使用本文的[命名制作与运行 API](#命名制作与运行-api2026-10-20)。
+
+| 动作 | 参数与生效时机 |
+|---|---|
+| `jump` | `section` 指定目标段，从下一次模拟 tick 起跳转。 |
+| `queue` | `section` 指定目标段，本轮当前段结束时切换。 |
+| `advance` | 当前轮次结束后，按该段配置进入后续段。 |
+| `release` | 依工程配置立即或在段尾进入释放段。 |
+
+`accepted` 表示播放器是否受理请求。用 `effect_state.sectionState` 回读 `following`、`current`、`pass`、`released` 和 `localTime`；确认已进入目标段时，还需观察后续 tick 的局部时间。顶层 `time` 仍表示预览时间。支持的动作和模式由 `effect_capabilities` 的 `sectionActions`、`clipExitModes`、`clipSeamModes` 和 `particleLifetimeModes` 公布。
+
+### 截图来源
+
+`screenshot` 和 `screenshot_to_file` 的 `region=scene/editor` 按 `projectId` 获取所在窗口当前可见的工程标签。`effect_view_state` 提供该窗口的裁剪区域和 GUI 缩放，截图结果的 `captureSource` 为 `game_window` 或 `editor_window`。`region=game` 始终读取游戏主窗口。在已弹出的编辑器内用 MCP 新建或打开工程会保留独立窗口。隐藏标签或取帧前窗口归属已变化时，重新确认目标并读取视图状态。
+
 ## 2026-11-12：自有模型操作移除
 
 当前仅支持创建普通`fx`工程；`model`工程创建与六项自有模型编辑操作已移除，`modelAuthoringAvailable`、`modelProjectsAvailable`返回false。普通FX编辑、原生材质/模型来源发现、命名动画和资源事务保留。完整移除范围见[模型扩展功能统计](../../systems/photon/photon-model-effects.md#2026-11-12自有模型扩展已移除)；以下历史模型案例不作为当前调用能力。

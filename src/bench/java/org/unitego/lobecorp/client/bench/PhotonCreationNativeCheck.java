@@ -21,6 +21,7 @@ import com.lowdragmc.photon.client.gameobject.particle.TileParticle;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
+import net.neoforged.fml.ModList;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
@@ -774,7 +775,7 @@ public class PhotonCreationNativeCheck {
 
 	private static String loadedModVersion(String modId) {
 		try {
-			var list = net.neoforged.fml.ModList.get();
+			var list = ModList.get();
 			var file = list == null ? null : list.getModFileById(modId);
 			return file == null ? "unavailable" : file.versionString();
 		} catch (RuntimeException | LinkageError problem) {

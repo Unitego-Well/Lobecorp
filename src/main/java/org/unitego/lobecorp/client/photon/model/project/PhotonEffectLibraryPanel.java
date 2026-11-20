@@ -20,8 +20,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /// 特效管理工程的停靠面板：列出目录内全部特效与它们的静态开销，按需切换预览，同一时刻只保留一份运行态。
 ///
@@ -73,7 +76,7 @@ public class PhotonEffectLibraryPanel {
 	}
 
 	/// 被两个以上特效共同引用的子特效ID；共享引用优化优先处理这些。
-	private static java.util.Set<String> sharedIds(List<PhotonEffectInventoryUtil.Entry> entries) {
+	private static Set<String> sharedIds(List<PhotonEffectInventoryUtil.Entry> entries) {
 		Map<String, Integer> counts = new LinkedHashMap<>();
 
 		for (var entry : entries) {
@@ -82,7 +85,7 @@ public class PhotonEffectLibraryPanel {
 			}
 		}
 
-		var shared = new java.util.LinkedHashSet<String>();
+		var shared = new LinkedHashSet<String>();
 		counts.forEach((id, count) -> {
 			if (count > 1) {
 				shared.add(id);
@@ -97,7 +100,7 @@ public class PhotonEffectLibraryPanel {
 			return entry.id() + "  ✗ " + entry.failure();
 		}
 
-		return String.format(java.util.Locale.ROOT, "%s  obj=%d emit=%d spawn=%d rt=%d link=%d d=%d  %dKB",
+		return String.format(Locale.ROOT, "%s  obj=%d emit=%d spawn=%d rt=%d link=%d d=%d  %dKB",
 				entry.id(), entry.objects(), entry.emitters(), entry.spawners(), entry.estimatedRenderTypes(),
 				entry.linkedEffects(), entry.linkDepth(), entry.decodedBytes() / 1024);
 	}

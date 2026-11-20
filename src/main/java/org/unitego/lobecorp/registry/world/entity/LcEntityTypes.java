@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
+import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
 
 import java.util.function.UnaryOperator;
 
@@ -17,6 +18,10 @@ public interface LcEntityTypes {
 
 	DeferredHolder<EntityType<?>, EntityType<EntityCorpse<?>>> ENTITY_CORPSE = LcEntityTypes.register(REGISTER,
 			"entity_corpse", "Entity Corpse", "实体尸体", EntityCorpse::new, MobCategory.MISC);
+
+	DeferredHolder<EntityType<?>, EntityType<LoveAndHateStar>> LOVE_AND_HATE_STAR = register(REGISTER,
+			"love_and_hate_star", "Love and Hate", "爱与恨", LoveAndHateStar::new, MobCategory.MISC,
+			builder -> builder.sized(LoveAndHateStar.SIZE, LoveAndHateStar.SIZE).updateInterval(1));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);

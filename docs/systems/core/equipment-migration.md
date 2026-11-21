@@ -75,6 +75,14 @@
 
 `ArmorModelGenerator` 和 `WeaponModelGenerator` 分别生成 `models/item/armor/` 和 `models/item/weapon/` 下的模型。武器的手写 `_special` 基础模型也放在 `models/item/weapon/`，玩家模型导出和 DataGen 共用基础模型 ID 的构造入口。物品定义仍在 `assets/lobecorp/items/`，按物品 ID 关联模型。
 
+### 装备资源接入
+
+- 武器在 `EgoWeaponItems` 声明 `WeaponVisuals.iconVisuals()`、`geoVisuals()` 或 `geoIconVisuals()`。平面图标路径为 `textures/item/weapon/<物品ID>.png`；Geo 表现读取 `geckolib/models/equipment/item/weapon/<名称>.geo.json`、`geckolib/textures/equipment/item/weapon/<名称>.png` 和 `models/item/weapon/<物品ID>_special.json`。如有物品自身的 GeckoLib 动画，放入 `geckolib/animations/equipment/item/weapon/` 并声明要使用的片段。拟态使用三维模型和独立的 GUI 图标。
+- 盔甲在 `EgoArmorItems` 按套装声明 `ArmorVisuals`，分别选择图标和穿戴 Geo。图标使用 `textures/item/armor/<部位物品ID>.png`，穿戴资源使用 `geckolib/models/equipment/item/armor/<套装>.geo.json` 和 `geckolib/textures/equipment/item/armor/<套装>.png`。
+- 饰品图标使用 `textures/item/curio/<物品ID>.png`，在 `CurioModelGenerator` 以物品注册项声明。穿戴模型与纹理位于 `geckolib/models/curio/` 与 `geckolib/textures/curio/`，由 `CurioRenderers` 关联饰品。理解背饰保留原有服务端模型和动画。
+- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。修改物品表现声明后运行 `runData` 更新物品定义。缺少资源声明的物品使用 `minecraft:empty`，不会引用铁剑、铁甲或紫水晶占位。
+- 持武器的待机、移动和双持组合集中声明在 `EgoWeaponHeldAnimations`。爱与恨星弹从发射者包围盒持武器侧的中点出发，使用锁定的身体偏航和瞄准俯仰，近战命中继续绑定物品骨骼。
+
 ## 运行状态与同步
 
 - `WeaponUseState` 按手保存开始时间、时长、武器ID及瞄准／待发射／冷却状态。仅在开始、重置和清除时替换并由Neo同步，客户端按世界tick推算进度，不逐tick发进度包。

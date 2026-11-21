@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -116,7 +117,7 @@ public class LoveAndHateAttack {
 		var transition = policy.transitions();
 		animation.setPlayerPolicy(policy.withFadeTicks(remainingTicks(transition.fadeInTicks(), 0, rate),
 				remainingTicks(transition.fadeOutTicks(), 0, rate)));
-		runtime.setData(PLAYBACK, new Playback(motion, animation, bone, rate));
+		runtime.setData(PLAYBACK, new Playback(motion, animation, rate));
 		EgoWeaponUtil.beginCombat(player, source.weapon());
 		ContinuousDamages.report(player, DamageActions.ATTACK, "", 1);
 		var template = new HitboxTemplate(BLADE,
@@ -156,12 +157,15 @@ public class LoveAndHateAttack {
 		playback.fired = true;
 		float amount = EgoWeaponUtil.modifiedDamage(player, source.weapon(), source.stack(),
 				HandAttackAttributeUtil.damage(player, source.hand()));
-		var origin = playback.animation.sampleAnchor(playback.motion.fireAt / TICKS_PER_SECOND, playback.bone, null).position();
 		float yaw = EntityStateTypes.LOCK_BODY_YAW.resolve(player);
 		if (Float.isNaN(yaw)) {
 			yaw = player.yBodyRot;
 		}
 
+		var bounds = player.getBoundingBox();
+		var arm = source.hand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+		double side = bounds.getXsize() * (arm == HumanoidArm.LEFT ? 0.5 : -0.5);
+		var origin = bounds.getCenter().add(new Vec3(side, 0, 0).yRot(-yaw * Mth.DEG_TO_RAD));
 		float pitch = playback.animation.parameters().getOrDefault(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_AIM_PITCH, 0.0).floatValue();
 		LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount);
 		if (playback.motion == Motion.SPECIAL) {
@@ -273,14 +277,12 @@ public class LoveAndHateAttack {
 	private static class Playback {
 		private final Motion motion;
 		private final LcAnimationInstance animation;
-		private final String bone;
 		private final double rate;
 		private boolean fired;
 
-		private Playback(Motion motion, LcAnimationInstance animation, String bone, double rate) {
+		private Playback(Motion motion, LcAnimationInstance animation, double rate) {
 			this.motion = motion;
 			this.animation = animation;
-			this.bone = bone;
 			this.rate = rate;
 		}
 	}

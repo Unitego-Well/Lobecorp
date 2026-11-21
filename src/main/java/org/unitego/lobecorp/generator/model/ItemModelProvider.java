@@ -59,7 +59,7 @@ public class ItemModelProvider extends ModelProvider {
 		BiConsumer<Identifier, ModelInstance> modelOutput = itemModels.modelOutput;
 		ArmorModelGenerator.generate(itemModelOutput, modelOutput);
 		WeaponModelGenerator.generate(itemModelOutput, modelOutput);
-		CurioModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
+		CurioModelGenerator.generate(itemModelOutput, modelOutput);
 		FoodModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		WarpModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		SpawnEggModelGenerator.generate(itemModelOutput, itemModels, modelOutput);

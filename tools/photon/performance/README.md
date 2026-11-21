@@ -1,5 +1,23 @@
 # Photon 重复特效性能入口
 
+## 迁跃锚裂缝与采样开销
+
+从仓库根目录运行。使用项目的 Java 25 和 Gradle 用户目录，性能测量期间只运行本轮游戏客户端。不带 `--run` 时只显示计划。
+
+```powershell
+python tools/photon/performance/rift_sampling_matrix.py --batch rift-plan
+python tools/photon/performance/rift_sampling_matrix.py --batch rift-baseline --shader-pack run/client/shaderpacks/ComplementaryReimagined_r5.9.3.zip --run
+python tools/photon/performance/rift_sampling_matrix.py --batch rift-baseline --analyze
+```
+
+默认两轮，分别对照普通和 Iris 有光影的渲染环境。每个条件运行关闭额外采样、轻量采样、完整采样，轮次之间调整顺序。每项使用独立 JVM、世界副本和产物目录。未指定 `--world` 时按固定种子生成平坦世界。指定时复制已有预置存档，原存档保留。Bench 在测量前自动准备站位、视角、绑定的迁跃锚和燃料，每轮自动完成一次首放及两次复放，核对真实主手蓄力、发送回包、新实例播放和松手释放。只验证一个环境时可传 `--conditions normal`，缩小验证范围时可配合 `--rounds 1 --modes off light full`。
+
+- `off` 记录共同帧间隔与真实作用回包。`light` 再记录渲染时段与 OPEN 回调耗时。`full` 在轻量基础上加显式 Spark 和 JFR，并等待 Spark 工件保存。三档均关闭 Spark 自动后台采样，计时中不请求截图、录屏或主动线程转储。
+- 帧热路径只向预分配数组写入纳秒时间戳。每 64 帧抽测一次帧回调自身耗时，结果包含自测计钟开销。CSV 在停止采集后导出，另计导出时间。外部采样器造成的整体变化通过同轮、同环境 `light/full - off` 估算，最长帧与 JVM 安全点的重叠从同轮日志计算。
+- 结果写到 `build/modBench/rift/<批次>/`。`report.md` 并列显示每次首放与复放，`summary.json` 包含窗口分位数、最长帧的安全点重叠、配对差值和缺失条件。原始帧、配置及日志按轮保留。帧间隔差包含运行噪声，只有跨轮同方向的结果才用于归因。
+
+[性能对照与采样开销规范](../../../docs/standards/workflow/game-testing.md#性能对照与采样开销)
+
 ## 2026-11-06 标准延迟首次施法入口
 
 新测试使用独立脚本与 profile，旧 20261105 Run 矩阵及场景保留，不能混作同一批结果。入口默认只检查路径、环境模板和六格计划，不连接 IDEA/Minecraft、不创建输出目录；只有显式 --run 才启动游戏。

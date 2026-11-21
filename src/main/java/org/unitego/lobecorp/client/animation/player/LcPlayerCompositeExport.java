@@ -94,13 +94,11 @@ public class LcPlayerCompositeExport {
 			}
 
 			var pivot = vector(parent.getAsJsonArray("origin"));
-			var transform = new Matrix4d().translation(pivot);
-			if (part.context().startsWith("thirdperson_")) {
-				transform.scale(16, -16, -16).mul(rig.grip(part.context().endsWith("lefthand")));
-				transform.mul(display(part.displayModel(), part.context())).translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
-			} else {
-				transform.scale(16).mul(display(part.displayModel(), part.context())).translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
-			}
+			var transform = part.context().startsWith("thirdperson_")
+					? handPlacement(pivot, rig, part.context().endsWith("lefthand"))
+					: new Matrix4d().translation(pivot).scale(16);
+			transform.mul(display(part.displayModel(), part.context())).translate(0.5, 0.51, 0.5)
+					.scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
 
 			int texture = addTexture(textures, part.texture());
 			appendModel(readModel(part.model()), "part_" + textures.size() + "_", transform, texture,
@@ -136,8 +134,7 @@ public class LcPlayerCompositeExport {
 		var layers = (ItemStackRenderStateAccessor) renderState;
 		var armGroup = groups.get(side + "_arm");
 		var children = groups.get(side + "_item").getAsJsonArray("children");
-		var grip = new Matrix4d().translation(vector(armGroup.getAsJsonArray("origin")))
-				.scale(16, -16, -16).mul(rig.grip(left));
+		var grip = handPlacement(vector(armGroup.getAsJsonArray("origin")), rig, left);
 		var spriteTextures = new IdentityHashMap<TextureAtlasSprite, Integer>();
 		for (int index = 0; index < layers.lobecorp$getActiveLayerCount(); index++) {
 			var layer = layers.lobecorp$getLayers()[index];
@@ -160,6 +157,10 @@ public class LcPlayerCompositeExport {
 		}
 	}
 
+	private static Matrix4d handPlacement(Vector3d armPivot, LcPlayerRig rig, boolean left) {
+		return new Matrix4d().translation(armPivot).scale(16, -16, 16).mul(rig.grip(left));
+	}
+
 	private static void appendQuads(List<BakedQuad> quads, String prefix, Matrix4d placement, JsonArray elements,
 	                                JsonArray children, JsonArray textures, Map<TextureAtlasSprite, Integer> spriteTextures) throws IOException {
 		if (quads.isEmpty()) {
@@ -172,6 +173,7 @@ public class LcPlayerCompositeExport {
 		mesh.add("origin", array(new Vector3d()));
 		var vertices = new JsonObject();
 		var faces = new JsonObject();
+		boolean reverseWinding = placement.determinant3x3() < 0;
 		for (int index = 0; index < quads.size(); index++) {
 			var quad = quads.get(index);
 			var sprite = quad.materialInfo().sprite();
@@ -185,10 +187,12 @@ public class LcPlayerCompositeExport {
 			var face = new JsonObject();
 			var order = new JsonArray();
 			var uv = new JsonObject();
+			int base = index * BakedQuad.VERTEX_COUNT;
 			for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
-				String key = "v" + (index * BakedQuad.VERTEX_COUNT + vertex);
+				String key = "v" + (base + vertex);
 				vertices.add(key, array(placement.transformPosition(new Vector3d(quad.position(vertex)))));
-				order.add(key);
+				int orderedVertex = reverseWinding ? BakedQuad.VERTEX_COUNT - 1 - vertex : vertex;
+				order.add("v" + (base + orderedVertex));
 				long packed = quad.packedUV(vertex);
 				var point = new JsonArray();
 				point.add((UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width());
@@ -354,6 +358,7 @@ public class LcPlayerCompositeExport {
 		var faces = new JsonObject();
 		String[] names = {"north", "east", "south", "west", "up", "down"};
 		int[][] corners = {{0, 2, 3, 1}, {1, 3, 7, 5}, {5, 7, 6, 4}, {4, 6, 2, 0}, {2, 6, 7, 3}, {4, 0, 1, 5}};
+		boolean reverseWinding = matrix.determinant3x3() < 0;
 		for (int index = 0; index < names.length; index++) {
 			var face = new JsonObject();
 			var order = new JsonArray();
@@ -361,7 +366,7 @@ public class LcPlayerCompositeExport {
 			double[] rectangle = uv(cube, names[index], size);
 			for (int corner = 0; corner < 4; corner++) {
 				var key = "v" + corners[index][corner];
-				order.add(key);
+				order.add("v" + corners[index][reverseWinding ? 3 - corner : corner]);
 				var point = new JsonArray();
 				point.add(rectangle[corner >= 2 ? 2 : 0]);
 				point.add(rectangle[corner == 0 || corner == 3 ? 3 : 1]);

@@ -81,7 +81,7 @@
 - 盔甲在 `EgoArmorItems` 按套装声明 `ArmorVisuals`，分别选择图标和穿戴 Geo。图标使用 `textures/item/armor/<部位物品ID>.png`，穿戴资源使用 `geckolib/models/equipment/item/armor/<套装>.geo.json` 和 `geckolib/textures/equipment/item/armor/<套装>.png`。
 - 饰品图标使用 `textures/item/curio/<物品ID>.png`，在 `CurioModelGenerator` 以物品注册项声明。穿戴模型与纹理位于 `geckolib/models/curio/` 与 `geckolib/textures/curio/`，由 `CurioRenderers` 关联饰品。理解背饰保留原有服务端模型和动画。
 - 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。修改物品表现声明后运行 `runData` 更新物品定义。缺少资源声明的物品使用原版黑紫模型 `minecraft:builtin/missing`。
-- `/lobecorp player_model export <名称>` 将左右手的物品和第三人称持物变换写入标准公共玩家模型的 `left_item` 与 `right_item`，导出普通四边形模型和 GeckoLib 模型。空手和失效手位保持空节点。
+- `/lobecorp player_model export <名称>` 输出 Blockbench `4.10 / free` 工程。公共玩家骨架按 Bedrock 原生导入规则转换，保留可编辑方块、枢轴和 UV。左右手读取第三人称物品图层，使用原版或 GeckoLib 烘焙面及贴图，挂到 `left_item` 与 `right_item`。空手和失效手位保持空节点。
 - 持武器的待机、移动和双持组合集中声明在 `EgoWeaponHeldAnimations`。爱与恨星弹从发射者包围盒持武器侧的中点出发，使用锁定的身体偏航和瞄准俯仰，近战命中继续绑定物品骨骼。
 
 ## 运行状态与同步

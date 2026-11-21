@@ -3,7 +3,7 @@ package org.unitego.lobecorp.client.entity.player.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import org.unitego.lobecorp.client.particle.equipment.SolemnMuzzleParticles;
+import org.unitego.lobecorp.client.particle.weapon.SolemnMuzzleParticles;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;

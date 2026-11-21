@@ -41,8 +41,8 @@ import org.unitego.lobecorp.util.entity.damage.*;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentEventUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatEvents;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
@@ -94,7 +94,7 @@ public class LivingEntityEvents {
 		ResourceRecoveryUtil.changed(event);
 		ResourceBreakUtil.changed(event);
 		EgoCurioUtil.resourceChanged(event);
-		EgoEquipmentEventUtil.resourceChanged(event);
+		EgoWeaponEventUtil.resourceChanged(event);
 		if (event.getSource() != null && event.getNewValue() < event.getOldValue()
 				&& !ContinuousDamageUtil.isContinuous(event.getSource())) {
 			ContinuousDamages.report(event.getEntity(),
@@ -123,7 +123,7 @@ public class LivingEntityEvents {
 			if (livingEntity instanceof Player player) {
 				ItemOperations.refreshSources(player);
 			}
-			EgoEquipmentUtil.tick(livingEntity);
+			EgoWeaponUtil.tick(livingEntity);
 			LcDamageUtil.refreshResources(livingEntity);
 			ResourceRecoveryUtil.tick(livingEntity);
 			ResourceBreakUtil.tick(livingEntity);
@@ -183,7 +183,7 @@ public class LivingEntityEvents {
 			ResourceRecoveryUtil.onDamage(event.getEntity());
 		}
 
-		EgoEquipmentEventUtil.hurt(event);
+		EgoWeaponEventUtil.hurt(event);
 		if (!ContinuousDamageUtil.isContinuous(event.getSource())) {
 			if (event.getHealthDamage() > 0) {
 				ContinuousDamages.report(event.getEntity(),
@@ -215,7 +215,7 @@ public class LivingEntityEvents {
 			event.setCanceled(true);
 			return;
 		}
-		EgoEquipmentEventUtil.incoming(event);
+		EgoWeaponEventUtil.incoming(event);
 		if (HordeParticipant.isEvent(entity) && HordeParticipant.get(entity).fading()) {
 			event.setCanceled(true);
 			return;

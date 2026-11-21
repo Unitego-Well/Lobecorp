@@ -11,11 +11,11 @@ import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.SkillEffectEntry;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAimSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.LoveAndHateAttack;
-import org.unitego.lobecorp.world.entity.skill.equipment.SolemnLamentSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.MagicBulletSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.WeaponAttackSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponAimSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.LoveAndHateAttack;
+import org.unitego.lobecorp.world.entity.skill.weapon.SolemnLamentSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.MagicBulletSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.WeaponAttackSkill;
 
 import java.util.function.Function;
 import java.util.function.UnaryOperator;

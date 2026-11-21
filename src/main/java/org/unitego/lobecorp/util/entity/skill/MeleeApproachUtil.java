@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.unitego.lobecorp.network.tc.MeleeApproachPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.Collections;
@@ -52,7 +52,7 @@ public class MeleeApproachUtil {
 		for (var entity : owner.level().getEntities(owner, owner.getBoundingBox().inflate(RANGE))) {
 			if (!(entity instanceof LivingEntity target) || !target.isAlive() || target.isSpectator()
 					|| target.isPassenger() && target.getVehicle() == owner
-					|| !EgoEquipmentUtil.accepts(owner, target, weapon)) {
+					|| !EgoWeaponUtil.accepts(owner, target, weapon)) {
 				continue;
 			}
 			var offset = target.position().subtract(owner.position());

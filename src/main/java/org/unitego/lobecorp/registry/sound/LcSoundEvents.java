@@ -29,7 +29,7 @@ public interface LcSoundEvents {
 		VioletOrdealSoundEvents.init(bus);
 		MidnightCleanupSoundEvents.init(bus);
 		EnkephalinSoundEvents.init(bus);
-		EgoEquipmentSoundEvents.init(bus);
+		EgoWeaponSoundEvents.init(bus);
 		REGISTER.register(bus);
 	}
 }

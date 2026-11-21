@@ -5,7 +5,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.api.item.ItemHands;
-import org.unitego.lobecorp.world.item.component.equipment.HuntingComponent;
+import org.unitego.lobecorp.world.item.component.weapon.HuntingComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 /// 狩猎启动条件原项目尚未定义；效果可由技能或命令明确授予，离手立即失效。

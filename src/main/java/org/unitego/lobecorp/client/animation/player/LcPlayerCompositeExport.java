@@ -21,6 +21,7 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
+import org.unitego.lobecorp.world.item.component.weapon.WeaponVisuals;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import javax.imageio.ImageIO;
@@ -126,7 +127,7 @@ public class LcPlayerCompositeExport {
 		}
 		parts.add(new Part(arm == HumanoidArm.LEFT ? "left_arm" : "right_arm",
 				id.withPath("equipment/item/weapon/" + modelName),
-				id.withPath("item/equipment/" + id.getPath() + "_special"),
+				WeaponVisuals.specialItemModel(id),
 				modelName.equals("suspended_bell") ? Identifier.withDefaultNamespace("textures/block/gold_block.png")
 						: id.withPath("geckolib/textures/equipment/item/weapon/" + textureName + ".png"),
 				arm == HumanoidArm.LEFT ? "thirdperson_lefthand" : "thirdperson_righthand"));

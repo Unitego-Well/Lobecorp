@@ -11,21 +11,21 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.world.entity.skill.effect.equipment.MagicBulletEffect;
+import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
-import org.unitego.lobecorp.registry.particle.EgoEquipmentParticleTypes;
-import org.unitego.lobecorp.registry.sound.EgoEquipmentSoundEvents;
+import org.unitego.lobecorp.registry.particle.EgoWeaponParticleTypes;
+import org.unitego.lobecorp.registry.sound.EgoWeaponSoundEvents;
 import org.unitego.lobecorp.registry.translation.EgoEquipmentTranslationKeys;
 import org.unitego.lobecorp.registry.translation.EquipmentMigrationTranslationKeys;
-import org.unitego.lobecorp.registry.world.entity.skill.EgoEquipmentSkills;
+import org.unitego.lobecorp.registry.world.entity.skill.DaredevilWeaponSkills;
 import org.unitego.lobecorp.registry.world.entity.skill.EgoWeaponSkills;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
-import org.unitego.lobecorp.world.item.component.equipment.*;
-import org.unitego.lobecorp.world.item.equipment.attack.MeleeAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.attack.NativeCrossbowAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.attack.RangedAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.attack.SkillAttackDefinition;
+import org.unitego.lobecorp.world.item.component.weapon.*;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.NativeCrossbowAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.ParadiseLostItem;
@@ -387,8 +387,8 @@ public interface EgoWeaponItems {
 			.speed(1.33)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 2, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.THE_SOUL), WeaponDamageTypes.Selection.FIXED))
-			.attack(new SkillAttackDefinition(4.0, EgoEquipmentSkills.LIFE_FOR_A_DAREDEVIL,
-					EgoEquipmentSkills.LIFE_FOR_A_DAREDEVIL_SPECIAL))
+			.attack(new SkillAttackDefinition(4.0, DaredevilWeaponSkills.LIFE_FOR_A_DAREDEVIL,
+					DaredevilWeaponSkills.LIFE_FOR_A_DAREDEVIL_SPECIAL))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(new WeaponVisuals(true, true, false,
@@ -584,8 +584,8 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
-					EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK::get),
-					RangedAttackDefinition.HandPolicy.BOTH, true, EgoEquipmentSoundEvents.SOLEMN_BLACK::get))
+					EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK::get),
+					RangedAttackDefinition.HandPolicy.BOTH, true, EgoWeaponSoundEvents.SOLEMN_BLACK::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));
@@ -598,8 +598,8 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
-					EgoEquipmentParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE::get),
-					RangedAttackDefinition.HandPolicy.BOTH, true, EgoEquipmentSoundEvents.SOLEMN_WHITE::get))
+					EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE::get),
+					RangedAttackDefinition.HandPolicy.BOTH, true, EgoWeaponSoundEvents.SOLEMN_WHITE::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));

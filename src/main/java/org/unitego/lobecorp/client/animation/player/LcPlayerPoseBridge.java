@@ -27,7 +27,7 @@ import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.Map
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.ModelHistory;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
-import org.unitego.lobecorp.world.item.component.equipment.WeaponHeldAnimations;
+import org.unitego.lobecorp.world.item.component.weapon.WeaponHeldAnimations;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.*;

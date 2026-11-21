@@ -22,7 +22,7 @@ import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
@@ -121,7 +121,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		var contact = firstContact(end, owner, .4,
 				target -> target instanceof LivingEntity living && owner instanceof LivingEntity livingOwner
 						&& sourceStack.getItem() instanceof IEgoWeapon weapon
-						&& EgoEquipmentUtil.accepts(livingOwner, living, weapon));
+						&& EgoWeaponUtil.accepts(livingOwner, living, weapon));
 		if (contact instanceof EntityHitResult hit) {
 			attachedTarget = hit.getEntity().getId();
 			advancePosition(hit.getLocation());
@@ -132,7 +132,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 						: types.select(living.getRandom());
 				var template = new HitboxTemplate(new SphereSize(.6), target -> target == hit.getEntity(),
 						context -> context.target() instanceof LivingEntity target
-								&& EgoEquipmentUtil.damage(living, target, weapon, (float) amount, true, channels, sourceStack));
+								&& EgoWeaponUtil.damage(living, target, weapon, (float) amount, true, channels, sourceStack));
 				var box = HitboxManager.create(template, server, hit.getEntity().getBoundingBox().getCenter(), 1);
 				box.setSource(living);
 				box.activate();

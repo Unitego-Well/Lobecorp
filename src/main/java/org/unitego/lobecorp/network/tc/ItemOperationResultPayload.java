@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.item.equipment.ItemOperationResults;
+import org.unitego.lobecorp.client.item.operation.ItemOperationResults;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDataSyncUtil;
 
 public record ItemOperationResultPayload(long inputId, Result result) implements IToClientPayload {

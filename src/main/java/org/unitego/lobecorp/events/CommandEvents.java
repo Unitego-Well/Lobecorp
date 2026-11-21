@@ -7,7 +7,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.minecraft.commands.Commands;
 import net.minecraft.world.InteractionHand;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
-import org.unitego.lobecorp.world.entity.skill.effect.equipment.MagicBulletEffect;
+import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.command.EncounterCommand;
 import org.unitego.lobecorp.registry.command.HordeCommand;

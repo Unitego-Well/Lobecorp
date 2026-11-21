@@ -3,7 +3,7 @@ package org.unitego.lobecorp.util.entity.skill;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.item.component.equipment.AttackCadenceComponent;
+import org.unitego.lobecorp.world.item.component.weapon.AttackCadenceComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 /// 武器技能共用的攻速时间倍率：当前攻速除以武器基础攻速；缺少武器或攻速组件时不缩放。

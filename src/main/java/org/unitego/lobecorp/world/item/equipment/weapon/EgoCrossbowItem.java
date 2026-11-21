@@ -17,7 +17,7 @@ import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
@@ -64,7 +64,7 @@ public class EgoCrossbowItem extends CrossbowItem implements IEgoWeapon, IItemOp
 			return InteractionResult.FAIL;
 		}
 		if (!level.isClientSide() && isCharged(player.getItemInHand(hand))) {
-			EgoEquipmentUtil.beginCombat(player, this);
+			EgoWeaponUtil.beginCombat(player, this);
 			ContinuousDamages.report(player, DamageActions.ATTACK, "", 1);
 		}
 		return super.use(level, player, hand);

@@ -19,7 +19,7 @@ import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.WeaponNativeAttack;
@@ -68,7 +68,7 @@ public class MobEffectEvents {
 			} else if (!weapon.canUse(event.getEntity())) {
 				event.setCanceled(true);
 			} else {
-				EgoEquipmentUtil.beginCombat(event.getEntity(), weapon);
+				EgoWeaponUtil.beginCombat(event.getEntity(), weapon);
 			}
 		}
 
@@ -154,7 +154,7 @@ public class MobEffectEvents {
 	public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
 		if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.ABORT
 				&& (StunMobEffect.preventsActions(event.getEntity())
-				|| !event.getEntity().isSpectator() && EgoEquipmentUtil.attackReplacesMining(event.getEntity()))) {
+				|| !event.getEntity().isSpectator() && EgoWeaponUtil.attackReplacesMining(event.getEntity()))) {
 			event.setCanceled(true);
 		}
 

@@ -84,7 +84,7 @@ Java25主/Bench/测试源码编译与jar通过，13份变更Java的IDEA检查无
 类型枚举为 `api.LcDamageType`，沿用旧项目命名：`PHYSICS`／`physics`、`SPIRIT`／`spirit`、`EROSION`／`erosion`、`THE_SOUL`／
 `the_soul`。对应 Tag 由 `LcDamageTypeTags` 登记，属于伤害类型注册表。
 
-以 `DamageSource.is(TagKey)` 的有效标签识别类型，包含现有动态增删与原始标签排除机制。无四色标签的来源继续走原有流程，不默认归为物理；本次没有给已有攻击或原版伤害类型添加四色标签。Data
+以 `DamageSource.is(TagKey)` 的有效标签识别类型，包含现有动态增删与原始标签排除机制。没有四色标签且受护甲影响的命中，以及标为 `c:is_physical` 的无四色命中，按物理承伤系数和物理防御计算一次，继续使用通用护盾路径。绕过护甲且无物理标记的命中沿用通用伤害流程。Data
 只生成四个空 Tag。
 
 `IDamageSourceExpand` 提供：

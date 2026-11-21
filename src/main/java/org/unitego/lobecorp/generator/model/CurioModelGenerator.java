@@ -6,7 +6,7 @@ import net.minecraft.client.data.models.model.ModelInstance;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.client.renderer.item.EmptyModel;
+import net.minecraft.client.resources.model.cuboid.MissingCuboidModel;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.unitego.lobecorp.Lobecorp;
@@ -29,7 +29,7 @@ public interface CurioModelGenerator {
 	static void generate(ItemModelOutput itemModelOutput, BiConsumer<Identifier, ModelInstance> modelOutput) {
 		EgoCuriosItems.REGISTER.getEntries().forEach(entry -> {
 			if (!ICONS.contains(entry)) {
-				itemModelOutput.accept(entry.get(), new EmptyModel.Unbaked());
+				itemModelOutput.accept(entry.get(), ItemModelUtils.plainModel(MissingCuboidModel.LOCATION));
 				return;
 			}
 			var icon = Lobecorp.id("item/curio/" + entry.getId().getPath());

@@ -166,7 +166,8 @@ public class LivingEntityEvents {
 			}
 		}
 
-		if (((ILcDamageContextHolder) event).lobecorp$getDamageContext() == null) {
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
+		if (context == null || context.implicitPhysics()) {
 			event.setNewDamage(LcShieldUtil.absorbUntyped(event.getEntity(), event.getNewDamage()));
 		}
 	}
@@ -201,7 +202,8 @@ public class LivingEntityEvents {
 			}
 		}
 		DamageParticles.onDamage(event);
-		if (((ILcDamageContextHolder) event).lobecorp$getDamageContext() == null && DamageParticles.healthAndAbsorption(event) > 0) {
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
+		if ((context == null || context.implicitPhysics()) && DamageParticles.healthAndAbsorption(event) > 0) {
 			PlayerDamageFilterPayload.send(event.getEntity(), 1);
 		}
 	}

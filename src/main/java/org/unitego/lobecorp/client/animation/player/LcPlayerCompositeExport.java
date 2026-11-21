@@ -5,28 +5,34 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
-import org.unitego.lobecorp.world.item.component.weapon.WeaponVisuals;
-import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.mixin.minecraft.client.ItemRenderLayerAccessor;
+import org.unitego.lobecorp.mixin.minecraft.client.ItemStackRenderStateAccessor;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -49,14 +55,11 @@ public class LcPlayerCompositeExport {
 			throw new IllegalArgumentException("玩家模型缺少骨架映射。");
 		}
 
-		var parts = new ArrayList<>(extraParts);
 		var player = Minecraft.getInstance().player;
 		if (player == null) {
 			throw new IllegalArgumentException("请进入世界后导出。");
 		}
 
-		addHand(parts, player.getMainHandItem(), player.getMainArm());
-		addHand(parts, player.getOffhandItem(), player.getMainArm().getOpposite());
 		var document = new JsonObject();
 		var meta = new JsonObject();
 		meta.addProperty("format_version", "4.10");
@@ -73,11 +76,18 @@ public class LcPlayerCompositeExport {
 		var outliner = new JsonArray();
 		var textures = new JsonArray();
 		int skin = addTexture(textures, player.getSkin().body().texturePath());
-		if (player.getSkin().model().toString().equalsIgnoreCase("slim")) {
-			throw new IllegalArgumentException("当前玩家映射模型使用标准手臂，请使用标准手臂皮肤导出。");
+		var playerGeometry = playerJson.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+		for (var entry : playerGeometry.getAsJsonArray("bones")) {
+			var bone = entry.getAsJsonObject();
+			String boneName = bone.get("name").getAsString();
+			if (boneName.equals("left_item") || boneName.equals("right_item")) {
+				bone.remove("cubes");
+			}
 		}
 		var groups = appendModel(playerJson, "", new Matrix4d(), skin, elements, outliner);
-		for (var part : parts) {
+		appendHand(player, player.getMainArm(), rig, groups, elements, textures);
+		appendHand(player, player.getMainArm().getOpposite(), rig, groups, elements, textures);
+		for (var part : extraParts) {
 			var parent = groups.get(part.bone());
 			if (parent == null) {
 				throw new IllegalArgumentException("玩家模型不存在骨骼：" + part.bone());
@@ -110,27 +120,90 @@ public class LcPlayerCompositeExport {
 		return path;
 	}
 
-	private static void addHand(List<Part> parts, ItemStack stack, HumanoidArm arm) {
-		if (stack.isEmpty()) {
+	private static void appendHand(Player player, HumanoidArm arm, LcPlayerRig rig, Map<String, JsonObject> groups,
+	                               JsonArray elements, JsonArray textures) throws IOException {
+		boolean left = arm == HumanoidArm.LEFT;
+		var hand = arm == player.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+		var stack = player.getItemInHand(hand);
+		if (stack.isEmpty() || !ItemHands.canUse(player, hand)) {
 			return;
 		}
-		if (!(stack.getItem() instanceof IEgoWeapon weapon) || !weapon.visuals().geo()) {
-			throw new IllegalArgumentException("当前手持物品尚不支持模型导出：" + BuiltInRegistries.ITEM.getKey(stack.getItem()));
-		}
 
-		var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-		var modelName = id.getPath().replaceFirst("_weapon$", "");
-		var textureName = modelName;
-		if (weapon.visuals().huntingVariant() && Minecraft.getInstance().player.hasEffect(
-				EgoEquipmentEffects.RED_EYES_HUNTING)) {
-			textureName += "_hunting";
+		String side = left ? "left" : "right";
+		var context = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+		var renderState = new ItemStackRenderState();
+		Minecraft.getInstance().getItemModelResolver().updateForLiving(renderState, stack, context, player);
+		var layers = (ItemStackRenderStateAccessor) renderState;
+		var armGroup = groups.get(side + "_arm");
+		var children = groups.get(side + "_item").getAsJsonArray("children");
+		var grip = new Matrix4d().translation(vector(armGroup.getAsJsonArray("origin")))
+				.scale(16, -16, -16).mul(rig.grip(left));
+		var spriteTextures = new IdentityHashMap<TextureAtlasSprite, Integer>();
+		for (int index = 0; index < layers.lobecorp$getActiveLayerCount(); index++) {
+			var layer = layers.lobecorp$getLayers()[index];
+			var access = (ItemRenderLayerAccessor) layer;
+			var poses = new PoseStack();
+			access.lobecorp$applyTransform(poses.last());
+			var placement = new Matrix4d(grip).mul(poses.last().pose());
+			String prefix = side + "_item_" + index + "_";
+			if (access.lobecorp$getSpecialArgument() instanceof GeckolibItemSpecialRenderer.RenderData<?> geo) {
+				var model = geo.renderer().getGeoModel().getModelResource(geo.renderState());
+				var texture = geo.renderer().getTextureLocation(geo.renderState());
+				int textureIndex = addTexture(textures, texture);
+				placement.translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
+				appendModel(readModel(model), prefix, placement, textureIndex, elements, children);
+			} else if (access.lobecorp$getSpecialRenderer() == null) {
+				appendQuads(layer.prepareQuadList(), prefix, placement, elements, children, textures, spriteTextures);
+			} else {
+				throw new IllegalArgumentException("当前特殊渲染器无法导出：" + BuiltInRegistries.ITEM.getKey(stack.getItem()));
+			}
 		}
-		parts.add(new Part(arm == HumanoidArm.LEFT ? "left_arm" : "right_arm",
-				id.withPath("equipment/item/weapon/" + modelName),
-				WeaponVisuals.specialItemModel(id),
-				modelName.equals("suspended_bell") ? Identifier.withDefaultNamespace("textures/block/gold_block.png")
-						: id.withPath("geckolib/textures/equipment/item/weapon/" + textureName + ".png"),
-				arm == HumanoidArm.LEFT ? "thirdperson_lefthand" : "thirdperson_righthand"));
+	}
+
+	private static void appendQuads(List<BakedQuad> quads, String prefix, Matrix4d placement, JsonArray elements,
+	                                JsonArray children, JsonArray textures, Map<TextureAtlasSprite, Integer> spriteTextures) throws IOException {
+		if (quads.isEmpty()) {
+			return;
+		}
+		var mesh = new JsonObject();
+		mesh.addProperty("name", prefix + "mesh");
+		mesh.addProperty("type", "mesh");
+		mesh.addProperty("uuid", UUID.randomUUID().toString());
+		mesh.add("origin", array(new Vector3d()));
+		var vertices = new JsonObject();
+		var faces = new JsonObject();
+		for (int index = 0; index < quads.size(); index++) {
+			var quad = quads.get(index);
+			var sprite = quad.materialInfo().sprite();
+			var contents = sprite.contents();
+			Integer textureIndex = spriteTextures.get(sprite);
+			if (textureIndex == null) {
+				textureIndex = addTexture(textures, contents.name(), png(contents.getOriginalImage()),
+						contents.getOriginalImage().getWidth(), contents.getOriginalImage().getHeight());
+				spriteTextures.put(sprite, textureIndex);
+			}
+			var face = new JsonObject();
+			var order = new JsonArray();
+			var uv = new JsonObject();
+			for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+				String key = "v" + (index * BakedQuad.VERTEX_COUNT + vertex);
+				vertices.add(key, array(placement.transformPosition(new Vector3d(quad.position(vertex)))));
+				order.add(key);
+				long packed = quad.packedUV(vertex);
+				var point = new JsonArray();
+				point.add((UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width());
+				point.add((UVPair.unpackV(packed) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * contents.height());
+				uv.add(key, point);
+			}
+			face.add("vertices", order);
+			face.add("uv", uv);
+			face.addProperty("texture", textureIndex);
+			faces.add("f" + index, face);
+		}
+		mesh.add("vertices", vertices);
+		mesh.add("faces", faces);
+		elements.add(mesh);
+		children.add(mesh.get("uuid"));
 	}
 
 	private static Matrix4d display(Identifier model, String context) throws IOException {
@@ -151,6 +224,9 @@ public class LcPlayerCompositeExport {
 
 	private static void loadDisplay(Identifier model, Map<String, JsonElement> result,
 	                                List<Identifier> visited) throws IOException {
+		if (model.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) && model.getPath().startsWith("builtin/")) {
+			return;
+		}
 		if (visited.contains(model)) {
 			throw new IllegalArgumentException("物品模型父级循环：" + model);
 		}
@@ -178,31 +254,36 @@ public class LcPlayerCompositeExport {
 		byte[] bytes;
 		var loaded = Minecraft.getInstance().getTextureManager().getTexture(id);
 		if (loaded instanceof DynamicTexture dynamic && dynamic.getPixels() != null) {
-			var pixels = dynamic.getPixels();
-			var image = new BufferedImage(pixels.getWidth(), pixels.getHeight(), BufferedImage.TYPE_INT_ARGB);
-			image.setRGB(0, 0, pixels.getWidth(), pixels.getHeight(), pixels.getPixels(), 0, pixels.getWidth());
-			try (var output = new ByteArrayOutputStream()) {
-				ImageIO.write(image, "png", output);
-				bytes = output.toByteArray();
-			}
+			bytes = png(dynamic.getPixels());
 		} else {
 			try (var stream = Minecraft.getInstance().getResourceManager().getResourceOrThrow(id).open()) {
 				bytes = stream.readAllBytes();
 			}
 		}
-		try (var stream = new ByteArrayInputStream(bytes)) {
-			var texture = new JsonObject();
-			texture.addProperty("uuid", UUID.randomUUID().toString());
-			texture.addProperty("name", id.toString());
-			texture.addProperty("id", Integer.toString(textures.size()));
-			texture.addProperty("source", "data:image/png;base64," + Base64.getEncoder().encodeToString(stream.readAllBytes()));
-			try (var image = NativeImage.read(bytes)) {
-				texture.addProperty("uv_width", image.getWidth());
-				texture.addProperty("uv_height", image.getHeight());
-			}
-			textures.add(texture);
-			return textures.size() - 1;
+		try (var image = NativeImage.read(bytes)) {
+			return addTexture(textures, id, bytes, image.getWidth(), image.getHeight());
 		}
+	}
+
+	private static byte[] png(NativeImage pixels) throws IOException {
+		var image = new BufferedImage(pixels.getWidth(), pixels.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		image.setRGB(0, 0, pixels.getWidth(), pixels.getHeight(), pixels.getPixels(), 0, pixels.getWidth());
+		try (var output = new ByteArrayOutputStream()) {
+			ImageIO.write(image, "png", output);
+			return output.toByteArray();
+		}
+	}
+
+	private static int addTexture(JsonArray textures, Identifier id, byte[] bytes, int width, int height) {
+		var texture = new JsonObject();
+		texture.addProperty("uuid", UUID.randomUUID().toString());
+		texture.addProperty("name", id.toString());
+		texture.addProperty("id", Integer.toString(textures.size()));
+		texture.addProperty("source", "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes));
+		texture.addProperty("uv_width", width);
+		texture.addProperty("uv_height", height);
+		textures.add(texture);
+		return textures.size() - 1;
 	}
 
 	private static Map<String, JsonObject> appendModel(JsonObject model, String prefix, Matrix4d placement,

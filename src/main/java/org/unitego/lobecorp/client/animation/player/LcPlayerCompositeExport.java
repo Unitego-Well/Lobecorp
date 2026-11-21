@@ -36,7 +36,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 public class LcPlayerCompositeExport {
@@ -98,9 +98,19 @@ public class LcPlayerCompositeExport {
 		var directory = Minecraft.getInstance().gameDirectory.toPath().resolve("exports/lobecorp/player");
 		Files.createDirectories(directory);
 		var path = directory.resolve(name + ".bbmodel");
-		try (var writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
-				StandardOpenOption.CREATE_NEW)) {
-			new GsonBuilder().setPrettyPrinting().create().toJson(document, writer);
+		var temporary = Files.createTempFile(directory, name + "-", ".tmp");
+		try {
+			try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+				new GsonBuilder().setPrettyPrinting().create().toJson(document, writer);
+			}
+			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		} catch (IOException | RuntimeException | Error failure) {
+			try {
+				Files.deleteIfExists(temporary);
+			} catch (IOException cleanupFailure) {
+				failure.addSuppressed(cleanupFailure);
+			}
+			throw failure;
 		}
 		return path;
 	}

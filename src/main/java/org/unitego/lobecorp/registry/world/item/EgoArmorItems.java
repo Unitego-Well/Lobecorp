@@ -11,6 +11,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.equipment.ArmorMaterials;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.Equippable;
 import net.neoforged.bus.api.IEventBus;
@@ -78,7 +80,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_LEGGINGS = FOURTH_MATCH_FLAME_SUIT.leggings();
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_BOOTS = FOURTH_MATCH_FLAME_SUIT.boots();
 	Suit IN_THE_NAME_OF_LOVE_AND_HATE_SUIT = new SuitBuilder("in_the_name_of_love_and_hate", "In The Name Of Love And Hate", "以爱与恨之名")
-			.visuals(ArmorVisuals.GEO)
+			.visuals(ArmorVisuals.GEO_ICON)
 			.level(DangerLevel.TETH)
 			.physics(0.7)
 			.spirit(0.8)
@@ -369,7 +371,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_LEGGINGS = SOLEMN_LAMENT_SUIT.leggings();
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_BOOTS = SOLEMN_LAMENT_SUIT.boots();
 	Suit MAGIC_BULLET_SUIT = new SuitBuilder("magic_bullet", "Magic Bullet", "魔弹")
-			.visuals(ArmorVisuals.GEO)
+			.visuals(ArmorVisuals.GEO_ICON)
 			.level(DangerLevel.HE)
 			.physics(0.7)
 			.spirit(0.7)
@@ -670,9 +672,11 @@ public interface EgoArmorItems {
 	                                                        Resistance resistance, ArmorVisuals visuals, ArmorType type, String suffix, String enSuffix, String cnSuffix) {
 		var attributes = resistance.attributes(level, type);
 		var equippable = Equippable.builder(type.getSlot())
-				.setEquipSound(SoundEvents.ARMOR_EQUIP_IRON)
-				.setAsset(ArmorMaterials.IRON.assetId())
-				.build();
+				.setEquipSound(SoundEvents.ARMOR_EQUIP_IRON);
+		if (visuals.geo()) {
+			equippable.setAsset(ResourceKey.create(EquipmentAssets.ROOT_ID, Lobecorp.id("ego/" + id)));
+		}
+		var equipment = equippable.build();
 		return LcItems.register(REGISTER, id + "_" + suffix, english + " " + enSuffix, chinese + "·" + cnSuffix,
 				properties -> new EgoArmorItem(DangerLevelUtil.withLevel(properties, level)
 						.stacksTo(1)
@@ -680,7 +684,7 @@ public interface EgoArmorItems {
 						.enchantable(9)
 						.setNoCombineRepair()
 						.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), VirtueRequirements.NONE)
-						.component(DataComponents.EQUIPPABLE, equippable)
+						.component(DataComponents.EQUIPPABLE, equipment)
 						.attributes(attributes), id, type, visuals));
 	}
 
@@ -755,7 +759,7 @@ public interface EgoArmorItems {
 		private final String english;
 		private final String chinese;
 		private DangerLevel level;
-		private ArmorVisuals visuals = ArmorVisuals.VANILLA;
+		private ArmorVisuals visuals = ArmorVisuals.NONE;
 		private double physics = Double.NaN;
 		private double spirit = Double.NaN;
 		private double erosion = Double.NaN;

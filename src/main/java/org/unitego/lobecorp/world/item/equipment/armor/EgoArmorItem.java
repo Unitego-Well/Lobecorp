@@ -47,7 +47,7 @@ public class EgoArmorItem extends Item implements GeoItem {
 
 	@Override
 	public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
-		if (visuals == ArmorVisuals.GEO) {
+		if (visuals.geo()) {
 			consumer.accept(new EgoArmorRenderProvider(suit));
 		}
 	}

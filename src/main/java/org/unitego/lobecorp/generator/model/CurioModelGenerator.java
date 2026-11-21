@@ -1,13 +1,14 @@
 package org.unitego.lobecorp.generator.model;
 
-import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ItemModelOutput;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelInstance;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.client.renderer.item.EmptyModel;
 import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.registries.DeferredItem;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 
@@ -16,24 +17,23 @@ import java.util.function.BiConsumer;
 
 public interface CurioModelGenerator {
 
-	Set<String> SYRINX_CURIOS = Set.of(
-			"syrinx_curios",
-			"solemn_lament_curios",
-			"paradise_lost_curios",
-			"magic_bullet_curios",
-			"in_the_name_of_love_and_hate_curios",
-			"comprehension_back_curios"
+	Set<DeferredItem<?>> ICONS = Set.of(
+			EgoCuriosItems.SYRINX,
+			EgoCuriosItems.SOLEMN_LAMENT,
+			EgoCuriosItems.PARADISE_LOST,
+			EgoCuriosItems.MAGIC_BULLET,
+			EgoCuriosItems.IN_THE_NAME_OF_LOVE_AND_HATE,
+			EgoCuriosItems.COMPREHENSION_BACK
 	);
 
-	static void generate(ItemModelOutput itemModelOutput, ItemModelGenerators models, BiConsumer<Identifier, ModelInstance> modelOutput) {
-		BiConsumer<Identifier, ModelInstance> modelOutput1 = models.modelOutput;
+	static void generate(ItemModelOutput itemModelOutput, BiConsumer<Identifier, ModelInstance> modelOutput) {
 		EgoCuriosItems.REGISTER.getEntries().forEach(entry -> {
-			String id = entry.getId().getPath();
-			var texture = SYRINX_CURIOS.contains(id) ?
-					Lobecorp.id("item/curio/" + id) :
-					Identifier.withDefaultNamespace("item/amethyst_shard");
-			var model = ModelTemplates.FLAT_ITEM.create(Lobecorp.id("item/curio/" + id),
-					TextureMapping.layer0(new Material(texture)), modelOutput1);
+			if (!ICONS.contains(entry)) {
+				itemModelOutput.accept(entry.get(), new EmptyModel.Unbaked());
+				return;
+			}
+			var icon = Lobecorp.id("item/curio/" + entry.getId().getPath());
+			var model = ModelTemplates.FLAT_ITEM.create(icon, TextureMapping.layer0(new Material(icon)), modelOutput);
 			itemModelOutput.accept(entry.get(), ItemModelUtils.plainModel(model));
 		});
 	}

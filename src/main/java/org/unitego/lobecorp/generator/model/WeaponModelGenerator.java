@@ -9,6 +9,7 @@ import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.client.renderer.item.EmptyModel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.unitego.lobecorp.Lobecorp;
@@ -29,12 +30,13 @@ public interface WeaponModelGenerator {
 		EgoWeaponItems.REGISTER.getEntries().forEach(entry -> {
 			var weapon = (IEgoWeapon) entry.get();
 			var id = entry.getId().getPath();
-			var texture = weapon.visuals().icon()
-					? Lobecorp.id(WeaponVisuals.ITEM_MODEL_PREFIX + id)
-					: Identifier.withDefaultNamespace("item/iron_sword");
-			var model = ModelTemplates.FLAT_HANDHELD_ITEM.create(Lobecorp.id(WeaponVisuals.ITEM_MODEL_PREFIX + id),
-					TextureMapping.layer0(new Material(texture)), modelOutput);
-			ItemModel.Unbaked guiModel = ItemModelUtils.plainModel(model);
+			ItemModel.Unbaked guiModel = new EmptyModel.Unbaked();
+			if (weapon.visuals().icon()) {
+				var icon = Lobecorp.id(WeaponVisuals.ITEM_MODEL_PREFIX + id);
+				var model = ModelTemplates.FLAT_HANDHELD_ITEM.create(icon,
+						TextureMapping.layer0(new Material(icon)), modelOutput);
+				guiModel = ItemModelUtils.plainModel(model);
+			}
 			if (weapon.visuals().huntingVariant()) {
 				var huntingModel = ModelTemplates.FLAT_HANDHELD_ITEM.create(
 						Lobecorp.id(WeaponVisuals.ITEM_MODEL_PREFIX + "red_eyes_tachi_hunting_weapon"),

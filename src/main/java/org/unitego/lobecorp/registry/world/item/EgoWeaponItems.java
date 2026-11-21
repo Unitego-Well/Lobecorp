@@ -1,7 +1,5 @@
 package org.unitego.lobecorp.registry.world.item;
 
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.UseEffects;
@@ -12,7 +10,8 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
-import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.lobecorp.world.entity.skill.weapon.SolemnLamentSkill;
+import org.unitego.lobecorp.registry.animation.EgoWeaponHeldAnimations;
 import org.unitego.lobecorp.registry.particle.EgoWeaponParticleTypes;
 import org.unitego.lobecorp.registry.sound.EgoWeaponSoundEvents;
 import org.unitego.lobecorp.registry.translation.EgoEquipmentTranslationKeys;
@@ -32,31 +31,9 @@ import org.unitego.lobecorp.world.item.equipment.weapon.ParadiseLostItem;
 
 import java.util.List;
 import java.util.function.BiFunction;
-import java.util.function.Supplier;
 
 public interface EgoWeaponItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
-
-	/// 圣宣射线的判定半径，单位为格。
-	double SOLEMN_HIT_RADIUS = 0.12;
-
-	Supplier<SoundEvent> SHOT = () -> SoundEvents.CROSSBOW_SHOOT;
-	WeaponHeldAnimations SOLEMN_LAMENT_HELD_ANIMATIONS = WeaponHeldAnimations.builder()
-			.single(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_IDLE, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_RUN)
-			.mirrored(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_IDLE_MIRRORED, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_RUN_MIRRORED)
-			.paired(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_DOUBLE_IDLE, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_DOUBLE_RUN)
-			.referenceSpeed(0.28)
-			.build();
-	WeaponHeldAnimations LOVE_AND_HATE_HELD_ANIMATIONS = WeaponHeldAnimations.builder()
-			.single(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_IDLE, EgoWeaponAnimationDefinitions.LOVE_AND_HATE_WALK)
-			.mirrored(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_IDLE_MIRRORED, EgoWeaponAnimationDefinitions.LOVE_AND_HATE_WALK_MIRRORED)
-			.referenceSpeed(0.215)
-			.build();
-	WeaponHeldAnimations MAGIC_BULLET_HELD_ANIMATIONS = WeaponHeldAnimations.builder()
-			.single(EgoWeaponAnimationDefinitions.MAGIC_BULLET_IDLE, EgoWeaponAnimationDefinitions.MAGIC_BULLET_RUN)
-			.mirrored(EgoWeaponAnimationDefinitions.MAGIC_BULLET_IDLE_MIRRORED, EgoWeaponAnimationDefinitions.MAGIC_BULLET_RUN_MIRRORED)
-			.referenceSpeed(0.28)
-			.build();
 
 	DeferredItem<EgoWeaponItem> SODA = register("Soda", "美味苏打", new EgoWeaponItem.Builder("soda_weapon", EgoWeaponSkills.SODA_ATTACK, EgoWeaponSkills.SODA_AIM)
 			.level(DangerLevel.ZAYIN)
@@ -65,7 +42,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(7.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -125,7 +102,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(12.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -137,7 +114,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(7.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -149,7 +126,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(7.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -161,7 +138,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(7.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -173,7 +150,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(7.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -186,7 +163,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(8.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(3))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -199,7 +176,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(5.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(3))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -328,7 +305,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(2, 0, 0, 0, 2))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(12.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -341,7 +318,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 2, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(12.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -353,7 +330,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 3, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(10.0, new ProjectileShotComponent(10, 3, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.iconVisuals()));
@@ -496,7 +473,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(3, 0, 0, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(12.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -519,7 +496,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 0, 4))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(12.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -537,7 +514,7 @@ public interface EgoWeaponItems {
 			.component(WeaponVisuals.noneVisuals()));
 
 	DeferredItem<EgoWeaponItem> IN_THE_NAME_OF_LOVE_AND_HATE = register("In The Name Of Love And Hate", "以爱与恨之名", new EgoWeaponItem.Builder("in_the_name_of_love_and_hate_weapon", EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK, EgoWeaponSkills.IN_THE_NAME_OF_LOVE_AND_HATE_AIM)
-			.component(LOVE_AND_HATE_HELD_ANIMATIONS)
+			.component(EgoWeaponHeldAnimations.LOVE_AND_HATE)
 			.level(DangerLevel.WAW)
 			.damage(6.5F)
 			.speed(0.83)
@@ -577,42 +554,40 @@ public interface EgoWeaponItems {
 			.pending(EgoEquipmentTranslationKeys.PENDING_COBALT_SCAR));
 
 	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_BLACK = registerSolemn("Solemn Lament Black", "圣宣-黑", new EgoWeaponItem.Builder("solemn_lament_black_weapon", EgoWeaponSkills.SOLEMN_LAMENT_BLACK_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_BLACK_AIM)
-			.component(SOLEMN_LAMENT_HELD_ANIMATIONS)
+			.component(EgoWeaponHeldAnimations.SOLEMN_LAMENT)
 			.level(DangerLevel.WAW)
 			.damage(2.0F)
 			.speed(0.5)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
-					EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK::get),
+			.attack(new RangedAttackDefinition(10.0, SolemnLamentSkill.shot(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK::get),
 					RangedAttackDefinition.HandPolicy.BOTH, true, EgoWeaponSoundEvents.SOLEMN_BLACK::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));
 
 	DeferredItem<EgoWeaponItem> SOLEMN_LAMENT_WHITE = registerSolemn("Solemn Lament White", "圣宣-白", new EgoWeaponItem.Builder("solemn_lament_white_weapon", EgoWeaponSkills.SOLEMN_LAMENT_WHITE_ATTACK, EgoWeaponSkills.SOLEMN_LAMENT_WHITE_AIM)
-			.component(SOLEMN_LAMENT_HELD_ANIMATIONS)
+			.component(EgoWeaponHeldAnimations.SOLEMN_LAMENT)
 			.level(DangerLevel.WAW)
 			.damage(2.0F)
 			.speed(0.5)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 0, 3, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(10.0, new HitscanShotComponent(false, SOLEMN_HIT_RADIUS,
-					EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE::get),
+			.attack(new RangedAttackDefinition(10.0, SolemnLamentSkill.shot(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE::get),
 					RangedAttackDefinition.HandPolicy.BOTH, true, EgoWeaponSoundEvents.SOLEMN_WHITE::get))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.geoIconVisuals()));
 
 	DeferredItem<EgoWeaponItem> MAGIC_BULLET = register("Magic Bullet", "魔弹", new EgoWeaponItem.Builder("magic_bullet_weapon", EgoWeaponSkills.MAGIC_BULLET_ATTACK, EgoWeaponSkills.MAGIC_BULLET_AIM)
-			.component(MAGIC_BULLET_HELD_ANIMATIONS)
+			.component(EgoWeaponHeldAnimations.MAGIC_BULLET)
 			.level(DangerLevel.WAW)
 			.damage(21.0F)
 			.speed(2.33)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 3, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(MagicBulletEffect.RANGE, MagicBulletEffect::fire,
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, true, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, true))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.FRIENDLY_FIRE))
 			.component(WeaponVisuals.geoIconVisuals()));
@@ -664,7 +639,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(3, 0, 0, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(15.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals()));
@@ -775,7 +750,7 @@ public interface EgoWeaponItems {
 			.attack(new MeleeAttackDefinition(4.0))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
-			.component(WeaponVisuals.iconVisuals())
+			.component(WeaponVisuals.geoIconVisuals())
 			.component(new LifestealComponent(.25F)));
 
 	DeferredItem<EgoWeaponItem> JUSTITIA = register("Justitia", "正义裁决者", new EgoWeaponItem.Builder("justitia_weapon", EgoWeaponSkills.JUSTITIA_ATTACK, EgoWeaponSkills.JUSTITIA_AIM)
@@ -797,7 +772,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(5, 5, 5, 5, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.THE_SOUL), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(80.0, ParadiseLostItem.SHOT,
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.iconVisuals())
@@ -869,7 +844,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 5, 5, 0, 5))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(25.0, new ProjectileShotComponent(10, 5, true, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RationalityAttackComponent(
 					List.of(new DamageRoll(8, 12), new DamageRoll(9, 11), new DamageRoll(11, 16)), .3F, .6F))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.HOSTILE))
@@ -884,7 +859,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 5, 0, 0, 5))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(35.0, new ProjectileShotComponent(10, 6, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())
@@ -897,7 +872,7 @@ public interface EgoWeaponItems {
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 5, 0, 5))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new RangedAttackDefinition(15.0, new ProjectileShotComponent(10, 4, false, 1F, false),
-					RangedAttackDefinition.HandPolicy.MAIN_HAND, false, SHOT))
+					RangedAttackDefinition.HandPolicy.MAIN_HAND, false))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(WeaponVisuals.noneVisuals())

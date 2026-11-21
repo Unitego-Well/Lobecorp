@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -21,6 +22,9 @@ import org.unitego.lobecorp.world.entity.state.EntityStateHandle;
 import org.unitego.lobecorp.world.entity.state.EntityStates;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.component.weapon.HitscanShotComponent;
+
+import java.util.function.Supplier;
 
 import static org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.*;
 
@@ -34,9 +38,15 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 	private static final int SINGLE_LOWER_TICKS = 16;
 	private static final int DOUBLE_LOWER_TICKS = 14;
 	private static final int MAIN_SHOT_TICK = 2;
+	/// 圣宣射线的判定半径，单位为格。
+	private static final double HIT_RADIUS = 0.12;
 
 	public SolemnLamentSkill(Properties properties) {
 		super(properties);
+	}
+
+	public static HitscanShotComponent shot(Supplier<SimpleParticleType> particle) {
+		return new HitscanShotComponent(false, HIT_RADIUS, particle);
 	}
 
 	public static boolean matches(ItemStack stack) {

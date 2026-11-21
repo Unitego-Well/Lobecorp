@@ -8,7 +8,7 @@ import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 public interface ItemHands {
 	static boolean isOffhandBlocked(LivingEntity owner) {
-		return isMainHandOnly(owner.getMainHandItem()) || isMainHandOnly(owner.getOffhandItem());
+		return isMainHandOnly(owner.getOffhandItem());
 	}
 
 	static boolean canUse(LivingEntity owner, InteractionHand hand) {

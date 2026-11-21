@@ -20,6 +20,7 @@ public class LcDamageContext {
 	private static final float SOUL_HEALTH_MULTIPLIER = 1.5F;
 	private static final double SOUL_OVERFLOW_HEALTH_RATIO = 1.0;
 	private final Set<LcDamageType> types;
+	private final boolean implicitPhysics;
 	private float shieldReduction;
 	private float physicsDamage;
 	private float erosionDamage;
@@ -37,8 +38,9 @@ public class LcDamageContext {
 	private int filterChannels;
 	private boolean shieldAbsorbed;
 
-	private LcDamageContext(Set<LcDamageType> types) {
+	private LcDamageContext(Set<LcDamageType> types, boolean implicitPhysics) {
 		this.types = types;
+		this.implicitPhysics = implicitPhysics;
 	}
 
 	@Nullable
@@ -50,7 +52,10 @@ public class LcDamageContext {
 			}
 		}
 
-		return types.isEmpty() ? null : new LcDamageContext(types);
+		if (!types.isEmpty()) {
+			return new LcDamageContext(types, false);
+		}
+		return LcDamageType.defaultsToPhysics(source) ? new LcDamageContext(Set.of(LcDamageType.PHYSICS), true) : null;
 	}
 
 	private static float finiteDamage(double amount) {
@@ -67,6 +72,10 @@ public class LcDamageContext {
 
 	public boolean hasIndependentResources() {
 		return types.contains(LcDamageType.SPIRIT) || types.contains(LcDamageType.THE_SOUL);
+	}
+
+	public boolean implicitPhysics() {
+		return implicitPhysics;
 	}
 
 	public boolean hasSoulChannel() {
@@ -223,6 +232,12 @@ public class LcDamageContext {
 		pendingHealing = finiteDamage(Math.max(0.0, -remaining));
 		accepted = true;
 		float positive = finiteDamage(Math.max(0.0, remaining));
+		if (implicitPhysics) {
+			if (positive > 0.0F) {
+				entity.lobecorp$setShieldBlocked(false);
+			}
+			return positive;
+		}
 		double total = (double) physicsDamage + erosionDamage + spiritHealthDamage + soulHealthDamage;
 		if (positive <= 0 || total <= 0) {
 			return positive;
@@ -297,7 +312,9 @@ public class LcDamageContext {
 			DamageParticles.soulHit(entity, source, healthFeedbackType(), healthLoss, soulChange, healthGain > 0.0F);
 		}
 
-		entity.lobecorp$setShieldBlocked(shieldAbsorbed && filterChannels == 0);
-		PlayerDamageFilterPayload.send(entity, filterChannels);
+		if (!implicitPhysics) {
+			entity.lobecorp$setShieldBlocked(shieldAbsorbed && filterChannels == 0);
+			PlayerDamageFilterPayload.send(entity, filterChannels);
+		}
 	}
 }

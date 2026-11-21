@@ -60,6 +60,8 @@
 		"minecraft.client.GameRendererMixin",
 		"photon.profile.client.FrameProfileMixin",
 		"minecraft.client.ItemInHandRendererMixin",
+		"minecraft.client.ItemRenderLayerAccessor",
+		"minecraft.client.ItemStackRenderStateAccessor",
 		"minecraft.client.ItemInHandLayerMixin",
 		"minecraft.client.ItemInHandRendererAccessor",
 		"minecraft.client.PlayerModelMixin",

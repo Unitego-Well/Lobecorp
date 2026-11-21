@@ -5,7 +5,7 @@ import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelInstance;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.renderer.item.EmptyModel;
+import net.minecraft.client.resources.model.cuboid.MissingCuboidModel;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
@@ -19,7 +19,7 @@ public interface ArmorModelGenerator {
 		EgoArmorItems.REGISTER.getEntries().forEach(entry -> {
 			var armor = (EgoArmorItem) entry.get();
 			if (!armor.visuals().icon()) {
-				itemModelOutput.accept(armor, new EmptyModel.Unbaked());
+				itemModelOutput.accept(armor, ItemModelUtils.plainModel(MissingCuboidModel.LOCATION));
 				return;
 			}
 			var icon = Lobecorp.id("item/armor/" + entry.getId().getPath());

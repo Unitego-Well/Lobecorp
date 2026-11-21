@@ -1,6 +1,14 @@
 package org.unitego.lobecorp.registry.client.entity;
 
 import com.google.common.reflect.TypeToken;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.unitego.lobecorp.api.item.ItemHands;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -14,7 +22,13 @@ import org.unitego.lobecorp.world.entity.EntityCorpse;
 public interface RegisterRenderStateModifiers {
 	public static void onRegister(RegisterRenderStateModifiersEvent event) {
 		event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
-		}, PitRendering::extractEntity);
+		}, (entity, state) -> {
+			PitRendering.extractEntity(entity, state);
+			if (entity instanceof LivingEntity living && !(living instanceof Player)
+					&& state instanceof ArmedEntityRenderState armed && ItemHands.isOffhandBlocked(living)) {
+				hideOffhand(armed);
+			}
+		});
 		event.registerEntityModifier(new TypeToken<EntityCorpseRenderer<EntityCorpse<?>>>(EntityCorpseRenderer.class) {
 		}, (entity, renderState) -> {
 			Entity ownerEntity = entity.getOwnerEntity();
@@ -27,5 +41,20 @@ public interface RegisterRenderStateModifiers {
 				renderState.setRenderData(EntityCorpseRenderer.IS_REVERSE, false);
 			}
 		});
+	}
+	public static void hideOffhand(ArmedEntityRenderState state) {
+		if (state.mainArm == HumanoidArm.RIGHT) {
+			state.leftHandItemStack = ItemStack.EMPTY;
+			state.leftHandItemState.clear();
+			if (state instanceof HumanoidRenderState humanoid) {
+				humanoid.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+			}
+		} else {
+			state.rightHandItemStack = ItemStack.EMPTY;
+			state.rightHandItemState.clear();
+			if (state instanceof HumanoidRenderState humanoid) {
+				humanoid.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+			}
+		}
 	}
 }

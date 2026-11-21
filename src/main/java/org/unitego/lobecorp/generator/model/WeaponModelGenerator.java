@@ -9,7 +9,7 @@ import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.client.renderer.item.EmptyModel;
+import net.minecraft.client.resources.model.cuboid.MissingCuboidModel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.unitego.lobecorp.Lobecorp;
@@ -30,7 +30,7 @@ public interface WeaponModelGenerator {
 		EgoWeaponItems.REGISTER.getEntries().forEach(entry -> {
 			var weapon = (IEgoWeapon) entry.get();
 			var id = entry.getId().getPath();
-			ItemModel.Unbaked guiModel = new EmptyModel.Unbaked();
+			ItemModel.Unbaked guiModel = ItemModelUtils.plainModel(MissingCuboidModel.LOCATION);
 			if (weapon.visuals().icon()) {
 				var icon = Lobecorp.id(WeaponVisuals.ITEM_MODEL_PREFIX + id);
 				var model = ModelTemplates.FLAT_HANDHELD_ITEM.create(icon,

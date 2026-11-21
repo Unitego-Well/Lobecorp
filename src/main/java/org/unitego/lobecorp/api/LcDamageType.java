@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.api;
 
 import net.minecraft.core.Holder;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.neoforged.neoforge.common.Tags;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 
@@ -22,6 +25,10 @@ public enum LcDamageType {
 		this.tag = tag;
 		this.defense = defense;
 		this.vulnerable = vulnerable;
+	}
+
+	public static boolean defaultsToPhysics(DamageSource source) {
+		return !source.is(DamageTypeTags.BYPASSES_ARMOR) || source.is(Tags.DamageTypes.IS_PHYSICAL);
 	}
 
 	public TagKey<DamageType> getTag() {

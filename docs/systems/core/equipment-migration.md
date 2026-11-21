@@ -39,7 +39,7 @@
 
 - `EgoWeaponItem.Builder` 必须显式声明等级、伤害、攻速、需求、伤害类型，使用 `attack` 声明独立攻击定义；伤害计划、目标筛选与表现仍使用各自定义。缺项或重复核心声明在构建时报错。2026-11-14 接入的通用输入、技能与虚拟实体见[当前执行契约](../entities/virtual-entities.md)。
 - `HandAttackAttributeUtil` 统一读取各手攻击属性。伤害与攻速分别采用原版实体属性当前值加对应手的附加实体属性当前值，四项附加属性默认值均为 0。武器加成按来源手装备槽应用。只有圣宣声明双手可用。双持瞄准采用两手较慢的倍率，射击动画和开火时序采用两手倍率的算术平均，各次射击独立读取来源手伤害。
-- 主手持仅支持主手的 EGO 武器时，副手仍可存放、取出和交换物品。副手操作、物品 tick、装备属性和附魔效果暂停，已开始的副手使用中断。主手切换后，装备更新会按副手可用性重新应用属性和位置类附魔。
+- 武器使用规则只有主手与双手两种。任一手都能放置武器；主手型武器位于副手时，隐藏持物模型并暂停操作、物品 tick、装备属性和附魔。双手型武器在任一手都能生效。
 - `SuitBuilder` 必须声明等级和四项抗性；具名 `Resistance` 构造原版属性，不再经原始数组传递。护甲只直接保存套装身份与部位，等级不重复保存在字段中。
 - `CurioBuilder` 必须声明栏位与 `enderMask`，具名 `Bonus` 构造Curios修饰符；未声明属性不增加修饰符，说明文字可以省略。
 
@@ -80,7 +80,8 @@
 - 武器在 `EgoWeaponItems` 声明 `WeaponVisuals.iconVisuals()`、`geoVisuals()` 或 `geoIconVisuals()`。平面图标路径为 `textures/item/weapon/<物品ID>.png`；Geo 表现读取 `geckolib/models/equipment/item/weapon/<名称>.geo.json`、`geckolib/textures/equipment/item/weapon/<名称>.png` 和 `models/item/weapon/<物品ID>_special.json`。如有物品自身的 GeckoLib 动画，放入 `geckolib/animations/equipment/item/weapon/` 并声明要使用的片段。拟态使用三维模型和独立的 GUI 图标。
 - 盔甲在 `EgoArmorItems` 按套装声明 `ArmorVisuals`，分别选择图标和穿戴 Geo。图标使用 `textures/item/armor/<部位物品ID>.png`，穿戴资源使用 `geckolib/models/equipment/item/armor/<套装>.geo.json` 和 `geckolib/textures/equipment/item/armor/<套装>.png`。
 - 饰品图标使用 `textures/item/curio/<物品ID>.png`，在 `CurioModelGenerator` 以物品注册项声明。穿戴模型与纹理位于 `geckolib/models/curio/` 与 `geckolib/textures/curio/`，由 `CurioRenderers` 关联饰品。理解背饰保留原有服务端模型和动画。
-- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。修改物品表现声明后运行 `runData` 更新物品定义。缺少资源声明的物品使用 `minecraft:empty`，不会引用铁剑、铁甲或紫水晶占位。
+- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。修改物品表现声明后运行 `runData` 更新物品定义。缺少资源声明的物品使用原版黑紫模型 `minecraft:builtin/missing`。
+- `/lobecorp player_model export <名称>` 将左右手的物品和第三人称持物变换写入标准公共玩家模型的 `left_item` 与 `right_item`，导出普通四边形模型和 GeckoLib 模型。空手和失效手位保持空节点。
 - 持武器的待机、移动和双持组合集中声明在 `EgoWeaponHeldAnimations`。爱与恨星弹从发射者包围盒持武器侧的中点出发，使用锁定的身体偏航和瞄准俯仰，近战命中继续绑定物品骨骼。
 
 ## 运行状态与同步

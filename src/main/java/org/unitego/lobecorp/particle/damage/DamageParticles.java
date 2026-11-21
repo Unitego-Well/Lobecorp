@@ -4,12 +4,10 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -108,8 +106,7 @@ public class DamageParticles {
 			}
 		}
 
-		return source.is(DamageTypeTags.BYPASSES_ARMOR) && !source.is(Tags.DamageTypes.IS_PHYSICAL)
-				? null : LcDamageType.PHYSICS;
+		return LcDamageType.defaultsToPhysics(source) ? LcDamageType.PHYSICS : null;
 	}
 
 	/// 为自定义命中传入碰撞点和近战语义；作用域覆盖同步伤害调用，并在所有退出路径释放。

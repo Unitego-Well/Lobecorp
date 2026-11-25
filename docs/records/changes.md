@@ -10,6 +10,7 @@
 - Bench 场景清单统一了两端的筛选、独占条件和报告预期。无游戏选择契约与留存的 `animation-alignment` 归档校验通过。无 MCP 端口配置的构建夹具可以生成编译任务图，发行输入检查拒绝空生成目录、放行当前 Data 输出。CI 单独执行 Data 后构建；未在本轮运行远程 CI。[基准验收](../tooling/benchmod.md) · [构建与发行](../tooling/testing.md)
 - 浪潮成员暂时脱离追踪或随区块卸载时保留配额归属，参战保护区使用分配所属维度。遭遇存档保留真实定义 ID 并兼容旧表现标记。指挥家能力卡从伤害定义取值，管理面板复用活动模式选项，服务器按当前观察集合更新订阅。浪潮分片的 9 项新增回归通过，原有路线插值失败已与改前源码对照。[浪潮与验证](../systems/encounters/horde-events.md) · [指挥家](../systems/encounters/conductor.md)
 - 持物动画使用播放实例保存的手位、物品和来源 UUID。正常施放、左手镜像、收招和晚加入追踪沿用同一来源。首次追踪仅计算目标实体的动画，已到达但缺少片段的内容等资源更新后重新准备。决死之心左手镜像与圣宣首次追踪收枪已作 JVM 对照，画面待实机验收。[玩家动画](../systems/animation/player-animation.md) · [动画运行时](../systems/animation/animation-runtime.md)
+- 远程射击保留五参手位回调，并把构建伤害计划时的物品栈沿用到延迟命中。命中框等调用方填完来源再发布，创建、更新、绑定和移除均核对维度。普通 JVM 验证覆盖两项新旧射击入口及四种载荷往返、同号异维移除；多人实机仍待验收。[装备操作](../systems/core/equipment-migration.md) · [命中框](../systems/entities/hitbox.md)
 
 ## 2026-11-24 Photon 发行资源调整
 

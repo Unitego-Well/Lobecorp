@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.joml.Quaternionf;
@@ -19,7 +22,7 @@ import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
 
 import java.util.UUID;
 
-public record HitboxBindingPayload(int id, UUID animationId, String bone, @Nullable String locator,
+public record HitboxBindingPayload(ResourceKey<Level> dimension, int id, UUID animationId, String bone, @Nullable String locator,
                                    LcTransform offset, IHitboxSize size, HitboxPurpose purpose,
                                    double startSeconds, double endSeconds,
                                    boolean scaleWithBone) implements IToClientPayload {
@@ -28,6 +31,7 @@ public record HitboxBindingPayload(int id, UUID animationId, String bone, @Nulla
 	public static final StreamCodec<RegistryFriendlyByteBuf, HitboxBindingPayload> STREAM_CODEC = new StreamCodec<>() {
 		@Override
 		public @NonNull HitboxBindingPayload decode(@NonNull RegistryFriendlyByteBuf buffer) {
+			var dimension = ResourceKey.streamCodec(Registries.DIMENSION).decode(buffer);
 			int id = buffer.readVarInt();
 			UUID animationId = buffer.readUUID();
 			String bone = buffer.readUtf();
@@ -37,12 +41,13 @@ public record HitboxBindingPayload(int id, UUID animationId, String bone, @Nulla
 			var scale = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
 			var size = HitboxSnapshot.decodeSize(buffer, HitboxShapeType.values()[buffer.readVarInt()]);
 			var purpose = HitboxPurpose.values()[buffer.readVarInt()];
-			return new HitboxBindingPayload(id, animationId, bone, locator, new LcTransform(position, rotation, scale),
+			return new HitboxBindingPayload(dimension, id, animationId, bone, locator, new LcTransform(position, rotation, scale),
 					size, purpose, buffer.readDouble(), buffer.readDouble(), buffer.readBoolean());
 		}
 
 		@Override
 		public void encode(@NonNull RegistryFriendlyByteBuf buffer, @NonNull HitboxBindingPayload payload) {
+			ResourceKey.streamCodec(Registries.DIMENSION).encode(buffer, payload.dimension());
 			buffer.writeVarInt(payload.id());
 			buffer.writeUUID(payload.animationId());
 			buffer.writeUtf(payload.bone());
@@ -79,6 +84,9 @@ public record HitboxBindingPayload(int id, UUID animationId, String bone, @Nulla
 
 	@Override
 	public void work(IPayloadContext context, Player player) {
-		player.level().getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).bindClient(this);
+		var level = player.level();
+		if (level.dimension().equals(dimension)) {
+			level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).bindClient(this);
+		}
 	}
 }

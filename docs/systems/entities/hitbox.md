@@ -30,8 +30,7 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 
 ## 创建、推进与清理
 
-`HitboxManager.create` 加入维度管理器并立即发送一个尚未激活的快照。需要结算时显式激活；寿命包括预览时间，必须为正数。命中框没有沿用粒子的“寿命
-0 表示无限”规则。
+`HitboxManager.create` 给实例分配本维度内的编号并加入管理器。调用方随后配置来源、尺寸、朝向、动画绑定和激活窗口。第一次有效推进时，管理器才向对应观察者发送完整创建快照和已有的骨骼绑定。首次推进之前就移除的实例不会发布。寿命包括预览时间，单刻寿命的实例也会参与一次结算。
 
 每个服务端 LevelTick.Post 的处理顺序：
 
@@ -39,7 +38,7 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 2. 从当前实例列表的副本遍历，移除寿命到期或来源无效的实例。
 3. 更新跟随位置和朝向。
 4. 对已激活且未耗尽的实例进行目标筛选及精确结算。
-5. 对仍存在的实例发送更新快照，再推进寿命。
+5. 对仍存在的实例发布本刻的结果，再推进寿命。未发布的实例发送首次完整快照，普通实例随后逐刻更新，已绑定动画的实例在判定状态改变时更新。
 
 寿命为 1 的实例可在一个管理器 tick 中结算，下一次到期检查移除。实例关联的来源、跟随与技能运行绑定分别设置；即使没有启用跟随，存在无效来源也会触发来源清理。来源死亡、移除或离开维度都需要核对。
 
@@ -48,7 +47,7 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 [HitboxAnimationTarget](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxAnimationTarget.java) 显式接收动画／附着的位置与旋转通道；首次实际写入调用 `stopFollowing()`，关闭来源位置、来源旋转与头部朝向跟随，避免管理器随后覆盖外部变换。它保留同一实例的 ID、来源引用、激活状态、寿命和命中记录，缩放不隐式换算成命中尺寸。解除空间绑定不会移除实例或自动恢复跟随，尺寸、跟随和技能结束移除仍由原系统显式控制；接口与同生命周期切锚见[服务端动画、根运动与空间附着](../animation/animation-runtime.md)。
 
 技能结束或取消时通过 `removeForSkillRuntime` 移除绑定到该次运行的实例。手动 `remove`
-从维度容器删除、标记移除并发送移除载荷。无来源实例达到总成功上限时立即移除；有来源实例会标记耗尽，保留到正常寿命结束以支持剩余表现。
+从维度容器删除、标记移除，并为已发布实例发送移除载荷。达到总成功上限即停止继续结算。有来源的框保留到原寿命结束，无来源的框在本刻发布最后一次判定后，在下一次到期检查时移除。
 
 ## 目标筛选与成功策略
 
@@ -75,15 +74,17 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 
 - [HitboxCreatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxCreatePayload.java)建立客户端镜像。
 - [HitboxUpdatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxUpdatePayload.java)更新快照和最后更新时间。
-- [HitboxRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxRemovePayload.java)按编号删除镜像。
+- [HitboxBindingPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxBindingPayload.java)传递动画实例与骨骼绑定。
+- [HitboxRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxRemovePayload.java)按维度和编号删除镜像。
 
-实例编号以 Level 容器为范围。服务端实例和客户端快照容器分开；未及时更新的客户端快照还有过期清理。存在来源时发送给跟踪来源实体的玩家，无来源时发送给固定范围内玩家。该同步是服务端结果的镜像，客户端不能据此结算伤害。
+创建、更新、绑定和移除四种载荷都携带实例所属维度。客户端先核对当前维度，再按编号修改该维度的镜像。来源有效时发送给跟踪它的玩家及其自身，无来源时按框中心选择附近玩家。来源换维度或已移除时，清理包发往框原属维度。普通快照另有过期清理。
 
-动画绑定框仍用客户端本帧骨骼姿态绘制，但红色由服务端按框编号发布的有效判定阶段决定。进入、退出或耗尽引起的状态变化才发送绑定框更新；短窗口被轨迹采样覆盖时也能按独立实例标红。
+动画绑定框使用客户端本帧的骨骼姿态。攻击框的红色表示它在服务端这一刻有资格参与判定。恰在命中后达到成功上限时，该刻仍标红，下一刻停止标红或移除。这样一个仅持续一刻且成功命中的窗口也能在调试画面中显示。检测用途的有效框沿用黄色。
 
 Level 数据由 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/LcAttachmentTypes.java)
-注册，不作为世界存档中的持续命中框数据。改变快照字段需同时修改编解码、三个载荷、客户端存储和调试渲染；不要另建平行 Payload
-分类。
+注册，不作为世界存档中的持续命中框数据。改变快照或绑定信息时，应一起核对四类载荷的编解码、追踪补发、客户端缓存和调试渲染。新旧载荷布局要求服务端和客户端使用一致的协议版本。
+
+[HitboxDimensionPayloadTest](../../../src/test/java/org/unitego/lobecorp/network/tc/HitboxDimensionPayloadTest.java) 在普通 JVM 中往返编解码四类载荷并调用客户端接收入口。用例覆盖本维度的创建、激活、绑定和移除，以及两个维度编号相同时，旧包不会访问当前维度的命中框数据。
 
 ## 女皇星束的已确认约束
 

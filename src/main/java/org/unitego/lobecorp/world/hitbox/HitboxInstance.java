@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
@@ -48,7 +49,8 @@ public class HitboxInstance {
 	@Nullable
 	private Pose sweepHistory;
 	private List<Pose> sampledSweep = List.of();
-	private boolean clientResolved;
+	private @Nullable HitboxBindingPayload clientBinding;
+	private boolean published;
 	private boolean publishedActive;
 	private boolean exhausted;
 	private boolean removed;
@@ -282,12 +284,20 @@ public class HitboxInstance {
 		return continuousSampledSweep;
 	}
 
-	public void setClientResolved(boolean value) {
-		clientResolved = value;
+	public void setClientBinding(HitboxBindingPayload binding) {
+		clientBinding = binding;
 	}
 
-	public boolean clientResolved() {
-		return clientResolved;
+	public @Nullable HitboxBindingPayload clientBinding() {
+		return clientBinding;
+	}
+
+	public boolean isPublished() {
+		return published;
+	}
+
+	protected void markPublished() {
+		published = true;
 	}
 
 	protected boolean updatePublishedActive(boolean active) {

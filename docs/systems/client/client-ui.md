@@ -1,5 +1,11 @@
 # 客户端表现与 UI
 
+## 方块穿孔与洞壁
+
+魔弹产生的方块孔洞按相机距离选择，每帧最多保留 300 个。同一方块只有部分孔洞进入预算时，地形遮罩、洞壁几何和相交面剔除共用选中的孔洞，避免原地形完整却出现单独的洞壁。[帧提取](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitRendering.java) · [遮罩预算](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainMask.java)
+
+Iris 会针对每个管线实例记录地形颜色程序能否传递孔洞坐标。遇到几何、曲面细分等未支持的颜色程序时，该管线整体使用完整方块地形，实体切割仍走实体自己的渲染路径。着色器入口改写只重命名函数定义，保留源码中的注释和前置声明。[Iris 接入](../../../src/main/java/org/unitego/lobecorp/mixin/world/client/PitIrisTerrainShaderMixin.java) · [入口改写](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainShaders.java)
+
 ## 2026-11-15 武器提示与玩家骨骼调试
 
 武器技能和操作／连招提示不绘制背景与标题；左侧内容靠左，右侧内容逐行靠右。玩家骨骼黄色框与坐标轴使用独立的 F3+F6 条目 `lobecorp:player_bones` 控制，不再随原版实体碰撞框一起启用。

@@ -1,8 +1,10 @@
 package org.unitego.lobecorp.client.render;
 
+import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.vertices.ImmediateState;
 import net.neoforged.fml.ModList;
+import org.unitego.lobecorp.client.render.pit.IPitTerrainMaskSupport;
 
 /// 可选Iris依赖边界；原生离屏绘制期间恢复所有临时状态。
 public class IrisRenderBridge {
@@ -12,6 +14,10 @@ public class IrisRenderBridge {
 
 	public static boolean shadowPass() {
 		return ModList.get().isLoaded("iris") && Access.shadowPass();
+	}
+
+	public static boolean supportsTerrainPitMask() {
+		return !active() || Access.supportsTerrainPitMask();
 	}
 
 	public static boolean reverseDepth() {
@@ -27,6 +33,12 @@ public class IrisRenderBridge {
 	}
 
 	private static class Access {
+		private static boolean supportsTerrainPitMask() {
+			var pipeline = Iris.getPipelineManager().getPipelineNullable();
+			return pipeline != null && pipeline.getSodiumPrograms() instanceof IPitTerrainMaskSupport support
+					&& support.lobecorp$supportsTerrainMask();
+		}
+
 		private static boolean active() {
 			return IrisApi.getInstance().isShaderPackInUse();
 		}

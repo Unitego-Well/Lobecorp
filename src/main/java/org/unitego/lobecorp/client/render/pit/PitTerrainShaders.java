@@ -1,9 +1,11 @@
 package org.unitego.lobecorp.client.render.pit;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PitTerrainShaders {
-	private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void\\s*)?\\)");
+	private static final Pattern NON_CODE = Pattern.compile("//[^\\r\\n]*|/\\*[\\s\\S]*?\\*/|(?m:^[\\t ]*#(?:[^\\r\\n]*\\\\\\R)*[^\\r\\n]*)");
+	private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+(main)\\s*\\(\\s*(?:void\\s*)?\\)\\s*\\{");
 	private static final String MASK = """
 			in vec3 lobecorpPitPosition;
 			layout(std140) uniform LobecorpPitMask {
@@ -57,14 +59,39 @@ public class PitTerrainShaders {
 	}
 
 	public static String fragment(String source) {
+		if (!supports(source)) {
+			return source;
+		}
 		return wrap(source.replaceAll("layout\\s*\\(\\s*early_fragment_tests\\s*\\)\\s*in\\s*;", ""), "\n" + MASK);
 	}
 
 	public static boolean supports(String source) {
-		return source != null && MAIN.matcher(source).find();
+		return source != null && entryPoints(source).find();
 	}
 
 	private static String wrap(String source, String suffix) {
-		return MAIN.matcher(source).replaceFirst("void lobecorpOriginalMain()") + suffix;
+		var entries = entryPoints(source);
+		if (!entries.find()) {
+			return source;
+		}
+
+		var result = new StringBuilder(source.length() + suffix.length());
+		int copied = 0;
+		do {
+			result.append(source, copied, entries.start(1)).append("lobecorpOriginalMain");
+			copied = entries.end(1);
+		} while (entries.find());
+		return result.append(source, copied, source.length()).append(suffix).toString();
+	}
+
+	private static Matcher entryPoints(String source) {
+		var code = new StringBuilder(source);
+		var ignored = NON_CODE.matcher(source);
+		while (ignored.find()) {
+			for (int index = ignored.start(); index < ignored.end(); index++) {
+				code.setCharAt(index, ' ');
+			}
+		}
+		return MAIN.matcher(code);
 	}
 }

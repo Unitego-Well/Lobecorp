@@ -99,27 +99,34 @@ public class PitRendering {
 		var camera = event.getCamera().position();
 		var masks = new ArrayList<PitTerrainMask.Cell>();
 		var frames = new ArrayList<BlockFrame>();
-		for (var entry : BLOCKS.entrySet()) {
-			var pos = entry.getKey();
-			if (!level.hasChunkAt(pos)) {
-				continue;
+		if (!BLOCKS.isEmpty() && IrisRenderBridge.supportsTerrainPitMask()) {
+			for (var entry : BLOCKS.entrySet()) {
+				var pos = entry.getKey();
+				if (!level.hasChunkAt(pos)) {
+					continue;
+				}
+
+				var state = level.getBlockState(pos);
+				var bores = entry.getValue().stream().filter(pit -> pit.state == state && pit.hole.expiresAt > now)
+						.map(pit -> pit.hole.bore(now, pit.hole.origin, pit.hole.axis)).toList();
+				if (!bores.isEmpty()) {
+					var relative = Vec3.atLowerCornerOf(pos).subtract(camera);
+					masks.add(new PitTerrainMask.Cell(pos, relative, bores));
+				}
 			}
+		}
+
+		for (var cell : PitTerrainMask.frame(camera, masks)) {
+			var pos = cell.pos();
 			var state = level.getBlockState(pos);
-			var bores = entry.getValue().stream().filter(pit -> pit.state == state && pit.hole.expiresAt > now)
-					.map(pit -> pit.hole.bore(now, pit.hole.origin, pit.hole.axis)).toList();
-			if (bores.isEmpty()) {
-				continue;
-			}
-			var relative = Vec3.atLowerCornerOf(pos).subtract(camera);
-			masks.add(new PitTerrainMask.Cell(pos, relative, bores));
 			var offset = state.getOffset(pos);
 			var walls = new ArrayList<PitBore.Wall>();
 			for (var bounds : state.getShape(level, pos).toAabbs()) {
-				for (var bore : bores) {
-					walls.addAll(bore.walls(bounds.move(offset), bores));
+				for (var bore : cell.bores()) {
+					walls.addAll(bore.walls(bounds.move(offset), cell.bores()));
 				}
 			}
-			frames.add(new BlockFrame(relative, walls));
+			frames.add(new BlockFrame(cell.relative(), walls));
 		}
 		blockFrames = List.copyOf(frames);
 		var entities = new ArrayList<EntityBores>();
@@ -130,7 +137,6 @@ public class PitRendering {
 			}
 		}
 		entityFrames = List.copyOf(entities);
-		PitTerrainMask.frame(camera, masks);
 	}
 
 	public static void render(@Nullable Matrix4fc view) {

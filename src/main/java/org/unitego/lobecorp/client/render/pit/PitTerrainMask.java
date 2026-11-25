@@ -22,10 +22,24 @@ public class PitTerrainMask {
 	private static int buffer;
 	private static int binding;
 
-	public static void frame(Vec3 camera, List<Cell> cells) {
+	public static List<Cell> frame(Vec3 camera, List<Cell> cells) {
 		var ordered = new ArrayList<>(cells);
-		ordered.sort(Comparator.comparingDouble(cell -> cell.relative.lengthSqr()));
-		frame = new Frame(camera, List.copyOf(ordered));
+		ordered.sort(Comparator.comparingDouble((Cell cell) -> cell.relative.lengthSqr()).thenComparing(Cell::pos));
+		var selected = new ArrayList<Cell>();
+		int remaining = MAX_HOLES;
+		for (var cell : ordered) {
+			int count = Math.min(remaining, cell.bores.size());
+			if (count > 0) {
+				selected.add(count == cell.bores.size() ? cell : new Cell(cell.pos, cell.relative, List.copyOf(cell.bores.subList(0, count))));
+				remaining -= count;
+			}
+			if (remaining == 0) {
+				break;
+			}
+		}
+
+		frame = new Frame(camera, List.copyOf(selected));
+		return frame.cells;
 	}
 
 	public static void clearFrame() {
@@ -72,9 +86,6 @@ public class PitTerrainMask {
 			var grid = cell.pos.subtract(cameraBlock);
 			var group = groups.get(hash(grid));
 			for (var bore : cell.bores) {
-				if (count == MAX_HOLES) {
-					break;
-				}
 				group.add(new Entry(grid, cell.relative, bore));
 				count++;
 			}

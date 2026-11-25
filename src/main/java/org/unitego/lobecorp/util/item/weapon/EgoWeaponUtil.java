@@ -159,6 +159,19 @@ public class EgoWeaponUtil {
 	/// 结算射线锁定目标的远程伤害，携带服务端接触点。
 	public static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
 	                               boolean bypass, List<LcDamageType> channels, ItemStack stack, @Nullable Vec3 contact) {
+		return damageAt(owner, target, weapon, base, bypass, channels, stack, contact, 1);
+	}
+
+	public static boolean scaledDamage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
+	                                   double multiplier, ItemStack stack) {
+		var types = stack.get(LcDataComponents.WEAPON_DAMAGE_TYPES.get());
+		var channels = types == null ? List.<LcDamageType>of() : types.select(owner.getRandom());
+		return damageAt(owner, target, weapon, base, false, channels, stack, null, multiplier);
+	}
+
+	private static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
+	                                boolean bypass, List<LcDamageType> channels, ItemStack stack, @Nullable Vec3 contact,
+	                                double multiplier) {
 		if (!(owner.level() instanceof ServerLevel level) || !accepts(owner, target, weapon)) {
 			return false;
 		}
@@ -180,7 +193,7 @@ public class EgoWeaponUtil {
 		if (weapon.attackDefinition().remote() && weapon.component(NoRangedKnockbackComponent.class).isPresent()) {
 			source.lobecorp$disableHurtKnockback();
 		}
-		float amount = modifiedDamage(owner, weapon, stack, base);
+		float amount = (float) (modifiedDamage(owner, weapon, stack, base) * multiplier);
 		var recovery = weapon.component(PlayerChannelRecoveryComponent.class);
 		if (recovery.isPresent() && recovery.get().recover(target, channels, amount)) {
 			return true;

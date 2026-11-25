@@ -148,7 +148,6 @@ public interface EgoWeaponSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> HEAVEN_AIM = registerAim("heaven_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> DIFFRACTION_ATTACK = registerAttack("diffraction_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> DIFFRACTION_AIM = registerAim("diffraction_weapon");
-	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> MIMICRY_ATTACK = registerAttack("mimicry_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> MIMICRY_AIM = registerAim("mimicry_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> JUSTITIA_ATTACK = registerAttack("justitia_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> JUSTITIA_AIM = registerAim("justitia_weapon");

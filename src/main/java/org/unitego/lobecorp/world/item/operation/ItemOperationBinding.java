@@ -12,6 +12,7 @@ public record ItemOperationBinding(boolean immediate, int longPressTicks, int re
 					Codec.intRange(0, Integer.MAX_VALUE).fieldOf("buffer").forGetter(ItemOperationBinding::bufferTicks)
 			).apply(instance, ItemOperationBinding::new));
 	public static final ItemOperationBinding CLICK = new ItemOperationBinding(true, 0, 0, 0);
+	public static final ItemOperationBinding COMBO = new ItemOperationBinding(true, 0, 0, 5);
 
 	public ItemOperationBinding {
 		if (longPressTicks < 0 || repeatTicks < 0 || bufferTicks < 0) {

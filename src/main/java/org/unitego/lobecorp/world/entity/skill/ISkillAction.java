@@ -25,6 +25,10 @@ public interface ISkillAction<T extends LivingEntity> {
 		return false;
 	}
 
+	default boolean slowsMeleeMovement(EntitySkillRuntime<?> runtime) {
+		return true;
+	}
+
 	default boolean allowsMeleeApproach() {
 		return true;
 	}

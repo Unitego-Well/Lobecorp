@@ -27,6 +27,8 @@ import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefini
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.NativeCrossbowAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
+import org.unitego.lobecorp.registry.world.entity.skill.MimicryWeaponSkills;
+import org.unitego.lobecorp.world.item.component.weapon.MimicryOperations;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.ParadiseLostItem;
@@ -806,7 +808,7 @@ public interface EgoWeaponItems {
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
-	DeferredItem<EgoWeaponItem> MIMICRY = register("Mimicry", "拟态", new EgoWeaponItem.Builder("mimicry_weapon", EgoWeaponSkills.MIMICRY_ATTACK, EgoWeaponSkills.MIMICRY_AIM)
+	DeferredItem<EgoWeaponItem> MIMICRY = register("Mimicry", "拟态", new EgoWeaponItem.Builder("mimicry_weapon", MimicryWeaponSkills.ATTACK, MimicryWeaponSkills.GUARD)
 			.description(TranslationRegistry.register("item.lobecorp.mimicry_weapon.description",
 					"拙劣仿人的怪眼令人发寒，挥落却力道惊人。", "拙劣仿人的怪眼令人发寒，挥落却力道惊人。"))
 			.level(DangerLevel.ALEPH)
@@ -814,7 +816,9 @@ public interface EgoWeaponItems {
 			.speed(1.7)
 			.requirements(VirtueRequirements.fromLegacy(5, 0, 0, 0, 5))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
-			.attack(new MeleeAttackDefinition(4.0))
+			.attack(new SkillAttackDefinition(4.0, MimicryWeaponSkills.ATTACK, MimicryWeaponSkills.GUARD))
+			.component(new MimicryOperations())
+			.component(EgoWeaponHeldAnimations.MIMICRY)
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
 			.component(new LifestealComponent(.25F)));

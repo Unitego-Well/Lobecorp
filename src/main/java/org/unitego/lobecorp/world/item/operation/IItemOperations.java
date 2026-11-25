@@ -26,6 +26,10 @@ public interface IItemOperations {
 		return true;
 	}
 
+	default boolean buffersRelease() {
+		return false;
+	}
+
 	default List<ItemOperationHint> hints(Player player, InteractionHand hand) {
 		var result = new ArrayList<ItemOperationHint>();
 		for (var operation : ItemOperation.values()) {

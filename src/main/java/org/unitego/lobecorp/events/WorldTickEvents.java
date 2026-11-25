@@ -21,6 +21,7 @@ import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.particle.text.TextParticles;
 import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.LoveAndHateAttack;
+import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
@@ -54,6 +55,7 @@ public class WorldTickEvents {
 			serverLevel.players().forEach(player -> {
 				LifeForADaredevilSkill.afterHitboxTick(player);
 				LoveAndHateAttack.afterHitboxTick(player);
+				MimicrySkill.afterHitboxTick(player);
 			});
 			LcAnimationSync.sync(serverLevel);
 			TextParticles.tick(serverLevel);

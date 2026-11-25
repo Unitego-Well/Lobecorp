@@ -63,7 +63,6 @@ import java.util.function.Supplier;
 
 public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEgoWeapon {
 	private static final ItemOperationBinding SHOOT = new ItemOperationBinding(true, 0, 1, 0);
-	private static final ItemOperationBinding COMBO = new ItemOperationBinding(true, 0, 0, 5);
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final List<IWeaponComponent> components;
 	private WeaponAttackDefinition attackDefinition;
@@ -121,6 +120,10 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		if (!attackDefinition().allows(hand)) {
 			return null;
 		}
+		var controls = component(IWeaponOperations.class);
+		if (controls.isPresent()) {
+			return hand == InteractionHand.MAIN_HAND ? controls.get().binding(operation) : null;
+		}
 
 		if (aimSkill.get().logic() instanceof AimedWeaponSkill && operation == ItemOperation.ATTACK) {
 			return ItemOperationBinding.CLICK;
@@ -141,12 +144,20 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			return ranged.allows(hand) ? SHOOT : null;
 		}
 		return hand == InteractionHand.MAIN_HAND
-				? attackDefinition() instanceof SkillAttackDefinition ? COMBO : ItemOperationBinding.CLICK : null;
+				? attackDefinition() instanceof SkillAttackDefinition ? ItemOperationBinding.COMBO : ItemOperationBinding.CLICK : null;
 	}
 
 	@Override
 	public boolean repeatsOnHold(ItemOperation operation) {
+		if (component(IWeaponOperations.class).isPresent()) {
+			return false;
+		}
 		return operation != ItemOperation.USE || !(attackDefinition instanceof RangedAttackDefinition ranged && ranged.aiming());
+	}
+
+	@Override
+	public boolean buffersRelease() {
+		return component(IWeaponOperations.class).isPresent();
 	}
 
 	@Override
@@ -222,6 +233,10 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		var dynamic = dynamicOperation(this, player, hand, operation, phase);
 		if (dynamic != null) {
 			return dynamic;
+		}
+		var controls = component(IWeaponOperations.class);
+		if (controls.isPresent()) {
+			return controls.get().perform(this, player, hand, operation, phase);
 		}
 		var selected = triggeredSkills.get(new Trigger(operation, phase));
 		if (selected != null) {
@@ -334,6 +349,9 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
+		if (component(IWeaponOperations.class).isPresent()) {
+			return InteractionResult.PASS;
+		}
 		if (!ItemHands.canUse(player, hand) || !canUse(player, player.getItemInHand(hand))) {
 			return InteractionResult.FAIL;
 		}

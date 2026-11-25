@@ -7,7 +7,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;
@@ -40,7 +39,8 @@ public class MeleeControlUtil {
 			return;
 		}
 
-		boolean active = entity.isAlive() && (data.active.stream().anyMatch(EntitySkillRuntime::usesMeleeControls)
+		boolean active = entity.isAlive() && (data.active.stream().anyMatch(runtime -> runtime.usesMeleeControls()
+				&& runtime.skill().logic().slowsMeleeMovement(runtime))
 				|| entity instanceof Player player && data.hasNativeMeleeSwing(player.getMainHandItem(), entity.level().getGameTime()));
 		if (active && !speed.hasModifier(MOVEMENT.id())) {
 			speed.addTransientModifier(MOVEMENT);

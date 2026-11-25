@@ -103,7 +103,11 @@ public interface ItemOperations {
 			if (phase == ItemOperationPhase.CANCEL) {
 				source.buffered = null;
 			}
-			item.onOperation(player, hand, operation, phase, held);
+			if (phase == ItemOperationPhase.RELEASE && binding.bufferTicks() > 0 && item.buffersRelease()) {
+				submit(player, hand, source, operation, phase, held, binding);
+			} else {
+				item.onOperation(player, hand, operation, phase, held);
+			}
 		}
 	}
 

@@ -25,6 +25,7 @@ public interface LcEntitySkills {
 		TheQueenOfHatredSkills.init(iEventBus);
 		EntitySkillDefaults.init();
 		DaredevilWeaponSkills.init(iEventBus);
+		MimicryWeaponSkills.init(iEventBus);
 		EgoWeaponSkills.init(iEventBus);
 		SuspendedBellSkills.init(iEventBus);
 		REGISTER.register(iEventBus);

@@ -24,6 +24,28 @@ public interface EgoWeaponAnimationDefinitions {
 	Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID;
 	String SUSPENDED_BELL = "suspended_bell";
 	String LIFE_FOR_A_DAREDEVIL = "life_for_a_daredevil";
+	String MIMICRY = "mimicry_weapon";
+	Identifier MIMICRY_ANIMATION = Lobecorp.id("entity/player/mimicry_weapon");
+	LcAnimationDefinitionRef MIMICRY_IDLE = registerHeld("equipment/mimicry_weapon/combat_idle", MIMICRY_ANIMATION, "combat_idle");
+	LcAnimationDefinitionRef MIMICRY_GUARD_START = registerMimicry("guard_start");
+	LcAnimationDefinitionRef MIMICRY_GUARD_HOLD = registerMimicry("guard_hold");
+	LcAnimationDefinitionRef MIMICRY_PUSH = registerMimicry("push");
+	LcAnimationDefinitionRef MIMICRY_COUNTER = registerMimicry("counter");
+	LcAnimationDefinitionRef MIMICRY_COUNTER_FOLLOW_UP = registerMimicry("counter_follow_up");
+	LcAnimationDefinitionRef MIMICRY_HEAVY = registerMimicry("heavy_attack");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_1 = registerMimicry("light_attack_1");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_2 = registerMimicry("light_attack_2");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_3 = registerMimicry("light_attack_3");
+	LcAnimationDefinitionRef MIMICRY_IDLE_LEFT = mirrorMimicry("combat_idle_left", MIMICRY_IDLE);
+	LcAnimationDefinitionRef MIMICRY_GUARD_START_LEFT = mirrorMimicry("guard_start_left", MIMICRY_GUARD_START);
+	LcAnimationDefinitionRef MIMICRY_GUARD_HOLD_LEFT = mirrorMimicry("guard_hold_left", MIMICRY_GUARD_HOLD);
+	LcAnimationDefinitionRef MIMICRY_PUSH_LEFT = mirrorMimicry("push_left", MIMICRY_PUSH);
+	LcAnimationDefinitionRef MIMICRY_COUNTER_LEFT = mirrorMimicry("counter_left", MIMICRY_COUNTER);
+	LcAnimationDefinitionRef MIMICRY_COUNTER_FOLLOW_UP_LEFT = mirrorMimicry("counter_follow_up_left", MIMICRY_COUNTER_FOLLOW_UP);
+	LcAnimationDefinitionRef MIMICRY_HEAVY_LEFT = mirrorMimicry("heavy_attack_left", MIMICRY_HEAVY);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_1_LEFT = mirrorMimicry("light_attack_1_left", MIMICRY_LIGHT_1);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_2_LEFT = mirrorMimicry("light_attack_2_left", MIMICRY_LIGHT_2);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_3_LEFT = mirrorMimicry("light_attack_3_left", MIMICRY_LIGHT_3);
 	String ENTITY_PLAYER_PREFIX = "entity/player/";
 	String EQUIPMENT_PREFIX = "equipment/";
 	/// 爱与恨单次出招固定使用的瞄准俯仰，单位为度。
@@ -164,6 +186,18 @@ public interface EgoWeaponAnimationDefinitions {
 				LcAnimationDefinition.wrap(PLAYER_MODEL, animation, clip)
 						.playerAnimation(weaponPose(PlayerAnimationLayers.REGULAR, 4, 4))
 						.build());
+	}
+
+	private static LcAnimationDefinitionRef registerMimicry(String clip) {
+		return LcAnimationDefinitions.register(Lobecorp.id("equipment/" + MIMICRY + "/" + clip), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, MIMICRY_ANIMATION, clip)
+						.playerAnimation(weaponPose(PlayerAnimationLayers.ACTION, 1, 2))
+						.build());
+	}
+
+	private static LcAnimationDefinitionRef mirrorMimicry(String clip, LcAnimationDefinitionRef source) {
+		return LcAnimationDefinitions.registerMirrored(Lobecorp.id("equipment/" + MIMICRY + "/" + clip), source,
+				LcAnimationMirrors.PLAYER);
 	}
 
 	private static LcAnimationDefinitionRef registerBellAnimation(String clip, Set<String> bones) {

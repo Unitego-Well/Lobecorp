@@ -8,6 +8,8 @@
 
 `api.encounter.Encounters`通过真实注册表查询定义并编排具体玩法，不持有第二份定义Map；`api.horde.Hordes`提供通用浪潮API。领域实现、运行状态和持久化保留在`world`；Horde不反向依赖深夜清扫。
 
+一次遭遇将实际启动它的定义 ID 写入浪潮实例，配置 ID 继续负责生成与路线规则。多个遭遇可复用同一个配置对象；用不同对象重复声明同一配置 ID 会在注册阶段报错。跳过和收尾按实例保存的遭遇 ID 分派。浪潮真正结束或立即清除时先通知配置，再发出结束事件，由所属遭遇收尾。深夜清扫的开幕、收尾、天幕和清扫资格均使用该归属。[遭遇入口](../../../src/main/java/org/unitego/lobecorp/api/encounter/Encounters.java) · [结束事件](../../../src/main/java/org/unitego/lobecorp/event/HordeStoppedEvent.java)
+
 ## 深夜清扫倒计时与收尾
 
 计数器沿用原先提前到达十秒的显示时机，显示到当地停止生成边界的剩余时间。玩家位置投影至路线，使用 `stop + station / speed - time - spawnCutoffTicks` 计算剩余刻数；深夜清扫的截止提前量为100刻，即五秒，与禁止新增参战者的判断共用。
@@ -20,7 +22,7 @@
 
 `encounter template midnight_cleanup`、`encounter start`、`stop`、`clear`、`list`、`stats` 处理玩法。原 `horde` 命令保留通用路线和浪潮能力；直接启动原始 Horde 不自动启用遭遇演出。
 
-协议版本33。遭遇展示和跳过使用 `EncounterStatePayload`、`EncounterSkipPayload`；同步与存档保留已有资源标识，增加展示所有权字段，服务器与客户端须同步更新。
+遭遇展示和跳过继续使用 `EncounterStatePayload`、`EncounterSkipPayload`。浪潮存档及 `HordeStatePayload` 的 `header` 新增可选字符串 `encounter`，值为完整遭遇注册 ID。旧版 `presentation=true` 且缺少该字段时沿用 `profile` 作为遭遇 ID；旧版 `false` 或缺省对应原始浪潮。新写入同时保留 `presentation`。玩家开幕去重仍限于本次服务端运行，重启后按既有抵达时机处理。[存档与快照头](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeInstance.java) · [旧数据回归](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeRulesTest.java) · [协议登记](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java)
 
 ## 翻译与资源
 

@@ -7,7 +7,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.entity.Entity;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.world.entity.combat.CombatData;
 
+import java.util.Set;
 import java.util.UUID;
 
 /// 仅正常实体与其尸体持有的事件来源；不表示虚拟个体身份。
@@ -40,6 +42,25 @@ public record HordeParticipant(String eventId, String targetId, long createdAt, 
 
 	public boolean fading() {
 		return fadeAt >= 0;
+	}
+
+	public boolean retainsMembership(Entity.RemovalReason reason, float health) {
+		return switch (reason) {
+			case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> !fading() && health > 0;
+			case KILLED, DISCARDED, CHANGED_DIMENSION -> false;
+		};
+	}
+
+	public void ensureAffiliation(CombatData combat, UUID member, String faction) {
+		if (combat.affiliation(member) != null) {
+			return;
+		}
+
+		if (combat.faction(faction) == null) {
+			combat.putFaction(faction, Set.of());
+		}
+
+		combat.assign(member, faction, eventId);
 	}
 
 	public UUID eventUuid() {

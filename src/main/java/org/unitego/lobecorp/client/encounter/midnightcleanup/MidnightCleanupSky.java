@@ -54,7 +54,7 @@ public class MidnightCleanupSky {
 	/// 复用现有资源准备节奏，不在首次非零强度的绘制调用中编译或分配。
 	public static void prepare() {
 		if (prepared || failed || !HordeVisualConfig.ENABLED.get()
-				|| MidnightCleanupDisplay.instances().stream().noneMatch(event -> event.ready && !event.failed && MidnightCleanupEncounter.ID.equals(event.profile))) {
+				|| MidnightCleanupDisplay.instances().stream().noneMatch(event -> event.ready && !event.failed)) {
 			return;
 		}
 

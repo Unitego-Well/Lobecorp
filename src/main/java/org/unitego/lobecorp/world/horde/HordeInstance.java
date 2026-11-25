@@ -6,12 +6,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.util.horde.HordeTimingUtil;
 
 import java.util.UUID;
 
 public class HordeInstance {
+	private static final String ENCOUNTER_KEY = "encounter";
 	private final UUID id;
 	private final Identifier profile;
 	private final ResourceKey<Level> dimension;
@@ -21,7 +23,7 @@ public class HordeInstance {
 	private long tick;
 	private long stopAt;
 	private long revision;
-	private boolean presentationEnabled;
+	private @Nullable Identifier encounter;
 
 	public HordeInstance(UUID id, Identifier profile, ResourceKey<Level> dimension, HordeRules rules, HordeRoute route) {
 		this.id = id;
@@ -53,16 +55,36 @@ public class HordeInstance {
 		}
 		event.stopAt = Math.max(0, tag.getLongOr("stop", event.rules.duration()));
 		event.revision = tag.getLongOr("revision", 0);
-		event.presentationEnabled = tag.getBooleanOr("presentation", false);
+		event.encounter = readEncounter(tag, event.profile);
 		return event;
 	}
 
+	public static @Nullable Identifier readEncounter(CompoundTag tag, Identifier profile) {
+		if (tag.contains(ENCOUNTER_KEY)) {
+			return tag.getString(ENCOUNTER_KEY).map(Identifier::tryParse).orElse(null);
+		}
+
+		return tag.getBooleanOr("presentation", false) ? profile : null;
+	}
+
+	public @Nullable Identifier encounter() {
+		return encounter;
+	}
+
+	public void setEncounter(Identifier encounter) {
+		this.encounter = encounter;
+	}
+
 	public boolean presentationEnabled() {
-		return presentationEnabled;
+		return encounter != null;
 	}
 
 	public void presentationEnabled(boolean value) {
-		presentationEnabled = value;
+		if (!value) {
+			encounter = null;
+		} else if (encounter == null) {
+			encounter = profile;
+		}
 	}
 
 	public UUID id() {
@@ -196,7 +218,11 @@ public class HordeInstance {
 		tag.putLong("tick", tick);
 		tag.putLong("stop", stopAt);
 		tag.putLong("revision", revision);
-		tag.putBoolean("presentation", presentationEnabled);
+		tag.putBoolean("presentation", presentationEnabled());
+		if (encounter != null) {
+			tag.putString(ENCOUNTER_KEY, encounter.toString());
+		}
+
 		tag.putInt("spawn_cutoff", spawnCutoffTicks());
 		tag.putDouble("length", route.length());
 		tag.putDouble("speed", movementSpeed());

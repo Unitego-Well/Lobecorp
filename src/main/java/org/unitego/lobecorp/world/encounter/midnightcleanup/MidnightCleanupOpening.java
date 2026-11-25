@@ -71,7 +71,7 @@ public class MidnightCleanupOpening {
 	}
 
 	public void start(MinecraftServer server, HordeInstance event) {
-		if (!event.presentationEnabled() || !MidnightCleanupEncounter.ID.equals(event.profile())) {
+		if (!MidnightCleanupEncounter.ID.equals(event.encounter())) {
 			return;
 		}
 
@@ -152,7 +152,7 @@ public class MidnightCleanupOpening {
 	}
 
 	public void finish(MinecraftServer server, HordeInstance event) {
-		if (!event.presentationEnabled() || !MidnightCleanupEncounter.ID.equals(event.profile())) {
+		if (!MidnightCleanupEncounter.ID.equals(event.encounter())) {
 			return;
 		}
 		closing(server, event, true);
@@ -170,7 +170,7 @@ public class MidnightCleanupOpening {
 	}
 
 	private void closing(MinecraftServer server, HordeInstance event, boolean forced) {
-		if (!event.presentationEnabled() || !MidnightCleanupEncounter.ID.equals(event.profile())) {
+		if (!MidnightCleanupEncounter.ID.equals(event.encounter())) {
 			return;
 		}
 		// 站程从零开始，起点尚未到收尾时刻时整条线路都无需逐玩家判断。

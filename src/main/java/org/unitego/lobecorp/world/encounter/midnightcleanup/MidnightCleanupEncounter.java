@@ -315,7 +315,7 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 
 	@Override
 	public boolean clearsDebris(HordeInstance instance) {
-		return instance.presentationEnabled();
+		return ID.equals(instance.encounter());
 	}
 
 	@Override
@@ -334,11 +334,6 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 		if (presentation != null) {
 			presentation.finish(server, instance);
 		}
-	}
-
-	@Override
-	public void stopped(MinecraftServer server, HordeInstance instance) {
-		finish(server, instance);
 	}
 
 	@Override

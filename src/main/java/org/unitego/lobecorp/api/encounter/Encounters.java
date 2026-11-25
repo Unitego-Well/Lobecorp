@@ -25,7 +25,7 @@ public class Encounters {
 		var result = Hordes.start(level, type.hordeProfile().id(), request);
 		if (result.started()) {
 			var instance = HordeSavedData.get(level.getServer()).events().get(result.eventId());
-			instance.presentationEnabled(true);
+			instance.setEncounter(definition);
 			type.start(level.getServer(), instance);
 			HordeSavedData.get(level.getServer()).setDirty();
 		}
@@ -42,8 +42,8 @@ public class Encounters {
 	}
 
 	public static void finish(MinecraftServer server, HordeInstance instance) {
-		var definition = get(instance.profile());
-		if (instance.presentationEnabled() && definition != null) {
+		var definition = owner(instance);
+		if (definition != null) {
 			definition.finish(server, instance);
 		}
 	}
@@ -57,10 +57,15 @@ public class Encounters {
 
 	public static void skip(ServerPlayer player, UUID id) {
 		var instance = HordeSavedData.get(player.level().getServer()).events().get(id);
-		var definition = instance == null ? null : get(instance.profile());
-		if (instance != null && instance.presentationEnabled() && definition != null) {
+		var definition = instance == null ? null : owner(instance);
+		if (definition != null) {
 			definition.skip(player, id);
 		}
+	}
+
+	private static @Nullable IEncounterDefinition owner(HordeInstance instance) {
+		var id = instance.encounter();
+		return id == null ? null : get(id);
 	}
 
 	public static void clear(MinecraftServer server) {

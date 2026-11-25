@@ -1,19 +1,71 @@
 package org.unitego.lobecorp.world.horde;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
+import org.unitego.lobecorp.registry.world.horde.HordeProfiles;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 public class HordeRulesTest {
 	private static HordeRules rules() {
 		return new HordeRules(6000, 64, 8, 1, 3, 100, 100, 100,
 				40, 20, 5, 20, 8, 40, 4);
+	}
+
+	@Test
+	public void restoredAllocationLooksUpItsTargetOnlyInTheOriginalDimension() {
+		var id = UUID.randomUUID();
+		String domain = "minecraft:overworld|lobecorp:midnight_cleanup|sweepers";
+		var allocation = new HordeTargetAssignment(domain + "|" + id, domain, Level.OVERWORLD, id, Vec3.ZERO, rules());
+		var restored = HordeTargetAssignment.load(allocation.save());
+		var destination = mock(ServerLevel.class);
+		when(destination.dimension()).thenReturn(Level.NETHER);
+		assertNull(restored.targetIn(destination));
+		verify(destination, never()).getEntity(id);
+
+		var original = mock(ServerLevel.class);
+		var target = mock(LivingEntity.class);
+		when(original.dimension()).thenReturn(Level.OVERWORLD);
+		when(original.getEntity(id)).thenReturn(target);
+		when(target.isAlive()).thenReturn(true);
+		assertSame(target, restored.targetIn(original));
+	}
+
+	@Test
+	public void encounterOwnershipSurvivesDistinctIdsAndLegacyPresentationFlags() {
+		var profile = LcEncounters.MIDNIGHT_CLEANUP.get().get().hordeProfile();
+		HordeProfiles.register(profile);
+		var conflict = mock(IHordeProfile.class);
+		when(conflict.id()).thenReturn(profile.id());
+		assertThrows(IllegalArgumentException.class, () -> HordeProfiles.register(conflict));
+		assertSame(profile, HordeProfiles.get(profile.id()));
+
+		var owner = Identifier.parse("lobecorp:second_encounter");
+		var instance = new HordeInstance(UUID.randomUUID(), profile.id(), Level.OVERWORLD, rules(),
+				HordeRoute.create(List.of(Vec3.ZERO, new Vec3(16, 0, 0))));
+		assertNull(HordeInstance.load(instance.save()).encounter());
+		instance.setEncounter(owner);
+		assertEquals(owner, HordeInstance.load(instance.save()).encounter());
+		assertEquals(owner, HordeInstance.readEncounter(instance.header(), profile.id()));
+
+		var legacy = instance.save();
+		legacy.remove("encounter");
+		assertEquals(profile.id(), HordeInstance.load(legacy).encounter());
+		legacy.putBoolean("presentation", false);
+		assertNull(HordeInstance.load(legacy).encounter());
+		legacy.putString("encounter", "Invalid Owner");
+		assertNull(HordeInstance.load(legacy).encounter());
 	}
 
 	@Test

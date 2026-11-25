@@ -11,11 +11,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
+import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
@@ -386,6 +388,7 @@ public class HordeClient {
 		public int columns;
 		public boolean ready;
 		public boolean presentationEnabled;
+		public @Nullable Identifier encounter;
 		public int spawnCutoffTicks;
 		public boolean failed;
 		/// 本地显示间距在接收事件头时固定，不参与服务端规则或同步。
@@ -446,7 +449,8 @@ public class HordeClient {
 				columnSpacing = HordeVisualConfig.COLUMN_SPACING.get();
 			}
 			profile = Identifier.parse(tag.getStringOr("profile", ""));
-			presentationEnabled = tag.getBooleanOr("presentation", false);
+			encounter = HordeInstance.readEncounter(tag, profile);
+			presentationEnabled = encounter != null;
 			spawnCutoffTicks = tag.getIntOr("spawn_cutoff", 0);
 			rules = nextRules;
 			clock.synchronize(tag.getLongOr("tick", 0), level.getGameTime());

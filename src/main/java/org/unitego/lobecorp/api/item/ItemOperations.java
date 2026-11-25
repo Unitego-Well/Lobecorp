@@ -31,17 +31,19 @@ public interface ItemOperations {
 	static void receive(Player player, InteractionHand hand, ItemOperation operation,
 	                    ItemOperationPhase phase, long sequence) {
 		refreshSources(player);
+		receiveFromCurrentSource(player, hand, operation, phase, sequence);
+	}
+
+	private static void receiveFromCurrentSource(Player player, InteractionHand hand, ItemOperation operation,
+	                                             ItemOperationPhase phase, long sequence) {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		int key = ItemOperationState.key(hand, operation);
 		var source = state.sources().get(hand);
 		if (source == null || !(source.stack.getItem() instanceof IItemOperations item)) {
 			return;
 		}
-		var binding = item.operation(source.stack, operation, hand);
 		var session = state.sessions().get(key);
-		if (session != null) {
-			binding = session.binding;
-		}
+		var binding = session == null ? item.operation(source.stack, operation, hand) : session.binding;
 		if (binding == null) {
 			return;
 		}
@@ -129,9 +131,12 @@ public interface ItemOperations {
 			var session = state.sessions().get(ItemOperationState.key(input.hand(), input.operation()));
 			state.inputRules = session == null ? source.stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
 					: session.rules;
-			receive(player, input.hand(), input.operation(), input.phase(), input.sequence());
-			state.inputRules = null;
-			state.processingInput = 0;
+			try {
+				receiveFromCurrentSource(player, input.hand(), input.operation(), input.phase(), input.sequence());
+			} finally {
+				state.inputRules = null;
+				state.processingInput = 0;
+			}
 		}
 		long now = player.level().getGameTime();
 		for (var entry : List.copyOf(state.sessions().entrySet())) {

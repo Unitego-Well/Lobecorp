@@ -28,8 +28,8 @@ import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 
 public class ComprehensionBackCurioRenderer extends GeoCurioRenderer {
-	public ComprehensionBackCurioRenderer() {
-		super("comprehension_back");
+	public ComprehensionBackCurioRenderer(String itemPath) {
+		super(itemPath);
 		withRenderLayer(new GeoRenderLayer<EgoCurioItem, RenderData, HumanoidRenderState>(this) {
 			@Override
 			public void addPerBoneRender(RenderPassInfo<HumanoidRenderState> pass,

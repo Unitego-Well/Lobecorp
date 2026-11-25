@@ -50,7 +50,6 @@
 以下依据当前注册、组件及渲染源码核对；按用户“不需要兼容性 不需要兼容之前的”维护现行契约，不保留旧参数格式、旧包别名或错误 ID 别名。主代码和 Bench 编译、资源处理及 Data 通过；已只读核对两套 GEO 护甲图标及普通铁护甲占位生成输出，游戏及视觉未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
 
 - 饰品装备条件通过 `Supplier<? extends Item>` 与 `IArmorSuit` 引用武器和套装，避免以字符串反查。
-- 两套 GEO 护甲在注册时显式声明 `ArmorVisuals.GEO`，替代套装白名单；渲染与图标生成使用同一策略。`WeaponVisuals.textureOverride` 可显式覆盖纹理，悬钟声明原版 `textures/block/gold_block.png`。
 - `WeaponAttackSkill` 消费 `IWeaponAttackAnimation` 组件，由 `FixedWeaponAnimation`／`PairedWeaponAnimation` 选择动画；成对武器复用共享组件对象，不在通用技能内按具体武器集中分支。
 - `EgoWeaponSkills` 的注册基名用于自身命名，前后缀拼接留在注册辅助内部；Builder 保存类型化技能引用，不为命名反向依赖武器注册。
 - 动态条目按 logic 的配置能力严格解码，悬钟仅接受嵌套 timing、motion、range；参数缺省与类型错误分别处理，详见[实体技能](../entities/entity-skills.md#2026-11-14-动作逻辑与动态包装)。
@@ -69,18 +68,17 @@
 | `ProjectileShotComponent`、`HitscanShotComponent`、`ParadiseLostAttack` | 由技能调用的飞行、射线和地面尖刺算法 |
 | 命中与条件组件 | 持续伤害、减速、吸血、狩猎延长、受损回复、概率增益及当日击杀奖励分别包含执行方法 |
 | `ToolActionComponent` | 剑的原版挖掘规则及剑／斧动作与附魔能力；不引入铁制耐久。旧斧负挖掘速度仍标待适配 |
-| `WeaponVisuals` | 仅保存资源选择和动画片段名，不持有客户端渲染器 |
 
 武器组件位于 `world.item.component.weapon`，饰品组件位于 `world.item.component.curio`。组件是不可变功能定义，不能保存具体穿戴者的可变状态。`WeaponAttackPlan`、`EgoWeaponDamageContext` 和持续伤害来源 `DamageSourceSpec` 分别保存各自的运行结果。盔甲和武器的客户端渲染分别在 `client.item.armor` 和 `client.item.weapon`，通用物品操作在 `client.item.operation`，盔甲与饰品共享 `client.animation.LcEquipmentPose`。
 
-`ArmorModelGenerator` 和 `WeaponModelGenerator` 分别生成 `models/item/armor/` 和 `models/item/weapon/` 下的模型。武器的手写 `_special` 基础模型也放在 `models/item/weapon/`，玩家模型导出和 DataGen 共用基础模型 ID 的构造入口。物品定义仍在 `assets/lobecorp/items/`，按物品 ID 关联模型。
+武器、护甲和饰品通过 `ItemModelProvider` 按物品 ID 生成平面模型，分别放在 `models/item/weapon/`、`models/item/armor/` 和 `models/item/curio/`。物品定义位于 `assets/lobecorp/items/`，按物品 ID 关联模型。
 
 ### 装备资源接入
 
-- 武器在 `EgoWeaponItems` 声明 `WeaponVisuals.iconVisuals()`、`geoVisuals()` 或 `geoIconVisuals()`。平面图标路径为 `textures/item/weapon/<物品ID>.png`；Geo 表现读取 `geckolib/models/equipment/item/weapon/<名称>.geo.json`、`geckolib/textures/equipment/item/weapon/<名称>.png` 和 `models/item/weapon/<物品ID>_special.json`。如有物品自身的 GeckoLib 动画，放入 `geckolib/animations/equipment/item/weapon/` 并声明要使用的片段。拟态使用三维模型和独立的 GUI 图标。
-- 盔甲在 `EgoArmorItems` 按套装声明 `ArmorVisuals`，分别选择图标和穿戴 Geo。图标使用 `textures/item/armor/<部位物品ID>.png`，穿戴资源使用 `geckolib/models/equipment/item/armor/<套装>.geo.json` 和 `geckolib/textures/equipment/item/armor/<套装>.png`。
-- 饰品图标使用 `textures/item/curio/<物品ID>.png`，在 `CurioModelGenerator` 以物品注册项声明。穿戴模型与纹理位于 `geckolib/models/curio/` 与 `geckolib/textures/curio/`，由 `CurioRenderers` 关联饰品。理解背饰保留原有服务端模型和动画。
-- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。修改物品表现声明后运行 `runData` 更新物品定义。缺少资源声明的物品使用原版黑紫模型 `minecraft:builtin/missing`。
+- 武器 GUI 统一使用 `textures/item/weapon/<物品ID>.png`。内置资源有 `models/item/weapon/<物品ID>_special.json` 时，非 GUI 场景用该文件的变换和 GeckoLib 模型；缺省时全场景使用原版平面手持模型。Geo 的模型、纹理和动画在 `geckolib/` 对应资源目录的 `weapon/` 下按完整物品 ID 查找。红眼狩猎独立切换图标和纹理，并保留发光层。悬钟的纹理和武器动画由悬钟专用逻辑提供。
+- 护甲图标统一使用 `textures/item/armor/<部位物品ID>.png`。穿戴模型由客户端的 `EgoArmorRenderProvider` 按套装手动绑定，资源使用 `geckolib/models/armor/<套装ID>.geo.json` 和 `geckolib/textures/armor/<套装ID>.png`。
+- 饰品图标统一使用 `textures/item/curio/<物品ID>.png`。`CurioRenderers` 按完整物品 ID 查找内置的 `geckolib/models/curio/<物品ID>.geo.json`，存在时自动绑定，纹理从 `geckolib/textures/curio/<物品ID>.png` 加载。理解背饰由专用渲染器处理。
+- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。新增武器变换或修改物品模型生成规则后，运行 `runData` 更新物品定义。
 - `/lobecorp player_model export <名称>` 输出 Blockbench `4.10 / free` 工程。公共玩家骨架按 Bedrock 原生导入规则转换，保留可编辑方块、枢轴和 UV。左右手读取第三人称物品图层，使用原版或 GeckoLib 烘焙面及贴图，挂到 `left_item` 与 `right_item`。空手和失效手位保持空节点。
 - 持武器的待机、移动和双持组合集中声明在 `EgoWeaponHeldAnimations`。爱与恨星弹从发射者包围盒持武器侧的中点出发，使用锁定的身体偏航和瞄准俯仰，近战命中继续绑定物品骨骼。
 

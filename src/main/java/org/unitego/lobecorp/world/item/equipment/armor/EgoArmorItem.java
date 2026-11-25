@@ -5,8 +5,15 @@ import com.geckolib.animatable.client.GeoRenderProvider;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.armor.EgoArmorRenderProvider;
 
 import java.util.function.Consumer;
@@ -15,25 +22,32 @@ public class EgoArmorItem extends Item implements GeoItem {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final String suit;
 	private final ArmorType armorType;
-	private final ArmorVisuals visuals;
+	private final Component suitName;
 
-	public EgoArmorItem(Properties properties, String suit, ArmorType type, ArmorVisuals visuals) {
-		super(properties);
+	public EgoArmorItem(Properties properties, String suit, ArmorType type) {
+		this(properties, suit, type, Component.literal(suit));
+	}
+
+	public EgoArmorItem(Properties properties, String suit, ArmorType type, Component suitName) {
+		super(properties.component(DataComponents.EQUIPPABLE, Equippable.builder(type.getSlot())
+				.setEquipSound(SoundEvents.ARMOR_EQUIP_IRON)
+				.setAsset(ResourceKey.create(EquipmentAssets.ROOT_ID, Lobecorp.id("ego")))
+				.build()));
 		this.suit = suit;
 		this.armorType = type;
-		this.visuals = visuals;
+		this.suitName = suitName;
 	}
 
 	public String suit() {
 		return suit;
 	}
 
-	public ArmorType armorType() {
-		return armorType;
+	public Component suitName() {
+		return suitName;
 	}
 
-	public ArmorVisuals visuals() {
-		return visuals;
+	public ArmorType armorType() {
+		return armorType;
 	}
 
 	@Override
@@ -47,8 +61,6 @@ public class EgoArmorItem extends Item implements GeoItem {
 
 	@Override
 	public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
-		if (visuals.geo()) {
-			consumer.accept(new EgoArmorRenderProvider(suit));
-		}
+		consumer.accept(EgoArmorRenderProvider.forSuit(suit));
 	}
 }

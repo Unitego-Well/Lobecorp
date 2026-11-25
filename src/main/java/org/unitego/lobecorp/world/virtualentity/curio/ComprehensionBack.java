@@ -133,7 +133,7 @@ public class ComprehensionBack extends StaticVirtualEntity {
 		model = ComprehensionBackModel.of(animation.snapshot().content());
 		var display = new StaticVirtualEntity(VirtualEntityTypes.STATIC.get(), level());
 		display.mount(this, LcTransform.identity());
-		display.setModel(animation.id(), Lobecorp.id("geckolib/textures/curio/comprehension_back.png"));
+		display.setModel(animation.id(), Lobecorp.id("geckolib/textures/curio/comprehension_back_curios.png"));
 		display.setWorldRendered(false);
 		modelId = VirtualEntities.add(display).id();
 		markDirty();

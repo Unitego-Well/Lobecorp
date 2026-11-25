@@ -5,9 +5,10 @@ import com.geckolib.animatable.SingletonGeoAnimatable;
 import com.geckolib.animatable.client.GeoRenderProvider;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -24,7 +25,6 @@ import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.entity.skill.SkillControls;
@@ -43,6 +43,7 @@ import org.unitego.lobecorp.world.item.component.*;
 import org.unitego.lobecorp.world.item.component.weapon.*;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.NativeCrossbowAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.WeaponAttackDefinition;
@@ -132,7 +133,8 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			return ItemOperationBinding.CLICK;
 		}
 		if (operation != ItemOperation.ATTACK
-				|| attackDefinition() instanceof NativeCrossbowAttackDefinition) {
+				|| attackDefinition() instanceof NativeCrossbowAttackDefinition
+				|| attackDefinition() instanceof MeleeAttackDefinition) {
 			return null;
 		}
 		if (attackDefinition() instanceof RangedAttackDefinition ranged) {
@@ -252,6 +254,9 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		if (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL) {
 			return true;
 		}
+		if (attackDefinition() instanceof MeleeAttackDefinition) {
+			return false;
+		}
 		if (!canUse(player, player.getItemInHand(hand))) {
 			return false;
 		}
@@ -300,10 +305,6 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		} finally {
 			input.pinnedEntry = previousPin;
 		}
-	}
-
-	public WeaponVisuals visuals() {
-		return component(WeaponVisuals.class).orElseThrow();
 	}
 
 	public ItemStack heldStack(LivingEntity owner) {
@@ -389,22 +390,11 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		if (visuals().animations().isEmpty()) {
-			return;
-		}
-		var controller = new LcAnimationControllerBuilder<EgoWeaponItem>("weapon", 0,
-				state -> state.setAndContinue(RawAnimation.begin().thenLoop("idle")));
-		for (var clip : visuals().animations()) {
-			controller.triggerableAnim(clip, RawAnimation.begin().thenPlay(clip));
-		}
-		controllers.add(controller.build());
 	}
 
 	@Override
 	public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
-		if (visuals().geo()) {
-			consumer.accept(EgoWeaponRenderProvider.create(this));
-		}
+		consumer.accept(EgoWeaponRenderProvider.create(this));
 	}
 
 	public static class Builder {
@@ -412,6 +402,7 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		private final DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> registeredSkill;
 		private final DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> registeredAim;
 		private DangerLevel level;
+		private @Nullable String descriptionKey;
 		private float damage = Float.NaN;
 		private double speed = Double.NaN;
 		private VirtueRequirements requirements;
@@ -432,6 +423,11 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 
 		public String id() {
 			return id;
+		}
+
+		public Builder description(String key) {
+			descriptionKey = key;
+			return this;
 		}
 
 		public Builder level(DangerLevel value) {
@@ -528,9 +524,8 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 				throw new IllegalStateException("Incomplete weapon: " + id);
 			}
 			if (attack == null || components.stream().filter(IWeaponPattern.class::isInstance).count() != 1
-					|| components.stream().filter(TargetFilterComponent.class::isInstance).count() != 1
-					|| components.stream().filter(WeaponVisuals.class::isInstance).count() != 1) {
-				throw new IllegalStateException("Weapon must declare one attack, pattern, target filter and visuals: " + id);
+					|| components.stream().filter(TargetFilterComponent.class::isInstance).count() != 1) {
+				throw new IllegalStateException("Weapon must declare one attack, pattern and target filter: " + id);
 			}
 			var delivery = attack;
 			var assembled = new ArrayList<>(components);
@@ -565,7 +560,11 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			};
 			float savedDamage = damage;
 			double savedSpeed = speed;
+			var savedDescription = descriptionKey;
 			return properties -> {
+				if (savedDescription != null) {
+					properties.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(savedDescription))));
+				}
 				var tool = immutable.stream().filter(ToolActionComponent.class::isInstance)
 						.map(ToolActionComponent.class::cast).findFirst();
 				if (tool.isPresent()) {

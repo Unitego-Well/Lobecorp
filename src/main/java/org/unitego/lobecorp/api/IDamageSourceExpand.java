@@ -80,4 +80,9 @@ public interface IDamageSourceExpand {
 	default void addBypassesCooldow() {
 		lobecorp$add(DamageTypeTags.BYPASSES_COOLDOWN);
 	}
+
+	/// 禁用此伤害源触发的原版受伤击退。
+	default void lobecorp$disableHurtKnockback() {
+		lobecorp$add(DamageTypeTags.NO_KNOCKBACK);
+	}
 }

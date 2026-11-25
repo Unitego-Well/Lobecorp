@@ -3,6 +3,7 @@ package org.unitego.lobecorp.events.client;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -13,12 +14,19 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipComposer;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
-import org.unitego.lobecorp.registry.translation.EgoEquipmentTranslationKeys;
+import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
+import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
+import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.operation.ItemOperation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,16 +46,23 @@ public class EgoEquipmentTooltipEvents {
 			return;
 		}
 
-		var advanced = advancedLines(stack, event.getFlags(), tooltip);
 		var danger = DangerLevelUtil.get(stack)
 				.map(level -> Component.literal(level.name()).withColor(level.rgb()))
 				.orElse(null);
-		var requirements = requirementsLines(stack, event.getEntity());
-		if (ItemTooltipKeyMappings.detailed()) {
-			ItemTooltipComposer.normal(tooltip, danger, List.of(), Component.empty(), requirements, advanced);
+		var item = stack.getItem();
+		var supportsDetails = item instanceof EgoCurioItem || item instanceof IEgoWeapon || item instanceof EgoArmorItem;
+		if (supportsDetails && ItemTooltipKeyMappings.detailed()) {
+			ItemTooltipComposer.detailed(tooltip, tooltip.getFirst(), danger, skillLines(stack),
+					requirementsLines(stack, event.getEntity(), false));
 		} else {
-			ItemTooltipComposer.normal(tooltip, danger, pendingLines(stack), ItemTooltipKeyMappings.hint(),
-					requirements, advanced);
+			var hint = supportsDetails ? ItemTooltipKeyMappings.hint() : Component.empty();
+			var status = new ArrayList<Component>();
+			var pending = stack.get(LcDataComponents.EQUIPMENT_PENDING);
+			if (pending != null) {
+				pending.addToTooltip(status::add);
+			}
+			status.addAll(requirementsLines(stack, event.getEntity(), true));
+			ItemTooltipComposer.normal(tooltip, danger, hint, status, advancedLines(stack, event.getFlags(), tooltip));
 		}
 	}
 
@@ -74,32 +89,46 @@ public class EgoEquipmentTooltipEvents {
 		return List.of();
 	}
 
-	private static List<Component> descriptionLines(ItemStack stack) {
-		var lore = stack.get(DataComponents.LORE);
-		return lore == null ? List.of() : List.copyOf(lore.styledLines());
+	private static List<Component> skillLines(ItemStack stack) {
+		var lines = new ArrayList<Component>();
+		var skills = stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
+		var language = Language.getInstance();
+		skills.entries().forEach(entry -> {
+			var key = entry.logic().toLanguageKey("entity_skill");
+			var name = switch (entry.id().getPath()) {
+				case "primary" -> WeaponHintTranslationKeys.PRIMARY;
+				case "secondary" -> WeaponHintTranslationKeys.SECONDARY;
+				case "aim" -> WeaponHintTranslationKeys.AIM;
+				default -> WeaponHintTranslationKeys.UNKNOWN;
+			};
+			lines.add(language.has(key) ? Component.translatable(key)
+					: Component.translatable(name, entry.id().getPath()));
+			var description = entry.definition().map(IEntitySkill::descriptionKey).orElse(null);
+			if (description != null && language.has(description)) {
+				lines.add(Component.translatable(description).withStyle(ChatFormatting.GRAY));
+			} else {
+				entry.triggers().stream().map(trigger -> {
+					var operation = trigger.operation() == ItemOperation.ATTACK
+							? WeaponHintTranslationKeys.ATTACK : WeaponHintTranslationKeys.USE;
+					var gesture = switch (trigger.gesture()) {
+						case LONG_PRESS -> WeaponHintTranslationKeys.LONG;
+						case RELEASE -> WeaponHintTranslationKeys.RELEASE;
+						default -> WeaponHintTranslationKeys.SHORT;
+					};
+					return Component.translatable(gesture, Component.translatable(operation)).withStyle(ChatFormatting.GRAY);
+				}).distinct().forEach(lines::add);
+			}
+		});
+		return lines;
 	}
 
-	private static List<Component> requirementsLines(ItemStack stack, Player player) {
+	private static List<Component> requirementsLines(ItemStack stack, @Nullable Player player, boolean missingOnly) {
 		var requirements = stack.get(LcDataComponents.VIRTUE_REQUIREMENTS.get());
 		if (requirements == null) {
 			return List.of();
 		}
 		var lines = new ArrayList<Component>();
-		if (player != null && !requirements.canUse(player)) {
-			lines.add(Component.translatable(EgoEquipmentTranslationKeys.CANNOT_USE)
-					.withStyle(ChatFormatting.RED));
-		}
-		requirements.addToTooltip(lines::add);
-		return lines;
-	}
-
-	private static List<Component> pendingLines(ItemStack stack) {
-		var pending = stack.get(LcDataComponents.EQUIPMENT_PENDING.get());
-		if (pending == null) {
-			return List.of();
-		}
-		var lines = new ArrayList<Component>();
-		pending.addToTooltip(lines::add);
+		requirements.addToTooltip(lines::add, player, missingOnly);
 		return lines;
 	}
 }

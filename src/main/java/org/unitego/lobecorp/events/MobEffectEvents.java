@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.events;
 
+import net.minecraft.world.InteractionHand;
+
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.BucketItem;
@@ -23,6 +25,8 @@ import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.WeaponNativeAttack;
+import org.unitego.lobecorp.world.item.operation.IItemOperations;
+import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.level.CityDimensions;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
@@ -61,14 +65,16 @@ public class MobEffectEvents {
 			event.setCanceled(true);
 		}
 
-		if (!event.isCanceled() && !event.getEntity().level().isClientSide()
-				&& event.getEntity().getMainHandItem().getItem() instanceof IEgoWeapon weapon) {
-			if (!WeaponNativeAttack.active(event.getEntity())) {
+		var player = event.getEntity();
+		var stack = player.getMainHandItem();
+		if (!event.isCanceled() && !player.level().isClientSide() && stack.getItem() instanceof IEgoWeapon weapon) {
+			if (!WeaponNativeAttack.active(player) && weapon instanceof IItemOperations operations
+					&& operations.operation(stack, ItemOperation.ATTACK, InteractionHand.MAIN_HAND) != null) {
 				event.setCanceled(true);
-			} else if (!weapon.canUse(event.getEntity())) {
+			} else if (!weapon.canUse(player, stack)) {
 				event.setCanceled(true);
 			} else {
-				EgoWeaponUtil.beginCombat(event.getEntity(), weapon);
+				EgoWeaponUtil.beginCombat(player, weapon);
 			}
 		}
 

@@ -31,18 +31,18 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 		super(new GeoModel<>() {
 			@Override
 			public Identifier getModelResource(GeoRenderState state) {
-				return Lobecorp.id("equipment/item/armor/" + suit);
+				return Lobecorp.id("armor/" + suit);
 			}
 
 			@Override
 			public Identifier getTextureResource(GeoRenderState state) {
-				return Lobecorp.id("geckolib/textures/equipment/item/armor/" + suit + ".png");
+				return Lobecorp.id("geckolib/textures/armor/" + suit + ".png");
 			}
 
 			@Override
 			public Identifier getAnimationResource(EgoArmorItem item) {
 				// 来源护甲没有动画；该资源仅为空 animations 元数据适配。
-				return Lobecorp.id("equipment/item/armor/" + suit);
+				return Lobecorp.id("armor/" + suit);
 			}
 		});
 	}

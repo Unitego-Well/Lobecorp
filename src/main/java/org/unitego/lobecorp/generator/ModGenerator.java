@@ -11,7 +11,7 @@ import org.unitego.lobecorp.generator.model.ItemModelProvider;
 import org.unitego.lobecorp.generator.tag.DamageTypeTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntitySkillTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntityTypeTagGenerator;
-import org.unitego.lobecorp.generator.tag.EquipmentItemTagGenerator;
+import org.unitego.lobecorp.generator.tag.ItemTagGenerator;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 
 import java.util.concurrent.CompletableFuture;
@@ -35,7 +35,7 @@ public class ModGenerator {
 		build(event, new EntityTypeTagGenerator(packOutput, registries));
 		build(event, new DamageTypeTagGenerator(packOutput, registries));
 		build(event, new EntitySkillTagGenerator(packOutput, registries));
-		build(event, new EquipmentItemTagGenerator(packOutput, registries));
+		build(event, new ItemTagGenerator(packOutput, registries));
 	}
 
 	private static void client(GatherDataEvent.Client event, CompletableFuture<HolderLookup.Provider> lookupProvider, DataGenerator generator, PackOutput packOutput) {

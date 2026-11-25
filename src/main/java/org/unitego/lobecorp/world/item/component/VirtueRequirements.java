@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.item.component;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForgeMod;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.virtue.VirtueRating;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
@@ -93,9 +95,7 @@ public record VirtueRequirements(List<Rule> rules) {
 			return true;
 		}
 		for (var rule : rules) {
-			double actual = rule.scale() == Scale.RATING
-					? rating(entity, rule.target()) : rawValue(entity, rule.target());
-			if (!rule.matches(actual)) {
+			if (!matches(entity, rule)) {
 				return false;
 			}
 		}
@@ -104,19 +104,42 @@ public record VirtueRequirements(List<Rule> rules) {
 	}
 
 	public void addToTooltip(Consumer<Component> tooltipAdder) {
+		addToTooltip(tooltipAdder, null, false);
+	}
+
+	public void addToTooltip(Consumer<Component> tooltipAdder, @Nullable Player player, boolean missingOnly) {
 		if (rules.isEmpty()) {
 			return;
 		}
-
-		tooltipAdder.accept(Component.translatable(EquipmentRequirementTranslationKeys.TITLE));
+		var check = player != null && !player.isCreative();
+		if (!missingOnly) {
+			tooltipAdder.accept(Component.translatable(EquipmentRequirementTranslationKeys.TITLE));
+		}
 		for (var rule : rules) {
-			tooltipAdder.accept(Component.translatable(
+			var missing = check && !matches(player, rule);
+			var target = Component.translatable(rule.target().translationKey());
+			if (missingOnly) {
+				if (missing) {
+					var threshold = rule.scale() == Scale.RATING && rule.comparison() == Comparison.AT_LEAST
+							? Component.literal(rule.displayValue(rule.values().getFirst())) : rule.description();
+					tooltipAdder.accept(Component.translatable(EquipmentRequirementTranslationKeys.MISSING, target, threshold)
+							.withStyle(ChatFormatting.RED));
+				}
+				continue;
+			}
+			var line = Component.translatable(
 					EquipmentRequirementTranslationKeys.ENTRY,
-					Component.translatable(rule.target().translationKey()),
+					target,
 					Component.translatable(rule.scale() == Scale.RATING
 							? EquipmentRequirementTranslationKeys.RATING : EquipmentRequirementTranslationKeys.RAW_VALUE),
-					rule.description()));
+					rule.description());
+			tooltipAdder.accept(missing ? line.withStyle(ChatFormatting.RED) : line);
 		}
+	}
+
+	private static boolean matches(LivingEntity entity, Rule rule) {
+		return rule.matches(rule.scale() == Scale.RATING
+				? rating(entity, rule.target()) : rawValue(entity, rule.target()));
 	}
 
 	public enum Target implements StringRepresentable {

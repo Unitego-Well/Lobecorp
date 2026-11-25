@@ -95,14 +95,18 @@ public class ItemOperationInput {
 			}
 
 			var stack = player.getItemInHand(hand);
-			if (!(stack.getItem() instanceof IItemOperations item) || item.operation(stack, operation, hand) == null) {
+			if (!(stack.getItem() instanceof IItemOperations item)) {
+				continue;
+			}
+			var binding = item.operation(stack, operation, hand);
+			if (binding == null) {
 				continue;
 			}
 			consumed = true;
 			int key = ItemOperationState.key(hand, operation);
 			if (!ACTIVE.containsKey(key)) {
 				var active = new Active(hand, operation, stack, nextSequence++, player.tickCount,
-						item.operation(stack, operation, hand));
+						binding);
 				ACTIVE.put(key, active);
 				send(active, ItemOperationPhase.PRESS);
 			}

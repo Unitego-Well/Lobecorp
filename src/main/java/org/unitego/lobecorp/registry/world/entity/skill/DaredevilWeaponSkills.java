@@ -6,6 +6,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.bus.api.IEventBus;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.translation.LangHandler;
+import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.unitego.lobecorp.Lobecorp;
@@ -19,7 +20,10 @@ import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSpecialSk
 public interface DaredevilWeaponSkills {
 	DeferredRegister<IEntitySkill<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.ENTITY_SKILL);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> LIFE_FOR_A_DAREDEVIL = register(
-			"equipment/life_for_a_daredevil", "Life for a Daredevil", "决死之心·连击", LifeForADaredevilSkill::new,
+			"equipment/life_for_a_daredevil", "Life for a Daredevil", "决死之心·连击",
+			TranslationRegistry.register("entity_skill.lobecorp.equipment.life_for_a_daredevil.description",
+					"Chain successive attacks into a combo.", "连续攻击可接续成一套连击。"),
+			LifeForADaredevilSkill::new,
 			p -> p
 					.windupTicks(1)
 					.durationTicks(40)
@@ -29,6 +33,8 @@ public interface DaredevilWeaponSkills {
 					.effects(new SkillEffectEntry("contact", SkillEffects.WEAPON, 1)));
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> LIFE_FOR_A_DAREDEVIL_SPECIAL = register(
 			"equipment/life_for_a_daredevil_special", "Life for a Daredevil Special", "决死之心·特殊攻击",
+			TranslationRegistry.register("entity_skill.lobecorp.equipment.life_for_a_daredevil_special.description",
+					"Deliver a special attack with two strike windows.", "发动具有两段命中窗口的特殊攻击。"),
 			LifeForADaredevilSpecialSkill::new,
 			p -> p
 					.windupTicks(1)
@@ -42,11 +48,11 @@ public interface DaredevilWeaponSkills {
 	}
 
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> register(
-			String name, String enUs, String zhCn,
+			String name, String enUs, String zhCn, String descriptionKey,
 			Function<EntitySkill.Properties, ? extends EntitySkill<Player>> factory,
 			UnaryOperator<EntitySkill.Properties> properties) {
 		var holder = REGISTER.register(name, id -> {
-			var configuration = properties.apply(new EntitySkill.Properties()).id(id);
+			var configuration = properties.apply(new EntitySkill.Properties().description(descriptionKey)).id(id);
 			return configuration.wrap(factory.apply(configuration));
 		});
 		LangHandler.creates(REGISTER.getNamespace(), LangHandler.translationKey("entity_skill", name), enUs, zhCn);

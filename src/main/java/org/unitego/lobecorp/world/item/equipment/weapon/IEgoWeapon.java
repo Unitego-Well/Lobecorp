@@ -10,7 +10,6 @@ import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.item.component.weapon.AttackCadenceComponent;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponComponent;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponPattern;
-import org.unitego.lobecorp.world.item.component.weapon.WeaponVisuals;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
@@ -41,10 +40,6 @@ public interface IEgoWeapon {
 
 	default AttackCadenceComponent cadence() {
 		return component(AttackCadenceComponent.class).orElseThrow();
-	}
-
-	default WeaponVisuals visuals() {
-		return component(WeaponVisuals.class).orElseThrow();
 	}
 
 	default IEntitySkill<Player> attackSkill() {

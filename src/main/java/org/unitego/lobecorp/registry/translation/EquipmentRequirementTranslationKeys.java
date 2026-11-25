@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry.translation;
 public interface EquipmentRequirementTranslationKeys {
 	String TITLE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.title", "Usage requirements", "使用要求");
 	String ENTRY = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.entry", "%s (%s): %s", "%s（%s）：%s");
+	String MISSING = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.missing", "Requires %s %s", "需要%s %s");
 	String FORTITUDE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.fortitude", "Fortitude", "勇气");
 	String PRUDENCE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.prudence", "Prudence", "谨慎");
 	String TEMPERANCE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.temperance", "Temperance", "自律");

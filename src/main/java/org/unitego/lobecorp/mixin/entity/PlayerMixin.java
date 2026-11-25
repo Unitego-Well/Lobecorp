@@ -9,15 +9,19 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.ContainerUser;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -25,10 +29,12 @@ import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
-import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 @Mixin(Player.class)
 public abstract class PlayerMixin extends Avatar implements ContainerUser {
+	@Unique
+	private boolean lobecorp$offhandStab;
+
 	protected PlayerMixin(EntityType<? extends LivingEntity> type, Level level) {
 		super(type, level);
 	}
@@ -51,15 +57,36 @@ public abstract class PlayerMixin extends Avatar implements ContainerUser {
 	@WrapOperation(method = "attack", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
 	private double lobecorp$useMainHandAttackDamage(Player player, Holder<Attribute> attribute, Operation<Double> original) {
-		return player.getWeaponItem().getItem() instanceof IEgoWeapon
-				? HandAttackAttributeUtil.damage(player, InteractionHand.MAIN_HAND) : original.call(player, attribute);
+		var damage = original.call(player, attribute);
+		return attribute.equals(Attributes.ATTACK_DAMAGE)
+				? damage + HandAttackAttributeUtil.damageBonus(player, InteractionHand.MAIN_HAND) : damage;
 	}
 
 	@WrapOperation(method = "getCurrentItemAttackStrengthDelay", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
 	private double lobecorp$useMainHandAttackSpeed(Player player, Holder<Attribute> attribute, Operation<Double> original) {
-		return player.getMainHandItem().getItem() instanceof IEgoWeapon
-				? HandAttackAttributeUtil.usableSpeed(player, InteractionHand.MAIN_HAND) : original.call(player, attribute);
+		var speed = original.call(player, attribute);
+		var hand = lobecorp$offhandStab ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+		var bonus = HandAttackAttributeUtil.speedBonus(player, hand);
+		return bonus == 0.0 ? speed : Math.max(HandAttackAttributeUtil.MINIMUM_SPEED, speed + bonus);
+	}
+
+	@WrapMethod(method = "stabAttack")
+	private boolean lobecorp$useStabbingHand(EquipmentSlot slot, Entity target, float baseDamage, boolean dealsDamage,
+	                                        boolean dealsKnockback, boolean dismounts, Operation<Boolean> original) {
+		if (slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND) {
+			return original.call(slot, target, baseDamage, dealsDamage, dealsKnockback, dismounts);
+		}
+
+		var previous = lobecorp$offhandStab;
+		lobecorp$offhandStab = slot == EquipmentSlot.OFFHAND;
+		var hand = lobecorp$offhandStab ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+		try {
+			var damage = (float) (baseDamage + HandAttackAttributeUtil.damageBonus(this, hand));
+			return original.call(slot, target, damage, dealsDamage, dealsKnockback, dismounts);
+		} finally {
+			lobecorp$offhandStab = previous;
+		}
 	}
 
 	@WrapOperation(method = "getProjectile", at = @At(value = "INVOKE",

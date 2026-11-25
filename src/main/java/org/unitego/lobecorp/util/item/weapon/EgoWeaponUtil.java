@@ -177,6 +177,9 @@ public class EgoWeaponUtil {
 		if (bypass) {
 			source.addBypassesCooldow();
 		}
+		if (weapon.attackDefinition().remote() && weapon.component(NoRangedKnockbackComponent.class).isPresent()) {
+			source.lobecorp$disableHurtKnockback();
+		}
 		float amount = modifiedDamage(owner, weapon, stack, base);
 		var recovery = weapon.component(PlayerChannelRecoveryComponent.class);
 		if (recovery.isPresent() && recovery.get().recover(target, channels, amount)) {

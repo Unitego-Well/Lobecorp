@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.entity.skill.SkillControls;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
@@ -23,6 +24,10 @@ public interface IEntitySkill<T extends LivingEntity> extends ISkillAction<T> {
 
 	default IEntitySkill<T> definition() {
 		return this;
+	}
+
+	default @Nullable String descriptionKey() {
+		return null;
 	}
 
 	default Identifier cooldownKey() {

@@ -20,11 +20,19 @@ public class HandAttackAttributeUtil {
 	}
 
 	public static float damage(LivingEntity owner, InteractionHand hand) {
-		return (float) (value(owner, Attributes.ATTACK_DAMAGE) + value(owner, damageAttribute(hand)));
+		return (float) (value(owner, Attributes.ATTACK_DAMAGE) + damageBonus(owner, hand));
+	}
+
+	public static double damageBonus(LivingEntity owner, InteractionHand hand) {
+		return value(owner, damageAttribute(hand));
 	}
 
 	public static double speed(LivingEntity owner, InteractionHand hand) {
-		return value(owner, Attributes.ATTACK_SPEED) + value(owner, speedAttribute(hand));
+		return value(owner, Attributes.ATTACK_SPEED) + speedBonus(owner, hand);
+	}
+
+	public static double speedBonus(LivingEntity owner, InteractionHand hand) {
+		return value(owner, speedAttribute(hand));
 	}
 
 	public static double usableSpeed(LivingEntity owner, InteractionHand hand) {

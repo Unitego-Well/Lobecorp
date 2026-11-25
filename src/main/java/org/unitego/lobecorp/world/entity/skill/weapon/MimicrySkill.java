@@ -17,6 +17,7 @@ import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
@@ -28,6 +29,7 @@ import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.registry.world.entity.skill.MimicryWeaponSkills;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
@@ -148,7 +150,10 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		action.stopPlayback();
 		action.motion = motion;
 		if (!player.level().isClientSide()) {
-			action.animation = LcServerAnimations.play(player, player.getMainArm() == HumanoidArm.LEFT ? motion.left : motion.right);
+			var source = action.source;
+			var arm = LcHeldItemTrack.arm(player, source.hand());
+			action.animation = LcServerAnimations.playHeld(player, arm == HumanoidArm.LEFT ? motion.left : motion.right,
+					source.hand(), source.stack());
 			if (action.animation == null || action.animation.isStopped()) {
 				EntitySkillUtil.cancelRuntime(player, runtime, true);
 				return;
@@ -174,7 +179,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		boolean continueCharging = action.attackHeld && action.motion.canChargeAfter();
 		EntitySkillUtil.endRuntime(runtime, runtime.skill().recoveryTicks());
 		if (continueCharging) {
-			WeaponSkillUtil.cast(player, action.source.weapon(), action.source.hand(), MimicryWeaponSkills.ATTACK.get());
+			WeaponSkillUtil.cast(player, action.source.weapon(), action.source.hand(), runtime.skill());
 		}
 	}
 
@@ -322,7 +327,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		if (control.equals(ATTACK_PRESS)) {
 			if (action.guarding()) {
 				if (owner.level().getGameTime() - action.guardStarted < GUARD_TICKS) {
-					return WeaponSkillUtil.cast(owner, action.source.weapon(), action.source.hand(), MimicryWeaponSkills.ATTACK.get());
+					return WeaponSkillUtil.castEntry(owner, action.source.weapon(), action.source.hand(), ItemSkills.PRIMARY);
 				}
 				return true;
 			}

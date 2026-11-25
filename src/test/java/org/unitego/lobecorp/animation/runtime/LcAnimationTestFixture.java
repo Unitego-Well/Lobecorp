@@ -1,12 +1,14 @@
 package org.unitego.lobecorp.animation.runtime;
 
+import com.geckolib.cache.animation.BakedAnimations;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.packs.resources.CloseableResourceManager;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.level.Level;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.definition.ILcAnimationBehavior;
 import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
@@ -14,17 +16,26 @@ import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 
-import java.util.NoSuchElementException;
+import java.io.ByteArrayInputStream;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -46,21 +57,17 @@ public class LcAnimationTestFixture implements AutoCloseable {
 
 	private final AtomicLong clock = new AtomicLong();
 	private final ServerLevel level;
+	private final TestResources resources;
+	private boolean closed;
 
 	public LcAnimationTestFixture() {
 		this(true);
 	}
 
 	public LcAnimationTestFixture(boolean looping) {
-		var resources = new TestResources(ANIMATION.formatted(looping));
-		var managers = mock(ReloadableServerResources.class);
-		when(managers.getListener(LcAnimationResources.KEY)).thenReturn(resources);
-		var serverResources = new MinecraftServer.ReloadableResources(mock(CloseableResourceManager.class), managers);
-		var server = mock(MinecraftServer.class);
-		when(server.getServerResources()).thenReturn(serverResources);
 		level = mock(ServerLevel.class);
-		when(level.getServer()).thenReturn(server);
 		when(level.getGameTime()).thenAnswer(_ -> clock.get());
+		resources = new TestResources(ANIMATION.formatted(looping));
 	}
 
 	public ServerLevel level() {
@@ -93,28 +100,84 @@ public class LcAnimationTestFixture implements AutoCloseable {
 
 	@Override
 	public void close() {
+		if (closed) {
+			return;
+		}
+		closed = true;
 		try {
-			LcServerAnimations.clear(level);
+			try {
+				LcServerAnimations.clear(level);
+			} finally {
+				LcAttachments.clear(level);
+			}
 		} finally {
-			LcAttachments.clear(level);
+			resources.restore();
 		}
 	}
 
-	@NullMarked
 	private static class TestResources extends LcAnimationResources {
-		private final LcAnimationContent content;
+		private static final VarHandle CURRENT = field(LcAnimationResources.class, "current", LcAnimationResources.class);
+		private static final VarHandle DERIVED = field(LcGeckoResources.class, "SERVER_DERIVED", Map.class);
+		private static final VarHandle BAKED = field(LcGeckoResources.class, "SERVER_BAKED", Map.class);
+		private final @Nullable LcAnimationResources previous = (LcAnimationResources) CURRENT.getVolatile();
+		private final Map<String, LcAnimationContent> derived = Map.copyOf(derivedCache());
+		private final Map<Identifier, BakedAnimations> baked = Map.copyOf(bakedCache());
 
 		private TestResources(String animation) {
-			content = LcAnimationContent.of(RESOURCE, RESOURCE, MODEL, animation);
+			var pack = mock(PackResources.class);
+			var models = new HashMap<Identifier, Resource>();
+			var animations = new HashMap<Identifier, Resource>();
+			addResource(models, pack, RESOURCE, MODEL_DIRECTORY, ".geo.json", MODEL);
+			addResource(animations, pack, RESOURCE, ANIMATION_DIRECTORY, ".animation.json", animation);
+			for (var reference : LcAnimationDefinitions.mirrored()) {
+				var definition = reference.resolve();
+				addResource(models, pack, definition.modelId(), MODEL_DIRECTORY, ".geo.json", null);
+				addResource(animations, pack, definition.animationId(), ANIMATION_DIRECTORY, ".animation.json", null);
+			}
+			var manager = mock(ResourceManager.class);
+			when(manager.listResources(eq(MODEL_DIRECTORY), any())).thenReturn(models);
+			when(manager.listResources(eq(ANIMATION_DIRECTORY), any())).thenReturn(animations);
+			var profiler = InactiveProfiler.INSTANCE;
+			try {
+				apply(prepare(manager, profiler), manager, profiler);
+			} catch (RuntimeException | Error failure) {
+				restore();
+				throw failure;
+			}
 		}
 
-		@Override
-		public LcAnimationContent resolve(Identifier modelId, Identifier animationId) {
-			if (!RESOURCE.equals(modelId) || !RESOURCE.equals(animationId)) {
-				throw new NoSuchElementException(modelId + "/" + animationId);
+		private static VarHandle field(Class<?> owner, String name, Class<?> type) {
+			try {
+				return MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStaticVarHandle(owner, name, type);
+			} catch (ReflectiveOperationException exception) {
+				throw new ExceptionInInitializerError(exception);
 			}
+		}
 
-			return content;
+		@SuppressWarnings("unchecked")
+		private static Map<String, LcAnimationContent> derivedCache() {
+			return (Map<String, LcAnimationContent>) DERIVED.get();
+		}
+
+		@SuppressWarnings("unchecked")
+		private static Map<Identifier, BakedAnimations> bakedCache() {
+			return (Map<Identifier, BakedAnimations>) BAKED.get();
+		}
+
+		private static void addResource(Map<Identifier, Resource> files, PackResources pack, Identifier id,
+		                                String directory, String suffix, @Nullable String text) {
+			var file = id.withPath(directory + "/" + id.getPath() + suffix);
+			files.computeIfAbsent(file, key -> new Resource(pack, () -> text == null
+					? Objects.requireNonNull(LcAnimationTestFixture.class.getResourceAsStream("/data/" + key.getNamespace() + "/" + key.getPath()), key::toString)
+					: new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8))));
+		}
+
+		private void restore() {
+			derivedCache().clear();
+			derivedCache().putAll(derived);
+			bakedCache().clear();
+			bakedCache().putAll(baked);
+			CURRENT.setVolatile(previous);
 		}
 	}
 

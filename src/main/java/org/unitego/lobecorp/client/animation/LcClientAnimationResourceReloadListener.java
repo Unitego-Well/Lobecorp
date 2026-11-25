@@ -45,11 +45,10 @@ public class LcClientAnimationResourceReloadListener implements PreparableReload
 			return;
 		}
 
-		if (prepared.index() == null) {
+		if (prepared.index() == null || !LcClientAnimationResources.install(prepared.index())) {
 			return;
 		}
 
-		LcClientAnimationResources.install(prepared.index());
 		var mirrored = new LinkedHashMap<Identifier, BakedAnimations>();
 		for (var reference : LcAnimationDefinitions.mirrored()) {
 			var content = LcClientAnimationResources.localContent(reference);
@@ -63,6 +62,7 @@ public class LcClientAnimationResourceReloadListener implements PreparableReload
 		}
 		LcGeckoResources.installAnimations(mirrored);
 		LcClientAnimationResources.adoptAnimations(GeckoLibResources.getBakedAnimations());
+		LcClientAnimations.resourcesReloaded();
 		if (prepared.index().failureCount() > 0) {
 			Lobecorp.LOGGER.warn("客户端动画资源准备完成，{} 项失败：{}",
 					prepared.index().failureCount(), prepared.index().failures());

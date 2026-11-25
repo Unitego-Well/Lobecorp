@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.animation;
 
 import com.google.gson.JsonParser;
 import com.geckolib.loading.definition.geometry.Geometry;
+import com.geckolib.loading.definition.animation.ActorAnimations;
 
 
 import com.geckolib.cache.BakedAnimationCache;
@@ -193,14 +194,14 @@ public class LcClientAnimationResources {
 		});
 	}
 
-	public static void discardContentPreparation(String version) {
-		CONTENT_PREPARATIONS.remove(version);
-	}
-
 	public static boolean hasPreparedClip(LcAnimationContent content, String name) {
+		refresh();
 		var preparation = prepareContent(content);
-		return preparation.model() != null && preparation.skeleton() != null && preparation.clips().containsKey(
-				new LcClientAnimationResourceIndex.ContentClipKey(content.version(), name));
+		if ((preparation.model() == null || preparation.skeleton() == null) && localSkeleton(content) == null) {
+			return false;
+		}
+		return preparation.clips().containsKey(new LcClientAnimationResourceIndex.ContentClipKey(content.version(), name))
+				|| visualClip(content, name) != null;
 	}
 
 	public static LcSkeleton skeleton(LcAnimationContent content) {
@@ -284,14 +285,8 @@ public class LcClientAnimationResources {
 
 		try {
 			var baked = GeckoLibResources.getBakedAnimations().cache().get(content.animationId());
-			LcAnimationClip.Batch parsed;
-			if (baked != null) {
-				var clips = new HashMap<String, LcAnimationClip>();
-				baked.animations().forEach((name, animation) -> clips.put(name, LcAnimationClip.baked(animation)));
-				parsed = new LcAnimationClip.Batch(clips, Map.of());
-			} else {
-				parsed = LcAnimationClip.parseAll(json);
-			}
+			var definitions = ActorAnimations.GSON.fromJson(json, ActorAnimations.class);
+			var parsed = LcClientAnimationResourceIndex.clips(definitions, baked);
 			var batch = new LcClientAnimationResourceIndex.LocalClipBatch(parsed.clips(), parsed.failures(), key);
 			LOCAL_CLIP_BATCHES.put(key, batch);
 			if (!parsed.failures().isEmpty()) {
@@ -347,13 +342,13 @@ public class LcClientAnimationResources {
 	}
 
 	/// 发布一个已经完整建立的本地资源代次；旧代次迟到不会覆盖新代次。
-	public static void install(LcClientAnimationResourceIndex prepared) {
+	public static boolean install(LcClientAnimationResourceIndex prepared) {
 		Objects.requireNonNull(prepared);
 		if (prepared.revision() <= lastPublishedRevision
 				|| prepared.revision() != latestRequestedRevision
 				|| prepared.modelGeneration() != GeckoLibResources.getBakedModels()
 				|| prepared.animationGeneration() != GeckoLibResources.getBakedAnimations()) {
-			return;
+			return false;
 		}
 
 		lastPublishedRevision = prepared.revision();
@@ -367,8 +362,10 @@ public class LcClientAnimationResources {
 		SKELETONS.clear();
 		MIRROR_SOURCES.clear();
 		MIRRORED_VISUAL_CONTENT.clear();
+		CONTENT_PREPARATIONS.values().removeIf(value -> value.model() == null || !value.failures().isEmpty());
 		playerRig = null;
 		playerRigLoaded = false;
+		return true;
 	}
 
 	/// 当前已发布的本地资源代次，供只读诊断和测试观察。

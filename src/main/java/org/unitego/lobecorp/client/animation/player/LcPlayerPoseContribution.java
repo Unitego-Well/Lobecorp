@@ -10,6 +10,7 @@ import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +104,18 @@ public abstract class LcPlayerPoseContribution {
 		return target instanceof Stack stack ? stack.inputs.get(index) : target;
 	}
 
+	protected LcPlayerPoseContribution withoutBones(Set<String> bones) {
+		if (this == NONE) {
+			return this;
+		}
+		if (this instanceof WithoutBones filtered) {
+			var excluded = new HashSet<>(filtered.excluded);
+			excluded.addAll(bones);
+			return new WithoutBones(filtered.source, excluded);
+		}
+		return new WithoutBones(this, bones);
+	}
+
 	public record Evaluation(LcPlayerModelPose pose, LcPlayerPoseContribution displayed,
 	                         LcPlayerPoseContribution origin) {
 	}
@@ -132,6 +145,31 @@ public abstract class LcPlayerPoseContribution {
 		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
 			var result = new LinkedHashMap<String, Factors>();
 			reference.parts().keySet().forEach(bone -> result.put(bone, Factors.identity()));
+			return result;
+		}
+	}
+
+	private static class WithoutBones extends LcPlayerPoseContribution {
+		private final LcPlayerPoseContribution source;
+		private final Set<String> excluded;
+
+		private WithoutBones(LcPlayerPoseContribution source, Set<String> excluded) {
+			this.source = source;
+			this.excluded = Set.copyOf(excluded);
+		}
+
+		@Override
+		public Evaluation evaluate(LcPlayerModelPose base, LcPlayerModelPose reference) {
+			var result = source.evaluate(base, reference);
+			var parts = new LinkedHashMap<>(result.pose().parts());
+			excluded.forEach(bone -> parts.computeIfPresent(bone, (name, _) -> base.parts().get(name)));
+			return new Evaluation(new LcPlayerModelPose(parts), this, this);
+		}
+
+		@Override
+		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
+			var result = new LinkedHashMap<>(source.factors(reference));
+			excluded.forEach(bone -> result.replace(bone, Factors.identity()));
 			return result;
 		}
 	}

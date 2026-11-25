@@ -241,11 +241,14 @@ AI 或获得对所有原版移动的独占权。
 
 `LcAnimationStatePayload` 在首次播放或追踪时发送完整状态，之后按字段组发送增量。参数可单独新增、更新或删除；正常时钟推进不触发发包，暂停、跳转和停止带上新的时钟基准。协议 `53` 增加服务端行为显式拥有的骨骼覆盖，覆盖值或集合变更时才发送这一字段，空集合用于清除旧覆盖。素材骨骼姿态由客户端自行采样；服务端动画回调只在服务端执行。`LcAnimationRemovePayload` 移除播放；附件与物品仍由独立的 `LcAttachmentStatePayload` 管理。
 
-远程连接通过 `LcAnimationContentPayload` 按 24 KiB 分块传输模型与动画定义对象。集成服内存连接直接交接独立的定义副本，不发送资源包。客户端先合并状态，资源重组、版本校验和片段准备成功后才安装；远程失败可按可见实例限频重发。实体播放发送给跟踪该实体的玩家及其自身；无
-sourceEntity 的通用 owner 播放发送给该 Level 的玩家。新加入追踪时发送当前快照，不回放历史时间点行为；失去可见性或播放移除时发送移除消息。缓存只在当前连接内存在，不写磁盘资源包。
+远程连接通过 `LcAnimationContentPayload` 按 24 KiB 分块传输模型与动画定义。集成服内存连接直接交接独立的定义副本。客户端合并状态，验证内容版本，待视觉骨架和片段可用后安装。分块缺失或传输停滞时，远程连接按可见实例限频请求重发。完整内容的准备与重载恢复见[客户端重载与采样](geckolib-resources.md#客户端重载与采样)。
+
+开始追踪时，服务端从目标实体索引读取其活动播放及尚在淡出的终止快照，向该玩家发送完整状态。终止快照保留原停止时刻，以当前服务端 tick 定位剩余淡出时间。随后依据该连接已经收到的动画同步附件。帧末统一处理本维度其余可见播放、无实体来源的世界播放和附件变化。停止追踪时先移除该实体的动画，再更新附件。[服务端播放索引](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcServerAnimations.java) · [追踪与发送](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationSync.java)
 
 发送缓存按连接身份保存，玩家死亡重生替换 ServerPlayer 时仍保留已发送实例历史，以便移除旧帧。停止追踪只清理客户端播放帧，独立显示登记保留，重新追踪可用相同
 UUID 恢复显示。
+
+2026-11-26 的运行时 JUnit 共 20 项通过，包括持物绑定全量及增量的网络编解码、按实体读取活动和终止快照，以及嵌套测试结束后恢复原仓库。夹具通过生产资源监听器准备并发布模型与片段，退出时恢复先前的资源代次与派生缓存。[运行时回归](../../../src/test/java/org/unitego/lobecorp/animation/runtime/LcAnimationRuntimeTest.java) · [资源夹具](../../../src/test/java/org/unitego/lobecorp/animation/runtime/LcAnimationTestFixture.java)
 
 客户端本地资源包可在标准 GeckoLib 路径覆盖视觉：
 
@@ -390,6 +393,8 @@ Level 和对象可用性，不迁移绑定到另一个世界。客户端世界�
 ## 女皇激光与星束代码接入（2026-10-18）
 
 四个定义用 data 模型和动画包装 aim/aim2，使用注册的代码采样器求值 up_body 俯仰并关联特效。阶段与时长通过播放参数同步，客户端在本端片段上应用代码采样，不接收骨骼覆盖。技能完成或取消时停止动画，播放移除驱动特效释放。历史迁移及验证见[女皇技能特效](../effects/queen-beam-skill-effects.md#同步与清理)。
+
+激光或星束的角色在登记每个 `BeamDefinition` 时确定。专用姿态采样、距离设置、星束特效选择都通过现有 `isBeam` 或 `isStarBeam` 查询同一定义。增加同类动作只需登记该动作及其角色。[女皇动作登记](../../../src/main/java/org/unitego/lobecorp/registry/animation/TheQueenOfHatredAnimationDefinitions.java)
 
 
 ## 2026-11-12 动画命中框接入

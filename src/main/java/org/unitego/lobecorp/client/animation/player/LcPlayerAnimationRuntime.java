@@ -7,13 +7,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
+import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerPoseSources;
@@ -22,6 +25,7 @@ import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.animation.LcBoneMask;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.*;
 
@@ -203,10 +207,32 @@ public class LcPlayerAnimationRuntime {
 
 	/// 每个实际模型独立保存姿态；盔甲模型不复用主玩家模型的枢轴或可变字段。
 	public static class ModelHistory {
+		private final Map<HumanoidArm, LcHeldItemTrack> heldItems = new EnumMap<>(HumanoidArm.class);
 		public final LcPlayerAnimationMixer mixer = new LcPlayerAnimationMixer();
 		public final Map<UUID, MappedPlayback> playbacks = new HashMap<>();
 		public @Nullable LcPlayerModelPose displayed;
 		public @Nullable LcPlayerPoseFrame frame;
+
+		protected Set<String> changedItemBones(AvatarRenderState state) {
+			var changed = new HashSet<String>();
+			for (var arm : HumanoidArm.values()) {
+				var stack = arm == HumanoidArm.LEFT ? state.leftHandItemStack : state.rightHandItemStack;
+				var previous = heldItems.get(arm);
+				var current = !stack.isEmpty() && stack.getItem() instanceof IEgoWeapon ? LcHeldItemTrack.capture(arm, stack) : null;
+				if (Objects.equals(previous, current)) {
+					continue;
+				}
+
+				if (previous != null) {
+					changed.add(LcPlayerItemTransform.bone(arm));
+					heldItems.remove(arm);
+				}
+				if (current != null) {
+					heldItems.put(arm, current);
+				}
+			}
+			return changed;
+		}
 	}
 
 	public record MappedPlayback(long revision, boolean stopped, LcPlayerModelPose mapped) {

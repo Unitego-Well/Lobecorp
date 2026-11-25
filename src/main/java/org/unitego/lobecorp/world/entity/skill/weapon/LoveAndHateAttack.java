@@ -104,7 +104,7 @@ public class LoveAndHateAttack {
 		HumanoidArm arm = source.hand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		boolean mirror = arm == HumanoidArm.LEFT;
 		String bone = mirror ? "left_item" : "right_item";
-		var animation = LcServerAnimations.play(player, motion.animation(mirror));
+		var animation = LcServerAnimations.playHeld(player, motion.animation(mirror), source.hand(), source.stack());
 		if (animation == null || animation.isStopped()) {
 			EntitySkillUtil.cancelRuntime(player, runtime, true);
 			return;

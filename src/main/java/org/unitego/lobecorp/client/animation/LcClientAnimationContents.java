@@ -49,12 +49,6 @@ public class LcClientAnimationContents {
 				PENDING.warn(payload.version(), "内容版本校验失败，实际版本为 " + content.version());
 				return;
 			}
-			var prepared = LcClientAnimationResources.prepareContent(content);
-			if (prepared.model() == null || prepared.skeleton() == null) {
-				LcClientAnimationResources.discardContentPreparation(content.version());
-				PENDING.warn(payload.version(), "服务器模型无法准备");
-				return;
-			}
 			CONTENT.put(content.version(), content);
 			LcClientAnimations.contentReady(content.version());
 		} catch (RuntimeException invalid) {

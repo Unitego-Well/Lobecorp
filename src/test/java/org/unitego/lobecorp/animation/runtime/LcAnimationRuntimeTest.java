@@ -2,21 +2,34 @@ package org.unitego.lobecorp.animation.runtime;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.animation.resource.LcAnimationResources;
 import org.unitego.lobecorp.animation.runtime.LcAnimationTestFixture.State;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+@Isolated
 public class LcAnimationRuntimeTest {
 	private static final double TOLERANCE = 1.0e-6;
 	private LcAnimationTestFixture fixture;
@@ -35,6 +48,86 @@ public class LcAnimationRuntimeTest {
 
 	private static double position(LcAnimationInstance instance) {
 		return instance.ownerTarget().transform().position().z;
+	}
+
+	@Test
+	public void nestedFixtureRestoresPreviouslyPublishedResources() {
+		var previous = LcAnimationResources.current();
+		var id = Identifier.parse("lobecorp:runtime_contract_test");
+		var initial = previous.resolve(id, id);
+		assertNotNull(initial.preparedModel());
+		assertNotNull(initial.preparedSkeleton());
+		assertTrue(initial.preparedClips().clips().get("test").looping());
+		try (var nested = new LcAnimationTestFixture(false)) {
+			assertNotSame(fixture.level(), nested.level());
+			assertFalse(LcAnimationResources.current().resolve(id, id).preparedClips().clips().get("test").looping());
+		}
+		assertSame(previous, LcAnimationResources.current());
+		assertSame(initial, previous.resolve(id, id));
+	}
+
+	@Test
+	public void heldSourcesRoundTripThroughFullAndDeltaIncludingRetirement() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var playback = fixture.play(fixture.definition(key).build());
+		var item = Items.STICK;
+		var left = new LcHeldItemTrack(HumanoidArm.LEFT, item, UUID.randomUUID());
+		var right = new LcHeldItemTrack(HumanoidArm.RIGHT, item, null);
+		playback.setItemTracks(Set.of(left, right));
+		var first = playback.snapshot();
+		var replacement = new LcHeldItemTrack(HumanoidArm.LEFT, item, UUID.randomUUID());
+		playback.setItemTracks(Set.of(replacement));
+		var next = playback.snapshot();
+		var delta = LcAnimationStatePayload.delta(next, first);
+		assertNotNull(delta);
+		assertFalse(delta.full());
+		var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+		var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+		try {
+			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, LcAnimationStatePayload.of(first));
+			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, delta);
+			var full = LcAnimationStatePayload.STREAM_CODEC.decode(buffer);
+			assertEquals(Set.of(left, right), full.snapshot(first.content()).itemTracks());
+			var decoded = LcAnimationStatePayload.STREAM_CODEC.decode(buffer);
+			assertEquals(Set.of(replacement), decoded.merge(full).snapshot(next.content()).itemTracks());
+			assertFalse(buffer.isReadable());
+		} finally {
+			buffer.release();
+		}
+		assertNull(LcAnimationStatePayload.delta(next.atServerTick(3), next));
+		playback.retireVisual();
+		playback.stop();
+		playback.setItemTracks(Set.of(right));
+		assertEquals(Set.of(replacement), playback.snapshot().atServerTick(3).itemTracks());
+	}
+
+	@Test
+	public void trackingSamplesOnlyTheOwnerAndIncludesItsTerminalFrame() {
+		var key = new LcAnimationBehaviorKey<>(State.class, State::new);
+		var definition = fixture.definition(key).build();
+		var unrelated = fixture.play(definition);
+		var entity = mock(Entity.class);
+		when(entity.level()).thenReturn(fixture.level());
+		when(entity.getId()).thenReturn(17);
+		when(entity.getDeltaMovement()).thenReturn(Vec3.ZERO);
+		when(entity.position()).thenReturn(Vec3.ZERO);
+		var reference = new LcAnimationDefinitionRef(Identifier.parse("lobecorp:test_tracked_owner"), () -> definition);
+		var owned = LcServerAnimations.play(entity, reference);
+		assertNotNull(owned);
+		var state = unrelated.behavior(key);
+		int reads = state.reads();
+		assertEquals(owned.id(), LcServerAnimations.snapshots(entity).getFirst().instanceId());
+		assertEquals(reads, state.reads());
+		owned.stop();
+		fixture.tick();
+		reads = state.reads();
+		var tail = LcServerAnimations.snapshots(entity).getFirst();
+		assertTrue(tail.stopped());
+		assertEquals(owned.id(), tail.instanceId());
+		assertEquals(fixture.level().getGameTime(), tail.serverTick());
+		assertEquals(reads, state.reads());
+		LcServerAnimations.clear(entity);
+		assertTrue(LcServerAnimations.snapshots(entity).isEmpty());
 	}
 
 	@Test

@@ -104,8 +104,7 @@ public record LcClientAnimationResourceIndex(
 					bakedAnimations.put(animationId, baked);
 				}
 
-				var batch = baked != null
-						? nativeClips(baked) : LcAnimationClip.compileAll(definitions);
+				var batch = clips(definitions, baked);
 				batch.clips().forEach((name, clip) ->
 						clips.put(new LocalClipKey(revision, animationId, name), clip));
 				batch.failures().forEach((name, failure) ->
@@ -122,10 +121,20 @@ public record LcClientAnimationResourceIndex(
 				clips, skeletons, failures);
 	}
 
-	private static LcAnimationClip.Batch nativeClips(BakedAnimations animations) {
+	protected static LcAnimationClip.Batch clips(ActorAnimations definitions, @Nullable BakedAnimations baked) {
+		if (baked == null) {
+			return LcAnimationClip.compileAll(definitions);
+		}
+
 		var clips = new LinkedHashMap<String, LcAnimationClip>();
-		animations.animations().forEach((name, animation) -> clips.put(name, LcAnimationClip.baked(animation)));
-		return new LcAnimationClip.Batch(clips, Map.of());
+		var failures = new LinkedHashMap<String, String>();
+		baked.animations().forEach((name, animation) -> clips.put(name, LcAnimationClip.baked(animation)));
+		for (var name : definitions.animations().keySet()) {
+			if (!clips.containsKey(name)) {
+				failures.put(name, "GeckoLib 未能烘焙该片段");
+			}
+		}
+		return new LcAnimationClip.Batch(clips, failures);
 	}
 
 	/// 服务器内容准备按完整 version 隔离；单类失败只记录，不阻断内容发布。
@@ -163,7 +172,7 @@ public record LcClientAnimationResourceIndex(
 				failures.put("animation:" + content.animationId(), failure(exception));
 			}
 
-			var batch = animations != null ? nativeClips(animations) : LcAnimationClip.compileAll(definitions);
+			var batch = clips(definitions, animations);
 			batch.clips().forEach((name, clip) ->
 					clips.put(new ContentClipKey(content.version(), name), clip));
 			batch.failures().forEach((name, failure) ->

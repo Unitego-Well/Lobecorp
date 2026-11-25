@@ -7,6 +7,7 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -82,7 +83,8 @@ public class MagicBulletSkill extends AimedWeaponSkill {
 		}
 
 		double rate = aim.source.weapon().cadence().animationRate(player, aim.source.hand());
-		aim.shot = LcServerAnimations.play(player, aim.mirrored ? MAGIC_BULLET_FIRE_2_LEFT : MAGIC_BULLET_FIRE_2);
+		aim.shot = LcServerAnimations.playHeld(player, aim.mirrored ? MAGIC_BULLET_FIRE_2_LEFT : MAGIC_BULLET_FIRE_2,
+				aim.source.hand(), aim.source.stack());
 		if (aim.shot != null) {
 			aim.shot.setSpeed(rate);
 		}
@@ -148,8 +150,9 @@ public class MagicBulletSkill extends AimedWeaponSkill {
 		private Aim(Player player, WeaponSkillSource source) {
 			this.source = source;
 			facing = EntityStates.push(player, EntityStateTypes.ALIGN_BODY_TO_HEAD, true);
-			mirrored = player.getMainArm() == HumanoidArm.LEFT;
-			posture = LcServerAnimations.play(player, mirrored ? MAGIC_BULLET_FIRE_1_LEFT : MAGIC_BULLET_FIRE_1);
+			mirrored = LcHeldItemTrack.arm(player, source.hand()) == HumanoidArm.LEFT;
+			posture = LcServerAnimations.playHeld(player, mirrored ? MAGIC_BULLET_FIRE_1_LEFT : MAGIC_BULLET_FIRE_1,
+					source.hand(), source.stack());
 			if (posture != null) {
 				posture.setSpeed(source.weapon().cadence().animationRate(player, source.hand()));
 			}
@@ -166,7 +169,8 @@ public class MagicBulletSkill extends AimedWeaponSkill {
 		private void tryLower(Player player, EntitySkillRuntime<Player> runtime) {
 			if (released && !shooting()) {
 				stopPosture();
-				LcServerAnimations.play(player, mirrored ? MAGIC_BULLET_FIRE_3_LEFT : MAGIC_BULLET_FIRE_3);
+				LcServerAnimations.playHeld(player, mirrored ? MAGIC_BULLET_FIRE_3_LEFT : MAGIC_BULLET_FIRE_3,
+						source.hand(), source.stack());
 				EntitySkillUtil.endRuntime(runtime, LOWER_TICKS);
 			}
 		}

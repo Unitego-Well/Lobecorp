@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry.animation;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
@@ -118,9 +119,15 @@ public interface EgoWeaponAnimationDefinitions {
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_3 = registerLifeAnimation("3", "attack3", 3, 10);
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_4 = registerLifeAnimation("4", "attack4", 3, 20);
 
-	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = List.of(
-			LIFE_FOR_A_DAREDEVIL_ATTACK_0, LIFE_FOR_A_DAREDEVIL_ATTACK_1, LIFE_FOR_A_DAREDEVIL_ATTACK_2,
-			LIFE_FOR_A_DAREDEVIL_ATTACK_3, LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+	HandedMotion DAREDEVIL_OPENING = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_0);
+	HandedMotion DAREDEVIL_SECOND = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_1);
+	HandedMotion DAREDEVIL_THIRD = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_2);
+	HandedMotion DAREDEVIL_FOURTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_3);
+	HandedMotion DAREDEVIL_FIFTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+	HandedMotion DAREDEVIL_SPECIAL = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_SPECIAL);
+	List<HandedMotion> DAREDEVIL_COMBO = List.of(DAREDEVIL_OPENING, DAREDEVIL_SECOND, DAREDEVIL_THIRD,
+			DAREDEVIL_FOURTH, DAREDEVIL_FIFTH);
+	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = DAREDEVIL_COMBO.stream().map(HandedMotion::right).toList();
 
 	LcAnimationDefinitionRef SUSPENDED_BELL_A1 = registerBellAnimation("a1", Set.of("right_arm"));
 	LcAnimationDefinitionRef SUSPENDED_BELL_A2 = registerBellAnimation("a2", Set.of("right_arm"));
@@ -223,6 +230,11 @@ public interface EgoWeaponAnimationDefinitions {
 						.onStop(LcRootMotion::stopVelocity).build());
 	}
 
+	private static HandedMotion mirrorLifeAnimation(LcAnimationDefinitionRef right) {
+		var left = LcAnimationDefinitions.registerMirrored(right.id().withSuffix("_left"), right, LcAnimationMirrors.PLAYER);
+		return new HandedMotion(right, left);
+	}
+
 	private static LcPlayerAnimationPolicy weaponPose(Identifier layer, int fadeIn, int fadeOut) {
 		return LcPlayerAnimationPolicy.fullOverride()
 				.withLayer(layer)
@@ -230,6 +242,12 @@ public interface EgoWeaponAnimationDefinitions {
 				.withFadeTicks(fadeIn, fadeOut)
 				.withShortestRotationTransitions()
 				.withFirstPersonArms(true);
+	}
+
+	public record HandedMotion(LcAnimationDefinitionRef right, LcAnimationDefinitionRef left) {
+		public LcAnimationDefinitionRef forArm(HumanoidArm arm) {
+			return arm == HumanoidArm.LEFT ? left : right;
+		}
 	}
 
 }

@@ -1,5 +1,9 @@
 # 动态视觉精细度与自动 LOD
 
+## 客户端动画资源覆盖
+
+配置页的动画同步按本机游戏目录读取 `datapacks`。内置动画先进入快照，随后按文件名顺序读取带 `pack.mcmeta` 的目录和 ZIP，同一资源 ID 的后项覆盖前项。客户端启用的原生资源包排在快照之后，可以继续覆盖同一动画。这决定本机显示结果，服务端骨骼与命中使用服务端自己的资源仓库。[投影顺序](../../../src/main/java/org/unitego/lobecorp/util/resource/AnimationDataPackProjection.java) · [双端资源入口](../animation/geckolib-resources.md)
+
 ## 当前范围（2026-11-14）
 
 实体模型距离 LOD 已移除。视觉质量中的 `models`、`cache` 分类及相应翻译、女皇和清道夫渲染接入、模型档位票据、立方体绘制 Mixin、细节裁减算法、缓存预算和生命周期管理均已删除；实体模型按完整几何绘制。

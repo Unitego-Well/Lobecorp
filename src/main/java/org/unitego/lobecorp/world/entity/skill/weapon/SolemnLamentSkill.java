@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
@@ -24,6 +25,7 @@ import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.component.weapon.HitscanShotComponent;
 
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.*;
@@ -173,6 +175,7 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 		private final WeaponSkillSource primary;
 		private final @Nullable WeaponSkillSource other;
 		private final boolean mirrored;
+		private final Set<LcHeldItemTrack> itemTracks;
 		private Phase phase = Phase.AIM;
 		private long started;
 		private double rate = 1;
@@ -190,7 +193,11 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 			other = primary.hand() == InteractionHand.MAIN_HAND && ItemHands.canUse(player, InteractionHand.OFF_HAND)
 					&& matches(off) && off.getItem() instanceof IEgoWeapon weapon && weapon.canUse(player, off)
 					? new WeaponSkillSource(weapon, InteractionHand.OFF_HAND, off) : null;
-			mirrored = (primary.hand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite()) == HumanoidArm.LEFT;
+			var arm = LcHeldItemTrack.arm(player, primary.hand());
+			mirrored = arm == HumanoidArm.LEFT;
+			var primaryTrack = LcHeldItemTrack.capture(arm, primary.stack());
+			itemTracks = other == null ? Set.of(primaryTrack)
+					: Set.of(primaryTrack, LcHeldItemTrack.capture(arm.getOpposite(), other.stack()));
 		}
 
 		private boolean valid(Player player) {
@@ -249,7 +256,8 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 			if (posture != null) {
 				posture.stop();
 			}
-			posture = LcServerAnimations.play(player, other != null ? SOLEMN_DOUBLE_END : mirrored ? SOLEMN_LEFT_END : SOLEMN_SINGLE_END);
+			posture = LcServerAnimations.playHeld(player, other != null ? SOLEMN_DOUBLE_END : mirrored ? SOLEMN_LEFT_END : SOLEMN_SINGLE_END,
+					itemTracks);
 			EntitySkillUtil.endRuntime(runtime, other == null ? SINGLE_LOWER_TICKS : DOUBLE_LOWER_TICKS);
 		}
 
@@ -273,7 +281,7 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 				case FIRE -> other != null ? SOLEMN_DOUBLE_SHOT : mirrored ? SOLEMN_LEFT_SHOT : SOLEMN_SINGLE_SHOT;
 			};
 			if (next == Phase.FIRE) {
-				shot = LcServerAnimations.play(player, definition);
+				shot = LcServerAnimations.playHeld(player, definition, itemTracks);
 				if (shot != null) {
 					shot.setSpeed(rate);
 					if (other != null) {
@@ -284,7 +292,7 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 				if (posture != null) {
 					posture.stop();
 				}
-				posture = LcServerAnimations.play(player, definition);
+				posture = LcServerAnimations.playHeld(player, definition, itemTracks);
 				if (posture != null) {
 					posture.setSpeed(rate);
 				}

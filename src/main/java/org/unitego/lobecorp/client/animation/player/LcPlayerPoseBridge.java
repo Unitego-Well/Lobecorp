@@ -5,7 +5,6 @@ import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -13,7 +12,6 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
@@ -27,8 +25,6 @@ import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.Map
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.ModelHistory;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
-import org.unitego.lobecorp.world.item.component.weapon.WeaponHeldAnimations;
-import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.*;
 
@@ -131,7 +127,7 @@ public class LcPlayerPoseBridge {
 			}
 		}
 
-		var result = history.mixer.mix(lower, reference, inputs, scope.frame.renderTick());
+		var result = history.mixer.mix(lower, reference, inputs, scope.frame.renderTick(), history.changedItemBones(scope.state));
 		for (var layer : changed) {
 			boolean stopped = layer.frame().snapshot().stopped();
 			double progress = history.mixer.progress(layer.policy().layer());
@@ -167,9 +163,7 @@ public class LcPlayerPoseBridge {
 			return;
 		}
 
-		var snapshot = layer.frame().snapshot();
-		if (!usesWeaponTrack(stack, snapshot.definitionId(), arm)
-				&& !(snapshot.visualRetirement() && snapshot.visualItemArms().contains(arm) && stack.getItem() instanceof IEgoWeapon)) {
+		if (layer.frame().snapshot().itemTracks().stream().noneMatch(track -> track.matches(arm, stack))) {
 			channels.remove(bone);
 			return;
 		}
@@ -177,28 +171,6 @@ public class LcPlayerPoseBridge {
 		var correction = LcPlayerItemTransform.correction(skeleton, layer.pose(), bone, arm == HumanoidArm.LEFT);
 		parts.put(bone, LcPlayerModelPose.pose(correction));
 		channels.put(bone, Set.of(Channel.values()));
-	}
-
-	private static boolean usesWeaponTrack(ItemStack stack, Identifier definition, HumanoidArm arm) {
-		if (!(stack.getItem() instanceof IEgoWeapon weapon) || !definition.getNamespace().equals(Lobecorp.NAMESPACE)) {
-			return false;
-		}
-		var held = weapon.component(WeaponHeldAnimations.class).orElse(null);
-		if (held != null && held.contains(definition)) {
-			return held.animates(definition, arm);
-		}
-		var item = BuiltInRegistries.ITEM.getKey(stack.getItem());
-		if (!item.getNamespace().equals(Lobecorp.NAMESPACE)) {
-			return false;
-		}
-		String path = switch (item.getPath()) {
-			case "life_for_a_daredevil_weapon" -> "life_for_a_daredevil";
-			case "solemn_lament_black_weapon", "solemn_lament_white_weapon" -> "solemn_lament";
-			case "in_the_name_of_love_and_hate_weapon" -> "love_and_hate";
-			case "magic_bullet_weapon" -> "magic_bullet";
-			default -> null;
-		};
-		return path != null && definition.getPath().startsWith("equipment/" + path + "/");
 	}
 
 	private static LcPlayerModelPose sources(Scope scope, LcPlayerAnimationPolicy policy, LcPlayerModelPose mapped,

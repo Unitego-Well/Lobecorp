@@ -4,7 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponAttackAnimation;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -40,14 +39,11 @@ public class WeaponAttackSkill extends EntitySkill<Player> {
 	public void onActivate(Player player, EntitySkillRuntime<Player> runtime) {
 		if (player.level() instanceof ServerLevel && runtime.weaponSource() != null) {
 			var source = runtime.weaponSource();
-			var animation = source.weapon().component(IWeaponAttackAnimation.class)
-					.map(component -> component.select(player, source.hand())).orElse(null);
-			if (animation != null) {
-				var playback = LcServerAnimations.play(player, animation);
-				if (playback != null && !playback.isStopped()) {
-					playback.setSpeed(timeScale(player, runtime));
-					runtime.setData(PLAYER_ANIMATION, playback);
-				}
+			var playback = source.weapon().component(IWeaponAttackAnimation.class)
+					.map(component -> component.play(player, source.hand(), source.stack())).orElse(null);
+			if (playback != null && !playback.isStopped()) {
+				playback.setSpeed(timeScale(player, runtime));
+				runtime.setData(PLAYER_ANIMATION, playback);
 			}
 		}
 		runtime.emit(new SkillFact("activate", null, player.position()));

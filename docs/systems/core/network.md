@@ -1,6 +1,10 @@
 # 网络协议与同步
 
-核对日期为 2026-11-20。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `58`。
+核对日期为 2026-11-25。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `59`。
+
+命中框同步包含所属维度，玩家持物动画携带播放时确定的来源。服务端和客户端须使用相同协议。手势由客户端按实际按住时间分类，服务端校验会话、来源和技能资格。[命中框](../entities/hitbox.md) · [玩家动画](../animation/player-animation.md)
+
+`horde_state` 的事件头可携带真实遭遇定义 `encounter`。指挥家 `SNAPSHOT.units` 发送完整的当前观察集合，空集合撤销能力订阅。[遭遇](../encounters/encounters.md) · [指挥家](../encounters/conductor.md)
 
 协议 58 的 `warp_anchor_rift` 同步迁跃锚使用者、出发维度、脚部位置、阶段和服务端游戏刻。实际传送成功与取消分别驱动完整闭合和中途收回。参见[迁跃锚](warp-anchor.md)。
 

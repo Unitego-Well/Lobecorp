@@ -3,7 +3,6 @@ package org.unitego.lobecorp.client.photon.runtime;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.client.compat.iris.IrisCompat;
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.PreloadContext;
 import com.lowdragmc.photon.client.fx.timeline.AnimationTrack;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
@@ -33,11 +32,7 @@ import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
@@ -47,15 +42,9 @@ import java.util.concurrent.CompletableFuture;
 public class PhotonOwnedEffectAssets {
 	private static final Map<PhotonOwnedEffectResources.SourceKey, Map<FX, List<Object>>> PREPARED = new LinkedHashMap<>();
 	private static final Map<PhotonOwnedEffectResources.SourceKey, String> DEVICE_STAMPS = new LinkedHashMap<>();
-	private static final Map<Path, FileFingerprint> AUTHOR_FILES = new LinkedHashMap<>();
-	private static final Map<Identifier, String> AUTHOR_RESOURCES = new LinkedHashMap<>();
+	private static final Map<FX, AuthoringDependencies> AUTHORS = new WeakHashMap<>();
 	private static long deviceRevision;
 	private static volatile DeviceStampKey cachedDeviceStamp;
-	private static WeakReference<FX> fingerprintOwner = new WeakReference<>(null);
-	private static long fingerprintGeneration = -1;
-	private static String fingerprintMemory = "";
-	private static String fingerprintValue = "";
-	private static int resourceProbe;
 
 	public static void invalidateDeviceResources() {
 		deviceRevision++;
@@ -67,7 +56,7 @@ public class PhotonOwnedEffectAssets {
 
 	private static String deviceStamp() {
 		long revision = deviceRevision;
-		int fxGeneration = FXHelper.generation();
+		int fxGeneration = PhotonOwnedEffectResources.fullCacheRevision();
 		long renderGeneration = PhotonRenderTypes.reloadGeneration();
 		boolean iris = IrisCompat.isUsingShaderPack();
 		String pack = IrisCompat.packName();
@@ -189,7 +178,7 @@ public class PhotonOwnedEffectAssets {
 		}
 
 		var location = definition.getFxLocation();
-		var identity = source.kind().name() + ":" + source.effectId() + ":" +
+		var identity = source.kind().name() + ":" + source.effectId() + ":" + (source.workspace() == null ? "" : source.workspace() + ":") +
 				(location == null ? definition.getFxData().objects().stream().map(IFXObject::getName).toList() : location);
 		if (PhotonRuntimeFactory.mode() != PhotonRuntimeFactory.Mode.NATIVE) {
 			var preparedDefinition = PhotonRuntimeFactory.registerPreparedSource(definition,
@@ -299,17 +288,13 @@ public class PhotonOwnedEffectAssets {
 	/// 客户端只捕获内存 NBT 与依赖清单；文件和资源流的内容确认放到 worker。
 	public static CompletableFuture<String> probeAuthoring(FX definition) {
 		var memory = definition.serializeNBT(Platform.getFrozenRegistry()).toString();
-		var files = List.copyOf(AUTHOR_FILES.keySet());
-		var resources = List.copyOf(AUTHOR_RESOURCES.keySet());
+		var dependencies = AUTHORS.computeIfAbsent(definition, _ -> new AuthoringDependencies());
+		var resources = List.copyOf(dependencies.resources.keySet());
 		var manager = Minecraft.getInstance().getResourceManager();
 		return CompletableFuture.supplyAsync(() -> {
 			try {
 				var digest = MessageDigest.getInstance("SHA-256");
 				digest.update(memory.getBytes(StandardCharsets.UTF_8));
-				for (var file : files) {
-					digest.update(file.toString().getBytes(StandardCharsets.UTF_8));
-					digest.update(fileFingerprint(file, null).content().getBytes(StandardCharsets.UTF_8));
-				}
 				for (var id : resources) {
 					digest.update(id.toString().getBytes(StandardCharsets.UTF_8));
 					var resource = manager.getResource(id);
@@ -333,68 +318,39 @@ public class PhotonOwnedEffectAssets {
 
 	/// 在显式打开或新修订提交后发现依赖；tick 轮询只使用独占清单异步确认内容。
 	public static String authoringFingerprint(FX definition) {
+		var dependencies = AUTHORS.computeIfAbsent(definition, _ -> new AuthoringDependencies());
 		try {
 			long generation = PhotonOwnedEffectResources.resourceRevision();
 			String memory = definition.serializeNBT(Platform.getFrozenRegistry()).toString();
-			boolean reset = fingerprintOwner.get() != definition || fingerprintGeneration != generation;
+			boolean reset = dependencies.generation != generation;
 			if (reset) {
-				AUTHOR_FILES.clear();
-				AUTHOR_RESOURCES.clear();
-				resourceProbe = 0;
-				fingerprintValue = "";
+				dependencies.resources.clear();
+				dependencies.probe = 0;
+				dependencies.value = "";
 			}
-			boolean changed = reset || !memory.equals(fingerprintMemory);
-			for (var entry : AUTHOR_FILES.entrySet()) {
-				var next = fileFingerprint(entry.getKey(), entry.getValue());
-				changed |= !next.content().equals(entry.getValue().content());
-				entry.setValue(next);
-			}
-			int dependencyCount = AUTHOR_RESOURCES.size() + AUTHOR_FILES.size();
+			boolean changed = reset || !memory.equals(dependencies.memory);
+			int dependencyCount = dependencies.resources.size();
 			if (dependencyCount > 0) {
-				int probe = Math.floorMod(resourceProbe++, dependencyCount);
-				if (probe < AUTHOR_RESOURCES.size()) {
-					var id = new ArrayList<>(AUTHOR_RESOURCES.keySet()).get(probe);
-					var next = resourceFingerprint(id);
-					changed |= !next.equals(AUTHOR_RESOURCES.put(id, next));
-				} else {
-					var file = new ArrayList<>(AUTHOR_FILES.keySet()).get(probe - AUTHOR_RESOURCES.size());
-					var next = fileFingerprint(file, null);
-					var previous = AUTHOR_FILES.put(file, next);
-					changed |= previous == null || !next.content().equals(previous.content());
-				}
+				int probe = Math.floorMod(dependencies.probe++, dependencyCount);
+				var id = new ArrayList<>(dependencies.resources.keySet()).get(probe);
+				var next = resourceFingerprint(id);
+				changed |= !next.equals(dependencies.resources.put(id, next));
 			}
-			if (changed || fingerprintValue.isEmpty()) {
-				var files = new HashSet<Path>();
+			if (changed || dependencies.value.isEmpty()) {
 				var resources = new HashSet<Identifier>();
 				var digest = MessageDigest.getInstance("SHA-256");
-				fingerprint(definition, digest, new HashSet<>(), 0, files, resources);
-				AUTHOR_FILES.keySet().retainAll(files);
-				AUTHOR_RESOURCES.keySet().retainAll(resources);
-				fingerprintValue = HexFormat.of().formatHex(digest.digest());
-				fingerprintOwner = new WeakReference<>(definition);
-				fingerprintGeneration = generation;
-				fingerprintMemory = memory;
+				fingerprint(definition, digest, new HashSet<>(), 0, dependencies, resources);
+				dependencies.resources.keySet().retainAll(resources);
+				dependencies.value = HexFormat.of().formatHex(digest.digest());
+				dependencies.generation = generation;
+				dependencies.memory = memory;
 			}
-			return fingerprintValue;
+			return dependencies.value;
 		} catch (IOException failure) {
-			fingerprintValue = "";
+			dependencies.value = "";
 			throw new UncheckedIOException(failure);
 		} catch (NoSuchAlgorithmException impossible) {
 			throw new AssertionError(impossible);
-		}
-	}
-
-	private static FileFingerprint fileFingerprint(Path file, FileFingerprint cached) throws IOException {
-		if (!Files.exists(file)) {
-			return new FileFingerprint("missing", "missing");
-		}
-		var attrs = Files.readAttributes(file, BasicFileAttributes.class);
-		var stamp = attrs.size() + ":" + attrs.lastModifiedTime() + ":" + attrs.creationTime() + ":" + attrs.fileKey();
-		if (cached != null && stamp.equals(cached.attributes())) {
-			return cached;
-		}
-		try (var input = Files.newInputStream(file)) {
-			return new FileFingerprint(stamp, streamFingerprint(input));
 		}
 	}
 
@@ -422,28 +378,20 @@ public class PhotonOwnedEffectAssets {
 		}
 	}
 
-	private static void fingerprintResource(Identifier id, MessageDigest digest, Set<Identifier> resources) throws IOException {
+	private static void fingerprintResource(Identifier id, MessageDigest digest, AuthoringDependencies dependencies,
+	                                        Set<Identifier> resources) throws IOException {
 		resources.add(id);
-		var value = AUTHOR_RESOURCES.get(id);
+		var value = dependencies.resources.get(id);
 		if (value == null) {
 			value = resourceFingerprint(id);
-			AUTHOR_RESOURCES.put(id, value);
+			dependencies.resources.put(id, value);
 		}
 		digest.update(id.toString().getBytes(StandardCharsets.UTF_8));
 		digest.update(value.getBytes(StandardCharsets.UTF_8));
 	}
 
-	private static void fingerprintFile(Path file, MessageDigest digest, Set<Path> files) throws IOException {
-		file = file.toAbsolutePath().normalize();
-		files.add(file);
-		var value = fileFingerprint(file, AUTHOR_FILES.get(file));
-		AUTHOR_FILES.put(file, value);
-		digest.update(file.toString().getBytes(StandardCharsets.UTF_8));
-		digest.update(value.content().getBytes(StandardCharsets.UTF_8));
-	}
-
 	private static void fingerprint(FX definition, MessageDigest digest, Set<Identifier> path, int depth,
-	                                Set<Path> files, Set<Identifier> resources) throws IOException {
+	                                AuthoringDependencies dependencies, Set<Identifier> resources) throws IOException {
 		if (depth > PhotonSpawnConfig.MAX_DEPTH) {
 			throw new IOException("作者子资源深度超限");
 		}
@@ -452,7 +400,7 @@ public class PhotonOwnedEffectAssets {
 			if (object instanceof Emitter emitter) {
 				for (var material : emitter.rendererRuntime().getMaterials()) {
 					if (material.getMaterial() instanceof TextureMaterial texture) {
-						fingerprintResource(texture.getTexture(), digest, resources);
+						fingerprintResource(texture.getTexture(), digest, dependencies, resources);
 					}
 				}
 			}
@@ -462,9 +410,9 @@ public class PhotonOwnedEffectAssets {
 					throw new IOException("作者子资源缺失或循环：" + id);
 				}
 				try {
-					fingerprintResource(Identifier.fromNamespaceAndPath(id.getNamespace(), "fx/" + id.getPath() + ".fx"), digest, resources);
+					fingerprintResource(Identifier.fromNamespaceAndPath(id.getNamespace(), "fx/" + id.getPath() + ".fx"), digest, dependencies, resources);
 					var key = new PhotonOwnedEffectResources.SourceKey(id, PhotonOwnedEffectResources.SourceKind.AUTHORING, 0);
-					fingerprint(PhotonOwnedEffectResources.resolveDefinition(id, key), digest, path, depth + 1, files, resources);
+					fingerprint(PhotonOwnedEffectResources.resolveDefinition(id, key), digest, path, depth + 1, dependencies, resources);
 				} finally {
 					path.remove(id);
 				}
@@ -488,6 +436,11 @@ public class PhotonOwnedEffectAssets {
 	                              String pack, PhotonRuntimeFactory.Mode mode, String value) {
 	}
 
-	private record FileFingerprint(String attributes, String content) {
+	private static class AuthoringDependencies {
+		private final Map<Identifier, String> resources = new LinkedHashMap<>();
+		private long generation = -1;
+		private String memory = "";
+		private String value = "";
+		private int probe;
 	}
 }

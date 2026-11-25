@@ -210,6 +210,12 @@ public class PhotonEditorProjectGuardUtil {
 		}
 	}
 
+	public static void requireSupported(PhotonResourceDocument document) {
+		if (requiresAdapter(document)) {
+			throw new IllegalArgumentException(message());
+		}
+	}
+
 	public static boolean containsTag(@Nullable Tag tag) {
 		return containsTag(tag, 0);
 	}

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.photon.editor;
 
+import com.lowdragmc.lowdraglib2.configurator.EditAction;
 import com.lowdragmc.lowdraglib2.editor.ui.View;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
@@ -9,10 +10,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectAssets;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition.*;
@@ -21,6 +25,7 @@ import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /// 只提供制作输入和宿主传输控制；组成件触发统一交给生产组合执行核心。
@@ -32,6 +37,8 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	private static final long MAX_PREVIEW_TICKS = 6000;
 	private static final int REPLAY_BATCH = 40;
 	private final PhotonEffectEditor editor;
+	private final SourceKey authorSource = new SourceKey(PhotonOwnedLaser.ID, SourceKind.AUTHORING, 0, UUID.randomUUID());
+	private final SourceKey publishedSource = new SourceKey(PhotonOwnedLaser.ID, SourceKind.PUBLISHED_PREVIEW, 0, authorSource.workspace());
 	private final TextElement status = new Label().setText("请选择激光作者工程");
 	private final UIElement rows = new UIElement();
 	private final Map<String, TextField> fields = new LinkedHashMap<>();
@@ -51,11 +58,13 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	private Phase phase;
 	private String observed = "";
 	private String published = "";
+	private String previewPath = "";
 	private long pollAt;
 	private long changedAt;
 	private long revision;
 	private long refreshGeneration;
 	private String pendingFingerprint = "";
+	private String failedFingerprint;
 	private boolean probeInFlight;
 	private long time;
 	private long target = -1;
@@ -63,7 +72,6 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	private boolean live = true;
 	private boolean authoring = true;
 	private boolean closed;
-	private CompoundTag authorData = new CompoundTag();
 
 	public PhotonCompositionWorkspace(PhotonEffectEditor editor) {
 		super(PhotonEditorTranslationKeys.COMPOSITION);
@@ -89,14 +97,17 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			if (!live) {
 				refreshGeneration++;
 				pendingFingerprint = "";
-				PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
-				PhotonOwnedEffectResources.markPublishedPreviewDirty(PhotonOwnedLaser.ID);
+				PhotonOwnedEffectResources.cancelPending(authorSource);
+				PhotonOwnedEffectResources.cancelPending(publishedSource);
 			}
 			status.setText(live ? "实时刷新开启" : "实时刷新暂停，修改后请手动刷新");
 		});
 		button(controls, "立即刷新并保留时间", this::refreshPreview);
 		button(controls, "切回原生编辑", () -> {
 			cancel();
+			if (!authoring) {
+				restore();
+			}
 			editor.reloadEffect();
 		});
 		for (int i = 0; i < durations.length; i++) {
@@ -104,18 +115,18 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			number(controls, new String[]{"蓄力时长（tick）", "发射时长（tick）", "恢复时长（tick）"}[i],
 					durations[i], value -> {
 						durations[index] = Math.max(1, value);
-						changed();
+						changed(false);
 					});
 		}
 		vector(controls, "根位置", rootPosition);
 		vector(controls, "光束位置", beamPosition);
 		number(controls, "光束长度", beamParameters[0], value -> {
 			beamParameters[0] = Math.max(0, value.floatValue());
-			changed();
+			changed(false);
 		});
 		number(controls, "光束宽度", beamParameters[1], value -> {
 			beamParameters[1] = Math.max(0, value.floatValue());
-			changed();
+			changed(false);
 		});
 		button(controls, "保存组合到当前工程", this::persist);
 		button(controls, "恢复工程组合", this::restore);
@@ -171,7 +182,7 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			int axis = i;
 			number(parent, label + " " + "XYZ".charAt(i), values[i], value -> {
 				values[axis] = value.floatValue();
-				changed();
+				changed(false);
 			});
 		}
 	}
@@ -315,26 +326,40 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	}
 
 	private void changed() {
+		changed(true);
+	}
+
+	private void changed(boolean compositionChanged) {
 		changedAt = System.nanoTime();
 		published = "";
+		failedFingerprint = null;
 		pendingFingerprint = "";
 		refreshGeneration++;
 		if (project != null && authoring) {
 			persist();
 			// 内存编辑只入队准备，不删除当前快照；新快照成功后才替换。
-			PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
+			PhotonOwnedEffectResources.cancelPending(authorSource);
 		}
 		if (!authoring && live && preview != null) {
-			preview.composition(effective());
-			applyTime();
+			if (compositionChanged) {
+				refreshPreview();
+			} else {
+				applyTime();
+			}
 		}
 	}
 
 	private void persist() {
+		if (!authoring) {
+			throw new IllegalStateException("请先恢复工程组合，再保存作者数据");
+		}
 		if (project == null) {
 			return;
 		}
-		var data = authorData.copy();
+		var edited = project;
+		var access = (PhotonCompositionProjectAccess) edited;
+		var previous = access.lobecorp$composition();
+		var data = previous == null ? new CompoundTag() : previous.copy();
 		data.put("definition", PhotonOwnedLaserComposition.serialize(definition));
 		var disabledTags = new ListTag();
 		disabled.stream().sorted().forEach(value -> disabledTags.add(StringTag.valueOf(value.toString())));
@@ -348,16 +373,29 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		environment.putFloat("length", beamParameters[0]);
 		environment.putFloat("width", beamParameters[1]);
 		data.put("preview_environment", environment);
-		((PhotonCompositionProjectAccess) project).lobecorp$composition(data);
-		authorData = data;
+		if (!data.equals(previous)) {
+			access.lobecorp$composition(data);
+			editor.historyView.pushHistory(Component.translatable(PhotonEditorTranslationKeys.COMPOSITION), EditAction.of(
+					() -> restoreEdit(edited, data), () -> restoreEdit(edited, previous)), false);
+		}
+	}
+
+	private void restoreEdit(FXProject edited, CompoundTag data) {
+		((PhotonCompositionProjectAccess) edited).lobecorp$composition(data);
+		if (!closed && project == edited && editor.getCurrentProject() == edited && authoring) {
+			restore();
+		}
 	}
 
 	private void restore() {
+		if (!authoring) {
+			cancel();
+			authoring = true;
+		}
 		if (project == null) {
 			return;
 		}
 		var saved = ((PhotonCompositionProjectAccess) project).lobecorp$composition();
-		authorData = saved == null ? new CompoundTag() : saved.copy();
 		definition = saved == null ? PhotonOwnedLaserComposition.defaults()
 				: PhotonOwnedLaserComposition.deserialize(saved.getCompoundOrEmpty("definition"));
 		disabled.clear();
@@ -402,6 +440,7 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		rebuildRows();
 		changedAt = System.nanoTime();
 		published = "";
+		failedFingerprint = null;
 		if (preview != null) {
 			refreshPreview();
 		}
@@ -411,21 +450,23 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		if (!(editor.getCurrentProject() instanceof FXProject current)) {
 			throw new IllegalStateException("请先打开激光作者工程");
 		}
-		project = current;
+		if (!authoring || project != current) {
+			cancel();
+			project = current;
+			authoring = true;
+			restore();
+		}
 		refreshGeneration++;
 		pendingFingerprint = "";
-		PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
-		PhotonOwnedEffectResources.markPublishedPreviewDirty(PhotonOwnedLaser.ID);
+		PhotonOwnedEffectResources.cancelPending(authorSource);
+		var composition = effective();
+		PhotonOwnedLaser.validateComponents(composition, PhotonOwnedLaser.COMPONENTS);
 		PhotonOwnedEffectAssets.authoringFingerprint(project.getFx());
-		var next = PhotonOwnedLaser.preview(project.getFx(), ++revision, editor.sceneView.level);
-		next.composition(effective());
+		var next = PhotonOwnedLaser.preview(project.getFx(), authorSource.atRevision(++revision), editor.sceneView.level);
+		next.composition(composition);
 		if (preview != null) {
 			preview.close();
 		}
-		if (!authoring) {
-			PhotonOwnedEffectResources.invalidatePublishedPreview(PhotonOwnedLaser.ID);
-		}
-		authoring = true;
 		editor.sceneView.particleManager.pause();
 		editor.sceneView.reset();
 		if (editor.runtime != null) {
@@ -591,13 +632,14 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		long now = System.nanoTime();
 		if (!fingerprint.equals(observed)) {
 			observed = fingerprint;
+			failedFingerprint = null;
 			changedAt = now;
 			refreshGeneration++;
 			pendingFingerprint = "";
-			PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
+			PhotonOwnedEffectResources.cancelPending(authorSource);
 			return;
 		}
-		if (!fingerprint.equals(published) && !fingerprint.equals(pendingFingerprint)
+		if (!fingerprint.equals(published) && !fingerprint.equals(pendingFingerprint) && !fingerprint.equals(failedFingerprint)
 				&& now - changedAt >= DEBOUNCE_NANOS && preview != null) {
 			queueAuthoringRefresh(fingerprint, true);
 		}
@@ -607,50 +649,55 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		var expectedProject = project;
 		long expectedGeneration = ++refreshGeneration;
 		pendingFingerprint = fingerprint;
-		var key = new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-				PhotonOwnedEffectResources.SourceKind.AUTHORING, ++revision);
-		PhotonOwnedEffectResources.queueSnapshot(key, PhotonOwnedLaser.split(project.getFx()))
-				.whenComplete((source, failure) -> Minecraft.getInstance().schedule(() -> {
-					if (closed || automatic && !live || !authoring || project != expectedProject
-							|| refreshGeneration != expectedGeneration) {
-						return;
-					}
+		var key = authorSource.atRevision(++revision);
+		var preparation = prepareAuthoring(key);
+		preparation.whenComplete((source, failure) -> Minecraft.getInstance().schedule(() -> {
+			if (closed || automatic && !live || !authoring || project != expectedProject
+					|| refreshGeneration != expectedGeneration) {
+				return;
+			}
 
-					pendingFingerprint = "";
-					if (failure != null) {
-						status.setText("作者准备已取消：" + failure.getMessage());
-						return;
-					}
-					guarded(() -> {
-						PhotonOwnedEffectAssets.authoringFingerprint(project.getFx());
-						var next = PhotonOwnedLaser.preparedPreview(source, editor.sceneView.level);
-						next.composition(effective());
-						long at = target >= 0 ? target : time;
-						if (preview != null) {
-							preview.close();
-						}
-						preview = next;
-						editor.sceneView.reset();
-						phase = null;
-						time = 0;
-						target = at;
-						published = fingerprint;
-						applyTime();
-						status.setText("作者修订已准备并替换");
-					});
-				}));
+			pendingFingerprint = "";
+			if (failure != null) {
+				if (!preparation.isCancelled()) {
+					failedFingerprint = fingerprint;
+					status.setText("作者修订准备失败，已保留原预览。" + failure.getMessage());
+				}
+				return;
+			}
+			guarded(() -> {
+				PhotonOwnedEffectAssets.authoringFingerprint(project.getFx());
+				var next = PhotonOwnedLaser.preparedPreview(source, editor.sceneView.level);
+				next.composition(effective());
+				long at = target >= 0 ? target : time;
+				if (preview != null) {
+					preview.close();
+				}
+				preview = next;
+				editor.sceneView.reset();
+				phase = null;
+				time = 0;
+				target = at;
+				published = fingerprint;
+				applyTime();
+				status.setText("作者修订已准备并替换");
+			});
+		}));
+	}
+
+	private CompletableFuture<SourceKey> prepareAuthoring(SourceKey key) {
+		try {
+			PhotonOwnedLaser.validateComponents(effective(), PhotonOwnedLaser.COMPONENTS);
+			return PhotonOwnedEffectResources.queueSnapshot(key, PhotonOwnedLaser.split(project.getFx()),
+					reason -> status.setText("准备暂时失败，正在重试。" + reason));
+		} catch (RuntimeException failure) {
+			return CompletableFuture.failedFuture(failure);
+		}
 	}
 
 	private void export() {
 		if (authoring && project == null || !authoring && preview == null) {
 			throw new IllegalStateException("没有当前工程或发布组合");
-		}
-		persist();
-		long previousTime = target >= 0 ? target : time;
-		boolean resume = playing;
-		boolean restorePreview = preview != null && authoring;
-		if (authoring) {
-			releasePreview();
 		}
 		try {
 			if (authoring) {
@@ -664,12 +711,6 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			}
 		} catch (IOException failure) {
 			throw new IllegalStateException("发布失败", failure);
-		} finally {
-			if (restorePreview) {
-				begin(false);
-				target = previousTime;
-				playing = resume;
-			}
 		}
 		status.setText("冻结组件和组合清单已导出；预览环境未发布");
 	}
@@ -680,9 +721,10 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		try {
 			var expectedProject = editor.getCurrentProject();
 			var expectedPath = exportPath.getText();
+			long expectedGeneration = refreshGeneration;
 			PhotonCompositionExportUtil.mountAndReload(expectedPath).whenComplete((_, failure) ->
 					Minecraft.getInstance().execute(() -> {
-						if (closed || editor.getCurrentProject() != expectedProject || !exportPath.getText().equals(expectedPath)) {
+						if (closed || refreshGeneration != expectedGeneration || editor.getCurrentProject() != expectedProject || !exportPath.getText().equals(expectedPath)) {
 							return;
 						}
 						if (failure != null) {
@@ -703,11 +745,15 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 	private void importPublished(boolean preserveDefinition) {
 		refreshGeneration++;
 		pendingFingerprint = "";
-		PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
-		PhotonOwnedEffectResources.markPublishedPreviewDirty(PhotonOwnedLaser.ID);
+		PhotonOwnedEffectResources.cancelPending(authorSource);
+		PhotonOwnedEffectResources.cancelPending(publishedSource);
 		PhotonCompositionExportUtil.Loaded loaded;
+		var sourcePath = preserveDefinition ? previewPath : exportPath.getText();
+		if (preserveDefinition) {
+			PhotonOwnedLaser.validateComponents(effective(), PhotonOwnedLaser.COMPONENTS);
+		}
 		try {
-			loaded = PhotonCompositionExportUtil.read(exportPath.getText(), ++revision, editor.sceneView.level);
+			loaded = PhotonCompositionExportUtil.read(sourcePath, publishedSource.atRevision(++revision), editor.sceneView.level);
 		} catch (IOException failure) {
 			throw new IllegalStateException("发布回读失败", failure);
 		}
@@ -715,7 +761,7 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			preview.close();
 		}
 		if (authoring) {
-			PhotonOwnedEffectResources.invalidateAuthoring(PhotonOwnedLaser.ID);
+			PhotonOwnedEffectResources.invalidatePreview(authorSource);
 		}
 		editor.sceneView.particleManager.pause();
 		editor.sceneView.reset();
@@ -723,6 +769,7 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 			editor.runtime.destroy(true);
 		}
 		preview = loaded.runtime();
+		previewPath = sourcePath;
 		if (!preserveDefinition) {
 			definition = loaded.definition();
 			disabled.clear();
@@ -737,23 +784,18 @@ public class PhotonCompositionWorkspace extends View implements AutoCloseable {
 		playing = false;
 		rebuildRows();
 		applyTime();
-		status.setText("已读取发布组合与当前有效包资源；遵循资源包覆盖，不跟随作者内存修改");
+		status.setText(loaded.sourcesDescription());
 	}
 
 	private void releasePreview() {
 		refreshGeneration++;
 		pendingFingerprint = "";
-		PhotonOwnedEffectResources.markAuthoringDirty(PhotonOwnedLaser.ID);
-		PhotonOwnedEffectResources.markPublishedPreviewDirty(PhotonOwnedLaser.ID);
 		if (preview != null) {
 			preview.close();
 			preview = null;
-			if (authoring) {
-				PhotonOwnedEffectResources.invalidateAuthoring(PhotonOwnedLaser.ID);
-			} else {
-				PhotonOwnedEffectResources.invalidatePublishedPreview(PhotonOwnedLaser.ID);
-			}
 		}
+		PhotonOwnedEffectResources.invalidatePreview(authorSource);
+		PhotonOwnedEffectResources.invalidatePreview(publishedSource);
 	}
 
 	private void cancel() {

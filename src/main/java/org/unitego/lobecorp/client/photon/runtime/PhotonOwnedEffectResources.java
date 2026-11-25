@@ -2,7 +2,6 @@ package org.unitego.lobecorp.client.photon.runtime;
 
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.gameobject.emitter.data.fixer.PhotonFXProjectDataFixer;
 import com.lowdragmc.photon.gui.editor.FXProject;
 import net.minecraft.client.Minecraft;
@@ -25,13 +24,18 @@ import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -42,12 +46,12 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 	private static final Map<Identifier, Map<String, Identifier>> REGISTRATIONS = new LinkedHashMap<>();
 	private static final Map<SourceKey, Prepared> AUTHORING = new ConcurrentHashMap<>();
 	private static final Map<SourceKey, Map<Identifier, String>> DEPENDENCY_SOURCES = new LinkedHashMap<>();
-	private static final Map<SourceKey, Prepared> PENDING_SNAPSHOTS = new LinkedHashMap<>();
-	private static final Map<SourceKey, CompletableFuture<SourceKey>> SNAPSHOT_COMPLETIONS = new LinkedHashMap<>();
+	private static final Map<SourceKey, PendingSnapshot> PENDING_SNAPSHOTS = new LinkedHashMap<>();
 	private static final long DEVICE_RETRY_DELAY_NANOS = 1_000_000_000L;
 	private static final Map<SourceKey, Map<Identifier, FX>> RESOLVED = new LinkedHashMap<>();
 	private static final Map<Identifier, Map<String, Identifier>> SNAPSHOT_COMPONENTS = new LinkedHashMap<>();
 	private static final AtomicLong DISPATCH_GENERATION = new AtomicLong();
+	private static final AtomicInteger FULL_CACHE_REVISION = new AtomicInteger();
 	private static final Map<Identifier, Consumer<Prepared>> DEFINITION_PREPARERS = new LinkedHashMap<>();
 	private static final Map<Identifier, Consumer<SourceKey>> DEFINITION_INVALIDATORS = new LinkedHashMap<>();
 	private static volatile Map<Identifier, Result> exported = Map.of();
@@ -80,8 +84,9 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		}
 		try {
 			var component = readComponent(Minecraft.getInstance().getResourceManager(), id);
-			DEPENDENCY_SOURCES.computeIfAbsent(source, _ -> new LinkedHashMap<>()).put(id,
-					component.sourcePack() + ":" + component.resource());
+			if (scoped) {
+				DEPENDENCY_SOURCES.computeIfAbsent(source, _ -> new LinkedHashMap<>()).put(id, component.sourcePack() + ":" + component.resource());
+			}
 			var tag = component.definition();
 			int version = tag.getIntOr("version", FXProject.VERSION);
 			if (version > FXProject.VERSION) {
@@ -116,6 +121,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		var prepare = DEFINITION_PREPARERS.get(prepared.source().effectId());
 		if (prepare != null) {
 			PhotonOwnedEffectAssets.invalidate(prepared.source());
+			DEPENDENCY_SOURCES.remove(prepared.source());
 			RESOLVED.remove(prepared.source());
 			var previousSource = resolvingSource;
 			resolvingSource = prepared.source();
@@ -221,8 +227,8 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			return;
 		}
 
-		if (nativeFXGeneration != FXHelper.generation()) {
-			nativeFXGeneration = FXHelper.generation();
+		if (nativeFXGeneration != fullCacheRevision()) {
+			nativeFXGeneration = fullCacheRevision();
 			PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.EXPORTED, null, ++authoringRevision);
 		}
 		var currentDevice = PhotonOwnedEffectAssets.deviceIdentity();
@@ -265,6 +271,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			}
 			switch (kind) {
 				case EXPORTED -> startExported(task);
+				case EXPORTED_SOURCE -> startChangedExport(task);
 				case QUEEN_BEAM -> startQueen(task);
 				case AUTHORING, PUBLISHED_PREVIEW, DEVICE -> startSnapshot(task);
 			}
@@ -287,6 +294,11 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 					if (!PhotonOwnedPreparationScheduler.current(task, task.revision())) {
 						return;
 					}
+					var pending = pendingSnapshot(task);
+					if (pending != null && failure != null) {
+						failSnapshot(task, pending, failure);
+						return;
+					}
 
 					try {
 						if (failure != null) {
@@ -305,7 +317,14 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 						PhotonOwnedPreparationScheduler.cancel(task.id());
 						Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
 					} catch (RuntimeException invalid) {
+						if (pending != null && invalid instanceof InvalidSnapshotException) {
+							failSnapshot(task, pending, invalid);
+							return;
+						}
 						PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, invalid);
+						if (pending != null && !invalid.toString().equals(task.failure())) {
+							pending.onRetry().accept(invalid.toString());
+						}
 					}
 				}));
 	}
@@ -343,9 +362,31 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		});
 	}
 
+	private static void startChangedExport(PhotonOwnedPreparationScheduler.Task task) {
+		var key = task.source();
+		var manager = Minecraft.getInstance().getResourceManager();
+		var registered = registrations().get(key.effectId());
+		dispatch(task, () -> {
+			try {
+				return readRegistered(manager, key, registered);
+			} catch (IOException failure) {
+				throw new UncheckedIOException(failure);
+			}
+		}, ready -> {
+			prepareDefinitions(ready);
+			var definitions = new LinkedHashMap<>(exportedDefinitions);
+			definitions.put(key.effectId(), ready);
+			exportedDefinitions = Map.copyOf(definitions);
+			var results = new LinkedHashMap<>(exported);
+			results.put(key.effectId(), new Result(Readiness.READY, ready, ""));
+			exported = Map.copyOf(results);
+		});
+	}
+
 	private static void startSnapshot(PhotonOwnedPreparationScheduler.Task task) {
 		var source = task.source();
-		var prepared = PENDING_SNAPSHOTS.get(source);
+		var pending = pendingSnapshot(task);
+		var prepared = pending == null ? null : pending.prepared();
 		if (prepared == null) {
 			prepared = source.kind() == SourceKind.EXPORTED_FX
 					? exportedDefinitions.get(source.effectId()) : AUTHORING.get(source);
@@ -364,13 +405,25 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 				exported = Map.copyOf(next);
 			} else {
 				publishPrepared(ready);
-				PENDING_SNAPSHOTS.remove(source);
-				var completion = SNAPSHOT_COMPLETIONS.remove(source);
-				if (completion != null) {
-					completion.complete(source);
+				if (pending != null && PENDING_SNAPSHOTS.remove(source, pending)) {
+					pending.completion().complete(source);
 				}
 			}
 		});
+	}
+
+	private static @Nullable PendingSnapshot pendingSnapshot(PhotonOwnedPreparationScheduler.Task task) {
+		return switch (task.kind()) {
+			case AUTHORING, PUBLISHED_PREVIEW -> PENDING_SNAPSHOTS.get(task.source());
+			default -> null;
+		};
+	}
+
+	private static void failSnapshot(PhotonOwnedPreparationScheduler.Task task, PendingSnapshot pending, Throwable failure) {
+		PhotonOwnedPreparationScheduler.cancel(task.id());
+		if (PENDING_SNAPSHOTS.remove(task.source(), pending)) {
+			pending.completion().completeExceptionally(failure);
+		}
 	}
 
 	private static Result prepareExported(Prepared prepared) {
@@ -436,8 +489,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 
 	private static void publishPrepared(Prepared prepared) {
 		var source = prepared.source();
-		var obsolete = AUTHORING.keySet().stream().filter(key -> !key.equals(source)
-				&& key.effectId().equals(source.effectId()) && key.kind() == source.kind()).toList();
+		var obsolete = AUTHORING.keySet().stream().filter(key -> !key.equals(source) && key.sameOwner(source)).toList();
 		AUTHORING.put(source, prepared);
 		for (var key : obsolete) {
 			AUTHORING.remove(key);
@@ -445,56 +497,95 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		}
 	}
 
-	/// 捕获独占 NBT 后入队；失败保留旧快照，成功才完成通知。
 	public static CompletableFuture<SourceKey> queueSnapshot(SourceKey key, Map<String, CompoundTag> definitions) {
+		return queueSnapshot(key, definitions, _ -> {});
+	}
+
+	public static CompletableFuture<SourceKey> queueSnapshot(SourceKey key, Map<String, CompoundTag> definitions,
+	                                                         Consumer<String> onRetry) {
+		if (key.kind() == SourceKind.EXPORTED_FX) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("发行资源由资源管理器加载，快照队列仅接受作者和发布预览"));
+		}
 		requireClientThread();
 		if (PhotonOwnedPreparationScheduler.closed()) {
 			throw new IllegalStateException("自有资源准备已关闭");
 		}
-		cancelPending(key.effectId(), key.kind());
-		PENDING_SNAPSHOTS.put(key, snapshot(key, definitions));
+		Prepared prepared;
+		try {
+			prepared = snapshot(key, definitions);
+		} catch (IllegalArgumentException failure) {
+			return CompletableFuture.failedFuture(failure);
+		}
+		cancelPending(key);
 		var completion = new CompletableFuture<SourceKey>();
-		SNAPSHOT_COMPLETIONS.put(key, completion);
+		PENDING_SNAPSHOTS.put(key, new PendingSnapshot(prepared, completion, onRetry));
 		var kind = key.kind() == SourceKind.AUTHORING
 				? PhotonOwnedPreparationScheduler.Kind.AUTHORING : PhotonOwnedPreparationScheduler.Kind.PUBLISHED_PREVIEW;
 		PhotonOwnedPreparationScheduler.enqueue(kind, key, key.revision());
 		return completion;
 	}
 
-	private static void cancelPending(Identifier effectId, SourceKind kind) {
-		PhotonOwnedPreparationScheduler.cancelSnapshot(effectId, kind);
-		PENDING_SNAPSHOTS.keySet().removeIf(key -> key.effectId().equals(effectId) && key.kind() == kind);
-		var cancelled = SNAPSHOT_COMPLETIONS.keySet().stream()
-				.filter(key -> key.effectId().equals(effectId) && key.kind() == kind).toList();
+	public static void cancelPending(SourceKey source) {
+		requireClientThread();
+		PhotonOwnedPreparationScheduler.cancelSnapshot(source);
+		var cancelled = PENDING_SNAPSHOTS.keySet().stream().filter(source::sameOwner).toList();
 		for (var key : cancelled) {
-			SNAPSHOT_COMPLETIONS.remove(key).cancel(false);
+			var pending = PENDING_SNAPSHOTS.remove(key);
+			pending.completion().cancel(false);
 		}
 	}
 
 	public static void invalidateAuthoring(Identifier effectId) {
-		cancelPending(effectId, SourceKind.AUTHORING);
-		invalidatePreview(effectId, SourceKind.AUTHORING);
+		invalidatePreview(new SourceKey(effectId, SourceKind.AUTHORING, 0));
 	}
 
 	public static void invalidatePublishedPreview(Identifier effectId) {
-		cancelPending(effectId, SourceKind.PUBLISHED_PREVIEW);
-		invalidatePreview(effectId, SourceKind.PUBLISHED_PREVIEW);
+		invalidatePreview(new SourceKey(effectId, SourceKind.PUBLISHED_PREVIEW, 0));
 	}
 
 	/// 编辑事件撤销尚未提交的旧修订；工作区稳定后提交新的独占快照。
 	public static void markAuthoringDirty(Identifier effectId) {
-		requireClientThread();
-		cancelPending(effectId, SourceKind.AUTHORING);
+		cancelPending(new SourceKey(effectId, SourceKind.AUTHORING, 0));
 	}
 
 	public static void markPublishedPreviewDirty(Identifier effectId) {
-		requireClientThread();
-		cancelPending(effectId, SourceKind.PUBLISHED_PREVIEW);
+		cancelPending(new SourceKey(effectId, SourceKind.PUBLISHED_PREVIEW, 0));
 	}
 
 	/// 通知可能来自渲染回调；只置位，来源枚举在客户端消费通知时执行。
 	public static void markDeviceDirty() {
 		deviceDirty = true;
+	}
+
+	public static int fullCacheRevision() {
+		return FULL_CACHE_REVISION.get();
+	}
+
+	public static void cacheCleared() {
+		FULL_CACHE_REVISION.incrementAndGet();
+	}
+
+	public static void resourcesChanged(Collection<Identifier> locations) {
+		var changed = Set.copyOf(locations);
+		Minecraft.getInstance().execute(() -> {
+			if (PhotonOwnedPreparationScheduler.closed()) {
+				return;
+			}
+			registrations().forEach((id, components) -> {
+				var source = new SourceKey(id, SourceKind.EXPORTED_FX, generation);
+				if (!Collections.disjoint(components.values(), changed) || dependsOn(source, changed)) {
+					PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.EXPORTED_SOURCE, source, generation);
+				}
+			});
+			AUTHORING.keySet().stream().filter(source -> dependsOn(source, changed)).forEach(PhotonOwnedEffectResources::queueDevice);
+			if (QueenBeamResourcePreparation.invalidate(changed)) {
+				PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, ++authoringRevision);
+			}
+		});
+	}
+
+	private static boolean dependsOn(SourceKey source, Set<Identifier> changed) {
+		return !Collections.disjoint(DEPENDENCY_SOURCES.getOrDefault(source, Map.of()).keySet(), changed);
 	}
 
 	private static void invalidateDefinition(SourceKey key) {
@@ -507,22 +598,13 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		RESOLVED.remove(key);
 	}
 
-	private static void invalidatePreview(Identifier effectId, SourceKind kind) {
-		requireClientThread();
-		PhotonOwnedPreparationScheduler.cancelSource(effectId, kind);
-		AUTHORING.keySet().removeIf(key -> {
-			if (!key.effectId().equals(effectId) || key.kind() != kind) {
-				return false;
-			}
-			var invalidate = DEFINITION_INVALIDATORS.get(effectId);
-			if (invalidate != null) {
-				invalidate.accept(key);
-				PhotonOwnedEffectAssets.invalidate(key);
-				DEPENDENCY_SOURCES.remove(key);
-				RESOLVED.remove(key);
-			}
-			return true;
-		});
+	public static void invalidatePreview(SourceKey source) {
+		cancelPending(source);
+		PhotonOwnedPreparationScheduler.cancelSource(source);
+		for (var key : AUTHORING.keySet().stream().filter(source::sameOwner).toList()) {
+			AUTHORING.remove(key);
+			invalidateDefinition(key);
+		}
 	}
 
 	/// 全局定义不依赖世界；仅客户端退出时撤销全部准备任务与回调。
@@ -532,10 +614,9 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		dispatchInFlight = false;
 		observedDeviceIdentity = null;
 		PhotonOwnedPreparationScheduler.close();
-		var completions = List.copyOf(SNAPSHOT_COMPLETIONS.values());
-		SNAPSHOT_COMPLETIONS.clear();
+		var pending = List.copyOf(PENDING_SNAPSHOTS.values());
 		PENDING_SNAPSHOTS.clear();
-		completions.forEach(completion -> completion.cancel(false));
+		pending.forEach(snapshot -> snapshot.completion().cancel(false));
 		for (var source : List.copyOf(AUTHORING.keySet())) {
 			invalidateDefinition(source);
 		}
@@ -552,14 +633,8 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		var results = new LinkedHashMap<Identifier, Result>();
 		for (var entry : registrations().entrySet()) {
 			try {
-				var components = new LinkedHashMap<String, Component>();
-				for (var component : entry.getValue().entrySet()) {
-					components.put(component.getKey(), readComponent(manager, component.getValue()));
-				}
-
-				// 代次在客户端发布时赋值，worker 不接触注册表和 FX 对象恢复。
-				results.put(entry.getKey(), new Result(Readiness.READY,
-						normalize(new Prepared(new SourceKey(entry.getKey(), SourceKind.EXPORTED_FX, 0), components)), ""));
+				var source = new SourceKey(entry.getKey(), SourceKind.EXPORTED_FX, 0);
+				results.put(entry.getKey(), new Result(Readiness.READY, readRegistered(manager, source, entry.getValue()), ""));
 			} catch (IOException | RuntimeException exception) {
 				results.put(entry.getKey(), new Result(Readiness.FAILED, null, "自有特效组件数据准备失败：" + exception));
 			}
@@ -580,6 +655,14 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			return new Component(actualPath, resource.sourcePackId(),
 					Objects.requireNonNull(document.nbt()));
 		}
+	}
+
+	private static Prepared readRegistered(ResourceManager manager, SourceKey source, Map<String, Identifier> registration) throws IOException {
+		var components = new LinkedHashMap<String, Component>();
+		for (var component : registration.entrySet()) {
+			components.put(component.getKey(), readComponent(manager, component.getValue()));
+		}
+		return normalize(new Prepared(source, components));
 	}
 
 	private static void apply(Map<Identifier, Result> preparations, ResourceManager manager, ProfilerFiller profiler) {
@@ -620,7 +703,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		exported = Map.copyOf(published);
 		generation = nextGeneration;
 		reloadFailure = "";
-		nativeFXGeneration = FXHelper.generation();
+		nativeFXGeneration = fullCacheRevision();
 		observedDeviceIdentity = appliedDevice;
 		for (var prepared : previousDefinitions.values()) {
 			PhotonOwnedPreparationScheduler.cancelSource(prepared.source().effectId(), SourceKind.EXPORTED_FX);
@@ -638,43 +721,47 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, generation);
 	}
 
-	@Override
-	public CompletableFuture<Void> reload(SharedState currentReload, Executor taskExecutor,
-	                                      PreparationBarrier barrier, Executor reloadExecutor) {
+	private static synchronized long beginReload() {
 		long epoch = DISPATCH_GENERATION.incrementAndGet();
 		dispatchInFlight = false;
 		observedDeviceIdentity = null;
-		PhotonOwnedPreparationScheduler.reset();
 		preparing = true;
 		reloadFailure = "";
+		return epoch;
+	}
+
+	private static synchronized void finishReload(long epoch, @Nullable Throwable failure) {
+		if (epoch != DISPATCH_GENERATION.get()) {
+			return;
+		}
+		if (failure != null) {
+			reloadFailure = "自有特效资源重载失败：" + failure;
+			PhotonOwnedPreparationScheduler.resumeAfterReload(false);
+		}
+		preparing = false;
+	}
+
+	@Override
+	public CompletableFuture<Void> reload(SharedState currentReload, Executor taskExecutor,
+	                                      PreparationBarrier barrier, Executor reloadExecutor) {
+		long epoch = beginReload();
 		try {
-			return CompletableFuture.supplyAsync(() -> prepare(currentReload.resourceManager(), Profiler.get()), taskExecutor).thenCompose(barrier::wait).thenAcceptAsync(preparations ->
-					{
-						if (epoch == DISPATCH_GENERATION.get()) {
-							apply(preparations, currentReload.resourceManager(), Profiler.get());
-							if (exportedDataRetry) {
-								var task = PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.EXPORTED, null, epoch);
-								PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, "资源读取失败");
-							}
-							for (var source : PENDING_SNAPSHOTS.keySet()) {
-								var kind = source.kind() == SourceKind.AUTHORING
-										? PhotonOwnedPreparationScheduler.Kind.AUTHORING : PhotonOwnedPreparationScheduler.Kind.PUBLISHED_PREVIEW;
-								PhotonOwnedPreparationScheduler.enqueue(kind, source, source.revision());
-							}
-						}
-					}, reloadExecutor)
-					.whenComplete((_, failure) -> {
-						if (epoch != DISPATCH_GENERATION.get()) {
+			return CompletableFuture.supplyAsync(() -> prepare(currentReload.resourceManager(), Profiler.get()), taskExecutor)
+					.thenCompose(barrier::wait)
+					.thenAcceptAsync(preparations -> {
+						if (epoch != DISPATCH_GENERATION.get() || PhotonOwnedPreparationScheduler.closed()) {
 							return;
 						}
-						preparing = false;
-						if (failure != null) {
-							reloadFailure = "自有特效资源重载失败：" + failure;
+						PhotonOwnedPreparationScheduler.resumeAfterReload(true);
+						apply(preparations, currentReload.resourceManager(), Profiler.get());
+						if (exportedDataRetry) {
+							var task = PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.EXPORTED, null, epoch);
+							PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS, "资源读取失败");
 						}
-					});
+					}, reloadExecutor)
+					.whenComplete((_, failure) -> finishReload(epoch, failure));
 		} catch (RuntimeException exception) {
-			preparing = false;
-			reloadFailure = "自有特效资源重载提交失败：" + exception;
+			finishReload(epoch, exception);
 			throw exception;
 		}
 	}
@@ -683,10 +770,35 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 
 	public enum Readiness {UNREGISTERED, PREPARING, READY, FAILED}
 
-	public record SourceKey(Identifier effectId, SourceKind kind, long revision) {
+	public static class InvalidSnapshotException extends IllegalArgumentException {
+		public InvalidSnapshotException(String message) {
+			super(message);
+		}
+
+		public InvalidSnapshotException(String message, RuntimeException cause) {
+			super(message, cause);
+		}
+	}
+
+	private record PendingSnapshot(Prepared prepared, CompletableFuture<SourceKey> completion, Consumer<String> onRetry) {
+	}
+
+	public record SourceKey(Identifier effectId, SourceKind kind, long revision, @Nullable UUID workspace) {
+		public SourceKey(Identifier effectId, SourceKind kind, long revision) {
+			this(effectId, kind, revision, null);
+		}
+
 		public SourceKey {
 			Objects.requireNonNull(effectId);
 			Objects.requireNonNull(kind);
+		}
+
+		public boolean sameOwner(SourceKey other) {
+			return kind == other.kind && effectId.equals(other.effectId) && Objects.equals(workspace, other.workspace);
+		}
+
+		public SourceKey atRevision(long value) {
+			return new SourceKey(effectId, kind, value, workspace);
 		}
 	}
 

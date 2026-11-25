@@ -24,6 +24,7 @@ import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedRuntime;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.InvalidSnapshotException;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectDefinitionUtil;
@@ -31,6 +32,7 @@ import org.unitego.lobecorp.util.photon.playback.PhotonProjectDefinitionUtil;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /// 每个组成件按需独立创建；作者快照与资源快照共用执行核心，模拟仍由 Photon 宿主推进。
@@ -120,18 +122,31 @@ public class PhotonOwnedLaser implements AutoCloseable {
 		}
 		var definitions = new LinkedHashMap<String, FX>();
 		for (var entry : prepared.components().entrySet()) {
-			definitions.put(entry.getKey(), restoreComponent(entry.getValue().definition()));
+			try {
+				definitions.put(entry.getKey(), restoreComponent(entry.getValue().definition()));
+			} catch (IllegalArgumentException | ClassCastException | NoSuchElementException invalid) {
+				throw new InvalidSnapshotException("冻结组成件无法解码：" + entry.getKey(), invalid);
+			}
 		}
 		BeamSpace space;
 		if (definitions.containsKey("laser")) {
-			space = prepareSpace(definitions, prepared.source());
-			var spawner = definitions.get("laser").getFxData().objects().stream().filter(PhotonChildSpawner.class::isInstance)
-					.map(PhotonChildSpawner.class::cast).filter(value -> value.getName().equals("laser")).findFirst().orElseThrow();
+			var laser = definitions.get("laser");
+			var spawner = laser.getFxData().objects().stream().filter(PhotonChildSpawner.class::isInstance)
+					.map(PhotonChildSpawner.class::cast).filter(value -> value.getName().equals("laser")).findFirst()
+					.orElseThrow(() -> new InvalidSnapshotException("作者组成件缺少 laser 子发射器"));
 			var childLocation = spawner.config.fxLocation;
 			if (childLocation == null) {
-				throw new IllegalArgumentException("光束组成件缺少子资源");
+				throw new InvalidSnapshotException("光束组成件缺少子资源 ID");
 			}
+			var pose = localPose(laser, spawner);
+			BeamSpace.requireSnapshotScale(pose.scale());
+			float minimum = minimumLength(laser);
+			var circle = definitions.get("circle");
+			var circleRoot = circle.getFxData().objects().stream().filter(object -> object.getName().equals("circle")).findFirst()
+					.orElseThrow(() -> new InvalidSnapshotException("作者组成件缺少 circle 节点"));
+			var circlePosition = localPose(circle, circleRoot).position();
 			var beam = PhotonOwnedEffectResources.resolveDefinition(childLocation, prepared.source());
+			space = prepareSpace(circlePosition, pose, beam, minimum);
 			for (var part : split(beam, BEAM_COMPONENTS).entrySet()) {
 				var fx = new FX();
 				var partTag = part.getValue();
@@ -152,10 +167,6 @@ public class PhotonOwnedLaser implements AutoCloseable {
 			var metadata = prepared.components().values().iterator().next().definition().getCompoundOrEmpty("owned_beam_space");
 			space = new BeamSpace(readVector(metadata, "circle"), readVector(metadata, "offset"),
 					readVector(metadata, "scale"), metadata.getFloatOr("minimum", Float.NaN));
-			if (!Float.isFinite(space.minimumLength()) || !space.beamScale().isFinite()
-					|| space.beamScale().x == 0 || space.beamScale().z == 0) {
-				throw new IllegalArgumentException("导出组合空间元数据缺失或无效");
-			}
 		}
 		for (var fx : definitions.values()) {
 			PhotonOwnedEffectAssets.prepare(fx, prepared.source());
@@ -184,7 +195,13 @@ public class PhotonOwnedLaser implements AutoCloseable {
 	private static PhotonOwnedLaserComposition.Definition loadComposition(PhotonOwnedEffectResources.Prepared prepared) {
 		var metadata = prepared.components().values().iterator().next().definition();
 		if (metadata.contains("owned_composition")) {
-			return PhotonOwnedLaserComposition.deserialize(metadata.getCompoundOrEmpty("owned_composition"));
+			try {
+				var definition = PhotonOwnedLaserComposition.deserialize(metadata.getCompoundOrEmpty("owned_composition"));
+				validateComponents(definition, COMPONENTS);
+				return definition;
+			} catch (IllegalArgumentException | ClassCastException | NoSuchElementException invalid) {
+				throw new InvalidSnapshotException("冻结组合定义无效", invalid);
+			}
 		}
 		if (prepared.source().kind() == PhotonOwnedEffectResources.SourceKind.AUTHORING) {
 			return PhotonOwnedLaserComposition.defaults();
@@ -211,7 +228,7 @@ public class PhotonOwnedLaser implements AutoCloseable {
 		var next = object;
 		while (next != null) {
 			if (!seen.add(next.id())) {
-				throw new IllegalArgumentException("组成件变换循环");
+				throw new InvalidSnapshotException("作者组成件变换循环");
 			}
 			chain.addFirst(next);
 			var parent = next.transform()._getInternalParentID();
@@ -227,45 +244,36 @@ public class PhotonOwnedLaser implements AutoCloseable {
 			rotation.mul(transform.localRotation());
 			scale.mul(transform.localScale());
 		}
-		return new LocalPose(matrix.transformPosition(new Vector3f()), rotation, scale);
+		var position = matrix.transformPosition(new Vector3f());
+		if (!position.isFinite() || !rotation.isFinite()) {
+			throw new InvalidSnapshotException("作者组成件位姿不是有限值");
+		}
+		return new LocalPose(position, rotation, scale);
 	}
 
-	private static BeamSpace prepareSpace(Map<String, FX> definitions, PhotonOwnedEffectResources.SourceKey source) {
-		var circleFX = definitions.get("circle");
-		var circle = circleFX.getFxData().objects().stream().filter(object -> object.getName().equals("circle"))
-				.findFirst().orElseThrow();
-		var laserFX = definitions.get("laser");
-		var spawner = laserFX.getFxData().objects().stream().filter(object -> object.getName().equals("laser"))
-				.filter(PhotonChildSpawner.class::isInstance).map(PhotonChildSpawner.class::cast).findFirst().orElseThrow();
-		if (spawner.config.fxLocation == null) {
-			throw new IllegalArgumentException("光束组成件缺少子资源");
-		}
-		// 元数据在客户端发布阶段读取；不在每次技能构造时解析子定义。
-		var child = PhotonOwnedEffectResources.resolveDefinition(spawner.config.fxLocation, source);
-		if (child == null) {
-			throw new IllegalArgumentException("光束子资源缺失");
-		}
+	private static BeamSpace prepareSpace(Vector3f circlePosition, LocalPose pose, FX child, float minimum) {
 		var anchor = child.getFxData().objects().stream().filter(object -> object.getName().equals("laser_anchor"))
-				.findFirst().orElseThrow();
-		var pose = localPose(laserFX, spawner);
+				.findFirst().orElseThrow(() -> new IllegalArgumentException("有效子资源缺少 laser_anchor 节点"));
 		var offset = new Vector3f(anchor.transform().localPosition()).mul(pose.scale());
 		pose.rotation().transform(offset);
 		offset.add(pose.position());
 		var scale = new Vector3f(pose.scale()).mul(anchor.transform().localScale());
-		if (!scale.isFinite() || scale.x == 0 || scale.z == 0) {
-			throw new IllegalArgumentException("光束组成件缩放无效");
+		if (!offset.isFinite() || !BeamSpace.validScale(scale)) {
+			throw new IllegalArgumentException("有效子资源的光束位姿无效");
 		}
+		return new BeamSpace(circlePosition, offset, scale, minimum);
+	}
+
+	private static float minimumLength(FX laserFX) {
 		float minimum = Float.NaN;
 		for (var object : laserFX.getFxData().objects()) {
 			if (object instanceof PhotonNamedController controller) {
 				for (var value : controller.definition().getListOrEmpty("animations")) {
-					var animation = (CompoundTag) value;
-					if (!animation.getStringOr("name", "").equals("laser_start")) {
+					if (!(value instanceof CompoundTag animation) || !animation.getStringOr("name", "").equals("laser_start")) {
 						continue;
 					}
 					for (var parameter : animation.getListOrEmpty("parameters")) {
-						var data = (CompoundTag) parameter;
-						if (data.getStringOr("name", "").equals("length")) {
+						if (parameter instanceof CompoundTag data && data.getStringOr("name", "").equals("length")) {
 							minimum = data.getFloatOr("minimum", Float.NaN);
 						}
 					}
@@ -273,9 +281,9 @@ public class PhotonOwnedLaser implements AutoCloseable {
 			}
 		}
 		if (!Float.isFinite(minimum)) {
-			throw new IllegalArgumentException("光束长度参数下限缺失");
+			throw new InvalidSnapshotException("作者快照缺少有效的光束长度参数下限");
 		}
-		return new BeamSpace(localPose(circleFX, circle).position(), offset, scale, minimum);
+		return minimum;
 	}
 
 	private static void removeActivation(ListTag tracks) {
@@ -289,12 +297,13 @@ public class PhotonOwnedLaser implements AutoCloseable {
 	}
 
 	public static PhotonOwnedLaser preview(FX currentProject, long revision, Level level) {
+		return preview(currentProject, new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.AUTHORING, revision), level);
+	}
+
+	public static PhotonOwnedLaser preview(FX currentProject, PhotonOwnedEffectResources.SourceKey key, Level level) {
 		register();
-		var key = new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.AUTHORING, revision);
 		PhotonOwnedEffectResources.publishAuthoring(key, split(currentProject));
-		var preview = new PhotonOwnedLaser(key, level);
-		preview.editorPreview = true;
-		return preview;
+		return preparedPreview(key, level);
 	}
 
 	public static PhotonOwnedLaser preparedPreview(PhotonOwnedEffectResources.SourceKey key, Level level) {
@@ -421,26 +430,32 @@ public class PhotonOwnedLaser implements AutoCloseable {
 	private static Vector3f readVector(CompoundTag tag, String name) {
 		var values = tag.getListOrEmpty(name);
 		if (values.size() != 3) {
-			throw new IllegalArgumentException("组合空间向量缺失：" + name);
+			throw new InvalidSnapshotException("组合空间向量缺失：" + name);
 		}
-		return new Vector3f(values.get(0).asFloat().orElseThrow(), values.get(1).asFloat().orElseThrow(),
-				values.get(2).asFloat().orElseThrow());
+		return new Vector3f(values.get(0).asFloat().orElse(Float.NaN), values.get(1).asFloat().orElse(Float.NaN),
+				values.get(2).asFloat().orElse(Float.NaN));
 	}
 
 	public static PhotonOwnedLaser previewComponents(Map<String, CompoundTag> components, long revision, Level level) {
+		return previewComponents(components, new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.PUBLISHED_PREVIEW, revision), level);
+	}
+
+	public static PhotonOwnedLaser previewComponents(Map<String, CompoundTag> components, PhotonOwnedEffectResources.SourceKey key, Level level) {
 		register();
-		var key = new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.PUBLISHED_PREVIEW, revision);
 		PhotonOwnedEffectResources.publishPublishedPreview(key, components);
-		var effect = new PhotonOwnedLaser(key, level);
-		effect.editorPreview = true;
-		return effect;
+		return preparedPreview(key, level);
 	}
 
 	public static Map<String, CompoundTag> exportComponents(FX project) {
-		var parts = splitComponents(project);
-		var key = new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.AUTHORING, 0);
-		var space = PREPARED.get(key).space();
-		return serializeComponents(parts, space);
+		return withExportDefinition(project, prepared -> serializeComponents(copyComponents(prepared), prepared.space()));
+	}
+
+	public static void validateComponents(PhotonOwnedLaserComposition.Definition definition, Collection<String> components) {
+		for (var cue : definition.cues()) {
+			if (!components.contains(cue.component())) {
+				throw new IllegalArgumentException("未登记组成件：" + cue.component());
+			}
+		}
 	}
 
 	private static Map<String, CompoundTag> serializeComponents(Map<String, FX> parts, BeamSpace space) {
@@ -459,12 +474,21 @@ public class PhotonOwnedLaser implements AutoCloseable {
 	}
 
 	public static Map<String, FX> splitComponents(FX project) {
-		var key = new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.AUTHORING, 0);
-		PhotonOwnedEffectResources.publishAuthoring(key, split(project));
-		var prepared = PREPARED.get(key);
-		if (prepared == null) {
-			throw new IllegalStateException("作者组合尚未准备");
+		return withExportDefinition(project, PhotonOwnedLaser::copyComponents);
+	}
+
+	private static <T> T withExportDefinition(FX project, Function<PreparedDefinition, T> action) {
+		register();
+		var key = new PhotonOwnedEffectResources.SourceKey(ID, PhotonOwnedEffectResources.SourceKind.AUTHORING, 0, UUID.randomUUID());
+		try {
+			PhotonOwnedEffectResources.publishAuthoring(key, split(project));
+			return action.apply(Objects.requireNonNull(PREPARED.get(key), "作者组合尚未准备"));
+		} finally {
+			PhotonOwnedEffectResources.invalidatePreview(key);
 		}
+	}
+
+	private static Map<String, FX> copyComponents(PreparedDefinition prepared) {
 		var result = new LinkedHashMap<String, FX>();
 		prepared.definitions().forEach((name, fx) -> {
 			var copy = new FX();
@@ -620,11 +644,7 @@ public class PhotonOwnedLaser implements AutoCloseable {
 		if (!active.isEmpty()) {
 			throw new IllegalStateException("运行中不可替换组合定义");
 		}
-		for (var cue : definition.cues()) {
-			if (!definitions.containsKey(cue.component())) {
-				throw new IllegalArgumentException("未登记组成件：" + cue.component());
-			}
-		}
+		validateComponents(definition, definitions.keySet());
 		composition = definition;
 	}
 
@@ -761,9 +781,23 @@ public class PhotonOwnedLaser implements AutoCloseable {
 
 	public record BeamSpace(Vector3f circleOffset, Vector3f beamOffset, Vector3f beamScale, float minimumLength) {
 		public BeamSpace {
+			requireSnapshotScale(beamScale);
+			if (!circleOffset.isFinite() || !beamOffset.isFinite() || !Float.isFinite(minimumLength)) {
+				throw new InvalidSnapshotException("冻结光束空间的偏移或长度下限无效");
+			}
 			circleOffset = new Vector3f(circleOffset);
 			beamOffset = new Vector3f(beamOffset);
 			beamScale = new Vector3f(beamScale);
+		}
+
+		private static boolean validScale(Vector3f scale) {
+			return scale.isFinite() && scale.x != 0 && scale.z != 0;
+		}
+
+		private static void requireSnapshotScale(Vector3f scale) {
+			if (!validScale(scale)) {
+				throw new InvalidSnapshotException("冻结光束缩放须为有限值，X 和 Z 不得为零");
+			}
 		}
 
 		@Override

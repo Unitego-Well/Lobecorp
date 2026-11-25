@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.photon.acceptance;
 
+import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
@@ -7,6 +8,10 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.photon.client.fx.FX;
+import com.lowdragmc.photon.client.fx.FXHelper;
+import com.lowdragmc.photon.client.fx.fxpack.FXPackExporter;
+import com.lowdragmc.photon.client.fx.fxpack.FXPacks;
+import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.data.MaterialSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.TextureMaterial;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
@@ -17,11 +22,18 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.FilePackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.repository.RepositorySource;
 import org.unitego.lobecorp.client.photon.editor.PhotonCompositionWorkspace;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
@@ -41,6 +53,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
@@ -50,9 +63,12 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 	private static final long WAIT_NANOS = TimeUnit.SECONDS.toNanos(45);
 	private static final String OBJ_A = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 	private static final String OBJ_B = "v 0 0 0\nv 2 0 0\nv 0 1 0\nf 1 2 3\n";
+	private static final Map<String, Pack> FIXTURE_PACKS = new ConcurrentHashMap<>();
+	private static final RepositorySource FIXTURE_SOURCE = sink -> FIXTURE_PACKS.values().forEach(sink);
 	private final BiConsumer<String, Boolean> check;
 	private final FXEditor caller;
 	private final String name = "photon_logic_" + UUID.randomUUID().toString().replace("-", "");
+	private final String mountedName = name + "_mounted";
 	private final List<Path> ownedFiles = new ArrayList<>();
 	private PhotonEffectEditor editor;
 	private PhotonCompositionWorkspace workspace;
@@ -63,6 +79,7 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 	private Path dependency;
 	private Path pack;
 	private Path mounted;
+	private Path mountedFxPack;
 	private FileTime dependencyTime;
 	private List<String> selected;
 	private CompletableFuture<Void> reload;
@@ -353,6 +370,7 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 					expect("workspace.published.real_read", !flag("authoring") && read(workspace, "preview") != null);
 					publishedChecks();
 					exportOrdinary();
+					checkPackPublication();
 					verifyCaller();
 					startCleanup();
 					advance(7);
@@ -435,7 +453,11 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 		var before = PhotonEffectProjectUtil.container(project);
 		var definition = (PhotonOwnedLaserComposition.Definition) read(workspace, "definition");
 		pack = own(directory.resolve(name + ".fxpack"));
-		PhotonCompositionExportUtil.export(project.getFx(), definition, pack.toString());
+		var output = (TextField) read(workspace, "exportPath");
+		output.setText(pack.toString());
+		var playingPreview = (PhotonOwnedLaser) read(workspace, "preview");
+		pressWorkspace("导出冻结组件与组合清单");
+		expect("workspace.freeze.keeps_author_preview", playingPreview == read(workspace, "preview") && playingPreview.current());
 		expect("workspace.freeze.source_unchanged", before.equals(PhotonEffectProjectUtil.container(project)));
 		var original = Files.readAllBytes(pack);
 		boolean refused = false;
@@ -452,23 +474,91 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 		Files.createDirectories(packs);
 		mounted = own(packs.resolve(name + ".zip"));
 		Files.copy(pack, mounted);
+		prepareMountedFxPack();
 		var repository = Minecraft.getInstance().getResourcePackRepository();
 		if (selected == null) {
 			selected = repository.getSelectedPacks().stream().map(Pack::getId).toList();
 		}
+		repository.addPackFinder(FIXTURE_SOURCE);
 		repository.reload();
 		var next = new ArrayList<>(repository.getSelectedPacks().stream().map(Pack::getId).toList());
 		next.add("file/" + mounted.getFileName());
+		next.add(mountedName);
 		repository.setSelected(next);
 		selectionChanged = true;
 		((TextField) read(workspace, "exportPath")).setText(pack.toString());
 		reload = Minecraft.getInstance().reloadResourcePacks();
 	}
 
+	private void prepareMountedFxPack() throws IOException {
+		mountedFxPack = own(directory.resolve(mountedName + FXPacks.SUFFIX));
+		var original = new FX();
+		var marker = new EmptyFXObject();
+		marker.setName("before_mcp_rewrite");
+		original.getFxData().objects().add(marker);
+		var registry = Platform.getFrozenRegistry();
+		FXPackExporter.exportInto(mountedFxPack.toFile(), "lobecorp", mountedName, original, registry);
+		FXPackExporter.exportInto(mountedFxPack.toFile(), "lobecorp", name + "_retained", new FX(), registry);
+		var location = new PackLocationInfo(mountedName, Component.literal(mountedName), PackSource.DEFAULT, Optional.empty());
+		var fixture = Pack.readMetaAndCreate(location, new FilePackResources.FileResourcesSupplier(mountedFxPack), PackType.CLIENT_RESOURCES,
+				new PackSelectionConfig(false, Pack.Position.BOTTOM, false));
+		FIXTURE_PACKS.put(mountedName, Objects.requireNonNull(fixture));
+	}
+
+	private void checkPackPublication() throws Exception {
+		var id = FXPackExporter.fxId("lobecorp", mountedName);
+		var retainedId = FXPackExporter.fxId("lobecorp", name + "_retained");
+		var original = Objects.requireNonNull(FXHelper.getFX(id));
+		var retained = Objects.requireNonNull(FXHelper.getFX(retainedId));
+		expect("workspace.pack.fixture_is_effective", FXPacks.resolve(mountedFxPack.toFile(), id).status() == FXPacks.Resolution.Status.LIVE
+				&& original.getFxData().objects().stream().anyMatch(object -> object.getName().equals("before_mcp_rewrite")));
+		var offline = own(directory.resolve(name + "_offline.fxpack"));
+		int generation = FXHelper.generation();
+		FXPackExporter.exportInto(offline.toFile(), id.getNamespace(), id.getPath(), new FX(), Platform.getFrozenRegistry());
+		expect("workspace.pack.offline_native_export_keeps_live_definition", FXHelper.generation() == generation && FXHelper.getFX(id) == original);
+
+		var window = caller.getWindow();
+		var previous = window.getCurrentEditor();
+		var owned = (PhotonEffectEditor) window.createNewEditor(PhotonEffectEditor::new);
+		try {
+			var next = new FXProject();
+			owned.loadProject(next, null);
+			var handle = PhotonEffectProjectUtil.projects().stream().filter(candidate -> candidate.editor() == owned && candidate.project() == next)
+					.findFirst().orElseThrow();
+			var request = new JsonObject();
+			request.addProperty("kind", "pack");
+			request.addProperty("path", mountedFxPack.toString());
+			request.addProperty("overwrite", true);
+			try (var prepared = PhotonEffectFileUtil.prepareExport(handle, request).prepare();
+			     var stale = PhotonEffectFileUtil.prepareExport(handle, request).prepare()) {
+				var receipt = prepared.commit();
+				expect("workspace.pack.mounted_mcp_commit", receipt.getAsJsonArray("warnings").isEmpty());
+				try {
+					stale.commit();
+					throw new AssertionError("旧包修订覆盖了刚发布的内容");
+				} catch (PhotonEffectCommandException conflict) {
+					expect("workspace.pack.stale_commit_rejected", conflict.code().equals(PhotonEffectCommandException.Code.FILE_CHANGED.name()));
+				}
+			}
+			var reloaded = Objects.requireNonNull(FXHelper.getFX(id));
+			expect("workspace.pack.mounted_handle_serves_new_bytes", reloaded != original
+					&& reloaded.getFxData().objects().stream().noneMatch(object -> object.getName().equals("before_mcp_rewrite")));
+			expect("workspace.pack.unrelated_entry_and_cache_survive", FXHelper.getFX(retainedId) == retained
+					&& FXPacks.listFx(mountedFxPack.toFile()).contains(retainedId));
+		} finally {
+			owned.closeCurrentProject(false, null);
+			owned.removeSelf();
+			window.removeEditor(owned);
+			window.showEditor(previous);
+		}
+	}
+
 	private void publishedChecks() throws Exception {
 		var expected = (PhotonOwnedLaserComposition.Definition) read(workspace, "definition");
 		var loaded = PhotonCompositionExportUtil.read(pack.toString(), 912345L, editor.sceneView.level);
 		try (var runtime = loaded.runtime()) {
+			expect("workspace.freeze.effective_sources", loaded.manifestSource().equals("file/" + mounted.getFileName())
+					&& loaded.componentSources().values().stream().allMatch(loaded.manifestSource()::equals));
 			expect("workspace.freeze.read_definition_equal",
 					PhotonOwnedLaserComposition.serialize(expected).equals(PhotonOwnedLaserComposition.serialize(loaded.definition())));
 			expect("workspace.freeze.read_components_complete",
@@ -489,9 +579,27 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 		expect("workspace.published.refresh_keeps_playing", flag("playing") && number("target") == at);
 		var before = PhotonEffectProjectUtil.container(project);
 		var destination = own(directory.resolve(name + "_published.fxpack"));
-		PhotonCompositionExportUtil.export(((PhotonOwnedLaser) read(workspace, "preview")).exportComponents(),
-				(PhotonOwnedLaserComposition.Definition) read(workspace, "definition"), destination.toString());
-		expect("workspace.published.export_source_unchanged", before.equals(PhotonEffectProjectUtil.container(project)));
+		var field = (TextField) read(workspace, "exportPath");
+		field.setText(destination.toString());
+		var loadedPreview = (PhotonOwnedLaser) read(workspace, "preview");
+		pressWorkspace("导出冻结组件与组合清单");
+		expect("workspace.published.export_source_unchanged", Files.isRegularFile(destination)
+				&& before.equals(PhotonEffectProjectUtil.container(project)) && loadedPreview.current());
+		var frozen = Files.readAllBytes(destination);
+		pressWorkspace("导出冻结组件与组合清单");
+		expect("workspace.published.refused_export_keeps_author", Arrays.equals(frozen, Files.readAllBytes(destination))
+				&& before.equals(PhotonEffectProjectUtil.container(project)));
+		pressWorkspace("立即刷新并保留时间");
+		expect("workspace.published.output_does_not_select_source", read(workspace, "preview") != loadedPreview
+				&& pack.toString().equals(text("previewPath")));
+		pressWorkspace("恢复工程组合");
+		expect("workspace.published.return_restores_author", flag("authoring") && before.equals(PhotonEffectProjectUtil.container(project)));
+		editDuration();
+		var edited = PhotonEffectProjectUtil.container(project);
+		editor.historyView.undo();
+		expect("workspace.author.composition_undo", !before.equals(edited) && before.equals(PhotonEffectProjectUtil.container(project)));
+		editor.historyView.redo();
+		expect("workspace.author.composition_redo", edited.equals(PhotonEffectProjectUtil.container(project)));
 	}
 
 	private void exportOrdinary() throws Exception {
@@ -580,6 +688,7 @@ public class PhotonLogicWorkspaceCheck implements AutoCloseable {
 			invoke(editor, "closeCurrentProject", new Class<?>[0]);
 			editor.removeSelf();
 		}
+		FIXTURE_PACKS.remove(mountedName);
 		if (selectionChanged) {
 			Minecraft.getInstance().getResourcePackRepository().setSelected(selected);
 			reload = Minecraft.getInstance().reloadResourcePacks();

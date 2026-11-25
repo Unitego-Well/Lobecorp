@@ -6,7 +6,9 @@
 	"mixins": [],
 	"client": [
 		"photon.editor.client.PhotonPackWriteGuardMixin",
+		"photon.editor.client.PhotonDirectoryPackAccessor",
 		"photon.editor.client.FXPackExporterAccessor",
+		"photon.editor.client.PhotonPackFileAccessor",
 		"photon.editor.client.TimelinePlayerAccessor",
 		"photon.editor.client.PhotonFXDataGuardMixin",
 		"photon.client.PhotonBloomAccessor",

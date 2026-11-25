@@ -15,6 +15,7 @@ import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import org.unitego.lobecorp.mixin.photon.editor.client.FXPackExporterAccessor;
+import org.unitego.lobecorp.mixin.photon.editor.client.PhotonPackFileAccessor;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonSpawnTypes;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
 
@@ -36,16 +37,12 @@ public class PhotonFxPackExportUtil {
 		collect(copy.serializeNBT(provider), dependencies, new LinkedHashSet<>(), 0);
 		var rootId = Identifier.fromNamespaceAndPath(FXPackExporterAccessor.lobecorp$sanitize(namespace),
 				FXPackExporterAccessor.lobecorp$sanitize(name));
-		verifyExportIdentity(copy, rootId, dependencies, provider);
+		var sources = verifyExportIdentity(copy, rootId, dependencies, provider);
 		var warnings = new ArrayList<String>();
 		var target = file.toPath();
 		var parent = target.getParent();
 
-		// 临时文件不带 .fxpack 后缀，原生 guard 不会识别；先对正式目标保留旧数据保护与锁定语义。
 		PhotonEditorProjectGuardUtil.requireSupportedFile(file);
-		if (FXPacks.isFileLocked(file)) {
-			throw new IOException("fx pack " + file + " is in use");
-		}
 
 		if (parent != null) {
 			Files.createDirectories(parent);
@@ -75,12 +72,12 @@ public class PhotonFxPackExportUtil {
 				fileCount = Math.toIntExact(files.filter(Files::isRegularFile).count());
 			}
 
-			// 原子替换失败时不回退为非原子覆盖，保留原目标。
-			if (FXPacks.isFileLocked(file)) {
-				throw new IOException("fx pack " + file + " is in use");
+			var exportedIds = FXPacks.listFx(temporary.toFile()).stream().filter(sources::contains).toList();
+			replacePack(temporary, target);
+			var effective = effectivePackIds(file, exportedIds);
+			if (!effective.isEmpty()) {
+				FXHelper.invalidate(effective);
 			}
-
-			Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			return new FXPackExporter.Result(result.fxId(), fileCount, List.copyOf(warnings));
 		} catch (IOException | RuntimeException | Error failure) {
 			primaryFailure = failure;
@@ -116,8 +113,8 @@ public class PhotonFxPackExportUtil {
 	}
 
 	/// 根ID不可重新绑定到其任何层级的来源；原生packSources会跳过self，必须在写包前单独校验。
-	private static void verifyExportIdentity(FX root, Identifier rootId, Map<Identifier, FX> dependencies,
-	                                         HolderLookup.Provider provider) throws IOException {
+	private static Set<Identifier> verifyExportIdentity(FX root, Identifier rootId, Map<Identifier, FX> dependencies,
+	                                                   HolderLookup.Provider provider) throws IOException {
 		var pending = new ArrayList<FX>();
 		var visited = new LinkedHashSet<Identifier>();
 		pending.add(root);
@@ -140,6 +137,20 @@ public class PhotonFxPackExportUtil {
 				}
 			}
 		}
+		visited.add(rootId);
+		return visited;
+	}
+
+	public static void replacePack(Path prepared, Path target) throws IOException {
+		var file = target.toFile();
+		PhotonPackFileAccessor.lobecorp$replace(prepared, target, () -> PhotonPackFileAccessor.lobecorp$release(file));
+	}
+
+	public static List<Identifier> effectivePackIds(File pack, Collection<Identifier> exported) {
+		if (exported.isEmpty() || !FXPacks.isMounted(pack)) {
+			return List.of();
+		}
+		return exported.stream().distinct().filter(id -> FXPacks.resolve(pack, id).status() == FXPacks.Resolution.Status.LIVE).toList();
 	}
 
 	private static void captureDefinition(Identifier id, FX fx, HolderLookup.Provider provider,

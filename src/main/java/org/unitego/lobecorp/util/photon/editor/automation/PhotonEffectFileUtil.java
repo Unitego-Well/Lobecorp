@@ -8,14 +8,18 @@ import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.fxpack.FXPacks;
+import com.lowdragmc.photon.gui.editor.FXInstanceEditing;
 import com.lowdragmc.photon.gui.editor.FXProject;
+import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
 import org.unitego.lobecorp.client.photon.model.project.PhotonExportDefinition;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonEffectEditorAccessor;
+import org.unitego.lobecorp.mixin.photon.editor.client.PhotonDirectoryPackAccessor;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
@@ -28,6 +32,8 @@ import java.nio.file.*;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.function.Supplier;
+import javax.annotation.Nullable;
 
 public class PhotonEffectFileUtil {
 	public static List<Path> roots() {
@@ -43,6 +49,7 @@ public class PhotonEffectFileUtil {
 		var revision = PhotonEffectProjectUtil.revision(handle.project());
 		var runtime = handle.editor().runtime;
 		boolean overwrite = PhotonEffectJsonUtil.bool(request, "overwrite", false);
+		boolean includeState = PhotonEffectJsonUtil.bool(request, "includeState", true);
 		var suffix = handle.project().getSuffix();
 		return new Job(() -> {
 			workspacePath(target.toString());
@@ -50,7 +57,7 @@ public class PhotonEffectFileUtil {
 			var temporary = temporary(target, suffix);
 			try {
 				NbtIo.write(container, temporary);
-				return new Prepared(handle, revision, runtime, target, temporary, overwrite, true, new JsonObject(), container);
+				return new Prepared(handle, revision, runtime, target, temporary, overwrite, includeState, new JsonObject(), container, null);
 			} catch (Exception | Error failure) {
 				cleanupTemporary(temporary, failure);
 				throw failure;
@@ -68,9 +75,6 @@ public class PhotonEffectFileUtil {
 		};
 		var suffix = pack ? FXPacks.SUFFIX : FX.SUFFIX;
 		var target = destination(request, suffix);
-		if (pack && FXPacks.isFileLocked(target.toFile())) {
-			throw new PhotonEffectCommandException(Code.FILE_LOCKED);
-		}
 		var exportCopy = PhotonEffectProjectUtil.copy(handle.project());
 		var rawFx = PhotonEffectProjectUtil.snapshot(exportCopy).getCompoundOrEmpty("fx");
 		var fx = new PhotonExportDefinition(rawFx, Platform.getFrozenRegistry());
@@ -88,15 +92,22 @@ public class PhotonEffectFileUtil {
 			var temporary = temporary(target, suffix);
 			try {
 				var result = new JsonObject();
+				PackExport packExport = null;
 				if (archive != null) {
 					PhotonResourceDocument originalPack = null;
 					if (Files.exists(target)) {
 						Files.copy(target, temporary);
 						originalPack = PhotonResourceReader.read(temporary);
+						PhotonEditorProjectGuardUtil.requireSupported(originalPack);
 					}
 					archive.write(temporary);
 					var document = PhotonResourceReader.read(temporary);
 					archive.verify(document, originalPack);
+					var effects = FXPacks.listFx(temporary.toFile()).stream().filter(id -> {
+						var location = FXHelper.fileLocation(id);
+						return archive.definitions().containsKey("assets/" + location.getNamespace() + "/" + location.getPath());
+					}).toList();
+					packExport = new PackExport(effects, originalPack == null ? null : originalPack.sha256());
 					result.addProperty("fileCount", document.entries().size());
 					result.addProperty("fxId", archive.fxId().toString());
 				} else {
@@ -106,7 +117,7 @@ public class PhotonEffectFileUtil {
 				result.addProperty("path", target.toString());
 				result.addProperty("kind", kind);
 				result.add("warnings", new JsonArray());
-				return new Prepared(handle, revision, runtime, target, temporary, overwrite, false, result, null);
+				return new Prepared(handle, revision, runtime, target, temporary, overwrite, false, result, null, packExport);
 			} catch (Exception | Error failure) {
 				cleanupTemporary(temporary, failure);
 				throw failure;
@@ -203,14 +214,82 @@ public class PhotonEffectFileUtil {
 		return target.resolveSibling(".mcp-" + UUID.randomUUID() + suffix);
 	}
 
-	private static void publish(Path source, Path target, boolean overwrite) throws Exception {
-		workspacePath(target.toString());
-		PhotonEditorProjectGuardUtil.requireSupportedFile(target.toFile());
-		if (overwrite) {
-			Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} else {
-			Files.move(source, target);
+	public static void publishNew(Path prepared, Path target) throws IOException {
+		if (target.getFileSystem().getSeparator().equals("\\")) {
+			Files.move(prepared, target);
+			return;
 		}
+
+		try {
+			Files.createLink(target, prepared);
+		} catch (UnsupportedOperationException unsupported) {
+			throw new IOException("目标文件系统不支持无覆盖发布：" + target, unsupported);
+		}
+	}
+
+	private static void publish(Path source, Path target, boolean overwrite, @Nullable PackExport pack) throws IOException {
+		workspacePath(target.toString());
+		if (!overwrite || pack != null && pack.baseDigest() == null) {
+			try {
+				publishNew(source, target);
+			} catch (FileAlreadyExistsException exists) {
+				throw new PhotonEffectCommandException(Code.FILE_EXISTS, target.toString());
+			}
+		} else if (pack != null) {
+			if (!Files.isRegularFile(target) || !PhotonResourceReader.read(target).sha256().equals(pack.baseDigest())) {
+				throw new PhotonEffectCommandException(Code.FILE_CHANGED, target.toString());
+			}
+
+			try {
+				PhotonFxPackExportUtil.replacePack(source, target);
+			} catch (FXPacks.PackInUseException locked) {
+				throw new PhotonEffectCommandException(Code.FILE_LOCKED, locked.getMessage());
+			}
+		} else {
+			PhotonEditorProjectGuardUtil.requireSupportedFile(target.toFile());
+			Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		}
+	}
+
+	public static void refreshExportedDefinition(Path target) throws IOException {
+		var id = FXInstanceEditing.idOf(target.toFile());
+		if (id == null) {
+			return;
+		}
+
+		var location = FXHelper.fileLocation(id);
+		var resource = Minecraft.getInstance().getResourceManager().getResource(location);
+		if (resource.isPresent() && resource.get().source() instanceof PhotonDirectoryPackAccessor pack) {
+			var effective = pack.lobecorp$root().resolve("assets").resolve(location.getNamespace()).resolve(location.getPath());
+			if (Files.isRegularFile(effective) && Files.isSameFile(target, effective)) {
+				FXHelper.invalidate(List.of(id));
+			}
+		}
+	}
+
+	public static JsonObject savedReceipt(String projectId, String revision, Path target, Runnable updateEditor,
+	                                      @Nullable Supplier<JsonObject> fullState) {
+		var warnings = new JsonArray();
+		try {
+			updateEditor.run();
+		} catch (RuntimeException failure) {
+			warnings.add("文件已保存，更新编辑器文件记录失败。" + failure.getMessage());
+		}
+
+		var result = new JsonObject();
+		result.addProperty("projectId", projectId);
+		result.addProperty("revision", revision);
+		result.addProperty("snapshotIncluded", false);
+		if (fullState != null) {
+			try {
+				result = fullState.get();
+			} catch (RuntimeException failure) {
+				warnings.add("文件已保存，读取编辑器状态失败。" + failure.getMessage());
+			}
+		}
+		result.addProperty("savedPath", target.toString());
+		result.add("warnings", warnings);
+		return result;
 	}
 
 	public record Job(Callable<Prepared> work) {
@@ -219,10 +298,17 @@ public class PhotonEffectFileUtil {
 		}
 	}
 
+	public record PackExport(List<Identifier> effects, @Nullable String baseDigest) {
+	}
+
 	public record Prepared(Handle handle, String revision, FXRuntime runtime, Path target, Path temporary,
 	                       boolean overwrite,
-	                       boolean projectSave, JsonObject exported,
-	                       CompoundTag expectedContainer) implements AutoCloseable {
+	                       boolean includeState, JsonObject exported,
+	                       CompoundTag expectedContainer, @Nullable PackExport pack) implements AutoCloseable {
+		public boolean projectSave() {
+			return expectedContainer != null;
+		}
+
 		public JsonObject commit() throws Exception {
 			var current = PhotonEffectProjectUtil.require(handle.id());
 			if (current.project() != handle.project() || current.editor() != handle.editor()) {
@@ -232,28 +318,37 @@ public class PhotonEffectFileUtil {
 				throw new PhotonEffectCommandException(Code.REVISION_CONFLICT);
 			}
 			workspacePath(target.toString());
-			if (FXPacks.isFileLocked(target.toFile())) {
+			if (pack == null && FXPacks.isFileLocked(target.toFile())) {
 				throw new PhotonEffectCommandException(Code.FILE_LOCKED);
 			}
-			if (projectSave) {
+			if (projectSave()) {
 				if (!expectedContainer.equals(PhotonEffectProjectUtil.container(current.project()))) {
 					throw new PhotonEffectCommandException(Code.REVISION_CONFLICT, "工程容器或元数据已发生变化。");
 				}
 			}
-			publish(temporary, target, overwrite);
+			publish(temporary, target, overwrite, pack);
 
-			if (!projectSave) {
-				FXHelper.clearCache();
+			if (!projectSave()) {
+				try {
+					if (pack == null) {
+						refreshExportedDefinition(target);
+					} else {
+						var changed = PhotonFxPackExportUtil.effectivePackIds(target.toFile(), pack.effects());
+						if (!changed.isEmpty()) {
+							FXHelper.invalidate(changed);
+						}
+					}
+				} catch (IOException | RuntimeException failure) {
+					exported.getAsJsonArray("warnings").add("文件已导出，刷新资源失败。" + failure.getMessage());
+				}
 				return exported;
 			}
 
-
-			var accessor = (PhotonEffectEditorAccessor) handle.editor();
-			accessor.lobecorp$setProjectFile(target.toFile());
-			accessor.lobecorp$recordRecentProject();
-			var result = PhotonEffectProjectUtil.describe(handle);
-			result.addProperty("savedPath", target.toString());
-			return result;
+			return savedReceipt(handle.id(), revision, target, () -> {
+				var accessor = (PhotonEffectEditorAccessor) handle.editor();
+				accessor.lobecorp$setProjectFile(target.toFile());
+				accessor.lobecorp$recordRecentProject();
+			}, includeState ? () -> PhotonEffectProjectUtil.describe(handle) : null);
 		}
 
 		@Override
@@ -267,7 +362,7 @@ public class PhotonEffectFileUtil {
 		public void commit() throws Exception {
 			workspacePath(target.toString());
 			checkResourceTarget(target, overwrite);
-			publish(temporary, target, overwrite);
+			publish(temporary, target, overwrite, null);
 		}
 
 		@Override

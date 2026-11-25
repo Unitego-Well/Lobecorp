@@ -17,6 +17,20 @@
 
 占位测试入口及模板生成的 Gradle 入口已移除。重复测试和加载后逻辑回归见 [Bench 入口](../../tooling/photon/photon-performance-tool.md#诊断开关与-bench)。
 
+## 组合预览、文件发布与资源审查
+
+作者态的组合、禁用项和预览环境随工程保存，编辑可从原生历史撤销、重做。发布预览允许临时编辑和再次导出。点击导出只冻结当前模式的数据，选择已有目标时保留原文件和作者工程。切回作者态会从当前工程恢复作者数据。修改导出目标后，步进、回放和手动刷新继续使用已打开的预览来源。
+
+组合包在目标目录内写临时文件并回读校验，最后只允许创建新目标。两个导出同时选中同一名称时，只有一份能发布，另一份报目标已存在。Windows 使用同目录无覆盖移动，其他本地文件系统通过硬链接一次发布完整文件。文件系统无法执行该操作时，导出返回错误并清理自己的临时文件。[组合发布](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonCompositionExportUtil.java)
+
+发布预览按当前资源包顺序读取清单和组成件。状态栏显示所选文件、实际提供清单的包，以及来自其他包的组成件。清单和组成件的协议在装载前逐项核对。[包回读](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonCompositionExportUtil.java)
+
+导出散装 `.fx` 时，只有实际提供该资源的目录文件发生写入才按 FX ID 通知失效。未挂载的包在挂载或重载后生效。`effect_save` 发布文件后返回 `savedPath`。只需保存回执时传入 `includeState=false`，即可省去完整工程状态的序列化。默认保留原有状态字段。更新最近工程或读取完整状态失败时，成功回执通过 `warnings` 说明原因，状态读取失败时带回工程身份、修订和 `snapshotIncluded=false`。[文件提交](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectFileUtil.java)
+
+原生 FXPack 导出和 MCP 包导出都按目标文件及有效资源来源筛选变更 ID。导出到未挂载的同名包时，游戏继续使用原有缓存。MCP 在后台保留包内其他条目并校验候选包，提交时再次核对已有包的内容摘要。准备后已有包被改写时返回 `FILE_CHANGED`。可提交的覆盖使用 Photon 26.1.2.11 的 `FXPacks.replace` 与 `release`，由宿主在替换前后释放对应 ZIP 句柄。下一次读取会重新打开文件，持续被外部占用则返回 `FILE_LOCKED`。[挂载包发布](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonFxPackExportUtil.java)
+
+离线审查在声明的来源中解析 FX、材质、贴图、显式文件路径和着色器引用。注册类型和展示名称属于元数据。未知扩展字段内仅形似资源 ID 的值保留在 `unclassified`，已识别的缺失引用仍会使 `closed=false`。`closed` 表示已识别文件引用的闭合结果，运行验收单独进行。[依赖解析](../../../src/main/java/org/unitego/lobecorp/util/photon/compat/PhotonResourceDependencyUtil.java)
+
 ## 历史记录与专项说明
 
 下文保留各阶段的设计、问题和检查记录。旧模型编辑器、独立设置菜单、测试菜单和历史检查结果按记录时期理解。
@@ -252,7 +266,7 @@ Photon 函数贡献需要 ModList 初始化，放在加载后的动画运行回�
 
 保存与导出通知属于扩展编辑器的固定能力，不再提供 notifications 功能启用设置。原生入口沿用 Photon 通知；扩展入口使用本项目堆叠通知，错误与其他确认弹窗保持原处理。
 
-导出 `.fx` 在原生 writeCompressed 与 clearCache 均成功后显示 2 秒原生定时成功提示；FXPack 原成功通知改为同样的定时提示，保留导出 ID、文件及警告详情。失败、锁定错误与需要确认的普通弹窗保留原行为，不能在写入前或失败分支显示成功。
+导出 `.fx` 完成写入和相应资源刷新后显示 2 秒原生定时成功提示。写入已完成但刷新失败时提示刷新错误。FXPack 的定时通知保留导出 ID、文件及警告详情，写入失败和锁定错误由原错误入口回报。
 
 同一 Photon FXEditor 的定时通知由 [PhotonEditorNotificationUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonEditorNotificationUtil.java) 放入所属窗口内按编辑器区分的竖向容器，顶部保留 10 像素、通知间隔 2 像素，最多同时 3 条；新通知超出上限时原生关闭最早一条。已有保存成功提示也沿同一入口，其他编辑器与非定时弹窗不进入该容器。容器不参与鼠标命中，通知关闭或 TICK 时移除空容器；项目导出编辑器引用使用 WeakReference，在 onLoad／onClosed 绑定和清理，没有静态窗口持有。
 

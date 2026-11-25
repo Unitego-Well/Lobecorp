@@ -333,7 +333,6 @@ public class QueenBeamEffects {
 			return;
 		}
 
-		effect.stop(true);
 		var queue = IDLE.computeIfAbsent(effectId, _ -> new ArrayDeque<>());
 
 		if (queue.size() >= MAX_IDLE) {
@@ -341,6 +340,7 @@ public class QueenBeamEffects {
 			return;
 		}
 
+		effect.stop(true);
 		queue.addLast(effect);
 		PhotonCastProfiler.mark("recycle");
 	}

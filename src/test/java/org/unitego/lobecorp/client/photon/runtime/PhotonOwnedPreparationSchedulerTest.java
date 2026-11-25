@@ -11,6 +11,8 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationSchedule
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.Task;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +25,49 @@ public class PhotonOwnedPreparationSchedulerTest {
 	@AfterEach
 	public void resetAfterTest() {
 		PhotonOwnedPreparationScheduler.reset();
+	}
+
+	@Test
+	public void exportedSourceIsRejectedBeforeEnteringTheSnapshotQueue() {
+		var key = source("laser", SourceKind.EXPORTED_FX, 3);
+		var completion = PhotonOwnedEffectResources.queueSnapshot(key, Map.of());
+		assertInstanceOf(IllegalArgumentException.class, completion.exceptionNow());
+		assertFalse(PhotonOwnedPreparationScheduler.hasWork(0));
+	}
+
+	@Test
+	public void failedReloadRequeuesInterruptedSnapshotsAndPreservesRetryDeadlines() {
+		var author = source("laser", SourceKind.AUTHORING, 3);
+		var preview = source("laser", SourceKind.PUBLISHED_PREVIEW, 4);
+		var reading = PhotonOwnedPreparationScheduler.begin(PhotonOwnedPreparationScheduler.enqueue(Kind.AUTHORING, author, 3));
+		var committing = PhotonOwnedPreparationScheduler.ready(PhotonOwnedPreparationScheduler.begin(
+				PhotonOwnedPreparationScheduler.enqueue(Kind.PUBLISHED_PREVIEW, preview, 4)));
+		var waiting = failedDevice(author, 70);
+
+		PhotonOwnedPreparationScheduler.resumeAfterReload(false);
+
+		assertFalse(PhotonOwnedPreparationScheduler.current(reading, 3));
+		assertFalse(PhotonOwnedPreparationScheduler.current(committing, 4));
+		assertEquals(author, PhotonOwnedPreparationScheduler.ready(Kind.AUTHORING, 0).getFirst().source());
+		assertEquals(preview, PhotonOwnedPreparationScheduler.ready(Kind.PUBLISHED_PREVIEW, 0).getFirst().source());
+		assertTrue(PhotonOwnedPreparationScheduler.ready(Kind.DEVICE, 69).isEmpty());
+		assertEquals(List.of(waiting), PhotonOwnedPreparationScheduler.ready(Kind.DEVICE, 70));
+	}
+
+	@Test
+	public void closingOneWorkspaceKeepsTheOtherWorkspaceAtTheSameRevision() {
+		var id = Identifier.parse("test:laser");
+		var first = new SourceKey(id, SourceKind.AUTHORING, 1, UUID.randomUUID());
+		var second = new SourceKey(id, SourceKind.AUTHORING, 1, UUID.randomUUID());
+		var old = PhotonOwnedPreparationScheduler.enqueue(Kind.AUTHORING, first, 1);
+		var other = PhotonOwnedPreparationScheduler.enqueue(Kind.AUTHORING, second, 1);
+		var device = failedDevice(second, 100);
+		var newer = PhotonOwnedPreparationScheduler.enqueue(Kind.AUTHORING, first.atRevision(2), 2);
+		assertFalse(PhotonOwnedPreparationScheduler.current(old, 1));
+		PhotonOwnedPreparationScheduler.cancelSource(first);
+		assertFalse(PhotonOwnedPreparationScheduler.current(newer, 2));
+		assertTrue(PhotonOwnedPreparationScheduler.current(other, 1));
+		assertTrue(PhotonOwnedPreparationScheduler.current(device, 1));
 	}
 
 	@Test

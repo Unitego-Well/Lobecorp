@@ -140,11 +140,12 @@ public class PitRendering {
 	}
 
 	public static void render(@Nullable Matrix4fc view) {
-		if (IrisRenderBridge.shadowPass() || blockFrames.isEmpty() && entityFrames.isEmpty()) {
+		var blocks = PitTerrainMask.drewMaskedTerrain() ? blockFrames : List.<BlockFrame>of();
+		if (IrisRenderBridge.shadowPass() || blocks.isEmpty() && entityFrames.isEmpty()) {
 			return;
 		}
 		WorldEffectGeometry.draw(view, false, output -> {
-			for (var frame : blockFrames) {
+			for (var frame : blocks) {
 				drawWalls(output, frame.walls, frame.relative);
 			}
 			for (var cuts : entityFrames) {

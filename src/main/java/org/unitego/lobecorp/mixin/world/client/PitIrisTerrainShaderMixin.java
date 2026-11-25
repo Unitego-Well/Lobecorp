@@ -20,13 +20,11 @@ import java.util.Map;
 @Mixin(targets = "net.irisshaders.iris.pipeline.programs.SodiumPrograms", remap = false)
 public class PitIrisTerrainShaderMixin implements IPitTerrainMaskSupport {
 	@Unique
-	private boolean lobecorp$hasColorMask;
-	@Unique
 	private boolean lobecorp$missingColorMask;
 
 	@Override
 	public boolean lobecorp$supportsTerrainMask() {
-		return lobecorp$hasColorMask && !lobecorp$missingColorMask;
+		return !lobecorp$missingColorMask;
 	}
 
 	@Inject(method = "transformShaders", at = @At("RETURN"), cancellable = true)
@@ -48,7 +46,6 @@ public class PitIrisTerrainShaderMixin implements IPitTerrainMaskSupport {
 		var patched = new EnumMap<>(shaders);
 		patched.put(PatchShaderType.VERTEX, PitTerrainShaders.vertex(vertex, position));
 		patched.put(PatchShaderType.FRAGMENT, PitTerrainShaders.fragment(fragment));
-		lobecorp$hasColorMask |= !shadow;
 		callback.setReturnValue(patched);
 	}
 }

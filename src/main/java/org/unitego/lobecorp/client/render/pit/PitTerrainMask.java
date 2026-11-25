@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.render.pit;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.client.render.IrisRenderBridge;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL30C;
@@ -19,6 +20,7 @@ public class PitTerrainMask {
 	private static final int BUFFER_BYTES = 32 + BUCKETS * Integer.BYTES + MAX_HOLES * 48;
 	private static Frame frame = new Frame(Vec3.ZERO, List.of());
 	private static Frame uploaded;
+	private static Frame colorPass;
 	private static int buffer;
 	private static int binding;
 
@@ -44,6 +46,11 @@ public class PitTerrainMask {
 
 	public static void clearFrame() {
 		frame = new Frame(Vec3.ZERO, List.of());
+		colorPass = null;
+	}
+
+	public static boolean drewMaskedTerrain() {
+		return colorPass == frame;
 	}
 
 	public static void close() {
@@ -52,6 +59,7 @@ public class PitTerrainMask {
 			buffer = 0;
 		}
 		uploaded = null;
+		colorPass = null;
 	}
 
 	public static void bind(int program) {
@@ -72,6 +80,9 @@ public class PitTerrainMask {
 		GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, binding, buffer);
 		GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, previous);
 		uploaded = current;
+		if (colorPass != current && !current.cells.isEmpty() && !IrisRenderBridge.shadowPass()) {
+			colorPass = current;
+		}
 	}
 
 	private static void upload(Frame current) {

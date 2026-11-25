@@ -4,9 +4,11 @@
 
 魔弹产生的方块孔洞按相机距离选择，每帧最多保留 300 个。同一方块只有部分孔洞进入预算时，地形遮罩、洞壁几何和相交面剔除共用选中的孔洞，避免原地形完整却出现单独的洞壁。[帧提取](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitRendering.java) · [遮罩预算](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainMask.java)
 
-Iris 会针对每个管线实例记录地形颜色程序能否传递孔洞坐标。遇到几何、曲面细分等未支持的颜色程序时，该管线整体使用完整方块地形，实体切割仍走实体自己的渲染路径。着色器入口改写只重命名函数定义，保留源码中的注释和前置声明。[Iris 接入](../../../src/main/java/org/unitego/lobecorp/mixin/world/client/PitIrisTerrainShaderMixin.java) · [入口改写](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainShaders.java)
+Iris 针对每个管线实例记录地形颜色程序能否传递孔洞坐标。遇到未支持的几何或曲面细分阶段时，该管线使用完整方块地形。仅做后处理的光影包可以使用 Sodium 的地形程序。洞壁在当帧颜色绘制实际绑定遮罩后提交，实体切割仍走实体自己的渲染路径。入口包装在 `#version` 后设置预处理别名，使宏展开、前置声明和条件分支中的 `main` 使用同一名称，再为附加入口撤销别名。[Iris 接入](../../../src/main/java/org/unitego/lobecorp/mixin/world/client/PitIrisTerrainShaderMixin.java) · [入口包装](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainShaders.java)
 
 ## 2026-11-15 武器提示与玩家骨骼调试
+
+装备详细提示按名称、危险等级、技能和需求重新组装。原版高级信息、物品故事和更早监听器写入的其他文本可以在普通模式查看。两种模式的内容由 [ItemTooltipComposer](../../../src/main/java/org/unitego/lobecorp/client/item/tooltip/ItemTooltipComposer.java) 管理。
 
 武器技能和操作／连招提示不绘制背景与标题；左侧内容靠左，右侧内容逐行靠右。玩家骨骼黄色框与坐标轴使用独立的 F3+F6 条目 `lobecorp:player_bones` 控制，不再随原版实体碰撞框一起启用。
 

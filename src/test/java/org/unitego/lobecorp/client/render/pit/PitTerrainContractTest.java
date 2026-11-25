@@ -13,13 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PitTerrainContractTest {
 	@Test
-	public void onlyEntryDefinitionsAreRenamed() {
-		String prefix = "#version 330\n// void main() {\n/* void main() {} */\n#define IGNORED void main() {}\nvoid main();\n";
-		String body = "#if ALT\nvoid /* note */ main(void) {}\n#else\nvoid main() {}\n#endif\n";
-		assertFalse(PitTerrainShaders.supports(prefix));
-		assertEquals(prefix, PitTerrainShaders.vertex(prefix, "Position"));
+	public void preprocessorRenamesTheActiveEntryAfterTheVersionDirective() {
+		String prefix = "/*\n#version 100\n*/\n#version 330";
+		String body = "\n// void main() {}\n#define ENTRY main\nvoid ENTRY();\n#if ALT\nvoid ENTRY(void) {}\n#else\nvoid main() {}\n#endif\n";
+		assertFalse(PitTerrainShaders.supports(" "));
 		var patched = PitTerrainShaders.vertex(prefix + body, "Position");
-		assertTrue(patched.startsWith(prefix + body.replace("main", "lobecorpOriginalMain")));
+		assertTrue(patched.startsWith(prefix + "\n#define main lobecorpOriginalMain\n" + body + "\n#undef main\n"));
 		assertTrue(patched.contains("lobecorpPitPosition = Position;"));
 	}
 

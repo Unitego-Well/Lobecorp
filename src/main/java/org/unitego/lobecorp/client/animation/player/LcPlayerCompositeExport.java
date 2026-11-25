@@ -22,6 +22,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4d;
+import org.joml.Vector2d;
 import org.joml.Vector3d;
 import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
@@ -88,8 +89,12 @@ public class LcPlayerCompositeExport {
 					? handPlacement(pivot, rig, part.context().endsWith("lefthand"))
 					: new Matrix4d().translation(pivot).scale(16);
 			transform.mul(display(part.displayModel(), part.context()));
-			appendGeo(part.model(), part.texture(), "part_" + textures.size() + "_", transform,
-					elements, textures, parent.getAsJsonArray("children"));
+			try {
+				appendGeo(part.model(), part.texture(), "part_" + textures.size() + "_", transform,
+						elements, textures, parent.getAsJsonArray("children"));
+			} catch (IllegalArgumentException failure) {
+				throw new IllegalArgumentException("无法导出附加模型 " + part.model() + "：" + failure.getMessage(), failure);
+			}
 		}
 
 		document.add("elements", elements);
@@ -140,14 +145,19 @@ public class LcPlayerCompositeExport {
 			access.lobecorp$applyTransform(poses.last());
 			var placement = new Matrix4d(grip).mul(poses.last().pose());
 			String prefix = side + "_item_" + index + "_";
-			if (access.lobecorp$getSpecialArgument() instanceof GeckolibItemSpecialRenderer.RenderData<?> geo) {
-				var model = geo.renderer().getGeoModel().getModelResource(geo.renderState());
-				var texture = geo.renderer().getTextureLocation(geo.renderState());
-				appendGeo(model, texture, prefix, placement, elements, textures, children);
-			} else if (access.lobecorp$getSpecialRenderer() == null) {
-				appendQuads(layer.prepareQuadList(), prefix, placement, elements, children, textures, spriteTextures);
-			} else {
-				throw new IllegalArgumentException("当前特殊渲染器无法导出：" + BuiltInRegistries.ITEM.getKey(stack.getItem()));
+			try {
+				if (access.lobecorp$getSpecialArgument() instanceof GeckolibItemSpecialRenderer.RenderData<?> geo) {
+					var model = geo.renderer().getGeoModel().getModelResource(geo.renderState());
+					var texture = geo.renderer().getTextureLocation(geo.renderState());
+					appendGeo(model, texture, prefix, placement, elements, textures, children);
+				} else if (access.lobecorp$getSpecialRenderer() == null) {
+					appendQuads(layer.prepareQuadList(), prefix, placement, elements, children, textures, spriteTextures);
+				} else {
+					throw new IllegalArgumentException("当前特殊渲染器无法导出。");
+				}
+			} catch (IllegalArgumentException failure) {
+				throw new IllegalArgumentException("无法导出物品 " + BuiltInRegistries.ITEM.getKey(stack.getItem())
+						+ "：" + failure.getMessage(), failure);
 			}
 		}
 	}
@@ -167,18 +177,6 @@ public class LcPlayerCompositeExport {
 
 	private static void appendQuads(List<BakedQuad> quads, String prefix, Matrix4d placement, JsonArray elements,
 	                                JsonArray children, JsonArray textures, Map<TextureAtlasSprite, Integer> spriteTextures) throws IOException {
-		if (quads.isEmpty()) {
-			return;
-		}
-		var mesh = new JsonObject();
-		mesh.addProperty("name", prefix + "mesh");
-		mesh.addProperty("type", "mesh");
-		mesh.addProperty("uuid", UUID.randomUUID().toString());
-		var origin = placement.getTranslation(new Vector3d());
-		mesh.add("origin", array(origin));
-		var vertices = new JsonObject();
-		var faces = new JsonObject();
-		boolean reverseWinding = placement.determinant3x3() < 0;
 		for (int index = 0; index < quads.size(); index++) {
 			var quad = quads.get(index);
 			var sprite = quad.materialInfo().sprite();
@@ -189,30 +187,20 @@ public class LcPlayerCompositeExport {
 						contents.getOriginalImage().getWidth(), contents.getOriginalImage().getHeight());
 				spriteTextures.put(sprite, textureIndex);
 			}
-			var face = new JsonObject();
-			var order = new JsonArray();
-			var uv = new JsonObject();
-			int base = index * BakedQuad.VERTEX_COUNT;
+			var positions = new Vector3d[BakedQuad.VERTEX_COUNT];
+			var uv = new Vector2d[BakedQuad.VERTEX_COUNT];
 			for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
-				String key = "v" + (base + vertex);
-				vertices.add(key, array(placement.transformPosition(new Vector3d(quad.position(vertex))).sub(origin)));
-				int orderedVertex = reverseWinding ? BakedQuad.VERTEX_COUNT - 1 - vertex : vertex;
-				order.add("v" + (base + orderedVertex));
+				positions[vertex] = new Vector3d(quad.position(vertex));
 				long packed = quad.packedUV(vertex);
-				var point = new JsonArray();
-				point.add((UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width());
-				point.add((UVPair.unpackV(packed) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * contents.height());
-				uv.add(key, point);
+				uv[vertex] = new Vector2d(
+						(UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width(),
+						(UVPair.unpackV(packed) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * contents.height());
 			}
-			face.add("vertices", order);
-			face.add("uv", uv);
-			face.addProperty("texture", textureIndex);
-			faces.add("f" + index, face);
+			var face = new LcBlockbenchGeometry.CubeFace(quad.direction().getName(), positions, uv, textureIndex);
+			var element = LcBlockbenchGeometry.editableCube(prefix + index, placement, new Vector3d(), List.of(face));
+			elements.add(element);
+			children.add(element.get("uuid"));
 		}
-		mesh.add("vertices", vertices);
-		mesh.add("faces", faces);
-		elements.add(mesh);
-		children.add(mesh.get("uuid"));
 	}
 
 	private static Matrix4d display(Identifier model, String context) throws IOException {
@@ -297,14 +285,6 @@ public class LcPlayerCompositeExport {
 
 	private static Vector3d vector(JsonArray values) {
 		return new Vector3d(values.get(0).getAsDouble(), values.get(1).getAsDouble(), values.get(2).getAsDouble());
-	}
-
-	private static JsonArray array(Vector3d value) {
-		var result = new JsonArray();
-		result.add(value.x);
-		result.add(value.y);
-		result.add(value.z);
-		return result;
 	}
 
 	public record Part(String bone, Identifier model, Identifier displayModel, Identifier texture, String context) {

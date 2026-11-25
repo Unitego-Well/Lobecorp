@@ -27,18 +27,19 @@ public interface LcCreativeModeTabs {
 			b -> b.icon(() -> SpawnEggItems.SWEEPER.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(SpawnEggItems.REGISTER, output));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_CURIOS = register(REGISTER, "ego_curios", "E.G.O Gifts", "E.G.O饰品",
-			b -> b.icon(() -> EgoCuriosItems.BENEDICTION.get().getDefaultInstance()),
+			b -> b.withSearchBar().icon(() -> EgoCuriosItems.BENEDICTION.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoCuriosItems.REGISTER, output));
 
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_WEAPONS = register(REGISTER, "ego_weapons", "E.G.O Weapons", "E.G.O武器",
-			b -> b.icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
+			b -> b.withSearchBar().icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoWeaponItems.REGISTER, output));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
-			b -> b.icon(() -> EgoArmorItems.PENITENCE_CHESTPLATE.get().getDefaultInstance()),
+			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_CHESTPLATE.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoArmorItems.REGISTER, output));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
+		EgoCreativeTabLayouts.register();
 	}
 
 	static DeferredHolder<CreativeModeTab, CreativeModeTab> register(

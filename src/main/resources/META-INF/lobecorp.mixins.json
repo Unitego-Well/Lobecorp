@@ -40,6 +40,7 @@
 		"particle.ProjectileMixin"
 	],
 	"client": [
+		"item.client.CreativeModeInventoryScreenMixin",
 		"minecraft.client.HumanoidArmorLayerMixin",
 		"input.client.BookDamageSubmitMixin",
 		"input.client.SignDamageSubmitMixin",

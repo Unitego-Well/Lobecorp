@@ -522,7 +522,7 @@ settings.gradle.kts 映射 com.zhongbai233.minecraft-bench 到 JitPack 插件模
 
 测试源码只在 src/bench，按 config／registry／world.entity／client 分包。ServiceLoader 文件注册 LobecorpBenchProvider，显式 targetMod=lobecorp，expectedProviderCount=1。生产源码不依赖 bench；插件的 verifyProductionJarHasNoBenchContent 用于检查生产包隔离。
 
-所有测试运行目录位于当前工作区 build/modBench/runs/default，报告位于 build/modBench/raw-results/default/server 或 client。不会复用 run/client 的用户世界、账号或 MCP 端口，也不复制其他工作区构建产物。普通 Client 的开发调试 JVM 标志不注入 bench 运行。
+普通场景在 `build/modBench/runs/default/<端>` 运行，报告写入 `build/modBench/raw-results/default/<端>`，归档位于 `build/modBench/bundles/default/<端>`。有独立服务端世界的场景使用 `build/modBench/<场景短名>/{server,report,bundle}`，监听临时端口。灵魂溢出额外关闭服务器的无人暂停。裂缝矩阵由 `riftBenchCase` 选择 `build/modBench/rift/<批次>/<场景>/{game,report,bundle}`，`full` 档要求 JFR。Photon 预览通过工作区 MCP 端口运行，资源预览和独立裂缝采样分别启动。
 
 Gradle／IDEA 入口：
 
@@ -533,6 +533,25 @@ Gradle／IDEA 入口：
 | BenchMod Client | verifyBenchClient | 启动真实隔离客户端、运行并验收渲染报告 |
 
 这些运行说明不代表任务已经执行。真实 Server／Client 基准须取得当次运行授权。插件每次运行会清理对应旧报告；做版本对比前先保存完整结果目录。普通 check 不等于已经运行真实基准。
+
+### 选择场景与校验已有报告
+
+当前场景 ID、适用端、默认组、独占条件和验收项见[场景清单](../../src/bench/resources/META-INF/lobecorp-bench-scenarios.json)。[Provider](../../src/bench/java/org/unitego/lobecorp/registry/bench/LobecorpBenchProvider.java) 绑定实际工厂。新增场景时，两者的条目在该端注册时逐项核对。Gradle 使用同一份清单确定本次运行、报告和归档的对象。
+
+- `-PmodBench.scenarios` 优先，其次是 Photon 模式下的 `-PphotonScenarios`，再其次是 `-PbenchScenarios`。筛选支持精确 ID、末尾星号和逗号列表，每个表达式都必须匹配当前端的场景。Gradle 将解析后的完整 ID 传给游戏与启动期 Mixin。
+- 普通模式不传筛选时，服务端运行 `lobecorp.sweeper-ai`。客户端默认组包含清道夫渲染、七段浪潮视觉、尸体渲染、30 名清道夫有 AI 和无 AI 两组，以及 100 具随机尸体，共六项。`lobecorp.sweeper30-*` 只选择两组 30 名清道夫。正式浪潮性能场景 `lobecorp.horde-encounter-performance` 使用[专项入口](../../tools/horde-standard-test/README.md)单独运行，与其他场景混选会在启动前报错。
+- 只传 `-PphotonBench=true` 时，客户端运行 `lobecorp.photon-11-global-contracts`，自动核对命名执行、动画资源和运行程序契约，并输出 `artifacts/custom/photon_global_contracts.json`。该场景使用普通客户端环境，默认关闭光影和 Spark 后台分析，可在没有个人 MCP 端口或本地光影包的检出中启动。显式选择 `lobecorp.photon-*` 会匹配多个独占夹具，需缩小选择。外部 MCP、发布特效预览和裂缝矩阵仍使用各自的运行配置。指定 `photonPreviewFx` 时只接受视觉预览场景，并核查俯视、斜视两张指定帧图。
+- Gecko 客户端用服务端先生成的 `build/gecko-evaluation/server.json` 做数值对照。动画对齐与 Gecko 服务端可以同轮运行。带独立世界的 `animation-tracking` 必须单独启动，因此服务端的 `lobecorp.animation-*` 会报告冲突。
+- `validateBenchServerSelection` 和 `validateBenchClientSelection` 只解析并显示当前选择。`verifyBenchSelectionContracts` 在独立 JVM 中调用真实 Provider，检查普通两端和 Photon 默认组、尾星、逗号、参数优先级、正式浪潮独占和拒绝条件。检查只收集工厂登记，不创建游戏场景。`verifyBenchServerReport`、`verifyBenchClientReport` 检查当前运行目录已有的报告，归档回放用 `verifyArchivedBenchServerReport` 或 `verifyArchivedBenchClientReport` 并传 `-PbenchReport=<项目相对路径>`。归档中须保留 `summary.json` 旁的 `artifacts/`。
+- 校验逐项检查实际执行的场景、状态、指标，以及登记并落盘的制品。旧报告可列出筛选时跳过的条目。所选场景必须实际通过，其他场景的指标不能代替。归档按报告记载的 Bench JFR 开关核对 JFR 文件，裂缝则同时核对所选采样档位。正式浪潮由专项入口另行验收进程级 `run.jfr`。
+
+以下命令直接复核既有动画对齐归档。
+
+```powershell
+.\gradlew.bat verifyArchivedBenchServerReport "-PmodBench.scenarios=lobecorp.animation-alignment" "-PbenchReport=build/modBench/bundles/default/server/report/summary.json"
+```
+
+2026-11-26 在不含 Minecraft MCP 的类路径上直接调用两端 Provider，12 组登记断言通过，覆盖普通客户端六项、Photon 默认单项、尾星、逗号和独占冲突。另逐项核对动画对齐、五个独立服务端场景、Photon 预览和正式浪潮的既有报告与制品。正式浪潮样本实际通过一项，另有七项被筛选跳过。这些证据用于核对登记与报告，工作负载没有重新运行。
 
 ## 首批场景
 

@@ -236,6 +236,11 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	}
 
 	@Override
+	public boolean usesMeleeControls() {
+		return true;
+	}
+
+	@Override
 	public boolean prepareAim(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
 		LivingEntity target = runtime.target(LivingEntity.class);
 		Vec3 position = target == null ? runtime.targetPosition() : target.position();

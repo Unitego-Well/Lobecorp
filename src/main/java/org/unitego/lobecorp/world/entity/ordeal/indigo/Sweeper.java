@@ -186,8 +186,7 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	@Override
 	protected void tickHeadTurn(float yBodyRotT) {
-		if (EntitySkillUtil.isCasting(this, SweeperSkills.ATTACK.get())
-				|| EntitySkillUtil.isCasting(this, SweeperSkills.LEAP.get())) {
+		if (EntitySkillUtil.isCasting(this, SweeperSkills.LEAP.get())) {
 			EntityFacingUtil.turn(this, getYRot());
 			return;
 		}

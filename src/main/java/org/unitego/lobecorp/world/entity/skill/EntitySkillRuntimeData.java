@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill;
 
+import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.Lobecorp;
 
 import java.util.ArrayDeque;
@@ -21,12 +22,32 @@ public class EntitySkillRuntimeData {
 	private int requests;
 	private int effectCount;
 	private boolean dispatching;
+	private ItemStack nativeMeleeWeapon = ItemStack.EMPTY;
+	private long nativeMeleeUntil;
 	public List<EntitySkillRuntime<?>> active = new ArrayList<>();
 	/// 各多段技能独立的续段状态；随当前实体卸载或运行态清理而丢弃。
 	public Map<MultiStageSkill<?>, MultiStageSkill.Sequence> multiStageSequences = new HashMap<>();
 	/// 当前实体内下一个运行实例 ID；仅用于本次加载期间的客户端同步关联。
 	public long nextRuntimeId = 1L;
 	public final Map<Long, EntitySkillRuntime<?>> predictions = new LinkedHashMap<>();
+
+	public void beginNativeMeleeSwing(ItemStack weapon, long endsAt) {
+		nativeMeleeWeapon = weapon;
+		nativeMeleeUntil = endsAt;
+	}
+
+	public boolean hasNativeMeleeSwing(ItemStack weapon, long now) {
+		if (now >= nativeMeleeUntil || weapon != nativeMeleeWeapon) {
+			clearNativeMeleeSwing();
+			return false;
+		}
+		return true;
+	}
+
+	public void clearNativeMeleeSwing() {
+		nativeMeleeWeapon = ItemStack.EMPTY;
+		nativeMeleeUntil = 0;
+	}
 
 	public void rememberPrediction(EntitySkillRuntime<?> runtime) {
 		if (runtime.inputId() != 0) {

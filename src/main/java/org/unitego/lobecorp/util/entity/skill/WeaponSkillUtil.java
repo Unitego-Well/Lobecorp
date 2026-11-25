@@ -104,7 +104,7 @@ public interface WeaponSkillUtil {
 	private static void approach(Player player, IEgoWeapon weapon, IEntitySkill<?> skill) {
 		var operations = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		if (!player.level().isClientSide() && operations.processingInput > 0 && operations.forward
-				&& !weapon.attackDefinition().remote() && !skill.logic().standardAttackControls()
+				&& !weapon.attackDefinition().remote() && skill.logic().allowsMeleeApproach()
 				&& (skill.isBasicAttack() || skill.logic() instanceof WeaponAttackSkill)) {
 			MeleeApproachUtil.approach(player, weapon);
 		}

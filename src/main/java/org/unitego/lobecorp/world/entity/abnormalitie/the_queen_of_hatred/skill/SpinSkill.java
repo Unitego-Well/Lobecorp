@@ -39,14 +39,13 @@ public class SpinSkill extends EntitySkill<TheQueenOfHatred> {
 	}
 
 	@Override
-	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.lockSkillFacing();
-		queen.playActionAnimation(TheQueenOfHatredAnim.SPIN);
+	public boolean usesMeleeControls() {
+		return true;
 	}
 
 	@Override
-	public void onWindupTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
+	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
+		queen.playActionAnimation(TheQueenOfHatredAnim.SPIN);
 	}
 
 	@Override
@@ -69,11 +68,6 @@ public class SpinSkill extends EntitySkill<TheQueenOfHatred> {
 			star.configure(queen, MagicStarProjectile.StarSize.MEDIUM, MagicStarProjectile.StarVariant.A, origin, direction);
 			level.addFreshEntity(star);
 		}
-	}
-
-	@Override
-	public void onTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
 	}
 
 	@Override

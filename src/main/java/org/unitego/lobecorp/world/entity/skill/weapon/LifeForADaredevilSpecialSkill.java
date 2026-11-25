@@ -15,11 +15,6 @@ public class LifeForADaredevilSpecialSkill extends EntitySkill<Player> {
 	}
 
 	@Override
-	public boolean locksAttackHead() {
-		return true;
-	}
-
-	@Override
 	public double timeScale(Player player, EntitySkillRuntime<Player> runtime) {
 		return WeaponTimeScaleUtil.attackSpeed(player, runtime);
 	}

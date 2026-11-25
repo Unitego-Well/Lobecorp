@@ -60,7 +60,7 @@ public interface WeaponSkillEffects {
 		} else {
 			runtime.setTicksLeft(0);
 			if (!player.level().isClientSide()) {
-				if (runtime.getData(MOVE_LOCK) == null) {
+				if (!runtime.usesMeleeControls() && runtime.getData(MOVE_LOCK) == null) {
 					runtime.setData(MOVE_LOCK, EntityStates.push(player, EntityStateTypes.BLOCK_MOVE_INPUT, true));
 				}
 				if (runtime.getData(SLOT_LOCK) == null) {

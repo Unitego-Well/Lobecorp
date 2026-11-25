@@ -33,6 +33,7 @@ import org.unitego.lobecorp.util.entity.ai.BrainUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.*;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCastRequest;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
 import java.util.HashMap;
 import java.util.List;
@@ -54,6 +55,7 @@ public final class TheQueenOfHatredAi {
 	private static final int FIGHT_SKILL_PRIORITY = 1;
 	/// AI 选择横扫的最大距离，单位为格。
 	private static final double SWEEP_SELECTION_RANGE = SweepSkill.MELEE_RANGE;
+	private static final int MELEE_CLOSE_ENOUGH_DISTANCE = 2;
 	/// 近身围攻时优先回旋所需的有效敌人数。
 	private static final int SPIN_DEFENSE_TARGET_COUNT = 2;
 	/// 吸引范围内至少三个有效敌人时优先聚爆。
@@ -192,13 +194,16 @@ public final class TheQueenOfHatredAi {
 				instance.present(MemoryModuleType.ATTACK_TARGET)
 		).apply(instance, target -> (level, queen, _) -> {
 			queen.cancelConductorSitting();
-			if (EntitySkillUtil.require(queen).activeSkills().stream().anyMatch(runtime -> !runtime.isInterruptibleBySkill())) {
+			LivingEntity attackTarget = instance.get(target);
+			var active = EntitySkillUtil.getActiveSkills(queen);
+			if (active.stream().anyMatch(runtime -> !runtime.isInterruptibleBySkill())) {
+				if (active.stream().anyMatch(EntitySkillRuntime::usesMeleeControls)
+						&& active.stream().noneMatch(runtime -> runtime.skill().locksNavigation())) {
+					BehaviorUtils.setWalkAndLookTargetMemories(queen, attackTarget, 1.0F, MELEE_CLOSE_ENOUGH_DISTANCE);
+				}
 				return false;
 			}
 
-			queen.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-			queen.getNavigation().stop();
-			LivingEntity attackTarget = instance.get(target);
 			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PURIFICATION.get())) {
 				return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.PURIFICATION.get()).started();
 			}

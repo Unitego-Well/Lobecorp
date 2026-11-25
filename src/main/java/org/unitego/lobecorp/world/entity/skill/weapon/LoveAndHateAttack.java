@@ -29,7 +29,6 @@ import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.MultiStageBasicSkill;
-import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
 import org.unitego.lobecorp.world.hitbox.HitboxHitMode;
 import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
@@ -66,6 +65,7 @@ public class LoveAndHateAttack {
 			var motion = playback.motion;
 			double tick = playback.animation.timeSeconds() * TICKS_PER_SECOND;
 			if (!playback.fired && tick + TICK_TOLERANCE >= motion.fireAt) {
+				playback.animation.setParameter(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_AIM_PITCH, EntityFacingUtil.headPitch(player));
 				fire(player, runtime, playback);
 			}
 
@@ -157,16 +157,13 @@ public class LoveAndHateAttack {
 		playback.fired = true;
 		float amount = EgoWeaponUtil.modifiedDamage(player, source.weapon(), source.stack(),
 				HandAttackAttributeUtil.damage(player, source.hand()));
-		float yaw = EntityStateTypes.LOCK_BODY_YAW.resolve(player);
-		if (Float.isNaN(yaw)) {
-			yaw = player.yBodyRot;
-		}
+		float yaw = player.getYRot();
 
 		var bounds = player.getBoundingBox();
 		var arm = source.hand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		double side = bounds.getXsize() * (arm == HumanoidArm.LEFT ? 0.5 : -0.5);
 		var origin = bounds.getCenter().add(new Vec3(side, 0, 0).yRot(-yaw * Mth.DEG_TO_RAD));
-		float pitch = playback.animation.parameters().getOrDefault(EgoWeaponAnimationDefinitions.LOVE_AND_HATE_AIM_PITCH, 0.0).floatValue();
+		float pitch = EntityFacingUtil.headPitch(player);
 		LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount);
 		if (playback.motion == Motion.SPECIAL) {
 			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch - STAR_SPREAD_DEGREES, yaw), amount);
@@ -187,8 +184,8 @@ public class LoveAndHateAttack {
 		}
 
 		@Override
-		public boolean standardAttackControls() {
-			return true;
+		public boolean allowsMeleeApproach() {
+			return false;
 		}
 
 		@Override
@@ -223,8 +220,8 @@ public class LoveAndHateAttack {
 		}
 
 		@Override
-		public boolean standardAttackControls() {
-			return true;
+		public boolean allowsMeleeApproach() {
+			return false;
 		}
 
 		@Override

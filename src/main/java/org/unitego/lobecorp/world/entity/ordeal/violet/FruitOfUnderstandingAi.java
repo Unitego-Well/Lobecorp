@@ -48,7 +48,11 @@ public class FruitOfUnderstandingAi extends Goal {
 	@Override
 	public void tick() {
 		if (EntitySkillUtil.hasActiveSkills(fruit)) {
-			fruit.getNavigation().stop();
+			if (EntitySkillUtil.getActiveSkills(fruit).stream().anyMatch(runtime -> runtime.skill().locksNavigation())) {
+				fruit.getNavigation().stop();
+			} else if (fruit.getTarget() != null) {
+				followTarget(fruit.getTarget());
+			}
 			return;
 		}
 
@@ -72,11 +76,14 @@ public class FruitOfUnderstandingAi extends Goal {
 		}
 
 		if (distance <= FruitAttackSkill.RANGE && fruit.hasLineOfSight(target)) {
-			fruit.getNavigation().stop();
 			EntitySkillUtil.cast(fruit, VioletOrdealSkills.FRUIT_ATTACK.get(), target, null);
 			return;
 		}
 
+		followTarget(target);
+	}
+
+	private void followTarget(LivingEntity target) {
 		fruit.getLookControl().setLookAt(target);
 		if (fruit.level() instanceof ServerLevel level && level.getGameTime() % NAVIGATION_INTERVAL_TICKS == 0) {
 			fruit.getNavigation().moveTo(target, 0.4);

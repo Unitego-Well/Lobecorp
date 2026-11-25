@@ -23,8 +23,6 @@ public interface VioletOrdealSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<FruitOfUnderstanding>> FRUIT_ATTACK = register(
 			"fruit_attack", "Normal Attack", "普通攻击", FruitAttackSkill::new,
 			properties -> properties
-					.locksNavigation()
-					.locksMovement()
 					.windupTicks(15)
 					.durationTicks(1)
 					.recoveryTicks(19)

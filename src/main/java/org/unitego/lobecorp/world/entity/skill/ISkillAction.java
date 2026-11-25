@@ -21,14 +21,17 @@ public interface ISkillAction<T extends LivingEntity> {
 		return true;
 	}
 
-	/// 使用新攻击的默认移动与转向规则，既有专属攻击可继续管理自身控制。
-	default boolean standardAttackControls() {
+	default boolean usesMeleeControls() {
 		return false;
+	}
+
+	default boolean allowsMeleeApproach() {
+		return true;
 	}
 
 	/// 近战外也可声明固定头部的表现，不接管相机。
 	default boolean locksAttackHead() {
-		return standardAttackControls();
+		return false;
 	}
 
 	default boolean finishRecoveryOnMovement() {

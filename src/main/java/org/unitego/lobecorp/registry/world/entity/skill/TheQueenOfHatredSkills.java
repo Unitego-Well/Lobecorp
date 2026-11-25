@@ -26,8 +26,6 @@ public interface TheQueenOfHatredSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<TheQueenOfHatred>> ATTACK = register(
 			"the_queen_of_hatred_attack", "Normal Attack", "普通攻击",
 			AttackSkill::new, properties -> properties
-					.locksNavigation()
-					.locksMovement()
 					.windupTicks(ATTACK_WINDUP_TICKS)
 					.durationTicks(0)
 					.recoveryTicks(ATTACK_ANIMATION_TICKS - ATTACK_WINDUP_TICKS)
@@ -46,8 +44,6 @@ public interface TheQueenOfHatredSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<TheQueenOfHatred>> SWEEP = register(
 			"the_queen_of_hatred_sweep", "Sweep", "横扫",
 			SweepSkill::new, properties -> properties
-					.locksNavigation()
-					.locksMovement()
 					.windupTicks(20)
 					.durationTicks(0)
 					.recoveryTicks(15)
@@ -63,8 +59,6 @@ public interface TheQueenOfHatredSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<TheQueenOfHatred>> SPIN = register(
 			"the_queen_of_hatred_spin", "Spin", "回旋",
 			SpinSkill::new, properties -> properties
-					.locksNavigation()
-					.locksMovement()
 					.windupTicks(SPIN_WINDUP_TICKS)
 					.durationTicks(0)
 					.recoveryTicks(SPIN_ANIMATION_TICKS - SPIN_WINDUP_TICKS)

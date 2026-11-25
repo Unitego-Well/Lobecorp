@@ -40,6 +40,11 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 		super(properties, COMBO_LENGTH);
 	}
 
+	@Override
+	public boolean usesMeleeControls() {
+		return true;
+	}
+
 	@Nullable
 	private static LivingEntity getTarget(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		return runtime.target() instanceof LivingEntity target ? target
@@ -74,14 +79,12 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 
 	@Override
 	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.lockSkillFacing();
 		int combo = currentStage(runtime);
 		queen.playActionAnimation(combo == 0 ? TheQueenOfHatredAnim.ATTACK : TheQueenOfHatredAnim.ATTACK_2);
 		if (queen.level() instanceof ServerLevel level) {
 			HitboxInstance hitbox = HitboxManager.create(HITBOX, level, queen.position(),
 					runtime.skill().windupTicks() + runtime.skill().durationTicks() + runtime.skill().recoveryTicks(), runtime);
-			hitbox.follow(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0), false);
-			hitbox.setRotation(new Vec3(0.0, -queen.getYRot(), 0.0));
+			hitbox.followYaw(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0));
 			hitbox.appendTargetFilter(candidate -> candidate instanceof LivingEntity living && queen.isHatedTarget(living));
 			hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
@@ -90,17 +93,11 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 	}
 
 	@Override
-	public void onWindupTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
-	}
-
-	@Override
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		if (!(queen.level() instanceof ServerLevel level)) {
 			return;
 		}
 
-		queen.restoreSkillFacing();
 		LivingEntity target = getTarget(queen, runtime);
 		if (!Boolean.TRUE.equals(runtime.getData(DIRECTION_CAST))
 				&& (target == null || !target.isAlive() || !queen.isHatedTarget(target)
@@ -113,11 +110,6 @@ public class AttackSkill extends MultiStageBasicSkill<TheQueenOfHatred> {
 		if (hitbox != null) {
 			hitbox.activate();
 		}
-	}
-
-	@Override
-	public void onTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
 	}
 
 	@Override

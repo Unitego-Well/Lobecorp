@@ -22,6 +22,7 @@ import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
+import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.WeaponNativeAttack;
@@ -75,6 +76,9 @@ public class MobEffectEvents {
 				event.setCanceled(true);
 			} else {
 				EgoWeaponUtil.beginCombat(player, weapon);
+				if (!WeaponNativeAttack.active(player)) {
+					MeleeControlUtil.startNativeSwing(player);
+				}
 			}
 		}
 

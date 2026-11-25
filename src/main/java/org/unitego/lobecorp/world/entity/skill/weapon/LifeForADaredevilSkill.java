@@ -35,7 +35,6 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 	private static final TypedDataKey<Double> SPEED = TypedDataKey.create();
 	private static final TypedDataKey<Integer> FADE = TypedDataKey.create();
 	private static final TypedDataKey<LcAnimationInstance> ANIMATION = TypedDataKey.create();
-	private static final TypedDataKey<EntityStateHandle> MOVE_LOCK = TypedDataKey.create();
 	private static final TypedDataKey<EntityStateHandle> SLOT_LOCK = TypedDataKey.create();
 	private static final TypedDataKey<EntityStateHandle> DROP_LOCK = TypedDataKey.create();
 	private static final int[] DURATION = {10, 9, 19, 14, 13};
@@ -44,11 +43,6 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 
 	public LifeForADaredevilSkill(Properties properties) {
 		super(properties, 5);
-	}
-
-	@Override
-	public boolean locksAttackHead() {
-		return true;
 	}
 
 	@Override
@@ -77,9 +71,6 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 		}
 		animation.freezeForTicks(fade);
 		runtime.setData(ANIMATION, animation);
-		if (runtime.getData(MOVE_LOCK) == null) {
-			runtime.setData(MOVE_LOCK, EntityStates.push(owner, EntityStateTypes.BLOCK_MOVE_INPUT, true));
-		}
 		if (runtime.getData(SLOT_LOCK) == null) {
 			runtime.setData(SLOT_LOCK, EntityStates.push(owner, EntityStateTypes.BLOCK_SLOT_SWITCH, true));
 		}
@@ -140,10 +131,6 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 	}
 
 	private static void releaseControls(EntitySkillRuntime<Player> runtime) {
-		var lock = runtime.removeData(MOVE_LOCK);
-		if (lock != null) {
-			lock.remove();
-		}
 		var slotLock = runtime.removeData(SLOT_LOCK);
 		if (slotLock != null) {
 			slotLock.remove();

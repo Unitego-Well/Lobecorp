@@ -38,7 +38,7 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 	private @Nullable EntityStateHandle bodyYawLock;
 	private @Nullable EntityStateHandle attackPitchLock;
 	private @Nullable EntityStateHandle forcedView;
-	private @Nullable EntityStateHandle attackMovementLock;
+	private @Nullable EntityStateHandle meleeFacing;
 	private SkillState state;
 	private int ticksLeft;
 	private int activeTicks;
@@ -115,8 +115,12 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 	}
 
 	public boolean isOrdinaryWeaponRecovery() {
-		return state == SkillState.RECOVERY && (weaponSource != null || skill.logic().standardAttackControls())
+		return state == SkillState.RECOVERY && weaponSource != null
 				&& skill.logic().ordinaryWeaponRecovery(this);
+	}
+
+	public boolean usesMeleeControls() {
+		return skill.logic().usesMeleeControls() || weaponSource != null && !weaponSource.weapon().attackDefinition().remote();
 	}
 
 	public void setWeaponSource(@Nullable WeaponSkillSource source) {
@@ -154,10 +158,12 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			multiStage.beginStage(this);
 		}
 		if (!owner.level().isClientSide()) {
-			boolean standard = skill.logic().standardAttackControls();
-			boolean lockHead = skill.logic().locksAttackHead()
-					|| weaponSource != null && !weaponSource.weapon().attackDefinition().remote();
-			if (standard || lockHead || owner instanceof Player
+			boolean lockHead = skill.logic().locksAttackHead();
+			if (usesMeleeControls()) {
+				if (owner instanceof Player) {
+					meleeFacing = EntityStates.push(owner, EntityStateTypes.ALIGN_BODY_TO_HEAD, true);
+				}
+			} else if (lockHead || owner instanceof Player
 					&& (skill.group() == LcEntitySkillGroups.CURRENT.get() || skill.group() == LcEntitySkillGroups.WEAPON.get())) {
 				float yaw = owner instanceof Player ? owner.getYRot() : owner.yBodyRot;
 				float pitch = owner.getXRot();
@@ -174,10 +180,6 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 				}
 
 				lockFacing(yaw, pitch, lockHead);
-			}
-
-			if (standard) {
-				attackMovementLock = EntityStates.push(owner, EntityStateTypes.BLOCK_MOVE_INPUT, true);
 			}
 		}
 		EntitySkillDebugUtil.log(this, "windup-start");
@@ -238,7 +240,7 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			return;
 		}
 		EntitySkillDebugUtil.log(this, "effect-end");
-		if (attackPitchLock == null || skill.logic().ordinaryWeaponRecovery(this)) {
+		if (!usesMeleeControls() && (attackPitchLock == null || skill.logic().ordinaryWeaponRecovery(this))) {
 			releaseAttackControls();
 		}
 		sync(EntitySkillSyncPayload.Callback.END);
@@ -289,9 +291,9 @@ public final class EntitySkillRuntime<T extends LivingEntity> {
 			forcedView = null;
 		}
 
-		if (attackMovementLock != null) {
-			attackMovementLock.remove();
-			attackMovementLock = null;
+		if (meleeFacing != null) {
+			meleeFacing.remove();
+			meleeFacing = null;
 		}
 	}
 

@@ -9,7 +9,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
-import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -39,7 +38,6 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 	/// 每段普通攻击最多命中的目标数量
 	private static final int MAXIMUM_TARGET_COUNT = 2;
 	/// 本次攻击锁定的水平朝向，单位为度
-	private static final TypedDataKey<Float> LOCKED_YAW = TypedDataKey.create();
 	/// 普通攻击扇形判断框共享模板
 	private static final HitboxTemplate HITBOX_TEMPLATE = new HitboxTemplate(
 			new SectorCylinderSize(ATTACK_RANGE, ATTACK_HEIGHT, ATTACK_ANGLE_DEGREES),
@@ -83,12 +81,9 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 		return ATTACK_RANGE;
 	}
 
-	private static void lockFacing(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
-		Float yaw = runtime.getData(LOCKED_YAW);
-		if (yaw == null) {
-			return;
-		}
-		EntityFacingUtil.turn(entity, yaw);
+	@Override
+	public boolean usesMeleeControls() {
+		return true;
 	}
 
 	private static SimpleParticleType getStrikeParticle(int combo) {
@@ -151,9 +146,6 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 		// if (entity.level() instanceof ServerLevel) {
 		// entity.playSound(SweeperSoundEvents.SWEEPER_ATTACK.get(), 0.8F, 1);
 		// }
-		float yaw = entity.getYRot();
-		runtime.setData(LOCKED_YAW, yaw);
-		lockFacing(entity, runtime);
 		entity.addEntityState(SweeperStates.ATTACK);
 		int combo = currentStage(runtime);
 		entity.playActionAnimation(switch (combo) {
@@ -165,8 +157,7 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 		if (entity.level() instanceof ServerLevel level) {
 			int lifetime = runtime.skill().windupTicks() + runtime.skill().durationTicks() + runtime.skill().recoveryTicks();
 			HitboxInstance hitbox = HitboxManager.create(HITBOX_TEMPLATE, level, entity.position(), lifetime, runtime);
-			hitbox.follow(entity, new Vec3(0.0, ATTACK_HEIGHT / 2.0, 0.0), false);
-			hitbox.setRotation(new Vec3(0.0, -yaw, 0.0));
+			hitbox.followYaw(entity, new Vec3(0.0, ATTACK_HEIGHT / 2.0, 0.0));
 			hitbox.appendTargetFilter(entity::isValidTarget);
 			hitbox.setHitPolicy(new HitboxHitPolicy(HitboxHitMode.ONCE, 0, 1, MAXIMUM_TARGET_COUNT));
 			runtime.setData(HITBOX_ID, hitbox.id());
@@ -179,7 +170,6 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 			return;
 		}
 
-		lockFacing(entity, runtime);
 		LivingEntity target = runtime.target(LivingEntity.class);
 		if (!Boolean.TRUE.equals(runtime.getData(DIRECTION_CAST))
 				&& (target == null || !target.isAlive() || !entity.isValidTarget(target)
@@ -193,16 +183,6 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 		if (hitbox != null) {
 			hitbox.activate();
 		}
-	}
-
-	@Override
-	public void onTick(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
-		lockFacing(entity, runtime);
-	}
-
-	@Override
-	public void onWindupTick(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
-		lockFacing(entity, runtime);
 	}
 
 	@Override

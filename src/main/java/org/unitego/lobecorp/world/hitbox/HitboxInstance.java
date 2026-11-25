@@ -41,6 +41,7 @@ public class HitboxInstance {
 	private boolean followsSource;
 	private boolean inheritsSourceRotation;
 	private boolean followsHeadYaw;
+	private boolean followsOnlyYaw;
 	private boolean active;
 	private boolean swept;
 	private boolean continuousSampledSweep;
@@ -161,11 +162,20 @@ public class HitboxInstance {
 	/// @param localOffset     随来源朝向旋转的局部偏移
 	/// @param inheritRotation 是否把来源俯仰和偏航加入实例旋转
 	public void follow(Entity source, Vec3 localOffset, boolean inheritRotation) {
+		follow(source, localOffset, inheritRotation, false, false);
+	}
+
+	public void followYaw(LivingEntity source, Vec3 localOffset) {
+		follow(source, localOffset, true, false, true);
+	}
+
+	private void follow(Entity source, Vec3 localOffset, boolean inheritRotation, boolean headYaw, boolean onlyYaw) {
 		this.source = source;
 		this.localOffset = localOffset;
 		this.followsSource = true;
 		this.inheritsSourceRotation = inheritRotation;
-		this.followsHeadYaw = false;
+		this.followsHeadYaw = headYaw;
+		this.followsOnlyYaw = onlyYaw;
 		updateFollowTransform();
 	}
 
@@ -174,9 +184,7 @@ public class HitboxInstance {
 	/// @param source      来源生物
 	/// @param localOffset 随来源身体朝向旋转的局部偏移
 	public void followHead(LivingEntity source, Vec3 localOffset) {
-		follow(source, localOffset, true);
-		followsHeadYaw = true;
-		updateFollowTransform();
+		follow(source, localOffset, true, true, false);
 	}
 
 	/// 解除来源变换跟随，保留当前世界姿态、来源、寿命和命中记录。
@@ -184,6 +192,7 @@ public class HitboxInstance {
 		followsSource = false;
 		inheritsSourceRotation = false;
 		followsHeadYaw = false;
+		followsOnlyYaw = false;
 	}
 
 	/// 仅设置来源，用于生命周期和实体到实体遮挡判断，不自动移动实例。
@@ -356,18 +365,19 @@ public class HitboxInstance {
 		}
 
 		Vec3 sourceCenter = source.getBoundingBox().getCenter();
+		float sourcePitch = followsOnlyYaw ? 0.0F : source.getXRot();
 		Vec3 sourceRotationOffset = HitboxGeometry.rotate(localOffset,
-				source.getXRot(), -source.getYRot(), 0.0);
+				sourcePitch, -source.getYRot(), 0.0);
 		Vec3 basePosition = source.position().add(sourceRotationOffset);
 		Vec3 pivot = sourceCenter.add(HitboxGeometry.rotate(rotationPivot,
-				source.getXRot(), -source.getYRot(), 0.0));
+				sourcePitch, -source.getYRot(), 0.0));
 		position = pivot.add(HitboxGeometry.rotate(basePosition.subtract(pivot),
 				localRotation.x, localRotation.y, localRotation.z));
 		if (inheritsSourceRotation) {
 			float sourceYaw = followsHeadYaw && source instanceof LivingEntity livingEntity
 					? livingEntity.getYHeadRot() : source.getYRot();
 			rotation = new Vec3(
-					localRotation.x + source.getXRot(),
+					localRotation.x + sourcePitch,
 					localRotation.y - sourceYaw,
 					localRotation.z
 			);

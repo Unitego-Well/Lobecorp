@@ -57,6 +57,11 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 		super(properties);
 	}
 
+	@Override
+	public boolean usesMeleeControls() {
+		return true;
+	}
+
 	public static double conductorAngle() {
 		return HALF_SWEEP_ANGLE_DEGREES * 2.0;
 	}
@@ -81,12 +86,10 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		queen.playActionAnimation(TheQueenOfHatredAnim.SWEEP);
-		queen.lockSkillFacing();
 		if (queen.level() instanceof ServerLevel level) {
 			HitboxInstance hitbox = HitboxManager.create(HITBOX, level, queen.position(),
 					runtime.skill().windupTicks() + runtime.skill().durationTicks() + runtime.skill().recoveryTicks() + HitboxManager.CURRENT_TICK_DURATION, runtime);
-			hitbox.follow(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0), false);
-			hitbox.setRotation(new Vec3(0.0, -queen.getYRot(), 0.0));
+			hitbox.followYaw(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0));
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 			runtime.setData(HITBOX_ID, hitbox.id());
 		}

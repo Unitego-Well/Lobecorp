@@ -243,12 +243,12 @@ public final class SweeperAi {
 		}));
 	}
 
-	/// 没有技能占用时走向战斗目标。
+	/// 普攻期间允许继续追击，其他技能仍按各自的移动流程执行。
 	private static OneShot<Sweeper> walkToAttackTarget() {
 		return BehaviorBuilder.create(instance -> instance.group(
 				instance.present(MemoryModuleType.ATTACK_TARGET)
 		).apply(instance, target -> (_, sweeper, _) -> {
-			if (EntitySkillUtil.hasActiveSkills(sweeper)) {
+			if (hasMovementBlockingSkill(sweeper)) {
 				stopMovementForSkill(sweeper);
 				return false;
 			}
@@ -278,12 +278,7 @@ public final class SweeperAi {
 				sweeper.ai().lastSkillAimTick = sweeper.tickCount;
 			}
 
-			if (!result.started()) {
-				return false;
-			}
-
-			stopMovementForSkill(sweeper);
-			return true;
+			return result.started();
 		}));
 	}
 
@@ -319,6 +314,10 @@ public final class SweeperAi {
 	private static void stopMovementForSkill(Sweeper sweeper) {
 		sweeper.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
 		sweeper.getNavigation().stop();
+	}
+
+	private static boolean hasMovementBlockingSkill(Sweeper sweeper) {
+		return EntitySkillUtil.getActiveSkills(sweeper).stream().anyMatch(runtime -> runtime.skill().locksNavigation());
 	}
 
 	/// 靠近后优先重组尸体，否则清扫尸体或物品。
@@ -418,7 +417,7 @@ public final class SweeperAi {
 	void updateMovementSpeed() {
 		// JUMPING 不计入 hasWanted，但活跃导航仍需连续更新加速和速度倍率。
 		if (!sweeper.isAlive() || !sweeper.getMoveControl().hasWanted() && sweeper.getNavigation().isDone()
-				|| EntitySkillUtil.hasActiveSkills(sweeper) || !(sweeper.level() instanceof ServerLevel level)) {
+				|| hasMovementBlockingSkill(sweeper) || !(sweeper.level() instanceof ServerLevel level)) {
 			resetFlocking();
 			resetTargetAcceleration();
 			return;

@@ -39,6 +39,7 @@ import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.damage.*;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
@@ -139,6 +140,7 @@ public class LivingEntityEvents {
 				ItemOperations.tick(player);
 			}
 
+			MeleeControlUtil.tick(livingEntity);
 			LcServerAnimations.tick(livingEntity);
 			EntityGrabUtil.tick(livingEntity);
 			var states = livingEntity.getExistingDataOrNull(LcAttachmentTypes.ENTITY_STATES);

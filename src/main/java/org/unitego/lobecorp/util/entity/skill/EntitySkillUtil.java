@@ -1174,6 +1174,7 @@ public class EntitySkillUtil {
 	public static void clearTemporaryState(LivingEntity entity) {
 		cancelAll(entity, true);
 		activeSkills(entity).clear();
+		MeleeControlUtil.clear(entity);
 		entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).multiStageSequences.clear();
 		var cooldowns = entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS);
 		entity.setData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS, Map.of());
@@ -1186,6 +1187,7 @@ public class EntitySkillUtil {
 	public static void clearRuntimeState(LivingEntity entity) {
 		cancelAll(entity, true);
 		activeSkills(entity).clear();
+		MeleeControlUtil.clear(entity);
 		entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).multiStageSequences.clear();
 		entity.setData(LcAttachmentTypes.ATTACK_COMBO, 0);
 	}

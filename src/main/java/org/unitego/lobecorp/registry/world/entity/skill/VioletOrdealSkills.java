@@ -20,6 +20,7 @@ import java.util.function.UnaryOperator;
 
 public interface VioletOrdealSkills {
 	DeferredRegister<IEntitySkill<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.ENTITY_SKILL);
+	SkillEffectEntry SELF_DESTRUCT_HIT = new SkillEffectEntry("contact", VioletSkillEffects.EROSION_DAMAGE, 30);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<FruitOfUnderstanding>> FRUIT_ATTACK = register(
 			"fruit_attack", "Normal Attack", "普通攻击", FruitAttackSkill::new,
 			properties -> properties
@@ -44,7 +45,7 @@ public interface VioletOrdealSkills {
 					.cannotBeOverridden()
 					.windupTicks(100)
 					.durationTicks(2)
-					.effects(new SkillEffectEntry("contact", VioletSkillEffects.EROSION_DAMAGE, 30)));
+					.effects(SELF_DESTRUCT_HIT));
 
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<FruitOfUnderstanding>> register(
 			String name, String enUs, String zhCn,

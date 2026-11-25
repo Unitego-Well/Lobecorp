@@ -8,6 +8,7 @@ import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
 import static org.unitego.lobecorp.registry.translation.TranslationRegistry.register;
 
 public interface ConductorTranslationKeys {
+	String HUD_PREFERENCES_SAVE_FAILED = register("screen.lobecorp.conductor.preferences_save_failed", "Could not save Conductor settings", "指挥家设置保存失败");
 	String CONDUCTOR_ABILITY_LOBECORP_WARDEN_SONIC_BOOM = register("conductor_ability.lobecorp.warden_sonic_boom", "Sonic Boom", "音波冲击");
 	String KEY_CATEGORY_LOBECORP_CONDUCTOR = register("key.category.lobecorp.conductor", "Conductor", "指挥家");
 	String KEY_LOBECORP_CONDUCTOR_FOLLOW = register("key.lobecorp.conductor.follow", "Follow selected unit", "跟随选中单位");

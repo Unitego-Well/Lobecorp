@@ -141,12 +141,17 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 首次或恢复请求发送全量目录；常规更新按各玩家基线发送增删改。客户端发现 `baseRevision`
 不一致时请求全量，不用缺失基线拼接增量。已加载单位显示可读取较新的同步附件，远程单位使用目录和按需技能资料。
 
+`ConductorCommandPayload` 的 `SNAPSHOT.units` 表示该观察者本次要看的完整单位集合。HUD 使用当前焦点，管理面板仅在单位页订阅技能；合并施放时一并订阅选中的同类单位，焦点优先，沿用载荷的 1024 个单位上限。切换标签页或清空选择会替换订阅。服务端把订阅放在现有观察会话内，退出、掉线、超时或更换维度后释放；同 UUID 的新玩家本体也须建立自己的观察会话。普通目录同步继续覆盖在线玩家。[客户端焦点](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorClient.java) · [服务端观察会话](../../../src/main/java/org/unitego/lobecorp/conductor/world/ConductorView.java) · [订阅回归](../../../src/test/java/org/unitego/lobecorp/conductor/world/ConductorObservationTest.java)
+
 单位与能力附件保持原类型、注册 ID 和存档结构，取消 Neo 自动同步。`commit` 对比现有目录摘要与当前单位字段并携带新修订号；能力修改发送变化 ID 与删除覆盖。`ConductorAttachmentUtil.sendInitial` 向新追踪者发送完整快照，玩家本人登录／复活／换维度也补发；单位移除单独清除单位附件，不误清除能力资格。目标、原点及一次性技能意图的空值必须显式发送，防止客户端保留旧值。远程目录和按需技能资料继续沿用原协议。
 
-当前 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 协议版本为 `12`
-；这是一份源码快照，不应把旧专项记录中的版本 `6` 当成当前值。改变载荷字段或编码时同时更新注册版本和客户端接收逻辑。
+网络版本统一由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 登记。订阅沿用现有快照请求、UUID 列表与能力快照编码。
 
 ## HUD、输入、配置与资源
+
+管理面板和 HUD 共用巡逻、驻守、待命三项活动模式。理解的果实普攻卡显示单位当前攻击属性，弹幕卡显示每枚果实的基础伤害，自爆卡使用技能接触效果的基础伤害。默认值依次为 3、8、30。[活动模式](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudLayout.java) · [果实技能卡回归](../../../src/test/java/org/unitego/lobecorp/conductor/violet/ability/FruitConductorAbilityTest.java)
+
+本地偏好先写入同目录临时文件，再替换目标文件。支持原子覆盖时使用原子移动，文件系统不支持时使用普通替换。写入失败会保留本次会话的设置，显示保存失败通知并记录异常。[偏好保存](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudPreferences.java) · [文件回归](../../../src/test/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudModelTest.java)
 
 [ConductorClient](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorClient.java) 提供 `snapshot`、
 `unit`、`receive`、`send`、`sendTarget`、`requestSnapshot`

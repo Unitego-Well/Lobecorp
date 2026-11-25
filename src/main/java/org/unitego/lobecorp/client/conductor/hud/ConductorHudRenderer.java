@@ -259,9 +259,6 @@ public class ConductorHudRenderer {
 		}
 		Entity focusEntity = model.focused() == null || minecraft.level == null ? null : minecraft.level.getEntity(model.focused());
 
-		if (focusEntity instanceof Mob mob) {
-			ConductorClient.requestAbilitiesIfMissing(mob.getUUID());
-		}
 		long tick = minecraft.level == null ? 0 : minecraft.level.getGameTime();
 		boolean rosterChanged = model.previousRevision() != ConductorClient.revision()
 				|| !model.teamSelection().equals(model.previousTeamSelection()) || !model.appliedRosterSearch().equals(model.previousSearch())

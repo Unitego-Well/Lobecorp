@@ -23,6 +23,7 @@ import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.conductor.ability.IConductorAbility;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.conductor.data.ConductorDirectory;
+import org.unitego.lobecorp.conductor.world.ConductorView;
 import org.unitego.lobecorp.conductor.world.ConductorWorldRuntime;
 import org.unitego.lobecorp.util.conductor.ConductorUtil;
 
@@ -70,13 +71,12 @@ public record ConductorSnapshotPayload(boolean full, long baseRevision, long rev
 			ByteBufCodecs.fromCodecWithRegistries(UnitAbilities.CODEC.listOf());
 
 	public static void send(ServerPlayer player, ConductorData data) {
-		send(player, data, List.of());
+		PacketDistributor.sendToPlayer(player, create(player, data, true));
 	}
 
 	public static void send(ServerPlayer player, ConductorData data, List<UUID> requested) {
-		Set<UUID> subscriptions = data.runtime.requestedAbilities.computeIfAbsent(player.getUUID(), _ -> new HashSet<>());
-		requested.stream().filter(uuid -> data.unit(uuid) != null).forEach(subscriptions::add);
-		PacketDistributor.sendToPlayer(player, create(player, data, true));
+		ConductorView.observeAbilities(player, data, requested);
+		send(player, data);
 	}
 
 	public static void sendAll(MinecraftServer server, ConductorData data) {
@@ -88,23 +88,22 @@ public record ConductorSnapshotPayload(boolean full, long baseRevision, long rev
 		}
 
 		data.runtime.clients.keySet().retainAll(online);
-		data.runtime.requestedAbilities.keySet().retainAll(online);
 	}
 
 	private static ConductorSnapshotPayload create(ServerPlayer player, ConductorData data, boolean full) {
 		MinecraftServer server = player.level().getServer();
-		Set<UUID> requested = data.runtime.requestedAbilities.getOrDefault(player.getUUID(), Set.of());
 		List<AbilityCooldown> cooldowns = new ArrayList<>();
 		List<UnitAbilities> abilities = new ArrayList<>();
 
-		for (var entry : data.units().entrySet()) {
-			if (!requested.contains(UUID.fromString(entry.getKey()))) {
+		for (UUID id : ConductorView.observedAbilities(player, data)) {
+			ConductorData.Unit unit = data.unit(id);
+			if (unit == null) {
 				continue;
 			}
-			ConductorData.Unit unit = entry.getValue();
+
 			ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION,
 					Identifier.parse(unit.dimension())));
-			Entity entity = level == null ? null : level.getEntity(UUID.fromString(entry.getKey()));
+			Entity entity = level == null ? null : level.getEntity(id);
 
 			if (!(entity instanceof Mob mob)) {
 				continue;

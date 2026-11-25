@@ -20,6 +20,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.client.conductor.hud.ConductorHudLayout;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
@@ -100,8 +102,10 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 		bind("full", () -> setBehavior(ConductorData.CombatBehavior.ACTIVE));
 		bind("passive", () -> setBehavior(ConductorData.CombatBehavior.PASSIVE));
 		bind("neutral", () -> setBehavior(ConductorData.CombatBehavior.NEUTRAL));
-		bind("command", () -> setMode(ConductorData.ControlMode.COMMAND));
-		bind("soft", () -> setMode(ConductorData.ControlMode.SOFT));
+		for (var mode : ConductorHudLayout.ACTIVITY_OPTIONS) {
+			bind(mode.name().toLowerCase(Locale.ROOT), () -> setMode(mode));
+		}
+
 		bind("attack-mode", this::toggleAttackMode);
 		bind("war", () -> hostility(true));
 		bind("peace", () -> hostility(false));
@@ -180,7 +184,9 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 		units.addScrollViewChild(row(button("full", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_BEHAVIOR_ACTIVE),
 				button("passive", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_BEHAVIOR_PASSIVE), button("neutral", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_BEHAVIOR_NEUTRAL)));
 		units.addScrollViewChild(label("", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ACTIVITY_MODE));
-		units.addScrollViewChild(row(button("command", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_COMMAND), button("soft", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SOFT)));
+		units.addScrollViewChild(row(ConductorHudLayout.ACTIVITY_OPTIONS.stream()
+				.map(mode -> button(mode.name().toLowerCase(Locale.ROOT), ConductorHudLayout.behaviorKey(mode.behaviorState())))
+				.toArray(Button[]::new)));
 		units.addScrollViewChild(button("attack-mode", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTACK_MODE));
 		units.addScrollViewChild(row(button("move", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_MOVE), button("attack", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTACK)));
 		units.addScrollViewChild(label("", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILLS));
@@ -465,12 +471,7 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 		tooltips.clear();
 
 		for (IConductorAbility skill : selectedMobSkills()) {
-			UUID focus = ConductorHud.INSTANCE.focusedMember();
-
-			if (focus == null || !ConductorControls.selected().contains(focus)) {
-				focus = ConductorControls.selected().isEmpty() ? null : ConductorControls.selected().getFirst();
-			}
-
+			UUID focus = skillFocus();
 			Mob focusMob = focus == null || Minecraft.getInstance().level == null ? null
 					: Minecraft.getInstance().level.getEntity(focus) instanceof Mob mob ? mob : null;
 			int total = focus == null ? 0 : ConductorClient.abilityCooldownTotalTicks(focus, skill.id());
@@ -491,12 +492,7 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 			tooltips.put(button.getId(), description.getString().isEmpty() ? List.of(title) : List.of(title, description));
 			button.layout(layout -> layout.widthPercent(100).height(LIST_BUTTON_HEIGHT));
 			button.setOnClick(_ -> {
-				UUID selected = ConductorHud.INSTANCE.focusedMember();
-
-				if (selected == null || !ConductorControls.selected().contains(selected)) {
-					selected = ConductorControls.selected().isEmpty() ? null : ConductorControls.selected().getFirst();
-				}
-
+				UUID selected = skillFocus();
 				if (selected == null) {
 					return;
 				}
@@ -542,17 +538,25 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 						? ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTACK_BASIC : ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTACK_AI));
 	}
 
-	private List<IConductorAbility> selectedMobSkills() {
-		Minecraft minecraft = Minecraft.getInstance();
+	public @Nullable UUID observedSkillFocus() {
+		return tab == Tab.UNITS ? skillFocus() : null;
+	}
 
-		if (minecraft.level == null || ConductorControls.selected().isEmpty()) {
-			return List.of();
+	private @Nullable UUID skillFocus() {
+		UUID focus = ConductorHud.INSTANCE.focusedMember();
+		if (focus != null && ConductorControls.isSelected(focus)) {
+			return focus;
 		}
 
-		UUID focus = ConductorHud.INSTANCE.focusedMember();
+		var selected = ConductorControls.selected();
+		return selected.isEmpty() ? null : selected.getFirst();
+	}
 
-		if (focus == null || !ConductorControls.selected().contains(focus)) {
-			focus = ConductorControls.selected().getFirst();
+	private List<IConductorAbility> selectedMobSkills() {
+		Minecraft minecraft = Minecraft.getInstance();
+		UUID focus = skillFocus();
+		if (focus == null || minecraft.level == null) {
+			return List.of();
 		}
 
 		Entity entity = minecraft.level.getEntity(focus);
@@ -561,7 +565,6 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 			return List.of();
 		}
 
-		ConductorClient.requestAbilitiesIfMissing(mob.getUUID());
 		return ConductorUtil.abilities(mob).stream()
 				.filter(ability -> ConductorClient.hasAbility(mob.getUUID(), ability.id()))
 				.sorted(Comparator.comparing(skill -> skill.id().toString())).toList();

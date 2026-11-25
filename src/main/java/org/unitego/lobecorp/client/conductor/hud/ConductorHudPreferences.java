@@ -1,10 +1,16 @@
 package org.unitego.lobecorp.client.conductor.hud;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.network.chat.Component;
 import net.neoforged.fml.loading.FMLPaths;
 import org.unitego.lobecorp.conductor.data.ConductorData;
+import org.unitego.lobecorp.registry.translation.ConductorTranslationKeys;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -27,6 +33,7 @@ public class ConductorHudPreferences {
 	private static final String READ_FAILURE = "Could not read conductor HUD preferences";
 	/// 保存 HUD 偏好设置失败时的日志文本。
 	private static final String WRITE_FAILURE = "Could not save conductor HUD preferences";
+	private static final SystemToast.SystemToastId SAVE_FAILURE_TOAST = new SystemToast.SystemToastId();
 
 	public boolean rosterCollapsed;
 	public boolean skillsCollapsed;
@@ -58,23 +65,43 @@ public class ConductorHudPreferences {
 
 	public void save() {
 		Path path = FMLPaths.CONFIGDIR.get().resolve(FILE_NAME);
-		Path temporary = path.resolveSibling(FILE_NAME + TEMP_SUFFIX);
+		try {
+			write(path);
+		} catch (IOException exception) {
+			LogUtils.getLogger().warn(WRITE_FAILURE, exception);
+			SystemToast.addOrUpdate(Minecraft.getInstance().getToastManager(), SAVE_FAILURE_TOAST,
+					Component.translatable(ConductorTranslationKeys.HUD_PREFERENCES_SAVE_FAILED), Component.literal(FILE_NAME));
+		}
+	}
+
+	public void write(Path path) throws IOException {
 		var values = new Properties();
 		values.setProperty(ROSTER_KEY, Boolean.toString(rosterCollapsed));
 		values.setProperty(SKILLS_KEY, Boolean.toString(skillsCollapsed));
 		values.setProperty(MOTION_KEY, Boolean.toString(reduceMotion));
 		values.setProperty(FORMATION_KEY, formationMode.name());
 
+		Path directory = path.toAbsolutePath().getParent();
+		Files.createDirectories(directory);
+		Path temporary = Files.createTempFile(directory, FILE_NAME, TEMP_SUFFIX);
 		try {
-			Files.createDirectories(path.getParent());
-
 			try (var writer = Files.newBufferedWriter(temporary)) {
 				values.store(writer, null);
 			}
 
-			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+			try {
+				Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} catch (AtomicMoveNotSupportedException | FileAlreadyExistsException unsupported) {
+				Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (IOException exception) {
-			LogUtils.getLogger().warn(WRITE_FAILURE, exception);
+			try {
+				Files.deleteIfExists(temporary);
+			} catch (IOException cleanup) {
+				exception.addSuppressed(cleanup);
+			}
+
+			throw exception;
 		}
 	}
 }

@@ -14,13 +14,21 @@ import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.registry.conductor.ConductorTicketControllers;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /// 指挥家镜头的临时服务端观察位置和区块票据，不改变玩家本体位置。
 public class ConductorView {
 	public static void update(ServerPlayer player, boolean active, Vec3 position) {
-		ConductorData data = ConductorData.get(player.level().getServer());
+		var server = player.level().getServer();
+		if (server.getPlayerList().getPlayer(player.getUUID()) != player) {
+			return;
+		}
+
+		ConductorData data = ConductorData.get(server);
 		State previous = data.runtime.views.get(player.getUUID());
 		if (!active) {
 			data.runtime.views.remove(player.getUUID());
@@ -36,11 +44,11 @@ public class ConductorView {
 			return;
 		}
 
-		if (previous == null || previous.level != player.level()) {
+		if (previous == null || !valid(player, previous)) {
 			if (previous != null) {
 				release(player.getUUID(), previous);
 			}
-			previous = new State(player.level());
+			previous = new State(player);
 			data.runtime.views.put(player.getUUID(), previous);
 		}
 
@@ -51,6 +59,18 @@ public class ConductorView {
 	public static @Nullable Vec3 position(ServerPlayer player) {
 		State state = ConductorData.get(player.level().getServer()).runtime.views.get(player.getUUID());
 		return state != null && valid(player, state) ? state.position : null;
+	}
+
+	public static void observeAbilities(ServerPlayer player, ConductorData data, List<UUID> units) {
+		State state = data.runtime.views.get(player.getUUID());
+		if (state != null && valid(player, state)) {
+			state.abilities = units.stream().filter(unit -> data.unit(unit) != null).collect(Collectors.toUnmodifiableSet());
+		}
+	}
+
+	public static Set<UUID> observedAbilities(ServerPlayer player, ConductorData data) {
+		State state = data.runtime.views.get(player.getUUID());
+		return state != null && valid(player, state) ? state.abilities : Set.of();
 	}
 
 	public static void tick(MinecraftServer server, ConductorData data) {
@@ -89,7 +109,7 @@ public class ConductorView {
 	}
 
 	private static boolean valid(ServerPlayer player, State state) {
-		return player.isAlive() && player.level() == state.level
+		return state.observer == player && player.isAlive() && player.level() == state.level
 				&& state.level.getGameTime() - state.updatedAt <= ConductorRules.VIEW_TIMEOUT_TICKS;
 	}
 
@@ -98,13 +118,16 @@ public class ConductorView {
 	}
 
 	protected static class State {
+		private final ServerPlayer observer;
 		private final ServerLevel level;
+		private Set<UUID> abilities = Set.of();
 		private Vec3 position = Vec3.ZERO;
 		private long updatedAt;
 		private ChunkTrackingView tickets = ChunkTrackingView.EMPTY;
 
-		private State(ServerLevel level) {
-			this.level = level;
+		protected State(ServerPlayer observer) {
+			this.observer = observer;
+			this.level = observer.level();
 		}
 	}
 }

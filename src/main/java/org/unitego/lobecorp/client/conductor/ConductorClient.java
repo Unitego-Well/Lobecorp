@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.conductor.data.ConductorDirectory;
@@ -16,7 +17,10 @@ import org.unitego.lobecorp.util.conductor.ConductorUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class ConductorClient {
 	/// 空目标的协议 UUID，不代表任何实体。
@@ -60,9 +64,6 @@ public class ConductorClient {
 		boolean abilitiesChanged = !state.unitAbilities.equals(nextAbilities);
 		state.unitAbilities = Map.copyOf(nextAbilities);
 
-		for (UUID unit : nextAbilities.keySet()) {
-			state.abilitySnapshotRequests.remove(unit);
-		}
 		state.cooldownSnapshotTick = Minecraft.getInstance().player == null
 				? 0 : Minecraft.getInstance().player.tickCount;
 
@@ -107,23 +108,6 @@ public class ConductorClient {
 		}
 
 		return state.unitAbilities.getOrDefault(unit, List.of()).contains(ability);
-	}
-
-	public static void requestAbilitiesIfMissing(UUID unit) {
-		if (state.unitAbilities.containsKey(unit) || Minecraft.getInstance().player == null) {
-			return;
-		}
-
-		int tick = Minecraft.getInstance().player.tickCount;
-		Integer previous = state.abilitySnapshotRequests.get(unit);
-
-		if (previous != null && tick >= previous && tick - previous < ABILITY_SNAPSHOT_RETRY_TICKS) {
-			return;
-		}
-
-		state.abilitySnapshotRequests.put(unit, tick);
-		send(ConductorCommandPayload.Action.SNAPSHOT, "", "", List.of(unit), null,
-				0.0D, 0.0D, 0.0D, ConductorData.ControlMode.FULL, false, "");
 	}
 
 	public static ConductorData.Unit unit(UUID uuid) {
@@ -184,16 +168,50 @@ public class ConductorClient {
 
 	public static void tick() {
 		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.level == null || minecraft.player == null) {
+			return;
+		}
 
-		if (minecraft.level != null && minecraft.player != null && state.level != minecraft.level) {
-			state.level = minecraft.level;
-			requestSnapshot();
+		Set<UUID> observed = observedUnits(minecraft);
+		int tick = minecraft.player.tickCount;
+		if (state.level != minecraft.level || !state.observed.equals(observed)
+				|| (tick < state.requestTick || tick - state.requestTick >= ABILITY_SNAPSHOT_RETRY_TICKS)
+				&& observed.stream().anyMatch(id -> !state.unitAbilities.containsKey(id) && minecraft.level.getEntity(id) instanceof Mob)) {
+			requestSnapshot(minecraft, observed);
 		}
 	}
 
 	public static void requestSnapshot() {
-		send(ConductorCommandPayload.Action.SNAPSHOT, "", "", List.of(), null,
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.level != null && minecraft.player != null) {
+			requestSnapshot(minecraft, observedUnits(minecraft));
+		}
+	}
+
+	private static void requestSnapshot(Minecraft minecraft, Set<UUID> observed) {
+		state.level = minecraft.level;
+		state.requestTick = minecraft.player.tickCount;
+		state.observed = observed;
+		send(ConductorCommandPayload.Action.SNAPSHOT, "", "", List.copyOf(observed), null,
 				0.0D, 0.0D, 0.0D, ConductorData.ControlMode.FULL, false, "");
+	}
+
+	private static Set<UUID> observedUnits(Minecraft minecraft) {
+		if (!ConductorControls.active() || !minecraft.player.isAlive()) {
+			return Set.of();
+		}
+
+		@Nullable UUID focus = switch (minecraft.screen) {
+			case null -> ConductorHud.INSTANCE.focusedMember();
+			case ConductorLdlibScreen panel -> panel.observedSkillFocus();
+			default -> null;
+		};
+		if (focus == null || !ConductorControls.isSelected(focus) || unit(focus) == null) {
+			return Set.of();
+		}
+
+		return Stream.concat(Stream.of(focus), ConductorControls.skillUnits(focus).stream())
+				.distinct().limit(ConductorCommandPayload.MAX_UNITS).collect(Collectors.toUnmodifiableSet());
 	}
 
 	public static void setColor(String team, int color) {
@@ -204,7 +222,8 @@ public class ConductorClient {
 	}
 
 	private static class Session {
-		private final Map<UUID, Integer> abilitySnapshotRequests = new HashMap<>();
+		private Set<UUID> observed = Set.of();
+		private int requestTick;
 		private ConductorDirectory snapshot = ConductorDirectory.empty();
 		private Map<AbilityCooldownKey, Integer> abilityCooldowns = Map.of();
 		private Map<AbilityCooldownKey, Integer> abilityCooldownTotals = Map.of();

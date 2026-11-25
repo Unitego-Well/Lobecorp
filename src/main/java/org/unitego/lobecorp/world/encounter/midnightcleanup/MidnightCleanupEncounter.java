@@ -6,9 +6,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.EventHooks;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
@@ -385,6 +387,11 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 		}
 		var affiliation = CombatData.get(context.level().getServer()).affiliation(target.getUUID());
 		return affiliation == null || !affiliation.faction().equals(context.faction());
+	}
+
+	@Override
+	public boolean recognizesSavedParticipant(EntityType<?> type, @Nullable EntitySpawnReason spawnReason) {
+		return type == OrdealEntityTypes.SWEEPER.get() && spawnReason == EntitySpawnReason.COMMAND;
 	}
 
 	@Override

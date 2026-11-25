@@ -94,38 +94,111 @@ public class HordeRuntime {
 	}
 
 	public boolean join(Mob mob) {
-		if (!HordeParticipant.isEvent(mob)) {
-			return true;
-		}
-		var state = HordeParticipant.get(mob);
-		var data = HordeSavedData.get(server);
-		var event = data.events().get(state.eventUuid());
-		if (!mob.isAlive()) {
+		return join(mob, Arrival.TRACKED);
+	}
+
+	public boolean join(Mob mob, boolean loadedFromDisk) {
+		return join(mob, loadedFromDisk ? Arrival.FROM_DISK : Arrival.TRACKED);
+	}
+
+	private boolean join(Mob mob, Arrival arrival) {
+		if (!HordeParticipant.isEvent(mob) || !mob.isAlive()) {
 			return true;
 		}
 
-		if (event == null || event.finished() || state.fading() || !event.dimension().equals(mob.level().dimension())
-				|| !event.id().equals(data.memberEvents().get(mob.getUUID())) || assignment(mob) == null) {
+		if (!(mob.level() instanceof ServerLevel level)) {
 			return false;
 		}
 
-		tracking.joined(mob);
-		if (loaded.put(mob.getUUID(), mob) != mob) {
-			var profile = Hordes.profile(event.profile());
-			if (profile != null) {
-				state.ensureAffiliation(CombatData.get(server), mob.getUUID(), profile.faction());
+		var member = mob.getUUID();
+		var previous = loaded.get(member);
+		if (previous != null && previous != mob && !previous.isRemoved() || tracking.hasOtherHiddenMember(mob)) {
+			return false;
+		}
+
+		var state = HordeParticipant.get(mob);
+		var data = HordeSavedData.get(server);
+		HordeInstance event;
+		try {
+			event = data.events().get(state.eventUuid());
+		} catch (IllegalArgumentException invalidId) {
+			return false;
+		}
+
+		if (event == null || event.finished() || state.fading() || !event.dimension().equals(level.dimension())) {
+			return false;
+		}
+
+		var profile = Hordes.profile(event.profile());
+		var allocation = profile == null ? null : data.findTarget(event, profile, state.targetId());
+		if (profile == null || allocation == null) {
+			return false;
+		}
+
+		if (arrival != Arrival.TRACKED && otherBodyExists(mob)) {
+			return false;
+		}
+
+		var target = allocation.targetIn(level);
+		boolean registered = event.id().equals(data.memberEvents().get(member)) && allocation.members.contains(member);
+		if (!registered) {
+			if (arrival == Arrival.TRACKED || !mob.isPersistenceRequired() || !event.running()
+					|| !profile.recognizesSavedParticipant(mob.getType(), mob.getSpawnType())) {
+				return false;
+			}
+
+			if (target != null && (target == mob || !event.canSpawnAt(target.position())
+					|| !profile.acceptsTarget(new HordeTargetContext(level, mob.position(), profile.faction()), target)
+					|| mob instanceof ICombatant && !CombatUtil.wantsTarget(mob, target))) {
+				return false;
+			}
+
+			var affiliation = CombatData.get(server).affiliation(member);
+			if (arrival == Arrival.FROM_DISK) {
+				if (!data.hasMemberEvidence(event, profile, allocation, member, affiliation)
+						|| target != null && !data.hasRoomForMember(allocation, member, target.getMaxHealth())) {
+					return false;
+				}
+
+				tracking.awaitDiskClaim(mob);
+				return true;
+			}
+
+			if (target == null || !data.restoreMember(event, profile, allocation, member, affiliation, target.getMaxHealth())) {
+				return false;
 			}
 		}
 
-		var target = assignedTarget(mob);
+		tracking.joined(mob);
+		if (loaded.put(member, mob) != mob) {
+			state.ensureAffiliation(CombatData.get(server), member, profile.faction());
+		}
+
 		if (target != null) {
 			bind(mob, target, event);
 		}
 		return true;
 	}
 
+	private boolean otherBodyExists(Mob mob) {
+		for (var level : server.getAllLevels()) {
+			var existing = level.getEntity(mob.getUUID());
+			if (existing != null && existing != mob) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private void confirmDiskClaim(Mob mob) {
+		if (!join(mob, Arrival.CONFIRMED)) {
+			mob.discard();
+		}
+	}
+
 	public void leave(Entity entity) {
-		if (!(entity instanceof Mob mob) || !HordeParticipant.isEvent(mob)) {
+		if (!(entity instanceof Mob mob) || !HordeParticipant.isEvent(mob) || tracking.awaitingDiskClaim(mob)) {
 			return;
 		}
 		UUID member = mob.getUUID();
@@ -156,7 +229,7 @@ public class HordeRuntime {
 	}
 
 	public void death(LivingEntity entity) {
-		if (!(entity instanceof Mob mob) || !HordeParticipant.isEvent(mob)) {
+		if (!(entity instanceof Mob mob) || !HordeParticipant.isEvent(mob) || tracking.awaitingDiskClaim(mob)) {
 			return;
 		}
 		var target = assignment(mob);
@@ -186,7 +259,7 @@ public class HordeRuntime {
 
 	public void tick() {
 		if (!stopping) {
-			tracking.refresh(this::visibleAgain, this::removed);
+			refreshMemberTracking();
 		}
 
 		var data = HordeSavedData.get(server);
@@ -236,6 +309,11 @@ public class HordeRuntime {
 		if (began != 0) {
 			ticksNanos = System.nanoTime() - began;
 		}
+	}
+
+	protected void refreshMemberTracking() {
+		tracking.refresh(this::visibleAgain, this::removed);
+		tracking.confirmDiskClaims(this::confirmDiskClaim);
 	}
 
 	private void tickParticipants(HordeSavedData data) {
@@ -430,11 +508,6 @@ public class HordeRuntime {
 		}
 	}
 
-	private int occupied(HordeTargetAssignment target, HordeSavedData data) {
-		return data.targets().values().stream().filter(candidate -> candidate.target.equals(target.target))
-				.mapToInt(HordeTargetAssignment::occupied).sum();
-	}
-
 	private void tickTargets(HordeSavedData data) {
 		for (var allocation : data.targets().values()) {
 
@@ -461,7 +534,7 @@ public class HordeRuntime {
 				continue;
 			}
 			String key = target.key;
-			if (!requests.containsKey(key) && occupied(target, data) < target.maximumQuota) {
+			if (!requests.containsKey(key) && data.occupied(target.target) < target.maximumQuota) {
 				target.reservations++;
 				requests.put(key, new SpawnRequest(selected.id(), target));
 			}
@@ -512,7 +585,7 @@ public class HordeRuntime {
 					|| !event.canSpawnAt(target.position())
 					|| !profile.acceptsTarget(new HordeTargetContext(level, target.position(), profile.faction()), target)
 					|| request.target.occupied() > Math.min(request.target.quota, request.target.maximumQuota)
-					|| occupied(request.target, data) > HordeRules.maximumQuota(target.getMaxHealth())) {
+					|| data.occupied(request.target.target) > HordeRules.maximumQuota(target.getMaxHealth())) {
 				cancel(request);
 				continue;
 			}
@@ -613,7 +686,7 @@ public class HordeRuntime {
 		var next = previous == null ? null : data.targets().values().stream()
 				.filter(candidate -> candidate != previous && candidate.domain.equals(previous.domain)
 						&& candidate.region.equals(previous.region) && candidate.retryUntil <= data.clock()
-						&& occupied(candidate, data) < candidate.maximumQuota
+						&& data.occupied(candidate.target) < candidate.maximumQuota
 						&& (allowExcess || candidate.missing() > 0))
 				.filter(candidate -> {
 					var target = targetEntity(candidate);
@@ -718,7 +791,7 @@ public class HordeRuntime {
 				return null;
 			}
 
-			var indexed = data.targets().get(HordeTargetAssignment.domainKey(event.dimension(), profile) + "|" + state.targetId());
+			var indexed = data.findTarget(event, profile, state.targetId());
 			return indexed != null && indexed.members.contains(mob.getUUID()) ? indexed : null;
 		}
 
@@ -830,6 +903,8 @@ public class HordeRuntime {
 		return HordeConfig.STATISTICS.get() && !(data.events().isEmpty() && loaded.isEmpty())
 				? current + ", lastTickMs=" + ticksNanos / 1_000_000d : current;
 	}
+
+	private enum Arrival { TRACKED, FROM_DISK, CONFIRMED }
 
 	private static class SpawnRequest {
 		private final UUID event;

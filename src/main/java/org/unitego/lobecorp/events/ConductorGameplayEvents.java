@@ -41,7 +41,7 @@ public class ConductorGameplayEvents {
 
 		if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
 			if (HordeParticipant.isEvent(mob)) {
-				if (!HordeRuntime.get(level.getServer()).join(mob)) {
+				if (!HordeRuntime.get(level.getServer()).join(mob, event.loadedFromDisk())) {
 					event.setCanceled(true);
 				}
 				return;

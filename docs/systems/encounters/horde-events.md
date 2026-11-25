@@ -8,13 +8,19 @@
 
 NeoForge 26.1.2.130 在区块转为隐藏时就会通知实体离场，移除原因此时可能为空。浪潮暂停这一本体的调度，保留事件归属、目标配额占用和阵营关系。如果区块重新可见且仍是同一本体，服务端恢复跟踪。如果实体随后随区块或玩家卸载，下次加入时用持久化记录恢复仍然有效的成员。死亡只由死亡回调增加一次增援配额。丢弃、跨维度离场或事件终止会释放成员，已淡出的实体不会在重载时补回。[跟踪恢复](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeMemberTracking.java) · [成员调度](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeRuntime.java)
 
-旧档成员重新入场时，只有事件、维度和目标配额记录都匹配，才会按该事件补回缺失的战斗阵营记录。已经存在的阵营记录保留原值。[阵营恢复](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeParticipant.java)
+旧档读盘时，如果成员的事件归属和原目标分配均有该 UUID，服务端沿用已有成员，按需补回缺失的战斗阵营。若其中一项丢失，另一项可以佐证归属。若两项均已丢失，只有独立战斗记录仍将该成员 UUID 登记在本次事件的阵营及事件 UUID 分组下，才能认领。旧版正常离场还可能一并删除战斗记录。三项全失时，实体附件里的事件、目标和空闲名额无法区分旧成员与已淘汰成员，服务端拒绝认领并保留其他成员的分配。[归属判定](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeSavedData.java) · [阵营恢复](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeParticipant.java)
+
+修补缺失归属仅接受从存档加载、仍存活且未淡出的持久实体。深夜清扫按已登记的清道夫实体类型和存档中的 `COMMAND` 生成原因核对来源。NeoForge 在检查重复 UUID 前就会发出加入事件，因此首次回调只登记候选。服务端按 UUID 查到同一本体后，再确认事件仍在运行、维度和原目标分配一致、原目标可见且仍可参战，才写回归属并绑定目标。[读盘入口](../../../src/main/java/org/unitego/lobecorp/events/ConductorGameplayEvents.java) · [成员调度](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeRuntime.java)
+
+已有归属冲突、同一 UUID 已被其他本体占用、目标处于重试冷却或配额不足时，均拒绝修补。局部配额和按同一目标 UUID 跨域计算的生命值上限都计入预约，原槽位只计一次。初筛失败会取消加入，已入场的候选复核失败则会被丢弃，两种情况都保留已有的归属记录。
 
 目标分配使用创建事件的维度。读取旧存档时从已有的分配域恢复该维度。目标空间刷新和清扫保护都在所属维度查找实体，目标换维度后，旧分配不在新位置产生保护区。新维度仍可按当地浪潮建立自己的分配。[目标分配](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeTargetAssignment.java)
 
-代码回归入口为[成员跟踪测试](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeMemberTrackingTest.java)和[分配维度测试](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeRulesTest.java)。游戏验收应分别观察同一本体失去追踪后就地返回、区块重载后以原 UUID 返回，以及目标换维度后旧保护区是否消失。
+代码回归覆盖[旧档成员认领](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeLegacyMembershipTest.java)、[成员跟踪](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeMemberTrackingTest.java)和[分配维度](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeRulesTest.java)。实机可核对同一本体失去追踪后就地返回、区块重载后以原 UUID 占用一个名额，以及目标换维度后旧保护区是否消失。
 
-本次 Java 25 定向编译通过，覆盖浪潮、遭遇和指挥家的 27 个生产文件与 5 个测试文件。NeoForge JUnit 运行 29 项，通过 28 项，本次新增 9 项全部通过。余下一项是已有路线粗采样插值用例，预期高度 16、实际 0。使用 `0057b364` 的备份测试源码得到相同结果。区块生命周期和清扫的游戏行为仍待实机验收。
+2026-11-26 的旧档兼容复核使用 Java 25 定向编译 6 个生产文件和 2 个测试文件。NeoForge JUnit 通过 6 项旧档认领用例及 4 项成员跟踪用例，覆盖三种留存记录、拒绝冲突与满额、宿主接纳同一本体，以及恢复后归属和名额的 NBT 读写。原始旧存档的实机加载仍待验收。
+
+此前浪潮、遭遇和指挥家的 Java 25 定向编译覆盖 27 个生产文件与 5 个测试文件。该轮 NeoForge JUnit 运行 29 项，通过 28 项，其中当轮新增 9 项全部通过。余下一项是已有路线粗采样插值用例，预期高度 16、实际 0。使用 `0057b364` 的备份测试源码得到相同结果。区块生命周期和清扫的游戏行为仍待实机验收。
 
 ## 2026-11-18 路线同步与演出调度
 
@@ -186,7 +192,7 @@ NeoForge 26.1.2.130 在区块转为隐藏时就会通知实体离场，移除原
 
 淡入淡出均默认5刻。淡入仅影响表现；淡出立即取消技能、关闭AI、碰撞与承伤、释放名额，结束后移除。事件截止取消排队、禁止新增参战，并让存活参与者退出。事件尸体仍禁止复原。玩家模拟距离内、活动浪潮覆盖且不在战斗保护区域的掉落物按既有规则清理。事件清道夫及其击杀产生的尸体，自尸体创建起保留200tick并保存绝对期限；期间不被沿路清扫抢先删除，到期仍在战斗保护内则继续保留，离开保护后清理。事件结束不取消尸体期限；旧事件标记尸体首次加载补保留期，普通无来源尸体不扩大清除。普通活体生物、宠物和载具不删除。战斗保护采用已有分配目标及参战成员AABB加regionMargin；stop/clear命令本身不扩大世界清理范围。
 
-事件单位不允许指挥家登记、收编或控制；检查覆盖服务端目录、实际控制资格和进入世界路径。区块卸载释放存活单位的名额，不作为死亡增援；正常关服保留有效分配。
+事件单位不允许指挥家登记、收编或控制。检查覆盖服务端目录、实际控制资格和进入世界路径。存活成员卸载时保留名额，死亡增援和旧档认领见[成员卸载与清扫维度](#成员卸载与清扫维度)。
 
 ## 命令
 

@@ -14,6 +14,7 @@ import org.unitego.lobecorp.world.entity.bench.AnimationAlignmentScenario;
 import org.unitego.lobecorp.world.entity.bench.AnimationTrackingScenario;
 import org.unitego.lobecorp.world.entity.bench.DynamicWeaponScenario;
 import org.unitego.lobecorp.world.entity.bench.GeckoEvaluationScenario;
+import org.unitego.lobecorp.world.entity.bench.NativeHandCombatScenario;
 import org.unitego.lobecorp.world.entity.bench.SoulOverflowScenario;
 import org.unitego.lobecorp.world.entity.bench.SolemnFireScenario;
 import org.unitego.lobecorp.world.entity.bench.WeaponRecoveryScenario;
@@ -36,6 +37,11 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 
 	@Override
 	public void registerServer(BenchServerRegistrar registrar) {
+		if (NativeHandCombatScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
+			registrar.register(new ScenarioDescriptor(NativeHandCombatScenario.ID, "原版主副手战斗",
+					Set.of("server", "weapon"), Duration.ofMinutes(2)), _ -> new NativeHandCombatScenario());
+			return;
+		}
 		if (WeaponRecoveryScenario.ID.equals(System.getProperty("modBench.scenarios"))) {
 			registrar.register(new ScenarioDescriptor(WeaponRecoveryScenario.ID, "武器普通后摇",
 					Set.of("server", "weapon"), Duration.ofMinutes(2)), _ -> new WeaponRecoveryScenario());

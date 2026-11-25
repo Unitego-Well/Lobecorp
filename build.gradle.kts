@@ -531,7 +531,7 @@ tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
 }
 
 val isolatedScenario = providers.gradleProperty("benchScenarios").orElse("").get()
-if (isolatedScenario in setOf("lobecorp.soul-overflow", "lobecorp.animation-tracking", "lobecorp.solemn-fire", "lobecorp.weapon-recovery")) {
+if (isolatedScenario in setOf("lobecorp.soul-overflow", "lobecorp.animation-tracking", "lobecorp.solemn-fire", "lobecorp.weapon-recovery", "lobecorp.native-hand-combat")) {
     val soulOverflowDirectory = layout.buildDirectory.dir("modBench/${isolatedScenario.removePrefix("lobecorp.")}")
     afterEvaluate {
         neoForge.runs.named("benchServer") {

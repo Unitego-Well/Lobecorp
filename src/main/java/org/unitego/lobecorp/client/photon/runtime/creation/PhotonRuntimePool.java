@@ -287,6 +287,14 @@ public class PhotonRuntimePool {
 			return id;
 		}
 
+		public void stopForReuse() {
+			owner.lifecycle.stop(runtime(), true);
+		}
+
+		public void releaseStopped() {
+			pool.releaseStopped(delegate);
+		}
+
 		public boolean current() {
 			return delegate.current();
 		}

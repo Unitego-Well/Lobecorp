@@ -46,7 +46,7 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 	public void start() {
 		if (!closed && lease.current() && !started && !stopped) {
 			started = true;
-			runtime.emit(this);
+			lease.emit(this);
 		}
 	}
 
@@ -72,7 +72,11 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 	public void stop(boolean force) {
 		if (!closed && lease.current() && (!stopped || force)) {
 			stopped = true;
-			runtime.destroy(force);
+			if (force) {
+				lease.stopForReuse();
+			} else {
+				runtime.destroy(false);
+			}
 		}
 	}
 
@@ -81,13 +85,7 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 		if (closed) {
 			return;
 		}
-		try {
-			stop(true);
-		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("特效停止失败，继续释放租约：租约={}", lease.id(), failure);
-		} finally {
-			closed = true;
-		}
+		closed = true;
 		try {
 			lease.close(true);
 		} catch (RuntimeException failure) {

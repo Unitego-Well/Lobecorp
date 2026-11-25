@@ -7,6 +7,7 @@ import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
+import com.lowdragmc.photon.client.fx.IEffectExecutor;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObject;
@@ -1337,6 +1338,7 @@ public class PhotonRuntimeFactory {
 		private final @Nullable PhotonRuntimePool.Lease pooled;
 		private final long generation;
 		private boolean closed;
+		private boolean stoppedForReuse;
 
 		private Lease(@Nullable FXRuntime fresh, @Nullable PhotonRuntimePool.Lease pooled, long generation) {
 			this.fresh = fresh;
@@ -1359,14 +1361,41 @@ public class PhotonRuntimeFactory {
 			return pooled == null ? Objects.requireNonNull(fresh) : pooled.runtime();
 		}
 
+		public void emit(IEffectExecutor executor) {
+			var value = runtime();
+			stoppedForReuse = false;
+			value.emit(executor);
+		}
+
+		public void stopForReuse() {
+			var value = runtime();
+			if (stoppedForReuse) {
+				return;
+			}
+
+			stoppedForReuse = true;
+			try {
+				if (pooled == null) {
+					value.destroy(true);
+				} else {
+					pooled.stopForReuse();
+				}
+			} catch (RuntimeException | Error failure) {
+				stoppedForReuse = false;
+				throw failure;
+			}
+		}
+
 		public void close(boolean force) {
 			if (closed) {
 				return;
 			}
 			closed = true;
-			if (pooled != null) {
+			if (pooled != null && stoppedForReuse) {
+				pooled.releaseStopped();
+			} else if (pooled != null) {
 				POOL.release(pooled, force);
-			} else if (fresh != null) {
+			} else if (fresh != null && !stoppedForReuse) {
 				fresh.destroy(force);
 			}
 		}

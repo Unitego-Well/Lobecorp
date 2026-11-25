@@ -13,6 +13,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
@@ -60,9 +61,9 @@ public class EntitySkillUtil {
 		initialize(entity);
 		var skills = new HashSet<>(EntitySkillDefaults.forType(entity.getType()));
 		for (var hand : InteractionHand.values()) {
-			if (entity.getItemInHand(hand).getItem() instanceof IEgoWeapon weapon
-					&& weapon.canUse(entity, entity.getItemInHand(hand))) {
-				entity.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
+			var stack = entity.getItemInHand(hand);
+			if (ItemHands.canUse(entity, hand) && stack.getItem() instanceof IEgoWeapon weapon && weapon.canUse(entity, stack)) {
+				stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
 						.entries().forEach(entry -> entry.resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()))
 								.ifPresent(skills::add));
 			}

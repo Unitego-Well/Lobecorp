@@ -3,10 +3,8 @@ package org.unitego.lobecorp.world.item.component.weapon;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.registry.world.entity.skill.MimicryWeaponSkills;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
-import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
+import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
@@ -27,21 +25,22 @@ public class MimicryOperations implements IWeaponOperations {
 			return true;
 		}
 		if (operation == ItemOperation.USE && phase == ItemOperationPhase.PRESS) {
-			return WeaponSkillUtil.cast(player, weapon, hand, MimicryWeaponSkills.GUARD.get());
+			return WeaponSkillUtil.castEntry(player, weapon, hand, ItemSkills.SECONDARY);
 		}
-		var runtime = EntitySkillUtil.getActiveSkills(player).stream()
-				.filter(active -> active.skill().logic() instanceof MimicrySkill && active.weaponSource() != null
-						&& active.weaponSource().weapon() == weapon && active.weaponSource().hand() == hand)
-				.findFirst().orElse(null);
+
+		var runtime = WeaponSkillUtil.activeEntry(player, weapon, hand, ItemSkills.SECONDARY);
+		if (runtime == null) {
+			runtime = WeaponSkillUtil.activeEntry(player, weapon, hand, ItemSkills.PRIMARY);
+		}
+
 		if (runtime == null || runtime.isOrdinaryWeaponRecovery()) {
 			boolean bufferedRelease = phase == ItemOperationPhase.RELEASE
 					&& player.getData(LcAttachmentTypes.ITEM_OPERATIONS).pinnedEntry != null;
 			if (operation != ItemOperation.ATTACK || phase != ItemOperationPhase.PRESS && !bufferedRelease) {
 				return true;
 			}
-			var attack = MimicryWeaponSkills.ATTACK.get();
-			return WeaponSkillUtil.cast(player, weapon, hand, attack)
-					&& (!bufferedRelease || WeaponSkillUtil.control(player, weapon, hand, attack, MimicrySkill.ATTACK_RELEASE));
+			return WeaponSkillUtil.castEntry(player, weapon, hand, ItemSkills.PRIMARY)
+					&& (!bufferedRelease || WeaponSkillUtil.controlEntry(player, weapon, hand, ItemSkills.PRIMARY, MimicrySkill.ATTACK_RELEASE));
 		}
 		var action = switch (phase) {
 			case PRESS -> MimicrySkill.ATTACK_PRESS;
@@ -53,8 +52,8 @@ public class MimicryOperations implements IWeaponOperations {
 			return true;
 		}
 		var input = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
-		var entries = player.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
-		input.requestedEntry = entries.entries().filter(entry -> entry.logic().equals(runtime.skill().id())).findFirst().orElse(null);
+		input.requestedEntry = runtime.skill() instanceof ConfiguredSkill<?> configured ? configured.entry() : null;
+		input.requestedRuntimeId = runtime.id();
 		return false;
 	}
 }

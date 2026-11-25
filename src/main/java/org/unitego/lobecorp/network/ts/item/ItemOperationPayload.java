@@ -16,7 +16,7 @@ import java.util.UUID;
 
 public record ItemOperationPayload(InteractionHand hand, ItemOperation operation,
                                    ItemOperationPhase phase, long sequence, long inputId,
-                                   UUID source, boolean shift, boolean forward, float pitch,
+                                   UUID source, int slot, boolean shift, boolean forward, float pitch,
                                    float yaw) implements IToServerPayload {
 	public static final Type<ItemOperationPayload> TYPE = new Type<>(Lobecorp.id("item_operation"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ItemOperationPayload> STREAM_CODEC = StreamCodec.of(
@@ -27,13 +27,14 @@ public record ItemOperationPayload(InteractionHand hand, ItemOperation operation
 				buffer.writeVarLong(value.sequence);
 				buffer.writeVarLong(value.inputId);
 				buffer.writeUUID(value.source);
+				buffer.writeVarInt(value.slot);
 				buffer.writeBoolean(value.shift);
 				buffer.writeBoolean(value.forward);
 				buffer.writeFloat(value.pitch);
 				buffer.writeFloat(value.yaw);
 			}, buffer -> new ItemOperationPayload(buffer.readEnum(InteractionHand.class),
 					buffer.readEnum(ItemOperation.class), buffer.readEnum(ItemOperationPhase.class), buffer.readVarLong(),
-					buffer.readVarLong(), buffer.readUUID(), buffer.readBoolean(), buffer.readBoolean(),
+					buffer.readVarLong(), buffer.readUUID(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
 					buffer.readFloat(), buffer.readFloat()));
 
 	@Override

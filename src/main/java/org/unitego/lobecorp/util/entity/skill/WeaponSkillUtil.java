@@ -4,55 +4,90 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCastRequest;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.WeaponAttackSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.WeaponSkillSource;
+import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 public interface WeaponSkillUtil {
 	static boolean control(Player player, IEgoWeapon weapon, InteractionHand hand, IEntitySkill<Player> skill, Identifier action) {
-		for (var runtime : EntitySkillUtil.getActiveSkills(player)) {
-			var source = runtime.weaponSource();
-			if (runtime.skill().logic() == skill.logic() && source != null && source.weapon() == weapon && source.hand() == hand
-					&& source.valid(player)) {
-				return runtime.control(action);
-			}
-		}
-		return false;
+		var entry = installedBinding(player, weapon, hand, skill);
+		return entry != null && controlEntry(player, weapon, hand, entry.id(), action);
 	}
 
-	@SuppressWarnings("unchecked")
-	static boolean cast(Player player, IEgoWeapon weapon, InteractionHand hand, IEntitySkill<Player> skill) {
-		var source = new WeaponSkillSource(weapon, hand, player.getItemInHand(hand));
-		if (!source.valid(player)) {
-			return false;
+	static boolean controlEntry(Player player, IEgoWeapon weapon, InteractionHand hand, Identifier entryId, Identifier action) {
+		var runtime = activeEntry(player, weapon, hand, entryId);
+		return runtime != null && runtime.control(action);
+	}
+
+	static @Nullable EntitySkillRuntime<?> activeEntry(Player player, IEgoWeapon weapon, InteractionHand hand, Identifier entryId) {
+		var installed = player.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY).find(entryId).orElse(null);
+		if (installed == null) {
+			return null;
 		}
-		var entry = player.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
-				.entries().filter(candidate -> candidate.logic().equals(skill.id())).findFirst();
-		if (entry.isEmpty()) {
-			return false;
+
+		EntitySkillRuntime<?> match = null;
+		for (var runtime : EntitySkillUtil.getActiveSkills(player)) {
+			var source = runtime.weaponSource();
+			if (source != null && source.weapon() == weapon && source.hand() == hand && source.valid(player)
+					&& runtime.skill() instanceof ConfiguredSkill<?> configured && configured.entry() != null) {
+				var entry = configured.entry();
+				if (entry.id().equals(entryId) && entry.installation().equals(installed.installation()) && entry.logic().equals(installed.logic())) {
+					if (match != null) {
+						return null;
+					}
+
+					match = runtime;
+				}
+			}
 		}
-		var operations = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
-		operations.requestedEntry = entry.get();
-		if (operations.pinnedEntry != null && !operations.pinnedEntry.equals(entry.get())) {
-			operations.requestedEntry = null;
-			return false;
+
+		return match;
+	}
+
+	static @Nullable ItemSkillEntry boundEntry(IEgoWeapon weapon, IEntitySkill<?> skill) {
+		if (skill instanceof ConfiguredSkill<?> configured && configured.entry() != null) {
+			return configured.entry();
 		}
-		var configured = entry.get().resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()));
-		if (configured.isEmpty()) {
-			return false;
+
+		var defaults = weapon.asItem().components().getOrDefault(LcDataComponents.ITEM_SKILLS.get(), ItemSkills.EMPTY);
+		ItemSkillEntry match = null;
+		for (var entry : defaults.innate()) {
+			if (entry.logic().equals(skill.id())) {
+				if (match != null) {
+					return null;
+				}
+
+				match = entry;
+			}
 		}
-		var request = new EntitySkillCastRequest<>((IEntitySkill<Player>) configured.get(), null, null, source,
-				player.getData(LcAttachmentTypes.ITEM_OPERATIONS).processingInput);
-		if (!EntitySkillUtil.canRequest(player, request) || !EntitySkillUtil.cast(player, request).started()) {
-			return false;
+
+		return match;
+	}
+
+	private static @Nullable ItemSkillEntry installedBinding(Player player, IEgoWeapon weapon, InteractionHand hand, IEntitySkill<?> skill) {
+		var entry = boundEntry(weapon, skill);
+		if (entry == null) {
+			return null;
 		}
-		approach(player, weapon, configured.get());
-		return true;
+
+		var installed = player.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY).find(entry.id());
+		return installed.filter(candidate -> candidate.logic().equals(entry.logic())
+				&& (!(skill instanceof ConfiguredSkill<?> configured) || configured.entry() == null || entry.equals(candidate)))
+				.orElse(null);
+	}
+
+	static boolean cast(Player player, IEgoWeapon weapon, InteractionHand hand, IEntitySkill<?> skill) {
+		var entry = installedBinding(player, weapon, hand, skill);
+		return entry != null && castEntry(player, weapon, hand, entry.id());
 	}
 
 	static void cancelSource(Player player, InteractionHand hand) {
@@ -77,6 +112,11 @@ public interface WeaponSkillUtil {
 	@SuppressWarnings("unchecked")
 	static boolean castEntry(Player player, IEgoWeapon weapon, InteractionHand hand, Identifier id) {
 		var stack = player.getItemInHand(hand);
+		var source = new WeaponSkillSource(weapon, hand, stack);
+		if (!source.valid(player)) {
+			return false;
+		}
+
 		var entry = stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY).find(id);
 		if (entry.isEmpty()) {
 			return false;
@@ -91,9 +131,7 @@ public interface WeaponSkillUtil {
 		if (resolved.isEmpty()) {
 			return false;
 		}
-		var request = new EntitySkillCastRequest<>((IEntitySkill<Player>) resolved.get(), null, null,
-				new WeaponSkillSource(weapon, hand, stack),
-				player.getData(LcAttachmentTypes.ITEM_OPERATIONS).processingInput);
+		var request = new EntitySkillCastRequest<>((IEntitySkill<Player>) resolved.get(), null, null, source, operations.processingInput);
 		if (!EntitySkillUtil.canRequest(player, request) || !EntitySkillUtil.cast(player, request).started()) {
 			return false;
 		}

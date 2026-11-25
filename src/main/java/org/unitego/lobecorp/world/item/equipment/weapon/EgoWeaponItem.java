@@ -38,6 +38,7 @@ import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.weapon.AimedWeaponSkill;
 import org.unitego.lobecorp.world.item.component.*;
 import org.unitego.lobecorp.world.item.component.weapon.*;
@@ -223,11 +224,11 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 				return true;
 			}
 			if (operation == ItemOperation.ATTACK) {
-				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.control(player, this, hand, aimSkill.get(), aim.fireControl());
+				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM, aim.fireControl());
 			}
 			if (operation == ItemOperation.USE && (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL)) {
 				player.stopUsingItem();
-				return WeaponSkillUtil.control(player, this, hand, aimSkill.get(), aim.lowerControl());
+				return WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM, aim.lowerControl());
 			}
 		}
 		var dynamic = dynamicOperation(this, player, hand, operation, phase);
@@ -248,19 +249,19 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			return true;
 		}
 		if (operation == ItemOperation.USE) {
-			if (attackDefinition() instanceof SkillAttackDefinition custom) {
-				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.cast(player, this, hand, custom.special());
+			if (attackDefinition() instanceof SkillAttackDefinition) {
+				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.SECONDARY);
 			}
 			if (attackDefinition() instanceof RangedAttackDefinition ranged && ranged.aiming()) {
 				if (phase == ItemOperationPhase.PRESS) {
 					player.startUsingItem(hand);
-					if (!WeaponSkillUtil.cast(player, this, hand, aimSkill.get())) {
+					if (!WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.AIM)) {
 						player.stopUsingItem();
 						return false;
 					}
 				} else if (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL) {
 					player.stopUsingItem();
-					WeaponSkillUtil.control(player, this, hand, aimSkill.get(),
+					WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM,
 							SkillControls.CANCEL);
 				}
 				return true;
@@ -282,31 +283,54 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 				return false;
 			}
 		}
-		return WeaponSkillUtil.cast(player, this, hand, attackSkill());
+		return WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.PRIMARY);
 	}
 
 	public static Boolean dynamicOperation(IEgoWeapon weapon, Player player, InteractionHand hand,
 	                                       ItemOperation operation, ItemOperationPhase phase) {
-		var runtime = EntitySkillUtil.getActiveSkills(player).stream()
-				.filter(active -> active.weaponSource() != null && active.weaponSource().hand() == hand)
-				.findFirst().orElse(null);
-		record Match(ItemSkillEntry entry, ItemSkillTrigger trigger) {
+		record Match(ItemSkillEntry entry, ItemSkillTrigger trigger, @Nullable EntitySkillRuntime<?> runtime) {
 		}
 		var input = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		var rules = input.inputRules == null
 				? player.getItemInHand(hand).getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY) : input.inputRules;
-		var matches = rules
-				.entries().flatMap(entry -> entry.triggers().stream().map(trigger -> new Match(entry, trigger)))
-				.filter(match -> match.trigger().operation() == operation && match.trigger().gesture() == phase
-						&& match.trigger().matchesContext(player, runtime)).toList();
-		if (matches.isEmpty()) {
+		var entries = rules.entries().filter(entry -> !entry.triggers().isEmpty()
+				&& (input.pinnedEntry == null || input.pinnedEntry.equals(entry))).toList();
+		if (entries.isEmpty()) {
 			return null;
 		}
-		if (matches.size() != 1) {
-			return false;
+
+		var runtimes = EntitySkillUtil.getActiveSkills(player).stream().filter(active -> active.weaponSource() != null
+				&& active.weaponSource().weapon() == weapon && active.weaponSource().hand() == hand).toList();
+		List<EntitySkillRuntime<?>> candidates = runtimes.isEmpty() ? Collections.singletonList(null) : runtimes;
+		Match selected = null;
+		for (var entry : entries) {
+			for (var trigger : entry.triggers()) {
+				if (trigger.operation() != operation || trigger.gesture() != phase) {
+					continue;
+				}
+
+				for (var runtime : candidates) {
+					if (input.pinnedRuntimeId != 0 && (runtime == null || runtime.id() != input.pinnedRuntimeId)
+							|| !trigger.matchesContext(player, runtime)) {
+						continue;
+					}
+
+					if (selected != null) {
+						return false;
+					}
+
+					selected = new Match(entry, trigger, runtime);
+				}
+			}
 		}
-		var selected = matches.getFirst();
-		player.getData(LcAttachmentTypes.ITEM_OPERATIONS).requestedEntry = selected.entry();
+
+		if (selected == null) {
+			return null;
+		}
+
+		var runtime = selected.runtime();
+		input.requestedEntry = selected.entry();
+		input.requestedRuntimeId = runtime == null ? 0 : runtime.id();
 		if (!selected.trigger().matches(player, runtime)) {
 			return false;
 		}
@@ -355,9 +379,9 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		if (!ItemHands.canUse(player, hand) || !canUse(player, player.getItemInHand(hand))) {
 			return InteractionResult.FAIL;
 		}
-		if (attackDefinition() instanceof SkillAttackDefinition skill) {
+		if (attackDefinition() instanceof SkillAttackDefinition) {
 			if (!level.isClientSide()) {
-				return WeaponSkillUtil.cast(player, this, hand, skill.special())
+				return WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.SECONDARY)
 						? InteractionResult.CONSUME : InteractionResult.FAIL;
 			}
 			return InteractionResult.CONSUME;
@@ -365,7 +389,7 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		if (attackDefinition() instanceof RangedAttackDefinition ranged && ranged.aiming() && ranged.allows(hand)) {
 			player.startUsingItem(hand);
 			if (!level.isClientSide()) {
-				if (!WeaponSkillUtil.cast(player, this, hand, aimSkill.get())) {
+				if (!WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.AIM)) {
 					player.stopUsingItem();
 					return InteractionResult.FAIL;
 				}
@@ -558,13 +582,13 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			Supplier<ItemSkills> savedSkills = () -> {
 				var innate = new ArrayList<ItemSkillEntry>();
 				if (delivery instanceof SkillAttackDefinition custom) {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), custom.normalId()));
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("secondary"), custom.specialId()));
+					innate.add(ItemSkillEntry.preset(ItemSkills.PRIMARY, custom.normalId()));
+					innate.add(ItemSkillEntry.preset(ItemSkills.SECONDARY, custom.specialId()));
 				} else {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("primary"), registeredSkill.getId()));
+					innate.add(ItemSkillEntry.preset(ItemSkills.PRIMARY, registeredSkill.getId()));
 				}
 				if (delivery instanceof RangedAttackDefinition ranged && ranged.aiming()) {
-					innate.add(ItemSkillEntry.preset(Lobecorp.id("aim"), registeredAim.getId()));
+					innate.add(ItemSkillEntry.preset(ItemSkills.AIM, registeredAim.getId()));
 				}
 				for (var trigger : savedTriggeredSkills.entrySet()) {
 					var key = trigger.getKey();

@@ -4,6 +4,7 @@ import com.geckolib.animatable.GeoItem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
@@ -122,7 +123,7 @@ public interface ItemOperations {
 			}
 			state.lastInput = input.inputId();
 			var source = state.sources().get(input.hand());
-			if (source == null || !Objects.equals(source.identity, input.source())) {
+			if (source == null || source.slot != input.slot() || !Objects.equals(source.identity, input.source())) {
 				ItemOperationResultPayload.send(player, input.inputId(), Result.INVALIDATED);
 				continue;
 			}
@@ -152,7 +153,7 @@ public interface ItemOperations {
 			var binding = session.binding;
 			if (binding == null || !player.isAlive() || player.isSpectator()
 					|| StunMobEffect.preventsActions(player)
-					|| now - session.refreshedAt > 40) {
+					|| now - session.refreshedAt > ItemOperationState.SESSION_TIMEOUT_TICKS) {
 				receive(player, hand, operation, ItemOperationPhase.CANCEL, session.sequence);
 				continue;
 			}
@@ -192,6 +193,7 @@ public interface ItemOperations {
 				} else {
 					state.processingInput = buffered.inputId();
 					state.pinnedEntry = buffered.target();
+					state.pinnedRuntimeId = buffered.runtimeId();
 					state.forward = buffered.forward();
 					state.yaw = buffered.yaw();
 					float previousPitch = state.pitch;
@@ -205,11 +207,18 @@ public interface ItemOperations {
 					} finally {
 						state.processingInput = 0;
 						state.pinnedEntry = null;
+						state.pinnedRuntimeId = 0;
 						state.forward = false;
 						state.pitch = previousPitch;
 					}
 				}
 			}
+		}
+	}
+
+	static void assignSourceIdentity(ItemStack stack) {
+		if (!stack.isEmpty() && stack.getItem() instanceof IItemOperations && !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
+			stack.set(LcDataComponents.WEAPON_SOURCE_ID, UUID.randomUUID());
 		}
 	}
 
@@ -225,9 +234,8 @@ public interface ItemOperations {
 			}
 
 			var stack = player.getItemInHand(hand);
-			if (!stack.isEmpty() && !player.level().isClientSide() && stack.getItem() instanceof IItemOperations
-					&& !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
-				stack.set(LcDataComponents.WEAPON_SOURCE_ID, UUID.randomUUID());
+			if (!player.level().isClientSide()) {
+				assignSourceIdentity(stack);
 			}
 			if (!stack.isEmpty() && player.level() instanceof ServerLevel level
 					&& stack.getItem() instanceof GeoItem) {
@@ -235,10 +243,7 @@ public interface ItemOperations {
 			}
 			int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : -1;
 			var previous = state.sources().get(hand);
-			if (previous != null && previous.slot == slot && !stack.isEmpty()
-					&& previous.stack.getItem() == stack.getItem()
-					&& Objects.equals(previous.identity, stack.get(LcDataComponents.WEAPON_SOURCE_ID))) {
-				previous.stack = stack;
+			if (previous != null && previous.refresh(stack, slot)) {
 				continue;
 			}
 			invalidateSource(player, hand);
@@ -273,17 +278,36 @@ public interface ItemOperations {
 		WeaponSkillUtil.cancelSource(player, hand);
 	}
 
+	static void replacingStack(Player player, InteractionHand hand, ItemStack next) {
+		var state = player.getExistingDataOrNull(LcAttachmentTypes.ITEM_OPERATIONS);
+		var source = state == null ? null : state.sources().get(hand);
+		int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : -1;
+		if (source != null && !source.refresh(next, slot)) {
+			invalidateSource(player, hand);
+		}
+	}
+
 	private static void submit(Player player, InteractionHand hand, ItemOperationState.Source source,
 	                           ItemOperation operation, ItemOperationPhase phase, long held,
 	                           ItemOperationBinding binding) {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		state.requestedEntry = null;
+		state.requestedRuntimeId = 0;
 		if (((IItemOperations) source.stack.getItem()).onOperation(player, hand, operation, phase, held)) {
 			ItemOperationResultPayload.send(player, state.processingInput, Result.ACCEPTED);
 		} else if (binding.bufferTicks() > 0 && source.buffered == null && state.requestedEntry != null) {
-			long runtimeId = EntitySkillUtil.getActiveSkills(player).stream()
-					.filter(runtime -> runtime.weaponSource() != null && runtime.weaponSource().hand() == hand)
-					.mapToLong(runtime -> runtime.id()).findFirst().orElse(0);
+			long runtimeId = state.requestedRuntimeId;
+			if (runtimeId == 0) {
+				var active = EntitySkillUtil.getActiveSkills(player).stream()
+						.filter(runtime -> runtime.weaponSource() != null && runtime.weaponSource().hand() == hand).toList();
+				if (active.size() > 1) {
+					ItemOperationResultPayload.send(player, state.processingInput, Result.REJECTED);
+					return;
+				}
+
+				runtimeId = active.isEmpty() ? 0 : active.getFirst().id();
+			}
+
 			source.buffered = new ItemOperationState.Buffered(operation, phase,
 					player.level().getGameTime() + binding.bufferTicks(), state.processingInput, runtimeId,
 					state.requestedEntry, state.forward, state.yaw, state.pitch);

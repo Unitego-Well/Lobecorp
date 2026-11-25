@@ -496,6 +496,30 @@ public class PhotonResourceReaderTest {
 
 
 	@Test
+	public void registryNamesAndUnknownIdentifiersDoNotBecomeMissingDependencies() throws Exception {
+		var input = new CompoundTag();
+		input.putString("type", "probe:registered_type");
+		input.putString("name", "probe:display_name");
+		input.putString("extension", "probe:custom");
+		input.putString("source", "PROJECT");
+		input.putString("fxLocation", "probe:inactive");
+		var root = "assets/probe/fx/subject.fx";
+		var file = directory.resolve("subject.fx");
+		var source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		var result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertTrue(result.closed());
+		assertTrue(result.edges().isEmpty());
+		assertEquals("probe:custom", result.unclassified().getFirst().reference());
+		input.putString("source", "FX");
+		source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertFalse(result.closed());
+		assertEquals("probe:inactive", result.edges().getFirst().reference());
+	}
+
+	@Test
 	public void unsafeDependencyReferencesStayUnresolvedWithoutHidingSafeEdges() throws Exception {
 		var root = new CompoundTag();
 		var invalid = List.of("file(./../../src/main/resources/assets/probe/graph.nbt)",

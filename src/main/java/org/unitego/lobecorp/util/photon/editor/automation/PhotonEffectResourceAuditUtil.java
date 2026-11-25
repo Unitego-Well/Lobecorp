@@ -104,8 +104,21 @@ public class PhotonEffectResourceAuditUtil {
 			}
 		});
 		result.add("versions", versions);
+		result.add("edges", edges(report.edges()));
+		result.add("unclassified", edges(report.unclassified()));
+		var cycles = new JsonArray();
+		report.cycles().forEach(values -> {
+			var cycle = new JsonArray();
+			values.forEach(cycle::add);
+			cycles.add(cycle);
+		});
+		result.add("cycles", cycles);
+		return result;
+	}
+
+	private static JsonArray edges(List<PhotonResourceDependencyUtil.Edge> values) {
 		var edges = new JsonArray();
-		for (var edge : report.edges()) {
+		for (var edge : values) {
 			var entry = new JsonObject();
 			entry.addProperty("from", edge.from());
 			entry.addProperty("field", edge.path());
@@ -116,15 +129,7 @@ public class PhotonEffectResourceAuditUtil {
 			entry.add("candidates", candidates);
 			edges.add(entry);
 		}
-		result.add("edges", edges);
-		var cycles = new JsonArray();
-		report.cycles().forEach(values -> {
-			var cycle = new JsonArray();
-			values.forEach(cycle::add);
-			cycles.add(cycle);
-		});
-		result.add("cycles", cycles);
-		return result;
+		return edges;
 	}
 
 	private record Declared(Path path, String logicalPath) {

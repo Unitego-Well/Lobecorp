@@ -2,8 +2,10 @@ package org.unitego.lobecorp.util.photon.compat;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.nbt.*;
+import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ public class PhotonResourceInspection {
 	public static final List<String> LEGACY_TYPES = List.of("lobecorp_animation_controller", "lobecorp_emitter_spawner",
 			"lobecorp_model_emitter", "lobecorp_child_animation", "lobecorp_animation_call", "lobecorp_model_animation");
 	private static final Pattern RESOURCE_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+	private static final Pattern RESOURCE_PATH = Pattern.compile("[a-z0-9_./-]+");
 	private static final Pattern UUID = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
 
 	public static boolean isLegacyType(String value) {
@@ -146,6 +149,10 @@ public class PhotonResourceInspection {
 					if (entry.getKey().equals("type") && value instanceof StringTag(var typeName)) {
 						types.merge(typeName, 1, Integer::sum);
 					}
+					if (entry.getKey().equals("fxLocation") && inactiveFxSource(compound.getStringOr("source", ""))) {
+						visit(depth + 1);
+						continue;
+					}
 
 					if ((entry.getKey().equals("asset") || entry.getKey().equals("assetJson"))
 							&& (value instanceof ByteArrayTag || value instanceof StringTag)) {
@@ -189,6 +196,11 @@ public class PhotonResourceInspection {
 					if (entry.getKey().equals("type") && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
 						types.merge(value.getAsString(), 1, Integer::sum);
 					}
+					if (entry.getKey().equals("fxLocation") && object.get("source") instanceof JsonPrimitive source
+							&& source.isString() && inactiveFxSource(source.getAsString())) {
+						visit(depth + 1);
+						continue;
+					}
 
 					if (entry.getKey().equals("materialData") && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
 							&& !value.getAsString().isEmpty()) {
@@ -212,10 +224,20 @@ public class PhotonResourceInspection {
 			}
 		}
 
+		private static boolean inactiveFxSource(String value) {
+			return value.equals("PROJECT") || value.equals(PhotonSpawnConfig.Source.PROJECT.getSerializedName());
+		}
+
 		private void string(String value, String path) {
 			if (UUID.matcher(value).matches()) {
 				identities.add(new Value(path, value));
-			} else if (RESOURCE_ID.matcher(value).matches() || value.startsWith("file(") || value.startsWith("built-in(")) {
+				return;
+			}
+			boolean defaultNamespace = switch (path.substring(path.lastIndexOf('/') + 1)) {
+				case "fx", "fxLocation", "effectId", "texture", "shader", "shaderLocation", "vertex", "fragment" -> RESOURCE_PATH.matcher(value).matches();
+				default -> false;
+			};
+			if (defaultNamespace || RESOURCE_ID.matcher(value).matches() || value.startsWith("file(") || value.startsWith("built-in(")) {
 				references.add(new Value(path, value));
 			}
 		}

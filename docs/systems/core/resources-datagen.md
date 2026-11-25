@@ -141,7 +141,7 @@ Mixin 类迁移需要保持 lobecorp.mixins.json 的客户端分组、注入目�
 
 本次通过 IDEA／IDEA Debug 调用原生 NBT 和 Photon API 迁移 54 份文件，并复用 17 张字节完全相同的女皇纹理；额外生成 queen_star_beam 的正式定义和依赖包。当前目录与使用入口见 [女皇星束资源](../effects/queen-star-beam.md)。仅移除教程特效的废弃版本、旧导出、旧备份及迁移后副本；用户工程、独立参考特效和本机编辑器状态保留。根 resources/ 的历史参考输入未纳入这次 run 迁移。
 
-build.gradle.kts 的 sourceSets.main.resources 排除 **/*.fxproj、**/*.mfxproj、**/*.zip、**/*.bbmodel；工程仍可在源码目录中编辑，但不进入主资源输出。运行需要的 .fx、.mfx、.fxpack、.mfxpack、材质、着色器图和纹理保留，不扩大用户指定的排除范围。
+`sourceSets.main.resources` 排除 `**/*.fxproj`、`**/*.mfxproj`、`**/*.zip`、`**/*.bbmodel`。工程文件保留在源码目录供编辑。10 个原有 `.fxpack` 已迁入[测试资源目录](../../../src/test/resources/fxpacks)，供 Photon 回归测试读取。开发环境可继续在 `src/main/resources/fxpacks` 保存新导出的包。发行 `jar` 任务排除资源根的 `fxpacks/**`，并收录 `assets` 下的散装 `.fx`、`.mfx`、材质、着色器图和纹理。配置见 [Gradle 构建脚本](../../../build.gradle.kts)。
 
 维护要点：不能仅替换 getAssetsDir，也要同步资源包根、相对路径和本机状态存储。模型的 asset／assetJson 是 UTF-8 字节数组，仅扫描 NBT 字符串会漏掉模型内部引用；迁移必须同时更新结构化材质依赖与内嵌 JSON，并用原生 NBT 回读核对。资源新增后如需新命名空间／新包发现，沿原生资源重载生命周期处理，不在每帧扫描磁盘。
 

@@ -24,9 +24,16 @@ import java.util.List;
 public class PhotonPlaybackResourceCheckUtil {
 	public static List<Result> inspect(Path root) throws IOException {
 		var results = new ArrayList<Result>();
+		var folders = new ArrayList<Path>();
+		folders.add(root.resolve("src/main/resources/assets/lobecorp/fx"));
+		var developmentPacks = root.resolve("src/main/resources/fxpacks");
 
-		for (var folder : List.of("src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks")) {
-			try (var paths = Files.walk(root.resolve(folder))) {
+		if (!Files.notExists(developmentPacks)) {
+			folders.add(developmentPacks);
+		}
+
+		for (var folder : folders) {
+			try (var paths = Files.walk(folder)) {
 				for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
 					inspect(PhotonResourceReader.read(path), results);
 				}

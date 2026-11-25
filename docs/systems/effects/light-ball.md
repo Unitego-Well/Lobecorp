@@ -6,7 +6,7 @@
 
 - [可编辑工程](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/light_ball.fxproj)。
 - [运行定义](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/light_ball.fx)。
-- [独立依赖包](../../../src/main/resources/fxpacks/light_ball.fxpack)。
+- [独立依赖包样本](../../../src/test/resources/fxpacks/light_ball.fxpack)。
 - 运行 ID：`lobecorp:the_queen_of_hatred/light_ball`。
 
 | 动画 | UUID | 行为 |

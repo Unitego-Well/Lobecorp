@@ -48,14 +48,15 @@ public class PhotonProjectPreviewTest {
 	public void readsExistingProjectPreviewsAndPreservesOriginalFiles() throws Exception {
 		var root = Path.of("").toAbsolutePath();
 
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		int previews = 0;
 
-		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks"}) {
+		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", packFixtures}) {
 			try (var paths = Files.walk(root.resolve(folder))) {
 				for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
 					var bytes = Files.readAllBytes(path);

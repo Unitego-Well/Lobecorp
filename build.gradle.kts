@@ -221,6 +221,7 @@ base {
 tasks.named<Jar>("jar") {
     dependsOn(reserveBuildIdentity)
     archiveFileName = "$modId-$minecraftVersion-$buildVersion.jar"
+    exclude("fxpacks/**")
     exclude("org/unitego/lobecorp/mixin/bench/**", "org/unitego/lobecorp/bench/**",
         "META-INF/lobecorp.bench.mixins.json", "META-INF/services/com.zhongbai233.bench.api.BenchProvider")
     notCompatibleWithConfigurationCache("The archive name contains a local daily build number")

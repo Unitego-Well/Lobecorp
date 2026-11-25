@@ -66,14 +66,15 @@ public class PhotonNamedCodecTest {
 	public void adaptsAllExistingControllerLibrariesWithoutChangingFiles() throws Exception {
 		var root = Path.of("").toAbsolutePath();
 
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		var totals = new LinkedHashMap<String, Integer>();
 
-		for (var folder : List.of("src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks")) {
+		for (var folder : List.of("src/main/resources/assets/lobecorp/fx", packFixtures)) {
 			try (var paths = Files.walk(root.resolve(folder))) {
 				for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
 					var original = Files.readAllBytes(path);

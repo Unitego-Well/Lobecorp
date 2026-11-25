@@ -15,11 +15,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonResourceBaselineTest {
+	private static final String PACK_FIXTURES = "src/test/resources/fxpacks";
+
 	@Test
 	public void inventoriesCurrentSourceContainersWithoutRewriting() throws Exception {
 		var root = projectRoot();
 		var folders = List.of("src/main/resources/assets/lobecorp/fx",
-				"src/main/resources/assets/lobecorp/models/photon", "src/main/resources/fxpacks");
+				"src/main/resources/assets/lobecorp/models/photon", PACK_FIXTURES);
 		var sources = new ArrayList<Source>();
 		int packageEntries = 0;
 
@@ -75,7 +77,7 @@ public class PhotonResourceBaselineTest {
 	public void recordsCompleteSourceAndPackageEntries(String source) throws Exception {
 		var path = switch (source) {
 			case "source_assets" -> "src/main/resources/assets";
-			case "source_packs" -> "src/main/resources/fxpacks";
+			case "source_packs" -> PACK_FIXTURES;
 			case "development_assets" -> "run/client/ldlib2/assets";
 			case "development_packs" -> "run/client/photon/fxpacks";
 			case "pack_cache" -> "run/client/photon/fxpack_cache";
@@ -106,7 +108,7 @@ public class PhotonResourceBaselineTest {
 	private static Path projectRoot() {
 		var current = Path.of("").toAbsolutePath();
 
-		while (current != null && !Files.isDirectory(current.resolve("src/main/resources/fxpacks"))) {
+		while (current != null && !Files.isDirectory(current.resolve(PACK_FIXTURES))) {
 			current = current.getParent();
 		}
 

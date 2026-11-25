@@ -155,13 +155,14 @@ public class PhotonNamedAuthoringTest {
 	@Test
 	public void editsExistingLibrariesWithoutChangingTracksOrOriginalFiles() throws Exception {
 		var root = Path.of("").toAbsolutePath();
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		int count = 0;
-		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks"}) {
+		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", packFixtures}) {
 			try (var paths = Files.walk(root.resolve(folder))) {
 				for (var file : paths.filter(Files::isRegularFile).sorted().toList()) {
 					var bytes = Files.readAllBytes(file);

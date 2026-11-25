@@ -8,7 +8,7 @@
 | ---------- | -------------------------------------------------------------------------------------------- |
 | 可编辑工程 | [laser.fxproj](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fxproj) |
 | 运行定义   | [laser.fx](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fx)         |
-| 依赖包     | [laser.fxpack](../../../src/main/resources/fxpacks/laser.fxpack)                                |
+| 依赖包样本 | [laser.fxpack](../../../src/test/resources/fxpacks/laser.fxpack)                                |
 | 专用着色器 | src/main/resources/assets/lobecorp/shaders/photon/queen_arcana_beam/                         |
 
 游戏内 Photon 编辑器打开上述工程；开发环境选择 `src/main/resources` 入口，再进入 assets/lobecorp/fx/the_queen_of_hatred。MCP 相对打开路径为 `lobecorp/fx/the_queen_of_hatred/laser.fxproj`。目录分类和发行环境边界见[资源目录](../core/resources-datagen.md#开发目录分类)。

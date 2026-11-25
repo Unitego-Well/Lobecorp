@@ -4,6 +4,8 @@
 
 运行时没有可用模板则跳过本次发射；子实例租约失效后不再更新或启动。动态发射、继承倍率或实例创建失败会停止对应来源或实例并记录原因，其他来源继续运行。静态模板、预加载及资源结构错误仍保留校验。
 
+强制停止时，受管子实例由租约停止并释放，原生独占实例由子发射器直接销毁。清理一组实例时逐个处理，某个实例抛出运行异常会记录该实例和发射器，后续实例继续释放。自然结束仍走尾迹排空流程。[实例生命周期](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/spawn/PhotonSpawnInstance.java)
+
 > 导航入口：[PhotonEmitterSpawnerTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonEmitterSpawnerTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。旧源码类名按历史保留。
 
 ## 类型复制契约（2026-10-30）
@@ -69,7 +71,7 @@
 | 每 tick 最大发射数量 | 16；统计尝试次数，多次手动调用和模拟子步共享预算     |
 
 调度使用半开时间窗口 `[start, end)`，避免小数时间步与循环边界重复触发。
-速率的单位是实例/tick，20 实例/秒对应 1 实例/tick。
+速率的单位是实例/tick，20 实例/秒对应 1 实例/tick。速率模式跨连续循环保留小数余量。例如周期为 1 tick、速率为 0.5 时，连续运行 4 tick 产生两次发射意图。重启和切换发射模式清除余量。
 数量超额不积压到以后补发；异常输入不造成无界创建。
 “每周期一次”搭配循环关闭可实现单次爆发，搭配循环开启可实现周期爆发。
 “一次性发射”使用独立运行标记：首次满足开始延迟后触发一次，循环、暂停/继续或停止/继续发射不重置标记；

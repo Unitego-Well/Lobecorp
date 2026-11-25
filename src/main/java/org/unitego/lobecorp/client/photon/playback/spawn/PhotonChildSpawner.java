@@ -480,16 +480,16 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 					break;
 				}
 				PhotonSpawnInstance instance;
+				phase = "create";
+				phaseStarted = diagnostic ? System.nanoTime() : 0;
 				try {
-					phase = "create";
-					phaseStarted = diagnostic ? System.nanoTime() : 0;
-					try {
-						instance = new PhotonSpawnInstance(this, template);
-					} finally {
-						if (diagnostic) {
-							createNs += System.nanoTime() - phaseStarted;
-						}
+					instance = new PhotonSpawnInstance(this, template);
+				} finally {
+					if (diagnostic) {
+						createNs += System.nanoTime() - phaseStarted;
 					}
+				}
+				try {
 					phase = "start";
 					phaseStarted = diagnostic ? System.nanoTime() : 0;
 					try {
@@ -503,7 +503,7 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 					}
 				} catch (RuntimeException invalid) {
 					try {
-						template.close(true);
+						instance.stop(true);
 					} catch (RuntimeException cleanup) {
 						if (cleanup != invalid) {
 							invalid.addSuppressed(cleanup);
@@ -592,8 +592,15 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 	}
 
 	private void clearPlayingInstances() {
-		instances.values().forEach(instance -> instance.stop(true));
+		var stopping = List.copyOf(instances.values());
 		instances.clear();
+		for (var instance : stopping) {
+			try {
+				instance.stop(true);
+			} catch (RuntimeException failure) {
+				Lobecorp.LOGGER.warn("子特效清理失败，实例={}，发射器={}", instance.id(), id(), failure);
+			}
+		}
 	}
 
 	@Override

@@ -6,6 +6,7 @@ public interface EgoWeaponHeldAnimations {
 	WeaponHeldAnimations MIMICRY = WeaponHeldAnimations.builder()
 			.single(EgoWeaponAnimationDefinitions.MIMICRY_IDLE, EgoWeaponAnimationDefinitions.MIMICRY_IDLE)
 			.mirrored(EgoWeaponAnimationDefinitions.MIMICRY_IDLE_LEFT, EgoWeaponAnimationDefinitions.MIMICRY_IDLE_LEFT)
+			.referenceSpeed(0.28)
 			.build();
 	WeaponHeldAnimations SOLEMN_LAMENT = WeaponHeldAnimations.builder()
 			.single(EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_IDLE, EgoWeaponAnimationDefinitions.SOLEMN_LAMENT_SINGLE_RUN)

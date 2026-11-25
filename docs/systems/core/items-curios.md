@@ -70,6 +70,8 @@
 
 `CuriosGenerator` 生成槽位、玩家佩戴资格和物品标签；`CurioModelGenerator` 为每个注册项生成 GUI 模型及物品定义。名称及饰品专属说明的中英文随 `EgoCuriosItems` 登记，槽名和属性分组标题登记在 `EgoCurioTranslationKeys`。Data 将这些声明写入生成目录。
 
+收容工作的待接入提示保留每件饰品的 `description.<序号>` 键。涉及工作成功率和速度属性时使用 `registerWorkAttributes`，只有整项效果依赖异想体收容工作系统时才使用 `registerWorkSystemDependency`。例如粉碎机 Mk4 的两条提示分别描述系统依赖与工作属性。[两种提示的中英文](../../../src/main/java/org/unitego/lobecorp/registry/translation/CurioPendingTranslationKeys.java)
+
 ## 验证边界
 
 本轮构建与Data结果收尾时记录。未启动游戏；槽位交互、死亡保留、多人装备同步、模型对齐与专属效果仍需游戏验收。

@@ -21,4 +21,16 @@ public interface CurioPendingTranslationKeys {
 			"item.lobecorp.discord_curios.pending.panic",
 			"Pending: employee panic rules are unavailable; current immunity only checks non-depleting health or resource damage.",
 			"缺依赖：员工恐慌系统未接入；当前免伤仅判定生命或对应资源不会耗尽。");
+
+	static String registerWorkAttributes(String key) {
+		return TranslationRegistry.register(key,
+				"Modifiers to containment work success rate and work speed are not yet implemented.",
+				"待接入：收容工作成功率／速度属性");
+	}
+
+	static String registerWorkSystemDependency(String key) {
+		return TranslationRegistry.register(key,
+				"This effect requires the Abnormality containment work system, which is not yet implemented.",
+				"待接入：依赖尚未实现的异想体收容工作系统");
+	}
 }

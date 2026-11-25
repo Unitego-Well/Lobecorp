@@ -51,7 +51,7 @@ public interface EgoCuriosItems {
 					.temperance(3, 3)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.lamp_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.lamp_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORNET = LcItems.register(REGISTER, "hornet_curios", "Hornet", "黄蜂",
@@ -76,7 +76,7 @@ public interface EgoCuriosItems {
 					.fortitude(4)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.heaven_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.heaven_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DIFFRACTION = LcItems.register(REGISTER, "diffraction_curios", "Diffraction", "虚无衍射体",
@@ -132,7 +132,7 @@ public interface EgoCuriosItems {
 					.temperance(-5, -5)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.adoration_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.adoration_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> STANDARD_TRAINING_EGO = LcItems.register(REGISTER, "standard_training_ego_curios", "Standard Training Ego", "教学用E.G.O",
@@ -153,7 +153,7 @@ public interface EgoCuriosItems {
 						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0",
 								"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
 								"对异想体“一罪与百善”进行工作的成功率提高10%"),
-						TranslationRegistry.register("item.lobecorp.penitence_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
+						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.penitence_curios.description.1"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> IN_THE_NAME_OF_LOVE_AND_HATE = LcItems.register(REGISTER, "in_the_name_of_love_and_hate_curios", "In The Name Of Love And Hate", "以爱与恨之名",
@@ -163,7 +163,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.justice(4, 4, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -173,7 +173,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.bear_paws_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
+						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.bear_paws_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORN = LcItems.register(REGISTER, "horn_curios", "Horn", "犄角",
@@ -199,7 +199,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(0, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.faint_aroma_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.faint_aroma_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SHEEP_IS_CLOTHING = LcItems.register(REGISTER, "sheep_is_clothing_curios", "Sheep Is Clothing", "羊皮",
@@ -264,7 +264,7 @@ public interface EgoCuriosItems {
 					.prudence(-4)
 					.temperance(10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.black_swan_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.black_swan_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ENGULFING_DREAM = LcItems.register(REGISTER, "engulfing_dream_curios", "Engulfing Dream", "迷魂梦境",
@@ -297,7 +297,7 @@ public interface EgoCuriosItems {
 					.fortitude(4)
 					.temperance(-2, -2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.so_cute_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.so_cute_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BENEDICTION = LcItems.register(REGISTER, "benediction_curios", "Benediction", "祝福",
@@ -309,7 +309,7 @@ public interface EgoCuriosItems {
 					.temperance(6, 6)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.benediction_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.benediction_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> COMPREHENSION_EYE = LcItems.register(REGISTER, "comprehension_eye_curios", "Comprehension Eye", "理解",
@@ -331,7 +331,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(3, 3)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.solitude_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solitude_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DA_CAPO = LcItems.register(REGISTER, "da_capo_curios", "Da Capo", "Da Capo",
@@ -344,7 +344,7 @@ public interface EgoCuriosItems {
 								"While wearing the Silent Orchestra's full E.G.O armor set, absorb all Spirit Damage and recover that much Rationality instead.",
 								"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
-						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.da_capo_curios.description.2"))
 					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
 					.factory(EgoCurioItem::new));
 
@@ -357,8 +357,8 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
 								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
-						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"),
-						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.grinder_mk4_curios.description.1"),
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RED_EYES = LcItems.register(REGISTER, "red_eyes_curios", "Red Eyes", "赤瞳",
@@ -367,7 +367,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(3, 3)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.red_eyes_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.red_eyes_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -379,7 +379,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0",
 								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"),
-						TranslationRegistry.register("item.lobecorp.justitia_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
+						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.justitia_curios.description.1"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SMILE = LcItems.register(REGISTER, "smile_curios", "Smile", "笑靥",
@@ -404,7 +404,7 @@ public interface EgoCuriosItems {
 					.prudence(-2)
 					.temperance(4, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.today_is_expression_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.today_is_expression_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOUND_OF_A_STAR = LcItems.register(REGISTER, "sound_of_a_star_curios", "Sound Of A Star", "新星之声",
@@ -557,7 +557,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0",
 								"Periodically restores a small amount of the wearer's health.", "每隔一段时间为佩戴者恢复少量生命值。"),
-						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.our_galaxy_curios.description.1"))
 					.pending(CurioPendingTranslationKeys.OUR_GALAXY_RECOVERY)
 					.factory(EgoCurioItem::new));
 
@@ -582,7 +582,7 @@ public interface EgoCuriosItems {
 					.prudence(10)
 					.temperance(-6, -6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.pleasure_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.pleasure_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> NOISE = LcItems.register(REGISTER, "noise_curios", "Noise", "噪音",
@@ -608,7 +608,7 @@ public interface EgoCuriosItems {
 					.fortitude(2)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.logging_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.logging_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> GREEN_STEM = LcItems.register(REGISTER, "green_stem_curios", "Green Stem", "绿色枝干",
@@ -630,7 +630,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.fragments_from_somewhere_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.fragments_from_somewhere_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> MOONLIGHT = LcItems.register(REGISTER, "moonlight_curios", "Moonlight", "月光",
@@ -642,7 +642,7 @@ public interface EgoCuriosItems {
 					.temperance(1, 1)
 					.justice(1, 1, 1)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.moonlight_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.moonlight_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -654,7 +654,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0",
 								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"),
-						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
+						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.gold_rush_curios.description.1"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> AMITA = LcItems.register(REGISTER, "amita_curios", "Amita", "无量",
@@ -671,7 +671,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.wrist_cutter_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wrist_cutter_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SPORE = LcItems.register(REGISTER, "spore_curios", "Spore", "荧光菌孢",
@@ -681,7 +681,7 @@ public interface EgoCuriosItems {
 					.prudence(5)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.spore_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.spore_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> EXUVIAE = LcItems.register(REGISTER, "exuviae_curios", "Exuviae", "脱落之皮",
@@ -705,7 +705,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.wingbeat_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wingbeat_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<ComprehensionBackCurioItem> COMPREHENSION_BACK = LcItems.register(REGISTER, "comprehension_back_curios", "Comprehension Back", "理解",
@@ -719,7 +719,7 @@ public interface EgoCuriosItems {
 					.justice(2, 2, 2)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0", "Tentacles automatically attack nearby enemies using the wearer's attack damage.", "触手自动攻击附近敌人，伤害使用佩戴者的攻击属性。"),
-						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_back_curios.description.1"))
 					.pending(CurioPendingTranslationKeys.COMPREHENSION_BACK_VERSION)
 					.factory(ComprehensionBackCurioItem::new));
 
@@ -733,7 +733,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.solemn_lament_curios.description.0", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solemn_lament_curios.description.0"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> THROUGH_THE_DARK_TWILIGHT = LcItems.register(REGISTER, "through_the_dark_twilight_curios", "Through The Dark Twilight", "破晓",
@@ -751,7 +751,7 @@ public interface EgoCuriosItems {
 								"人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。"),
 						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.1",
 								"Does birdsong still echo through that shadowy forest?", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？"),
-						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.through_the_dark_twilight_curios.description.2"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> PARADISE_LOST = LcItems.register(REGISTER, "paradise_lost_curios", "Paradise Lost", "失乐园",

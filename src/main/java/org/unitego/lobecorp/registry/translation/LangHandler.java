@@ -95,6 +95,13 @@ public class LangHandler {
 		private final Map<TagKey<?>, String> tagKeys = new HashMap<>();
 		private final Map<String, String> map = new HashMap<>();
 
+		private static <K> void registerText(Map<K, String> translations, K key, String text) {
+			var previous = translations.putIfAbsent(key, text);
+			if (previous != null && !previous.equals(text)) {
+				throw new IllegalStateException("翻译键存在不同文案：" + key + "（" + previous + " / " + text + "）");
+			}
+		}
+
 		public Map<String, String> translations() {
 			return Collections.unmodifiableMap(map);
 		}
@@ -128,38 +135,35 @@ public class LangHandler {
 		}
 
 		public void add(String key, String txt) {
-			var previous = map.putIfAbsent(key, txt);
-			if (previous != null && !previous.equals(txt)) {
-				throw new IllegalStateException("翻译键存在不同文案：" + key + "（" + previous + " / " + txt + "）");
-			}
+			registerText(map, key, txt);
 		}
 
 		public void tagKey(TagKey<?> key, String txt) {
-			tagKeys.put(key, txt);
+			registerText(tagKeys, key, txt);
 		}
 
 		public void mobEffectText(Supplier<? extends MobEffect> supplier, String txt) {
-			mobEffects.put(supplier, txt);
+			registerText(mobEffects, supplier, txt);
 		}
 
 		public void attributeText(Supplier<? extends Attribute> supplier, String txt) {
-			attributes.put(supplier, txt);
+			registerText(attributes, supplier, txt);
 		}
 
 		public void soundEventText(Supplier<? extends SoundEvent> supplier, String txt) {
-			soundEvents.put(supplier, txt);
+			registerText(soundEvents, supplier, txt);
 		}
 
 		public void itemText(Supplier<? extends Item> supplier, String txt) {
-			items.put(supplier, txt);
+			registerText(items, supplier, txt);
 		}
 
 		public void blockText(Supplier<? extends Block> supplier, String txt) {
-			blocks.put(supplier, txt);
+			registerText(blocks, supplier, txt);
 		}
 
 		public void entityTypeText(Supplier<? extends EntityType<?>> supplier, String txt) {
-			entityTypes.put(supplier, txt);
+			registerText(entityTypes, supplier, txt);
 		}
 
 		@Override

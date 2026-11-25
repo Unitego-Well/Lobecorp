@@ -61,9 +61,15 @@ PhotonModelOutputConfig 的 14 个 Configurable 标签由 TranslationKeys.PHOTON
 | [BasicLangGenerator](../../../src/main/java/org/unitego/lobecorp/generator/lang/BasicLangGenerator.java)                                                                                          | 手动条目合并与 LangSet 输出                                          |
 | [ParticleGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ParticleGenerator.java)、[ItemModelProvider](../../../src/main/java/org/unitego/lobecorp/generator/model/ItemModelProvider.java) | 粒子描述与物品模型生成 |
 
-装备名称与专属说明在所属物品或套装的注册声明中提供。共享的普通攻击和瞄准说明由 `ItemTooltipTranslationKeys` 各登记一次，技能引用对应常量。`LangHandler.LangSet` 接受同键同文案的重复调用，遇到同一语言、同一键的不同文案时会报告冲突并保留首次登记的值。
+装备名称与专属说明在所属物品或套装的注册声明中提供。共享的普通攻击和瞄准说明由 `ItemTooltipTranslationKeys` 各登记一次，技能引用对应常量。
+
+`LangHandler.LangSet` 在每个命名空间和语言内按登记键保存文案。字符串按键本身区分。物品、方块、实体类型、状态效果、属性和声音的现有注册入口均传入延迟持有者，同一注册表里指向同一项的两个持有者共享一个键。标签由注册表和标签 ID 共同标识。各入口允许同键重报相同文案，文案冲突时抛出异常并保留先登记的值。[登记实现](../../../src/main/java/org/unitego/lobecorp/registry/translation/LangHandler.java) · [类型化键回归测试](../../../src/test/java/org/unitego/lobecorp/registry/translation/LangSetTest.java)
+
+API 也接受普通 `Supplier`。登记阶段使用传入键的相等语义，保留延迟解析。两个独立的供值函数若最终产生同一个翻译键，这个重键由 Data 的语言 Provider 在生成时报告。Java 25 独立运行的 8 项类型化登记测试覆盖六类延迟供值、两个未绑定持有者指向同一项、同名标签的注册表与语言边界。它们与原有 6 项语言回归全部通过。
 
 原有 66 条武器说明、63 条套装说明和 23 条饰品说明在 `TranslationRegistry.register(key, english, chinese)` 的两个语言参数中传入了同一段中文。修订直接补译英文参数。逐键对照原登记确认 152 个键及中文原文一致，英译保留全部 14 处数字和百分比。这批文案没有格式占位符。手写翻译的占位符、换行和无效条目处理由[语言生成回归测试](../../../src/test/java/org/unitego/lobecorp/generator/lang/BasicLangGeneratorTest.java)覆盖。
+
+另有 29 条饰品说明原本已有英文，却把收容工作缺口笼统写成武器、护甲或系统不可用。依中文原义逐键修订后，24 条说明尚待接入的收容工作成功率与速度属性，5 条说明其效果依赖尚未实现的异想体收容工作系统。每条沿用原物品的翻译键、说明序号和中文；这两组共有的中英文由 `CurioPendingTranslationKeys` 登记。这批与上述 152 条分别核算。
 
 粒子生成源覆盖 Slash、Blood、短烟及五种女皇精灵描述。`HORDE_CLEANUP` 使用特殊 Provider，不依赖精灵描述 JSON。
 

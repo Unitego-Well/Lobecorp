@@ -28,7 +28,10 @@ public interface MimicryWeaponSkills {
 		var holder = REGISTER.register(name, id -> {
 			var properties = new EntitySkill.Properties().id(id)
 					.group(LcEntitySkillGroups.WEAPON)
-					.durationTicks(-1);
+					.durationTicks(-1)
+					.recoveryTicks(guard ? 0 : 2)
+					.cooldownTicks(guard ? 60 : 0)
+					.sequenceCooldown(0);
 			return properties.wrap(new MimicrySkill(properties, guard));
 		});
 		LangHandler.creates(REGISTER.getNamespace(), LangHandler.translationKey("entity_skill", name), english, chinese);

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.entity.skill;
 
 import net.minecraft.world.InteractionHand;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -15,6 +16,10 @@ import org.unitego.lobecorp.world.item.operation.ItemOperation;
 public class MeleeControlUtil {
 	private static final AttributeModifier MOVEMENT = new AttributeModifier(Lobecorp.id("melee_movement"),
 			-0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+
+	public static Identifier speedModifierId() {
+		return MOVEMENT.id();
+	}
 
 	public static boolean usesNativeMelee(Player player) {
 		var stack = player.getMainHandItem();

@@ -13,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
@@ -26,8 +27,10 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
+import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
+import org.unitego.lobecorp.registry.world.entity.skill.MimicryWeaponSkills;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.MultiStageBasicSkill;
@@ -38,7 +41,7 @@ import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 
 import static org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.*;
 
-public class MimicrySkill extends EntitySkill<Player> {
+public class MimicrySkill extends MultiStageBasicSkill<Player> {
 	public static final Identifier ATTACK_PRESS = Lobecorp.id("mimicry/attack_press");
 	public static final Identifier ATTACK_RELEASE = Lobecorp.id("mimicry/attack_release");
 	public static final Identifier ATTACK_CANCEL = Lobecorp.id("mimicry/attack_cancel");
@@ -46,7 +49,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 	private static final TypedDataKey<Action> ACTION = TypedDataKey.create();
 	private static final int GUARD_TICKS = 20;
 	private static final int PERFECT_GUARD_TICKS = 10;
-	private static final int GUARD_COOLDOWN_TICKS = 60;
+	private static final TypedDataKey<Motion> OPENING = TypedDataKey.create();
 	private static final double CHARGE_TIME = 12 / 24.0;
 	private static final double HEAVY_START = 21 / 24.0;
 	private static final double PUSH_RANGE = 0.3;
@@ -58,7 +61,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 	private final boolean startsInGuard;
 
 	public MimicrySkill(Properties properties, boolean startsInGuard) {
-		super(properties);
+		super(properties, 3);
 		this.startsInGuard = startsInGuard;
 	}
 
@@ -88,7 +91,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 			}
 			if (elapsed < PERFECT_GUARD_TICKS) {
 				action.counterReady = true;
-				player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(action.source.stack()));
+				EntitySkillUtil.setCooldown(player, runtime.skill(), 0);
 				event.setCanceled(true);
 			} else {
 				event.setAmount(event.getAmount() * 0.5F);
@@ -100,7 +103,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 	public static void afterHitboxTick(Player player) {
 		for (var runtime : EntitySkillUtil.getActiveSkills(player)) {
 			var action = runtime.getData(ACTION);
-			if (action == null || action.animation == null) {
+			if (action == null || action.animation == null || runtime.isOrdinaryWeaponRecovery()) {
 				continue;
 			}
 			if (action.animation.isStopped()) {
@@ -151,6 +154,8 @@ public class MimicrySkill extends EntitySkill<Player> {
 				return;
 			}
 			action.animation.setAutomaticStop(false);
+			action.speed = action.guarding() ? 1 : WeaponTimeScaleUtil.attackSpeed(player, runtime);
+			action.animation.setSpeed(action.speed);
 		}
 	}
 
@@ -161,32 +166,20 @@ public class MimicrySkill extends EntitySkill<Player> {
 	}
 
 	private static void completeAttack(Player player, EntitySkillRuntime<?> runtime, Action action) {
-		var next = action.motion.next();
-		if (action.motion == Motion.COUNTER) {
-			if (action.counterFollowUp) {
-				attack(player, runtime, action, Motion.COUNTER_FOLLOW_UP);
-			} else {
-				EntitySkillUtil.endRuntime(runtime, 0);
-			}
+		if (action.motion == Motion.COUNTER && action.counterFollowUp) {
+			runtime.setSequenceStage(1);
+			attack(player, runtime, action, Motion.COUNTER_FOLLOW_UP);
 			return;
 		}
-		if (action.attackHeld && action.motion.canChargeAfter()) {
-			charge(player, runtime, action);
-			return;
+		boolean continueCharging = action.attackHeld && action.motion.canChargeAfter();
+		EntitySkillUtil.endRuntime(runtime, runtime.skill().recoveryTicks());
+		if (continueCharging) {
+			WeaponSkillUtil.cast(player, action.source.weapon(), action.source.hand(), MimicryWeaponSkills.ATTACK.get());
 		}
-		if (next == null) {
-			EntitySkillUtil.endRuntime(runtime, 0);
-			return;
-		}
-		action.stopPlayback();
-		action.motion = null;
-		action.next = next;
-		action.continueUntil = player.level().getGameTime() + MultiStageBasicSkill.DEFAULT_CONTINUATION_WINDOW_TICKS;
 	}
 
 	private static void attack(Player player, EntitySkillRuntime<?> runtime, Action action, Motion motion) {
 		action.charging = false;
-		action.next = null;
 		if (motion != Motion.HEAVY) {
 			play(player, runtime, action, motion);
 		}
@@ -207,7 +200,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 		var template = new HitboxTemplate(BLADE, entity -> entity instanceof LivingEntity target
 				&& EgoWeaponUtil.accepts(player, target, source.weapon()),
 				context -> damage(player, source, (LivingEntity) context.target(), motion.damage), HitboxPurpose.MELEE);
-		var hitbox = HitboxManager.create(template, level, player.position(), (int) Math.ceil(motion.end * 20) + 2, runtime);
+		var hitbox = HitboxManager.create(template, level, player.position(), (int) Math.ceil(motion.end * 20 / action.speed) + 2, runtime);
 		hitbox.setSource(player);
 		String item = player.getMainArm() == HumanoidArm.LEFT ? "left_item" : "right_item";
 		action.hitbox = AnimationHitboxes.bind(action.animation, hitbox, item, item, BLADE_OFFSET,
@@ -218,26 +211,55 @@ public class MimicrySkill extends EntitySkill<Player> {
 	@Override
 	public boolean canUse(Player owner, EntitySkillRuntime<Player> runtime) {
 		var source = runtime.weaponSource();
-		return source != null && source.valid(owner)
-				&& (!startsInGuard || !owner.getCooldowns().isOnCooldown(source.stack()));
+		return source != null && source.valid(owner);
+	}
+
+	@Override
+	public boolean isBasicAttack() {
+		return !startsInGuard;
+	}
+
+	@Override
+	public boolean allowsMeleeApproach() {
+		return false;
+	}
+
+	@Override
+	public boolean prepareAim(Player owner, EntitySkillRuntime<Player> runtime) {
+		var source = runtime.weaponSource();
+		if (!startsInGuard && source != null) {
+			for (var active : EntitySkillUtil.getActiveSkills(owner)) {
+				var guard = active.getData(ACTION);
+				if (guard != null && guard.guarding() && guard.source.hand() == source.hand()) {
+					runtime.setData(OPENING, guard.counterReady ? Motion.COUNTER : Motion.PUSH);
+					break;
+				}
+			}
+		}
+		return true;
+	}
+
+	@Override
+	protected boolean advancesStage(@NonNull EntitySkillRuntime<?> runtime) {
+		return !startsInGuard;
 	}
 
 	@Override
 	public boolean slowsMeleeMovement(EntitySkillRuntime<?> runtime) {
 		var action = runtime.getData(ACTION);
-		return action != null && action.motion != null;
+		return action != null && !runtime.isOrdinaryWeaponRecovery();
 	}
 
 	@Override
-	public boolean isInterruptibleBySkill(Player owner, EntitySkillRuntime<Player> runtime) {
+	public boolean isInterruptibleBySkill(@NonNull Player owner, @NonNull EntitySkillRuntime<Player> runtime) {
 		return true;
 	}
 
 	@Override
-	public boolean canBeOverridden(Player owner, EntitySkillRuntime<Player> runtime, IEntitySkill<?> replacement) {
+	public boolean canBeOverridden(@NonNull Player owner, @NonNull EntitySkillRuntime<Player> runtime, @NonNull IEntitySkill<?> replacement) {
 		var action = runtime.getData(ACTION);
-		return replacement.logic() instanceof MimicrySkill mimicry && mimicry.startsInGuard
-				|| action != null && action.motion == null;
+		return replacement.logic() instanceof MimicrySkill mimicry && (mimicry.startsInGuard
+				|| action != null && action.guarding());
 	}
 
 	@Override
@@ -249,6 +271,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 		}
 		var action = new Action(source);
 		runtime.setData(ACTION, action);
+		var opening = runtime.removeData(OPENING);
 		if (startsInGuard) {
 			action.guardStarted = owner.level().getGameTime();
 			if (!owner.level().isClientSide()) {
@@ -258,9 +281,19 @@ public class MimicrySkill extends EntitySkill<Player> {
 						EntitySkillUtil.cancelRuntime(owner, previous, true);
 					}
 				}
-				owner.getCooldowns().addCooldown(source.stack(), GUARD_COOLDOWN_TICKS);
+				if (MimicryWeaponSkills.ATTACK.get().logic() instanceof MimicrySkill attack) {
+					EntitySkillUtil.activeRuntimeData(owner).multiStageSequences.remove(attack);
+				}
 			}
 			play(owner, runtime, action, Motion.GUARD_START);
+		} else if (opening != null) {
+			for (var active : EntitySkillUtil.getActiveSkills(owner)) {
+				var guard = active.getData(ACTION);
+				if (active != runtime && guard != null && guard.guarding() && guard.source.hand() == source.hand()) {
+					EntitySkillUtil.endRuntime(active, 0);
+				}
+			}
+			attack(owner, runtime, action, opening);
 		} else {
 			action.attackHeld = true;
 			charge(owner, runtime, action);
@@ -282,12 +315,18 @@ public class MimicrySkill extends EntitySkill<Player> {
 		if (control.equals(ATTACK_CANCEL)) {
 			action.attackHeld = false;
 			if (action.charging) {
-				EntitySkillUtil.endRuntime(runtime, 0);
+				EntitySkillUtil.cancelRuntime(owner, runtime, true);
 			}
 			return true;
 		}
 		if (control.equals(ATTACK_PRESS)) {
-			press(owner, runtime, action);
+			if (action.guarding()) {
+				if (owner.level().getGameTime() - action.guardStarted < GUARD_TICKS) {
+					return WeaponSkillUtil.cast(owner, action.source.weapon(), action.source.hand(), MimicryWeaponSkills.ATTACK.get());
+				}
+				return true;
+			}
+			press(action);
 			return true;
 		}
 		if (control.equals(ATTACK_RELEASE)) {
@@ -296,13 +335,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 		return super.onControl(owner, runtime, control);
 	}
 
-	private static void press(Player player, EntitySkillRuntime<?> runtime, Action action) {
-		if (action.guarding()) {
-			if (player.level().getGameTime() - action.guardStarted < GUARD_TICKS) {
-				attack(player, runtime, action, action.counterReady ? Motion.COUNTER : Motion.PUSH);
-			}
-			return;
-		}
+	private static void press(Action action) {
 		if (action.motion == Motion.COUNTER) {
 			action.counterFollowUp = true;
 			return;
@@ -311,38 +344,55 @@ public class MimicrySkill extends EntitySkill<Player> {
 			return;
 		}
 		action.attackHeld = true;
-		if (action.motion == null) {
-			charge(player, runtime, action);
-		}
 	}
 
 	private static boolean release(Player player, EntitySkillRuntime<?> runtime, Action action) {
 		boolean held = action.attackHeld || player.getData(LcAttachmentTypes.ITEM_OPERATIONS).pinnedEntry != null;
 		action.attackHeld = false;
 		if (action.charging && held && action.animation != null) {
-			var next = action.next == null || player.level().getGameTime() >= action.continueUntil ? Motion.LIGHT_1 : action.next;
+			var next = switch (runtime.sequenceStage()) {
+				case 1 -> Motion.LIGHT_2;
+				case 2 -> Motion.LIGHT_3;
+				default -> Motion.LIGHT_1;
+			};
 			attack(player, runtime, action, action.charged || action.animation.timeSeconds() + END_TOLERANCE >= CHARGE_TIME
 					? Motion.HEAVY : next);
 			return true;
 		}
-		if (held && action.motion == null && action.next != null) {
-			attack(player, runtime, action, action.next);
-			return true;
-		}
-		return !held || action.motion == null || action.motion.next() == null;
+		return !held || runtime.sequenceStage() >= 2 || !action.motion.canChargeAfter();
 	}
 
 	@Override
 	public void onTick(Player owner, EntitySkillRuntime<Player> runtime) {
 		var action = runtime.getData(ACTION);
-		if (action != null && (action.guarding() && owner.level().getGameTime() - action.guardStarted >= GUARD_TICKS
-				|| action.motion == null && owner.level().getGameTime() >= action.continueUntil)) {
+		if (action != null && action.guarding() && owner.level().getGameTime() - action.guardStarted >= GUARD_TICKS) {
 			EntitySkillUtil.endRuntime(runtime, 0);
 		}
 	}
 
 	@Override
 	public void onEnd(Player owner, EntitySkillRuntime<Player> runtime) {
+		var action = runtime.getData(ACTION);
+		if (action != null && !startsInGuard) {
+			if (!action.motion.canChargeAfter()) {
+				runtime.setSequenceStage(stageCount() - 1);
+			}
+			if (action.hitbox != null) {
+				action.hitbox.close();
+				action.hitbox = null;
+			}
+			if (action.animation != null) {
+				var policy = action.animation.playerPolicy();
+				if (policy != null) {
+					action.animation.setPlayerPolicy(policy.withFadeTicks(policy.transitions().fadeInTicks(), 4));
+				}
+				action.animation.retireVisual();
+			}
+		}
+	}
+
+	@Override
+	public void onRecoveryEnd(Player owner, EntitySkillRuntime<Player> runtime) {
 		var action = runtime.removeData(ACTION);
 		if (action != null) {
 			action.stopPlayback();
@@ -351,7 +401,7 @@ public class MimicrySkill extends EntitySkill<Player> {
 
 	@Override
 	public void onCancel(Player owner, EntitySkillRuntime<Player> runtime) {
-		onEnd(owner, runtime);
+		onRecoveryEnd(owner, runtime);
 	}
 
 	private enum Motion {
@@ -382,14 +432,6 @@ public class MimicrySkill extends EntitySkill<Player> {
 			this.damage = damage;
 		}
 
-		private Motion next() {
-			return switch (this) {
-				case LIGHT_1 -> LIGHT_2;
-				case LIGHT_2, COUNTER_FOLLOW_UP -> LIGHT_3;
-				default -> null;
-			};
-		}
-
 		private boolean canChargeAfter() {
 			return this == LIGHT_1 || this == LIGHT_2 || this == LIGHT_3 || this == COUNTER_FOLLOW_UP;
 		}
@@ -398,11 +440,10 @@ public class MimicrySkill extends EntitySkill<Player> {
 	private static class Action {
 		private final WeaponSkillSource source;
 		private Motion motion;
-		private Motion next;
+		private double speed;
 		private LcAnimationInstance animation;
 		private AnimationHitboxBinding hitbox;
 		private long guardStarted;
-		private long continueUntil;
 		private boolean attackHeld;
 		private boolean charging;
 		private boolean charged;

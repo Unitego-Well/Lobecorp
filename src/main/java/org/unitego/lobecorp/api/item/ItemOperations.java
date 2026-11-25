@@ -178,7 +178,14 @@ public interface ItemOperations {
 				boolean targetValid = buffered.target() != null
 						&& current.find(buffered.target().id()).filter(buffered.target()::equals).isPresent();
 				boolean runtimeValid = buffered.runtimeId() == 0 || EntitySkillUtil.getActiveSkills(player).stream()
-						.anyMatch(runtime -> runtime.id() == buffered.runtimeId());
+						.anyMatch(runtime -> runtime.id() == buffered.runtimeId())
+						|| buffered.phase() == ItemOperationPhase.RELEASE && targetValid
+						&& EntitySkillUtil.activeRuntimeData(player).multiStageSequences.values().stream()
+						.anyMatch(sequence -> {
+							var previous = sequence.pendingRuntime();
+							return previous != null && previous.id() == buffered.runtimeId() && sequence.expiresAt() > now
+									&& !EntitySkillUtil.isCasting(player, previous.skill().logic());
+						});
 				if (now >= buffered.expiresAt() || !targetValid || !runtimeValid) {
 					source.buffered = null;
 					ItemOperationResultPayload.send(player, buffered.inputId(), Result.INVALIDATED);

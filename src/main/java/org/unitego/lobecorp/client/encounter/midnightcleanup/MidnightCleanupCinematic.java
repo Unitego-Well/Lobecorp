@@ -5,13 +5,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.client.visual.PresentationTimeline;
@@ -24,7 +20,6 @@ import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
 import org.unitego.lobecorp.registry.translation.MidnightCleanupTranslationKeys;
 import org.unitego.lobecorp.util.encounter.MidnightCleanupViewUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
-import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 
 import java.util.ArrayDeque;
 import java.util.UUID;
@@ -190,27 +185,6 @@ public class MidnightCleanupCinematic {
 
 		double halfAngle = Math.toRadians(normal) * 0.5;
 		event.setFOV((float) Math.toDegrees(2 * Math.atan(Math.tan(halfAngle) / factor)));
-	}
-
-	/// 仅剔除本任务锁速对FOV的贡献，保留飞行、拉弓与用户效果倍率。
-	public static void correctFov(ComputeFovModifierEvent event) {
-		var player = event.getPlayer();
-		var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-		float walking = player.getAbilities().getWalkingSpeed();
-		if (speed == null || walking == 0 || !speed.hasModifier(MidnightCleanupOpening.speedModifierId())) {
-			return;
-		}
-
-		var unlocked = new AttributeInstance(Attributes.MOVEMENT_SPEED, _ -> {
-		});
-		unlocked.replaceFrom(speed);
-		unlocked.removeModifier(MidnightCleanupOpening.speedModifierId());
-		float actualFactor = ((float) speed.getValue() / walking + 1) / 2;
-		float unlockedFactor = ((float) unlocked.getValue() / walking + 1) / 2;
-		float corrected = event.getFovModifier() * unlockedFactor / actualFactor;
-		float delta = Mth.lerp(event.getFovScale(), 1, corrected)
-				- Mth.lerp(event.getFovScale(), 1, event.getFovModifier());
-		event.setNewFovModifier(event.getNewFovModifier() + delta);
 	}
 
 	private static boolean active() {

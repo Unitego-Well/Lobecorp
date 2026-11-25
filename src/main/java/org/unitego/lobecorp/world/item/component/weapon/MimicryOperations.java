@@ -33,9 +33,15 @@ public class MimicryOperations implements IWeaponOperations {
 				.filter(active -> active.skill().logic() instanceof MimicrySkill && active.weaponSource() != null
 						&& active.weaponSource().weapon() == weapon && active.weaponSource().hand() == hand)
 				.findFirst().orElse(null);
-		if (runtime == null) {
-			return operation != ItemOperation.ATTACK || phase != ItemOperationPhase.PRESS
-					|| WeaponSkillUtil.cast(player, weapon, hand, MimicryWeaponSkills.ATTACK.get());
+		if (runtime == null || runtime.isOrdinaryWeaponRecovery()) {
+			boolean bufferedRelease = phase == ItemOperationPhase.RELEASE
+					&& player.getData(LcAttachmentTypes.ITEM_OPERATIONS).pinnedEntry != null;
+			if (operation != ItemOperation.ATTACK || phase != ItemOperationPhase.PRESS && !bufferedRelease) {
+				return true;
+			}
+			var attack = MimicryWeaponSkills.ATTACK.get();
+			return WeaponSkillUtil.cast(player, weapon, hand, attack)
+					&& (!bufferedRelease || WeaponSkillUtil.control(player, weapon, hand, attack, MimicrySkill.ATTACK_RELEASE));
 		}
 		var action = switch (phase) {
 			case PRESS -> MimicrySkill.ATTACK_PRESS;

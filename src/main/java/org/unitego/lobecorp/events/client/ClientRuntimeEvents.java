@@ -3,6 +3,9 @@ package org.unitego.lobecorp.events.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -60,6 +63,8 @@ import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.event.ClientLeftClickAttackEvent;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
+import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
+import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.network.ts.ComprehensionAttackPayload;
@@ -279,7 +284,26 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onFovModifier(ComputeFovModifierEvent event) {
-		MidnightCleanupCinematic.correctFov(event);
+		var player = event.getPlayer();
+		var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+		float walking = player.getAbilities().getWalkingSpeed();
+		var cinematic = MidnightCleanupOpening.speedModifierId();
+		var melee = MeleeControlUtil.speedModifierId();
+		if (speed == null || walking == 0 || !speed.hasModifier(cinematic) && !speed.hasModifier(melee)) {
+			return;
+		}
+
+		var unlocked = new AttributeInstance(Attributes.MOVEMENT_SPEED, _ -> {
+		});
+		unlocked.replaceFrom(speed);
+		unlocked.removeModifier(cinematic);
+		unlocked.removeModifier(melee);
+		float actualFactor = ((float) speed.getValue() / walking + 1) / 2;
+		float unlockedFactor = ((float) unlocked.getValue() / walking + 1) / 2;
+		float corrected = event.getFovModifier() * unlockedFactor / actualFactor;
+		float delta = Mth.lerp(event.getFovScale(), 1, corrected)
+				- Mth.lerp(event.getFovScale(), 1, event.getFovModifier());
+		event.setNewFovModifier(event.getNewFovModifier() + delta);
 	}
 
 	@SubscribeEvent

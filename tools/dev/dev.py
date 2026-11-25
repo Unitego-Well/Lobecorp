@@ -501,7 +501,7 @@ def main():
     parser.add_argument("--request", help="UTF-8 JSON request, or - for stdin")
     parser.add_argument("--args", default="{}", help="Small JSON args; prefer request file for code")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--offset", type=int)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--format", choices=["summary", "json", "full"], default="summary")
     opts = parser.parse_args()
@@ -525,7 +525,9 @@ def main():
         if not isinstance(req, dict):
             raise Failure("INVALID_REQUEST", "Top-level request must be an object")
         req.setdefault("limit", opts.limit if opts.limit is not None else (500 if opts.format == "full" else 20))
-        req.setdefault("offset", opts.offset)
+        if opts.offset is not None and "offset" in req and req["offset"] != opts.offset:
+            raise Failure("INVALID_PAGE", "Request offset and --offset disagree")
+        req.setdefault("offset", opts.offset or 0)
         if opts.apply:
             req["apply"] = True
         runner = Runner(root, opts.endpoint, opts.timeout)

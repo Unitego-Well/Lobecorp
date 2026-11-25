@@ -85,6 +85,7 @@ Get-Content -Raw -Encoding UTF8 request.json | python tools/dev/dev.py --request
 - --format full：缩进JSON，默认最多500条，不是无限输出。--limit 1..500与--offset N控制响应切片。
 - IDEA文本结果items单位为响应行，total仅表示后端已返回行数；后端maxResults截断独立存在，可能写在正文，不是全项目精确总数。
 - 只读请求和预览可以按 `continuation.offset` 重查下一页。带 `apply` 的文件修改、语义重构，以及包含这些操作的批次，一次返回全部已执行项和失败信息，摘要模式也保留完整回执。这类请求的非零 `offset` 会在任何操作执行前返回 `INVALID_PAGE`。
+- 请求文件与命令行同时提供 `offset` 时，两者必须相同。值冲突会在分派前返回 `INVALID_PAGE`，避免原请求中的零偏移掩盖续页操作。
 - read行范围在单个item内，用start/count续读；range_truncated标明后续行。search达到maxMatches时warnings注明总量只是已收集值。
 - 默认超时30秒，--timeout范围(0,300]，分别用于每次子进程/HTTP操作，不是整批全局时限。
 

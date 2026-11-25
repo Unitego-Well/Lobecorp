@@ -128,7 +128,10 @@ public class LangHandler {
 		}
 
 		public void add(String key, String txt) {
-			map.put(key, txt);
+			var previous = map.putIfAbsent(key, txt);
+			if (previous != null && !previous.equals(txt)) {
+				throw new IllegalStateException("翻译键存在不同文案：" + key + "（" + previous + " / " + txt + "）");
+			}
 		}
 
 		public void tagKey(TagKey<?> key, String txt) {

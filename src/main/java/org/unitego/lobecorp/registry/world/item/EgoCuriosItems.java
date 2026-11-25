@@ -38,7 +38,8 @@ public interface EgoCuriosItems {
 					.prudence(-2)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.syrinx_curios.description.0", "受到精神伤害时，减少5%的精神损耗。", "受到精神伤害时，减少5%的精神损耗。"))
+						TranslationRegistry.register("item.lobecorp.syrinx_curios.description.0",
+								"Lose 5% less Rationality when taking Spirit Damage.", "受到精神伤害时，减少5%的精神损耗。"))
 					.component(new SpiritDamageReductionComponent(0.95F))
 					.factory(EgoCurioItem::new));
 
@@ -93,7 +94,9 @@ public interface EgoCuriosItems {
 					.prudence(-10)
 					.justice(20, 20, 20)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.discord_curios.description.0", "每受到一次不会导致死亡或恐慌的伤害，都有8%的概率免疫此次伤害。", "每受到一次不会导致死亡或恐慌的伤害，都有8%的概率免疫此次伤害。"))
+						TranslationRegistry.register("item.lobecorp.discord_curios.description.0",
+								"Each hit that would cause neither death nor panic has an 8% chance to deal no damage.",
+								"每受到一次不会导致死亡或恐慌的伤害，都有8%的概率免疫此次伤害。"))
 					.pending(CurioPendingTranslationKeys.DISCORD_PANIC)
 					.component(new NonlethalImmunityComponent(0.08F))
 					.factory(EgoCurioItem::new));
@@ -105,7 +108,9 @@ public interface EgoCuriosItems {
 					.prudence(5)
 					.justice(0, 0, 5)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.pink_curios.description.0", "装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。", "装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。"),
+						TranslationRegistry.register("item.lobecorp.pink_curios.description.0",
+								"Wearing the full Pink E.G.O set increases the Pink E.G.O weapon's attack power by 15%.",
+								"装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。"),
 						TranslationRegistry.register("item.lobecorp.pink_curios.description.1", "Weapon and armor synergy is available.", "武器与护甲联动已接通。"))
 					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.PINK, EgoArmorItems.PINK_SUIT), 0, 1.15F))
 					.factory(EgoCurioItem::new));
@@ -145,7 +150,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0", "对异想体“一罪与百善”进行工作的成功率提高10%", "对异想体“一罪与百善”进行工作的成功率提高10%"),
+						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0",
+								"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
+								"对异想体“一罪与百善”进行工作的成功率提高10%"),
 						TranslationRegistry.register("item.lobecorp.penitence_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
 					.factory(EgoCurioItem::new));
 
@@ -212,7 +219,8 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.inspired_bravery_blue_curios.description.0", "勇气愈发强大，一切都成为可能！", "勇气愈发强大，一切都成为可能！"))
+						TranslationRegistry.register("item.lobecorp.inspired_bravery_blue_curios.description.0",
+								"As courage grows, anything becomes possible!", "勇气愈发强大，一切都成为可能！"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RECKLESS_FOOLISHNESS_BLUE = LcItems.register(REGISTER, "reckless_foolishness_blue_curios", "Reckless Foolishness Blue", "匹夫之勇",
@@ -222,7 +230,8 @@ public interface EgoCuriosItems {
 					.prudence(-5)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_blue_curios.description.0", "充满勇气的战士时刻准备着冲锋陷阵！", "充满勇气的战士时刻准备着冲锋陷阵！"))
+						TranslationRegistry.register("item.lobecorp.reckless_foolishness_blue_curios.description.0",
+								"A brave warrior is always ready to charge into battle!", "充满勇气的战士时刻准备着冲锋陷阵！"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RECKLESS_FOOLISHNESS_ORANGE = LcItems.register(REGISTER, "reckless_foolishness_orange_curios", "Reckless Foolishness Orange", "匹夫之勇",
@@ -232,7 +241,8 @@ public interface EgoCuriosItems {
 					.prudence(-10)
 					.justice(15, 15, 15)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_orange_curios.description.0", "过度的勇气可能会铸成大错。", "过度的勇气可能会铸成大错。"))
+						TranslationRegistry.register("item.lobecorp.reckless_foolishness_orange_curios.description.0",
+								"Too much courage can lead to a terrible mistake.", "过度的勇气可能会铸成大错。"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RECKLESS_FOOLISHNESS_RED = LcItems.register(REGISTER, "reckless_foolishness_red_curios", "Reckless Foolishness Red", "匹夫之勇",
@@ -242,7 +252,8 @@ public interface EgoCuriosItems {
 					.prudence(-20)
 					.justice(20, 20, 20)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_red_curios.description.0", "匹夫之勇，终将葬送一切。", "匹夫之勇，终将葬送一切。"))
+						TranslationRegistry.register("item.lobecorp.reckless_foolishness_red_curios.description.0",
+								"Reckless bravado will cost you everything.", "匹夫之勇，终将葬送一切。"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BLACK_SWAN = LcItems.register(REGISTER, "black_swan_curios", "Black Swan", "黑天鹅",
@@ -329,7 +340,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(4, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.0", "穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）", "穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
+						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.0",
+								"While wearing the Silent Orchestra's full E.G.O armor set, absorb all Spirit Damage and recover that much Rationality instead.",
+								"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
 					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
@@ -342,7 +355,8 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(4, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0", "洞察工作的成功率提高3%", "洞察工作的成功率提高3%"),
+						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
+								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"),
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
 					.factory(EgoCurioItem::new));
@@ -363,7 +377,8 @@ public interface EgoCuriosItems {
 					.enderMask(true)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0", "压迫工作的成功率提高6%", "压迫工作的成功率提高6%"),
+						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0",
+								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"),
 						TranslationRegistry.register("item.lobecorp.justitia_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
 					.factory(EgoCurioItem::new));
 
@@ -420,7 +435,8 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.mimicry_curios.description.0", "生命值治疗效果提高5%", "生命值治疗效果提高5%"))
+						TranslationRegistry.register("item.lobecorp.mimicry_curios.description.0",
+								"Increases healing received by 5%.", "生命值治疗效果提高5%"))
 					.component(new HealingBonusComponent(1.05F))
 					.factory(EgoCurioItem::new));
 
@@ -443,9 +459,12 @@ public interface EgoCuriosItems {
 					.fortitude(6)
 					.prudence(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.0", "玫瑰盛开...雪宫崩塌...", "玫瑰盛开...雪宫崩塌..."),
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.1", "欢笑的人们不曾记得...", "欢笑的人们不曾记得..."),
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.2", "在那有位沉睡的美人...", "在那有位沉睡的美人..."))
+						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.0",
+								"The roses bloom... the palace of snow crumbles...", "玫瑰盛开...雪宫崩塌..."),
+						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.1",
+								"The laughing people never remembered...", "欢笑的人们不曾记得..."),
+						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.2",
+								"the beauty who lay sleeping there...", "在那有位沉睡的美人..."))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> THE_SWORD_SHARPENED_WITH_TEARS = LcItems.register(REGISTER, "the_sword_sharpened_with_tears_curios", "The Sword Sharpened With Tears", "盈泪之剑",
@@ -486,7 +505,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0", "持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。", "持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"),
+						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0",
+								"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
+								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"),
 						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.1", "Pending: containment work success and speed modifiers.", "待接入：收容工作成功率、工作速度降低10点"))
 					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
@@ -507,7 +528,9 @@ public interface EgoCuriosItems {
 					.prudence(-5)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.0", "持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。", "持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。"),
+						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.0",
+								"Holding the Magic Bullet E.G.O weapon increases both maximum and minimum attack power by 3 points.",
+								"持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。"),
 						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.1", "Magic Bullet weapon damage increases by 3.", "魔弹武器伤害提高3点。"))
 					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.MAGIC_BULLET, null), 3, 1))
 					.factory(EgoCurioItem::new));
@@ -532,7 +555,8 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.temperance(3, 3)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0", "每隔一段时间为佩戴者恢复少量生命值。", "每隔一段时间为佩戴者恢复少量生命值。"),
+						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0",
+								"Periodically restores a small amount of the wearer's health.", "每隔一段时间为佩戴者恢复少量生命值。"),
 						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
 					.pending(CurioPendingTranslationKeys.OUR_GALAXY_RECOVERY)
 					.factory(EgoCurioItem::new));
@@ -567,7 +591,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.noise_curios.description.0", "穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。", "穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),
+						TranslationRegistry.register("item.lobecorp.noise_curios.description.0",
+								"Wearing the full Noise E.G.O armor set lowers maximum Rationality by 10 points and raises attack speed by 10 points.",
+								"穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),
 						TranslationRegistry.register("item.lobecorp.noise_curios.description.1", "Matching armor enables the rationality and attack speed synergy.", "配套护甲的精神上限与攻速联动已接通。"))
 					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(null, EgoArmorItems.NOISE_SUIT),
 							LcAttributes.MAX_RATIONALITY, Lobecorp.id("equipment/noise_spirit"), -10))
@@ -591,7 +617,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.0", "持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。", "持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。"),
+						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.0",
+								"Holding the Green Stem E.G.O weapon increases both maximum and minimum attack power by 5 points.",
+								"持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。"),
 						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.1", "Green Stem weapon damage increases by 5.", "绿色枝干武器伤害提高5点。"))
 					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.GREEN_STEM, null), 5, 1))
 					.factory(EgoCurioItem::new));
@@ -624,7 +652,8 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0", "本能工作的成功率提高6%", "本能工作的成功率提高6%"),
+						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0",
+								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"),
 						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.1", "Pending: required weapon, armor or containment system is unavailable.", "待接入：依赖尚未实现的异想体收容工作系统"))
 					.factory(EgoCurioItem::new));
 
@@ -717,8 +746,11 @@ public interface EgoCuriosItems {
 					.temperance(7, 7)
 					.justice(7, 7, 7)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.0", "人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。", "人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。"),
-						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.1", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？"),
+						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.0",
+								"At last the people overcame the darkness of twilight and stood ready to face the light of dawn.",
+								"人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。"),
+						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.1",
+								"Does birdsong still echo through that shadowy forest?", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？"),
 						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.2", "Pending: required weapon, armor or containment system is unavailable.", "待接入：收容工作成功率／速度属性"))
 					.factory(EgoCurioItem::new));
 

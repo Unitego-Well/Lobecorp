@@ -66,9 +66,9 @@
 
 四套来源几何、纹理与已有动画迁入标准GeckoLib资源目录：以爱与恨之名、魔弹、理解背饰、失乐园；`registry.client.item.CurioRenderers` 在客户端初始化登记。渲染复用GeckoLib护甲分段与父模型当前姿态，理解按槽位隐藏对侧触手，不在渲染后污染共享模型骨骼。
 
-来源仅有6张物品贴图（泣婴、圣宣、失乐园、魔弹、以爱与恨之名、理解背饰）；其余66件采用紫水晶碎片作为显式占位图标，尚未补画。不能将占位图标视为美术迁移完成。
+72 件饰品的 GUI 模型都引用 `textures/item/curio/<完整物品ID>.png`。旧项目的六张原图属于泣婴、圣宣、失乐园、魔弹、以爱与恨之名和理解背饰。当前工程另有无量、彼方的裂片、闪金冲锋、绿色枝干、伐木者、月光六张，共 12 张。其余 60 件保留各自的图标地址，可在该地址补图或由资源包提供。[列出缺图路径](resources-datagen.md#装备图标缺口)
 
-`CuriosGenerator` 使用锁定版本Curios的生成入口，输出槽位（内含玩家实体资格）与对应物品标签；`ItemModelProvider` 输出72个模型与物品定义；名称随注册项登记，说明与槽名归 `EgoCurioTranslationKeys`。运行JSON统一由Data任务写入生成目录，不手改输出。
+`CuriosGenerator` 生成槽位、玩家佩戴资格和物品标签；`CurioModelGenerator` 为每个注册项生成 GUI 模型及物品定义。名称及饰品专属说明的中英文随 `EgoCuriosItems` 登记，槽名和属性分组标题登记在 `EgoCurioTranslationKeys`。Data 将这些声明写入生成目录。
 
 ## 验证边界
 

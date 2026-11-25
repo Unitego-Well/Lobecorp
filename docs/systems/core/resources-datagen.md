@@ -34,7 +34,7 @@ LcSoundEvents与SweeperSoundEvents的运行时延迟注册和翻译登记保留�
 
 ## 翻译键递归发现（2026-11-10）
 
-ModGenerator.gatherData 在创建中英文 Provider 前调用 TranslationRegistry.export。该入口复用 NeoForge 对本模组的类扫描结果，以 TranslationRegistry 所在包加点号为前缀，递归选择名称以 TranslationKeys 结尾的类型，按完整类名排序后使用模组类加载器执行静态初始化。新增键类无需逐项导入或补充初始化清单；同名前缀的相邻包、其他模组及无关工具类不属于发现范围。
+`ModGenerator` 在创建中英文 Provider 前调用 `TranslationRegistry.init()`。它从 NeoForge 的本模组类扫描结果中选择翻译包及子包中名称以 `TranslationKeys` 结尾的类型，按完整类名排序后用模组类加载器初始化。
 
 初始化仍由常量声明调用 TranslationRegistry.register，文案继续经过 LangHandler 的 DataGen 门禁；没有新增客户端启动时的包扫描、反射字段写入或第二份文案来源。类型加载失败保留类名及原异常，生成输出只通过 Data 任务更新。
 
@@ -57,11 +57,47 @@ PhotonModelOutputConfig 的 14 个 Configurable 标签由 TranslationKeys.PHOTON
 | resources/ldlib2                                                                                                                                                                               | 编辑器导出/参考资源；是否进入发行包以实际资源引用与构建配置为准      |
 | lang/en_us.json、lang/zh_cn.json                                                                                                                                                               | 仓库手动翻译文件，不自动等同于运行时语言资源                         |
 | [ModGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ModGenerator.java)                                                                                                           | GatherData统一添加语言、声音、粒子、物品模型、伤害类型及实体/伤害/技能标签Provider |
-| TranslationKeys（历史引用：`src/main/java/org/unitego/lobecorp/util/TranslationKeys.java`；本检出无此文件或目录）、[LangHandler](../../../src/main/java/org/unitego/lobecorp/registry/translation/LangHandler.java)                 | 翻译键与语言登记来源                                                 |
+| [TranslationRegistry](../../../src/main/java/org/unitego/lobecorp/registry/translation/TranslationRegistry.java)、[LangHandler](../../../src/main/java/org/unitego/lobecorp/registry/translation/LangHandler.java) | 翻译键与分语言登记表 |
 | [BasicLangGenerator](../../../src/main/java/org/unitego/lobecorp/generator/lang/BasicLangGenerator.java)                                                                                          | 手动条目合并与 LangSet 输出                                          |
-| [ParticleGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ParticleGenerator.java)、[ItemModelProvider](../../../src/main/java/org/unitego/lobecorp/generator/ItemModelProvider.java) | 粒子描述与物品模型生成                                               |
+| [ParticleGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ParticleGenerator.java)、[ItemModelProvider](../../../src/main/java/org/unitego/lobecorp/generator/model/ItemModelProvider.java) | 粒子描述与物品模型生成 |
 
-TranslationKeys.init 在生成入口初始化集中翻译定义；LangHandler.creates 在数据生成环境登记名称，Supplier 保留注册对象延迟访问。粒子生成源覆盖Slash、Blood、短烟及五种女皇精灵描述；HORDE_CLEANUP使用特殊Provider，不依赖精灵描述JSON。
+装备名称与专属说明在所属物品或套装的注册声明中提供。共享的普通攻击和瞄准说明由 `ItemTooltipTranslationKeys` 各登记一次，技能引用对应常量。`LangHandler.LangSet` 接受同键同文案的重复调用，遇到同一语言、同一键的不同文案时会报告冲突并保留首次登记的值。
+
+原有 66 条武器说明、63 条套装说明和 23 条饰品说明在 `TranslationRegistry.register(key, english, chinese)` 的两个语言参数中传入了同一段中文。修订直接补译英文参数。逐键对照原登记确认 152 个键及中文原文一致，英译保留全部 14 处数字和百分比。这批文案没有格式占位符。手写翻译的占位符、换行和无效条目处理由[语言生成回归测试](../../../src/test/java/org/unitego/lobecorp/generator/lang/BasicLangGeneratorTest.java)覆盖。
+
+粒子生成源覆盖 Slash、Blood、短烟及五种女皇精灵描述。`HORDE_CLEANUP` 使用特殊 Provider，不依赖精灵描述 JSON。
+
+## 装备图标缺口
+
+Data 为每个装备 GUI 模型生成 `layer0` 纹理引用。武器和饰品使用完整物品 ID，护甲使用部位物品 ID。内置 PNG 或资源包可以按同一地址提供贴图。穿戴和手持 Geo 纹理使用模型的 UV 展开，不能当作平面图标。
+
+2026-11-25 将注册声明、模型输出和同路径 PNG 交叉核对，得到以下内置资源库存。旧项目两个装备模块中的同用途图标都已有对应文件。
+
+| 模型类别 | 平面模型 | 已有图标 | 缺少图标 |
+|---|---:|---:|---:|
+| 武器（含测试武器悬钟和赤瞳太刀狩猎变体） | 71 | 42 | 29 |
+| 护甲（63 套，每套三件） | 189 | 6 | 183 |
+| 饰品 | 72 | 12 | 60 |
+| 合计 | 332 | 60 | 272 |
+
+在仓库根目录用 PowerShell 执行以下代码，可从最近一次 Data 输出列出缺少原图的目标路径。注册或模型生成规则变动后，先刷新 Data 输出，再复算清单。
+
+```powershell
+$source = 'src/main/resources'
+$generated = 'src/generated/resources'
+foreach ($category in 'weapon', 'armor', 'curio') {
+    $models = Get-ChildItem -LiteralPath "$generated/assets/lobecorp/models/item/$category" -Filter '*.json' -File -ErrorAction Stop
+    foreach ($model in $models) {
+        $layer = (Get-Content -LiteralPath $model.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).textures.layer0
+        if ($layer -like 'lobecorp:*') {
+            $texture = 'assets/lobecorp/textures/' + $layer.Substring('lobecorp:'.Length) + '.png'
+            if (!(Test-Path -LiteralPath "$source/$texture" -PathType Leaf) -and !(Test-Path -LiteralPath "$generated/$texture" -PathType Leaf)) {
+                "$source/$texture"
+            }
+        }
+    }
+}
+```
 
 ## 文件命名与运行定义
 
@@ -103,11 +139,9 @@ TranslationKeys.init 在生成入口初始化集中翻译定义；LangHandler.cr
 
 ## 手动语言合并的实际路径
 
-BasicLangGenerator.mergeManualEntries 使用 user.dir 的父目录，再拼接 lang/<locale>.json。build.gradle.kts 的 Data 工作目录配置为
-run/data；若实际 user.dir 等于该目录，候选位置为 run/lang，而不是仓库根 lang。
+[英文](../../../lang/en_us.json)与[简体中文](../../../lang/zh_cn.json)是持续维护的手写输入。`BasicLangGenerator` 从 Data 的输出目录向上找到含 `settings.gradle.kts` 的工程根，读取其 `lang/<locale>.json`。标准输出 `src/generated/resources` 对应仓库根 `lang`。输出放在工程外时，通过 Data JVM 属性 `-Dlobecorp.manualLangDirectory=<语言目录>` 指定同一份输入。
 
-此处是源码路径公式和条件推导，尚未通过运行期读取证明手动文件已被合并。不要据此删除根 lang 文件或修改生成结果；需要调整合并逻辑时另行确认范围并检查实际
-Data 运行配置。
+文件使用 UTF-8。每份文件须为一个 JSON 对象，值为字符串，键在该文件内唯一。读取器验证整份文件后才交给语言 Provider；格式错误、非字符串值或重键都会中止该次生成并指出文件。缺少某种语言的手写文件时，仍输出该语言的注册文案。与注册声明共用的键由声明维护，Provider 会拒绝手写输入与登记表的重复键。
 
 ## 修改前检查
 

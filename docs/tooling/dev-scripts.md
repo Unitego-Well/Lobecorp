@@ -80,11 +80,11 @@ Get-Content -Raw -Encoding UTF8 request.json | python tools/dev/dev.py --request
 
 统一返回ok、operation、backend、items、total、truncated、continuation、warnings；失败附error.code/message/details。退出0表示当前请求成功，2表示失败；CLI参数解析错误也为2。batch任一子项失败时顶层ok=false，即使该项在分页外。
 
-- 默认--format summary：紧凑JSON，超过10000字符时明确output_truncated；此时items是输出预览，使用json/full恢复数据结构。
+- 默认 `--format summary` 返回紧凑 JSON。只读结果和预览超过 10000 字符时标记 `output_truncated`，可使用 `json` 或 `full` 获取完整数据结构。实际写操作直接返回完整回执。
 - --format json：不按字符裁剪，仍遵守条数分页；适合程序消费。
 - --format full：缩进JSON，默认最多500条，不是无限输出。--limit 1..500与--offset N控制响应切片。
 - IDEA文本结果items单位为响应行，total仅表示后端已返回行数；后端maxResults截断独立存在，可能写在正文，不是全项目精确总数。
-- continuation给下一次offset，调用时保留同一请求并更新offset。重新请求会重新查询，不保证跨修改快照一致；batch复用连接，不持久缓存。
+- 只读请求和预览可以按 `continuation.offset` 重查下一页。带 `apply` 的文件修改、语义重构，以及包含这些操作的批次，一次返回全部已执行项和失败信息，摘要模式也保留完整回执。这类请求的非零 `offset` 会在任何操作执行前返回 `INVALID_PAGE`。
 - read行范围在单个item内，用start/count续读；range_truncated标明后续行。search达到maxMatches时warnings注明总量只是已收集值。
 - 默认超时30秒，--timeout范围(0,300]，分别用于每次子进程/HTTP操作，不是整批全局时限。
 

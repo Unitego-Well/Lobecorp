@@ -53,6 +53,11 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 
 	public WeaponShotEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, InteractionHand hand,
 	                        WeaponAttackPlan plan, ProjectileShotComponent projectile) {
+		this(level, owner, weapon, owner.getItemInHand(hand), plan, projectile);
+	}
+
+	public WeaponShotEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack sourceStack,
+	                        WeaponAttackPlan plan, ProjectileShotComponent projectile) {
 		super(VirtualEntityTypes.WEAPON_SHOT.get(), level);
 		setPosition(owner.getEyePosition());
 		setLifetime(projectile.lifetime());
@@ -66,7 +71,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 		this.damage = plan.amounts();
 		this.channels = List.copyOf(plan.channels());
 		this.finished = new boolean[damage.length];
-		this.sourceStack = owner.getItemInHand(hand).copy();
+		this.sourceStack = sourceStack.copy();
 		for (int index = 0; index < damage.length; index++) {
 			struck.add(new HashSet<>());
 		}

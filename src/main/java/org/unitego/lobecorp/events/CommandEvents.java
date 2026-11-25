@@ -26,8 +26,10 @@ public class CommandEvents {
 				event.getDispatcher().register(Commands.literal("pit_smoke").executes(context -> {
 					var player = context.getSource().getPlayerOrException();
 					var weapon = EgoWeaponItems.MAGIC_BULLET.get();
-					MagicBulletEffect.fire(context.getSource().getLevel(), player, weapon, InteractionHand.MAIN_HAND,
-							weapon.plan(player, 4, player.getMainHandItem()));
+					var held = player.getMainHandItem();
+					var source = held.is(weapon) ? held.copy() : weapon.getDefaultInstance();
+					MagicBulletEffect.SHOT.shootFrom(context.getSource().getLevel(), player, weapon, InteractionHand.MAIN_HAND,
+							source, weapon.plan(player, 4, source));
 					return 1;
 				}));
 			}

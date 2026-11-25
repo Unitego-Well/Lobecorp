@@ -20,7 +20,7 @@
 
 远程射击先复制本次来源栈，用这份副本构建攻击计划，再传递实际手位、同一份栈和已选通道。`IWeaponShot.shoot(level, owner, weapon, hand, plan)` 保留五参函数式接口，已有实现和方法引用继续收到原手位和计划。需要来源快照的扩展可实现 `IWeaponShot.WithSource.shootFrom`。若直接用旧五参入口调用这类实现，它会在发射时复制指定手上的物品；需要跨越计划与发射间隔的调用方应在构建计划时保留副本，并传给 `shootFrom`。
 
-失乐园尖刺在第 8 刻使用发射时的来源栈和已选通道结算。固定伤害、减速和恢复规则沿用技能定义。普通多段伤害也将首段的来源栈和通道传给后续段。
+失乐园尖刺在第 8 刻使用发射时的来源栈和已选通道结算。固定伤害、减速和恢复规则沿用技能定义。魔弹穿透时使用本发计划中的通道，默认武器提供侵蚀伤害。普通多段伤害也将首段的来源栈和通道传给后续段。五参扩展的双手调用、显式来源与计划共用快照，以及旧入口发射时取栈的回归见 [WeaponShotContractTest](../../../src/test/java/org/unitego/lobecorp/world/item/component/weapon/WeaponShotContractTest.java)。
 
 `TestItems.SUSPENDED_BELL` 注册 `lobecorp:suspended_bell_weapon`，在工具创造栏提供。悬钟作为测试物品验证逐次出招、前摇替换、中途折摆、蓄摆释放和虚拟飞锤；其数据不作为正式武器平衡依据。模型与动作在 `geckolib/.../suspended_bell`，飞锤模型在服务端动画资源中，使用原版金块纹理。原有武器资源缺口继续单列。
 

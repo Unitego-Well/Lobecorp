@@ -70,7 +70,7 @@ public class EgoWeaponEventUtil {
 		EgoWeaponEffectUtil.hit(attacker, target, context.weapon(), actual);
 		if (context.plan().damage().size() > 1 && attacker.level() instanceof ServerLevel level && target.isAlive()) {
 			SkillVirtualEntities.add(new WeaponBurstEffect(level, attacker, target, context.weapon(),
-					context.plan().amounts(), context.plan().channels()));
+					context.plan(), context.stack()));
 		}
 	}
 

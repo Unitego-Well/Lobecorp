@@ -21,6 +21,7 @@ import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
+import org.unitego.lobecorp.world.item.component.weapon.IWeaponShot;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
@@ -32,6 +33,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public class MagicBulletEffect extends DynamicVirtualEntity {
+	public static final IWeaponShot.WithSource SHOT = (level, owner, weapon, _, sourceStack, plan) ->
+			fire(level, owner, weapon, sourceStack, plan);
 	public static final int LIFETIME = 20;
 	public static final double RADIUS = 0.14;
 	public static final double SPEED = 3.0;
@@ -43,6 +46,7 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 	private final Set<BlockPos> perforated = new HashSet<>();
 	private @Nullable IEgoWeapon weapon;
 	private ItemStack sourceStack = ItemStack.EMPTY;
+	private List<LcDamageType> channels = List.of();
 	private float damage;
 	private Vec3 direction = Vec3.ZERO;
 	private Vec3 launch = Vec3.ZERO;
@@ -55,6 +59,11 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 
 	public static void fire(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, InteractionHand hand,
 	                        WeaponAttackPlan plan) {
+		fire(level, owner, weapon, owner.getItemInHand(hand), plan);
+	}
+
+	public static void fire(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack sourceStack,
+	                        WeaponAttackPlan plan) {
 		var bullet = new MagicBulletEffect(VirtualEntityTypes.MAGIC_BULLET.get(), level);
 		bullet.setSource(owner);
 		bullet.setLifetime(LIFETIME + TRAIL_LIFETIME);
@@ -63,7 +72,8 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 		bullet.setPosition(bullet.launch);
 		bullet.setVelocity(bullet.direction.scale(SPEED));
 		bullet.weapon = weapon;
-		bullet.sourceStack = owner.getItemInHand(hand).copy();
+		bullet.sourceStack = sourceStack.copy();
+		bullet.channels = plan.channels();
 		bullet.damage = plan.damage().getFirst();
 		SkillVirtualEntities.add(bullet);
 	}
@@ -153,7 +163,7 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 				continue;
 			}
 			var cut = MagicBulletCutPayload.entity(server, target, contact, direction);
-			EgoWeaponUtil.damageAt(owner, target, weapon, damage, true, List.of(LcDamageType.EROSION), sourceStack, contact);
+			EgoWeaponUtil.damageAt(owner, target, weapon, damage, true, channels, sourceStack, contact);
 			PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, cut);
 		}
 	}

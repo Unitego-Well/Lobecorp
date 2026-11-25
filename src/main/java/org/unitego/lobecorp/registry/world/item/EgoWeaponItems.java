@@ -686,7 +686,7 @@ public interface EgoWeaponItems {
 			.speed(2.33)
 			.requirements(VirtueRequirements.fromLegacy(0, 0, 3, 0, 0))
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.EROSION), WeaponDamageTypes.Selection.FIXED))
-			.attack(new RangedAttackDefinition(MagicBulletEffect.RANGE, MagicBulletEffect::fire,
+			.attack(new RangedAttackDefinition(MagicBulletEffect.RANGE, MagicBulletEffect.SHOT,
 					RangedAttackDefinition.HandPolicy.MAIN_HAND, true))
 			.component(new RepeatedAttackComponent(1))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.FRIENDLY_FIRE)));

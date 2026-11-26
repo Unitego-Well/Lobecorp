@@ -4,8 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import org.spongepowered.asm.mixin.Mixin;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 @Mixin(ModularUI.class)
 public class ModularUIMixin {

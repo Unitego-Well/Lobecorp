@@ -203,7 +203,7 @@ Order/orderInLayer 是绘制顺序配置，不是世界空间距离。先后绘�
 | Alpha                 | 覆盖/混合权重，与 RGB 和光照分开                           |
 | Blend                 | RGB 与 Alpha 分别使用源/目标因子；两组因子作用不同         |
 
-本项目的[PhotonViewDepthSortUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonViewDepthSortUtil.java)
+本项目的[PhotonViewDepthSortUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/render/PhotonViewDepthSortUtil.java)
 登记开启视深排序的发射器绘制作业，普通和实例化提交均接入。在同一 orderInLayer 的连续组内，标记槽位按视深从远到近重排；未标记槽位和不同
 Order 分组保留。
 发射器提交时计算深度，弱键映射避免跨帧强持有绘制作业及 GPU 资源；当前工具没有显式每帧清空方法，也没有按 TRANSLUCENT 层筛选登记。
@@ -244,7 +244,7 @@ Alpha 目标因子不会解决 RGB 的叠色或深度遮挡。关闭深度测试
 
 锁定 Photon 26.1.2.2 的作业在每个 stage 内先按 Order、再按发射器距离排序；不同材质/作业的整个纹理面排序不能正确表达相交几何的逐像素关系。MaterialSetting 默认 depthMask=false，Layer.Opaque 选择阶段也不自动替代材质深度设置。直接开启整张透明纹理的深度写入，会把未达到真正不透明的区域也写入缓冲，从而阻挡后方粒子。这些是源码确认的机制，不声称已定位用户每种特效文件的全部视觉问题。
 
-[PhotonOcclusionUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonOcclusionUtil.java)在发射器烘焙提交后按作业身份登记。CPU 作业使用单独 RenderType，实例化作业使用单独 Programs，防止原合批将开启/关闭配置混在一起；材质 Uniform 读取回到原 RenderType，原纹理、MaskWrite、实例位置偏移、布局和几何缓冲保留。
+[PhotonOcclusionUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/render/PhotonOcclusionUtil.java)在发射器烘焙提交后按作业身份登记。CPU 作业使用单独 RenderType，实例化作业使用单独 Programs，防止原合批将开启/关闭配置混在一起；材质 Uniform 读取回到原 RenderType，原纹理、MaskWrite、实例位置偏移、布局和几何缓冲保留。
 
 [PhotonWorldRenderStateMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/render/client/PhotonWorldRenderStateMixin.java)在原上传和 scene capture 完成后、所有主颜色绘制前调用[PhotonOcclusionDrawUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonOcclusionDrawUtil.java)。同一 drain 的全部标记作业先写深度，再由原顺序绘制颜色，不按 Order 分段预写；否则后绘制的前方加法颜色无法撤销已混入的后方颜色。CPU baseVertex 必须累计所有原 fast jobs，包括未标记项，才能与原 ring-buffer 上传顺序一致。
 

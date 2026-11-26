@@ -7,8 +7,9 @@ import com.google.gson.JsonPrimitive;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.*;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

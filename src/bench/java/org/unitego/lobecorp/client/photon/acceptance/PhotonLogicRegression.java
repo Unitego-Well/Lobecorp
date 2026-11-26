@@ -10,7 +10,7 @@ import com.lowdragmc.photon.gui.editor.FXEditor;
 import net.minecraft.client.Minecraft;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -29,7 +29,6 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
 
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.ManagementFactory;

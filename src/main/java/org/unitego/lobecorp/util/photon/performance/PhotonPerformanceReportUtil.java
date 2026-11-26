@@ -5,7 +5,8 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.*;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.*;
 
 import java.io.BufferedWriter;
 import java.io.IOException;

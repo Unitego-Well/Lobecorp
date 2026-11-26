@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.editor.automation;
+package org.unitego.lobecorp.client.photon.editor.automation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -20,10 +20,13 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.client.photon.editor.PhotonProjectRawAccess;
-import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
+import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectEditUtil;
+import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectFileUtil;
+import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectJsonUtil;
+import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectViewUtil;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;

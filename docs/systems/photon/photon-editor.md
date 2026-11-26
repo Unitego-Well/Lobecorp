@@ -357,7 +357,7 @@ startControl、startBehavior、endControl、endBehavior、clearOnRestart；缺�
 
 ## 系统剪贴板与资源编辑
 
-[PhotonSystemClipboardUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/clipboard/PhotonSystemClipboardUtil.java)
+[PhotonSystemClipboardUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonSystemClipboardUtil.java)
 将编辑器数据写成文本：
 协议前缀为 LOBECORP_PHOTON:1 加换行，后面是包含 kind 和 data 的 SNBT。数据按值复制，不保留源编辑器对象。文本上限 4 × 1024 ×
 1024 字符，条目上限 4096；对象/轨道恢复还检查递归深度、类型、有限值、锁定和引用合法性。

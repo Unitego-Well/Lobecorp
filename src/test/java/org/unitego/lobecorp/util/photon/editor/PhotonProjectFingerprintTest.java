@@ -2,7 +2,7 @@ package org.unitego.lobecorp.util.photon.editor;
 
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.clipboard;
+package org.unitego.lobecorp.client.photon.editor;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.client.Minecraft;

@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.render;
+package org.unitego.lobecorp.client.photon.render;
 
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.render.PhotonMaterialUniforms;
@@ -10,8 +10,8 @@ import com.lowdragmc.photon.client.render.PhotonWorldRenderState.Job;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import org.unitego.lobecorp.client.photon.render.PhotonOcclusionAccess;
 import org.unitego.lobecorp.config.photon.PhotonOcclusionConfig;
+import org.unitego.lobecorp.util.photon.render.PhotonOcclusionPipelineUtil;
 
 import javax.annotation.Nullable;
 import java.util.IdentityHashMap;
@@ -107,7 +107,7 @@ public class PhotonOcclusionUtil {
 		return wrapper;
 	}
 
-	static boolean hasMarks() {
+	public static boolean hasMarks() {
 		return !MARKS.isEmpty();
 	}
 

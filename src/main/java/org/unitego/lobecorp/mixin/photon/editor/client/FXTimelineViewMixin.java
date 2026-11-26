@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.client.photon.editor.*;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSubClipboardUtil;
-import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
+import org.unitego.lobecorp.client.photon.editor.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonTimelineClipboardUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTimelineUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonTimelineStateUtil;

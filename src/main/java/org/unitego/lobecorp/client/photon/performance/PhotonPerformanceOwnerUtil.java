@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.performance;
+package org.unitego.lobecorp.client.photon.performance;
 
 import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXRuntime;
@@ -11,9 +11,9 @@ import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.Job;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.jetbrains.annotations.Nullable;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Metric;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Node;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Metric;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Node;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 import java.lang.ref.WeakReference;
 import java.util.*;

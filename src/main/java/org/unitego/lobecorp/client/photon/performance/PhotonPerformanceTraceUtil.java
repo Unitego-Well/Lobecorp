@@ -1,9 +1,10 @@
-package org.unitego.lobecorp.util.photon.performance;
+package org.unitego.lobecorp.client.photon.performance;
 
 import com.sun.management.ThreadMXBean;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.jetbrains.annotations.Nullable;
+import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceConfigUtil;
 
 import java.lang.management.ManagementFactory;
 import java.lang.ref.ReferenceQueue;

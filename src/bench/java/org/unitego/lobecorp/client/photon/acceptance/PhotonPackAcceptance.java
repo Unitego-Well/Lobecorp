@@ -22,7 +22,7 @@ import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument.Kind;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
-import org.unitego.lobecorp.util.resource.PhotonAcceptancePackResourcesUtil;
+import org.unitego.lobecorp.client.photon.resource.PhotonAcceptancePackResourcesUtil;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

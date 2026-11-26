@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceGpu;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceOwnerUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceOwnerUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 import java.util.List;
 

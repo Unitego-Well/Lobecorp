@@ -9,11 +9,12 @@ import net.minecraft.nbt.CompoundTag;
 import org.unitego.lobecorp.client.photon.editor.PhotonNamedAuthoringSession;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedHandle;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedRuntime;
 import org.unitego.lobecorp.client.photon.playback.PhotonProjectPreviewAccess;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil.Handle;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedTrackAuthoringUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
 

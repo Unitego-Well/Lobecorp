@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.entity.skill;
+package org.unitego.lobecorp.world.entity.skill;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;

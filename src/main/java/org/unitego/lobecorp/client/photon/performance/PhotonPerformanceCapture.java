@@ -11,9 +11,9 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.performance.*;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.View;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Mode;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.View;
 
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;

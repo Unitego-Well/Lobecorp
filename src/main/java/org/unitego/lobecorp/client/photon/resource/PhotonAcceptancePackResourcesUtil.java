@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.resource;
+package org.unitego.lobecorp.client.photon.resource;
 
 import com.lowdragmc.lowdraglib2.Platform;
 import net.minecraft.resources.Identifier;
@@ -10,8 +10,7 @@ import net.minecraft.server.packs.repository.KnownPack;
 import net.minecraft.server.packs.resources.IoSupplier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
-import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
+import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 
 import java.io.IOException;
 import java.io.InputStream;

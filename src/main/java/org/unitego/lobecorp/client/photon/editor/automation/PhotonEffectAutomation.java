@@ -15,7 +15,7 @@ import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandE
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.*;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil.Handle;
 import xyz.langyo.minecraft.mcp.common.ControlModeHelper;
 
 import java.nio.charset.StandardCharsets;

@@ -4,7 +4,7 @@
 
 编写日期：2026-10-19。状态：用户已授权完整实施；采样接入、工具界面与指挥家鼠标链已有运行证据，首项能力查询优化已做局部对照；完整验收与关键优化仍未完成。
 
-初版按源码只读调查与 Markdown 计划编写完成。后续目标为“开始执行”，已新增[底层记录器](../../../src/main/java/org/unitego/lobecorp/util/photon/performance/PhotonPerformanceTraceUtil.java)与[八项专项测试](../../../src/test/java/org/unitego/lobecorp/util/photon/performance/PhotonPerformanceTraceUtilTest.java)，尚未接入游戏、模型、动画或时间轴调用。
+初版按源码只读调查与 Markdown 计划编写完成。后续目标为“开始执行”，已新增[底层记录器](../../../src/main/java/org/unitego/lobecorp/client/photon/performance/PhotonPerformanceTraceUtil.java)与[八项专项测试](../../../src/test/java/org/unitego/lobecorp/util/photon/performance/PhotonPerformanceTraceUtilTest.java)，尚未接入游戏、模型、动画或时间轴调用。
 
 上述为初期状态记录。用户后续明确选择 A，授权冲突已解决。当前采样已接入对象、模型、动画、时间轴和指挥链；面板、帧图/区间分析、GPU 批次/Bloom 与容量截断已接入并完成部分运行检查，完整编译/Data 已成功。本轮底层 23/23、导出 3/3、区间 11/11、后台任务 3/3 通过；动画 frame、命名标签与双向上下文已部分运行验收，另有汇总动画自测查询失败，未计通过；原生合成帧图输入、GPU 页、模式重置和屏幕关闭已有功能证据。选定实例/子树的采样控制、完整冷热/真实时间轴交互、开销校准和进一步关键优化仍未完成。能力查询和同点 seek 的首项优化仅有局部前后证据，不作为最终性能验收。逐项状态见[工具状态](../../tooling/photon/photon-performance-tool.md)与[修改记录](../../records/changes.md)，不能将源码、菜单 fixture 或专项测试替代完整验收。
 

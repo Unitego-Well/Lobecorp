@@ -7,8 +7,8 @@ import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.unitego.lobecorp.client.photon.performance.IPhotonPerformanceInstrumentation;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 @Mixin(GameRenderer.class)
 public class FrameProfileMixin implements IPhotonPerformanceInstrumentation {

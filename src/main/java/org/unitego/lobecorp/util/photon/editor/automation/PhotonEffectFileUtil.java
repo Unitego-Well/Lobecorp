@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 import org.unitego.lobecorp.client.photon.model.project.PhotonExportDefinition;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonEffectEditorAccessor;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonDirectoryPackAccessor;
@@ -24,7 +25,7 @@ import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil.Handle;
 import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 
 import java.io.IOException;

@@ -1,7 +1,7 @@
-package org.unitego.lobecorp.util.photon.performance;
+package org.unitego.lobecorp.client.photon.performance;
 
 import org.jetbrains.annotations.Nullable;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 import java.util.*;
 

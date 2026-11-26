@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.render;
+package org.unitego.lobecorp.client.photon.render;
 
 import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
@@ -6,7 +6,6 @@ import com.lowdragmc.photon.client.render.PhotonCameraUtils;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
 import net.minecraft.client.Camera;
 import org.joml.Vector3f;
-import org.unitego.lobecorp.client.photon.render.PhotonViewDepthSortAccess;
 
 import java.util.*;
 

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.unitego.lobecorp.conductor.control.ConductorMovement;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
-import org.unitego.lobecorp.util.entity.skill.MeleeApproachUtil;
+import org.unitego.lobecorp.world.entity.skill.MeleeApproachUtil;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin {

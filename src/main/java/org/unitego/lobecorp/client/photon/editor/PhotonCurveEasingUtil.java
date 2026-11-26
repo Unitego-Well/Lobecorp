@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.editor;
+package org.unitego.lobecorp.client.photon.editor;
 
 import com.lowdragmc.lowdraglib2.configurator.ui.ConfiguratorGroup;
 import com.lowdragmc.lowdraglib2.configurator.ui.SelectorConfigurator;
@@ -18,9 +18,12 @@ import com.lowdragmc.photon.gui.editor.view.timeline.TimelineContext;
 import dev.vfyjxf.taffy.style.TaffyDimension;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.util.photon.editor.PhotonCurveEditUtil;
+import org.unitego.lobecorp.util.photon.editor.PhotonEditorTimelineUtil;
+import org.unitego.lobecorp.util.photon.editor.PhotonEditorTooltipUtil;
+import org.unitego.lobecorp.util.photon.editor.PhotonScaleCurveUtil;
 
 import java.util.*;
 import java.util.function.Consumer;

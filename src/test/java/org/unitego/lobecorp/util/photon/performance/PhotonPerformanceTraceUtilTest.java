@@ -2,10 +2,11 @@ package org.unitego.lobecorp.util.photon.performance;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Capture;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Event;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Capture;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Event;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Mode;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 import java.util.ArrayList;
 import java.util.List;

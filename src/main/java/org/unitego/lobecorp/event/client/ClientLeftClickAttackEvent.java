@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.event;
+package org.unitego.lobecorp.event.client;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.bus.api.Event;

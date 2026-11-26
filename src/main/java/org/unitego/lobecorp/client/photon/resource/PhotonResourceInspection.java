@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.compat;
+package org.unitego.lobecorp.client.photon.resource;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.nbt.*;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
+import org.unitego.lobecorp.util.photon.compat.PhotonResourceJsonUtil;
 
 import java.io.IOException;
 import java.util.ArrayList;

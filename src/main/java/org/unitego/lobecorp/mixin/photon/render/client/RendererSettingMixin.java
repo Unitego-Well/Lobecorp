@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.unitego.lobecorp.client.photon.render.PhotonFixedRenderAccess;
 import org.unitego.lobecorp.client.photon.render.PhotonOcclusionAccess;
 import org.unitego.lobecorp.client.photon.render.PhotonViewDepthSortAccess;
-import org.unitego.lobecorp.config.photon.PhotonFixedRenderSettings;
+import org.unitego.lobecorp.client.photon.editor.PhotonFixedRenderSettings;
 import org.unitego.lobecorp.config.photon.PhotonOcclusionConfig;
 import org.unitego.lobecorp.registry.translation.PhotonTranslationKeys;
 

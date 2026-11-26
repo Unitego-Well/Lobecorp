@@ -3,6 +3,7 @@ package org.unitego.lobecorp.world.horde;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -41,6 +42,11 @@ public interface IHordeProfile {
 	}
 
 	public default boolean clearsDebris(HordeInstance instance) {
+		return false;
+	}
+
+	/// 判断属于该浪潮配置的事件参与者是否触发限时尸体清理（自身死亡或击杀目标）。
+	default boolean ownsTimedCorpse(Entity entity) {
 		return false;
 	}
 

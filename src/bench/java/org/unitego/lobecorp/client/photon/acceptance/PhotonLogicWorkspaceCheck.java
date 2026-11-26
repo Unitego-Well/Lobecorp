@@ -36,7 +36,7 @@ import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonCompositionExportUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectFileUtil;

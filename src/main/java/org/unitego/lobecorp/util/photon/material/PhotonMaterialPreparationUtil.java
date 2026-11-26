@@ -5,6 +5,7 @@ import com.lowdragmc.lowdraglib2.editor.resource.FilePath;
 import com.lowdragmc.lowdraglib2.editor.resource.IResourcePath;
 import com.lowdragmc.lowdraglib2.editor.resource.ResourceInstance;
 import com.lowdragmc.photon.gui.editor.resource.ShaderGraphResource;
+import org.unitego.lobecorp.client.photon.material.LazyBuiltinResourceProvider;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;

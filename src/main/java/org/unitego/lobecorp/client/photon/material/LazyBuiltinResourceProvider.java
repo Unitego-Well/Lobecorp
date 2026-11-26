@@ -1,9 +1,10 @@
-package org.unitego.lobecorp.util.photon.material;
+package org.unitego.lobecorp.client.photon.material;
 
 import com.lowdragmc.lowdraglib2.editor.resource.BuiltinResourceProvider;
 import com.lowdragmc.lowdraglib2.editor.resource.IResourcePath;
 import com.lowdragmc.lowdraglib2.editor.resource.ResourceInstance;
 import org.jetbrains.annotations.NotNull;
+import org.unitego.lobecorp.util.photon.material.PhotonMaterialPreparationUtil;
 
 import java.util.Iterator;
 import java.util.Map;

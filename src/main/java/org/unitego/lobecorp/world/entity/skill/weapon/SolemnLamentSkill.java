@@ -16,7 +16,7 @@ import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.state.EntityStateHandle;

@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.util.photon.compat;
 
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+
 import java.io.IOException;
 import java.util.*;
 

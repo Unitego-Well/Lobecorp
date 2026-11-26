@@ -17,9 +17,9 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceLimits;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;

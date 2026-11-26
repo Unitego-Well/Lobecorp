@@ -18,9 +18,9 @@ import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
 import org.unitego.lobecorp.util.photon.compat.PhotonResourceDependencyUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument.Kind;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceLimits;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument.Kind;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 import org.unitego.lobecorp.util.resource.PhotonAcceptancePackResourcesUtil;
 

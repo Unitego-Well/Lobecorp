@@ -20,8 +20,8 @@ import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandE
 import org.unitego.lobecorp.client.photon.model.project.PhotonExportDefinition;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonEffectEditorAccessor;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonDirectoryPackAccessor;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;

@@ -2,6 +2,8 @@ package org.unitego.lobecorp.util.photon.compat;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInventory;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
 
 import java.io.IOException;
 import java.nio.file.Files;

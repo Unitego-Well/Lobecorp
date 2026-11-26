@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.util.horde;
 
 /// 路线只上传六个有效浮点字；两份相对高度共用一个32位字。
-public class HordeGpuPacking {
+public class HordeGpuPackingUtil {
 	/// CPU路线保留原布局，避免改变粒子与调试采样的输入契约。
 	public static final int SOURCE_ROUTE_WORDS = 16;
 	public static final int ROUTE_WORDS = 6;

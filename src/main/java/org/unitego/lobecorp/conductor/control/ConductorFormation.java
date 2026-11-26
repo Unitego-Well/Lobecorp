@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 
 import java.util.*;

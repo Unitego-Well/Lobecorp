@@ -60,7 +60,7 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
-import org.unitego.lobecorp.event.ClientLeftClickAttackEvent;
+import org.unitego.lobecorp.event.client.ClientLeftClickAttackEvent;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;

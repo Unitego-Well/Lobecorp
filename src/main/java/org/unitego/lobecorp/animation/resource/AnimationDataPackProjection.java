@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.resource;
+package org.unitego.lobecorp.animation.resource;
 
 import com.google.gson.JsonParser;
 import net.minecraft.network.chat.Component;

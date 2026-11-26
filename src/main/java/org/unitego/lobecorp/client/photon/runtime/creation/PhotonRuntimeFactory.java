@@ -29,8 +29,6 @@ import org.unitego.lobecorp.mixin.photon.creation.client.EmitterLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.FXObjectLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.ParticleEmitterLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.TimelinePlayerLeaseAccessor;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
 import org.unitego.lobecorp.util.photon.creation.PhotonLeasePrivateResetUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectDefinitionUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimeCopyUtil;

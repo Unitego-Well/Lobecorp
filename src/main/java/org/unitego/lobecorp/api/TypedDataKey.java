@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util;
+package org.unitego.lobecorp.api;
 
 /// 用对象身份区分值的类型安全临时数据键。
 ///

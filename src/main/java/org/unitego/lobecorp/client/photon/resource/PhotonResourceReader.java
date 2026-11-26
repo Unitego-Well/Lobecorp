@@ -1,8 +1,9 @@
-package org.unitego.lobecorp.util.photon.compat;
+package org.unitego.lobecorp.client.photon.resource;
 
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument.Kind;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument.Kind;
+import org.unitego.lobecorp.util.photon.compat.PhotonResourceJsonUtil;
 
 import java.io.*;
 import java.nio.ByteBuffer;

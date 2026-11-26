@@ -10,8 +10,8 @@ import net.minecraft.server.packs.repository.KnownPack;
 import net.minecraft.server.packs.resources.IoSupplier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceLimits;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.IOException;
 import java.io.InputStream;

@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -21,6 +22,7 @@ import org.unitego.lobecorp.world.encounter.IEncounterDefinition;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatData;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.IIndigoOrdeal;
+import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAi;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.horde.*;
@@ -318,6 +320,11 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	@Override
 	public boolean clearsDebris(HordeInstance instance) {
 		return ID.equals(instance.encounter());
+	}
+
+	@Override
+	public boolean ownsTimedCorpse(Entity entity) {
+		return entity instanceof Sweeper;
 	}
 
 	@Override

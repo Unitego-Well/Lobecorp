@@ -14,7 +14,7 @@ import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;

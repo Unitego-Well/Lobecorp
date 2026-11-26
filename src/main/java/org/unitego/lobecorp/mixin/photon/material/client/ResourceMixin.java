@@ -8,7 +8,7 @@ import com.lowdragmc.lowdraglib2.editor.resource.ResourceInstance;
 import com.lowdragmc.photon.gui.editor.resource.ShaderGraphResource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.unitego.lobecorp.util.photon.material.LazyBuiltinResourceProvider;
+import org.unitego.lobecorp.client.photon.material.LazyBuiltinResourceProvider;
 import org.unitego.lobecorp.util.photon.material.PhotonMaterialPreparationUtil;
 
 @Mixin(value = Resource.class)

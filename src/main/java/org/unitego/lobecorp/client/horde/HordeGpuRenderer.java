@@ -31,7 +31,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
-import org.unitego.lobecorp.util.horde.HordeGpuPacking;
+import org.unitego.lobecorp.util.horde.HordeGpuPackingUtil;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
 
@@ -1713,9 +1713,9 @@ public class HordeGpuRenderer {
 		private final HordeAvoidanceState avoidance = new HordeAvoidanceState();
 
 		private EventData(HordeClient.ClientHorde event) {
-			packedRoute = HordeGpuPacking.route(event.routeData, event.nodes.length);
+			packedRoute = HordeGpuPackingUtil.route(event.routeData, event.nodes.length);
 			packedHeights = new int[Math.ceilDiv(event.heightData.length, 2)];
-			HordeGpuPacking.heights(event.heightData, packedHeights, 0, event.heightData.length);
+			HordeGpuPackingUtil.heights(event.heightData, packedHeights, 0, event.heightData.length);
 			route = new HordeDataTexture("Horde fixed route " + event.id, packedRoute);
 			try {
 				heights = new HordeDataTexture("Horde ground heights " + event.id, packedHeights);
@@ -1728,15 +1728,15 @@ public class HordeGpuRenderer {
 		private void updateHeights(HordeClient.ClientHorde event) {
 			for (int first = event.changedRoute.nextSetBit(0); first >= 0; ) {
 				int last = event.changedRoute.nextClearBit(first);
-				HordeGpuPacking.copyRoute(event.routeData, packedRoute, first, last);
-				int at = first * HordeGpuPacking.ROUTE_WORDS;
-				route.update(at, packedRoute, at, (last - first) * HordeGpuPacking.ROUTE_WORDS);
+				HordeGpuPackingUtil.copyRoute(event.routeData, packedRoute, first, last);
+				int at = first * HordeGpuPackingUtil.ROUTE_WORDS;
+				route.update(at, packedRoute, at, (last - first) * HordeGpuPackingUtil.ROUTE_WORDS);
 				first = event.changedRoute.nextSetBit(last);
 			}
 			event.changedRoute.clear();
 			if (event.lookupChanged) {
-				int first = event.nodes.length * HordeGpuPacking.ROUTE_WORDS;
-				System.arraycopy(event.routeData, event.nodes.length * HordeGpuPacking.SOURCE_ROUTE_WORDS,
+				int first = event.nodes.length * HordeGpuPackingUtil.ROUTE_WORDS;
+				System.arraycopy(event.routeData, event.nodes.length * HordeGpuPackingUtil.SOURCE_ROUTE_WORDS,
 						packedRoute, first, packedRoute.length - first);
 				route.update(first, packedRoute, first, packedRoute.length - first);
 				event.lookupChanged = false;
@@ -1746,7 +1746,7 @@ public class HordeGpuRenderer {
 				int last = event.changedHeights.nextClearBit(first);
 				int firstSample = first * event.heightColumns;
 				int lastSample = last * event.heightColumns;
-				HordeGpuPacking.heights(event.heightData, packedHeights, firstSample, lastSample);
+				HordeGpuPackingUtil.heights(event.heightData, packedHeights, firstSample, lastSample);
 				int firstWord = firstSample / 2;
 				heights.update(firstWord, packedHeights, firstWord, Math.ceilDiv(lastSample, 2) - firstWord);
 				first = event.changedHeights.nextSetBit(last);

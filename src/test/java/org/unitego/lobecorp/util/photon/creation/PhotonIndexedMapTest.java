@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.photon.creation;
 
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedMap;
 
 import java.util.*;
 

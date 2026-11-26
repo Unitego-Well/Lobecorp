@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.config.photon;
+package org.unitego.lobecorp.client.photon.editor;
 
 import com.lowdragmc.lowdraglib2.configurator.IConfigurable;
 import com.lowdragmc.lowdraglib2.configurator.ui.ConfiguratorGroup;
@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.configurator.ui.NumberConfigurator;
 import com.lowdragmc.lowdraglib2.configurator.ui.SelectorConfigurator;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import org.unitego.lobecorp.client.photon.render.PhotonOcclusionAccess;
+import org.unitego.lobecorp.config.photon.PhotonOcclusionConfig;
 import org.unitego.lobecorp.registry.translation.PhotonTranslationKeys;
 
 import java.util.List;

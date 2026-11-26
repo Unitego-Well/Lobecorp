@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.conductor.config;
+package org.unitego.lobecorp.config;
 
 /// 指挥家运行规则与业务参数的集中定义。
 public interface ConductorRules {

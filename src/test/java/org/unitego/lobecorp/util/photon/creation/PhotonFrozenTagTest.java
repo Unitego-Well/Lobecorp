@@ -3,6 +3,7 @@ package org.unitego.lobecorp.util.photon.creation;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonFrozenTag;
 
 import java.util.Objects;
 

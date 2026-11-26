@@ -12,7 +12,7 @@ import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.util.photon.material.LazyBuiltinResourceProvider;
+import org.unitego.lobecorp.client.photon.material.LazyBuiltinResourceProvider;
 import org.unitego.lobecorp.util.photon.material.PhotonMaterialPreparationUtil;
 
 import java.util.ArrayList;

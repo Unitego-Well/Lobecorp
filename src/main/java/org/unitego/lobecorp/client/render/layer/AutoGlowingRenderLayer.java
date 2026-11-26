@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.client.renderer;
+package org.unitego.lobecorp.client.render.layer;
 
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.constant.DataTickets;
@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.renderer.DynamicCubeGeoLayer.DynamicRenderPass;
+import org.unitego.lobecorp.client.render.layer.DynamicCubeGeoLayer.DynamicRenderPass;
 
 import java.util.HashMap;
 import java.util.Map;

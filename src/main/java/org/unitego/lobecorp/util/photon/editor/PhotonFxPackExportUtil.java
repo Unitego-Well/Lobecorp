@@ -17,7 +17,7 @@ import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import org.unitego.lobecorp.mixin.photon.editor.client.FXPackExporterAccessor;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonPackFileAccessor;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonSpawnTypes;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;

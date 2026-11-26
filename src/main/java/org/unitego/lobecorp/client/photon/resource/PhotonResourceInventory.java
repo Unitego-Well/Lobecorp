@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.compat;
+package org.unitego.lobecorp.client.photon.resource;
 
 import java.io.IOException;
 import java.nio.file.Files;

@@ -7,7 +7,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.unitego.lobecorp.util.resource.AnimationDataPackProjection;
+import org.unitego.lobecorp.animation.resource.AnimationDataPackProjection;
 import org.unitego.lobecorp.util.resource.DevelopmentResourceUtil;
 
 import java.util.List;

@@ -3,7 +3,7 @@ package org.unitego.lobecorp.world.entity.ordeal.violet.skill;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.ordeal.violet.FruitOfUnderstanding;

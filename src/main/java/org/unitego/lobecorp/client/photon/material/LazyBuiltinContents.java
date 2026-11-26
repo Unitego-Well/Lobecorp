@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.material;
+package org.unitego.lobecorp.client.photon.material;
 
 import java.util.Map;
 import java.util.Objects;

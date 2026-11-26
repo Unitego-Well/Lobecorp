@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.network.continuous;
+package org.unitego.lobecorp.world.entity.damage.continuous;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -6,7 +6,6 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 
 /// 使用NeoForge内置附件包、脏集合及初次追踪同步；每次写入完整轻量附件。
 public class ContinuousDamageAttachmentSync implements AttachmentSyncHandler<ContinuousDamageState> {

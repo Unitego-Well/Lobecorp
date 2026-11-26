@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.creation;
+package org.unitego.lobecorp.client.photon.runtime.creation;
 
 import org.jetbrains.annotations.NotNull;
 

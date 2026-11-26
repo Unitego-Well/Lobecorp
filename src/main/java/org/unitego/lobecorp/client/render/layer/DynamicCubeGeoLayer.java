@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.client.renderer;
+package org.unitego.lobecorp.client.render.layer;
 
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.cache.model.GeoBone;

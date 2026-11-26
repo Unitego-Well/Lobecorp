@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.util.photon.compat;
+package org.unitego.lobecorp.client.photon.resource;
 
 /// 读取预算按单个源文件或整包计算；与可播放能力无关。
 public record PhotonResourceLimits(long sourceBytes, long unpackedBytes, long nbtHeapBytes,

@@ -2,7 +2,7 @@
 
 ## 客户端动画资源覆盖
 
-配置页的动画同步按本机游戏目录读取 `datapacks`。内置动画先进入快照，随后按文件名顺序读取带 `pack.mcmeta` 的目录和 ZIP，同一资源 ID 的后项覆盖前项。客户端启用的原生资源包排在快照之后，可以继续覆盖同一动画。这决定本机显示结果，服务端骨骼与命中使用服务端自己的资源仓库。[投影顺序](../../../src/main/java/org/unitego/lobecorp/util/resource/AnimationDataPackProjection.java) · [双端资源入口](../animation/geckolib-resources.md)
+配置页的动画同步按本机游戏目录读取 `datapacks`。内置动画先进入快照，随后按文件名顺序读取带 `pack.mcmeta` 的目录和 ZIP，同一资源 ID 的后项覆盖前项。客户端启用的原生资源包排在快照之后，可以继续覆盖同一动画。这决定本机显示结果，服务端骨骼与命中使用服务端自己的资源仓库。[投影顺序](../../../src/main/java/org/unitego/lobecorp/animation/resource/AnimationDataPackProjection.java) · [双端资源入口](../animation/geckolib-resources.md)
 
 ## 当前范围（2026-11-14）
 

@@ -113,6 +113,18 @@ public class ConductorHud implements GuiLayer {
 		model.toggleReducedMotion();
 	}
 
+	public boolean lightTheme() {
+		return model.lightTheme();
+	}
+
+	public void toggleLightTheme() {
+		model.toggleLightTheme();
+	}
+
+	public ConductorHudTheme.Palette palette() {
+		return model.palette();
+	}
+
 	public UUID focusedMember() {
 		return model.focused();
 	}

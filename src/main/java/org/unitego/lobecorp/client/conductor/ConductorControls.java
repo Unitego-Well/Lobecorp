@@ -100,6 +100,24 @@ public class ConductorControls {
 		return active;
 	}
 
+	public static boolean following() {
+		return following;
+	}
+
+	public static void exitFromHud(Minecraft minecraft) {
+		if (active) {
+			exit(minecraft);
+		}
+	}
+
+	public static void cancelCurrentAction() {
+		if (pending != null) {
+			setPending(null);
+		} else if (following) {
+			cancelFollowing();
+		}
+	}
+
 	public static boolean handleKeyboard(long handle, KeyEvent event, int action) {
 		if (!active) {
 			return false;
@@ -413,8 +431,12 @@ public class ConductorControls {
 			return;
 		}
 		while (ConductorKeyMappings.consumeToggle()) {
-			if (!active && minecraft.screen == null) {
-				enter(minecraft);
+			if (minecraft.screen == null) {
+				if (active) {
+					exit(minecraft);
+				} else {
+					enter(minecraft);
+				}
 			}
 		}
 

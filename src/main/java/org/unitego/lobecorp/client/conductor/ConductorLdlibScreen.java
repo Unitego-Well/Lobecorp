@@ -131,9 +131,14 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 			ConductorHud.INSTANCE.toggleReducedMotion();
 			updateMotionButton();
 		});
+		bind(ConductorHudTheme.THEME_TOGGLE, () -> {
+			ConductorHud.INSTANCE.toggleLightTheme();
+			ConductorControls.openPanel(tab);
+		});
 		bind("close", this::onClose);
 		refresh();
 		updateMotionButton();
+		updateThemeButton();
 		setTab(tab);
 	}
 
@@ -148,15 +153,17 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private static IGuiTexture surface(int background, int border) {
-		return IGuiTexture.group(new ColorRectTexture(background), new ColorBorderTexture(BORDER + SELECTED_PADDING, EDGE_LIGHT),
-				new ColorBorderTexture(BORDER, border));
+		Palette palette = ConductorHud.INSTANCE.palette();
+		return IGuiTexture.group(new ColorRectTexture(background), new ColorBorderTexture(1, palette.rimTop),
+				new ColorBorderTexture(1, border));
 	}
 
 	private static UIElement createLayout() {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var root = new UIElement();
 		root.layout(layout -> layout.widthPercent(100).heightPercent(100).paddingAll(ROOT_PADDING)
 				.flexDirection(FlexDirection.COLUMN).gapAll(ROOT_GAP));
-		root.style(style -> style.backgroundTexture(surface(BG_1, LINE_OUTER)));
+		root.style(style -> style.backgroundTexture(surface(palette.dockPanel, palette.outerInk)));
 
 		UIElement heading = row(label("", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_TITLE), label("selected-count", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SELECTED));
 		heading.layout(layout -> layout.height(24));
@@ -167,7 +174,8 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 
 		ScrollerView teams = page("page-teams");
 		teams.addScrollViewChild(row(newField("team-name"), button("create", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_CREATE)));
-		teams.addScrollViewChild(button(ConductorHudTheme.REDUCE_MOTION, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_REDUCE_MOTION_OFF));
+		teams.addScrollViewChild(row(button(ConductorHudTheme.REDUCE_MOTION, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_REDUCE_MOTION_OFF),
+				button(ConductorHudTheme.THEME_TOGGLE, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_THEME_DARK)));
 		teams.addScrollViewChild(label("", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_TEAM_MANAGEMENT));
 		teams.addScrollViewChild(list("team-list"));
 		teams.addScrollViewChild(label("", ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_COLOR));
@@ -210,31 +218,33 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private static ScrollerView page(String id) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var page = new ScrollerView();
 		page.setId(id);
 		page.layout(layout -> layout.widthPercent(100).height(0).flexGrow(1).flexShrink(1));
-		page.style(style -> style.backgroundTexture(surface(BG_2, LINE_INNER)));
+		page.style(style -> style.backgroundTexture(surface(palette.cardRaised, palette.outerInk)));
 		page.getScrollerViewStyle().mode(ScrollerMode.VERTICAL)
 				.adaptiveWidth(false).adaptiveHeight(false)
 				.verticalScrollDisplay(ScrollDisplay.AUTO)
 				.horizontalScrollDisplay(ScrollDisplay.NEVER);
 		page.viewPort.layout(layout -> layout.paddingAll(CONTENT_PADDING));
-		page.viewPort.style(style -> style.backgroundTexture(surface(BG_1, LINE_OUTER)));
+		page.viewPort.style(style -> style.backgroundTexture(surface(palette.canvasVoid, palette.outerInk)));
 		page.verticalScroller.headButton.setDisplay(false);
 		page.verticalScroller.tailButton.setDisplay(false);
 		page.verticalScroller.scrollBar.buttonStyle(style -> style
-				.baseTexture(surface(BG_2, LINE_OUTER))
-				.hoverTexture(surface(BG_3, ORE_GREEN_HI))
-				.pressedTexture(surface(BG_0, ORE_GREEN)));
+				.baseTexture(surface(palette.buttonUp, palette.outerInk))
+				.hoverTexture(surface(palette.buttonHover, palette.gold))
+				.pressedTexture(surface(palette.selectedBg, palette.gold)));
 		page.viewContainer.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).gapAll(CONTENT_GAP));
 		return page;
 	}
 
 	private static UIElement list(String id) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var list = new UIElement();
 		list.setId(id);
 		list.layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(CONTENT_GAP));
-		list.style(style -> style.backgroundTexture(surface(BG_1, LINE_OUTER)));
+		list.style(style -> style.backgroundTexture(surface(palette.dockPanel, palette.outerInk)));
 		return list;
 	}
 
@@ -260,13 +270,14 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private static TextField newField(String id) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var field = new TextField();
 		field.setId(id);
 		field.setAnyString();
 		field.layout(layout -> layout.height(CONTROL_HEIGHT).paddingAll(3));
-		field.style(style -> style.backgroundTexture(surface(BG_1, LINE_OUTER)));
-		field.textFieldStyle(style -> style.textColor(TEXT_COLOR).cursorColor(GOLD)
-				.errorColor(DANGER));
+		field.style(style -> style.backgroundTexture(surface(palette.inputWell, palette.outerInk)));
+		field.textFieldStyle(style -> style.textColor(palette.textPrimary).cursorColor(palette.gold)
+				.errorColor(palette.crimson));
 		String placeholder = switch (id) {
 			case "team-name" -> ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_TEAM;
 			case "color-hex" -> ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_COLOR;
@@ -287,13 +298,19 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private static Button button(String id, String key) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var button = new Button();
 		button.setId(id);
 		button.setText(Component.translatable(key));
 		button.layout(layout -> layout.height(CONTROL_HEIGHT).paddingAll(0).flexShrink(0));
-		button.buttonStyle(style -> style.baseTexture(surface(BG_2, LINE_OUTER))
-				.hoverTexture(surface(BG_3, ORE_GREEN_HI))
-				.pressedTexture(surface(BG_0, ORE_GREEN)));
+		boolean green = "create".equals(id) || "move".equals(id) || "remote-move".equals(id) || "apply-color".equals(id);
+		boolean red = "release".equals(id) || "war".equals(id) || "attack".equals(id) || "remote-attack".equals(id);
+		int base = green ? palette.btnGreen : red ? palette.btnRed : palette.buttonUp;
+		int hover = green ? palette.btnGreenHover : red ? palette.btnRedHover : palette.buttonHover;
+		int pressed = green ? palette.btnGreenBot : red ? palette.btnRedBot : palette.selectedBg;
+		button.buttonStyle(style -> style.baseTexture(surface(base, palette.outerInk))
+				.hoverTexture(surface(hover, palette.gold))
+				.pressedTexture(surface(pressed, palette.gold)));
 		return button;
 	}
 
@@ -301,6 +318,12 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 		ui.selectId(ConductorHudTheme.REDUCE_MOTION, Button.class).findFirst().orElseThrow().setText(
 				Component.translatable(ConductorHud.INSTANCE.reducedMotion()
 						? ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_REDUCE_MOTION_ON : ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_REDUCE_MOTION_OFF));
+	}
+
+	private void updateThemeButton() {
+		ui.selectId(ConductorHudTheme.THEME_TOGGLE, Button.class).findFirst().orElseThrow().setText(
+				Component.translatable(ConductorHud.INSTANCE.lightTheme()
+						? ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_THEME_LIGHT : ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_THEME_DARK));
 	}
 
 	private void setTab(Tab nextTab) {
@@ -314,10 +337,11 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private void selectTabButton(String id, boolean selected) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		ui.selectId(id, Button.class).findFirst().orElseThrow().buttonStyle(style -> style
-				.baseTexture(surface(selected ? BG_3 : BG_2, selected ? ORE_GREEN : LINE_OUTER))
-				.hoverTexture(surface(BG_3, ORE_GREEN_HI))
-				.pressedTexture(surface(BG_0, ORE_GREEN)));
+				.baseTexture(surface(selected ? palette.selectedBg : palette.buttonUp, selected ? palette.gold : palette.outerInk))
+				.hoverTexture(surface(palette.buttonHover, palette.gold))
+				.pressedTexture(surface(palette.selectedBg, palette.gold)));
 	}
 
 	@Override

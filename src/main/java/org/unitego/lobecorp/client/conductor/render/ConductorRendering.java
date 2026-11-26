@@ -13,8 +13,6 @@ import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -26,6 +24,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.client.conductor.ConductorControls;
 import org.unitego.lobecorp.client.conductor.ConductorHud;
+import org.unitego.lobecorp.client.conductor.hud.ConductorHudStyle;
 import org.unitego.lobecorp.conductor.ability.IConductorTargeting;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
@@ -69,38 +68,38 @@ public class ConductorRendering {
 	private static final double PREVIEW_MARKER_HALF_SIZE = 0.3D;
 	/// 光标标记的半尺寸，单位为 GUI 像素。
 	private static final int CURSOR_HALF_SIZE = 7;
-	/// 光标标记的完整尺寸，单位为 GUI 像素。
-	private static final int CURSOR_SIZE = CURSOR_HALF_SIZE * 2;
-	/// 光标中心与线段之间的空隙，单位为 GUI 像素。
-	private static final int CURSOR_GAP = 3;
-	/// 光标线段向外延伸的距离，单位为 GUI 像素。
-	private static final int CURSOR_REACH = 9;
-	/// 指挥光标的 ARGB 颜色。
-	private static final int CURSOR_COLOR = 0xFFFFFFFF;
-	/// 框选边框的 ARGB 颜色。
-	private static final int SELECTION_BOX_COLOR = 0xFF66CCFF;
-	/// 攻击目标标记的 ARGB 颜色。
-	private static final int TARGET_RING_COLOR = 0xFFFF3333;
-	/// 已选择成员标记的 ARGB 颜色。
-	private static final int SELECTED_RING_COLOR = 0xFF66CCFF;
-	/// 移动命令路径的 ARGB 颜色。
-	private static final int MOVE_LINE_COLOR = 0xFF66CCFF;
-	/// 攻击命令路径的 ARGB 颜色。
-	private static final int ATTACK_LINE_COLOR = 0xFFFF3333;
-	/// 瞄准范围预览的 ARGB 颜色。
-	private static final int PREVIEW_RANGE_COLOR = 0xAA66CCFF;
-	/// 有效瞄准目标的 ARGB 颜色。
-	private static final int PREVIEW_TARGET_COLOR = 0xFF66CCFF;
-	/// 超出施法范围时使用黄色预览。
-	private static final int PREVIEW_LIMIT_COLOR = 0xFFFFFF55;
-	/// 目标或施放条件无效时使用红色预览。
-	private static final int PREVIEW_INVALID_COLOR = 0xFFFF3333;
-	/// 修正落点预览的 ARGB 颜色。
-	private static final int PREVIEW_CORRECTED_COLOR = 0xFF55FF55;
+	/// 指挥光标的深色外描边 ARGB 颜色。
+	private static final int CURSOR_OUTLINE_COLOR = 0xFF14171E;
+	/// 指挥光标中心亮点的 ARGB 颜色。
+	private static final int CURSOR_CENTER_COLOR = 0xFFF2EFE9;
+	/// 框选边框的 ARGB 颜色（Focus/Sky）。
+	private static final int SELECTION_BOX_COLOR = 0xFF63BCFC;
+	/// 框选半透明填充的 ARGB 颜色。
+	private static final int SELECTION_BOX_FILL = 0x2463BCFC;
+	/// 框选与焦点地标的 084 暗金色。
+	private static final int FOCUS_GOLD_COLOR = 0xFFE8B94E;
+	/// 攻击目标标记的 084 猩红色。
+	private static final int TARGET_RING_COLOR = 0xFFE0535A;
+	/// 已选择成员标记的翡翠绿色。
+	private static final int SELECTED_RING_COLOR = 0xFF56DB8B;
+	/// 移动命令路径的翡翠绿色。
+	private static final int MOVE_LINE_COLOR = 0xFF56DB8B;
+	/// 攻击命令路径的 084 猩红色。
+	private static final int ATTACK_LINE_COLOR = 0xFFE0535A;
+	/// 瞄准范围预览的 084 紫晶色。
+	private static final int PREVIEW_RANGE_COLOR = 0xBBC8ABFF;
+	/// 有效瞄准目标的天空蓝色。
+	private static final int PREVIEW_TARGET_COLOR = 0xFF63BCFC;
+	/// 超出施法范围时使用 084 警示琥珀金预览。
+	private static final int PREVIEW_LIMIT_COLOR = 0xFFE8B94E;
+	/// 目标或施放条件无效时使用 084 猩红预览。
+	private static final int PREVIEW_INVALID_COLOR = 0xFFE0535A;
+	/// 修正落点预览的翡翠绿色。
+	private static final int PREVIEW_CORRECTED_COLOR = 0xFF56DB8B;
+	/// 落点垂直标杆的高度，单位为格。
+	private static final float PIN_HEIGHT = 0.65F;
 	/// 实体标签中名称与队伍名称之间的分隔符。
 	private static final String TEAM_NAME_SEPARATOR = " · ";
-	private static ItemStack attackCursor;
-	private static ItemStack barrierCursor;
 
 	public static boolean isSelected(EntityRenderState state) {
 		return state.outlineColor != 0 && Boolean.TRUE.equals(state.getRenderData(SELECTED));
@@ -188,8 +187,10 @@ public class ConductorRendering {
 
 				float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(
 						!minecraft.level.tickRateManager().isEntityFrozen(living));
+				boolean isFocused = living.getUUID().equals(ConductorHud.INSTANCE.focusedMember());
+				boolean isTargeted = targets.contains(living.getUUID().toString());
 				rings.add(new RingState(living.getUUID(), living.getPosition(partialTick),
-						living.getBbWidth() / 2.0F + RING_MARGIN, color, isSelected));
+						living.getBbWidth() / 2.0F + RING_MARGIN, color, isSelected, isFocused, isTargeted));
 			}
 		}
 
@@ -258,10 +259,16 @@ public class ConductorRendering {
 					ring.position().z - camera.z());
 			event.getSubmitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
 				int argb = ARGB.opaque(color);
-				line(pose, buffer, -radius, -radius, radius, -radius, argb);
-				line(pose, buffer, radius, -radius, radius, radius, argb);
-				line(pose, buffer, radius, radius, -radius, radius, argb);
-				line(pose, buffer, -radius, radius, -radius, -radius, argb);
+				if (ring.focused()) {
+					cornerBracketRing(pose, buffer, radius + 0.08F, FOCUS_GOLD_COLOR);
+					diamondRing(pose, buffer, radius * 0.88F, SELECTION_BOX_COLOR);
+				} else if (ring.targeted()) {
+					diamondRing(pose, buffer, radius, TARGET_RING_COLOR);
+					line(pose, buffer, -radius * 0.45F, 0.0F, radius * 0.45F, 0.0F, TARGET_RING_COLOR);
+					line(pose, buffer, 0.0F, -radius * 0.45F, 0.0F, radius * 0.45F, TARGET_RING_COLOR);
+				} else {
+					cornerBracketRing(pose, buffer, radius, argb);
+				}
 			});
 			poseStack.popPose();
 			ConductorData.Unit unit = !ring.selected() ? null : ConductorClient.unit(ring.id());
@@ -314,6 +321,7 @@ public class ConductorRendering {
 							.setColor(argb).setNormal(pose, normal).setLineWidth(RING_WIDTH);
 				});
 				poseStack.popPose();
+				renderDestinationPin(event, camera, target, argb);
 			}
 		}
 
@@ -329,6 +337,39 @@ public class ConductorRendering {
 		var normal = new Vector3f(x2 - x1, 0.0F, z2 - z1).normalize();
 		buffer.addVertex(pose, x1, 0.0F, z1).setColor(color).setNormal(pose, normal).setLineWidth(RING_WIDTH);
 		buffer.addVertex(pose, x2, 0.0F, z2).setColor(color).setNormal(pose, normal).setLineWidth(RING_WIDTH);
+	}
+
+	private static void cornerBracketRing(PoseStack.Pose pose, VertexConsumer buffer, float radius, int color) {
+		float arm = radius * 0.45F;
+		line(pose, buffer, -radius, -radius, -radius + arm, -radius, color);
+		line(pose, buffer, -radius, -radius, -radius, -radius + arm, color);
+		line(pose, buffer, radius, -radius, radius - arm, -radius, color);
+		line(pose, buffer, radius, -radius, radius, -radius + arm, color);
+		line(pose, buffer, radius, radius, radius - arm, radius, color);
+		line(pose, buffer, radius, radius, radius, radius - arm, color);
+		line(pose, buffer, -radius, radius, -radius + arm, radius, color);
+		line(pose, buffer, -radius, radius, -radius, radius - arm, color);
+	}
+
+	private static void diamondRing(PoseStack.Pose pose, VertexConsumer buffer, float radius, int color) {
+		line(pose, buffer, 0.0F, -radius, radius, 0.0F, color);
+		line(pose, buffer, radius, 0.0F, 0.0F, radius, color);
+		line(pose, buffer, 0.0F, radius, -radius, 0.0F, color);
+		line(pose, buffer, -radius, 0.0F, 0.0F, -radius, color);
+	}
+
+	private static void renderDestinationPin(SubmitCustomGeometryEvent event, Vec3 camera, Vec3 position, int color) {
+		PoseStack poseStack = event.getPoseStack();
+		poseStack.pushPose();
+		poseStack.translate(position.x - camera.x(), position.y - camera.y() + RING_Y_OFFSET,
+				position.z - camera.z());
+		event.getSubmitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
+			diamondRing(pose, buffer, (float) PREVIEW_MARKER_HALF_SIZE, color);
+			var up = new Vector3f(0.0F, 1.0F, 0.0F);
+			buffer.addVertex(pose, 0.0F, 0.0F, 0.0F).setColor(color).setNormal(pose, up).setLineWidth(RING_WIDTH);
+			buffer.addVertex(pose, 0.0F, PIN_HEIGHT, 0.0F).setColor(color).setNormal(pose, up).setLineWidth(RING_WIDTH);
+		});
+		poseStack.popPose();
 	}
 
 	private static void renderPreview(SubmitCustomGeometryEvent event, Vec3 camera, PreviewState preview) {
@@ -524,13 +565,8 @@ public class ConductorRendering {
 		poseStack.pushPose();
 		poseStack.translate(position.x - camera.x(), position.y - camera.y() + RING_Y_OFFSET,
 				position.z - camera.z());
-		event.getSubmitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
-			float halfSize = (float) PREVIEW_MARKER_HALF_SIZE;
-			line(pose, buffer, -halfSize, -halfSize, halfSize, -halfSize, color);
-			line(pose, buffer, halfSize, -halfSize, halfSize, halfSize, color);
-			line(pose, buffer, halfSize, halfSize, -halfSize, halfSize, color);
-			line(pose, buffer, -halfSize, halfSize, -halfSize, -halfSize, color);
-		});
+		event.getSubmitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) ->
+				diamondRing(pose, buffer, (float) PREVIEW_MARKER_HALF_SIZE, color));
 		poseStack.popPose();
 	}
 
@@ -566,38 +602,89 @@ public class ConductorRendering {
 			ConductorControls.AimPreview preview = ConductorControls.aimPreview(minecraft);
 
 			if (preview == null || !preview.valid()) {
-				if (barrierCursor == null) {
-					barrierCursor = new ItemStack(Items.BARRIER);
-				}
-
-				graphics.item(barrierCursor, x - CURSOR_HALF_SIZE, y - CURSOR_HALF_SIZE);
+				drawInvalidCursor(graphics, x, y);
 				return;
 			}
+
+			if (preview.rangeLimited()) {
+				drawRangeLimitedCursor(graphics, x, y);
+				return;
+			}
+
+			drawSkillCursor(graphics, x, y);
+			return;
 		}
 
 		if (ConductorControls.dragging()) {
 			int startX = (int) (ConductorControls.dragStartX() * graphics.guiWidth() / minecraft.getWindow().getWidth());
 			int startY = (int) (ConductorControls.dragStartY() * graphics.guiHeight() / minecraft.getWindow().getHeight());
-			graphics.outline(Math.min(startX, x), Math.min(startY, y),
-					Math.max(1, Math.abs(x - startX)), Math.max(1, Math.abs(y - startY)), SELECTION_BOX_COLOR);
+			int bx = Math.min(startX, x);
+			int by = Math.min(startY, y);
+			int bw = Math.max(1, Math.abs(x - startX));
+			int bh = Math.max(1, Math.abs(y - startY));
+			graphics.fill(bx, by, bx + bw, by + bh, SELECTION_BOX_FILL);
+			graphics.outline(bx, by, bw, bh, SELECTION_BOX_COLOR);
+			ConductorHudStyle.cornerBrackets(graphics, bx, by, bw, bh, 5, FOCUS_GOLD_COLOR);
 		}
 
 		if (action == ConductorCommandPayload.Action.ATTACK) {
-			if (attackCursor == null) {
-				attackCursor = new ItemStack(Items.IRON_SWORD);
-			}
-
-			graphics.item(attackCursor, x - CURSOR_HALF_SIZE, y - CURSOR_HALF_SIZE);
-		} else {
-			graphics.outline(x - CURSOR_HALF_SIZE, y - CURSOR_HALF_SIZE, CURSOR_SIZE, CURSOR_SIZE, CURSOR_COLOR);
-			graphics.horizontalLine(x - CURSOR_REACH, x - CURSOR_GAP, y, CURSOR_COLOR);
-			graphics.horizontalLine(x + CURSOR_GAP, x + CURSOR_REACH, y, CURSOR_COLOR);
-			graphics.verticalLine(x, y - CURSOR_REACH, y - CURSOR_GAP, CURSOR_COLOR);
-			graphics.verticalLine(x, y + CURSOR_GAP, y + CURSOR_REACH, CURSOR_COLOR);
+			drawAttackCursor(graphics, x, y);
+		} else if (action == ConductorCommandPayload.Action.MOVE) {
+			drawMoveCursor(graphics, x, y);
 		}
 	}
 
-	private record RingState(UUID id, Vec3 position, float radius, int color, boolean selected) {
+	private static void drawCursorDiamond(GuiGraphicsExtractor graphics, int cx, int cy, int radius, int color) {
+		for (int i = 0; i <= radius; i++) {
+			int j = radius - i;
+			plotOutlined(graphics, cx + i, cy - j, color);
+			plotOutlined(graphics, cx + i, cy + j, color);
+			plotOutlined(graphics, cx - i, cy - j, color);
+			plotOutlined(graphics, cx - i, cy + j, color);
+		}
+	}
+
+	private static void plotOutlined(GuiGraphicsExtractor graphics, int x, int y, int color) {
+		graphics.fill(x - 1, y - 1, x + 2, y + 2, CURSOR_OUTLINE_COLOR);
+		graphics.fill(x, y, x + 1, y + 1, color);
+	}
+
+	private static void drawMoveCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		drawCursorDiamond(graphics, x, y, CURSOR_HALF_SIZE, MOVE_LINE_COLOR);
+		graphics.fill(x - 1, y - 1, x + 2, y + 2, CURSOR_OUTLINE_COLOR);
+		graphics.fill(x, y, x + 1, y + 1, MOVE_LINE_COLOR);
+	}
+
+	private static void drawAttackCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		drawCursorDiamond(graphics, x, y, CURSOR_HALF_SIZE + 1, TARGET_RING_COLOR);
+		graphics.fill(x - 5, y, x - 2, y + 1, TARGET_RING_COLOR);
+		graphics.fill(x + 3, y, x + 6, y + 1, TARGET_RING_COLOR);
+		graphics.fill(x, y - 5, x + 1, y - 2, TARGET_RING_COLOR);
+		graphics.fill(x, y + 3, x + 1, y + 6, TARGET_RING_COLOR);
+		graphics.fill(x, y, x + 1, y + 1, CURSOR_CENTER_COLOR);
+	}
+
+	private static void drawSkillCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		drawCursorDiamond(graphics, x, y, CURSOR_HALF_SIZE + 1, PREVIEW_RANGE_COLOR);
+		graphics.outline(x - 3, y - 3, 7, 7, FOCUS_GOLD_COLOR);
+		graphics.fill(x, y, x + 1, y + 1, FOCUS_GOLD_COLOR);
+	}
+
+	private static void drawRangeLimitedCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		drawCursorDiamond(graphics, x, y, CURSOR_HALF_SIZE, PREVIEW_LIMIT_COLOR);
+		graphics.fill(x, y - 3, x + 1, y + 1, PREVIEW_LIMIT_COLOR);
+		graphics.fill(x, y + 2, x + 1, y + 3, PREVIEW_LIMIT_COLOR);
+	}
+
+	private static void drawInvalidCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		drawCursorDiamond(graphics, x, y, CURSOR_HALF_SIZE, PREVIEW_INVALID_COLOR);
+		for (int i = -3; i <= 3; i++) {
+			plotOutlined(graphics, x + i, y + i, PREVIEW_INVALID_COLOR);
+			plotOutlined(graphics, x + i, y - i, PREVIEW_INVALID_COLOR);
+		}
+	}
+
+	private record RingState(UUID id, Vec3 position, float radius, int color, boolean selected, boolean focused, boolean targeted) {
 	}
 
 	private record PreviewState(Vec3 source, double radius, boolean showRadius, Vec3 requestedPosition,

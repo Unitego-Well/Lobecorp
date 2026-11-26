@@ -181,16 +181,20 @@ public class ConductorHudCards {
 
 	public void mountSkills(List<Identifier> abilities) {
 		ScrollerView list = layout.scroller(ConductorHudLayout.SKILL_LIST);
-		int contentWidth = (int) list.viewPort.getContentWidth();
+		int contentWidth = Math.max(1, (int) list.viewPort.getContentWidth());
 		int contentHeight = (int) list.viewPort.getContentHeight();
+		int columns = Math.max(1, contentWidth / 118);
+		int cardWidth = Math.max(1, (contentWidth - BUTTON_GAP * (columns - 1)) / columns);
 		int step = SKILL_SIZE + BUTTON_GAP;
+		int totalRows = (abilities.size() + columns - 1) / columns;
 		int viewport = Math.max(0, contentHeight);
-		int extent = Math.max(0, abilities.size() * step - BUTTON_GAP);
-		int first = Math.max(0, (int) (list.verticalScroller.getNormalizedValue() * Math.max(0, extent - viewport)) / step - BUFFER_ROWS);
-		int last = Math.min(abilities.size(), first + (viewport + step - 1) / step + BUFFER_ROWS * 2);
-		first = Math.min(first, abilities.size());
+		int extent = Math.max(0, totalRows * step - BUTTON_GAP);
+		int firstRow = Math.max(0, (int) (list.verticalScroller.getNormalizedValue() * Math.max(0, extent - viewport)) / step - BUFFER_ROWS);
+		int lastRow = Math.min(totalRows, firstRow + (viewport + step - 1) / step + BUFFER_ROWS * 2);
+		int first = Math.min(abilities.size(), firstRow * columns);
+		int last = Math.min(abilities.size(), lastRow * columns);
 		List<Identifier> visible = abilities.subList(first, Math.max(first, last));
-		Geometry geometry = new Geometry(contentWidth, contentHeight, 1, extent);
+		Geometry geometry = new Geometry(contentWidth, contentHeight, columns, extent);
 
 		if (visible.equals(mountedSkills) && geometry.equals(mountedSkillsGeometry)) {
 			return;
@@ -209,9 +213,10 @@ public class ConductorHudCards {
 		for (int index = first; index < last; index++) {
 			Identifier ability = abilities.get(index);
 			String id = ConductorHudLayout.SKILL_PREFIX + ability;
-			Button card = cardPool.computeIfAbsent(id, key -> acquireCard(key, 0, SKILL_SIZE));
-			int y = index * step;
-			card.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(y).widthPercent(100).height(SKILL_SIZE));
+			Button card = cardPool.computeIfAbsent(id, key -> acquireCard(key, cardWidth, SKILL_SIZE));
+			int x = (index % columns) * (cardWidth + BUTTON_GAP);
+			int y = (index / columns) * step;
+			card.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(x).top(y).width(cardWidth).height(SKILL_SIZE));
 			list.addScrollViewChild(card);
 			skillIds.put(id, ability.toString());
 		}
@@ -274,15 +279,9 @@ public class ConductorHudCards {
 	/// 绘制已采样的生命值；读取快照，不推进插值。
 	public void healthBar(GuiGraphicsExtractor graphics, int x, int y, int width,
 	                      float ratio, float shown) {
-		int color = ratio > HEALTH_HIGH ? HP_GREEN : ratio >= HEALTH_LOW ? HP_YELLOW : HP_RED;
-		int light = ratio > HEALTH_HIGH ? HP_GREEN_HI : ratio >= HEALTH_LOW ? HP_YELLOW_HI : HP_RED_HI;
-		graphics.fill(x, y, x + width, y + HEALTH_HEIGHT, LINE_OUTER);
-		int fill = Math.round(width * shown);
-
-		if (fill > 0) {
-			graphics.fill(x, y, x + fill, y + HEALTH_HEIGHT, color);
-			graphics.fill(x, y, x + fill, y + 1, light);
-		}
+		Palette palette = model.palette();
+		int color = ratio > HEALTH_HIGH ? palette.readyEmerald : ratio >= HEALTH_LOW ? palette.gold : palette.crimson;
+		ConductorHudStyle.notchedMeter(graphics, x, y, width, HEALTH_HEIGHT + 2, shown, color, palette);
 	}
 
 	/// 清空虚拟列表与动画状态；偏好由 Model 保留。

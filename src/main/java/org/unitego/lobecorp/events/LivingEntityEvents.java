@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.events;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -59,14 +58,6 @@ import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
-	@SubscribeEvent
-	public static void onStartTracking(PlayerEvent.StartTracking event) {
-		if (event.getEntity() instanceof ServerPlayer receiver
-				&& event.getTarget() instanceof LivingEntity target) {
-			EntityStateSync.sendBaseline(receiver, target);
-		}
-	}
-
 	@SubscribeEvent
 	public static void onPlayerClone(PlayerEvent.Clone event) {
 		for (var type : VirtueType.values()) {

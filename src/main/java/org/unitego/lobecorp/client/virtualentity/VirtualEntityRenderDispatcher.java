@@ -27,15 +27,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-public interface VirtualEntityRenderDispatcher {
-	ContextKey<List<Frame>> FRAMES = new ContextKey<>(Lobecorp.id("virtual_entity_frames"));
-	AtomicReference<List<Frame>> CURRENT = new AtomicReference<>(List.of());
+public class VirtualEntityRenderDispatcher {
+	private static final ContextKey<List<Frame>> FRAMES = new ContextKey<>(Lobecorp.id("virtual_entity_frames"));
+	private static final AtomicReference<List<Frame>> CURRENT = new AtomicReference<>(List.of());
 
-	static void clear() {
+	public static void clear() {
 		CURRENT.set(List.of());
 	}
 
-	static void extract(ExtractLevelRenderStateEvent event) {
+	public static void extract(ExtractLevelRenderStateEvent event) {
 		var level = event.getLevel();
 		if (!level.hasData(LcAttachmentTypes.VIRTUAL_ENTITIES)) {
 			CURRENT.set(List.of());
@@ -163,10 +163,10 @@ public interface VirtualEntityRenderDispatcher {
 		return matrix.isFinite() && Double.isFinite(determinant) && determinant != 0;
 	}
 
-	record Frame(Matrix4f matrix, ILcAnimationDisplay.Frame display, int light,
-	             LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
+	private record Frame(Matrix4f matrix, ILcAnimationDisplay.Frame display, int light,
+	                     LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
 	}
 
-	record Placement(Matrix4f matrix, LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
+	private record Placement(Matrix4f matrix, LcClientAttachments.@Nullable Frame binding, Matrix4f offset) {
 	}
 }

@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
@@ -127,6 +128,7 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
 		ConductorKeyMappings.register(event);
+		ItemTooltipKeyMappings.register(event);
 	}
 
 	@SubscribeEvent

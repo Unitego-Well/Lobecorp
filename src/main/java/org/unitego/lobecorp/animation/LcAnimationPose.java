@@ -13,7 +13,6 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.animation.LcAnimationControllerRuntime.RotationHistory;
-import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 
 import java.util.*;

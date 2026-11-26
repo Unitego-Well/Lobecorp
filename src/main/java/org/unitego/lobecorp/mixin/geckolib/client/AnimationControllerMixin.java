@@ -18,10 +18,10 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcAnimationControllerTransitions;
 import org.unitego.lobecorp.animation.LcBoneMask;
 import org.unitego.lobecorp.animation.LcAnimationControllerMask;
-import org.unitego.lobecorp.client.animation.LcBoneMaskState;
+import org.unitego.lobecorp.animation.LcBoneMaskState;
 import org.unitego.lobecorp.animation.LcAnimationLodAccess;
-import org.unitego.lobecorp.client.animation.LcAnimationLodCache;
-import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
+import org.unitego.lobecorp.animation.LcAnimationLodCache;
+import org.unitego.lobecorp.animation.LcAnimationLodStateAccess;
 import org.unitego.lobecorp.config.client.VisualQualityConfig;
 import org.unitego.lobecorp.util.animation.LcVisualQualityUtil;
 

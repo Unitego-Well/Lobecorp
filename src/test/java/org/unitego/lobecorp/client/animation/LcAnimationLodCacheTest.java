@@ -14,6 +14,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.LcAnimationLodCache;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.joml.Quaternionf;

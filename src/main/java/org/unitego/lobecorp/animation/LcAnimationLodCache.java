@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.client.animation;
+package org.unitego.lobecorp.animation;
 
 import com.geckolib.animation.object.EasingType;
 import com.geckolib.animation.state.BoneSnapshot;

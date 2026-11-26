@@ -1,7 +1,7 @@
-package org.unitego.lobecorp.client.animation;
+package org.unitego.lobecorp.animation;
 
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.animation.LcAnimationLodCache.Request;
+import org.unitego.lobecorp.animation.LcAnimationLodCache.Request;
 
 public interface LcAnimationLodStateAccess {
 	@Nullable Request lobecorp$lodRequest();

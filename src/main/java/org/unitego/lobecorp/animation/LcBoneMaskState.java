@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.client.animation;
+package org.unitego.lobecorp.animation;
 
 import java.util.Map;
 

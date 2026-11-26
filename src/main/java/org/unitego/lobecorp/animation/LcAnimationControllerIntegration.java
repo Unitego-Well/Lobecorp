@@ -2,7 +2,6 @@ package org.unitego.lobecorp.animation;
 
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
-import org.unitego.lobecorp.client.animation.LcBoneMaskState;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;

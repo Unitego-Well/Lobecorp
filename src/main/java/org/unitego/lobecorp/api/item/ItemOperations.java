@@ -115,6 +115,13 @@ public interface ItemOperations {
 	static void tick(Player player) {
 		refreshSources(player);
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		processPendingInputs(player, state);
+		long now = player.level().getGameTime();
+		tickSessions(player, state, now);
+		tickBufferedOperations(player, state, now);
+	}
+
+	private static void processPendingInputs(Player player, ItemOperationState state) {
 		int remaining = state.pending.size();
 		while (remaining-- > 0) {
 			var input = state.pending.removeFirst();
@@ -143,7 +150,9 @@ public interface ItemOperations {
 				state.processingInput = 0;
 			}
 		}
-		long now = player.level().getGameTime();
+	}
+
+	private static void tickSessions(Player player, ItemOperationState state, long now) {
 		for (var entry : List.copyOf(state.sessions().entrySet())) {
 			int key = entry.getKey();
 			var hand = InteractionHand.values()[key / ItemOperation.values().length];
@@ -171,49 +180,59 @@ public interface ItemOperations {
 				}
 			}
 		}
+	}
+
+	private static void tickBufferedOperations(Player player, ItemOperationState state, long now) {
 		for (var entry : List.copyOf(state.sources().entrySet())) {
 			var source = entry.getValue();
 			var buffered = source.buffered;
-			if (buffered != null) {
-				var current = source.stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
-				boolean targetValid = buffered.target() != null
-						&& current.find(buffered.target().id()).filter(buffered.target()::equals).isPresent();
-				boolean runtimeValid = buffered.runtimeId() == 0 || EntitySkillUtil.getActiveSkills(player).stream()
-						.anyMatch(runtime -> runtime.id() == buffered.runtimeId())
-						|| buffered.phase() == ItemOperationPhase.RELEASE && targetValid
-						&& EntitySkillUtil.activeRuntimeData(player).multiStageSequences.values().stream()
-						.anyMatch(sequence -> {
-							var previous = sequence.pendingRuntime();
-							return previous != null && previous.id() == buffered.runtimeId() && sequence.expiresAt() > now
-									&& !EntitySkillUtil.isCasting(player, previous.skill().logic());
-						});
-				if (now >= buffered.expiresAt() || !targetValid || !runtimeValid) {
+			if (buffered == null) {
+				continue;
+			}
+			var current = source.stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
+			boolean targetValid = buffered.target() != null
+					&& current.find(buffered.target().id()).filter(buffered.target()::equals).isPresent();
+			boolean runtimeValid = isBufferedRuntimeValid(player, buffered, targetValid, now);
+			if (now >= buffered.expiresAt() || !targetValid || !runtimeValid) {
+				source.buffered = null;
+				ItemOperationResultPayload.send(player, buffered.inputId(), Result.INVALIDATED);
+				continue;
+			}
+
+			state.processingInput = buffered.inputId();
+			state.pinnedEntry = buffered.target();
+			state.pinnedRuntimeId = buffered.runtimeId();
+			state.forward = buffered.forward();
+			state.yaw = buffered.yaw();
+			float previousPitch = state.pitch;
+			state.pitch = buffered.pitch();
+			try {
+				if (((IItemOperations) source.stack.getItem()).onOperation(player, entry.getKey(),
+						buffered.operation(), buffered.phase(), 0)) {
 					source.buffered = null;
-					ItemOperationResultPayload.send(player, buffered.inputId(), Result.INVALIDATED);
-				} else {
-					state.processingInput = buffered.inputId();
-					state.pinnedEntry = buffered.target();
-					state.pinnedRuntimeId = buffered.runtimeId();
-					state.forward = buffered.forward();
-					state.yaw = buffered.yaw();
-					float previousPitch = state.pitch;
-					state.pitch = buffered.pitch();
-					try {
-						if (((IItemOperations) source.stack.getItem()).onOperation(player, entry.getKey(),
-								buffered.operation(), buffered.phase(), 0)) {
-							source.buffered = null;
-							ItemOperationResultPayload.send(player, buffered.inputId(), Result.ACCEPTED);
-						}
-					} finally {
-						state.processingInput = 0;
-						state.pinnedEntry = null;
-						state.pinnedRuntimeId = 0;
-						state.forward = false;
-						state.pitch = previousPitch;
-					}
+					ItemOperationResultPayload.send(player, buffered.inputId(), Result.ACCEPTED);
 				}
+			} finally {
+				state.processingInput = 0;
+				state.pinnedEntry = null;
+				state.pinnedRuntimeId = 0;
+				state.forward = false;
+				state.pitch = previousPitch;
 			}
 		}
+	}
+
+	private static boolean isBufferedRuntimeValid(Player player, ItemOperationState.Buffered buffered,
+	                                              boolean targetValid, long now) {
+		return buffered.runtimeId() == 0 || EntitySkillUtil.getActiveSkills(player).stream()
+				.anyMatch(runtime -> runtime.id() == buffered.runtimeId())
+				|| buffered.phase() == ItemOperationPhase.RELEASE && targetValid
+				&& EntitySkillUtil.activeRuntimeData(player).multiStageSequences.values().stream()
+				.anyMatch(sequence -> {
+					var previous = sequence.pendingRuntime();
+					return previous != null && previous.id() == buffered.runtimeId() && sequence.expiresAt() > now
+							&& !EntitySkillUtil.isCasting(player, previous.skill().logic());
+				});
 	}
 
 	static void assignSourceIdentity(ItemStack stack) {

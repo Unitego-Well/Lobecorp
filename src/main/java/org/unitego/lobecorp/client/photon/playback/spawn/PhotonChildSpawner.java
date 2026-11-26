@@ -41,6 +41,9 @@ import java.util.function.Supplier;
 /// 调度已有原生FX实例，自身没有几何输出；每实例独占槽、随机数、预算和子实例。
 public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess {
 	private static final ThreadLocal<Set<IFXObject>> PRELOAD_PATH = ThreadLocal.withInitial(HashSet::new);
+	private static final int ATTEMPT_STOP = -1;
+	private static final int ATTEMPT_SKIP = 0;
+	private static final int ATTEMPT_EMITTED = 1;
 	@Persisted(subPersisted = true)
 	public final PhotonSpawnConfig config = new PhotonSpawnConfig();
 	private final Map<String, RuntimeValue<?>> slots = new LinkedHashMap<>();
@@ -87,6 +90,16 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 		for (var object : definition.objects()) {
 			if (object instanceof PhotonChildSpawner child) {
 				child.preloadDefinition = new WeakReference<>(definition);
+			}
+		}
+	}
+
+	private static void stopInstanceOnFailure(PhotonSpawnInstance instance, RuntimeException invalid) {
+		try {
+			instance.stop(true);
+		} catch (RuntimeException cleanup) {
+			if (cleanup != invalid) {
+				invalid.addSuppressed(cleanup);
 			}
 		}
 	}
@@ -428,108 +441,142 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 	}
 
 	public int emitNow(int count) {
-		boolean diagnostic = PhotonCastProfiler.enabled();
-		long started = diagnostic ? System.nanoTime() : 0;
-		long templateNs = 0;
-		long createNs = 0;
-		long startNs = 0;
-		int attempts = 0;
+		var diagnostics = PhotonCastProfiler.enabled() ? new EmitDiagnostics(System.nanoTime()) : null;
 		int emitted = 0;
-		int attemptLimit = 0;
-		boolean completed = false;
-		String phase = "eligibility";
 		try {
 			if (count <= 0 || paused || stopped || removed || !isActive() || getEffectExecutor() == null) {
-				completed = true;
+				if (diagnostics != null) {
+					diagnostics.completed = true;
+				}
 				return 0;
 			}
 
-			phase = "probability";
-			prune();
-			double probability = function("probability").get(getRandomSource(), getT()).doubleValue();
-
-			if (!Double.isFinite(probability) || probability < 0 || probability > 1) {
-				throw new IllegalArgumentException("子发射概率无效。");
+			if (diagnostics != null) {
+				diagnostics.phase = "probability";
+			}
+			double probability = resolveEmitProbability();
+			int attemptLimit = Math.min(count, budget);
+			if (diagnostics != null) {
+				diagnostics.attemptLimit = attemptLimit;
 			}
 
-			attemptLimit = Math.min(count, budget);
 			for (int attempt = 0; attempt < attemptLimit; attempt++) {
-				phase = "capacity";
-				if (instances.size() >= Math.max(0, integer("maxInstances")) || config.maxTotal > 0 && generated >= config.maxTotal) {
+				int outcome = emitSingleAttempt(probability, diagnostics);
+				if (outcome == ATTEMPT_STOP) {
 					break;
 				}
-
-				budget--;
-				attempts++;
-				phase = "random";
-				if (getRandomSource().nextFloat() >= probability) {
-					continue;
+				if (outcome == ATTEMPT_EMITTED) {
+					emitted++;
 				}
-
-				phase = "template";
-				long phaseStarted = diagnostic ? System.nanoTime() : 0;
-				PhotonSpawnTemplateUtil.Template template;
-				try {
-					template = nextTemplate();
-				} finally {
-					if (diagnostic) {
-						templateNs += System.nanoTime() - phaseStarted;
-					}
-				}
-				if (template == null) {
-					break;
-				}
-				PhotonSpawnInstance instance;
-				phase = "create";
-				phaseStarted = diagnostic ? System.nanoTime() : 0;
-				try {
-					instance = new PhotonSpawnInstance(this, template);
-				} finally {
-					if (diagnostic) {
-						createNs += System.nanoTime() - phaseStarted;
-					}
-				}
-				try {
-					phase = "start";
-					phaseStarted = diagnostic ? System.nanoTime() : 0;
-					try {
-						if (!instance.start()) {
-							continue;
-						}
-					} finally {
-						if (diagnostic) {
-							startNs += System.nanoTime() - phaseStarted;
-						}
-					}
-				} catch (RuntimeException invalid) {
-					try {
-						instance.stop(true);
-					} catch (RuntimeException cleanup) {
-						if (cleanup != invalid) {
-							invalid.addSuppressed(cleanup);
-						}
-					}
-					throw invalid;
-				}
-
-				phase = "register";
-				instances.put(instance.id(), instance);
-				generated++;
-				emitted++;
 			}
 
-			completed = true;
+			if (diagnostics != null) {
+				diagnostics.completed = true;
+			}
 			return emitted;
 		} catch (RuntimeException invalid) {
 			fail(invalid);
 			return emitted;
 		} finally {
-			if (diagnostic) {
-				long ended = System.nanoTime();
-				Lobecorp.LOGGER.info("CASTPROF emitNow spawner={} startNs={} endNs={} elapsedNs={} requested={} attemptLimit={} attempts={} emitted={} templateNs={} createNs={} startDurationNs={} phase={} completed={}",
-						System.identityHashCode(this), started, ended, ended - started, count, attemptLimit,
-						attempts, emitted, templateNs, createNs, startNs, phase, completed);
+			if (diagnostics != null) {
+				diagnostics.log(this, count, emitted);
 			}
+		}
+	}
+
+	private double resolveEmitProbability() {
+		prune();
+		double probability = function("probability").get(getRandomSource(), getT()).doubleValue();
+		if (!Double.isFinite(probability) || probability < 0 || probability > 1) {
+			throw new IllegalArgumentException("子发射概率无效。");
+		}
+		return probability;
+	}
+
+	private boolean canEmitMore() {
+		return instances.size() < Math.max(0, integer("maxInstances"))
+				&& (config.maxTotal <= 0 || generated < config.maxTotal);
+	}
+
+	private int emitSingleAttempt(double probability, @Nullable EmitDiagnostics diagnostics) {
+		if (diagnostics != null) {
+			diagnostics.phase = "capacity";
+		}
+		if (!canEmitMore()) {
+			return ATTEMPT_STOP;
+		}
+
+		budget--;
+		if (diagnostics != null) {
+			diagnostics.attempts++;
+			diagnostics.phase = "random";
+		}
+		if (getRandomSource().nextFloat() >= probability) {
+			return ATTEMPT_SKIP;
+		}
+
+		var template = acquireAttemptTemplate(diagnostics);
+		if (template == null) {
+			return ATTEMPT_STOP;
+		}
+		var instance = createAttemptInstance(template, diagnostics);
+		if (!startAttemptInstance(instance, diagnostics)) {
+			return ATTEMPT_SKIP;
+		}
+
+		if (diagnostics != null) {
+			diagnostics.phase = "register";
+		}
+		instances.put(instance.id(), instance);
+		generated++;
+		return ATTEMPT_EMITTED;
+	}
+
+	private @Nullable PhotonSpawnTemplateUtil.Template acquireAttemptTemplate(@Nullable EmitDiagnostics diagnostics) {
+		if (diagnostics != null) {
+			diagnostics.phase = "template";
+		}
+		long phaseStarted = diagnostics != null ? System.nanoTime() : 0;
+		try {
+			return nextTemplate();
+		} finally {
+			if (diagnostics != null) {
+				diagnostics.templateNs += System.nanoTime() - phaseStarted;
+			}
+		}
+	}
+
+	private PhotonSpawnInstance createAttemptInstance(PhotonSpawnTemplateUtil.Template template,
+	                                                  @Nullable EmitDiagnostics diagnostics) {
+		if (diagnostics != null) {
+			diagnostics.phase = "create";
+		}
+		long phaseStarted = diagnostics != null ? System.nanoTime() : 0;
+		try {
+			return new PhotonSpawnInstance(this, template);
+		} finally {
+			if (diagnostics != null) {
+				diagnostics.createNs += System.nanoTime() - phaseStarted;
+			}
+		}
+	}
+
+	private boolean startAttemptInstance(PhotonSpawnInstance instance, @Nullable EmitDiagnostics diagnostics) {
+		try {
+			if (diagnostics != null) {
+				diagnostics.phase = "start";
+			}
+			long phaseStarted = diagnostics != null ? System.nanoTime() : 0;
+			try {
+				return instance.start();
+			} finally {
+				if (diagnostics != null) {
+					diagnostics.startNs += System.nanoTime() - phaseStarted;
+				}
+			}
+		} catch (RuntimeException invalid) {
+			stopInstanceOnFailure(instance, invalid);
+			throw invalid;
 		}
 	}
 
@@ -678,5 +725,27 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 	@Override
 	protected void bakeGeometry(VertexConsumer geometry, Camera camera, float partialTicks) {
 		// 此入口不生成载体粒子。
+	}
+
+	private static final class EmitDiagnostics {
+		private final long started;
+		private long templateNs;
+		private long createNs;
+		private long startNs;
+		private int attempts;
+		private int attemptLimit;
+		private boolean completed;
+		private String phase = "eligibility";
+
+		private EmitDiagnostics(long started) {
+			this.started = started;
+		}
+
+		private void log(PhotonChildSpawner spawner, int count, int emitted) {
+			long ended = System.nanoTime();
+			Lobecorp.LOGGER.info("CASTPROF emitNow spawner={} startNs={} endNs={} elapsedNs={} requested={} attemptLimit={} attempts={} emitted={} templateNs={} createNs={} startDurationNs={} phase={} completed={}",
+					System.identityHashCode(spawner), started, ended, ended - started, count, attemptLimit,
+					attempts, emitted, templateNs, createNs, startNs, phase, completed);
+		}
 	}
 }

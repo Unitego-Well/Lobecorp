@@ -162,6 +162,36 @@ public class PhotonPerformancePanel {
 
 	private void build() {
 		root.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).minHeight(0));
+		root.addChild(buildSettingsRow());
+		var controls = row();
+		controls.addChildren(button("start_overview", () -> start(Mode.OVERVIEW)),
+				button("start_detail", () -> start(Mode.DETAIL)), button("start_gpu", () -> start(Mode.GPU)),
+				button("stop", PhotonPerformanceCapture::stop));
+		root.addChild(controls);
+		buildTabs();
+		root.addChild(buildFiltersRow());
+		ordering.addChildren(selfOrder, button("sort_max", () -> order(1)), allocationOrder);
+		root.addChild(ordering);
+		status.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).minHeight(ROW_HEIGHT));
+		root.addChild(status);
+		root.addChild(chart.element());
+		heading.setText(key("row_header"));
+		heading.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).minHeight(ROW_HEIGHT));
+		root.addChild(heading);
+		root.addChild(buildRowScroller());
+		details.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT * 2).minHeight(ROW_HEIGHT * 2));
+		pagination.layout(layout -> layout.width(110).height(ROW_HEIGHT));
+		root.addChild(details);
+		root.addChild(buildFooterRow());
+		root.addEventListener(UIEvents.REMOVED, _ -> analysis.close());
+		root.addEventListener(UIEvents.TICK, _ -> {
+			if (System.nanoTime() - refreshedNs >= PhotonPerformanceCapture.VIEW_REFRESH_NS) {
+				refresh();
+			}
+		});
+	}
+
+	private UIElement buildSettingsRow() {
 		var settings = row();
 		var duration = new TextField().setText(Double.toString(seconds));
 		duration.setNumbersOnlyDouble(PhotonFrameCapture.minSeconds(), PhotonFrameCapture.maxSeconds());
@@ -181,12 +211,10 @@ public class PhotonPerformancePanel {
 		var nameLabel = new TextElement().setText(key("label"));
 		nameLabel.layout(layout -> layout.width(65).height(ROW_HEIGHT));
 		settings.addChildren(durationLabel, duration, nameLabel, captureLabel);
-		root.addChild(settings);
-		var controls = row();
-		controls.addChildren(button("start_overview", () -> start(Mode.OVERVIEW)),
-				button("start_detail", () -> start(Mode.DETAIL)), button("start_gpu", () -> start(Mode.GPU)),
-				button("stop", PhotonPerformanceCapture::stop));
-		root.addChild(controls);
+		return settings;
+	}
+
+	private void buildTabs() {
 		var tabs = row();
 		for (int index = 0; index < PAGES.size(); index++) {
 			if (index == 4) {
@@ -201,6 +229,9 @@ public class PhotonPerformancePanel {
 			}));
 		}
 		root.addChild(tabs);
+	}
+
+	private UIElement buildFiltersRow() {
 		var filters = row();
 		var search = new TextField().setText("").setTextResponder(value -> {
 			filter = value.toLowerCase(Locale.ROOT);
@@ -215,15 +246,10 @@ public class PhotonPerformancePanel {
 			pageIndex = 0;
 			refresh();
 		}), button("focus", this::focus));
-		root.addChild(filters);
-		ordering.addChildren(selfOrder, button("sort_max", () -> order(1)), allocationOrder);
-		root.addChild(ordering);
-		status.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).minHeight(ROW_HEIGHT));
-		root.addChild(status);
-		root.addChild(chart.element());
-		heading.setText(key("row_header"));
-		heading.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).minHeight(ROW_HEIGHT));
-		root.addChild(heading);
+		return filters;
+	}
+
+	private ScrollerView buildRowScroller() {
 		var scroller = new ScrollerView();
 		scroller.layout(layout -> layout.widthPercent(100).flex(1).minHeight(0));
 		for (int index = 0; index < PAGE_SIZE; index++) {
@@ -239,10 +265,10 @@ public class PhotonPerformancePanel {
 			rows.add(button);
 			scroller.addScrollViewChild(button);
 		}
-		root.addChild(scroller);
-		details.layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT * 2).minHeight(ROW_HEIGHT * 2));
-		pagination.layout(layout -> layout.width(110).height(ROW_HEIGHT));
-		root.addChild(details);
+		return scroller;
+	}
+
+	private UIElement buildFooterRow() {
 		var footer = row();
 		footer.addChildren(button("previous", () -> {
 					pageIndex = Math.max(0, pageIndex - 1);
@@ -253,13 +279,7 @@ public class PhotonPerformancePanel {
 					refresh();
 				}),
 				button("cancel", PhotonPerformanceCapture::cancel), button("close", () -> close.run()));
-		root.addChild(footer);
-		root.addEventListener(UIEvents.REMOVED, _ -> analysis.close());
-		root.addEventListener(UIEvents.TICK, _ -> {
-			if (System.nanoTime() - refreshedNs >= PhotonPerformanceCapture.VIEW_REFRESH_NS) {
-				refresh();
-			}
-		});
+		return footer;
 	}
 
 	private void start(Mode mode) {
@@ -282,7 +302,29 @@ public class PhotonPerformancePanel {
 	private void refresh() {
 		refreshedNs = System.nanoTime();
 		var state = PhotonPerformanceCapture.status();
-		var current = PhotonPerformanceCapture.view();
+		syncViewState(PhotonPerformanceCapture.view());
+		refreshWindow();
+		ordering.setDisplay(!page.equals("operations") && !page.equals("resources") && !page.equals("export"));
+		selfOrder.setText(key(page.equals("gpu") ? "sort_gpu" : "sort_self"));
+		allocationOrder.setDisplay(!page.equals("gpu"));
+		chart.element().setDisplay(page.equals("overview") || page.equals("operations"));
+		chart.refresh(PhotonPerformanceCapture.frames());
+		status.setText(Component.translatable(key("status"),
+				view != null && view.quality().limit() != null
+						? Component.translatable(key("capacity_short"),
+						Component.translatable(key("limit." + view.quality().limit().reason().name().toLowerCase(Locale.ROOT))))
+						: state.get("active").getAsBoolean(),
+				state.get("exporting").getAsBoolean(), view == null ? 0 : view.nodes().size(), view == null ? 0 : view.frame()));
+		if (page.equals("export")) {
+			populateExportEntries(state);
+		} else {
+			populateDataEntries();
+		}
+		renderVisibleRows();
+		updateDetails();
+	}
+
+	private void syncViewState(@Nullable View current) {
 		if (view != current) {
 			paths.clear();
 			contexts.clear();
@@ -299,18 +341,9 @@ public class PhotonPerformancePanel {
 			selected = 0;
 			clearWindow();
 		}
-		refreshWindow();
-		ordering.setDisplay(!page.equals("operations") && !page.equals("resources") && !page.equals("export"));
-		selfOrder.setText(key(page.equals("gpu") ? "sort_gpu" : "sort_self"));
-		allocationOrder.setDisplay(!page.equals("gpu"));
-		chart.element().setDisplay(page.equals("overview") || page.equals("operations"));
-		chart.refresh(PhotonPerformanceCapture.frames());
-		status.setText(Component.translatable(key("status"),
-				view != null && view.quality().limit() != null
-						? Component.translatable(key("capacity_short"),
-						Component.translatable(key("limit." + view.quality().limit().reason().name().toLowerCase(Locale.ROOT))))
-						: state.get("active").getAsBoolean(),
-				state.get("exporting").getAsBoolean(), view == null ? 0 : view.nodes().size(), view == null ? 0 : view.frame()));
+	}
+
+	private void populateDataEntries() {
 		entries.clear();
 		if (view != null) {
 			if (page.equals("resources")) {
@@ -341,28 +374,32 @@ public class PhotonPerformancePanel {
 		}
 		heading.setText(key(page.equals("gpu") ? "gpu_header" : page.equals("resources") ? "resource_header"
 				: page.equals("operations") ? "operation_header" : firstFrame > 0 ? "window_header" : "row_header"));
-		if (page.equals("export")) {
-			heading.setText(key("export"));
-			entries.clear();
-			if (!state.get("output").isJsonNull()) {
-				entries.add(Component.translatable(key("output"), state.get("output").getAsString()));
-			}
-			if (!state.get("error").isJsonNull()) {
-				entries.add(Component.translatable(key("error"), state.get("error").getAsString()));
-			}
-			entries.add(text("export_hint"));
-			if (view != null) {
-				var quality = view.quality();
-				entries.add(Component.translatable(key("quality_breakdown"), quality.deniedNodeRequests(),
-						quality.deniedAggregateRequests(), quality.droppedRawSpans(), quality.deniedCounterRequests()));
-				if (quality.limit() != null) {
-					entries.add(Component.translatable(key("capacity_detail"),
-							Component.translatable(key("limit." + quality.limit().reason().name().toLowerCase(Locale.ROOT))),
-							quality.limit().frame()));
-				}
-			}
-			entries.add(Component.literal(state.get("gpu_query_status").toString()));
+	}
+
+	private void populateExportEntries(JsonObject state) {
+		heading.setText(key("export"));
+		entries.clear();
+		if (!state.get("output").isJsonNull()) {
+			entries.add(Component.translatable(key("output"), state.get("output").getAsString()));
 		}
+		if (!state.get("error").isJsonNull()) {
+			entries.add(Component.translatable(key("error"), state.get("error").getAsString()));
+		}
+		entries.add(text("export_hint"));
+		if (view != null) {
+			var quality = view.quality();
+			entries.add(Component.translatable(key("quality_breakdown"), quality.deniedNodeRequests(),
+					quality.deniedAggregateRequests(), quality.droppedRawSpans(), quality.deniedCounterRequests()));
+			if (quality.limit() != null) {
+				entries.add(Component.translatable(key("capacity_detail"),
+						Component.translatable(key("limit." + quality.limit().reason().name().toLowerCase(Locale.ROOT))),
+						quality.limit().frame()));
+			}
+		}
+		entries.add(Component.literal(state.get("gpu_query_status").toString()));
+	}
+
+	private void renderVisibleRows() {
 		int pages = Math.max(1, (entries.size() + PAGE_SIZE - 1) / PAGE_SIZE);
 		pageIndex = Math.min(pageIndex, pages - 1);
 		for (int index = 0; index < PAGE_SIZE; index++) {
@@ -375,6 +412,9 @@ public class PhotonPerformancePanel {
 			}
 		}
 		pagination.setText(Component.translatable(key("page"), pageIndex + 1, pages, entries.size()));
+	}
+
+	private void updateDetails() {
 		if (windowError != null) {
 			details.setText(Component.translatable(key("error"), Component.translatable(key(windowError))));
 		} else if (view == null) {

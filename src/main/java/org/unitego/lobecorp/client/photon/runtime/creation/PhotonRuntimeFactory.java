@@ -850,75 +850,16 @@ public class PhotonRuntimeFactory {
 			if (actors.size() != definition.nodes.size() || runtime.objects.size() != actors.size() + 1) {
 				throw new IllegalStateException("动态修改后的对象树不可按原布局复位。");
 			}
-			for (var actor : actors) {
-				if (actor instanceof FXObject object) {
-					((FXObjectLeaseAccessor) object).lobecorp$setLeaseExecutor(null);
-					object.setSceneInternal(null);
-				}
-				actor.transform().parent(null, false);
-				actor.transform().destroy();
-			}
-			runtime.root.transform()._setInternalChildID(new ArrayList<>());
-			for (int i = 0; i < actors.size(); i++) {
-				var actor = actors.get(i);
-				resetActor(actor);
-				var current = live == null ? null : live.get(i);
-				if (current != null && !(current instanceof PhotonNamedController)) {
-					definition.nodes.get(i).initializeFrom(current, actor);
-				} else {
-					definition.nodes.get(i).initialize(actor);
-					if (current != null) {
-						PhotonRuntimeCopyUtil.copyBase(current, actor);
-					}
-				}
-				if (definition.projectTarget != null) {
-					if (actor.id().equals(definition.projectTarget)) {
-						actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
-						actor.transform().localPosition(new Vector3f());
-						if (!definition.includeChildren) {
-							actor.transform()._setInternalChildID(new ArrayList<>());
-						}
-					} else if (definition.addedController && actor instanceof PhotonNamedController) {
-						actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
-						actor.transform()._setInternalChildID(new ArrayList<>());
-					}
-				}
-				actor.reset();
-			}
-			resetActor(runtime.root);
-			runtime.root.reset();
-			runtime.root.setName("root");
-			runtime.root.transform()._setInternalID(FXRuntime.ROOT_UUID);
-			runtime.root.transform()._setInternalParentID(null);
-			runtime.root.transform().localPosition(new Vector3f());
-			runtime.root.transform().localRotation(new Quaternionf());
-			runtime.root.transform().localScale(new Vector3f(1));
+			detachActorsForReset(runtime, actors);
+			reinitializeActorsForReset(definition, actors, live);
+			resetRootActor(runtime);
 			if (!(runtime instanceof IPhotonRuntimeCreationAccess access)) {
 				throw new IllegalStateException("运行时缺少完整复位桥接。");
 			}
 			access.lobecorp$resetCreationState(new FXData(actors, definition.timeline.instantiate()));
 			runtime.setRate(1);
 			access.lobecorp$restoreCreationCallbacks();
-			if (mode == Mode.HYBRID) {
-				// 普通 clear 会永久物化；独占租约复位恢复同一张 Map 的数组布局。
-				((PhotonIndexedObjectMap) originalMap).resetForLease();
-			} else {
-				runtime.objects.clear();
-			}
-
-			runtime.addSceneObjectInternal(runtime.root);
-			for (var actor : actors) {
-				runtime.addSceneObjectInternal(actor);
-			}
-			for (var actor : actors) {
-				actor.setScene(runtime);
-			}
-			for (var actor : actors) {
-				if (actor.transform().parent() == null) {
-					actor.transform().parent(runtime.root.transform(), false);
-				}
-				actor.transform().rebuildChildOrder();
-			}
+			reattachResetScene(runtime, actors, originalMap, mode);
 			if (mode == Mode.HYBRID) {
 				if (((PhotonIndexedObjectMap) originalMap).isMaterialized()) {
 					hybridLayoutFallbacks++;
@@ -940,6 +881,83 @@ public class PhotonRuntimeFactory {
 				maxResetNanos = Math.max(maxResetNanos, elapsed);
 				windowMaxResetNanos = Math.max(windowMaxResetNanos, elapsed);
 			}
+		}
+	}
+
+	private static void detachActorsForReset(FXRuntime runtime, List<IFXObject> actors) {
+		for (var actor : actors) {
+			if (actor instanceof FXObject object) {
+				((FXObjectLeaseAccessor) object).lobecorp$setLeaseExecutor(null);
+				object.setSceneInternal(null);
+			}
+			actor.transform().parent(null, false);
+			actor.transform().destroy();
+		}
+		runtime.root.transform()._setInternalChildID(new ArrayList<>());
+	}
+
+	private static void reinitializeActorsForReset(Definition definition, List<IFXObject> actors,
+	                                               @Nullable List<IFXObject> live) {
+		for (int i = 0; i < actors.size(); i++) {
+			var actor = actors.get(i);
+			resetActor(actor);
+			var current = live == null ? null : live.get(i);
+			if (current != null && !(current instanceof PhotonNamedController)) {
+				definition.nodes.get(i).initializeFrom(current, actor);
+			} else {
+				definition.nodes.get(i).initialize(actor);
+				if (current != null) {
+					PhotonRuntimeCopyUtil.copyBase(current, actor);
+				}
+			}
+			if (definition.projectTarget != null) {
+				if (actor.id().equals(definition.projectTarget)) {
+					actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
+					actor.transform().localPosition(new Vector3f());
+					if (!definition.includeChildren) {
+						actor.transform()._setInternalChildID(new ArrayList<>());
+					}
+				} else if (definition.addedController && actor instanceof PhotonNamedController) {
+					actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
+					actor.transform()._setInternalChildID(new ArrayList<>());
+				}
+			}
+			actor.reset();
+		}
+	}
+
+	private static void resetRootActor(FXRuntime runtime) {
+		resetActor(runtime.root);
+		runtime.root.reset();
+		runtime.root.setName("root");
+		runtime.root.transform()._setInternalID(FXRuntime.ROOT_UUID);
+		runtime.root.transform()._setInternalParentID(null);
+		runtime.root.transform().localPosition(new Vector3f());
+		runtime.root.transform().localRotation(new Quaternionf());
+		runtime.root.transform().localScale(new Vector3f(1));
+	}
+
+	private static void reattachResetScene(FXRuntime runtime, List<IFXObject> actors,
+	                                       Map<UUID, IFXObject> originalMap, Mode mode) {
+		if (mode == Mode.HYBRID) {
+			// 普通 clear 会永久物化；独占租约复位恢复同一张 Map 的数组布局。
+			((PhotonIndexedObjectMap) originalMap).resetForLease();
+		} else {
+			runtime.objects.clear();
+		}
+
+		runtime.addSceneObjectInternal(runtime.root);
+		for (var actor : actors) {
+			runtime.addSceneObjectInternal(actor);
+		}
+		for (var actor : actors) {
+			actor.setScene(runtime);
+		}
+		for (var actor : actors) {
+			if (actor.transform().parent() == null) {
+				actor.transform().parent(runtime.root.transform(), false);
+			}
+			actor.transform().rebuildChildOrder();
 		}
 	}
 

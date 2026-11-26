@@ -407,45 +407,12 @@ public class ConductorHudInput {
 		}
 
 		if (!model.modeDropdown().isEmpty()) {
-			if (action == GLFW.GLFW_RELEASE) {
-				return true;
-			}
-
-			if (event.isEscape()) {
-				model.setModeDropdown("");
-			} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
-				applyMode(model.modeCursor());
-				model.setModeDropdown("");
-			} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
-				int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-				model.setModeCursor(Math.floorMod(model.modeCursor() + direction, renderer.modeCount()));
-			}
-
+			handleModeDropdownKey(event, action);
 			return true;
 		}
 
 		if (model.teamDropdown()) {
-			if (action == GLFW.GLFW_RELEASE) {
-				return true;
-			}
-
-			if (event.isEscape()) {
-				model.setTeamDropdown(false);
-			} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
-				List<String> teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
-
-				if (!teams.isEmpty()) {
-					model.selectTeam(teams.get(Math.min(model.teamCursor(), teams.size() - 1)));
-				}
-				model.setTeamDropdown(false);
-			} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
-				int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-				int size = Math.max(1, model.teams(ConductorClient.revision(),
-						() -> ConductorClient.snapshot().teams().keySet()).size());
-				model.setTeamCursor(Math.floorMod(model.teamCursor() + direction, size));
-				model.setTeamScroll(Math.clamp(model.teamScroll(), Math.max(0, model.teamCursor() - TEAM_DROPDOWN_ROWS + 1), model.teamCursor()));
-			}
-
+			handleTeamDropdownKey(event, action);
 			return true;
 		}
 
@@ -459,23 +426,7 @@ public class ConductorHudInput {
 		}
 
 		if (event.key() == GLFW.GLFW_KEY_TAB) {
-			List<String> ids = renderer.focusableIds();
-
-			if (ids.isEmpty()) {
-				return true;
-			}
-
-			int index = ids.indexOf(renderer.keyboardFocus());
-			int direction = Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-			renderer.setKeyboardFocus(ids.get(Math.floorMod(index + direction, ids.size())));
-			renderer.revealKeyboardFocus();
-			renderer.setSearchFocused(ConductorHudLayout.ROSTER_SEARCH.equals(renderer.keyboardFocus())
-					|| ConductorHudLayout.SKILL_SEARCH.equals(renderer.keyboardFocus()));
-
-			if (renderer.searchFocused()) {
-				renderer.setSearchTarget(renderer.keyboardFocus());
-			}
-			ConductorControls.releaseCameraKeys();
+			cycleKeyboardFocus();
 			return true;
 		}
 
@@ -503,6 +454,65 @@ public class ConductorHudInput {
 			setSearchQuery("");
 		}
 		return true;
+	}
+
+	private void handleModeDropdownKey(KeyEvent event, int action) {
+		if (action == GLFW.GLFW_RELEASE) {
+			return;
+		}
+
+		if (event.isEscape()) {
+			model.setModeDropdown("");
+		} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
+			applyMode(model.modeCursor());
+			model.setModeDropdown("");
+		} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
+			int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+			model.setModeCursor(Math.floorMod(model.modeCursor() + direction, renderer.modeCount()));
+		}
+	}
+
+	private void handleTeamDropdownKey(KeyEvent event, int action) {
+		if (action == GLFW.GLFW_RELEASE) {
+			return;
+		}
+
+		if (event.isEscape()) {
+			model.setTeamDropdown(false);
+		} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
+			List<String> teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
+
+			if (!teams.isEmpty()) {
+				model.selectTeam(teams.get(Math.min(model.teamCursor(), teams.size() - 1)));
+			}
+			model.setTeamDropdown(false);
+		} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
+			int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+			int size = Math.max(1, model.teams(ConductorClient.revision(),
+					() -> ConductorClient.snapshot().teams().keySet()).size());
+			model.setTeamCursor(Math.floorMod(model.teamCursor() + direction, size));
+			model.setTeamScroll(Math.clamp(model.teamScroll(), Math.max(0, model.teamCursor() - TEAM_DROPDOWN_ROWS + 1), model.teamCursor()));
+		}
+	}
+
+	private void cycleKeyboardFocus() {
+		List<String> ids = renderer.focusableIds();
+
+		if (ids.isEmpty()) {
+			return;
+		}
+
+		int index = ids.indexOf(renderer.keyboardFocus());
+		int direction = Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+		renderer.setKeyboardFocus(ids.get(Math.floorMod(index + direction, ids.size())));
+		renderer.revealKeyboardFocus();
+		renderer.setSearchFocused(ConductorHudLayout.ROSTER_SEARCH.equals(renderer.keyboardFocus())
+				|| ConductorHudLayout.SKILL_SEARCH.equals(renderer.keyboardFocus()));
+
+		if (renderer.searchFocused()) {
+			renderer.setSearchTarget(renderer.keyboardFocus());
+		}
+		ConductorControls.releaseCameraKeys();
 	}
 
 	private String currentSearch() {

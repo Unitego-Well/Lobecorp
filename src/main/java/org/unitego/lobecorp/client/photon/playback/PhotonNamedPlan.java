@@ -69,47 +69,7 @@ public class PhotonNamedPlan {
 			}
 
 			if (track instanceof AnimationTrack animation) {
-				if (!(runtime.objects.get(track.targetId()) instanceof FXObject target)) {
-					throw new IllegalArgumentException("命名属性轨道目标不存在：" + track.targetId());
-				}
-
-				for (var property : animation.properties()) {
-					List<Binding> bindings = null;
-
-					if (staticDescriptions) {
-						bindings = template.contributions.get(new PropertyKey(track.targetId(), property.type().key(),
-								isDiscrete(property.type())));
-						if (bindings == null) {
-							staticDescriptions = false;
-						}
-					}
-
-					if (bindings != null) {
-						new PhotonPropertyTarget(target, property.type());
-						if (!target.id().equals(track.targetId())) {
-							staticDescriptions = false;
-						}
-
-						for (var binding : bindings) {
-							prepared.add(new Property(target, property, binding));
-						}
-						continue;
-					}
-
-					bindings = selectBindings(definition, animation, property, template);
-					if (bindings.isEmpty()) {
-						bindings = List.of(new Binding(track.targetId(), property.type().key(), Blend.OVERRIDE, ValueSource.CURVE, "",
-								-1, 1, 0, "", ""));
-					}
-
-					new PhotonPropertyTarget(target, property.type());
-					boolean discrete = isDiscrete(property.type());
-					for (var binding : bindings) {
-						if (!discrete || binding.blend() == Blend.OVERRIDE) {
-							prepared.add(new Property(target, property, binding));
-						}
-					}
-				}
+				staticDescriptions = collectAnimationProperties(runtime, definition, template, animation, staticDescriptions, prepared);
 			} else if (track instanceof PhotonCallTrack && !projectPreview || !(track instanceof ActivatorTrack || track instanceof ControlTrack
 					|| track instanceof PhotonChildTrack
 					|| track instanceof SpeedTrack || track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack)) {
@@ -133,9 +93,66 @@ public class PhotonNamedPlan {
 		signalTracks = List.copyOf(preparedSignalTracks);
 		hasAudio = audio;
 		hasPostProcess = postProcess;
-
-		int unused = 0;
 		boolean staticUsed = template != null && template.staticContributions && staticDescriptions;
+		unusedBindings = countUnusedBindings(runtime, definition, template, properties, staticUsed);
+		authoredDuration = computeAuthoredDuration(timeline, definition);
+	}
+
+	public static long trackDecodeCount() {
+		return TRACK_DECODES.get();
+	}
+
+	private static boolean collectAnimationProperties(FXRuntime runtime, Definition definition, @Nullable Template template,
+	                                                  AnimationTrack animation, boolean staticDescriptions,
+	                                                  List<Property> prepared) {
+		if (!(runtime.objects.get(animation.targetId()) instanceof FXObject target)) {
+			throw new IllegalArgumentException("命名属性轨道目标不存在：" + animation.targetId());
+		}
+
+		for (var property : animation.properties()) {
+			List<Binding> bindings = null;
+
+			if (staticDescriptions) {
+				bindings = template.contributions.get(new PropertyKey(animation.targetId(), property.type().key(),
+						isDiscrete(property.type())));
+				if (bindings == null) {
+					staticDescriptions = false;
+				}
+			}
+
+			if (bindings != null) {
+				new PhotonPropertyTarget(target, property.type());
+				if (!target.id().equals(animation.targetId())) {
+					staticDescriptions = false;
+				}
+
+				for (var binding : bindings) {
+					prepared.add(new Property(target, property, binding));
+				}
+				continue;
+			}
+
+			bindings = selectBindings(definition, animation, property, template);
+			if (bindings.isEmpty()) {
+				bindings = List.of(new Binding(animation.targetId(), property.type().key(), Blend.OVERRIDE, ValueSource.CURVE, "",
+						-1, 1, 0, "", ""));
+			}
+
+			new PhotonPropertyTarget(target, property.type());
+			boolean discrete = isDiscrete(property.type());
+			for (var binding : bindings) {
+				if (!discrete || binding.blend() == Blend.OVERRIDE) {
+					prepared.add(new Property(target, property, binding));
+				}
+			}
+		}
+
+		return staticDescriptions;
+	}
+
+	private static int countUnusedBindings(FXRuntime runtime, Definition definition, @Nullable Template template,
+	                                       List<Property> properties, boolean staticUsed) {
+		int unused = 0;
 
 		for (var binding : definition.bindings()) {
 			if (!(runtime.objects.get(binding.target()) instanceof FXObject target)) {
@@ -164,19 +181,17 @@ public class PhotonNamedPlan {
 			}
 		}
 
-		unusedBindings = unused;
+		return unused;
+	}
 
+	private static double computeAuthoredDuration(Timeline timeline, Definition definition) {
 		double duration = timeline.getDuration();
 
 		for (var marker : definition.markers()) {
 			duration = Math.max(duration, marker.time());
 		}
 
-		authoredDuration = duration == 0 ? PhotonNamedLibrary.DEFAULT_DURATION : duration;
-	}
-
-	public static long trackDecodeCount() {
-		return TRACK_DECODES.get();
+		return duration == 0 ? PhotonNamedLibrary.DEFAULT_DURATION : duration;
 	}
 
 	private static boolean isDiscrete(AnimatedPropertyType type) {

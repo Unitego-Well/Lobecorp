@@ -443,11 +443,45 @@ public class EntitySkillUtil {
 		expireMultiStageSequences(entity);
 
 		EntitySkillCastResult.Status rejection = inspectCastEligibility(entity, skill);
-
 		if (rejection != null) {
 			return new EntitySkillCastResult<>(rejection, null);
 		}
 
+		EntitySkillRuntime<T> runtime = createCastRuntime(entity, request, skill);
+		if (!runtime.canUse()) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
+		}
+		if (replacementsFor(entity, skill) == null) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.GROUP_FULL, null);
+		}
+		if (!skill.prepareAim(entity, runtime)) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.AIMING, null);
+		}
+
+		if (!entity.level().isClientSide()) {
+			EntitySkillEvent.Cast event = new EntitySkillEvent.Cast(runtime);
+			NeoForge.EVENT_BUS.post(event);
+			if (event.isCanceled()) {
+				return new EntitySkillCastResult<>(EntitySkillCastResult.Status.EVENT_CANCELLED, null);
+			}
+		}
+
+		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
+		}
+
+		List<EntitySkillRuntime<?>> replacements = replacementsFor(entity, skill);
+		if (replacements == null) {
+			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.GROUP_FULL, null);
+		}
+
+		applyCastReplacements(entity, skill, replacements);
+		startCastRuntime(entity, skill, runtime);
+		return new EntitySkillCastResult<>(EntitySkillCastResult.Status.STARTED, runtime);
+	}
+
+	private static <T extends LivingEntity> EntitySkillRuntime<T> createCastRuntime(
+			T entity, EntitySkillCastRequest<T> request, IEntitySkill<T> skill) {
 		long runtimeId = entity.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).allocateRuntimeId();
 		if (entity.level().isClientSide()) {
 			runtimeId = -runtimeId;
@@ -460,40 +494,11 @@ public class EntitySkillUtil {
 		runtime.setInputId(request.inputId());
 		runtime.setCommanded(request.commanded());
 		runtime.setTicksLeft(scaledTicks(runtime, skill.windupTicks()));
+		return runtime;
+	}
 
-		if (!runtime.canUse()) {
-			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
-		}
-
-		List<EntitySkillRuntime<?>> replacements = replacementsFor(entity, skill);
-
-		if (replacements == null) {
-			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.GROUP_FULL, null);
-		}
-
-		if (!skill.prepareAim(entity, runtime)) {
-			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.AIMING, null);
-		}
-
-		if (!entity.level().isClientSide()) {
-			EntitySkillEvent.Cast event = new EntitySkillEvent.Cast(runtime);
-			NeoForge.EVENT_BUS.post(event);
-
-			if (event.isCanceled()) {
-				return new EntitySkillCastResult<>(EntitySkillCastResult.Status.EVENT_CANCELLED, null);
-			}
-		}
-
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
-			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
-		}
-
-		replacements = replacementsFor(entity, skill);
-
-		if (replacements == null) {
-			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.GROUP_FULL, null);
-		}
-
+	private static void applyCastReplacements(LivingEntity entity, IEntitySkill<?> skill,
+	                                          List<EntitySkillRuntime<?>> replacements) {
 		for (var previous : List.copyOf(activeSkills(entity))) {
 			if (previous.isOrdinaryWeaponRecovery()) {
 				finish(previous);
@@ -512,7 +517,10 @@ public class EntitySkillUtil {
 
 			cancelRuntime(entity, replaced, true);
 		}
+	}
 
+	private static <T extends LivingEntity> void startCastRuntime(
+			T entity, IEntitySkill<T> skill, EntitySkillRuntime<T> runtime) {
 		activeSkills(entity).add(runtime);
 		if (entity.level().isClientSide()) {
 			activeRuntimeData(entity).rememberPrediction(runtime);
@@ -528,8 +536,6 @@ public class EntitySkillUtil {
 				advanceImmediateStates(runtime);
 			}
 		}
-
-		return new EntitySkillCastResult<>(EntitySkillCastResult.Status.STARTED, runtime);
 	}
 
 	/// 依次尝试施放多个技能，并返回成功启动的运行实例数量。

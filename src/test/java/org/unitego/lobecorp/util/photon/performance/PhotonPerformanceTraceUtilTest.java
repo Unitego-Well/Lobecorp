@@ -56,8 +56,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalObjectsRemainDifferentRuntimeIdentities() {
 		PhotonPerformanceTraceUtil.start("identities", Mode.DETAIL);
-		var first = "same";
-		var second = "same";
+		var first = new StringBuilder("same").toString();
+		var second = new StringBuilder("same").toString();
 		int firstId = PhotonPerformanceTraceUtil.node(first);
 		int secondId = PhotonPerformanceTraceUtil.node(second);
 		assertNotEquals(firstId, secondId);
@@ -372,8 +372,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalScopedDefinitionsStillUseObjectIdentity() {
 		PhotonPerformanceTraceUtil.start("scoped_identity", Mode.DETAIL);
-		var first = "equal";
-		var second = "equal";
+		var first = new StringBuilder("equal").toString();
+		var second = new StringBuilder("equal").toString();
 		var description = new PhotonPerformanceTraceUtil.Node(0, 0, "track", "track", "", "");
 		int firstId = PhotonPerformanceTraceUtil.node(first, description, 0);
 		int secondId = PhotonPerformanceTraceUtil.node(second, description, 0);

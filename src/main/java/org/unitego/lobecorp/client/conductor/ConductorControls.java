@@ -1018,7 +1018,7 @@ public class ConductorControls {
 	public static void openPanel(ConductorLdlibScreen.Tab tab) {
 		Minecraft minecraft = Minecraft.getInstance();
 
-		if (active && minecraft.screen == null) {
+		if (active && (minecraft.screen == null || minecraft.screen instanceof ConductorLdlibScreen)) {
 			minecraft.setScreen(ConductorLdlibScreen.create(tab));
 			ConductorClient.requestSnapshot();
 		}

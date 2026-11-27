@@ -177,7 +177,8 @@ public final class ConductorHudStyle {
 
 		int drawY = pressed ? y + BUTTON_TEXT_PRESS_OFFSET : y;
 		int drawH = pressed ? Math.max(1, height - BUTTON_TEXT_PRESS_OFFSET) : height;
-		int border = focused || hovered || tone == ButtonTone.GOLD_ACTIVE ? palette.gold : palette.outerInk;
+		int border = focused || tone == ButtonTone.GOLD_ACTIVE ? palette.waitCyan
+				: hovered ? palette.edgeInk : palette.outerInk;
 		graphics.fill(x, drawY, x + width, drawY + drawH, fill);
 		graphics.outline(x, drawY, width, drawH, border);
 		if (width > 2 && drawH > 3) {

@@ -1080,8 +1080,10 @@ public class ConductorHudRenderer {
 			int height = (int) button.getSizeHeight();
 			ConductorHudStyle.ButtonTone tone = buttonTone(id);
 			ConductorHudStyle.oreButton(graphics, x, y, width, height, palette, tone, hover, pressed, keyboardFocus.equals(id));
-			int textColor = disabled ? palette.textDisabled
-					: (tone == ConductorHudStyle.ButtonTone.GREEN || tone == ConductorHudStyle.ButtonTone.RED) ? 0xFFF2EFE9
+			if (disabled) {
+				graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0x3814171E);
+			}
+			int textColor = (tone == ConductorHudStyle.ButtonTone.GREEN || tone == ConductorHudStyle.ButtonTone.RED) ? 0xFFF2EFE9
 					: tone == ConductorHudStyle.ButtonTone.GOLD_ACTIVE ? palette.gold : palette.textPrimary;
 			Component label = buttonLabel(id);
 			int textY = y + (pressed ? 1 : 0) + Math.max(1, (height - TEXT_LINE_HEIGHT) / 2);
@@ -1089,10 +1091,6 @@ public class ConductorHudRenderer {
 			int renderedW = Math.min(textW, Minecraft.getInstance().font.width(label));
 			int textX = x + Math.max(SECTION_PADDING, (width - renderedW) / 2);
 			textFit(graphics, label, textX, textY, textW, textColor);
-
-			if (disabled) {
-				graphics.fill(x, y, x + width, y + height, DISABLED_MASK);
-			}
 		}
 
 		if (searchFocused || ConductorHudLayout.ROSTER_SEARCH.equals(keyboardFocus) || ConductorHudLayout.SKILL_SEARCH.equals(keyboardFocus)) {
@@ -1100,7 +1098,7 @@ public class ConductorHudRenderer {
 
 			if (area != null) {
 				graphics.outline((int) area.getPositionX() - 1, (int) area.getPositionY() - 1,
-						(int) area.getSizeWidth() + BORDER, (int) area.getSizeHeight() + BORDER, palette.gold);
+						(int) area.getSizeWidth() + BORDER, (int) area.getSizeHeight() + BORDER, palette.waitCyan);
 			}
 		}
 	}

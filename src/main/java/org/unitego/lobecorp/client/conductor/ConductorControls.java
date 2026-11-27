@@ -467,10 +467,14 @@ public class ConductorControls {
 			rightPressed = false;
 			rightDragging = false;
 			clearCameraKeys();
-		}
-
-		if (minecraft.screen == null && minecraft.mouseHandler.isMouseGrabbed()) {
-			minecraft.mouseHandler.releaseMouse();
+			if (!minecraft.mouseHandler.isMouseGrabbed()) {
+				GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+			}
+		} else {
+			if (minecraft.mouseHandler.isMouseGrabbed()) {
+				minecraft.mouseHandler.releaseMouse();
+			}
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
 		}
 		ConductorManualSkillControl.tick(minecraft, predicate -> pickLivingEntity(minecraft, predicate));
 	}
@@ -533,11 +537,17 @@ public class ConductorControls {
 
 		if (minecraft.screen == null) {
 			minecraft.mouseHandler.grabMouse();
+		} else {
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
 		}
 	}
 
 	/// 卸载和注销只清理本地状态，不重新抓取鼠标或向已关闭连接发送消息。
 	private static void clearSessionState() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.getWindow() != null && !minecraft.mouseHandler.isMouseGrabbed()) {
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+		}
 		active = false;
 		PlayerInteractionControl.release(ConductorControls.class);
 		cancelFollowing();

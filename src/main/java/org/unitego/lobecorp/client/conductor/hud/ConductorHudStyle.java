@@ -12,26 +12,41 @@ public final class ConductorHudStyle {
 	private static final int SLOT_TOP_SHADOW = 0x52000000;
 	private static final int SLOT_LEFT_SHADOW = 0x29000000;
 	private static final int METER_TICK_SHADOW = 0x59000000;
+	private static final int UNFOCUSED_PANEL_ALPHA = 0x9E;
+	private static final int FOCUSED_PANEL_ALPHA = 0xF2;
+	private static final int UNFOCUSED_BORDER_ALPHA = 0xB8;
 	private static final int BUTTON_TEXT_PRESS_OFFSET = 1;
 
 	private ConductorHudStyle() {
 	}
 
+	public static int withAlpha(int argb, int alpha) {
+		return (argb & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+	}
+
 	public static void dockPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
 	                             Palette palette, boolean accentCorners) {
+		dockPanel(graphics, x, y, width, height, palette, accentCorners, true);
+	}
+
+	public static void dockPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
+	                             Palette palette, boolean accentCorners, boolean focused) {
 		if (width <= 0 || height <= 0) {
 			return;
 		}
 
-		graphics.fill(x + 1, y + height, x + width + 1, y + height + 2, SHADOW_ALPHA);
-		graphics.fill(x, y, x + width, y + height, palette.dockPanel);
-		graphics.outline(x, y, width, height, palette.outerInk);
-		if (width > 2 && height > 2) {
+		int panelAlpha = focused ? FOCUSED_PANEL_ALPHA : UNFOCUSED_PANEL_ALPHA;
+		int borderColor = focused ? palette.outerInk : withAlpha(palette.outerInk, UNFOCUSED_BORDER_ALPHA);
+		graphics.fill(x + 1, y + height, x + width + 1, y + height + 2, focused ? SHADOW_ALPHA : 0x26000000);
+		graphics.fill(x, y, x + width, y + height, withAlpha(palette.dockPanel, panelAlpha));
+		graphics.outline(x, y, width, height, borderColor);
+		if (width > 2 && height > 2 && focused) {
 			graphics.fill(x + 1, y + 1, x + width - 1, y + 2, palette.rimTop);
 		}
 
 		if (accentCorners) {
-			cornerBrackets(graphics, x, y, width, height, CORNER_LEN, palette.gold);
+			cornerBrackets(graphics, x, y, width, height, CORNER_LEN,
+					focused ? palette.gold : withAlpha(palette.gold, UNFOCUSED_BORDER_ALPHA));
 		}
 	}
 
@@ -66,11 +81,17 @@ public final class ConductorHudStyle {
 
 	public static void hazardHeader(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
 	                                Palette palette, boolean danger) {
+		hazardHeader(graphics, x, y, width, height, palette, danger, true);
+	}
+
+	public static void hazardHeader(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
+	                                Palette palette, boolean danger, boolean focused) {
 		if (width <= 2 || height <= 2) {
 			return;
 		}
 
-		graphics.fill(x + 1, y + 1, x + width - 1, y + height, palette.cardRaised);
+		graphics.fill(x + 1, y + 1, x + width - 1, y + height,
+				withAlpha(palette.cardRaised, focused ? FOCUSED_PANEL_ALPHA : UNFOCUSED_PANEL_ALPHA));
 		int stripe = danger ? palette.hazardRed : palette.hazardStripe;
 		int innerLeft = x + 1;
 		int innerRight = x + width - 1;

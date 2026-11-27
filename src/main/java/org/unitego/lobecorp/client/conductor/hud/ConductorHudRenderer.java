@@ -40,6 +40,7 @@ public class ConductorHudRenderer {
 	private final ConductorHudAnimationState animation = new ConductorHudAnimationState();
 	private final Map<String, Integer> buttonOffsets = new HashMap<>();
 	private @Nullable String hoveredId = "";
+	private String hoveredPanelId = "";
 	private String pressedId = "";
 	private long releasedAt;
 	private boolean staticPortraits;
@@ -493,7 +494,9 @@ public class ConductorHudRenderer {
 		}
 
 		sampleVisibleAnimations(minecraft, frameNow);
-		hoveredId = interactiveId(elementAtCurrentUI(minecraft));
+		UIElement underPointer = elementAtCurrentUI(minecraft);
+		hoveredId = interactiveId(underPointer);
+		hoveredPanelId = panelIdOf(underPointer);
 		staticPortraits = cards.countVisibleCards(layout.rosterHidden()) > PORTRAIT_LIMIT;
 		modeHover = isModeDropdown() ? modeAtPointer(minecraft) : -1;
 
@@ -638,10 +641,11 @@ public class ConductorHudRenderer {
 			int w = (int) area.getSizeWidth();
 			int h = (int) area.getSizeHeight();
 			boolean floating = ConductorHudLayout.ROSTER_PANEL.equals(id) || ConductorHudLayout.SKILL_RAIL.equals(id);
-			ConductorHudStyle.dockPanel(graphics, x, y, w, h, palette, true);
+			boolean focused = isPanelFocused(id);
+			ConductorHudStyle.dockPanel(graphics, x, y, w, h, palette, true, focused);
 			if (floating) {
-				ConductorHudStyle.hazardHeader(graphics, x, y, w, PANEL_HEADER_HEIGHT + SECTION_PADDING, palette, false);
-				ConductorHudStyle.resizeGrip(graphics, x, y, w, h, palette.gold);
+				ConductorHudStyle.hazardHeader(graphics, x, y, w, PANEL_HEADER_HEIGHT + SECTION_PADDING, palette, false, focused);
+				ConductorHudStyle.resizeGrip(graphics, x, y, w, h, focused ? palette.gold : ConductorHudStyle.withAlpha(palette.gold, 0xA0));
 			}
 		}
 
@@ -746,10 +750,37 @@ public class ConductorHudRenderer {
 		int bannerW = Math.min(200, Math.max(96, minecraft.font.width(modeText) + 28));
 		int bannerX = (screenW - bannerW) / 2;
 		int bannerY = EDGE_MARGIN;
-		ConductorHudStyle.dockPanel(graphics, bannerX, bannerY, bannerW, TOP_BAR_HEIGHT, palette, true);
-		ConductorHudStyle.hazardHeader(graphics, bannerX, bannerY, bannerW, TOP_BAR_HEIGHT - 1, palette, danger);
+		boolean bannerFocused = TOP_BAR.equals(hoveredPanelId) || pending != null || ConductorControls.following();
+		ConductorHudStyle.dockPanel(graphics, bannerX, bannerY, bannerW, TOP_BAR_HEIGHT, palette, true, bannerFocused);
+		ConductorHudStyle.hazardHeader(graphics, bannerX, bannerY, bannerW, TOP_BAR_HEIGHT - 1, palette, danger, bannerFocused);
 		ConductorHudStyle.diamond(graphics, bannerX + 9, bannerY + TOP_BAR_HEIGHT / 2, 2, dotColor);
 		textFit(graphics, modeText, bannerX + 16, bannerY + (TOP_BAR_HEIGHT - TEXT_LINE_HEIGHT) / 2, bannerW - 22, palette.textPrimary);
+	}
+
+	private String panelIdOf(@Nullable UIElement element) {
+		for (; element != null; element = element.getParent()) {
+			String id = element.getId();
+			if (ConductorHudLayout.BOTTOM.equals(id) || ConductorHudLayout.ROSTER_PANEL.equals(id)
+					|| ConductorHudLayout.SKILL_RAIL.equals(id) || TACTICAL_PANEL.equals(id)
+					|| SQUAD_PANEL.equals(id) || TOP_BAR.equals(id)) {
+				return id;
+			}
+		}
+		return "";
+	}
+
+	private boolean isPanelFocused(String panelId) {
+		if (panelId.equals(hoveredPanelId)) {
+			return true;
+		}
+		if (model.isDraggingPanel() && panelId.equals(model.panelDragId())) {
+			return true;
+		}
+		if (searchFocused) {
+			return ConductorHudLayout.ROSTER_PANEL.equals(panelId) && ConductorHudLayout.ROSTER_SEARCH.equals(searchTarget)
+					|| ConductorHudLayout.SKILL_RAIL.equals(panelId) && ConductorHudLayout.SKILL_SEARCH.equals(searchTarget);
+		}
+		return false;
 	}
 
 	private void renderQuickSkills(GuiGraphicsExtractor graphics, Minecraft minecraft) {
@@ -852,33 +883,40 @@ public class ConductorHudRenderer {
 			int height = (int) card.getSizeHeight();
 			int portraitSize = roster ? CARD_SIZE : height;
 			boolean selected = ConductorControls.isSelected(member);
-			int accent = selected ? selectionColor() : entry.getKey().equals(hoveredId) ? TEXT_COLOR : LINE_OUTER;
-			frame(graphics, x, y, width, height, entry.getKey().equals(hoveredId) ? BG_3 : BG_2, accent, 0);
+			boolean focused = member.equals(model.focused());
+			boolean hovered = entry.getKey().equals(hoveredId);
+			Palette palette = model.palette();
+			ConductorHudStyle.card(graphics, x, y, width, height, palette, focused, hovered);
+			if (selected) {
+				graphics.fill(x + 1, y + 1, x + 3, y + height - 1, focused ? palette.gold : palette.readyEmerald);
+			}
+			ConductorHudStyle.slotCavity(graphics, x + BORDER + 1, y + BORDER,
+					portraitSize - BORDER * 2, portraitSize - BORDER * 2, palette, focused, hovered);
 
 			if (entity instanceof LivingEntity living) {
-				ConductorPortraitCache.card(graphics, member, living, x + BORDER, y + BORDER,
-						portraitSize - BORDER * 2, portraitSize - BORDER * 2);
+				ConductorPortraitCache.card(graphics, member, living, x + BORDER + 2, y + BORDER + 1,
+						portraitSize - BORDER * 2 - 2, portraitSize - BORDER * 2 - 2);
 			} else {
 				ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
 				String value = info == null || info.name().isBlank() ? UNKNOWN_MARK
 						: info.name().substring(0, info.name().offsetByCodePoints(0, 1));
-				textFit(graphics, Component.literal(value), x + SECTION_PADDING, y + SECTION_PADDING, portraitSize - SECTION_PADDING * 2, MUTED_COLOR);
-				graphics.fill(x + width - BORDER - 1, y + height - BORDER - 1, x + width - BORDER, y + height - BORDER, GOLD);
+				textFit(graphics, Component.literal(value), x + SECTION_PADDING + 1, y + SECTION_PADDING, portraitSize - SECTION_PADDING * 2, palette.textMuted);
+				graphics.fill(x + width - BORDER - 1, y + height - BORDER - 1, x + width - BORDER, y + height - BORDER, palette.gold);
 			}
 
 			if (roster) {
-				int textX = x + portraitSize + SECTION_GAP;
+				int textX = x + portraitSize + SECTION_GAP + 1;
 				int textY = y + SECTION_PADDING;
-				int textWidth = width - portraitSize - SECTION_GAP - BORDER;
-				textFit(graphics, memberName(member), textX, textY, textWidth, TEXT_COLOR);
+				int textWidth = width - portraitSize - SECTION_GAP - BORDER - 2;
+				textFit(graphics, memberName(member), textX, textY, textWidth, palette.textPrimary);
 				textY += TEXT_LINE_HEIGHT;
-				textFit(graphics, memberDistance(member), textX, textY, textWidth, MUTED_COLOR);
+				textFit(graphics, memberDistance(member), textX, textY, textWidth, palette.textMuted);
 				textY += TEXT_LINE_HEIGHT;
-				textFit(graphics, memberDimension(member), textX, textY, textWidth, MUTED_COLOR);
+				textFit(graphics, memberDimension(member), textX, textY, textWidth, palette.textMuted);
 			}
 
 			if (keyboardFocus.equals(entry.getKey())) {
-				graphics.outline(x - 1, y - 1, width + BORDER, height + BORDER, GOLD);
+				graphics.outline(x - 1, y - 1, width + BORDER, height + BORDER, palette.gold);
 			}
 		}
 
@@ -962,20 +1000,23 @@ public class ConductorHudRenderer {
 		}
 
 		UIElement portrait = layout.element(ConductorHudLayout.FOCUS_PORTRAIT);
-		frame(graphics, portrait, BG_2, ConductorHudLayout.FOCUS_PORTRAIT.equals(hoveredId) ? GOLD : LINE_OUTER, 0);
+		Palette palette = model.palette();
+		boolean hovered = ConductorHudLayout.FOCUS_PORTRAIT.equals(hoveredId);
+		ConductorHudStyle.slotCavity(graphics, (int) portrait.getPositionX(), (int) portrait.getPositionY(),
+				(int) portrait.getSizeWidth(), (int) portrait.getSizeHeight(), palette, model.focused() != null, hovered);
 		Entity entity = model.focused() == null ? null : minecraft.level.getEntity(model.focused());
 
 		if (entity instanceof LivingEntity living) {
 			ConductorPortraitCache.focus(graphics, living, (int) portrait.getPositionX() + BORDER,
 					(int) portrait.getPositionY() + BORDER, layout.focusSize() - BORDER * 2, 0,
-					ConductorHudLayout.FOCUS_PORTRAIT.equals(hoveredId) && !model.reducedMotion() ? PORTRAIT_HOVER_SCALE : 1);
+					hovered && !model.reducedMotion() ? PORTRAIT_HOVER_SCALE : 1);
 		} else {
 			textFit(graphics, Component.literal(UNKNOWN_MARK),
 					(int) portrait.getPositionX() + SECTION_PADDING, (int) portrait.getPositionY() + SECTION_PADDING,
-					layout.focusSize(), MUTED_COLOR);
+					layout.focusSize(), palette.textMuted);
 		}
 
-		if (layout.infoWidth() < INFO_WIDTH) {
+		if (layout.infoWidth() < 60) {
 			return;
 		}
 
@@ -986,7 +1027,7 @@ public class ConductorHudRenderer {
 
 		for (int index = 0; index < focusLines.size(); index++) {
 			graphics.text(minecraft.font, focusLines.get(index), textX, textY + index * TEXT_LINE_HEIGHT,
-					index == 0 ? TEXT_COLOR : MUTED_COLOR, false);
+					index == 0 ? palette.textPrimary : palette.textMuted, false);
 		}
 
 		graphics.disableScissor();
@@ -1068,15 +1109,15 @@ public class ConductorHudRenderer {
 		if (CANCEL_MODE.equals(id)) {
 			return ConductorControls.pendingAction() != null || ConductorControls.following();
 		}
-		if (List.of(ConductorHudLayout.TEAM_SELECT, ROSTER_RESET, ConductorHudLayout.ROSTER_CLEAR).contains(id)) {
+		if (List.of(ConductorHudLayout.TEAM_SELECT, ROSTER_RESET, ConductorHudLayout.ROSTER_CLEAR,
+				ConductorHudLayout.ASSIGN, ConductorHudLayout.RELEASE).contains(id)) {
 			return !layout.rosterHidden() && (!ConductorHudLayout.ROSTER_CLEAR.equals(id) || !model.rosterSearch().isEmpty());
 		}
 		if (List.of(SKILL_PIN, SKILL_RESET, SKILL_CAT_ALL, SKILL_CAT_BASIC, SKILL_CAT_ATTACK, SKILL_CAT_SUPPORT,
 				ConductorHudLayout.SKILL_CLEAR).contains(id)) {
 			return !layout.skillsHidden() && (!ConductorHudLayout.SKILL_CLEAR.equals(id) || !model.skillSearch().isEmpty());
 		}
-		if (List.of(ConductorHudLayout.ASSIGN, ConductorHudLayout.RELEASE, ConductorHudLayout.ATTACK_MODE,
-				ConductorHudLayout.BEHAVIOR_MODE, ConductorHudLayout.ACTIVITY_MODE,
+		if (List.of(ConductorHudLayout.ATTACK_MODE, ConductorHudLayout.BEHAVIOR_MODE, ConductorHudLayout.ACTIVITY_MODE,
 				FORMATION_SCATTERED, FORMATION_REGULAR, FORMATION_UNIFORM).contains(id)) {
 			return model.tacticalOpen();
 		}
@@ -1172,47 +1213,49 @@ public class ConductorHudRenderer {
 			boolean unavailable = remaining > 0 || !ability.isAvailable(mob)
 					|| ability instanceof EntitySkillConductorAbility entitySkill && !entitySkill.canBeginCast(mob);
 			int total = Math.max(ConductorClient.abilityCooldownTotalTicks(mob.getUUID(), ability.id()), ability.totalCooldownTicks(mob));
-			frame(graphics, x, y, width, SKILL_SIZE, BG_2,
-					ConductorControls.isPendingSkill(entry.getValue(), model.focused()) ? ORE_GREEN_HI
-							: entry.getKey().equals(hoveredId) ? ORE_GREEN : LINE_OUTER, 0);
+			Palette palette = model.palette();
+			boolean pendingSkill = ConductorControls.isPendingSkill(entry.getValue(), model.focused());
+			boolean hovered = entry.getKey().equals(hoveredId);
+			ConductorHudStyle.card(graphics, x, y, width, SKILL_SIZE, palette, pendingSkill, hovered);
 			String name = ConductorHudLayout.abilityName(ability).getString();
 			int color = switch (ability.display(mob).abilityKind()) {
-				case BASIC -> GOLD;
-				case ATTACK -> DANGER;
-				case SUPPORT -> INFO;
+				case BASIC -> palette.readyEmerald;
+				case ATTACK -> palette.crimson;
+				case SUPPORT -> palette.waitCyan;
 			};
-			graphics.fill(x + BORDER, y + BORDER, x + BORDER + SKILL_ICON_SIZE, y + BORDER + SKILL_ICON_SIZE, BG_0);
+			graphics.fill(x + 1, y + 1, x + 3, y + SKILL_SIZE - 1, unavailable ? palette.textDisabled : color);
+			ConductorHudStyle.slotCavity(graphics, x + 4, y + 2, SKILL_ICON_SIZE, SKILL_ICON_SIZE, palette, pendingSkill, hovered);
 
 			if (!name.isEmpty()) {
 				graphics.text(minecraft.font, Component.literal(name.substring(0, name.offsetByCodePoints(0, 1))),
-						x + BORDER + 1, y + BORDER + 1, unavailable ? DISABLED_COLOR : color, false);
+						x + 6, y + 3, unavailable ? palette.textDisabled : color, false);
 			}
 			String time = remaining > 0 ? String.format(Locale.ROOT, DECIMAL_FORMAT, remaining / (float) TICKS_PER_SECOND) : "";
 			int numberWidth = minecraft.font.width(time);
-			textFit(graphics, Component.literal(name), x + SKILL_ICON_SIZE + SECTION_PADDING,
-					y + SECTION_PADDING, width - SKILL_ICON_SIZE - SECTION_PADDING * 3 - numberWidth,
-					unavailable ? DISABLED_COLOR : TEXT_COLOR);
+			textFit(graphics, Component.literal(name), x + SKILL_ICON_SIZE + 7,
+					y + 3, width - SKILL_ICON_SIZE - 11 - numberWidth,
+					unavailable ? palette.textDisabled : palette.textPrimary);
 
 			if (remaining > 0 && total > 0) {
-				int mask = Math.min(SKILL_SIZE, (int) Math.ceil(SKILL_SIZE * (double) remaining / total));
-				graphics.fill(x, y + SKILL_SIZE - mask, x + width, y + SKILL_SIZE, SKILL_COOLDOWN_MASK);
-				graphics.text(minecraft.font, Component.literal(time), x + width - numberWidth - SECTION_PADDING,
-						y + SECTION_PADDING, GOLD, false);
+				float readyRatio = 1.0F - Mth.clamp((float) remaining / total, 0.0F, 1.0F);
+				ConductorHudStyle.notchedMeter(graphics, x + 4, y + SKILL_SIZE - 4, width - 6, 3, readyRatio, color, palette);
+				graphics.text(minecraft.font, Component.literal(time), x + width - numberWidth - 3,
+						y + 3, palette.gold, false);
 			}
 
 			long flash = (frameNow - animation.cooldownFlash(cooldownKey)) / ANIMATION_FRAME_MS;
 
 			if (!model.reducedMotion() && flash < FLASH_FRAMES) {
 				int line = SKILL_SIZE - BORDER - (int) flash * (SKILL_SIZE / FLASH_FRAMES);
-				graphics.fill(x + BORDER, y + line, x + width - BORDER, y + line + 1, TEXT_COLOR);
+				graphics.fill(x + BORDER, y + line, x + width - BORDER, y + line + 1, palette.gold);
 
 				if (flash == FLASH_FRAMES - 1) {
-					graphics.outline(x, y, width, SKILL_SIZE, TEXT_COLOR);
+					graphics.outline(x, y, width, SKILL_SIZE, palette.gold);
 				}
 			}
 
 			if (keyboardFocus.equals(entry.getKey())) {
-				graphics.outline(x, y, width, SKILL_SIZE, GOLD);
+				graphics.outline(x, y, width, SKILL_SIZE, palette.gold);
 			}
 		}
 
@@ -1226,14 +1269,15 @@ public class ConductorHudRenderer {
 		List<String> teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
 		graphics.nextStratum();
 
+		Palette palette = model.palette();
 		for (int index = model.teamScroll(); index < Math.min(teams.size(), model.teamScroll() + TEAM_DROPDOWN_ROWS); index++) {
 			int y = top + (index - model.teamScroll()) * HEADER_HEIGHT;
 			ConductorData.Team team = ConductorClient.snapshot().team(teams.get(index));
-			frame(graphics, x, y, MAX_ROSTER_WIDTH, HEADER_HEIGHT, index == model.teamCursor() ? BG_3 : BG_1,
-					team.name().equals(model.teamSelection()) ? ORE_GREEN : LINE_OUTER, 0);
-			graphics.fill(x + BORDER, y + BORDER, x + BORDER * 2, y + HEADER_HEIGHT - BORDER, team.color() | 0xFF000000);
-			textFit(graphics, Component.literal(team.name()), x + BORDER * 3, y + SECTION_PADDING,
-					MAX_ROSTER_WIDTH - BORDER * 4, TEXT_COLOR);
+			boolean current = team.name().equals(model.teamSelection());
+			ConductorHudStyle.card(graphics, x, y, MAX_ROSTER_WIDTH, HEADER_HEIGHT, palette, current, index == model.teamCursor());
+			graphics.fill(x + 2, y + 2, x + 4, y + HEADER_HEIGHT - 2, team.color() | 0xFF000000);
+			textFit(graphics, Component.literal(team.name()), x + 7, y + SECTION_PADDING,
+					MAX_ROSTER_WIDTH - 10, current ? palette.gold : palette.textPrimary);
 		}
 	}
 
@@ -1250,14 +1294,15 @@ public class ConductorHudRenderer {
 		ModeBounds bounds = modeBounds(minecraft);
 		int hovered = modeHover;
 		int current = currentModeIndex();
+		Palette palette = model.palette();
 		graphics.nextStratum();
 
 		for (int index = 0; index < modeCount(); index++) {
 			int y = bounds.y() + index * HEADER_HEIGHT;
-			frame(graphics, bounds.x(), y, bounds.width(), HEADER_HEIGHT,
-					index == hovered || index == model.modeCursor() ? BG_3 : BG_1, index == current ? ORE_GREEN : LINE_OUTER, 0);
+			ConductorHudStyle.card(graphics, bounds.x(), y, bounds.width(), HEADER_HEIGHT, palette,
+					index == current, index == hovered || index == model.modeCursor());
 			textFit(graphics, modeLabel(index), bounds.x() + SECTION_PADDING, y + SECTION_PADDING,
-					bounds.width() - SECTION_PADDING * 2, index == current ? ORE_GREEN_HI : TEXT_COLOR);
+					bounds.width() - SECTION_PADDING * 2, index == current ? palette.gold : palette.textPrimary);
 		}
 	}
 

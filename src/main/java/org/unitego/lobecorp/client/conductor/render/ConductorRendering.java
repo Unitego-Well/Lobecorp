@@ -584,36 +584,9 @@ public class ConductorRendering {
 		}
 
 		ConductorCommandPayload.Action action = ConductorControls.pendingAction();
-
-		if (action != ConductorCommandPayload.Action.ATTACK
-				&& action != ConductorCommandPayload.Action.MOVE
-				&& action != ConductorCommandPayload.Action.CAST && !ConductorControls.dragging()) {
-			return;
-		}
 		int x = (int) (minecraft.mouseHandler.xpos() * graphics.guiWidth() / minecraft.getWindow().getWidth());
 		int y = (int) (minecraft.mouseHandler.ypos() * graphics.guiHeight() / minecraft.getWindow().getHeight());
-
-		if (action == ConductorCommandPayload.Action.CAST) {
-			if (ConductorHud.INSTANCE.contains(minecraft)) {
-				return;
-			}
-
-			ConductorHud.INSTANCE.renderSelectedSkill(graphics);
-			ConductorControls.AimPreview preview = ConductorControls.aimPreview(minecraft);
-
-			if (preview == null || !preview.valid()) {
-				drawInvalidCursor(graphics, x, y);
-				return;
-			}
-
-			if (preview.rangeLimited()) {
-				drawRangeLimitedCursor(graphics, x, y);
-				return;
-			}
-
-			drawSkillCursor(graphics, x, y);
-			return;
-		}
+		boolean overHud = ConductorHud.INSTANCE.contains(minecraft);
 
 		if (ConductorControls.dragging()) {
 			int startX = (int) (ConductorControls.dragStartX() * graphics.guiWidth() / minecraft.getWindow().getWidth());
@@ -627,11 +600,42 @@ public class ConductorRendering {
 			ConductorHudStyle.cornerBrackets(graphics, bx, by, bw, bh, 5, FOCUS_GOLD_COLOR);
 		}
 
-		if (action == ConductorCommandPayload.Action.ATTACK) {
-			drawAttackCursor(graphics, x, y);
-		} else if (action == ConductorCommandPayload.Action.MOVE) {
-			drawMoveCursor(graphics, x, y);
+		if (action == ConductorCommandPayload.Action.CAST && !overHud) {
+			ConductorHud.INSTANCE.renderSelectedSkill(graphics);
+			ConductorControls.AimPreview preview = ConductorControls.aimPreview(minecraft);
+			graphics.nextStratum();
+			if (preview == null || !preview.valid()) {
+				drawInvalidCursor(graphics, x, y);
+			} else if (preview.rangeLimited()) {
+				drawRangeLimitedCursor(graphics, x, y);
+			} else {
+				drawSkillCursor(graphics, x, y);
+			}
+			return;
 		}
+
+		graphics.nextStratum();
+		if (action == ConductorCommandPayload.Action.ATTACK && !overHud) {
+			drawAttackCursor(graphics, x, y);
+		} else if (action == ConductorCommandPayload.Action.MOVE && !overHud) {
+			drawMoveCursor(graphics, x, y);
+		} else {
+			drawDefaultCursor(graphics, x, y);
+		}
+	}
+
+	private static void drawDefaultCursor(GuiGraphicsExtractor graphics, int x, int y) {
+		int[] widths = {1, 2, 3, 4, 5, 6, 7, 5, 3, 2};
+		for (int row = 0; row < widths.length; row++) {
+			int w = widths[row];
+			graphics.fill(x - 1, y + row - 1, x + w + 1, y + row + 2, CURSOR_OUTLINE_COLOR);
+		}
+		for (int row = 0; row < widths.length; row++) {
+			int w = widths[row];
+			graphics.fill(x, y + row, x + w, y + row + 1, CURSOR_CENTER_COLOR);
+		}
+		ConductorHudStyle.diamond(graphics, x + 6, y + 8, 2, CURSOR_OUTLINE_COLOR);
+		ConductorHudStyle.diamond(graphics, x + 6, y + 8, 1, FOCUS_GOLD_COLOR);
 	}
 
 	private static void drawCursorDiamond(GuiGraphicsExtractor graphics, int cx, int cy, int radius, int color) {

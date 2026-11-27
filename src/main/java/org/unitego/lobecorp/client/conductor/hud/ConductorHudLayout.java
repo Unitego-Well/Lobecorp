@@ -281,9 +281,17 @@ public class ConductorHudLayout extends UIElement {
 		team.layout(layout -> layout.flexGrow(1).minWidth(0));
 		Button reset = button(ROSTER_RESET, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_RESET_PANEL, 28, PANEL_HEADER_HEIGHT);
 		heading.addChildren(team, reset);
+		var teamActions = new UIElement();
+		teamActions.layout(layout -> layout.widthPercent(100).height(16)
+				.flexDirection(FlexDirection.ROW).gapAll(BUTTON_GAP));
+		Button assign = button(ASSIGN, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ASSIGN, 0, 16);
+		assign.layout(layout -> layout.width(0).minWidth(0).flexGrow(1));
+		Button release = button(RELEASE, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_RELEASE, 0, 16);
+		release.layout(layout -> layout.width(0).minWidth(0).flexGrow(1));
+		teamActions.addChildren(assign, release);
 		ScrollerView rosterList = flatScroller(ROSTER_LIST);
 		rosterList.layout(layout -> layout.height(0).minHeight(0).flexGrow(1));
-		roster.addChildren(heading, label(SELECTED_COUNT),
+		roster.addChildren(heading, teamActions, label(SELECTED_COUNT),
 				searchRow(ROSTER_SEARCH, ROSTER_QUERY, ROSTER_CLEAR), rosterList);
 		return roster;
 	}
@@ -333,7 +341,7 @@ public class ConductorHudLayout extends UIElement {
 		UIElement tactical = panel(TACTICAL_PANEL);
 		tactical.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE)
 				.right(EDGE_MARGIN).bottom(COMPACT_DOCK_HEIGHT + EDGE_MARGIN + SECTION_GAP)
-				.width(214).height(114).paddingAll(SECTION_PADDING)
+				.width(214).height(92).paddingAll(SECTION_PADDING)
 				.flexDirection(FlexDirection.COLUMN).gapAll(BUTTON_GAP));
 		for (String id : List.of(BEHAVIOR_MODE, ACTIVITY_MODE, ATTACK_MODE)) {
 			Button selector = button(id, ATTACK_MODE.equals(id) ? ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTACK_MODE
@@ -349,14 +357,7 @@ public class ConductorHudLayout extends UIElement {
 			option.layout(layout -> layout.width(0).minWidth(0).flexGrow(1));
 			formationRow.addChild(option);
 		}
-		var teamRow = new UIElement();
-		teamRow.layout(layout -> layout.widthPercent(100).height(18).flexDirection(FlexDirection.ROW).gapAll(BUTTON_GAP));
-		Button assign = button(ASSIGN, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ASSIGN, 0, 18);
-		assign.layout(layout -> layout.width(0).minWidth(0).flexGrow(1));
-		Button release = button(RELEASE, ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_RELEASE, 0, 18);
-		release.layout(layout -> layout.width(0).minWidth(0).flexGrow(1));
-		teamRow.addChildren(assign, release);
-		tactical.addChildren(formationRow, teamRow);
+		tactical.addChild(formationRow);
 		return tactical;
 	}
 

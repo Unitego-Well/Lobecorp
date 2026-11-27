@@ -22,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudLayout;
+import org.unitego.lobecorp.client.conductor.hud.ConductorHudStyle;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
@@ -262,9 +263,11 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	}
 
 	private static Label label(String id, String key) {
+		Palette palette = ConductorHud.INSTANCE.palette();
 		var label = new Label();
 		label.setId(id);
 		label.setText(Component.translatable(key));
+		label.textStyle(style -> style.textColor(palette.textPrimary).textShadow(false));
 		label.layout(layout -> layout.height(LABEL_HEIGHT).paddingAll(2));
 		return label;
 	}
@@ -311,6 +314,8 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 		button.buttonStyle(style -> style.baseTexture(surface(base, palette.outerInk))
 				.hoverTexture(surface(hover, palette.gold))
 				.pressedTexture(surface(pressed, palette.gold)));
+		int textColor = green || red ? 0xFFF2EFE9 : palette.textPrimary;
+		button.textStyle(style -> style.textColor(textColor).textShadow(false));
 		return button;
 	}
 
@@ -347,6 +352,16 @@ public class ConductorLdlibScreen extends ModularUIScreen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		Palette palette = ConductorHud.INSTANCE.palette();
+		UIElement root = ui.rootElement;
+		int rx = (int) root.getPositionX();
+		int ry = (int) root.getPositionY();
+		int rw = (int) root.getSizeWidth();
+		int rh = (int) root.getSizeHeight();
+		if (rw > 4 && rh > 28) {
+			ConductorHudStyle.cornerBrackets(graphics, rx, ry, rw, rh, 6, palette.gold);
+			graphics.fill(rx + 1, ry + 26, rx + rw - 1, ry + 27, palette.gold);
+		}
 		UIElement hovered = modularUI.hitTestAtScreen(mouseX, mouseY);
 
 		while (hovered != null && !tooltips.containsKey(hovered.getId())) {

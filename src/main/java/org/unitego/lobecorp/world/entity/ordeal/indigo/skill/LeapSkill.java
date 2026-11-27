@@ -23,7 +23,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil;

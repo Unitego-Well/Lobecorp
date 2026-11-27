@@ -88,6 +88,14 @@ public class PhotonLeasePool<T> {
 	}
 
 	public void release(Lease<T> lease, boolean force) {
+		release(lease, value -> lifecycle.stop(value, force));
+	}
+
+	public void releaseStopped(Lease<T> lease) {
+		release(lease, _ -> {});
+	}
+
+	private void release(Lease<T> lease, Consumer<T> stop) {
 		if (lease == null || lease.owner != this || !lease.current()) {
 			return;
 		}
@@ -97,7 +105,7 @@ public class PhotonLeasePool<T> {
 		active.computeIfPresent(slot.key, (_, count) -> count > 1 ? count - 1 : null);
 		boolean reusable;
 		try {
-			lifecycle.stop(slot.value, force);
+			stop.accept(slot.value);
 			reusable = lifecycle.reusable(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);

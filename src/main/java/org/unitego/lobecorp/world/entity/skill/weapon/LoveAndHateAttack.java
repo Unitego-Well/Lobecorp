@@ -18,7 +18,7 @@ import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
@@ -104,7 +104,7 @@ public class LoveAndHateAttack {
 		HumanoidArm arm = source.hand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		boolean mirror = arm == HumanoidArm.LEFT;
 		String bone = mirror ? "left_item" : "right_item";
-		var animation = LcServerAnimations.play(player, motion.animation(mirror));
+		var animation = LcServerAnimations.playHeld(player, motion.animation(mirror), source.hand(), source.stack());
 		if (animation == null || animation.isStopped()) {
 			EntitySkillUtil.cancelRuntime(player, runtime, true);
 			return;

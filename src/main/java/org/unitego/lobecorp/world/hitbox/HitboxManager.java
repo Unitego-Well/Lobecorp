@@ -32,7 +32,7 @@ public final class HitboxManager {
 	private HitboxManager() {
 	}
 
-	/// 创建并立即同步一个非激活实例。
+	/// 创建非激活实例。首次推进时同步调用方已配置的来源、几何与动画绑定。
 	///
 	/// @param template      共享模板
 	/// @param level         所在服务端维度
@@ -43,7 +43,6 @@ public final class HitboxManager {
 	                                    int durationTicks) {
 		var instance = new HitboxInstance(template, level, position, durationTicks);
 		level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).add(instance);
-		send(instance, new HitboxCreatePayload(HitboxSnapshot.of(instance)));
 		return instance;
 	}
 
@@ -88,7 +87,16 @@ public final class HitboxManager {
 		}
 
 		instance.markRemoved();
-		send(instance, new HitboxRemovePayload(id));
+		if (instance.isPublished()) {
+			var removal = new HitboxRemovePayload(level.dimension(), id);
+			var source = instance.source();
+			if (source != null && (source.level() != level || source.isRemoved())) {
+				PacketDistributor.sendToPlayersInDimension(level, removal);
+			} else {
+				send(instance, removal);
+			}
+		}
+
 		return true;
 	}
 
@@ -121,8 +129,18 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!instance.clientResolved() || changed) {
-				send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance, active)));
+			var binding = instance.clientBinding();
+			if (!instance.isPublished()) {
+				var create = new HitboxCreatePayload(level.dimension(), HitboxSnapshot.of(instance, active));
+				if (binding == null) {
+					send(instance, create);
+				} else {
+					send(instance, create, binding);
+				}
+
+				instance.markPublished();
+			} else if (binding == null || changed) {
+				send(instance, new HitboxUpdatePayload(level.dimension(), HitboxSnapshot.of(instance, active)));
 			}
 			instance.advanceLifetime();
 		}
@@ -219,15 +237,18 @@ public final class HitboxManager {
 	}
 
 	public static void send(HitboxInstance instance,
-	                        CustomPacketPayload payload) {
+	                        CustomPacketPayload payload, CustomPacketPayload... additional) {
 		Entity source = instance.source();
 		if (source != null) {
-			PacketDistributor.sendToPlayersTrackingEntityAndSelf(source, payload);
+			if (source.level() == instance.level()) {
+				PacketDistributor.sendToPlayersTrackingEntityAndSelf(source, payload, additional);
+			}
+
 			return;
 		}
 
 		Vec3 position = instance.position();
 		PacketDistributor.sendToPlayersNear(instance.level(), null, position.x, position.y, position.z,
-				FIXED_HITBOX_SYNC_RANGE, payload);
+				FIXED_HITBOX_SYNC_RANGE, payload, additional);
 	}
 }

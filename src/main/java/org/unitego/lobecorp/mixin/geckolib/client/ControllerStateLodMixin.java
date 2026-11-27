@@ -4,9 +4,9 @@ import com.geckolib.animation.state.ControllerState;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.unitego.lobecorp.client.animation.LcAnimationLodCache.Request;
-import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
-import org.unitego.lobecorp.client.animation.LcBoneMaskState;
+import org.unitego.lobecorp.animation.LcAnimationLodCache.Request;
+import org.unitego.lobecorp.animation.LcAnimationLodStateAccess;
+import org.unitego.lobecorp.animation.LcBoneMaskState;
 import java.util.Map;
 
 @Mixin(ControllerState.class)

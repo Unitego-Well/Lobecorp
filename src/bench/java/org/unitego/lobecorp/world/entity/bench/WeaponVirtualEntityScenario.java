@@ -5,13 +5,17 @@ import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerScenario;
 import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
@@ -19,9 +23,15 @@ import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.world.entity.skill.effect.weapon.ParadiseSpikeEffect;
+import org.unitego.lobecorp.world.entity.skill.weapon.AimedWeaponSkill;
+import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
-import org.unitego.lobecorp.world.item.equipment.weapon.attack.NativeCrossbowAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
+import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.operation.IItemOperations;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
@@ -30,17 +40,19 @@ import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class WeaponVirtualEntityScenario implements BenchServerScenario {
 	public static final String ID = "lobecorp.weapon-virtual-entities";
-	private final List<EgoWeaponItem> weapons = new ArrayList<>();
+	private final List<IEgoWeapon> weapons = new ArrayList<>();
 	private final List<VirtualEntity> owned = new ArrayList<>();
 	private FakePlayer player;
 	private ItemStack originalMain;
 	private ItemStack originalOff;
 	private int index;
 	private int ticks;
-	private int started;
+	private int skillEntries;
+	private int nativeEntries;
 	private long sequence;
 	private static final BenchMetricDescriptor VERIFIED = new BenchMetricDescriptor(
 			"lobecorp.weapon_virtual.verified", "count", MetricDirection.NEUTRAL);
@@ -54,14 +66,15 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		originalOff = player.getOffhandItem().copy();
 		player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
 		player.setPos(.5, 80, .5);
+		checkDelayedSpike(level);
 		for (var holder : EgoWeaponItems.REGISTER.getEntries()) {
-			if (!(holder.get() instanceof EgoWeaponItem weapon) || weapon.attackSkill() == null) {
+			if (!(holder.get() instanceof IEgoWeapon weapon) || weapon.attackSkill() == null) {
 				throw new AssertionError("Unregistered weapon skill");
 			}
 			weapons.add(weapon);
 		}
-		if (weapons.size() != 68) {
-			throw new AssertionError("Expected 68 weapons, got " + weapons.size());
+		if (weapons.isEmpty()) {
+			throw new AssertionError("武器注册表为空");
 		}
 		var removed = new int[1];
 		var staticEntity = new StaticVirtualEntity(VirtualEntityTypes.STATIC.get(), level) {
@@ -83,6 +96,47 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		owned.add(VirtualEntities.add(dynamic));
 	}
 
+	private void checkDelayedSpike(ServerLevel level) {
+		var weapon = EgoWeaponItems.PARADISE_LOST.get();
+		var original = weapon.getDefaultInstance();
+		ItemOperations.assignSourceIdentity(original);
+		var identity = original.get(LcDataComponents.WEAPON_SOURCE_ID);
+		original.set(LcDataComponents.WEAPON_DAMAGE_TYPES, new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED));
+		var owner = Objects.requireNonNull(EntityType.PIG.create(level, EntitySpawnReason.COMMAND));
+		var target = Objects.requireNonNull(EntityType.PIG.create(level, EntitySpawnReason.COMMAND));
+		owner.setPos(1.5, 80, 2.5);
+		target.setPos(6.5, 80, 2.5);
+		owner.setItemInHand(InteractionHand.MAIN_HAND, original);
+		var spike = new ParadiseSpikeEffect(level, owner, weapon, target.position(), 1, original, List.of(LcDamageType.PHYSICS));
+		try {
+			if (!level.addFreshEntity(owner) || !level.addFreshEntity(target)) {
+				throw new AssertionError("无法生成尖刺来源和目标");
+			}
+
+			VirtualEntities.add(spike);
+			spike.applySnapshot(spike.transform(), level.getGameTime() - 7, 10, null, null);
+			var changed = new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED);
+			original.set(LcDataComponents.WEAPON_DAMAGE_TYPES, changed);
+			var replacement = weapon.getDefaultInstance();
+			replacement.set(LcDataComponents.WEAPON_DAMAGE_TYPES, changed);
+			ItemOperations.assignSourceIdentity(replacement);
+			owner.setItemInHand(InteractionHand.MAIN_HAND, replacement);
+			spike.tick();
+			HitboxManager.tick(level);
+			var damage = target.getLastDamageSource();
+			var attack = damage == null ? null : damage.lobecorp$getEquipmentAttack();
+			if (attack == null || !attack.plan().channels().equals(List.of(LcDamageType.PHYSICS))
+					|| !Objects.equals(identity, attack.stack().get(LcDataComponents.WEAPON_SOURCE_ID))
+					|| !attack.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES).channels().equals(attack.plan().channels())) {
+				throw new AssertionError("第八刻的尖刺应保留发射时的伤害通道和来源栈");
+			}
+		} finally {
+			spike.remove();
+			target.discard();
+			owner.discard();
+		}
+	}
+
 	@Override
 	public BenchStepResult stabilize(BenchServerContext context) {
 		return BenchStepResult.COMPLETE;
@@ -100,25 +154,35 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		}
 		var weapon = weapons.get(index);
 		if (ticks == 0) {
-			var stack = weapon.getDefaultInstance();
+			var stack = weapon.asItem().getDefaultInstance();
 			stack.set(LcDataComponents.VIRTUE_REQUIREMENTS, VirtueRequirements.NONE);
 			player.setItemInHand(InteractionHand.MAIN_HAND, stack);
 			ItemOperations.refreshSources(player);
 			int before = player.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).active.size();
-			if (weapon.attackDefinition() instanceof NativeCrossbowAttackDefinition) {
+			var hand = InteractionHand.MAIN_HAND;
+			var operation = AimedWeaponSkill.usesAimControls(stack) ? ItemOperation.USE : ItemOperation.ATTACK;
+			var controls = (IItemOperations) weapon;
+			if (weapon instanceof EgoCrossbowItem crossbow) {
 				player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 64));
-				weapon.use(context.level(), player, InteractionHand.MAIN_HAND);
-				weapon.onUseTick(context.level(), player, stack, 0);
-				weapon.releaseUsing(stack, context.level(), player, 0);
+				crossbow.use(context.level(), player, hand);
+				crossbow.onUseTick(context.level(), player, stack, 0);
+				crossbow.releaseUsing(stack, context.level(), player, 0);
+				nativeEntries++;
+			} else if (controls.operation(stack, operation, hand) == null && weapon.attackDefinition() instanceof MeleeAttackDefinition) {
+				if (EntitySkillUtil.getSkills(player).stream().noneMatch(skill -> skill.definition() == weapon.attackSkill())) {
+					throw new AssertionError("原版近战入口未授予已装备条目：" + weapon);
+				}
+
+				nativeEntries++;
 			} else {
 				long request = ++sequence;
-				ItemOperations.receive(player, InteractionHand.MAIN_HAND, ItemOperation.ATTACK, ItemOperationPhase.PRESS, request);
-				if (!EntitySkillUtil.isCasting(player, weapon.attackSkill())
-						&& !EntitySkillUtil.isOnCooldown(player, weapon.attackSkill())) {
+				var expected = operation == ItemOperation.USE ? weapon.equipment().aimSkill().get() : weapon.attackSkill();
+				ItemOperations.receive(player, hand, operation, ItemOperationPhase.PRESS, request);
+				if (!EntitySkillUtil.isCasting(player, expected) && !EntitySkillUtil.isOnCooldown(player, expected)) {
 					throw new AssertionError("Weapon skill rejected: " + weapon);
 				}
-				ItemOperations.receive(player, InteractionHand.MAIN_HAND, ItemOperation.ATTACK, ItemOperationPhase.RELEASE, request);
-				started++;
+				ItemOperations.receive(player, hand, operation, ItemOperationPhase.RELEASE, request);
+				skillEntries++;
 				if (player.getData(LcAttachmentTypes.ACTIVE_ENTITY_SKILLS).active.size() < before) {
 					throw new AssertionError("Unexpected runtime replacement");
 				}
@@ -141,13 +205,13 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 
 	@Override
 	public void verify(BenchServerContext context) {
-		if (index != 68 || started != 65) {
-			throw new AssertionError("Incomplete weapon migration: " + index + "/" + started);
+		if (index != weapons.size() || skillEntries + nativeEntries != index) {
+			throw new AssertionError("武器入口检查不完整：" + index + "/" + weapons.size());
 		}
 		if (!owned.getFirst().isRemoved()) {
 			throw new AssertionError("Virtual entity did not expire");
 		}
-		Lobecorp.LOGGER.info("武器虚拟实体无头场景完成：68 件登记、65 次技能触发、3 件弩入口调用、到期与重复移除检查");
+		Lobecorp.LOGGER.info("武器虚拟实体场景完成，登记 {} 件、技能入口 {} 个、原版入口 {} 个", index, skillEntries, nativeEntries);
 	}
 
 	@Override

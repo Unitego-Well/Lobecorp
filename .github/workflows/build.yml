@@ -26,5 +26,8 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build with Gradle
+      - name: Generate release resources
+        run: xvfb-run -a ./gradlew runData
+
+      - name: Build and verify the release JAR
         run: ./gradlew build

@@ -278,15 +278,44 @@ public class HordeMeshReduction {
 		if (tier == 3) {
 			return projectedCards(full);
 		}
-		int boxes = tier == 1 ? MID_BOXES : tier == 2 ? 2 : 1;
-		var clusters = new IntArrayList[boxes];
-		var bones = new int[boxes];
 		int[] owner = new int[source.vertexCount()];
 		for (var cube : cubes) {
 			for (int vertex = cube.first(); vertex < cube.first() + cube.count(); vertex++) {
 				owner[vertex] = cube.bone();
 			}
 		}
+		var pieces = collectProxyPieces(source, cubes, names, visible, tier);
+		int perPiece = tier == 3 ? CARD_VERTICES : BOX_VERTICES;
+		int count = pieces.stream().mapToInt(piece -> piece.direct() ? piece.indices().length : perPiece).sum();
+		if (count >= full.vertexCount() || count == 0) {
+			return new HordeMeshCache.Model(full.vertices(), full.frameVertices(), full.vertexCount(),
+					full.frames(), full.duration(), full.sourceVertexCount(), tier);
+		}
+		var vertices = new float[Math.multiplyExact(count, STRIDE)];
+		var frames = new float[Math.multiplyExact(Math.multiplyExact(source.frames(), count), FRAME_STRIDE)];
+		int at = 0;
+		for (var piece : pieces) {
+			if (piece.direct()) {
+				at = writeDirectPiece(source, piece, vertices, frames, count, at);
+				continue;
+			}
+			double[] box = bounds(source.vertices(), piece.indices(), STRIDE, 0);
+			boolean redOnBack = containsBiomass(piece.indices(), owner, names);
+			if (tier == 3) {
+				at = writeCardPiece(source, piece, box, vertices, frames, count, at);
+				continue;
+			}
+			at = writeBoxPiece(source, piece, box, redOnBack, owner, names, tier, vertices, frames, count, at);
+		}
+		return new HordeMeshCache.Model(vertices, frames, count, source.frames(), source.duration(),
+				source.sourceVertexCount(), tier);
+	}
+
+	private static List<Piece> collectProxyPieces(HordeMeshCache.Model source, List<Cube> cubes,
+	                                              List<String> names, boolean[] visible, int tier) {
+		int boxes = tier == 1 ? MID_BOXES : tier == 2 ? 2 : 1;
+		var clusters = new IntArrayList[boxes];
+		var bones = new int[boxes];
 		for (int index = 0; index < boxes; index++) {
 			clusters[index] = new IntArrayList();
 			bones[index] = -1;
@@ -332,134 +361,130 @@ public class HordeMeshReduction {
 			}
 			pieces.add(new Piece(kept, false, bones[index] < 0 ? cubes.getFirst().bone() : bones[index]));
 		}
-		int perPiece = tier == 3 ? CARD_VERTICES : BOX_VERTICES;
-		int count = pieces.stream().mapToInt(piece -> piece.direct() ? piece.indices().length : perPiece).sum();
-		if (count >= full.vertexCount() || count == 0) {
-			return new HordeMeshCache.Model(full.vertices(), full.frameVertices(), full.vertexCount(),
-					full.frames(), full.duration(), full.sourceVertexCount(), tier);
+		return pieces;
+	}
+
+	private static int writeDirectPiece(HordeMeshCache.Model source, Piece piece,
+	                                    float[] vertices, float[] frames, int count, int at) {
+		for (int index : piece.indices()) {
+			System.arraycopy(source.vertices(), index * STRIDE, vertices, at * STRIDE, STRIDE);
+			for (int frame = 0; frame < source.frames(); frame++) {
+				System.arraycopy(source.frameVertices(), (frame * source.vertexCount() + index) * FRAME_STRIDE,
+						frames, (frame * count + at) * FRAME_STRIDE, FRAME_STRIDE);
+			}
+			at++;
 		}
-		var vertices = new float[Math.multiplyExact(count, STRIDE)];
-		var frames = new float[Math.multiplyExact(Math.multiplyExact(source.frames(), count), FRAME_STRIDE)];
-		int at = 0;
-		for (var piece : pieces) {
-			if (piece.direct()) {
-				for (int index : piece.indices()) {
-					System.arraycopy(source.vertices(), index * STRIDE, vertices, at * STRIDE, STRIDE);
-					for (int frame = 0; frame < source.frames(); frame++) {
-						System.arraycopy(source.frameVertices(), (frame * source.vertexCount() + index) * FRAME_STRIDE,
-								frames, (frame * count + at) * FRAME_STRIDE, FRAME_STRIDE);
-					}
-					at++;
+		return at;
+	}
+
+	private static int writeCardPiece(HordeMeshCache.Model source, Piece piece, double[] box,
+	                                  float[] vertices, float[] frames, int count, int at) {
+		// 片档：六个方向的正交面片，互不共用平面，每张按正方边长铺满 UV。
+		double side = Math.max(box[3] - box[0], box[5] - box[2]);
+		if (side <= EPSILON) {
+			side = Math.max(EPSILON, box[4] - box[1]);
+		}
+		double centerX = (box[0] + box[3]) * 0.5;
+		double centerY = (box[1] + box[4]) * 0.5;
+		double centerZ = (box[2] + box[5]) * 0.5;
+		double half = side * 0.5;
+		for (int card = 0; card < CARD_FACES.length; card++) {
+			int faceIndex = CARD_FACES[card];
+			double[] normal = switch (faceIndex) {
+				case 0 -> new double[]{-1, 0, 0};
+				case 1 -> new double[]{1, 0, 0};
+				case 2 -> new double[]{0, 0, -1};
+				case 3 -> new double[]{0, 0, 1};
+				case 4 -> new double[]{0, -1, 0};
+				default -> new double[]{0, 1, 0};
+			};
+			// 水平面片横跨 x 与 z，竖直面片跨一组水平轴与 y，六张互相正交。
+			double[][] corners = switch (faceIndex) {
+				case 0 -> new double[][]{{centerX, centerY - half, centerZ - half},
+						{centerX, centerY - half, centerZ + half}, {centerX, centerY + half, centerZ + half},
+						{centerX, centerY + half, centerZ - half}};
+				case 1 -> new double[][]{{centerX, centerY - half, centerZ + half},
+						{centerX, centerY - half, centerZ - half}, {centerX, centerY + half, centerZ - half},
+						{centerX, centerY + half, centerZ + half}};
+				case 2 -> new double[][]{{centerX + half, centerY - half, centerZ},
+						{centerX - half, centerY - half, centerZ}, {centerX - half, centerY + half, centerZ},
+						{centerX + half, centerY + half, centerZ}};
+				case 3 -> new double[][]{{centerX - half, centerY - half, centerZ},
+						{centerX + half, centerY - half, centerZ}, {centerX + half, centerY + half, centerZ},
+						{centerX - half, centerY + half, centerZ}};
+				case 4 -> new double[][]{{centerX - half, centerY, centerZ - half},
+						{centerX + half, centerY, centerZ - half}, {centerX + half, centerY, centerZ + half},
+						{centerX - half, centerY, centerZ + half}};
+				default -> new double[][]{{centerX - half, centerY, centerZ + half},
+						{centerX + half, centerY, centerZ + half}, {centerX + half, centerY, centerZ - half},
+						{centerX - half, centerY, centerZ - half}};
+			};
+			for (int corner = 0; corner < 4; corner++) {
+				int target = (at + corner) * STRIDE;
+				for (int axis = 0; axis < 3; axis++) {
+					vertices[target + axis] = (float) corners[corner][axis];
+					vertices[target + 5 + axis] = (float) normal[axis];
 				}
-				continue;
+				// 图集坐标由GPU按帧计算：方向槽位*2+角点，横向0..1、纵向0..1完整取tile。
+				vertices[target + 3] = (faceIndex * 2 + (corner == 1 || corner == 2 ? 1 : 0)) / 12f;
+				vertices[target + 4] = corner >= 2 ? 1f : 0f;
+				vertices[target + 8] = piece.bone();
 			}
-			double[] box = bounds(source.vertices(), piece.indices(), STRIDE, 0);
-			boolean redOnBack = containsBiomass(piece.indices(), owner, names);
-			if (tier == 3) {
-				// 片档：六个方向的正交面片，互不共用平面，每张按正方边长铺满 UV。
-				double side = Math.max(box[3] - box[0], box[5] - box[2]);
-				if (side <= EPSILON) {
-					side = Math.max(EPSILON, box[4] - box[1]);
-				}
-				double centerX = (box[0] + box[3]) * 0.5;
-				double centerY = (box[1] + box[4]) * 0.5;
-				double centerZ = (box[2] + box[5]) * 0.5;
-				double half = side * 0.5;
-				for (int card = 0; card < CARD_FACES.length; card++) {
-					int faceIndex = CARD_FACES[card];
-					double[] normal = switch (faceIndex) {
-						case 0 -> new double[]{-1, 0, 0};
-						case 1 -> new double[]{1, 0, 0};
-						case 2 -> new double[]{0, 0, -1};
-						case 3 -> new double[]{0, 0, 1};
-						case 4 -> new double[]{0, -1, 0};
-						default -> new double[]{0, 1, 0};
-					};
-					// 水平面片横跨 x 与 z，竖直面片跨一组水平轴与 y，六张互相正交。
-					double[][] corners = switch (faceIndex) {
-						case 0 -> new double[][]{{centerX, centerY - half, centerZ - half},
-								{centerX, centerY - half, centerZ + half}, {centerX, centerY + half, centerZ + half},
-								{centerX, centerY + half, centerZ - half}};
-						case 1 -> new double[][]{{centerX, centerY - half, centerZ + half},
-								{centerX, centerY - half, centerZ - half}, {centerX, centerY + half, centerZ - half},
-								{centerX, centerY + half, centerZ + half}};
-						case 2 -> new double[][]{{centerX + half, centerY - half, centerZ},
-								{centerX - half, centerY - half, centerZ}, {centerX - half, centerY + half, centerZ},
-								{centerX + half, centerY + half, centerZ}};
-						case 3 -> new double[][]{{centerX - half, centerY - half, centerZ},
-								{centerX + half, centerY - half, centerZ}, {centerX + half, centerY + half, centerZ},
-								{centerX - half, centerY + half, centerZ}};
-						case 4 -> new double[][]{{centerX - half, centerY, centerZ - half},
-								{centerX + half, centerY, centerZ - half}, {centerX + half, centerY, centerZ + half},
-								{centerX - half, centerY, centerZ + half}};
-						default -> new double[][]{{centerX - half, centerY, centerZ + half},
-								{centerX + half, centerY, centerZ + half}, {centerX + half, centerY, centerZ - half},
-								{centerX - half, centerY, centerZ - half}};
-					};
-					for (int corner = 0; corner < 4; corner++) {
-						int target = (at + corner) * STRIDE;
-						for (int axis = 0; axis < 3; axis++) {
-							vertices[target + axis] = (float) corners[corner][axis];
-							vertices[target + 5 + axis] = (float) normal[axis];
-						}
-						// 图集坐标由GPU按帧计算：方向槽位*2+角点，横向0..1、纵向0..1完整取tile。
-						vertices[target + 3] = (faceIndex * 2 + (corner == 1 || corner == 2 ? 1 : 0)) / 12f;
-						vertices[target + 4] = corner >= 2 ? 1f : 0f;
-						vertices[target + 8] = piece.bone();
-					}
-					for (int frame = 0; frame < source.frames(); frame++) {
-						int base = (frame * count + at) * FRAME_STRIDE;
-						for (int vertex = 0; vertex < 4; vertex++) {
-							int target = base + vertex * FRAME_STRIDE;
-							for (int axis = 0; axis < 3; axis++) {
-								frames[target + axis] = (float) corners[vertex][axis];
-								frames[target + 3 + axis] = (float) normal[axis];
-							}
-						}
-					}
-					at += 4;
-				}
-				continue;
-			}
-			for (int faceIndex = 0; faceIndex < BOX.length; faceIndex++) {
-				int[] face = BOX[faceIndex];
-				double[] normal = faceNormal(box, face);
-				int uv = bestFace(source.vertices(), piece.indices(), normal, redOnBack, owner, names);
-				for (int corner = 0; corner < 4; corner++) {
-					double[] point = corner(box, face[corner]);
-					int target = (at + corner) * STRIDE;
+			for (int frame = 0; frame < source.frames(); frame++) {
+				int base = (frame * count + at) * FRAME_STRIDE;
+				for (int vertex = 0; vertex < 4; vertex++) {
+					int target = base + vertex * FRAME_STRIDE;
 					for (int axis = 0; axis < 3; axis++) {
-						vertices[target + axis] = (float) point[axis];
-						vertices[target + 5 + axis] = (float) normal[axis];
-					}
-					if (tier == 3) {
-						// 片档UV编码方向与角点（方向*2+角点，避免角点1跨到下一方向）；图集坐标由GPU按帧计算。
-						vertices[target + 3] = (faceIndex * 2 + (corner == 1 || corner == 2 ? 1 : 0)) / 12f;
-						vertices[target + 4] = corner >= 2 ? 1f : 0f;
-					} else {
-						vertices[target + 3] = source.vertices()[(uv + corner) * STRIDE + 3];
-						vertices[target + 4] = source.vertices()[(uv + corner) * STRIDE + 4];
-					}
-					vertices[target + 8] = piece.bone();
-				}
-				for (int frame = 0; frame < source.frames(); frame++) {
-					double[] posed = bounds(source.frameVertices(), piece.indices(), FRAME_STRIDE,
-							frame * source.vertexCount() * FRAME_STRIDE);
-					double[] posedNormal = faceNormal(posed, face);
-					for (int vertex = 0; vertex < 4; vertex++) {
-						double[] point = corner(posed, face[vertex]);
-						int target = (frame * count + at + vertex) * FRAME_STRIDE;
-						for (int axis = 0; axis < 3; axis++) {
-							frames[target + axis] = (float) point[axis];
-							frames[target + 3 + axis] = (float) posedNormal[axis];
-						}
+						frames[target + axis] = (float) corners[vertex][axis];
+						frames[target + 3 + axis] = (float) normal[axis];
 					}
 				}
-				at += 4;
 			}
+			at += 4;
 		}
-		return new HordeMeshCache.Model(vertices, frames, count, source.frames(), source.duration(),
-				source.sourceVertexCount(), tier);
+		return at;
+	}
+
+	private static int writeBoxPiece(HordeMeshCache.Model source, Piece piece, double[] box, boolean redOnBack,
+	                                 int[] owner, List<String> names, int tier,
+	                                 float[] vertices, float[] frames, int count, int at) {
+		for (int faceIndex = 0; faceIndex < BOX.length; faceIndex++) {
+			int[] face = BOX[faceIndex];
+			double[] normal = faceNormal(box, face);
+			int uv = bestFace(source.vertices(), piece.indices(), normal, redOnBack, owner, names);
+			for (int corner = 0; corner < 4; corner++) {
+				double[] point = corner(box, face[corner]);
+				int target = (at + corner) * STRIDE;
+				for (int axis = 0; axis < 3; axis++) {
+					vertices[target + axis] = (float) point[axis];
+					vertices[target + 5 + axis] = (float) normal[axis];
+				}
+				if (tier == 3) {
+					// 片档UV编码方向与角点（方向*2+角点，避免角点1跨到下一方向）；图集坐标由GPU按帧计算。
+					vertices[target + 3] = (faceIndex * 2 + (corner == 1 || corner == 2 ? 1 : 0)) / 12f;
+					vertices[target + 4] = corner >= 2 ? 1f : 0f;
+				} else {
+					vertices[target + 3] = source.vertices()[(uv + corner) * STRIDE + 3];
+					vertices[target + 4] = source.vertices()[(uv + corner) * STRIDE + 4];
+				}
+				vertices[target + 8] = piece.bone();
+			}
+			for (int frame = 0; frame < source.frames(); frame++) {
+				double[] posed = bounds(source.frameVertices(), piece.indices(), FRAME_STRIDE,
+						frame * source.vertexCount() * FRAME_STRIDE);
+				double[] posedNormal = faceNormal(posed, face);
+				for (int vertex = 0; vertex < 4; vertex++) {
+					double[] point = corner(posed, face[vertex]);
+					int target = (frame * count + at + vertex) * FRAME_STRIDE;
+					for (int axis = 0; axis < 3; axis++) {
+						frames[target + axis] = (float) point[axis];
+						frames[target + 3 + axis] = (float) posedNormal[axis];
+					}
+				}
+			}
+			at += 4;
+		}
+		return at;
 	}
 
 	/// 方向片直接复用完整模型的全帧投影，避免依赖旧距离网格分支的静态包围盒。

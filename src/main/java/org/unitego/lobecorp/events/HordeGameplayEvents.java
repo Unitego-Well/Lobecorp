@@ -10,8 +10,10 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
+import org.unitego.lobecorp.api.encounter.Encounters;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.event.EntitySkillEvent;
+import org.unitego.lobecorp.event.HordeStoppedEvent;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEffectUtil;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
@@ -42,6 +44,11 @@ public class HordeGameplayEvents {
 				HordeRuntime.get(level.getServer()).engage(mob, HordeRuntime.assignedTarget(mob));
 			}
 		}
+	}
+
+	@SubscribeEvent
+	public static void onHordeStopped(HordeStoppedEvent event) {
+		Encounters.finish(event.server(), event.instance());
 	}
 
 	@SubscribeEvent

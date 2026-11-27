@@ -7,8 +7,8 @@ import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildClip;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.IOException;
 import java.nio.file.Files;

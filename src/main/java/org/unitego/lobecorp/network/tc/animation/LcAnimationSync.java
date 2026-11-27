@@ -178,16 +178,7 @@ public class LcAnimationSync {
 	private static void syncAttachments(ServerPlayer player) {
 		var level = player.level();
 		var state = state(player);
-		var animations = LcServerAnimations.snapshots(level);
-		var visible = new HashSet<UUID>();
-		for (var snapshot : animations) {
-			if (visibleTo(level, player, snapshot)) {
-				visible.add(snapshot.instanceId());
-				send(player, snapshot, false);
-			}
-		}
-
-		syncAttachments(level, player, state, visible,
+		syncAttachments(level, player, state, state.snapshots.keySet(),
 				LcAttachments.snapshots(level), LcAttachedItems.snapshots(level));
 	}
 

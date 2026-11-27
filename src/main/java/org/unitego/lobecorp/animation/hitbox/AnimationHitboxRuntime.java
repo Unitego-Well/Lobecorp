@@ -60,11 +60,13 @@ public class AnimationHitboxRuntime {
 			spatial.update();
 			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds, scaled);
 			binding.update();
-			hitbox.setClientResolved(true);
-			var payload = new HitboxBindingPayload(hitbox.id(), animation.id(),
+			var payload = new HitboxBindingPayload(hitbox.level().dimension(), hitbox.id(), animation.id(),
 					bone, locator, offset, baseSize, hitbox.template().purpose(), startSeconds, endSeconds, scaled);
-			binding.setClientBinding(payload);
-			HitboxManager.send(hitbox, payload);
+			hitbox.setClientBinding(payload);
+			if (hitbox.isPublished()) {
+				HitboxManager.send(hitbox, payload);
+			}
+
 			LEVELS.computeIfAbsent(animation.level(), _ -> new ArrayList<>()).add(binding);
 			return binding;
 		} catch (RuntimeException | Error failure) {
@@ -115,16 +117,16 @@ public class AnimationHitboxRuntime {
 			return;
 		}
 		for (var binding : LEVELS.getOrDefault(level, List.of())) {
-			var payload = binding.clientBinding();
 			var hitbox = binding.hitbox();
-			if (binding.isClosed() || hitbox.isRemoved() || hitbox.source() != entity || payload == null) {
+			var payload = hitbox.clientBinding();
+			if (binding.isClosed() || !hitbox.isPublished() || hitbox.isRemoved() || hitbox.source() != entity || payload == null) {
 				continue;
 			}
 			if (tracking) {
 				send.accept(payload);
-				send.accept(new HitboxUpdatePayload(HitboxSnapshot.of(hitbox, hitbox.publishedActive())));
+				send.accept(new HitboxUpdatePayload(hitbox.level().dimension(), HitboxSnapshot.of(hitbox, hitbox.publishedActive())));
 			} else {
-				send.accept(new HitboxRemovePayload(hitbox.id()));
+				send.accept(new HitboxRemovePayload(hitbox.level().dimension(), hitbox.id()));
 			}
 		}
 	}

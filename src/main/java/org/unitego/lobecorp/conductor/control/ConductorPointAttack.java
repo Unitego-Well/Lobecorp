@@ -17,7 +17,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 
 
 /// 处理指挥家对指定位置的远程或近战攻击节奏。

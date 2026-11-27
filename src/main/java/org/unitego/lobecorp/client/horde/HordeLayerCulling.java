@@ -6,9 +6,11 @@ import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -126,62 +128,73 @@ public class HordeLayerCulling implements AutoCloseable {
 			ensure(in.width(), in.height(), cols, tileRows, fw, capacityHeight);
 			var encoder = device.createCommandEncoder();
 			var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-			encoder.clearColorTexture(history, 0);
-			for (int layer = 0; layer < in.layers(); layer++) {
-				upload.clear();
-				upload.putInt(width).putInt(height).putInt(columns).putInt(0)
-						.putInt(layer).putInt(in.reverse() ? 1 : 0).putInt(0).putInt(0).flip();
-				encoder.writeToBuffer(params.slice(), upload);
-				try (var pass = encoder.createRenderPass(() -> "Horde layer peel", tempView, OptionalInt.of(0),
-						depthView, OptionalDouble.of(in.reverse() ? 0 : 1))) {
-					in.bindDefaults().accept(pass);
-					for (var draw : in.draws()) {
-						HordeIrisShadows.setNativePipeline(pass, draw.pipeline());
-						pass.setUniform("HordeLayerParameters", params);
-						pass.bindTexture("LayerHistory", historyView, nearest);
-						pass.bindTexture("LayerSceneDepth", in.sceneDepth(), nearest);
-						pass.setViewport(0, 0, width, height);
-						draw.submit().accept(pass);
-					}
-				}
-				encoder.copyTextureToTexture(temp, history, 0,
-						layer % columns * width, layer / columns * height, 0, 0, width, height);
-			}
-			upload.clear();
-			upload.putInt(width).putInt(height).putInt(columns).putInt(0)
-					.putInt(in.layers()).putInt(in.totalUnits()).putInt(flagWidth).putInt(fh).flip();
-			encoder.writeToBuffer(maskParams.slice(), upload);
-			try (var pass = encoder.createRenderPass(() -> "Horde layer visible flags", flagsView, OptionalInt.of(0))) {
-				HordeIrisShadows.setNativePipeline(pass, MASK);
-				pass.setUniform("HordeLayerMaskParameters", maskParams);
-				pass.bindTexture("LayerHistory", historyView, nearest);
-				pass.setViewport(0, 0, flagWidth, fh);
-				// 仅遍历有效层，不读取图集填充区；保持完整分辨率。
-				int totalPixels = (int) sourcePixels;
-				for (int first = 0; first < totalPixels; ) {
-					int count = Math.min(1_000_000, totalPixels - first);
-					pass.draw(first, count);
-					first += count;
-				}
-			}
-			encoder.copyTextureToBuffer(flags, readback, 0, () -> {
-			}, 0, 0, 0, flagWidth, fh);
-			// 映射会同步等待复制完成；不要在渲染线程等待完成回调。
-			int[] visible = new int[in.totalUnits()];
-			int count = 0;
-			try (var mapped = encoder.mapBuffer(readback, true, false)) {
-				var data = mapped.data();
-				for (int id = 0; id < in.totalUnits(); id++) {
-					if (data.get(id * 4) != 0) {
-						visible[count++] = id;
-					}
-				}
-			}
-			return new Result(Arrays.copyOf(visible, count), true, "peeled-sync-readback");
+			peelLayers(in, encoder, nearest);
+			scatterVisibleFlags(in, encoder, nearest, fh, (int) sourcePixels);
+			return new Result(readVisibleIds(encoder, in.totalUnits(), fh), true, "peeled-sync-readback");
 		} catch (RuntimeException | OutOfMemoryError failure) {
 			close();
 			return unsupported("peeling failed: " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
 		}
+	}
+
+	private void peelLayers(Input in, CommandEncoder encoder, GpuSampler nearest) {
+		encoder.clearColorTexture(history, 0);
+		for (int layer = 0; layer < in.layers(); layer++) {
+			upload.clear();
+			upload.putInt(width).putInt(height).putInt(columns).putInt(0)
+					.putInt(layer).putInt(in.reverse() ? 1 : 0).putInt(0).putInt(0).flip();
+			encoder.writeToBuffer(params.slice(), upload);
+			try (var pass = encoder.createRenderPass(() -> "Horde layer peel", tempView, OptionalInt.of(0),
+					depthView, OptionalDouble.of(in.reverse() ? 0 : 1))) {
+				in.bindDefaults().accept(pass);
+				for (var draw : in.draws()) {
+					HordeIrisShadows.setNativePipeline(pass, draw.pipeline());
+					pass.setUniform("HordeLayerParameters", params);
+					pass.bindTexture("LayerHistory", historyView, nearest);
+					pass.bindTexture("LayerSceneDepth", in.sceneDepth(), nearest);
+					pass.setViewport(0, 0, width, height);
+					draw.submit().accept(pass);
+				}
+			}
+			encoder.copyTextureToTexture(temp, history, 0,
+					layer % columns * width, layer / columns * height, 0, 0, width, height);
+		}
+	}
+
+	private void scatterVisibleFlags(Input in, CommandEncoder encoder, GpuSampler nearest, int flagRows, int sourcePixels) {
+		upload.clear();
+		upload.putInt(width).putInt(height).putInt(columns).putInt(0)
+				.putInt(in.layers()).putInt(in.totalUnits()).putInt(flagWidth).putInt(flagRows).flip();
+		encoder.writeToBuffer(maskParams.slice(), upload);
+		try (var pass = encoder.createRenderPass(() -> "Horde layer visible flags", flagsView, OptionalInt.of(0))) {
+			HordeIrisShadows.setNativePipeline(pass, MASK);
+			pass.setUniform("HordeLayerMaskParameters", maskParams);
+			pass.bindTexture("LayerHistory", historyView, nearest);
+			pass.setViewport(0, 0, flagWidth, flagRows);
+			// 仅遍历有效层，不读取图集填充区；保持完整分辨率。
+			for (int first = 0; first < sourcePixels; ) {
+				int count = Math.min(1_000_000, sourcePixels - first);
+				pass.draw(first, count);
+				first += count;
+			}
+		}
+	}
+
+	private int[] readVisibleIds(CommandEncoder encoder, int totalUnits, int flagRows) {
+		encoder.copyTextureToBuffer(flags, readback, 0, () -> {
+		}, 0, 0, 0, flagWidth, flagRows);
+		// 映射会同步等待复制完成；不要在渲染线程等待完成回调。
+		int[] visible = new int[totalUnits];
+		int count = 0;
+		try (var mapped = encoder.mapBuffer(readback, true, false)) {
+			var data = mapped.data();
+			for (int id = 0; id < totalUnits; id++) {
+				if (data.get(id * 4) != 0) {
+					visible[count++] = id;
+				}
+			}
+		}
+		return Arrays.copyOf(visible, count);
 	}
 
 	private void ensure(int w, int h, int c, int r, int fw, int capacityHeight) {

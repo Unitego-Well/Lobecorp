@@ -128,16 +128,22 @@ public final class PhotonOwnedPreparationScheduler {
 	/// 作者编辑只撤销未发布修订，保留旧快照独立的设备恢复任务。
 	public static synchronized void cancelSnapshot(Identifier effectId,
 	                                               PhotonOwnedEffectResources.SourceKind kind) {
+		cancelSnapshot(new PhotonOwnedEffectResources.SourceKey(effectId, kind, 0));
+	}
+
+	public static synchronized void cancelSnapshot(PhotonOwnedEffectResources.SourceKey source) {
 		TASKS.values().removeIf(task -> (task.kind() == Kind.AUTHORING || task.kind() == Kind.PUBLISHED_PREVIEW)
-				&& task.source() != null && task.source().effectId().equals(effectId)
-				&& task.source().kind() == kind);
+				&& sameSource(task.source(), source));
 		updateDue();
 	}
 
 	public static synchronized void cancelSource(Identifier effectId,
 	                                             PhotonOwnedEffectResources.SourceKind kind) {
-		TASKS.values().removeIf(task -> task.source() != null
-				&& task.source().effectId().equals(effectId) && task.source().kind() == kind);
+		cancelSource(new PhotonOwnedEffectResources.SourceKey(effectId, kind, 0));
+	}
+
+	public static synchronized void cancelSource(PhotonOwnedEffectResources.SourceKey source) {
+		TASKS.values().removeIf(task -> sameSource(task.source(), source));
 		updateDue();
 	}
 
@@ -147,10 +153,20 @@ public final class PhotonOwnedPreparationScheduler {
 		nextDue = Long.MAX_VALUE;
 	}
 
+	public static synchronized void resumeAfterReload(boolean resourcesReplaced) {
+		for (var task : List.copyOf(TASKS.values())) {
+			if (resourcesReplaced && task.kind() != Kind.AUTHORING && task.kind() != Kind.PUBLISHED_PREVIEW) {
+				TASKS.remove(task.id());
+			} else if (resourcesReplaced || task.state() == State.PREPARING || task.state() == State.READY_TO_COMMIT) {
+				enqueue(task.kind(), task.source(), task.revision());
+			}
+		}
+		updateDue();
+	}
+
 	private static boolean sameSource(@Nullable PhotonOwnedEffectResources.SourceKey left,
 	                                  @Nullable PhotonOwnedEffectResources.SourceKey right) {
-		return left == null ? right == null : right != null && left.effectId().equals(right.effectId())
-				&& left.kind() == right.kind();
+		return left == null ? right == null : right != null && left.sameOwner(right);
 	}
 
 	private static void updateDue() {
@@ -180,7 +196,7 @@ public final class PhotonOwnedPreparationScheduler {
 		return current;
 	}
 
-	public enum Kind {EXPORTED, AUTHORING, PUBLISHED_PREVIEW, DEVICE, QUEEN_BEAM}
+	public enum Kind {EXPORTED, AUTHORING, PUBLISHED_PREVIEW, DEVICE, QUEEN_BEAM, EXPORTED_SOURCE}
 
 	public enum State {QUEUED, PREPARING, READY_TO_COMMIT, COMMITTED, FAILED_WAIT, CANCELLED, CLOSED}
 

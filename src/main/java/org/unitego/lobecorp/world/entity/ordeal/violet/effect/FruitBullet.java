@@ -27,7 +27,7 @@ import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 @SuppressWarnings("resource")
 public class FruitBullet extends DynamicVirtualEntity {
-	private static final float DAMAGE = 8;
+	public static final float DAMAGE = 8;
 	private static final double SPEED = 0.6;
 	/// 合并原投射物基础重力与额外下坠，单位为格／tick²。
 	private static final double GRAVITY = (0.03 + 0.0005) * 0.98;

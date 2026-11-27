@@ -53,17 +53,22 @@ public class AnimationTrackingScenario implements BenchServerScenario {
 		second.setSource(owner);
 		try (var active = AnimationHitboxRuntime.bind(playback, first, "right_item", null, LcTransform.identity(), 0, .3);
 		     var waiting = AnimationHitboxRuntime.bind(playback, second, "right_item", null, LcTransform.identity(), .3, .6)) {
-			HitboxManager.tick(level);
 			var packets = new ArrayList<CustomPacketPayload>();
 			AnimationHitboxRuntime.syncTracking(owner, true, packets::add);
+			require(packets.isEmpty() && !first.isPublished() && !second.isPublished(), "首次结算前不发布半成品");
+			HitboxManager.tick(level);
+			AnimationHitboxRuntime.syncTracking(owner, true, packets::add);
 			require(packets.size() == 4, "补发两组绑定及状态");
-			require(packets.get(0) instanceof HitboxBindingPayload binding && binding.id() == first.id() && binding.animationId().equals(playback.id()), "第一个框的绑定");
-			require(packets.get(1) instanceof HitboxUpdatePayload update && update.snapshot().id() == first.id() && update.snapshot().active(), "第一个框已激活");
+			require(packets.get(0) instanceof HitboxBindingPayload binding && binding.dimension().equals(level.dimension())
+					&& binding.id() == first.id() && binding.animationId().equals(playback.id()), "第一个框的维度与绑定");
+			require(packets.get(1) instanceof HitboxUpdatePayload update && update.dimension().equals(level.dimension())
+					&& update.snapshot().id() == first.id() && update.snapshot().active(), "第一个框已激活");
 			require(packets.get(2) instanceof HitboxBindingPayload binding && binding.id() == second.id() && binding.startSeconds() == .3, "第二个框的窗口");
 			require(packets.get(3) instanceof HitboxUpdatePayload update && update.snapshot().id() == second.id() && !update.snapshot().active(), "第二个框未激活");
 			packets.clear();
 			AnimationHitboxRuntime.syncTracking(owner, false, packets::add);
-			require(packets.equals(List.of(new HitboxRemovePayload(first.id()), new HitboxRemovePayload(second.id()))), "退出追踪逐框移除");
+			require(packets.equals(List.of(new HitboxRemovePayload(level.dimension(), first.id()),
+					new HitboxRemovePayload(level.dimension(), second.id()))), "退出追踪按维度逐框移除");
 		} finally {
 			playback.stop();
 		}
@@ -83,7 +88,7 @@ public class AnimationTrackingScenario implements BenchServerScenario {
 
 	@Override
 	public void verify(BenchServerContext context) {
-		if (checks != 7) {
+		if (checks != 8) {
 			throw new AssertionError("命中框追踪断言数量异常：" + checks);
 		}
 	}

@@ -10,9 +10,9 @@ import net.minecraft.nbt.CompoundTag;
 import org.unitego.lobecorp.client.photon.editor.PhotonAuthoringPose;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.*;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceOwnerUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceOwnerUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimePreviewUtil;
 

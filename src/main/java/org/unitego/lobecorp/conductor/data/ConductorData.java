@@ -12,7 +12,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.world.ConductorWorldRuntime;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.conductor.ConductorUtil;

@@ -13,6 +13,7 @@ import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefiniti
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +26,7 @@ public class QueenBeamResourcePreparation {
 	private static final long RETRY_DELAY_NANOS = 1_000_000_000L;
 	private static final PreparationGate GATE = new PreparationGate();
 	private static String failure = "";
+	private static Set<Identifier> dependencies = Set.of();
 	private static List<Identifier> cachedEffects = List.of();
 	private static long cachedEffectsRevision = Long.MIN_VALUE;
 	private static PhotonRuntimeFactory.Mode cachedEffectsMode;
@@ -86,11 +88,11 @@ public class QueenBeamResourcePreparation {
 			return;
 		}
 		failure = "";
+		var visited = new HashSet<Identifier>();
 		try {
 			if (resources.isEmpty()) {
 				throw new IllegalStateException("技能资源定义尚未登记");
 			}
-			var visited = new HashSet<Identifier>();
 			for (var id : resources) {
 				prepare(id, visited);
 				FXHelper.preloadNow(id);
@@ -103,7 +105,17 @@ public class QueenBeamResourcePreparation {
 			}
 			GATE.fail(stamp, now + RETRY_DELAY_NANOS);
 			Lobecorp.LOGGER.warn("技能静态资源准备失败，未建立预热运行树", invalid);
+		} finally {
+			dependencies = Set.copyOf(visited);
 		}
+	}
+
+	public static boolean invalidate(Set<Identifier> changed) {
+		if (!ENABLED || Collections.disjoint(changed, dependencies) && Collections.disjoint(changed, effects())) {
+			return false;
+		}
+		GATE.fail(preparationStamp(effects()), System.nanoTime());
+		return true;
 	}
 
 	/// 只读判断是否存在已到期或待重试的技能资源；无失败时返回 false。

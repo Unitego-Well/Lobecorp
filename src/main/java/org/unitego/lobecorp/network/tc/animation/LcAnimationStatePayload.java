@@ -1,11 +1,14 @@
 package org.unitego.lobecorp.network.tc.animation;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.joml.Quaternionf;
@@ -19,6 +22,7 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
@@ -35,12 +39,13 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
                                       long serverTick, long playbackRevision, long startedTick, long stoppedTick,
                                       LcAnimationTermination termination,
                                       boolean visualRetirement,
-                                      long visualRetirementTick, Set<HumanoidArm> visualItemArms,
+                                      long visualRetirementTick, Set<LcHeldItemTrack> itemTracks,
                                       LcSkeletalPose poseOverrides,
                                       Set<String> removedParameters) implements IToClientPayload {
 	private static final int IDENTITY = 1, CLOCK = 2, PARAMETERS = 4, WORLD = 8, ROOT = 16,
 			POLICY = 32, RETIREMENT = 64, ITEMS = 128, OVERRIDES = 256, FULL = 511;
 	private static final Set<String> CLOCK_QUERIES = Set.of("q.anim_time", "q.delta_time", "q.life_time");
+	private static final StreamCodec<RegistryFriendlyByteBuf, Item> ITEM_CODEC = ByteBufCodecs.registry(Registries.ITEM);
 	public static final Type<LcAnimationStatePayload> TYPE = new Type<>(Lobecorp.id("animation_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, LcAnimationStatePayload> STREAM_CODEC =
 			StreamCodec.of(LcAnimationStatePayload::encode, LcAnimationStatePayload::decode);
@@ -48,7 +53,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 	public LcAnimationStatePayload {
 		parameters = Map.copyOf(parameters);
 		rootAxes = Set.copyOf(rootAxes);
-		visualItemArms = Set.copyOf(visualItemArms);
+		itemTracks = Set.copyOf(itemTracks);
 		removedParameters = Set.copyOf(removedParameters);
 	}
 
@@ -81,7 +86,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		if (snapshot.visualRetirement() != previous.visualRetirement() || snapshot.visualRetirementTick() != previous.visualRetirementTick()) {
 			fields |= RETIREMENT;
 		}
-		if (!snapshot.visualItemArms().equals(previous.visualItemArms())) {
+		if (!snapshot.itemTracks().equals(previous.itemTracks())) {
 			fields |= ITEMS;
 		}
 		if (!snapshot.poseOverrides().equals(previous.poseOverrides())) {
@@ -113,7 +118,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 				snapshot.worldTransform(), snapshot.rootBone(), snapshot.rootAxes(),
 				snapshot.playerPolicy(), snapshot.serverTick(), snapshot.playbackRevision(), snapshot.startedTick(),
 				snapshot.stoppedTick(), snapshot.termination(), snapshot.visualRetirement(),
-				snapshot.visualRetirementTick(), snapshot.visualItemArms(), snapshot.poseOverrides(), removed);
+				snapshot.visualRetirementTick(), snapshot.itemTracks(), snapshot.poseOverrides(), removed);
 	}
 
 	private static void encode(RegistryFriendlyByteBuf buffer, LcAnimationStatePayload payload) {
@@ -160,7 +165,15 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 			buffer.writeLong(payload.visualRetirementTick());
 		}
 		if (payload.has(ITEMS)) {
-			writeEnums(buffer, payload.visualItemArms());
+			buffer.writeVarInt(payload.itemTracks().size());
+			for (var track : payload.itemTracks()) {
+				buffer.writeEnum(track.arm());
+				ITEM_CODEC.encode(buffer, track.item());
+				buffer.writeBoolean(track.sourceId() != null);
+				if (track.sourceId() != null) {
+					buffer.writeUUID(track.sourceId());
+				}
+			}
 		}
 		if (payload.has(OVERRIDES)) {
 			writeOverrides(buffer, payload.poseOverrides());
@@ -205,11 +218,18 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		boolean retirement = (fields & RETIREMENT) != 0;
 		var visualRetirement = retirement && buffer.readBoolean();
 		var visualRetirementTick = retirement ? buffer.readLong() : 0;
-		var arms = (fields & ITEMS) != 0 ? readEnums(buffer, HumanoidArm.class) : Set.<HumanoidArm>of();
+		var tracks = new HashSet<LcHeldItemTrack>();
+		if ((fields & ITEMS) != 0) {
+			int count = buffer.readVarInt();
+			for (int index = 0; index < count; index++) {
+				tracks.add(new LcHeldItemTrack(buffer.readEnum(HumanoidArm.class), ITEM_CODEC.decode(buffer),
+						buffer.readBoolean() ? buffer.readUUID() : null));
+			}
+		}
 		var overrides = (fields & OVERRIDES) != 0 ? readOverrides(buffer) : LcSkeletalPose.empty();
 		return new LcAnimationStatePayload(id, fields, owner, definition, version, animation, time, speed, paused,
 				stopped, parameters, world, rootBone, axes, policy, serverTick, revision,
-				startedTick, stoppedTick, termination, visualRetirement, visualRetirementTick, arms, overrides, removed);
+				startedTick, stoppedTick, termination, visualRetirement, visualRetirementTick, tracks, overrides, removed);
 	}
 
 	private static void writeOverrides(RegistryFriendlyByteBuf buffer, LcSkeletalPose pose) {
@@ -368,7 +388,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 				clock ? stoppedTick : previous.stoppedTick, clock ? termination : previous.termination,
 				retirement ? visualRetirement : previous.visualRetirement,
 				retirement ? visualRetirementTick : previous.visualRetirementTick,
-				has(ITEMS) ? visualItemArms : previous.visualItemArms,
+				has(ITEMS) ? itemTracks : previous.itemTracks,
 				has(OVERRIDES) ? poseOverrides : previous.poseOverrides, Set.of());
 	}
 
@@ -384,7 +404,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		return new LcAnimationSnapshot(instanceId, ownerEntityId, Objects.requireNonNull(definitionId), content, animationName,
 				timeAt(tick), speed, paused, stopped, LcSkeletalPose.empty(), parameters, worldTransform, rootBone, rootAxes,
 				playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides,
-				visualRetirement, visualRetirementTick, visualItemArms);
+				visualRetirement, visualRetirementTick, itemTracks);
 	}
 
 	@Override

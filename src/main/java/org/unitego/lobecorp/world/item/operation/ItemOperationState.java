@@ -11,6 +11,7 @@ import org.unitego.lobecorp.world.item.component.ItemSkills;
 import java.util.*;
 
 public class ItemOperationState {
+	public static final int SESSION_TIMEOUT_TICKS = 40;
 	private final Map<InteractionHand, Source> sources = new EnumMap<>(InteractionHand.class);
 	private final Map<Integer, Session> sessions = new HashMap<>();
 	private final Map<Integer, Long> sequences = new HashMap<>();
@@ -23,7 +24,9 @@ public class ItemOperationState {
 	public final ArrayDeque<ItemOperationPayload> pending = new ArrayDeque<>();
 	public long lastInput;
 	public @Nullable ItemSkillEntry requestedEntry;
+	public long requestedRuntimeId;
 	public @Nullable ItemSkillEntry pinnedEntry;
+	public long pinnedRuntimeId;
 	public @Nullable ItemSkills inputRules;
 
 	public Map<Integer, Long> sequences() {
@@ -44,7 +47,7 @@ public class ItemOperationState {
 
 	public static class Source {
 		public ItemStack stack;
-		public final UUID identity;
+		public @Nullable UUID identity;
 		public final int slot;
 		public @Nullable Buffered buffered;
 
@@ -52,6 +55,22 @@ public class ItemOperationState {
 			this.stack = stack;
 			this.slot = slot;
 			this.identity = stack.get(LcDataComponents.WEAPON_SOURCE_ID);
+		}
+
+		public boolean refresh(ItemStack current, int currentSlot) {
+			if (currentSlot != slot || current.isEmpty() || current.getItem() != stack.getItem()) {
+				return false;
+			}
+
+			var currentIdentity = current.get(LcDataComponents.WEAPON_SOURCE_ID);
+			var expected = identity != null ? identity : stack.get(LcDataComponents.WEAPON_SOURCE_ID);
+			if (expected == null ? current != stack : !expected.equals(currentIdentity)) {
+				return false;
+			}
+
+			identity = currentIdentity;
+			stack = current;
+			return true;
 		}
 	}
 

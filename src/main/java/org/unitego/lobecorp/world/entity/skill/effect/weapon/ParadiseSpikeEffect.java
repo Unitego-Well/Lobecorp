@@ -5,8 +5,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.*;
@@ -15,10 +17,14 @@ import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
+import java.util.List;
+
 /// 地面尖刺：八 tick 前摇后开启单 tick、最多一次成功命中的判断框。
 public class ParadiseSpikeEffect extends SkillVirtualEntity {
 	private final LivingEntity owner;
 	private final IEgoWeapon weapon;
+	private final ItemStack sourceStack;
+	private final List<LcDamageType> channels;
 	private final float damage;
 	private HitboxInstance hitbox;
 
@@ -27,14 +33,19 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 		super(type, level);
 		owner = null;
 		weapon = null;
+		sourceStack = ItemStack.EMPTY;
+		channels = List.of();
 		damage = 0;
 	}
 
-	public ParadiseSpikeEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, Vec3 ground, int targetCount) {
+	public ParadiseSpikeEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, Vec3 ground, int targetCount,
+	                          ItemStack sourceStack, List<LcDamageType> channels) {
 		super(VirtualEntityTypes.PARADISE_SPIKE.get(),
 				level, ground, 10, owner, true, null, false);
 		this.owner = owner;
 		this.weapon = weapon;
+		this.sourceStack = sourceStack.copy();
+		this.channels = List.copyOf(channels);
 		this.damage = targetCount >= 6 ? 20 : targetCount >= 2 ? 23 : 28;
 	}
 
@@ -54,7 +65,7 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 					if (!(context.target() instanceof LivingEntity target)) {
 						return false;
 					}
-					boolean success = EgoWeaponUtil.damage(owner, target, weapon, damage, false);
+					boolean success = EgoWeaponUtil.damage(owner, target, weapon, damage, false, channels, sourceStack);
 					if (success) {
 						target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 10, 3));
 					}

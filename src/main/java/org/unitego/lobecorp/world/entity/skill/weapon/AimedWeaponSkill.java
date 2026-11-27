@@ -28,8 +28,7 @@ public abstract class AimedWeaponSkill extends EntitySkill<Player> {
 		if (weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 			EgoWeaponUtil.beginCombat(player, weapon);
 			var stack = player.getItemInHand(source.hand());
-			var plan = weapon.plan(player, HandAttackAttributeUtil.damage(player, source.hand()), stack);
-			ranged.shot().shoot(level, player, weapon, source.hand(), plan);
+			ranged.shoot(level, player, weapon, source.hand(), stack, HandAttackAttributeUtil.damage(player, source.hand()));
 			level.playSound(null, player.blockPosition(), ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
 		}
 	}

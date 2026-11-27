@@ -10,7 +10,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
@@ -134,7 +134,7 @@ public interface SkillEffects {
 						new SphereSize(3),
 						target -> target instanceof LivingEntity living && EgoWeaponUtil.accepts(player, living, source.weapon()),
 						hit -> hit.target() instanceof LivingEntity target
-								&& EgoWeaponUtil.damage(player, target, source.weapon(), (float) amount, true));
+								&& EgoWeaponUtil.damage(player, target, source.weapon(), (float) amount, true, source.stack()));
 				var box = HitboxManager.create(template,
 						(ServerLevel) player.level(), fact.position(), 1, runtime);
 				box.setSource(player);
@@ -149,7 +149,7 @@ public interface SkillEffects {
 		if (runtime.owner().level() instanceof ServerLevel level && fact.target() instanceof LivingEntity target) {
 			var source = runtime.weaponSource();
 			if (source != null) {
-				return EgoWeaponUtil.damage(runtime.owner(), target, source.weapon(), (float) amount, true);
+				return EgoWeaponUtil.damage(runtime.owner(), target, source.weapon(), (float) amount, true, source.stack());
 			} else {
 				return target.hurtServer(level, runtime.owner().damageSources().mobAttack(runtime.owner()), (float) amount);
 			}

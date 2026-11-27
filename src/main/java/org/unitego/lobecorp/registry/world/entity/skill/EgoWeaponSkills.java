@@ -6,6 +6,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
+import org.unitego.lobecorp.registry.translation.ItemTooltipTranslationKeys;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
@@ -107,8 +108,7 @@ public interface EgoWeaponSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> HYPOCRISY_AIM = registerAim("hypocrisy_weapon");
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_ATTACK = registerLoveAndHate(
 			"equipment/in_the_name_of_love_and_hate_weapon/attack", "Staff Combo", "杖击连段",
-			TranslationRegistry.register("tooltip.lobecorp.item.skill.normal_attack",
-					"Attack with this weapon.", "使用这把武器发动普通攻击。"), LoveAndHateAttack.Combo::new, 0);
+			ItemTooltipTranslationKeys.NORMAL_ATTACK_DESCRIPTION, LoveAndHateAttack.Combo::new, 0);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> IN_THE_NAME_OF_LOVE_AND_HATE_SPECIAL = registerLoveAndHate(
 			"equipment/in_the_name_of_love_and_hate_weapon/special", "Love and Hate", "爱与恨",
 			TranslationRegistry.register("tooltip.lobecorp.item.skill.special",
@@ -185,9 +185,8 @@ public interface EgoWeaponSkills {
 	}
 
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> registerAttack(String name) {
-		return register("equipment/" + name + "/attack",
-				TranslationRegistry.register("tooltip.lobecorp.item.skill.normal_attack",
-						"Attack with this weapon.", "使用这把武器发动普通攻击。"), WeaponAttackSkill::new, properties -> properties
+		return register("equipment/" + name + "/attack", ItemTooltipTranslationKeys.NORMAL_ATTACK_DESCRIPTION,
+				WeaponAttackSkill::new, properties -> properties
 				.group(LcEntitySkillGroups.WEAPON)
 				.allowsConcurrentInstances()
 				.effects(new SkillEffectEntry("started", SkillEffects.WEAPON, 1),
@@ -206,8 +205,7 @@ public interface EgoWeaponSkills {
 
 	private static DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> registerAim(
 			String name, Function<EntitySkill.Properties, ? extends EntitySkill<Player>> factory) {
-		return register("equipment/" + name + "/aim",
-				TranslationRegistry.register("tooltip.lobecorp.item.skill.aim", "Enter the aiming stance.", "进入瞄准姿态。"),
+		return register("equipment/" + name + "/aim", ItemTooltipTranslationKeys.AIM_DESCRIPTION,
 				factory, properties -> properties.group(LcEntitySkillGroups.PASSIVE).durationTicks(-1));
 	}
 

@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 
 import java.util.ArrayList;

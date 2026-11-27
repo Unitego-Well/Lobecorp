@@ -7,4 +7,8 @@ public interface ItemTooltipTranslationKeys {
 			"Expand item details", "展开物品详细");
 	String HOLD_FOR_DETAILS = TranslationRegistry.register("tooltip.lobecorp.item.hold_for_details",
 			"Hold %s for details", "按住 %s 查看详情");
+	String NORMAL_ATTACK_DESCRIPTION = TranslationRegistry.register("tooltip.lobecorp.item.skill.normal_attack",
+			"Attack with this weapon.", "使用这把武器发动普通攻击。");
+	String AIM_DESCRIPTION = TranslationRegistry.register("tooltip.lobecorp.item.skill.aim",
+			"Enter the aiming stance.", "进入瞄准姿态。");
 }

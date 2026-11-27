@@ -23,7 +23,7 @@ import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedMap;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedMap;
 import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnTemplateUtil;
 

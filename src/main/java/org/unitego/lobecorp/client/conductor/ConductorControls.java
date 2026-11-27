@@ -30,7 +30,7 @@ import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.conductor.ability.ConductorTargetingResolver;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorTargeting;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.conductor.data.ConductorDirectory;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
@@ -98,6 +98,24 @@ public class ConductorControls {
 
 	public static boolean active() {
 		return active;
+	}
+
+	public static boolean following() {
+		return following;
+	}
+
+	public static void exitFromHud(Minecraft minecraft) {
+		if (active) {
+			exit(minecraft);
+		}
+	}
+
+	public static void cancelCurrentAction() {
+		if (pending != null) {
+			setPending(null);
+		} else if (following) {
+			cancelFollowing();
+		}
 	}
 
 	public static boolean handleKeyboard(long handle, KeyEvent event, int action) {
@@ -413,8 +431,12 @@ public class ConductorControls {
 			return;
 		}
 		while (ConductorKeyMappings.consumeToggle()) {
-			if (!active && minecraft.screen == null) {
-				enter(minecraft);
+			if (minecraft.screen == null) {
+				if (active) {
+					exit(minecraft);
+				} else {
+					enter(minecraft);
+				}
 			}
 		}
 
@@ -445,10 +467,14 @@ public class ConductorControls {
 			rightPressed = false;
 			rightDragging = false;
 			clearCameraKeys();
-		}
-
-		if (minecraft.screen == null && minecraft.mouseHandler.isMouseGrabbed()) {
-			minecraft.mouseHandler.releaseMouse();
+			if (!minecraft.mouseHandler.isMouseGrabbed()) {
+				GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+			}
+		} else {
+			if (minecraft.mouseHandler.isMouseGrabbed()) {
+				minecraft.mouseHandler.releaseMouse();
+			}
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
 		}
 		ConductorManualSkillControl.tick(minecraft, predicate -> pickLivingEntity(minecraft, predicate));
 	}
@@ -511,11 +537,17 @@ public class ConductorControls {
 
 		if (minecraft.screen == null) {
 			minecraft.mouseHandler.grabMouse();
+		} else {
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
 		}
 	}
 
 	/// 卸载和注销只清理本地状态，不重新抓取鼠标或向已关闭连接发送消息。
 	private static void clearSessionState() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.getWindow() != null && !minecraft.mouseHandler.isMouseGrabbed()) {
+			GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+		}
 		active = false;
 		PlayerInteractionControl.release(ConductorControls.class);
 		cancelFollowing();
@@ -986,7 +1018,7 @@ public class ConductorControls {
 	public static void openPanel(ConductorLdlibScreen.Tab tab) {
 		Minecraft minecraft = Minecraft.getInstance();
 
-		if (active && minecraft.screen == null) {
+		if (active && (minecraft.screen == null || minecraft.screen instanceof ConductorLdlibScreen)) {
 			minecraft.setScreen(ConductorLdlibScreen.create(tab));
 			ConductorClient.requestSnapshot();
 		}

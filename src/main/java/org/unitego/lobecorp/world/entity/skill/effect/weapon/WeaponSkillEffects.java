@@ -8,7 +8,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
@@ -42,7 +42,7 @@ public interface WeaponSkillEffects {
 				if (!player.level().isClientSide() && fact.target() instanceof LivingEntity target) {
 					var source = runtime.weaponSource();
 					return EgoWeaponUtil.damage(player, target, source.weapon(),
-							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true);
+							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true, source.stack());
 				}
 				return false;
 			}
@@ -86,8 +86,7 @@ public interface WeaponSkillEffects {
 		if (weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 			EgoWeaponUtil.beginCombat(player, weapon);
 			ContinuousDamages.report(player, DamageActions.ATTACK, "", 1);
-			var plan = weapon.plan(player, HandAttackAttributeUtil.damage(player, source.hand()), source.stack());
-			ranged.shot().shoot(level, player, weapon, source.hand(), plan);
+			ranged.shoot(level, player, weapon, source.hand(), source.stack(), HandAttackAttributeUtil.damage(player, source.hand()));
 			level.playSound(null, player.blockPosition(), ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
 			for (var active : EntitySkillUtil.getActiveSkills(player)) {
 				if (active.skill().logic() instanceof WeaponAimSkill && active.weaponSource() != null
@@ -105,7 +104,7 @@ public interface WeaponSkillEffects {
 				entity -> entity instanceof LivingEntity target && EgoWeaponUtil.accepts(player, target, weapon),
 				range * range);
 		if (hit == null) {
-			EgoWeaponUtil.performMelee(player, null, weapon);
+			EgoWeaponUtil.performMelee(player, null, weapon, source.hand(), source.stack());
 		} else {
 			WeaponNativeAttack.run(player, hit.getEntity());
 		}

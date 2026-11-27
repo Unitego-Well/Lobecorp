@@ -30,6 +30,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.component.weapon.*;
 import org.unitego.lobecorp.world.item.equipment.weapon.DailyKillState;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponDamageContext;
@@ -92,7 +93,7 @@ public class EgoWeaponUtil {
 	}
 
 	public static void fire(Player owner, IEgoWeapon weapon, InteractionHand hand) {
-		WeaponSkillUtil.cast(owner, weapon, hand, weapon.attackSkill());
+		WeaponSkillUtil.castEntry(owner, weapon, hand, ItemSkills.PRIMARY);
 	}
 
 	public static boolean attack(Player owner, @Nullable Entity target, IEgoWeapon weapon) {
@@ -100,11 +101,14 @@ public class EgoWeaponUtil {
 				|| target instanceof LivingEntity living && !accepts(owner, living, weapon)) {
 			return false;
 		}
-		return WeaponSkillUtil.cast(owner, weapon,
-				InteractionHand.MAIN_HAND, weapon.attackSkill());
+		return WeaponSkillUtil.castEntry(owner, weapon, InteractionHand.MAIN_HAND, ItemSkills.PRIMARY);
 	}
 
 	public static boolean performMelee(Player owner, @Nullable Entity target, IEgoWeapon weapon) {
+		return performMelee(owner, target, weapon, InteractionHand.MAIN_HAND, weapon.heldStack(owner));
+	}
+
+	public static boolean performMelee(Player owner, @Nullable Entity target, IEgoWeapon weapon, InteractionHand hand, ItemStack sourceStack) {
 		if (!(owner.level() instanceof ServerLevel level)) {
 			return false;
 		}
@@ -113,28 +117,38 @@ public class EgoWeaponUtil {
 		}
 		beginCombat(owner, weapon);
 		ContinuousDamages.report(owner, DamageActions.ATTACK, "", 1);
-		var plan = plan(owner, weapon, HandAttackAttributeUtil.damage(owner, InteractionHand.MAIN_HAND));
+		var stack = sourceStack.copy();
+		var plan = weapon.plan(owner, HandAttackAttributeUtil.damage(owner, hand), stack);
 		if (target instanceof LivingEntity living) {
-			strike(owner, living, weapon, plan.damage().getFirst(), plan.damage().size() > 1, plan.channels());
+			strike(owner, living, weapon, plan.damage().getFirst(), plan.damage().size() > 1, plan.channels(), stack);
 			if (plan.damage().size() > 1) {
-				SkillVirtualEntities.add(new WeaponBurstEffect(level, owner, living, weapon, plan.amounts(), plan.channels()));
+				SkillVirtualEntities.add(new WeaponBurstEffect(level, owner, living, weapon, plan, stack));
 			}
 		}
 		return true;
 	}
 
 	public static List<LcDamageType> channels(LivingEntity owner, IEgoWeapon weapon) {
-		var types = weapon.heldStack(owner).get(LcDataComponents.WEAPON_DAMAGE_TYPES.get());
+		return channels(owner, weapon.heldStack(owner));
+	}
+
+	public static List<LcDamageType> channels(LivingEntity owner, ItemStack stack) {
+		var types = stack.get(LcDataComponents.WEAPON_DAMAGE_TYPES);
 		return types == null ? List.of() : types.select(owner.getRandom());
 	}
 
 	public static void strike(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount,
 	                          boolean bypass, List<LcDamageType> channels) {
+		strike(owner, target, weapon, amount, bypass, channels, weapon.heldStack(owner).copy());
+	}
+
+	public static void strike(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount,
+	                          boolean bypass, List<LcDamageType> channels, ItemStack sourceStack) {
 		if (!(owner.level() instanceof ServerLevel level) || !accepts(owner, target, weapon)) {
 			return;
 		}
 		var template = new HitboxTemplate(new SphereSize(weapon.attackDefinition().range()), entity -> entity == target,
-				context -> damage(owner, target, weapon, amount, bypass, channels),
+				context -> damage(owner, target, weapon, amount, bypass, channels, sourceStack),
 				weapon.attackDefinition().remote() ? HitboxPurpose.DAMAGE : HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, owner.position().add(0, owner.getBbHeight() * .5, 0), 1);
 		hitbox.setSource(owner);
@@ -143,7 +157,12 @@ public class EgoWeaponUtil {
 	}
 
 	public static boolean damage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount, boolean bypass) {
-		return damage(owner, target, weapon, amount, bypass, channels(owner, weapon));
+		return damage(owner, target, weapon, amount, bypass, weapon.heldStack(owner));
+	}
+
+	public static boolean damage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount,
+	                             boolean bypass, ItemStack sourceStack) {
+		return damage(owner, target, weapon, amount, bypass, channels(owner, sourceStack), sourceStack);
 	}
 
 	public static boolean damage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
@@ -164,9 +183,7 @@ public class EgoWeaponUtil {
 
 	public static boolean scaledDamage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
 	                                   double multiplier, ItemStack stack) {
-		var types = stack.get(LcDataComponents.WEAPON_DAMAGE_TYPES.get());
-		var channels = types == null ? List.<LcDamageType>of() : types.select(owner.getRandom());
-		return damageAt(owner, target, weapon, base, false, channels, stack, null, multiplier);
+		return damageAt(owner, target, weapon, base, false, channels(owner, stack), stack, null, multiplier);
 	}
 
 	private static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,

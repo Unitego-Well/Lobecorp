@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /// 单个裂缝实例的分段和开度。手动释放时只改变闭合起点。
-final class SpacetimeRiftPhases {
+public class SpacetimeRiftPhases {
 	private static final String RELEASE = "close";
 	private final int openTicks;
 	private final int holdTicks;
@@ -19,14 +19,14 @@ final class SpacetimeRiftPhases {
 	private final double releaseStart;
 	private double closeFrom = 1;
 
-	SpacetimeRiftPhases(int openTicks, int holdTicks, int closeTicks) {
+	public SpacetimeRiftPhases(int openTicks, int holdTicks, int closeTicks) {
 		this.openTicks = openTicks;
 		this.holdTicks = holdTicks;
 		this.closeTicks = closeTicks;
 		releaseStart = (double) openTicks + (holdTicks == -1 ? 1 : holdTicks);
 	}
 
-	void configure(Timeline timeline) {
+	public void configure(Timeline timeline) {
 		if (openTicks > 0) {
 			timeline.sections().add(new TimelineSection("open", 0));
 		}
@@ -43,7 +43,7 @@ final class SpacetimeRiftPhases {
 	}
 
 	/// 资源中的裂岸喷发按 27 刻展开编排。最后一组维持原间隔，直至裂缝收尾。
-	List<Burst> timeBursts(List<Burst> authored) {
+	public List<Burst> timeBursts(List<Burst> authored) {
 		double factor = openTicks / 27.0;
 		var timed = new ArrayList<Burst>(authored.size());
 		for (int index = 0; index < authored.size(); index++) {
@@ -60,13 +60,13 @@ final class SpacetimeRiftPhases {
 		return timed;
 	}
 
-	void jumped(double from, double to) {
+	public void jumped(double from, double to) {
 		if (to == releaseStart) {
 			closeFrom = openness(from);
 		}
 	}
 
-	double openness(double time) {
+	public double openness(double time) {
 		if (time >= releaseStart) {
 			return closeTicks == 0 ? 0 : closeFrom * Math.clamp(1 - (time - releaseStart) / closeTicks, 0, 1);
 		}

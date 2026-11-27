@@ -13,6 +13,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectFileUtil.ResourcePrepared;
 
 import javax.imageio.ImageIO;

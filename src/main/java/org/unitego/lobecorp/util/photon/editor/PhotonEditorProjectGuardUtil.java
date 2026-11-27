@@ -19,9 +19,9 @@ import org.unitego.lobecorp.client.photon.playback.PhotonProjectPreviewAccess;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.util.photon.compat.PhotonInactiveLegacyFieldUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceInspection;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonPlaybackTagUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
@@ -206,6 +206,12 @@ public class PhotonEditorProjectGuardUtil {
 
 	public static void requireSupportedFile(File file) {
 		if (containsFileExtensions(file)) {
+			throw new IllegalArgumentException(message());
+		}
+	}
+
+	public static void requireSupported(PhotonResourceDocument document) {
+		if (requiresAdapter(document)) {
 			throw new IllegalArgumentException(message());
 		}
 	}

@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.client.conductor.ConductorControls;
+import org.unitego.lobecorp.client.conductor.ConductorHud;
 import org.unitego.lobecorp.client.conductor.render.ConductorCamera;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorAbility;
@@ -112,12 +113,14 @@ public class ConductorHudTooltip {
 		x = Math.max(0, Math.min(x, graphics.guiWidth() - width));
 		y = Math.max(0, Math.min(y, graphics.guiHeight() - height));
 		graphics.nextStratum();
-		graphics.fill(x, y, x + width, y + height, TOOLTIP_BACKGROUND);
-		graphics.outline(x, y, width, height, TOOLTIP_BORDER);
+		Palette palette = ConductorHud.INSTANCE.palette();
+		graphics.fill(x, y, x + width, y + height, palette.tooltipBg);
+		graphics.outline(x, y, width, height, palette.outerInk);
+		ConductorHudStyle.cornerBrackets(graphics, x, y, width, height, 4, palette.gold);
 
 		for (int index = 0; index < wrapped.size(); index++) {
 			graphics.text(minecraft.font, wrapped.get(index), x + HOVER_PADDING,
-					y + HOVER_PADDING + effectsHeight + index * lineHeight, TEXT_COLOR, false);
+					y + HOVER_PADDING + effectsHeight + index * lineHeight, palette.textPrimary, false);
 		}
 
 		graphics.enableScissor(x + BORDER, y + BORDER, x + width - BORDER, y + height - BORDER);

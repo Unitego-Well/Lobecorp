@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -64,7 +63,7 @@ public class LcAnimationInstance {
 	private long freezeUntilTick;
 	private boolean stopped;
 	private boolean visualRetirement;
-	private Set<HumanoidArm> visualItemArms = Set.of();
+	private Set<LcHeldItemTrack> itemTracks = Set.of();
 	private boolean finishPending;
 	private boolean automaticStop = true;
 	private boolean stopAfterFirstPass;
@@ -170,9 +169,9 @@ public class LcAnimationInstance {
 		return stopped;
 	}
 
-	public void setVisualItemArms(Set<HumanoidArm> arms) {
+	public void setItemTracks(Set<LcHeldItemTrack> tracks) {
 		if (!isStopped()) {
-			visualItemArms = Set.copyOf(arms);
+			itemTracks = Set.copyOf(tracks);
 		}
 	}
 
@@ -638,7 +637,7 @@ public class LcAnimationInstance {
 				definition.animationName(), timeSeconds, speed, clockPaused(), stopped, pose, context().snapshotParameters(),
 				ownerTarget.transform(), root == null ? null : root.bone(),
 				root == null ? Set.of() : root.axes(), playerPolicy, level.getGameTime(), playbackRevision,
-				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, visualItemArms);
+				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, itemTracks);
 	}
 
 	private void installContent(LcAnimationContent next) {

@@ -21,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.util.photon.render.PhotonOcclusionDrawUtil;
-import org.unitego.lobecorp.util.photon.render.PhotonOcclusionUtil;
-import org.unitego.lobecorp.util.photon.render.PhotonViewDepthSortUtil;
+import org.unitego.lobecorp.client.photon.render.PhotonOcclusionUtil;
+import org.unitego.lobecorp.client.photon.render.PhotonViewDepthSortUtil;
 
 import java.util.Comparator;
 import java.util.List;

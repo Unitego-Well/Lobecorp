@@ -1,6 +1,14 @@
 # 客户端表现与 UI
 
+## 方块穿孔与洞壁
+
+魔弹产生的方块孔洞按相机距离选择，每帧最多保留 300 个。同一方块只有部分孔洞进入预算时，地形遮罩、洞壁几何和相交面剔除共用选中的孔洞，避免原地形完整却出现单独的洞壁。[帧提取](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitRendering.java) · [遮罩预算](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainMask.java)
+
+Iris 针对每个管线实例记录地形颜色程序能否传递孔洞坐标。遇到未支持的几何或曲面细分阶段时，该管线使用完整方块地形。仅做后处理的光影包可以使用 Sodium 的地形程序。洞壁在当帧颜色绘制实际绑定遮罩后提交，实体切割仍走实体自己的渲染路径。入口包装在 `#version` 后设置预处理别名，使宏展开、前置声明和条件分支中的 `main` 使用同一名称，再为附加入口撤销别名。[Iris 接入](../../../src/main/java/org/unitego/lobecorp/mixin/world/client/PitIrisTerrainShaderMixin.java) · [入口包装](../../../src/main/java/org/unitego/lobecorp/client/render/pit/PitTerrainShaders.java)
+
 ## 2026-11-15 武器提示与玩家骨骼调试
+
+装备详细提示按名称、危险等级、技能和需求重新组装。原版高级信息、物品故事和更早监听器写入的其他文本可以在普通模式查看。两种模式的内容由 [ItemTooltipComposer](../../../src/main/java/org/unitego/lobecorp/client/item/tooltip/ItemTooltipComposer.java) 管理。
 
 武器技能和操作／连招提示不绘制背景与标题；左侧内容靠左，右侧内容逐行靠右。玩家骨骼黄色框与坐标轴使用独立的 F3+F6 条目 `lobecorp:player_bones` 控制，不再随原版实体碰撞框一起启用。
 
@@ -69,9 +77,9 @@ NBT 不自动格式化，也不因为整理 Java 改写它们。
 
 | 能力                | 入口                                                                                                                                                                                                                                       | 约束与清理                                                                                                                      |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| 发光遮罩            | [AutoGlowingRenderLayer](../../../src/main/java/org/unitego/lobecorp/client/renderer/AutoGlowingRenderLayer.java)                                                                                                                             | 从基础纹理派生 `_glowmask.png`，缺少资源则跳过；强度来自参数或 DataTicket，限制到 0～1；临时改变 render color 后在 finally 恢复 |
+| 发光遮罩            | [AutoGlowingRenderLayer](../../../src/main/java/org/unitego/lobecorp/client/render/layer/AutoGlowingRenderLayer.java)                                                                                                                             | 从基础纹理派生 `_glowmask.png`，缺少资源则跳过；强度来自参数或 DataTicket，限制到 0～1；临时改变 render color 后在 finally 恢复 |
 | 骨骼可见性          | [BoneVisibilityGeoLayer](../../../src/main/java/org/unitego/lobecorp/client/renderer/BoneVisibilityGeoLayer.java)                                                                                                                             | 用 Predicate 或 `fromDataTickets` 计算当前帧可见性；未提供 ticket 时默认可见，只跳过目标骨骼自身几何，不连带隐藏子骨骼          |
-| 定向缩放立方体与 UV | [DynamicCubeGeoLayer](../../../src/main/java/org/unitego/lobecorp/client/renderer/DynamicCubeGeoLayer.java)                                                                                                                                   | 指定骨骼及各 Direction 的缩放 ticket，跳过原骨骼几何并提交替代几何；可组合额外 RenderPassProvider，共享基础纹理和遮罩           |
+| 定向缩放立方体与 UV | [DynamicCubeGeoLayer](../../../src/main/java/org/unitego/lobecorp/client/render/layer/DynamicCubeGeoLayer.java)                                                                                                                                   | 指定骨骼及各 Direction 的缩放 ticket，跳过原骨骼几何并提交替代几何；可组合额外 RenderPassProvider，共享基础纹理和遮罩           |
 | 指挥选择轮廓        | [ConductorGeoOutlineLayer](../../../src/main/java/org/unitego/lobecorp/client/conductor/render/ConductorGeoOutlineLayer.java)、[ConductorRendering](../../../src/main/java/org/unitego/lobecorp/client/conductor/render/ConductorRendering.java) | 根据指挥家选择状态显示，不保存服务端队伍权威状态                                                                                |
 
 这些图层面对 GeoAnimatable/GeoRenderer 共享契约，保留在 `client.renderer`。新增实体优先组合已有图层；修改几何或发光时检查
@@ -88,7 +96,7 @@ packed light、overlay、颜色、深度、骨骼 pivot、UV 和额外 render pa
 | 技能运行       | [EntitySkillDebugRenderer](../../../src/main/java/org/unitego/lobecorp/client/entity/skill/debug/EntitySkillDebugRenderer.java)                    | 技能能力/当前同步运行态，用于观察技能阶段                   |
 | 技能效果       | [EntitySkillEffectDebugRenderer](../../../src/main/java/org/unitego/lobecorp/client/entity/skill/effect/debug/EntitySkillEffectDebugRenderer.java) | Level 的客户端命中框快照中携带的 EntitySkillEffectDebugInfo |
 | 命中框几何     | [HitboxDebugRenderer](../../../src/main/java/org/unitego/lobecorp/client/hitbox/HitboxDebugRenderer.java)                                          | HITBOX_LEVEL_DATA 的客户端快照；不是客户端伤害检测          |
-| 本地 tick 监控 | [LcDebugRuntimeOptions](../../../src/main/java/org/unitego/lobecorp/debug/LcDebugRuntimeOptions.java)                                       | 客户端向本地集成服务器传递的运行选项，保持配置默认值回退    |
+| 本地 tick 监控 | [LcDebugRuntimeOptions](../../../src/main/java/org/unitego/lobecorp/config/LcDebugRuntimeOptions.java)                                       | 客户端向本地集成服务器传递的运行选项，保持配置默认值回退    |
 
 新增调试项先复用 LcDebugEntries 和现有网络快照；只显示实际可取得的同步信息。不要把本地集成服务器专用选项当成远程服务器通信，也不要为普通同步字段重复增加载荷。
 

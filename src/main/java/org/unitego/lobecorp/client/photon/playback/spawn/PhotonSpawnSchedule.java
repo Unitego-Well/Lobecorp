@@ -36,6 +36,12 @@ public class PhotonSpawnSchedule {
 			return;
 		}
 
+		if (this.mode != mode) {
+			this.mode = mode;
+			cycle = -1;
+			remainder = 0;
+		}
+
 		if (mode == Mode.ONE_SHOT) {
 			if (!oneShot && (looping || Math.max(start, 0) < duration)) {
 				oneShot = true;
@@ -72,12 +78,13 @@ public class PhotonSpawnSchedule {
 			return;
 		}
 
-		if (this.cycle != cycle || this.mode != mode) {
+		if (this.cycle != cycle) {
+			if (cycle < this.cycle) {
+				remainder = 0;
+			}
 			this.cycle = cycle;
-			this.mode = mode;
 			this.interval = 0;
 			next = 0;
-			remainder = 0;
 		}
 
 		if (mode == Mode.RATE) {

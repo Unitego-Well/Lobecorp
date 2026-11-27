@@ -1,12 +1,18 @@
 package org.unitego.lobecorp.world.hitbox.geometry;
 
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
+import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
 
 import java.io.IOException;
@@ -14,11 +20,55 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DaredevilOpeningHitTest {
+	@Test
+	public void sixRegisteredLeftMotionsMirrorTheRootAndTheBladeLocator() throws IOException {
+		var motions = new ArrayList<>(EgoWeaponAnimationDefinitions.DAREDEVIL_COMBO);
+		motions.add(EgoWeaponAnimationDefinitions.DAREDEVIL_SPECIAL);
+		assertEquals(6, motions.size());
+		var model = resource("models/entity/player/player.geo.json");
+		var animation = resource("animations/entity/player/life_for_a_daredevil.animation.json");
+		var skeleton = LcSkeleton.parse(model);
+		for (var motion : motions) {
+			var right = motion.forArm(HumanoidArm.RIGHT).resolve();
+			var left = motion.forArm(HumanoidArm.LEFT).resolve();
+			var root = Objects.requireNonNull(right.rootMotion());
+			assertSame(root, left.rootMotion());
+			assertTrue(root.localSpace());
+			assertEquals(Set.of(LcRootMotion.Axis.X, LcRootMotion.Axis.Z), root.axes());
+			var source = LcAnimationContent.of(right.modelId(), right.animationId(), model, animation);
+			var normal = right.clip(LcGeckoResources.prepareServerContent(right.derive(source)));
+			var mirror = left.clip(LcGeckoResources.prepareServerContent(left.derive(source)));
+			var rightBone = LcPlayerItemTransform.bone(HumanoidArm.RIGHT);
+			var leftBone = LcPlayerItemTransform.bone(HumanoidArm.LEFT);
+			assertTrue(normal.channels().containsKey(rightBone));
+			assertTrue(mirror.channels().containsKey(leftBone));
+			for (int frame = 0; frame <= 12; frame++) {
+				double time = normal.durationSeconds() * frame / 12.0;
+				var original = normal.sample(time, _ -> 0);
+				var reflected = mirror.sample(time, _ -> 0);
+				assertMirrored(original.get(root.bone()).position(), reflected.get(root.bone()).position());
+				var rightTip = skeleton.anchorMatrix(original, rightBone, rightBone, LcTransform.identity()).translate(0, 0, .85);
+				var leftTip = skeleton.anchorMatrix(reflected, leftBone, leftBone, LcTransform.identity()).translate(0, 0, .85);
+				assertMirrored(LcTransform.fromMatrix(rightTip).position(), LcTransform.fromMatrix(leftTip).position());
+			}
+		}
+	}
+
+	private static void assertMirrored(Vec3 right, Vec3 left) {
+		assertEquals(-right.x, left.x, 0.00001);
+		assertEquals(right.y, left.y, 0.00001);
+		assertEquals(right.z, left.z, 0.00001);
+	}
+
 	@Test
 	public void openingSlashFinishesAgainstBothTargetSizes() throws IOException {
 		var skeleton = LcSkeleton.parse(resource("models/entity/player/player.geo.json"));

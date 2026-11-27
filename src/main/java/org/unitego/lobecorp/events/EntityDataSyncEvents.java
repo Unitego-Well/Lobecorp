@@ -13,6 +13,7 @@ import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDataSyncUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.world.entity.state.EntityStateSync;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class EntityDataSyncEvents {
@@ -25,6 +26,7 @@ public class EntityDataSyncEvents {
 			}
 
 			if (event.getTarget() instanceof LivingEntity entity) {
+				EntityStateSync.sendBaseline(player, entity);
 				sendInitial(player, entity);
 			}
 		}

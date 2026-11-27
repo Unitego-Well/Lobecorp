@@ -82,8 +82,11 @@ public class QueenOwnedLaserEffects {
 				return false;
 			}
 
-			LEGACY.put(snapshot.instanceId(), snapshot.playbackRevision());
-			playing = new Playing(owner, snapshot, new PhotonOwnedLaser(key, owner.level()));
+			try {
+				playing = new Playing(owner, snapshot, new PhotonOwnedLaser(key, owner.level()));
+			} catch (RuntimeException failure) {
+				return fallback(snapshot, failure);
+			}
 			LEGACY.remove(snapshot.instanceId());
 			PLAYING.put(snapshot.instanceId(), playing);
 			observeConcurrency();
@@ -101,15 +104,24 @@ public class QueenOwnedLaserEffects {
 			}
 			return true;
 		} catch (RuntimeException failure) {
-			errorCount++;
-			LEGACY.put(snapshot.instanceId(), snapshot.playbackRevision());
-			playing.effect.close();
 			PLAYING.remove(snapshot.instanceId());
-			fallbackCount++;
-			Lobecorp.LOGGER.warn("自有激光组合更新失败，已切换旧路径：播放={}，修订={}",
-					snapshot.instanceId(), snapshot.playbackRevision(), failure);
-			return false;
+			try {
+				playing.effect.close();
+			} catch (RuntimeException cleanup) {
+				if (failure != cleanup) {
+					failure.addSuppressed(cleanup);
+				}
+			}
+			return fallback(snapshot, failure);
 		}
+	}
+
+	private static boolean fallback(LcAnimationSnapshot snapshot, RuntimeException failure) {
+		LEGACY.put(snapshot.instanceId(), snapshot.playbackRevision());
+		errorCount++;
+		fallbackCount++;
+		Lobecorp.LOGGER.warn("自有激光组合失败，已切换旧路径。播放={}，修订={}", snapshot.instanceId(), snapshot.playbackRevision(), failure);
+		return false;
 	}
 
 	public static void retain(Set<UUID> visible) {

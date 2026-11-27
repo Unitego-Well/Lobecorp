@@ -12,7 +12,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.conductor.ability.ConductorAbilityState;
 import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
-import org.unitego.lobecorp.network.continuous.ContinuousDamageAttachmentSync;
+import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.particle.text.TextParticleLevelData;
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -37,7 +37,6 @@ import org.unitego.lobecorp.world.item.equipment.weapon.WeaponUseState;
 import org.unitego.lobecorp.world.item.operation.ItemOperationState;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityLevelData;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 

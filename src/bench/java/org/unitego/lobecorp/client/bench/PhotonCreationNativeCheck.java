@@ -34,8 +34,8 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonFrozenTag;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedObjectMap;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;

@@ -96,7 +96,7 @@ public record ConductorCommandPayload(Action action, String team, String otherTe
 		}
 	};
 	/// 单条指挥命令允许携带的单位数量上限，单位为 UUID 条目。
-	private static final int MAX_UNITS = 1024;
+	public static final int MAX_UNITS = 1024;
 
 	public static ConductorCommandPayload of(Action action, String team, String otherTeam,
 	                                         List<UUID> units, UUID target, double x, double y, double z,

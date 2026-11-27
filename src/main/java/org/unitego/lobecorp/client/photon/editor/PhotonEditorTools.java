@@ -54,7 +54,6 @@ import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorActions;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
-import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.util.photon.editor.*;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimePreviewUtil;
 

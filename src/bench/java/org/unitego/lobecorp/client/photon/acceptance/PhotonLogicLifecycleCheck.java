@@ -5,6 +5,9 @@ import com.lowdragmc.photon.client.fx.FX;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier;
+import net.minecraft.server.packs.resources.PreparableReloadListener.SharedState;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectAssets;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Readiness;
@@ -32,6 +35,7 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 	private CompletableFuture<SourceKey> previewFuture;
 	private CompletableFuture<SourceKey> lateFuture;
 	private CompletableFuture<SourceKey> successorFuture;
+	private CompletableFuture<SourceKey> barrierWaiter;
 	private CompletableFuture<Void> reloadFuture;
 	private SourceKey exported;
 	private volatile boolean workerObserved;
@@ -75,15 +79,11 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 		run.callbackConsumed = true;
 	}
 
-	private static Map<String, Integer> pendingState() {
+	private static int pendingCount() {
 		try {
-			var result = new HashMap<String, Integer>();
-			for (var name : List.of("PENDING_SNAPSHOTS", "SNAPSHOT_COMPLETIONS")) {
-				var field = PhotonOwnedEffectResources.class.getDeclaredField(name);
-				field.setAccessible(true);
-				result.put(name, ((Map<?, ?>) field.get(null)).size());
-			}
-			return Map.copyOf(result);
+			var field = PhotonOwnedEffectResources.class.getDeclaredField("PENDING_SNAPSHOTS");
+			field.setAccessible(true);
+			return ((Map<?, ?>) field.get(null)).size();
 		} catch (ReflectiveOperationException failure) {
 			throw new IllegalStateException("无法读取关闭后的待准备状态", failure);
 		}
@@ -129,7 +129,7 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 			PhotonOwnedEffectResources.closePreparation();
 			check.accept("lifecycle.shutdown.future_cancelled", lateFuture.isCancelled());
 			check.accept("lifecycle.shutdown.closed", PhotonOwnedPreparationScheduler.closed());
-			var pendingBefore = pendingState();
+			int pendingBefore = pendingCount();
 			boolean rejected = false;
 			try {
 				queue(successor);
@@ -137,11 +137,29 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 				rejected = true;
 			}
 			check.accept("lifecycle.shutdown.queue_rejected", rejected);
-			check.accept("lifecycle.shutdown.rejection_preserves_pending_state", pendingBefore.equals(pendingState()));
+			check.accept("lifecycle.shutdown.rejection_preserves_pending_state", pendingBefore == pendingCount());
 		} else {
 			reloadFuture = Minecraft.getInstance().reloadResourcePacks();
 		}
 		actionApplied = true;
+	}
+
+	private void interruptPreviewAtReloadBarrier() {
+		var key = preview.atRevision(2);
+		barrierWaiter = queue(key);
+		var task = PhotonOwnedPreparationScheduler.ready(PhotonOwnedPreparationScheduler.Kind.PUBLISHED_PREVIEW, 0)
+				.stream().filter(entry -> key.equals(entry.source())).findFirst().orElseThrow();
+		var interrupted = PhotonOwnedPreparationScheduler.begin(task);
+		var barrier = new PreparationBarrier() {
+			@Override
+			public <T> CompletableFuture<T> wait(T prepared) {
+				return CompletableFuture.failedFuture(new IllegalStateException("测试重载屏障失败"));
+			}
+		};
+		var failed = new PhotonOwnedEffectResources().reload(new SharedState(ResourceManager.Empty.INSTANCE),
+				Runnable::run, barrier, Runnable::run);
+		check.accept("lifecycle.barrier.failure_preserves_waiter", failed.isCompletedExceptionally() && !barrierWaiter.isDone()
+				&& !PhotonOwnedPreparationScheduler.current(interrupted, key.revision()));
 	}
 
 	public boolean step() {
@@ -168,6 +186,18 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 			return false;
 		}
 		if (stage == 2) {
+			if (barrierWaiter != null) {
+				if (!barrierWaiter.isDone()) {
+					return false;
+				}
+
+				var recovered = barrierWaiter.join();
+				check.accept("lifecycle.barrier.same_waiter_completed", recovered.equals(preview.atRevision(2)) && ready(recovered));
+				lateFuture = queue(late);
+				stage = 3;
+				return false;
+			}
+
 			if (!ready(author) || !ready(preview) || !ready(exported)) {
 				return false;
 			}
@@ -177,8 +207,7 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 			}
 			check.accept("lifecycle.global.notification_reprepared",
 					publications.getOrDefault(author, 0) >= 2 && publications.getOrDefault(preview, 0) >= 2);
-			lateFuture = queue(late);
-			stage = 3;
+			interruptPreviewAtReloadBarrier();
 			return false;
 		}
 		if (stage == 3) {

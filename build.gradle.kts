@@ -13,6 +13,7 @@ import org.jetbrains.gradle.ext.RunConfigurationContainer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     `java-library`
@@ -47,11 +48,11 @@ val minecraftMcpJar = files("lib/minecraft-mcp-0.3.0.jar")
 val minecraftMcpBridge = layout.projectDirectory.dir("lib/minecraft-mcp/bridge")
 val minecraftMcpGamePort = providers.environmentVariable("MC_MCP_PORT")
     .orElse(providers.gradleProperty("MC_MCP_PORT")).orElse(
-    providers.fileContents(layout.projectDirectory.file(".codex/config.toml")).asText.map { config ->
-        Regex("""(?m)^MC_MCP_PORT\s*=\s*"(\d+)"""").find(config)?.groupValues?.get(1)
-            ?: error("Configure an explicit workspace MC_MCP_PORT")
-    }
-)
+        providers.fileContents(layout.projectDirectory.file(".codex/config.toml")).asText.map { config ->
+            Regex("""(?m)^MC_MCP_PORT\s*=\s*"(\d+)"""").find(config)?.groupValues?.get(1)
+                ?: error("此工作区的 MCP 客户端需要显式配置 MC_MCP_PORT")
+        }
+    ).orElse(providers.provider { error("此工作区的 MCP 客户端需要显式配置 MC_MCP_PORT") })
 
 val minecraftMcpClient = sourceSets.create("mcpClient") {
     compileClasspath += sourceSets.main.get().output
@@ -116,10 +117,11 @@ val internalTestMods = configurations.create("internalTestMods") {
 }
 version = modVersion
 group = "org.unitego.lobecorp"
+val generatedResources = layout.projectDirectory.dir("src/generated/resources")
 sourceSets.main {
     resources {
-        srcDir("src/generated/resources")
-        exclude("src/generated/**/.cache")
+        srcDir(generatedResources)
+        exclude(".cache/**")
         exclude("**/*.fxproj", "**/*.mfxproj", "**/*.zip", "**/*.bbmodel")
     }
 }
@@ -174,8 +176,8 @@ repositories {
 
 dependencies {
     compileOnly(minecraftMcpJar)
-    if (photonBenchEnabled.get()) {
-        add("benchRuntimeMod", minecraftMcpJar)
+    add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {
+        isTransitive = false
     }
 
     testImplementation(platform(libs.junit.bom))
@@ -218,14 +220,79 @@ base {
     archivesName = "$modId-$minecraftVersion"
 }
 
-tasks.named<Jar>("jar") {
-    dependsOn(reserveBuildIdentity)
+val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
+    group = "verification"
+    description = "Checks the generated inputs required to assemble the release JAR"
+    val root = generatedResources.asFile
+    val assets = "assets/$modId"
+    val data = "data/$modId"
+    val providerOutputs = mapOf(
+        "英文语言" to listOf("$assets/lang/en_us.json"),
+        "中文语言" to listOf("$assets/lang/zh_cn.json"),
+        "粒子描述" to listOf("$assets/particles/"),
+        "声音定义" to listOf("$assets/sounds.json"),
+        "物品定义与模型" to listOf("$assets/items/", "$assets/models/item/"),
+        "城市维度" to listOf("$data/dimension/", "$data/dimension_type/", "$data/worldgen/biome/", "$data/world_clock/", "$data/timeline/"),
+        "Curios" to listOf("$data/curios/slots/", "data/curios/tags/item/"),
+        "伤害类型" to listOf("$data/damage_type/"),
+        "实体类型标签" to listOf("$data/tags/entity_type/"),
+        "伤害类型标签" to listOf("$data/tags/damage_type/", "data/minecraft/tags/damage_type/"),
+        "实体技能标签" to listOf("$data/tags/$modId/entity_skill/"),
+        "物品标签" to listOf("$data/tags/item/", "data/c/tags/item/", "data/minecraft/tags/item/")
+    )
+    inputs.files(generatedResources.asFileTree)
+    doLast {
+        val missing = linkedSetOf<String>()
+        for ((provider, groups) in providerOutputs) {
+            for (group in groups) {
+                val output = root.resolve(group)
+                val present = if (group.endsWith('/')) output.walkTopDown().any { it.isFile && it.extension == "json" } else output.isFile
+                if (!present) missing.add("$provider ($group)")
+            }
+        }
+        root.resolve(".cache").listFiles()?.filter { it.isFile }?.forEach { manifest ->
+            manifest.forEachLine { line ->
+                if (!line.startsWith("//") && line.isNotBlank()) {
+                    val path = line.substringAfter(' ')
+                    if (!root.resolve(path).isFile) missing.add(path)
+                }
+            }
+        }
+        check(missing.isEmpty()) { "发行所需的生成资源缺失，请先单独运行 runData。缺少 ${missing.joinToString()}" }
+    }
+}
+
+val releaseJar = tasks.named<Jar>("jar") {
+    dependsOn(reserveBuildIdentity, verifyGeneratedResources)
     archiveFileName = "$modId-$minecraftVersion-$buildVersion.jar"
     exclude("fxpacks/**")
     exclude("org/unitego/lobecorp/mixin/bench/**", "org/unitego/lobecorp/bench/**",
         "META-INF/lobecorp.bench.mixins.json", "META-INF/services/com.zhongbai233.bench.api.BenchProvider")
     notCompatibleWithConfigurationCache("The archive name contains a local daily build number")
 }
+
+val verifyReleaseResources = tasks.register("verifyReleaseResources") {
+    group = "verification"
+    description = "Checks generated resource contents and cache exclusion in the assembled JAR"
+    val archive = releaseJar.flatMap { it.archiveFile }
+    val root = generatedResources.asFile
+    val resources = generatedResources.asFileTree.matching { include("assets/**", "data/**") }
+    inputs.file(archive)
+    inputs.files(resources).withPathSensitivity(PathSensitivity.RELATIVE)
+    doLast {
+        ZipFile(archive.get().asFile).use { jar ->
+            check(jar.entries().asSequence().none { it.name.startsWith(".cache/") }) { "发行 JAR 包含 Data 生成缓存" }
+            for (source in resources.files) {
+                val path = source.relativeTo(root).invariantSeparatorsPath
+                val entry = checkNotNull(jar.getEntry(path)) { "发行 JAR 缺少生成资源 $path" }
+                check(jar.getInputStream(entry).use { it.readBytes().contentEquals(source.readBytes()) }) {
+                    "发行 JAR 与生成源内容不同：$path"
+                }
+            }
+        }
+    }
+}
+tasks.check { dependsOn(verifyReleaseResources) }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
@@ -256,7 +323,7 @@ neoForge {
             programArguments.addAll(
                 "--mod", modId,
                 "--all",
-                "--output", file("src/generated/resources").absolutePath,
+                "--output", generatedResources.asFile.absolutePath,
                 "--existing", file("src/main/resources/").absolutePath
             )
         }
@@ -268,10 +335,6 @@ neoForge {
                 if (name != "benchClient" || riftBenchCase == null) {
                     programArguments.addAll("--mixin", "META-INF/lobecorp.bench.mixins.json")
                 }
-            }
-            if (name == "benchClient" && photonBenchEnabled.get()) {
-                systemProperty("mcp.port", minecraftMcpGamePort.get())
-                photonPreviewFx.orNull?.let { systemProperty("lobecorp.photon.previewFx", it) }
             }
             if (!name.startsWith("bench")) {
                 jvmArguments.addAll(
@@ -308,118 +371,244 @@ neoForge {
     }
     runs.named("client") {
         sourceSet.set(minecraftMcpClient)
-        systemProperty("mcp.port", minecraftMcpGamePort.get())
+        systemProperties.put("mcp.port", minecraftMcpGamePort)
     }
 }
 
 // Bench场景、环境与报告契约
-tasks.named<VerifyBenchReportTask>("verifyBenchClientReport") {
-    if (photonBenchEnabled.get() && photonPreviewFx.isPresent) {
-        expectedScenarioIds.set(listOf(photonVisualScenario))
-        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "photon", "modbench_runtime"))
-        expectedMetricNames.set(listOf("client.frame.interval"))
-        expectedArtifactPaths.set(listOf("artifacts/photon-preview/top-020.png", "artifacts/photon-preview/oblique-030.png"))
-    } else if (photonBenchEnabled.get()) {
-        expectedScenarioIds.set(
-            listOf(
-                "lobecorp.photon-00-empty",
-                "lobecorp.photon-10-static-one",
-                "lobecorp.photon-20-animated-one",
-                "lobecorp.photon-30-static-sixteen",
-                "lobecorp.photon-40-animated-sixteen",
-                "lobecorp.photon-50-cold-sixteen",
-                "lobecorp.photon-60-static-repeat",
-                "lobecorp.photon-70-empty-repeat",
-                "lobecorp.photon-80-static-thirtytwo",
-                "lobecorp.photon-90-animated-thirtytwo",
-                "lobecorp.photon-91-mixed-thirtytwo-laser",
-                "lobecorp.photon-92-mixed-sixtyfour-four-lasers",
-                "lobecorp.photon-99-empty-extreme-repeat"
-            )
-        )
-        expectedMetricNames.set(listOf("client.frame.interval", "lobecorp.photon.loaded_models"))
-        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "modbench_runtime", "sodium", "mcpmod"))
-        expectedArtifactPaths.set(
-            listOf(
-                "artifacts/samples/lobecorp.photon-00-empty.jsonl",
-                "artifacts/jfr/lobecorp.photon-00-empty.jfr",
-                "artifacts/custom/photon-00-empty-workload.json",
-                "artifacts/samples/lobecorp.photon-10-static-one.jsonl",
-                "artifacts/jfr/lobecorp.photon-10-static-one.jfr",
-                "artifacts/custom/photon-10-static-one-workload.json",
-                "artifacts/samples/lobecorp.photon-20-animated-one.jsonl",
-                "artifacts/jfr/lobecorp.photon-20-animated-one.jfr",
-                "artifacts/custom/photon-20-animated-one-workload.json",
-                "artifacts/samples/lobecorp.photon-30-static-sixteen.jsonl",
-                "artifacts/jfr/lobecorp.photon-30-static-sixteen.jfr",
-                "artifacts/custom/photon-30-static-sixteen-workload.json",
-                "artifacts/samples/lobecorp.photon-40-animated-sixteen.jsonl",
-                "artifacts/jfr/lobecorp.photon-40-animated-sixteen.jfr",
-                "artifacts/custom/photon-40-animated-sixteen-workload.json",
-                "artifacts/samples/lobecorp.photon-50-cold-sixteen.jsonl",
-                "artifacts/jfr/lobecorp.photon-50-cold-sixteen.jfr",
-                "artifacts/custom/photon-50-cold-sixteen-workload.json",
-                "artifacts/samples/lobecorp.photon-60-static-repeat.jsonl",
-                "artifacts/jfr/lobecorp.photon-60-static-repeat.jfr",
-                "artifacts/custom/photon-60-static-repeat-workload.json",
-                "artifacts/samples/lobecorp.photon-70-empty-repeat.jsonl",
-                "artifacts/jfr/lobecorp.photon-70-empty-repeat.jfr",
-                "artifacts/custom/photon-70-empty-repeat-workload.json",
-                "artifacts/samples/lobecorp.photon-80-static-thirtytwo.jsonl",
-                "artifacts/jfr/lobecorp.photon-80-static-thirtytwo.jfr",
-                "artifacts/custom/photon-80-static-thirtytwo-workload.json",
-                "artifacts/custom/photon-80-static-thirtytwo-frames.json",
-                "artifacts/samples/lobecorp.photon-90-animated-thirtytwo.jsonl",
-                "artifacts/jfr/lobecorp.photon-90-animated-thirtytwo.jfr",
-                "artifacts/custom/photon-90-animated-thirtytwo-workload.json",
-                "artifacts/custom/photon-90-animated-thirtytwo-frames.json",
-                "artifacts/samples/lobecorp.photon-91-mixed-thirtytwo-laser.jsonl",
-                "artifacts/jfr/lobecorp.photon-91-mixed-thirtytwo-laser.jfr",
-                "artifacts/custom/photon-91-mixed-thirtytwo-laser-workload.json",
-                "artifacts/custom/photon-91-mixed-thirtytwo-laser-frames.json",
-                "artifacts/custom/photon-91-mixed-thirtytwo-laser-beam.png",
-                "artifacts/samples/lobecorp.photon-92-mixed-sixtyfour-four-lasers.jsonl",
-                "artifacts/jfr/lobecorp.photon-92-mixed-sixtyfour-four-lasers.jfr",
-                "artifacts/custom/photon-92-mixed-sixtyfour-four-lasers-workload.json",
-                "artifacts/custom/photon-92-mixed-sixtyfour-four-lasers-frames.json",
-                "artifacts/custom/photon-92-mixed-sixtyfour-four-lasers-beam.png",
-                "artifacts/samples/lobecorp.photon-99-empty-extreme-repeat.jsonl",
-                "artifacts/jfr/lobecorp.photon-99-empty-extreme-repeat.jfr",
-                "artifacts/custom/photon-99-empty-extreme-repeat-workload.json",
-                "artifacts/custom/photon-99-empty-extreme-repeat-frames.json"
-            )
-        )
-    } else {
-        expectedScenarioIds.set(listOf("lobecorp.sweeper-render", "lobecorp.horde-encounter-performance"))
-        expectedMetricNames.set(listOf("client.frame.interval", "lobecorp.sweeper_render.loaded_entities"))
-        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "modbench_runtime"))
-        expectedArtifactPaths.set(
-            listOf(
-                "artifacts/samples/lobecorp.sweeper-render.jsonl",
-                "artifacts/jfr/lobecorp.sweeper-render.jfr",
-                "artifacts/screenshots/sweeper-render.png",
-                "artifacts/horde-encounter-performance.json"
-            )
-        )
+class BenchScenario(val id: String, definition: Map<*, *>) {
+    val default = definition["default"] == true
+    val photonDefault = definition["photonDefault"] == true
+    val plainClient = definition["plainClient"] == true
+    val world = definition["world"] as String?
+    val solo = definition["solo"] == true || world != null
+    val metric = definition["metric"] as String?
+    val artifacts = (definition["artifacts"] as List<*>?).orEmpty().map { it as String }
+}
+
+class BenchSelection(val scenarios: List<BenchScenario>, val problem: String? = null) {
+    val ids = scenarios.map { it.id }
+}
+
+fun selectBenchScenarios(catalog: List<BenchScenario>, filter: String): BenchSelection {
+    val patterns = filter.split(',').map(String::trim).filter(String::isNotEmpty)
+    val selected = if (patterns.isEmpty()) catalog.filter { it.default } else {
+        val matches = linkedSetOf<BenchScenario>()
+        for (pattern in patterns) {
+            val found = if (pattern.endsWith('*')) catalog.filter { it.id.startsWith(pattern.dropLast(1)) }
+                else catalog.filter { it.id == pattern }
+            if (found.isEmpty()) return BenchSelection(emptyList(), "当前端没有匹配 $pattern 的 Bench 场景")
+            matches.addAll(found)
+        }
+        catalog.filter(matches::contains)
     }
+    val exclusive = selected.filter { it.solo }
+    if (selected.size > 1 && exclusive.isNotEmpty()) {
+        return BenchSelection(selected, "这些场景需要独立启动：${exclusive.joinToString { it.id }}。请用 -PmodBench.scenarios 选择单项或兼容的组合")
+    }
+    return BenchSelection(selected)
+}
+
+fun benchFilter(official: String?, photonAlias: String?, alias: String?, required: String?, fallback: String): String {
+    val supplied = official ?: photonAlias ?: alias
+    return supplied?.takeIf { value -> value.split(',').any { it.isNotBlank() } } ?: required ?: fallback
+}
+
+val catalogFile = layout.projectDirectory.file("src/bench/resources/META-INF/lobecorp-bench-scenarios.json")
+val benchCatalog = (groovy.json.JsonSlurper().parseText(providers.fileContents(catalogFile).asText.get()) as Map<*, *>)
+    .entries.associate { (side, entries) ->
+        (side as String) to (entries as Map<*, *>).map { (id, definition) -> BenchScenario(id as String, definition as Map<*, *>) }
+    }
+val photonMode = photonBenchEnabled.get()
+val previewMode = photonPreviewFx.isPresent
+val requiredClientScenario = when {
+    riftBenchCase != null -> riftBenchScenario
+    previewMode -> photonVisualScenario
+    else -> null
+}
+val photonDefaults = benchCatalog.getValue("client").filter { it.photonDefault }
+require(photonDefaults.isNotEmpty() && photonDefaults.none { it.solo || !it.plainClient }) { "默认 Photon 组需要可独立启动、可组合的普通客户端场景" }
+val photonDefaultFilter = photonDefaults.joinToString(",") { it.id }
+val requestedBenchFilter = benchFilter(providers.gradleProperty("modBench.scenarios").orNull,
+    providers.gradleProperty("photonScenarios").orNull.takeIf { photonMode }, providers.gradleProperty("benchScenarios").orNull,
+    requiredClientScenario, if (photonMode) photonDefaultFilter else "")
+val benchSelections = benchCatalog.mapValues { (side, catalog) ->
+    val selection = selectBenchScenarios(catalog, requestedBenchFilter)
+    val problem = when {
+        selection.problem != null -> selection.problem
+        previewMode && !photonMode -> "资源预览需要 -PphotonBench=true"
+        previewMode && riftBenchCase != null -> "资源预览与裂缝采样需要分别启动"
+        side == "server" && requiredClientScenario != null -> "当前运行配置仅支持客户端场景 $requiredClientScenario"
+        side == "client" && requiredClientScenario != null && selection.ids.singleOrNull() != requiredClientScenario ->
+            "当前运行配置只接受 $requiredClientScenario"
+        riftBenchCase == null && riftBenchScenario in selection.ids -> "裂缝采样需要 -PriftBenchCase=<批次>/<场景>"
+        else -> null
+    }
+    BenchSelection(selection.scenarios, problem)
+}
+val benchJfrEnabled = riftBenchCase == null || riftBenchSampling == "full"
+val photonHost = photonMode && (previewMode || benchSelections.getValue("client").scenarios.any { !it.plainClient })
+if (photonHost) dependencies.add("benchRuntimeMod", minecraftMcpJar)
+
+val verifyBenchSelections = tasks.register<JavaExec>("verifyBenchSelectionContracts") {
+    group = "verification"
+    description = "Checks the default, exact, prefix, list and isolated Bench selections without starting a game"
+    classpath = sourceSets["bench"].runtimeClasspath
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    mainClass.set("org.unitego.lobecorp.bench.BenchProviderSelectionCheck")
+    val failures = mutableListOf<String>()
+    fun expect(side: String, filter: String, vararg ids: String) {
+        val selection = selectBenchScenarios(benchCatalog.getValue(side), filter)
+        if (ids.isEmpty()) {
+            if (selection.problem == null) failures.add("$side [$filter] 应拒绝组合或未知项，实际选中 ${selection.ids}")
+        } else if (selection.problem != null || selection.ids.toSet() != ids.toSet()) {
+            failures.add("$side [$filter] 应选中 ${ids.toList()}，实际 ${selection.problem ?: selection.ids}")
+        }
+
+        val effective = if (selection.problem == null) selection.ids.joinToString(",") else filter
+        val expected = ids.joinToString(",")
+        args(side, effective, expected)
+        if (filter != effective && selection.scenarios.none { it.solo }) args(side, filter, expected)
+    }
+    expect("server", "", "lobecorp.sweeper-ai")
+    expect("server", "lobecorp.animation-alignment", "lobecorp.animation-alignment")
+    expect("server", "lobecorp.animation-alignment, lobecorp.gecko-eval*", "lobecorp.animation-alignment", "lobecorp.gecko-evaluation")
+    expect("server", "lobecorp.native-hand-*", "lobecorp.native-hand-combat")
+    expect("server", "lobecorp.animation-*")
+    expect("server", "lobecorp.sweeper-ai,lobecorp.unknown")
+    expect("client", "", "lobecorp.sweeper-render", "lobecorp.horde-tide-acceptance", "lobecorp.corpse-render",
+        "lobecorp.sweeper30-ai", "lobecorp.sweeper30-noai", "lobecorp.corpse-random100")
+    expect("client", "lobecorp.sweeper30-*", "lobecorp.sweeper30-ai", "lobecorp.sweeper30-noai")
+    expect("client", "lobecorp.sweeper-render, lobecorp.corpse-render", "lobecorp.sweeper-render", "lobecorp.corpse-render")
+    expect("client", "lobecorp.horde-encounter-performance", "lobecorp.horde-encounter-performance")
+    expect("client", "lobecorp.horde-encounter-performance,lobecorp.sweeper-render")
+    expect("client", "lobecorp.horde-*")
+    expect("client", "lobecorp.photon-12-run-*")
+    expect("client", benchFilter(null, null, null, null, photonDefaultFilter), "lobecorp.photon-11-global-contracts")
+    expect("client", benchFilter("", null, null, null, photonDefaultFilter), "lobecorp.photon-11-global-contracts")
+    expect("client", benchFilter(null, null, null, photonVisualScenario, photonDefaultFilter), photonVisualScenario)
+    expect("server", benchFilter("lobecorp.native-hand-combat", null, "lobecorp.sweeper-ai", null, ""), "lobecorp.native-hand-combat")
+    expect("client", benchFilter(null, "lobecorp.photon-09-workspace-contract", "lobecorp.sweeper-render", null, photonDefaultFilter),
+        "lobecorp.photon-09-workspace-contract")
+    inputs.file(catalogFile)
+    doFirst { check(failures.isEmpty()) { failures.joinToString("\n") } }
+}
+tasks.check { dependsOn(verifyBenchSelections) }
+
+for (side in listOf("server", "client")) {
+    val name = side.replaceFirstChar(Char::uppercaseChar)
+    val selection = benchSelections.getValue(side)
+    val problem = selection.problem
+    val validate = tasks.register("validateBench${name}Selection") {
+        group = "verification"
+        inputs.property("selection", selection.ids)
+        inputs.property("problem", problem.orEmpty())
+        val ids = selection.ids.joinToString(", ")
+        doLast {
+            check(problem == null) { problem.orEmpty() }
+            logger.lifecycle("Bench $side：$ids")
+        }
+    }
+    tasks.named("cleanBench${name}Results") { dependsOn(validate) }
+    val participant = if (side == "server") "PairedServer" else "RemoteClient"
+    tasks.matching { it.name == "runBench$name" || it.name == "runBench$participant" }.configureEach { dependsOn(validate) }
+    afterEvaluate {
+        for (run in listOf("bench$name", "bench$participant")) {
+            neoForge.runs.named(run) {
+                systemProperty("modBench.scenarios", if (problem == null) selection.ids.joinToString(",") else requestedBenchFilter)
+                if (run == "benchClient" && photonHost) {
+                    systemProperties.put("mcp.port", minecraftMcpGamePort)
+                    photonPreviewFx.orNull?.let {
+                        systemProperty("lobecorp.photon.previewFx", it)
+                        systemProperty("lobecorp.photon.bench.preserveWindow", "true")
+                    }
+                }
+            }
+        }
+    }
+    val archived = tasks.register<VerifyBenchReportTask>("verifyArchivedBench${name}Report") {
+        group = "verification"
+        description = "Verifies an existing $side summary and its artifacts without starting a game"
+        reportFile.set(layout.projectDirectory.file(providers.gradleProperty("benchReport")))
+        expectedRunType.set(side)
+    }
+    val current = tasks.named<VerifyBenchReportTask>("verifyBench${name}Report")
+    fun VerifyBenchReportTask.configureContract(replay: Boolean) {
+        dependsOn(validate)
+        val standardMetric = if (side == "server") "server.tick.duration" else "client.frame.interval"
+        val expectedMetrics = selection.scenarios.associate { it.id to listOfNotNull(standardMetric, it.metric) }
+        expectedScenarioIds.set(selection.ids)
+        expectedLoadedModIds.set(buildList {
+            addAll(listOf("minecraft", "neoforge", modId, "modbench_runtime"))
+            if (side == "client" && (photonMode || riftBenchCase != null)) add("photon")
+            if (side == "client" && photonHost && !previewMode) addAll(listOf("sodium", "mcpmod"))
+        })
+        expectedArtifactPaths.set(buildList {
+            for (scenario in selection.scenarios) {
+                if (scenario.id != riftBenchScenario) add("artifacts/samples/${scenario.id}.jsonl")
+                addAll(scenario.artifacts)
+            }
+            if (side == "client" && previewMode) {
+                addAll(listOf("artifacts/photon-preview/top-020.png", "artifacts/photon-preview/oblique-030.png"))
+            }
+        })
+        inputs.property("metricsByScenario", expectedMetrics)
+        val report = reportFile
+        val requiredRiftMode = riftBenchSampling.takeIf { riftBenchScenario in selection.ids }
+        val requiredJfr = benchJfrEnabled.takeIf { !replay || requiredRiftMode != null }
+        inputs.property("expectedJfr", requiredJfr?.toString() ?: "recorded")
+        inputs.property("riftSampling", requiredRiftMode.orEmpty())
+        doLast {
+            val file = report.get().asFile
+            val root = groovy.json.JsonSlurper().parse(file) as Map<*, *>
+            val rows = (root["scenarios"] as List<*>).map { it as Map<*, *> }.filterNot { it["status"] == "SKIPPED" }
+            val ids = rows.map { it["id"] as String }
+            check(ids.size == expectedMetrics.size && ids.toSet() == expectedMetrics.keys) { "报告实际场景 $ids，预期 ${expectedMetrics.keys}" }
+            val parameters = (root["run"] as Map<*, *>)["parameters"] as Map<*, *>
+            val recordedJfr = parameters["jfrEnabled"] as Boolean
+            check(requiredJfr == null || recordedJfr == requiredJfr) { "报告中的 Bench JFR 开关与当前选择不一致" }
+            val paths = (root["artifacts"] as List<*>).map { (it as Map<*, *>)["path"] }.toSet()
+            if (requiredRiftMode != null) {
+                val sampling = groovy.json.JsonSlurper().parse(file.parentFile.resolve("artifacts/custom/rift-sampling.json")) as Map<*, *>
+                check(sampling["mode"] == requiredRiftMode) { "裂缝实测采样档位为 ${sampling["mode"]}，预期 $requiredRiftMode" }
+            }
+            for (row in rows) {
+                val id = row["id"] as String
+                check(row["status"] == "PASSED") { "场景 $id 的结果为 ${row["status"]}" }
+                val metrics = (row["metrics"] as List<*>).map { (it as Map<*, *>)["name"] }
+                val missing = expectedMetrics.getValue(id).filterNot(metrics::contains)
+                check(missing.isEmpty()) { "场景 $id 缺少指标 ${missing.joinToString()}" }
+                val recording = "artifacts/jfr/$id.jfr"
+                val recordingFile = file.parentFile.resolve(recording)
+                val present = recording in paths && recordingFile.isFile && recordingFile.length() > 0
+                check(if (recordedJfr) present else recording !in paths && !recordingFile.exists()) {
+                    "场景 $id 的 JFR 制品与报告开关不一致：$recording"
+                }
+            }
+        }
+    }
+    current.configure { configureContract(false) }
+    archived.configure { configureContract(true) }
 }
 
 if (photonBenchEnabled.get()) {
     val photonShader = layout.projectDirectory.file("run/client/shaderpacks/ComplementaryReimagined_r5.9.3.zip")
-    val photonShaderEnabled = providers.gradleProperty("photonShader").map(String::toBoolean).orElse(true)
-    val photonSparkBackground = providers.gradleProperty("photonSpark").map(String::toBoolean).orElse(true)
+    val photonShaderEnabled = providers.gradleProperty("photonShader").map(String::toBoolean).orElse(photonHost)
+    val photonSparkBackground = providers.gradleProperty("photonSpark").map(String::toBoolean).orElse(photonHost)
     val photonBenchDirectory = layout.buildDirectory.dir("modBench/runs/default/client")
     tasks.named("prepareBenchClientOptions") {
-        inputs.file(photonShader)
+        if (photonShaderEnabled.get()) inputs.file(photonShader)
         inputs.property("photonShaderEnabled", photonShaderEnabled)
         inputs.property("photonSparkBackground", photonSparkBackground)
         doLast {
             val directory = photonBenchDirectory.get().asFile
-            val shaderDirectory = directory.resolve("shaderpacks")
-            shaderDirectory.mkdirs()
-            photonShader.asFile.copyTo(shaderDirectory.resolve(photonShader.asFile.name), overwrite = true)
-            directory.resolve("config").mkdirs()
             val shaderEnabled = photonShaderEnabled.get()
+            if (shaderEnabled) {
+                val shaderDirectory = directory.resolve("shaderpacks")
+                shaderDirectory.mkdirs()
+                photonShader.asFile.copyTo(shaderDirectory.resolve(photonShader.asFile.name), overwrite = true)
+            }
+            directory.resolve("config").mkdirs()
             directory.resolve("config/iris.properties").writeText(
                 "enableShaders=" + shaderEnabled + "\nshaderPack=" +
                         (if (shaderEnabled) photonShader.asFile.name else "") + "\n"
@@ -438,16 +627,11 @@ if (photonBenchEnabled.get()) {
 
 modBench {
     targetMod = modId
-    // 测试矩阵按需只跑指定场景，避免每次重启都带跑其它场景。
+    scenarioFilter.set(requestedBenchFilter)
     if (riftBenchCase != null) {
-        scenarioFilter.set(riftBenchScenario)
         clientVsync = false
         clientFpsLimit = 120
         clientSimulationDistance = 8
-    } else if (photonBenchEnabled.get()) {
-        scenarioFilter.set(if (photonPreviewFx.isPresent) photonVisualScenario else providers.gradleProperty("photonScenarios").getOrElse("lobecorp.photon-*"))
-    } else {
-        scenarioFilter.set(providers.gradleProperty("benchScenarios").orElse(""))
     }
     clientRequireWindowFocus = riftBenchCase == null &&
             providers.gradleProperty("photonRequireFocus").map(String::toBoolean).orElse(true).get()
@@ -455,7 +639,7 @@ modBench {
     phaseTimeoutTicks.set(3600L)
     expectedProviderCount = 1
     seed = 7
-    jfrEnabled = riftBenchCase == null || riftBenchSampling == "full"
+    jfrEnabled = benchJfrEnabled
     serverLevelType = "minecraft:flat"
     clientWorldPreset = "flat"
     clientWorldId = if (riftBenchCase == null) "lobecorp-bench" else "rift-bench"
@@ -507,44 +691,26 @@ if (riftBenchCase != null) {
     }
     tasks.named<VerifyBenchReportTask>("verifyBenchClientReport") {
         reportFile.set(riftReportDirectory.map { it.file("summary.json") })
-        expectedScenarioIds.set(listOf(riftBenchScenario))
-        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "photon", "modbench_runtime"))
-        expectedMetricNames.set(listOf("client.frame.interval"))
-        val artifacts = listOf("artifacts/custom/rift-sampling.json", "artifacts/custom/rift-sampling-frames.csv")
-        expectedArtifactPaths.set(if (riftBenchSampling == "full") artifacts + "artifacts/jfr/$riftBenchScenario.jfr" else artifacts)
     }
 }
 
-tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
-    val dynamicWeapon = providers.gradleProperty("benchScenarios").orElse("").get() == "lobecorp.dynamic-weapon-skills"
-    val weaponScenario = providers.gradleProperty("benchScenarios").orElse("").get() == "lobecorp.weapon-virtual-entities"
-    val scenarioId = if (dynamicWeapon) "lobecorp.dynamic-weapon-skills" else if (weaponScenario) "lobecorp.weapon-virtual-entities" else "lobecorp.sweeper-ai"
-    expectedScenarioIds.set(listOf(scenarioId))
-    expectedMetricNames.set(listOf("server.tick.duration",
-        if (dynamicWeapon) "lobecorp.dynamic_weapon.verified" else if (weaponScenario) "lobecorp.weapon_virtual.verified" else "lobecorp.sweeper_ai.loaded_entities"))
-    expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "modbench_runtime"))
-    expectedArtifactPaths.set(
-        listOf(
-            "artifacts/samples/$scenarioId.jsonl",
-            "artifacts/jfr/$scenarioId.jfr"
-        )
-    )
-}
-
-val isolatedScenario = providers.gradleProperty("benchScenarios").orElse("").get()
-if (isolatedScenario in setOf("lobecorp.soul-overflow", "lobecorp.animation-tracking", "lobecorp.solemn-fire", "lobecorp.weapon-recovery", "lobecorp.native-hand-combat")) {
-    val soulOverflowDirectory = layout.buildDirectory.dir("modBench/${isolatedScenario.removePrefix("lobecorp.")}")
+val serverSelection = benchSelections.getValue("server")
+val isolatedServerScenario = serverSelection.scenarios.singleOrNull()?.takeIf { it.world != null && serverSelection.problem == null }
+if (isolatedServerScenario != null) {
+    val isolatedDirectory = layout.buildDirectory.dir("modBench/${isolatedServerScenario.id.removePrefix("lobecorp.")}")
+    val game = isolatedDirectory.map { it.dir("server") }
+    val report = isolatedDirectory.map { it.dir("report") }
     afterEvaluate {
         neoForge.runs.named("benchServer") {
-            gameDirectory = soulOverflowDirectory.get().dir("server").asFile
-            systemProperty("modBench.resultDirectory", soulOverflowDirectory.get().dir("report").asFile.absolutePath)
+            gameDirectory = game.get().asFile
+            systemProperty("modBench.resultDirectory", report.get().asFile.absolutePath)
             programArguments.addAll("--port", "0")
         }
     }
     tasks.named<PrepareBenchServerWorldTask>("prepareBenchServerWorld") {
-        gameDirectory.set(soulOverflowDirectory.map { it.dir("server") })
-        if (isolatedScenario == "lobecorp.soul-overflow") {
-            val serverProperties = soulOverflowDirectory.map { it.file("server/server.properties") }
+        gameDirectory.set(game)
+        if (isolatedServerScenario.world == "unpaused") {
+            val serverProperties = game.map { it.file("server.properties") }
             doLast {
                 // 恢复场景要跨过默认的无人暂停时限。
                 val file = serverProperties.get().asFile
@@ -555,19 +721,16 @@ if (isolatedScenario in setOf("lobecorp.soul-overflow", "lobecorp.animation-trac
         }
     }
     tasks.named<Delete>("cleanBenchServerResults") {
-        setDelete(setOf(soulOverflowDirectory.map { it.dir("report") }))
+        setDelete(setOf(report))
     }
     tasks.named<CollectBenchArtifactsTask>("collectBenchServerArtifacts") {
-        resultDirectory.set(soulOverflowDirectory.map { it.dir("report") })
-        gameLogsDirectory.set(soulOverflowDirectory.map { it.dir("server/logs") })
-        crashReportsDirectory.set(soulOverflowDirectory.map { it.dir("server/crash-reports") })
-        bundleDirectory.set(soulOverflowDirectory.map { it.dir("bundle") })
+        resultDirectory.set(report)
+        gameLogsDirectory.set(game.map { it.dir("logs") })
+        crashReportsDirectory.set(game.map { it.dir("crash-reports") })
+        bundleDirectory.set(isolatedDirectory.map { it.dir("bundle") })
     }
     tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {
-        reportFile.set(soulOverflowDirectory.map { it.file("report/summary.json") })
-        expectedScenarioIds.set(listOf(isolatedScenario))
-        expectedMetricNames.set(listOf("server.tick.duration", "${isolatedScenario.replace('-', '_')}.verified"))
-        expectedArtifactPaths.set(listOf("artifacts/samples/$isolatedScenario.jsonl", "artifacts/jfr/$isolatedScenario.jfr"))
+        reportFile.set(report.map { it.file("summary.json") })
     }
 }
 
@@ -616,7 +779,7 @@ tasks.withType<JavaCompile> {
 tasks.register<org.gradle.api.tasks.bundling.Zip>("internalTestBundle") {
     group = "distribution"
     description = "Builds the internal-test mod bundle with all runtime mod dependencies"
-    dependsOn(tasks.named("jar"), tasks.named("verifyProductionJarHasNoBenchContent"))
+    dependsOn(verifyReleaseResources, tasks.named("verifyProductionJarHasNoBenchContent"))
     archiveFileName = "$modId-$minecraftVersion-$buildVersion-internal-test.zip"
     notCompatibleWithConfigurationCache("The archive name contains a local daily build number")
     destinationDirectory = layout.buildDirectory.dir("distributions")
@@ -657,7 +820,9 @@ listOf(
         group = "minecraft mcp"
         workingDir(minecraftMcpBridge)
         commandLine(listOf("node", "scripts/check-effect-tools.mjs") + arguments)
-        environment("MC_MCP_PORT", minecraftMcpGamePort.get())
+        val port = minecraftMcpGamePort
+        inputs.property("minecraftMcpGamePort", port)
+        doFirst { environment("MC_MCP_PORT", port.get()) }
     }
 }
 

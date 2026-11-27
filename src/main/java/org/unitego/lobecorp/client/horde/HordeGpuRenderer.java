@@ -31,7 +31,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
-import org.unitego.lobecorp.util.horde.HordeGpuPacking;
+import org.unitego.lobecorp.util.horde.HordeGpuPackingUtil;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
 
@@ -929,25 +929,7 @@ public class HordeGpuRenderer {
 							+ model.frameVertices()[at + 2] * model.frameVertices()[at + 2]));
 		}
 		try {
-			for (int i = 0; i < vertices.length; i += HordeMeshCache.VERTEX_STRIDE) {
-				data.putFloat(vertices[i]).putFloat(vertices[i + 1]).putFloat(vertices[i + 2]);
-				data.putFloat(vertices[i + 3]).putFloat(vertices[i + 4]);
-				int vertex = i / HordeMeshCache.VERTEX_STRIDE;
-				uvData[vertex * 4] = vertices[i + 3];
-				uvData[vertex * 4 + 1] = vertices[i + 4];
-				int quad = vertex / 4 * 4 * HordeMeshCache.VERTEX_STRIDE;
-				for (int corner = 0; corner < 4; corner++) {
-					uvData[vertex * 4 + 2] += vertices[quad + corner * HordeMeshCache.VERTEX_STRIDE + 3] * 0.25f;
-					uvData[vertex * 4 + 3] += vertices[quad + corner * HordeMeshCache.VERTEX_STRIDE + 4] * 0.25f;
-				}
-				int bone = (int) vertices[i + 8];
-				data.put((byte) bone).put((byte) (bone >>> 8)).put((byte) (bone >>> 16)).put((byte) 255);
-				for (int normal = 5; normal < 8; normal++) {
-					data.put((byte) Math.round(Math.clamp(vertices[i + normal], -1, 1) * 127));
-				}
-				data.put((byte) 0);
-			}
-			data.flip();
+			packGeometryVertices(vertices, data, uvData);
 			buffer = RenderSystem.getDevice().createBuffer(() -> "Horde static model", GpuBuffer.USAGE_VERTEX, data);
 			animation = new HordeDataTexture("Horde baked animation frames", model.frameVertices());
 			uvs = new HordeDataTexture("Horde static UVs", uvData);
@@ -957,44 +939,12 @@ public class HordeGpuRenderer {
 			boolean hasGlow = minecraft.getResourceManager().getResource(glowId).isPresent();
 			AbstractTexture glow = hasGlow ? minecraft.getTextureManager().getTexture(glowId) : base;
 			if (model.tier() == 3) {
-				var source = HordeMeshCache.ready(visual, 0);
-				NativeImage glowImage = null;
-				try (var input = minecraft.getResourceManager().getResourceOrThrow(visual.texture()).open();
-				     var image = NativeImage.read(input)) {
-					if (hasGlow) {
-						try (var glowInput = minecraft.getResourceManager().getResourceOrThrow(glowId).open()) {
-							glowImage = NativeImage.read(glowInput);
-						}
-					}
-					var atlas = HordeCardBake.bakeLayers(source, image, glowImage);
-					// 已交接图像由纹理拥有；构造失败时释放尚未交接的另一层。
-					boolean baseTransferred = false;
-					boolean glowTransferred = false;
-					try {
-						cardAtlas = new CardAtlasTexture(atlas.base());
-						baseTransferred = true;
-						if (atlas.glow() != null) {
-							cardGlowAtlas = new CardAtlasTexture(atlas.glow());
-							glowTransferred = true;
-						}
-					} finally {
-						if (!baseTransferred) {
-							atlas.base().close();
-						}
-						if (!glowTransferred && atlas.glow() != null) {
-							atlas.glow().close();
-						}
-					}
-					base = cardAtlas;
-					glow = cardGlowAtlas != null ? cardGlowAtlas : cardAtlas;
-					hasGlow = cardGlowAtlas != null;
-				} catch (IOException failure) {
-					throw new IllegalStateException("群体片材质读取失败：" + visual.texture(), failure);
-				} finally {
-					if (glowImage != null) {
-						glowImage.close();
-					}
-				}
+				var atlases = bakeCardAtlases(minecraft, visual, glowId, hasGlow);
+				cardAtlas = atlases[0];
+				cardGlowAtlas = atlases[1];
+				base = cardAtlas;
+				glow = cardGlowAtlas != null ? cardGlowAtlas : cardAtlas;
+				hasGlow = cardGlowAtlas != null;
 			}
 			return new Geometry(buffer, vertices.length / HordeMeshCache.VERTEX_STRIDE / 4 * 6, animation, uvs, model, base, glow, hasGlow, radius, visibilityRadius, cardAtlas, cardGlowAtlas);
 		} catch (RuntimeException | OutOfMemoryError exception) {
@@ -1016,6 +966,78 @@ public class HordeGpuRenderer {
 			throw exception;
 		} finally {
 			MemoryUtil.memFree(data);
+		}
+	}
+
+	private static void packGeometryVertices(float[] vertices, ByteBuffer data, float[] uvData) {
+		for (int i = 0; i < vertices.length; i += HordeMeshCache.VERTEX_STRIDE) {
+			data.putFloat(vertices[i]).putFloat(vertices[i + 1]).putFloat(vertices[i + 2]);
+			data.putFloat(vertices[i + 3]).putFloat(vertices[i + 4]);
+			int vertex = i / HordeMeshCache.VERTEX_STRIDE;
+			uvData[vertex * 4] = vertices[i + 3];
+			uvData[vertex * 4 + 1] = vertices[i + 4];
+			int quad = vertex / 4 * 4 * HordeMeshCache.VERTEX_STRIDE;
+			for (int corner = 0; corner < 4; corner++) {
+				uvData[vertex * 4 + 2] += vertices[quad + corner * HordeMeshCache.VERTEX_STRIDE + 3] * 0.25f;
+				uvData[vertex * 4 + 3] += vertices[quad + corner * HordeMeshCache.VERTEX_STRIDE + 4] * 0.25f;
+			}
+			int bone = (int) vertices[i + 8];
+			data.put((byte) bone).put((byte) (bone >>> 8)).put((byte) (bone >>> 16)).put((byte) 255);
+			for (int normal = 5; normal < 8; normal++) {
+				data.put((byte) Math.round(Math.clamp(vertices[i + normal], -1, 1) * 127));
+			}
+			data.put((byte) 0);
+		}
+		data.flip();
+	}
+
+	private static DynamicTexture[] bakeCardAtlases(Minecraft minecraft, HordeVisualDefinition visual,
+	                                                Identifier glowId, boolean hasGlow) {
+		var source = HordeMeshCache.ready(visual, 0);
+		NativeImage glowImage = null;
+		DynamicTexture cardAtlas = null;
+		DynamicTexture cardGlowAtlas = null;
+		try (var input = minecraft.getResourceManager().getResourceOrThrow(visual.texture()).open();
+		     var image = NativeImage.read(input)) {
+			if (hasGlow) {
+				try (var glowInput = minecraft.getResourceManager().getResourceOrThrow(glowId).open()) {
+					glowImage = NativeImage.read(glowInput);
+				}
+			}
+			var atlas = HordeCardBake.bakeLayers(source, image, glowImage);
+			// 已交接图像由纹理拥有；构造失败时释放尚未交接的另一层。
+			boolean baseTransferred = false;
+			boolean glowTransferred = false;
+			try {
+				cardAtlas = new CardAtlasTexture(atlas.base());
+				baseTransferred = true;
+				if (atlas.glow() != null) {
+					cardGlowAtlas = new CardAtlasTexture(atlas.glow());
+					glowTransferred = true;
+				}
+			} finally {
+				if (!baseTransferred) {
+					atlas.base().close();
+				}
+				if (!glowTransferred && atlas.glow() != null) {
+					atlas.glow().close();
+				}
+			}
+			return new DynamicTexture[]{cardAtlas, cardGlowAtlas};
+		} catch (IOException failure) {
+			throw new IllegalStateException("群体片材质读取失败：" + visual.texture(), failure);
+		} catch (RuntimeException | OutOfMemoryError failure) {
+			if (cardAtlas != null) {
+				cardAtlas.close();
+			}
+			if (cardGlowAtlas != null) {
+				cardGlowAtlas.close();
+			}
+			throw failure;
+		} finally {
+			if (glowImage != null) {
+				glowImage.close();
+			}
 		}
 	}
 
@@ -1713,9 +1735,9 @@ public class HordeGpuRenderer {
 		private final HordeAvoidanceState avoidance = new HordeAvoidanceState();
 
 		private EventData(HordeClient.ClientHorde event) {
-			packedRoute = HordeGpuPacking.route(event.routeData, event.nodes.length);
+			packedRoute = HordeGpuPackingUtil.route(event.routeData, event.nodes.length);
 			packedHeights = new int[Math.ceilDiv(event.heightData.length, 2)];
-			HordeGpuPacking.heights(event.heightData, packedHeights, 0, event.heightData.length);
+			HordeGpuPackingUtil.heights(event.heightData, packedHeights, 0, event.heightData.length);
 			route = new HordeDataTexture("Horde fixed route " + event.id, packedRoute);
 			try {
 				heights = new HordeDataTexture("Horde ground heights " + event.id, packedHeights);
@@ -1728,15 +1750,15 @@ public class HordeGpuRenderer {
 		private void updateHeights(HordeClient.ClientHorde event) {
 			for (int first = event.changedRoute.nextSetBit(0); first >= 0; ) {
 				int last = event.changedRoute.nextClearBit(first);
-				HordeGpuPacking.copyRoute(event.routeData, packedRoute, first, last);
-				int at = first * HordeGpuPacking.ROUTE_WORDS;
-				route.update(at, packedRoute, at, (last - first) * HordeGpuPacking.ROUTE_WORDS);
+				HordeGpuPackingUtil.copyRoute(event.routeData, packedRoute, first, last);
+				int at = first * HordeGpuPackingUtil.ROUTE_WORDS;
+				route.update(at, packedRoute, at, (last - first) * HordeGpuPackingUtil.ROUTE_WORDS);
 				first = event.changedRoute.nextSetBit(last);
 			}
 			event.changedRoute.clear();
 			if (event.lookupChanged) {
-				int first = event.nodes.length * HordeGpuPacking.ROUTE_WORDS;
-				System.arraycopy(event.routeData, event.nodes.length * HordeGpuPacking.SOURCE_ROUTE_WORDS,
+				int first = event.nodes.length * HordeGpuPackingUtil.ROUTE_WORDS;
+				System.arraycopy(event.routeData, event.nodes.length * HordeGpuPackingUtil.SOURCE_ROUTE_WORDS,
 						packedRoute, first, packedRoute.length - first);
 				route.update(first, packedRoute, first, packedRoute.length - first);
 				event.lookupChanged = false;
@@ -1746,7 +1768,7 @@ public class HordeGpuRenderer {
 				int last = event.changedHeights.nextClearBit(first);
 				int firstSample = first * event.heightColumns;
 				int lastSample = last * event.heightColumns;
-				HordeGpuPacking.heights(event.heightData, packedHeights, firstSample, lastSample);
+				HordeGpuPackingUtil.heights(event.heightData, packedHeights, firstSample, lastSample);
 				int firstWord = firstSample / 2;
 				heights.update(firstWord, packedHeights, firstWord, Math.ceilDiv(lastSample, 2) - firstWord);
 				first = event.changedHeights.nextSetBit(last);

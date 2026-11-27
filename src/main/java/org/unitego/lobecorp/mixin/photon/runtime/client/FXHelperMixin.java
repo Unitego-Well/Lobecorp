@@ -3,12 +3,16 @@ package org.unitego.lobecorp.mixin.photon.runtime.client;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
+
+import java.util.Collection;
 
 
 /// 原生特效缓存失效时刷新本模组持有的设备准备状态。
@@ -23,7 +27,12 @@ public abstract class FXHelperMixin {
 	}
 
 	@Inject(method = "invalidate", at = @At("RETURN"))
-	private static void lobecorp$markOwnedEffectsDirty(CallbackInfo ci) {
-		PhotonOwnedEffectResources.markDeviceDirty();
+	private static void lobecorp$markOwnedEffectsDirty(Collection<Identifier> locations, CallbackInfo ci) {
+		PhotonOwnedEffectResources.resourcesChanged(locations);
+	}
+
+	@Inject(method = "clearCache", at = @At("RETURN"))
+	private static void lobecorp$markAllEffectsDirty(CallbackInfoReturnable<Integer> ci) {
+		PhotonOwnedEffectResources.cacheCleared();
 	}
 }

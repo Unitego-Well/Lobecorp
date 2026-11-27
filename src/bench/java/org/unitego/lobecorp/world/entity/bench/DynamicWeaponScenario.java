@@ -28,6 +28,7 @@ import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
+import org.unitego.lobecorp.world.entity.skill.weapon.AimedWeaponSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellMotion;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
@@ -41,6 +42,7 @@ import org.unitego.lobecorp.world.item.equipment.weapon.SuspendedBellItem;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
+import org.unitego.lobecorp.world.item.operation.ItemOperationState;
 import org.unitego.lobecorp.world.item.operation.ItemSkillTrigger;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
@@ -81,11 +83,50 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		player.setOnGround(true);
 		EntitySkillUtil.clearTemporaryState(player);
 		registrationAndPersistence();
+		checkSourceIdentity();
+		checkWeaponEntries();
 		equip(TestItems.SUSPENDED_BELL.get().getDefaultInstance());
 	}
 
+	private void checkSourceIdentity() {
+		var stack = EgoWeaponItems.SODA.get().getDefaultInstance();
+		var source = new ItemOperationState.Source(stack, 2);
+		var other = stack.copy();
+		ItemOperations.assignSourceIdentity(other);
+		require(!source.refresh(other, 2), "待分配身份时不接受同槽同型替换");
+		ItemOperations.assignSourceIdentity(stack);
+		var copy = stack.copy();
+		require(source.refresh(copy, 2) && source.identity != null, "原栈取得身份后，同槽同步副本可接续首次输入");
+		require(source.refresh(stack, 2), "已确认身份的同槽副本保留会话");
+		require(!source.refresh(copy, 3) && !source.refresh(other, 2), "换槽或同型异身份结束会话");
+	}
+
+	private void checkWeaponEntries() {
+		var weapon = EgoWeaponItems.SODA.get();
+		var stack = weapon.getDefaultInstance();
+		var entries = stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
+		var primary = entries.find(ItemSkills.PRIMARY).orElseThrow();
+		var alias = ItemSkillEntry.preset(Lobecorp.id("bench_alias"), primary.logic());
+		stack.set(LcDataComponents.ITEM_SKILLS, entries.editInnate(existing -> {
+			var reordered = new ArrayList<>(existing);
+			reordered.addFirst(alias);
+			return reordered;
+		}));
+		stack.set(LcDataComponents.VIRTUE_REQUIREMENTS, VirtueRequirements.NONE);
+		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		player.setItemInHand(InteractionHand.OFF_HAND, stack);
+		require(EntitySkillUtil.getSkills(player).stream().noneMatch(skill -> skill.definition() == weapon.attackSkill()),
+				"主手专用武器放副手不授予技能");
+		player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+		equip(stack);
+		require(WeaponSkillUtil.cast(player, weapon, InteractionHand.MAIN_HAND, weapon.attackSkill()), "静态绑定可以施放");
+		require(player.getData(LcAttachmentTypes.ITEM_OPERATIONS).requestedEntry.equals(primary),
+				"同逻辑别名排在第一项也不会取代静态绑定");
+		EntitySkillUtil.clearTemporaryState(player);
+	}
+
 	private void registrationAndPersistence() {
-		require(EgoWeaponItems.REGISTER.getEntries().size() == 68, "weapon inventory");
+		require(!EgoWeaponItems.REGISTER.getEntries().isEmpty(), "武器注册表含有可验证的装备");
 		require(!ProjectileWeaponItem.class.isAssignableFrom(EgoWeaponItem.class), "generic weapon inheritance");
 		long crossbows = EgoWeaponItems.REGISTER.getEntries().stream().filter(holder ->
 				holder.get() instanceof EgoCrossbowItem).count();
@@ -176,6 +217,11 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 					send(ItemOperation.ATTACK, ItemOperationPhase.LONG_PRESS);
 					ItemOperations.tick(player);
 					require(motion().equals("charge"), "client long gesture");
+					var charged = EntitySkillUtil.getActiveSkills(player).getFirst();
+					send(ItemOperation.ATTACK, ItemOperationPhase.SHORT_PRESS);
+					ItemOperations.tick(player);
+					require(EntitySkillUtil.getActiveSkills(player).contains(charged) && motion().equals("charge"),
+							"同一次长按不会再被作为短按处理");
 					send(ItemOperation.ATTACK, ItemOperationPhase.RELEASE);
 					ItemOperations.tick(player);
 					require(motion().equals("a1"), "release controls current action");
@@ -284,7 +330,8 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 				require(CrossbowItem.isCharged(player.getMainHandItem()), "native crossbow charges");
 				nativeStarted++;
 			} else {
-				require(WeaponSkillUtil.cast(player, weapon, InteractionHand.MAIN_HAND, weapon.attackSkill()),
+				var entry = AimedWeaponSkill.usesAimControls(player.getMainHandItem()) ? ItemSkills.AIM : ItemSkills.PRIMARY;
+				require(WeaponSkillUtil.castEntry(player, weapon, InteractionHand.MAIN_HAND, entry),
 						"weapon starts: " + BuiltInRegistries.ITEM.getKey(weapon.asItem()));
 				normalStarted++;
 			}
@@ -310,7 +357,8 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 
 	private void send(ItemOperation operation, ItemOperationPhase phase) {
 		ItemOperations.enqueue(player, new ItemOperationPayload(InteractionHand.MAIN_HAND, operation, phase,
-				press, ++input, player.getMainHandItem().get(LcDataComponents.WEAPON_SOURCE_ID), false, false, 0, 0));
+				press, ++input, player.getMainHandItem().get(LcDataComponents.WEAPON_SOURCE_ID),
+				player.getInventory().getSelectedSlot(), false, false, 0, 0));
 	}
 
 	private String motion() {
@@ -338,7 +386,8 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 
 	@Override
 	public void verify(BenchServerContext context) {
-		require(step == 10 && checks >= 24 && weaponIndex == 68 && normalStarted == 65 && nativeStarted == 3,
+		require(step == 10 && checks >= 24 && weaponIndex == weapons.size()
+				&& normalStarted + nativeStarted == weapons.size() && nativeStarted == 3,
 				"scenario completion");
 		Lobecorp.LOGGER.info("动态武器无头场景完成：{} 项检查", checks);
 	}

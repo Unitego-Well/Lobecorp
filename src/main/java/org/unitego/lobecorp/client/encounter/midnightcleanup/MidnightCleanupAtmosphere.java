@@ -22,6 +22,7 @@ import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -158,7 +159,8 @@ public class MidnightCleanupAtmosphere {
 		DirectionalSkyCoverage.Sample chosenSky = null;
 		double chosenCoverage = -1;
 		boolean insideWave = false;
-		if (HordeVisualConfig.ENABLED.get() && player.isAlive() && !player.isSpectator()) {
+		boolean enabled = HordeVisualConfig.ENABLED.get() && player.isAlive() && !player.isSpectator();
+		if (enabled) {
 			var observer = player.position();
 			for (var event : events) {
 				if (!event.ready || event.failed || event.tide == null) {
@@ -172,13 +174,8 @@ public class MidnightCleanupAtmosphere {
 
 				double projected = event.tide.particleStation(observer);
 				double arrival = HordePresenceUtil.arrival(projected, time, event.speed);
-				if (!started.containsKey(event.id)) {
-					if (arrival > 0) {
-						continue;
-					}
-
-					// 已到达的重连快照从当前天空继续，不补播镜头。
-					started.put(event.id, new Opening(now, direction));
+				if (!ensureStarted(event.id, arrival, now)) {
+					continue;
 				}
 
 				double head = HordePresenceUtil.head(time, event.speed, event.length);
@@ -207,28 +204,44 @@ public class MidnightCleanupAtmosphere {
 			}
 		}
 
-		UUID pending = null;
-		if (chosen == null && HordeVisualConfig.ENABLED.get() && player.isAlive() && !player.isSpectator()) {
-			for (var entry : started.entrySet()) {
-				if (now - entry.getValue().time() < MidnightCleanupEncounter.OPENING_TICKS
-						&& events.stream().noneMatch(event -> event.id.equals(entry.getKey()) && event.ready)) {
-					if (entry.getKey().equals(selected)) {
-						pending = selected;
-						break;
-					}
+		UUID pending = chosen == null && enabled ? findPendingOpening(events, now) : null;
+		applyAtmosphere(chosen, chosenSky, pending, insideWave, elapsed);
+	}
 
-					if (pending == null) {
-						pending = entry.getKey();
-					}
+	private static boolean ensureStarted(UUID id, double arrival, double now) {
+		if (started.containsKey(id)) {
+			return true;
+		}
+		if (arrival > 0) {
+			return false;
+		}
+
+		// 已到达的重连快照从当前天空继续，不补播镜头。
+		started.put(id, new Opening(now, direction));
+		return true;
+	}
+
+	private static UUID findPendingOpening(List<HordeClient.ClientHorde> events, double now) {
+		UUID pending = null;
+		for (var entry : started.entrySet()) {
+			if (now - entry.getValue().time() < MidnightCleanupEncounter.OPENING_TICKS
+					&& events.stream().noneMatch(event -> event.id.equals(entry.getKey()) && event.ready)) {
+				if (entry.getKey().equals(selected)) {
+					return selected;
+				}
+
+				if (pending == null) {
+					pending = entry.getKey();
 				}
 			}
 		}
-		float skyTarget = chosen == null && pending == null ? 0 : 1;
-		skyStrength = (float) (skyTarget > skyStrength ? Math.min(skyTarget, skyStrength + elapsed / MidnightCleanupEncounter.ATMOSPHERE_ENTER_TICKS)
-				: Math.max(skyTarget, skyStrength - elapsed / MidnightCleanupEncounter.ATMOSPHERE_LEAVE_TICKS));
-		float target = insideWave ? 1 : 0;
-		strength = (float) (target > strength ? Math.min(target, strength + elapsed / MidnightCleanupEncounter.ATMOSPHERE_ENTER_TICKS)
-				: Math.max(target, strength - elapsed / MidnightCleanupEncounter.ATMOSPHERE_LEAVE_TICKS));
+		return pending;
+	}
+
+	private static void applyAtmosphere(HordeClient.ClientHorde chosen, DirectionalSkyCoverage.Sample chosenSky,
+	                                    UUID pending, boolean insideWave, double elapsed) {
+		skyStrength = stepStrength(skyStrength, chosen == null && pending == null ? 0 : 1, elapsed);
+		strength = stepStrength(strength, insideWave ? 1 : 0, elapsed);
 		if (chosen != null) {
 			selected = chosen.id;
 			var sample = SKY.update(chosenSky, elapsed);
@@ -244,6 +257,12 @@ public class MidnightCleanupAtmosphere {
 			coverage = 0;
 			SKY.reset(direction);
 		}
+	}
+
+	private static float stepStrength(float current, float target, double elapsed) {
+		return (float) (target > current
+				? Math.min(target, current + elapsed / MidnightCleanupEncounter.ATMOSPHERE_ENTER_TICKS)
+				: Math.max(target, current - elapsed / MidnightCleanupEncounter.ATMOSPHERE_LEAVE_TICKS));
 	}
 
 	private static DirectionalSkyCoverage.Sample sampleSky(Vec3 observer, Vec3 head, Vec3 center, Vec3 forward,

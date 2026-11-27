@@ -9,6 +9,8 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
+import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition.Definition;
@@ -21,7 +23,6 @@ import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -87,12 +88,12 @@ public class PhotonCompositionExportUtil {
 		definitions.put(MANIFEST, manifest);
 		var archive = new PhotonFxPackExportUtil.Archive(PhotonOwnedLaser.ID, definitions, resources, metadata);
 		Files.createDirectories(target.getParent());
-		var temporary = target.resolveSibling(".composition-" + UUID.randomUUID() + ".fxpack");
+		var temporary = target.resolveSibling(".composition-" + UUID.randomUUID() + ".tmp");
 		try {
 			archive.write(temporary);
 			// 回读发布协议及实际组件，避免写出没有消费者或ID不匹配的清单。
 			readData(temporary);
-			Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+			PhotonEffectFileUtil.publishNew(temporary, target);
 		} finally {
 			Files.deleteIfExists(temporary);
 		}
@@ -131,10 +132,10 @@ public class PhotonCompositionExportUtil {
 	}
 
 	private static void validateComponents(Definition definition, Map<String, ?> components) throws IOException {
-		for (var cue : definition.cues()) {
-			if (!components.containsKey(cue.component())) {
-				throw new IOException("组合引用缺失组件：" + cue.component());
-			}
+		try {
+			PhotonOwnedLaser.validateComponents(definition, components.keySet());
+		} catch (IllegalArgumentException invalid) {
+			throw new IOException(invalid.getMessage(), invalid);
 		}
 	}
 
@@ -146,10 +147,12 @@ public class PhotonCompositionExportUtil {
 		try (var zip = FileSystems.newFileSystem(path)) {
 			var manifestPath = zip.getPath(MANIFEST);
 			CompoundTag manifest;
+			String manifestSource = path.getFileName().toString();
 			if (effective) {
 				var resource = Minecraft.getInstance().getResourceManager()
 						.getResource(Identifier.fromNamespaceAndPath("lobecorp", "compositions/owned_laser.nbt"))
 						.orElseThrow(() -> new IOException("发布组合清单尚未挂载"));
+				manifestSource = resource.sourcePackId();
 				try (var input = new BufferedInputStream(resource.open())) {
 					manifest = NbtIo.readCompressed(input, NbtAccounter.create(MAX_DEFINITION_BYTES));
 				}
@@ -162,6 +165,7 @@ public class PhotonCompositionExportUtil {
 			var definition = PhotonOwnedLaserComposition.deserialize(manifest.getCompoundOrEmpty("definition"));
 			var ids = manifest.getCompoundOrEmpty("components");
 			var components = new LinkedHashMap<String, CompoundTag>();
+			var componentSources = new LinkedHashMap<String, String>();
 			var expected = PhotonOwnedLaser.COMPONENTS;
 			if (ids.size() != expected.size()) {
 				throw new IOException("组合组件集合不完整");
@@ -176,6 +180,7 @@ public class PhotonCompositionExportUtil {
 					var resource = Minecraft.getInstance().getResourceManager()
 							.getResource(Identifier.fromNamespaceAndPath(id.getNamespace(), "fx/" + id.getPath() + ".fx"))
 							.orElseThrow(() -> new IOException("发布组件尚未挂载：" + id));
+					componentSources.put(name, resource.sourcePackId());
 					try (var input = new BufferedInputStream(resource.open())) {
 						components.put(name, NbtIo.readCompressed(input, NbtAccounter.create(MAX_DEFINITION_BYTES)));
 					}
@@ -190,7 +195,7 @@ public class PhotonCompositionExportUtil {
 					throw new IOException("有效组件的组合协议与发布清单不同，请核对资源包覆盖");
 				}
 			}
-			return new Data(definition, components);
+			return new Data(definition, components, manifestSource, Map.copyOf(componentSources));
 		} catch (IllegalArgumentException invalid) {
 			throw new IOException("无效组合协议", invalid);
 		}
@@ -216,16 +221,32 @@ public class PhotonCompositionExportUtil {
 	}
 
 	public static Loaded read(String source, long revision, Level level) throws IOException {
+		return read(source, new SourceKey(PhotonOwnedLaser.ID, SourceKind.PUBLISHED_PREVIEW, revision), level);
+	}
+
+	public static Loaded read(String source, SourceKey key, Level level) throws IOException {
 		var path = PhotonEffectFileUtil.workspacePath(source);
 		var data = readData(path, true);
-		var runtime = PhotonOwnedLaser.previewComponents(data.components(), revision, level);
+		var runtime = PhotonOwnedLaser.previewComponents(data.components(), key, level);
 		runtime.composition(data.definition());
-		return new Loaded(runtime, data.definition());
+		return new Loaded(runtime, data.definition(), path.getFileName().toString(), data.manifestSource(), data.componentSources());
 	}
 
-	public record Loaded(PhotonOwnedLaser runtime, Definition definition) {
+	public record Loaded(PhotonOwnedLaser runtime, Definition definition, String selectedFile, String manifestSource,
+	                     Map<String, String> componentSources) {
+		public String sourcesDescription() {
+			var message = new StringBuilder("已选择 ").append(selectedFile).append("，有效清单来自 ").append(manifestSource);
+			for (var component : PhotonOwnedLaser.COMPONENTS) {
+				var pack = componentSources.get(component);
+				if (!manifestSource.equals(pack)) {
+					message.append("\n").append(component).append(" 来自 ").append(pack);
+				}
+			}
+			return message.toString();
+		}
 	}
 
-	private record Data(Definition definition, Map<String, CompoundTag> components) {
+	private record Data(Definition definition, Map<String, CompoundTag> components, String manifestSource,
+	                    Map<String, String> componentSources) {
 	}
 }

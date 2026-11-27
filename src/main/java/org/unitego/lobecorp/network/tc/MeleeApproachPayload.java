@@ -6,7 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.util.entity.skill.MeleeApproachUtil;
+import org.unitego.lobecorp.world.entity.skill.MeleeApproachUtil;
 
 public record MeleeApproachPayload(double horizontalX, double horizontalZ) implements IToClientPayload {
 	public static final Type<MeleeApproachPayload> TYPE = new Type<>(Lobecorp.id("melee_approach"));

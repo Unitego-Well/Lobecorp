@@ -54,7 +54,8 @@ public class ConductorHudInput {
 			if (ConductorHudLayout.MANAGE.equals(id) || ConductorHudLayout.BOTTOM.equals(id)
 					|| ConductorHudLayout.ROSTER_PANEL.equals(id) || ConductorHudLayout.ROSTER_TOGGLE.equals(id)
 					|| ConductorHudLayout.SKILL_RAIL.equals(id) || ConductorHudLayout.SKILL_TOGGLE.equals(id)
-					|| ConductorHudLayout.ROSTER_SEARCH.equals(id)) {
+					|| ConductorHudLayout.ROSTER_SEARCH.equals(id) || TOP_BAR.equals(id)
+					|| TACTICAL_PANEL.equals(id) || SQUAD_PANEL.equals(id)) {
 				return true;
 			}
 		}
@@ -64,7 +65,7 @@ public class ConductorHudInput {
 
 	private static boolean containsStatic(ConductorHudLayout layout, Minecraft minecraft,
 	                                      @Nullable ConductorHudModel model, @Nullable ConductorHudRenderer renderer) {
-		if (model != null && (model.teamDropdown() || !model.modeDropdown().isEmpty())) {
+		if (model != null && (model.teamDropdown() || !model.modeDropdown().isEmpty() || model.isDraggingPanel())) {
 			return true;
 		}
 
@@ -80,7 +81,8 @@ public class ConductorHudInput {
 			if (ConductorHudLayout.MANAGE.equals(id) || ConductorHudLayout.BOTTOM.equals(id)
 					|| ConductorHudLayout.ROSTER_PANEL.equals(id) || ConductorHudLayout.ROSTER_TOGGLE.equals(id)
 					|| ConductorHudLayout.SKILL_RAIL.equals(id) || ConductorHudLayout.SKILL_TOGGLE.equals(id)
-					|| ConductorHudLayout.ROSTER_SEARCH.equals(id)) {
+					|| ConductorHudLayout.ROSTER_SEARCH.equals(id) || TOP_BAR.equals(id)
+					|| TACTICAL_PANEL.equals(id) || SQUAD_PANEL.equals(id)) {
 				return true;
 			}
 		}
@@ -165,6 +167,11 @@ public class ConductorHudInput {
 			return true;
 		}
 
+		if (tryBeginPanelDrag(minecraft)) {
+			renderer.setSearchFocused(false);
+			return true;
+		}
+
 		UIElement clicked = renderer.elementAtCurrentUI(minecraft);
 
 		if (clicked == null) {
@@ -210,12 +217,21 @@ public class ConductorHudInput {
 				return true;
 			}
 
+			if (ConductorHudLayout.FOCUS_PORTRAIT.equals(id)) {
+				if (ConductorControls.selected().size() > 1) {
+					model.setSquadOpen(!model.squadOpen());
+					layout.updateLayout();
+				}
+				return true;
+			}
+
 			if (element instanceof Button && activateButton(id, minecraft)) {
 				return true;
 			}
 
 			if (ConductorHudLayout.BOTTOM.equals(id) || ConductorHudLayout.ROSTER_PANEL.equals(id)
-					|| ConductorHudLayout.SKILL_RAIL.equals(id)) {
+					|| ConductorHudLayout.SKILL_RAIL.equals(id) || TOP_BAR.equals(id)
+					|| TACTICAL_PANEL.equals(id) || SQUAD_PANEL.equals(id)) {
 				return true;
 			}
 		}
@@ -239,6 +255,56 @@ public class ConductorHudInput {
 
 		if (ConductorHudLayout.MANAGE.equals(id)) {
 			ConductorControls.openPanel();
+			return true;
+		}
+
+		if (EXIT_CONDUCTOR.equals(id)) {
+			ConductorControls.exitFromHud(minecraft);
+			return true;
+		}
+
+		if (CANCEL_MODE.equals(id)) {
+			ConductorControls.cancelCurrentAction();
+			return true;
+		}
+
+		if (TACTICAL_TOGGLE.equals(id)) {
+			model.setTacticalOpen(!model.tacticalOpen());
+			layout.updateLayout();
+			return true;
+		}
+
+		if (SKILL_PIN.equals(id)) {
+			model.toggleSkillsPinned();
+			return true;
+		}
+
+		if (SKILL_RESET.equals(id)) {
+			model.preferences().skillPanelX = -1;
+			model.preferences().skillPanelY = -1;
+			model.preferences().skillPanelWidth = -1;
+			model.preferences().skillPanelHeight = -1;
+			model.preferences().save();
+			layout.updateLayout();
+			return true;
+		}
+
+		if (ROSTER_RESET.equals(id)) {
+			model.preferences().rosterPanelX = -1;
+			model.preferences().rosterPanelY = -1;
+			model.preferences().rosterPanelWidth = -1;
+			model.preferences().rosterPanelHeight = -1;
+			model.preferences().save();
+			layout.updateLayout();
+			return true;
+		}
+
+		if (SKILL_PREV_PAGE.equals(id) || SKILL_NEXT_PAGE.equals(id)) {
+			stepSkillPage(SKILL_NEXT_PAGE.equals(id) ? 1 : -1);
+			return true;
+		}
+
+		if (activateSkillCategory(id) || activateQuickSkill(id)) {
 			return true;
 		}
 
@@ -317,9 +383,84 @@ public class ConductorHudInput {
 
 		if (skill != null) {
 			selectSkill(skill, true);
+			if (!model.skillsPinned()) {
+				model.setSkillsCollapsed(true);
+				model.preferences().skillsCollapsed = true;
+				model.preferences().save();
+				layout.updateLayout();
+			}
 			return true;
 		}
 
+		return false;
+	}
+
+	private boolean activateSkillCategory(String id) {
+		ConductorHudModel.SkillCategory next = switch (id) {
+			case SKILL_CAT_ALL -> ConductorHudModel.SkillCategory.ALL;
+			case SKILL_CAT_BASIC -> ConductorHudModel.SkillCategory.BASIC;
+			case SKILL_CAT_ATTACK -> ConductorHudModel.SkillCategory.ATTACK;
+			case SKILL_CAT_SUPPORT -> ConductorHudModel.SkillCategory.SUPPORT;
+			default -> null;
+		};
+
+		if (next == null) {
+			return false;
+		}
+
+		model.setSkillCategory(next);
+		model.setSkillPage(0);
+		return true;
+	}
+
+	private boolean activateQuickSkill(String id) {
+		if (!id.startsWith(QUICK_SKILL_PREFIX)) {
+			return false;
+		}
+
+		try {
+			int slot = Integer.parseInt(id.substring(QUICK_SKILL_PREFIX.length()));
+			int index = model.skillPage() * QUICK_SKILL_COUNT + slot;
+			if (index >= 0 && index < model.previousAbilities().size()) {
+				selectSkill(model.previousAbilities().get(index).toString(), true);
+			}
+		} catch (NumberFormatException ignored) {
+		}
+		return true;
+	}
+
+	private void stepSkillPage(int delta) {
+		int total = model.previousAbilities().size();
+		int pages = Math.max(1, (total + QUICK_SKILL_COUNT - 1) / QUICK_SKILL_COUNT);
+		model.setSkillPage(Math.floorMod(model.skillPage() + delta, pages));
+	}
+
+	private boolean tryBeginPanelDrag(Minecraft minecraft) {
+		double mx = minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth() / minecraft.getWindow().getWidth();
+		double my = minecraft.mouseHandler.ypos() * minecraft.getWindow().getGuiScaledHeight() / minecraft.getWindow().getHeight();
+		for (String panelId : List.of(ConductorHudLayout.SKILL_RAIL, ConductorHudLayout.ROSTER_PANEL)) {
+			if (ConductorHudLayout.SKILL_RAIL.equals(panelId) && layout.skillsHidden()
+					|| ConductorHudLayout.ROSTER_PANEL.equals(panelId) && layout.rosterHidden()) {
+				continue;
+			}
+			UIElement panel = layout.element(panelId);
+			int x = (int) panel.getPositionX();
+			int y = (int) panel.getPositionY();
+			int w = (int) panel.getSizeWidth();
+			int h = (int) panel.getSizeHeight();
+			if (mx >= x + w - RESIZE_GRIP_SIZE && mx <= x + w && my >= y + h - RESIZE_GRIP_SIZE && my <= y + h) {
+				model.beginPanelDrag(ConductorHudModel.PanelDragKind.RESIZE, panelId, mx, my, x, y, w, h);
+				return true;
+			}
+			if (mx >= x && mx <= x + w && my >= y && my <= y + PANEL_HEADER_HEIGHT + SECTION_PADDING) {
+				UIElement hit = renderer.elementAtCurrentUI(minecraft);
+				String hitId = renderer.interactiveId(hit);
+				if (hitId.isEmpty() || ConductorHudLayout.SKILL_TITLE.equals(hitId)) {
+					model.beginPanelDrag(ConductorHudModel.PanelDragKind.MOVE, panelId, mx, my, x, y, w, h);
+					return true;
+				}
+			}
+		}
 		return false;
 	}
 
@@ -351,6 +492,12 @@ public class ConductorHudInput {
 	}
 
 	public boolean release() {
+		if (model.isDraggingPanel()) {
+			model.endPanelDrag();
+			model.preferences().save();
+			return true;
+		}
+
 		if (renderer.pressedId().isEmpty() || renderer.pressReleased()) {
 			return false;
 		}
@@ -407,45 +554,12 @@ public class ConductorHudInput {
 		}
 
 		if (!model.modeDropdown().isEmpty()) {
-			if (action == GLFW.GLFW_RELEASE) {
-				return true;
-			}
-
-			if (event.isEscape()) {
-				model.setModeDropdown("");
-			} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
-				applyMode(model.modeCursor());
-				model.setModeDropdown("");
-			} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
-				int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-				model.setModeCursor(Math.floorMod(model.modeCursor() + direction, renderer.modeCount()));
-			}
-
+			handleModeDropdownKey(event, action);
 			return true;
 		}
 
 		if (model.teamDropdown()) {
-			if (action == GLFW.GLFW_RELEASE) {
-				return true;
-			}
-
-			if (event.isEscape()) {
-				model.setTeamDropdown(false);
-			} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
-				List<String> teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
-
-				if (!teams.isEmpty()) {
-					model.selectTeam(teams.get(Math.min(model.teamCursor(), teams.size() - 1)));
-				}
-				model.setTeamDropdown(false);
-			} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
-				int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-				int size = Math.max(1, model.teams(ConductorClient.revision(),
-						() -> ConductorClient.snapshot().teams().keySet()).size());
-				model.setTeamCursor(Math.floorMod(model.teamCursor() + direction, size));
-				model.setTeamScroll(Math.clamp(model.teamScroll(), Math.max(0, model.teamCursor() - TEAM_DROPDOWN_ROWS + 1), model.teamCursor()));
-			}
-
+			handleTeamDropdownKey(event, action);
 			return true;
 		}
 
@@ -459,23 +573,7 @@ public class ConductorHudInput {
 		}
 
 		if (event.key() == GLFW.GLFW_KEY_TAB) {
-			List<String> ids = renderer.focusableIds();
-
-			if (ids.isEmpty()) {
-				return true;
-			}
-
-			int index = ids.indexOf(renderer.keyboardFocus());
-			int direction = Minecraft.getInstance().hasShiftDown() ? -1 : 1;
-			renderer.setKeyboardFocus(ids.get(Math.floorMod(index + direction, ids.size())));
-			renderer.revealKeyboardFocus();
-			renderer.setSearchFocused(ConductorHudLayout.ROSTER_SEARCH.equals(renderer.keyboardFocus())
-					|| ConductorHudLayout.SKILL_SEARCH.equals(renderer.keyboardFocus()));
-
-			if (renderer.searchFocused()) {
-				renderer.setSearchTarget(renderer.keyboardFocus());
-			}
-			ConductorControls.releaseCameraKeys();
+			cycleKeyboardFocus();
 			return true;
 		}
 
@@ -503,6 +601,65 @@ public class ConductorHudInput {
 			setSearchQuery("");
 		}
 		return true;
+	}
+
+	private void handleModeDropdownKey(KeyEvent event, int action) {
+		if (action == GLFW.GLFW_RELEASE) {
+			return;
+		}
+
+		if (event.isEscape()) {
+			model.setModeDropdown("");
+		} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
+			applyMode(model.modeCursor());
+			model.setModeDropdown("");
+		} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
+			int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+			model.setModeCursor(Math.floorMod(model.modeCursor() + direction, renderer.modeCount()));
+		}
+	}
+
+	private void handleTeamDropdownKey(KeyEvent event, int action) {
+		if (action == GLFW.GLFW_RELEASE) {
+			return;
+		}
+
+		if (event.isEscape()) {
+			model.setTeamDropdown(false);
+		} else if (event.key() == GLFW.GLFW_KEY_ENTER) {
+			List<String> teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
+
+			if (!teams.isEmpty()) {
+				model.selectTeam(teams.get(Math.min(model.teamCursor(), teams.size() - 1)));
+			}
+			model.setTeamDropdown(false);
+		} else if (event.key() == GLFW.GLFW_KEY_DOWN || event.key() == GLFW.GLFW_KEY_UP || event.key() == GLFW.GLFW_KEY_TAB) {
+			int direction = event.key() == GLFW.GLFW_KEY_UP || Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+			int size = Math.max(1, model.teams(ConductorClient.revision(),
+					() -> ConductorClient.snapshot().teams().keySet()).size());
+			model.setTeamCursor(Math.floorMod(model.teamCursor() + direction, size));
+			model.setTeamScroll(Math.clamp(model.teamScroll(), Math.max(0, model.teamCursor() - TEAM_DROPDOWN_ROWS + 1), model.teamCursor()));
+		}
+	}
+
+	private void cycleKeyboardFocus() {
+		List<String> ids = renderer.focusableIds();
+
+		if (ids.isEmpty()) {
+			return;
+		}
+
+		int index = ids.indexOf(renderer.keyboardFocus());
+		int direction = Minecraft.getInstance().hasShiftDown() ? -1 : 1;
+		renderer.setKeyboardFocus(ids.get(Math.floorMod(index + direction, ids.size())));
+		renderer.revealKeyboardFocus();
+		renderer.setSearchFocused(ConductorHudLayout.ROSTER_SEARCH.equals(renderer.keyboardFocus())
+				|| ConductorHudLayout.SKILL_SEARCH.equals(renderer.keyboardFocus()));
+
+		if (renderer.searchFocused()) {
+			renderer.setSearchTarget(renderer.keyboardFocus());
+		}
+		ConductorControls.releaseCameraKeys();
 	}
 
 	private String currentSearch() {
@@ -553,6 +710,12 @@ public class ConductorHudInput {
 
 		if (scrollDeltaY == 0.0D) {
 			return false;
+		}
+
+		String hovered = renderer.interactiveId(renderer.elementAtCurrentUI(minecraft));
+		if (hovered.startsWith(QUICK_SKILL_PREFIX) || SKILL_PREV_PAGE.equals(hovered) || SKILL_NEXT_PAGE.equals(hovered)) {
+			stepSkillPage(scrollDeltaY > 0.0D ? -1 : 1);
+			return true;
 		}
 
 		for (UIElement element = renderer.elementAtCurrentUI(minecraft); element != null; element = element.getParent()) {

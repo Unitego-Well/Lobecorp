@@ -27,6 +27,7 @@
 		"SingleTickProfilerMixin",
 		"item.SpawnEggItemMixin",
 		"item.ItemOperationInventoryMixin",
+		"item.ItemOperationMenuMixin",
 		"item.ItemOperationLivingEntityMixin",
 		"item.HandEquipmentEffectsMixin",
 		"item.HandAttackAttributeMigrationMixin",
@@ -40,6 +41,7 @@
 		"particle.ProjectileMixin"
 	],
 	"client": [
+		"item.client.CreativeItemOperationSourceMixin",
 		"item.client.CreativeModeInventoryScreenMixin",
 		"minecraft.client.HumanoidArmorLayerMixin",
 		"input.client.BookDamageSubmitMixin",

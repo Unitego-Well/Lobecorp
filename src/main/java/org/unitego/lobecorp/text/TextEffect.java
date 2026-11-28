@@ -3,8 +3,8 @@ package org.unitego.lobecorp.text;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
 
-public enum TextEffect implements StringRepresentable {
-	GRADIENT("gradient"), SHINE("shine"), WAVE("wave");
+public enum TextEffect implements StringRepresentable, TextLayer {
+	GRADIENT("gradient"), SHINE("shine"), WAVE("wave"), MASK("mask");
 
 	public static final Codec<TextEffect> CODEC = StringRepresentable.fromEnum(TextEffect::values);
 	private final String key;
@@ -23,7 +23,7 @@ public enum TextEffect implements StringRepresentable {
 	}
 
 	public int color(int base, int position, double seconds) {
-		if (this == WAVE) return base;
+		if (this != GRADIENT && this != SHINE) return base;
 		double phase = this == SHINE ? Math.pow(Math.max(0, Math.cos(position * 0.36 - seconds * 4)), 8)
 				: (1 + Math.sin(position * 0.35)) * 0.35;
 		int target = this == SHINE ? 0xffffff : 0x82baff;

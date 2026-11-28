@@ -9,10 +9,23 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TextEffectTest {
+	@Test
+	void materialLayersSurviveNetworkAndKeepSourceText() {
+		var shader = new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 3);
+		var text = TextEffects.layers(Component.literal("密 文"), TextEffect.MASK, new TextLayer.Outline(0x58cff5), shader);
+		var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+		try {
+			ComponentSerialization.STREAM_CODEC.encode(buffer, text);
+			var restored = ComponentSerialization.STREAM_CODEC.decode(buffer);
+			assertEquals("密 文", restored.getString());
+			assertEquals(List.of(TextEffect.MASK, new TextLayer.Outline(0x58cff5), shader), ITextEffectStyle.of(restored.getStyle()).lobecorp$effects());
+		} finally { buffer.release(); }
+	}
 	@Test
 	void translatedArgumentSurvivesNetworkWithoutStylingItsSibling() {
 		var name = TextEffects.with(Component.literal("名称"), TextEffect.WAVE, TextEffect.SHINE);

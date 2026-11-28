@@ -9,17 +9,17 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.unitego.lobecorp.text.ITextEffectStyle;
-import org.unitego.lobecorp.text.TextEffect;
+import org.unitego.lobecorp.text.TextLayer;
 
 @Mixin(Style.class)
 abstract class TextStyleMixin implements ITextEffectStyle {
-	@Unique private List<TextEffect> lobecorp$effects;
+	@Unique private List<TextLayer> lobecorp$effects;
 
 	@Override
-	public List<TextEffect> lobecorp$effects() { return lobecorp$effects; }
+	public List<TextLayer> lobecorp$effects() { return lobecorp$effects; }
 
 	@Override
-	public Style lobecorp$withEffects(List<TextEffect> effects) {
+	public Style lobecorp$withEffects(List<TextLayer> effects) {
 		Style copy = ((Style) (Object) this).applyFormats();
 		((TextStyleMixin) (Object) copy).lobecorp$effects = List.copyOf(effects);
 		return copy;

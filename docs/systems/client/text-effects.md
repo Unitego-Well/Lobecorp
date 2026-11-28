@@ -21,6 +21,29 @@ var label = TextEffects.with(Component.literal("警告：").append(quiet), TextE
 
 ## 人工验收
 
+### 打码、描边和材质
+
+`TextEffects.layers` 接受原有内建效果和带参数的材质层。`with` 的签名及已有字符串格式仍兼容。`MASK` 仅替换绘制几何：每个可见字形用字宽对应的实心矩形绘制，空白字形仍为空白；不保护复制、日志、悬停正文或网络中的明文。描边宽度为一个字体像素；先替换字形，再生成边缘。原版主动请求八方向描边时，以原版边缘为准。多个描边或着色器声明分别取最后一个，颜色及位移效果仍可组合。
+
+```java
+var secret = TextEffects.layers(Component.literal("机 密"), TextEffect.MASK,
+        new TextLayer.Outline(0x60cfff), new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 2));
+```
+
+在客户端初始化时调用 `TextShaderRegistry.register(id, program, maxLevel)`：例如 `example:pulse` 对应 `example:core/pulse`，将顶点和片段程序放在 `assets/example/shaders/core/pulse.vsh` 和 `pulse.fsh`。等级上限为 0 至 15，包含端点。原版字形图集绑定 `Sampler0`；示例从四边形顶点号生成局部坐标，从 `Globals.GameTime` 读取时间。`LEVEL` 是声明的整数等级，`INTENSITY` 标记单通道字形，`LIT_FOG` 表示需要保留原版光照和雾。完整 GLSL 示例见 [顶点程序](../../../src/main/resources/assets/lobecorp/shaders/core/text_scanline.vsh) 和 [片段程序](../../../src/main/resources/assets/lobecorp/shaders/core/text_scanline.fsh)。组件不传程序源码。
+
+标准界面与世界文字管线沿用原图集、深度和采样状态；未知材质、超出已注册等级、非标准管线或预编译返回无效时，回退到当前几何的原管线。打码后的当前几何是矩形，不是原字形。第三方直接绘制明文或绕过原版字形准备的实现不在保障范围内。
+
+```mcfunction
+/tellraw @s {text:"机 密","lobecorp:effects":["mask",{outline:6344703},{shader:"lobecorp:scanline",level:2}]}
+/tellraw @s {text:"机 密","lobecorp:effects":["mask",{outline:6344703},{shader:"example:missing"}]}
+/summon minecraft:text_display ~ ~1 ~ {text:{text:"扫描线","lobecorp:effects":[{shader:"lobecorp:scanline",level:2}]}}
+```
+
+比较两行打码文字：空格和宽度应保留，未知材质应只去掉扫描线，不能显示原字。再移除 `mask` 检查正文轮廓；重载资源包，并从不同距离和遮挡关系查看世界文字。显卡着色、边缘及视觉质量需要实机验收。
+
+### 基础效果
+
 在安装同版模组的开发客户端与服务端使用下列命令（需要命令权限）：
 
 ```mcfunction

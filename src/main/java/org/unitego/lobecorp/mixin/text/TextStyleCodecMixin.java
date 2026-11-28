@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.unitego.lobecorp.text.ITextEffectStyle;
-import org.unitego.lobecorp.text.TextEffect;
+import org.unitego.lobecorp.text.TextLayer;
 
 @Mixin(Style.Serializer.class)
 abstract class TextStyleCodecMixin {
@@ -16,7 +16,7 @@ abstract class TextStyleCodecMixin {
 	private static MapCodec<Style> lobecorp$extend(MapCodec<Style> vanilla) {
 		return RecordCodecBuilder.mapCodec(instance -> instance.group(
 				vanilla.forGetter((Style style) -> style),
-				TextEffect.CODEC.listOf().optionalFieldOf("lobecorp:effects").forGetter((Style style) -> Optional.ofNullable(ITextEffectStyle.of(style).lobecorp$effects()))
+				TextLayer.CODEC.listOf().optionalFieldOf("lobecorp:effects").forGetter((Style style) -> Optional.ofNullable(ITextEffectStyle.of(style).lobecorp$effects()))
 		).apply(instance, (style, effects) -> effects.map(ITextEffectStyle.of(style)::lobecorp$withEffects).orElse(style)));
 	}
 }

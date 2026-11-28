@@ -44,6 +44,9 @@
 	],
 	"client": [
 		"text.PreparedGlyphMixin",
+		"text.FontProviderAccess",
+		"text.TextRenderTypeAccess",
+		"text.TextRenderSetupMixin",
 		"item.client.CreativeItemOperationSourceMixin",
 		"item.client.CreativeModeInventoryScreenMixin",
 		"minecraft.client.HumanoidArmorLayerMixin",

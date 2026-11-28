@@ -6,8 +6,8 @@ import org.joml.Vector3f;
 final class GlyphBillboard {
 	private GlyphBillboard() {}
 
-	static Matrix4f baseline(float x, float y, float z, float slope, float unit, float fallbackYaw) {
-		return new Matrix4f().translation(x, y, z).rotateY(yaw(x, z, fallbackYaw)).rotateZ(slope).scale(unit, -unit, unit);
+	static Matrix4f baseline(float x, float y, float z, float pitch, float heading, float slope, float unit) {
+		return new Matrix4f().translation(x, y, z).rotateXYZ(pitch, heading, slope).scale(unit, -unit, unit);
 	}
 
 	static Matrix4f face(Matrix4f baseline, float x, float y, float unit, float fallbackYaw) {

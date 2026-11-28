@@ -114,10 +114,8 @@ public class TextParticle extends Particle {
 		var rotation = snapshot.rotation();
 		float unit = snapshot.size() / layout.lineHeight();
 		float relativeX = (float) (x - camera.x()), relativeY = (float) (y - camera.y()), relativeZ = (float) (z - camera.z());
-		var base = snapshot.faceCameraPerGlyph() ? GlyphBillboard.baseline(relativeX, relativeY, relativeZ, (float) Math.toRadians(rotation.z()), unit, fallbackYaw)
-				: new Matrix4f().translation(relativeX, relativeY, relativeZ)
-				.rotateXYZ((float) Math.toRadians(rotation.x()), (float) Math.toRadians(rotation.y()), (float) Math.toRadians(rotation.z()))
-				.scale(unit, -unit, unit);
+		var base = GlyphBillboard.baseline(relativeX, relativeY, relativeZ, (float) Math.toRadians(rotation.x()),
+				(float) Math.toRadians(rotation.y()), (float) Math.toRadians(rotation.z()), unit);
 		int light = getLightCoords(partialTick);
 
 		for (int index = 0; index < layout.glyphs().size(); index++) {

@@ -1,0 +1,41 @@
+package org.unitego.lobecorp.mixin.text;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.network.chat.Style;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.unitego.lobecorp.text.ITextEffectStyle;
+
+@Mixin(targets = "net.minecraft.client.gui.Font$PreparedTextBuilder")
+abstract class PreparedGlyphMixin {
+	@Unique private static final String LOBECORP_ACCEPT = "accept(ILnet/minecraft/network/chat/Style;Lnet/minecraft/client/gui/font/glyphs/BakedGlyph;)Z";
+	@Unique private final double lobecorp$seconds = System.nanoTime() * 1.0e-9;
+
+	@WrapOperation(method = LOBECORP_ACCEPT, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/font/glyphs/BakedGlyph;createGlyph(FFIILnet/minecraft/network/chat/Style;FF)Lnet/minecraft/client/gui/font/TextRenderable$Styled;"))
+	private TextRenderable.Styled lobecorp$glyph(BakedGlyph glyph, float left, float top, int color, int shadow, Style style, float boldOffset, float shadowOffset, Operation<TextRenderable.Styled> original, @Local(argsOnly = true) int position) {
+		var effects = ITextEffectStyle.of(style).lobecorp$effects();
+		if (effects != null) for (var effect : effects) {
+			top += effect.offset(position, lobecorp$seconds);
+			color = effect.color(color, position, lobecorp$seconds);
+		}
+		return original.call(glyph, left, top, color, shadow, style, boldOffset, shadowOffset);
+	}
+
+	@WrapOperation(method = LOBECORP_ACCEPT, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/font/glyphs/EffectGlyph;createEffect(FFFFFIIF)Lnet/minecraft/client/gui/font/TextRenderable;"))
+	private TextRenderable lobecorp$line(EffectGlyph glyph, float left, float top, float right, float bottom, float depth, int color, int shadow, float shadowOffset, Operation<TextRenderable> original, @Local(argsOnly = true) Style style, @Local(argsOnly = true) int position) {
+		var effects = ITextEffectStyle.of(style).lobecorp$effects();
+		if (effects != null) for (var effect : effects) {
+			float offset = effect.offset(position, lobecorp$seconds);
+			top += offset;
+			bottom += offset;
+			color = effect.color(color, position, lobecorp$seconds);
+		}
+		return original.call(glyph, left, top, right, bottom, depth, color, shadow, shadowOffset);
+	}
+}

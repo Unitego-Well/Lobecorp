@@ -9,11 +9,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
+import org.joml.Vector3fc;
 import org.unitego.lobecorp.particle.text.TextParticleSnapshot;
 import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 
 import java.util.List;
+import java.util.Arrays;
 
 /// 一个服务端实例对应一个客户端粒子，字符没有独立实体、碰撞或位移。
 public class TextParticle extends Particle {
@@ -26,6 +28,7 @@ public class TextParticle extends Particle {
 	private boolean japaneseGlyphs;
 	private long playbackTicks;
 	private double[] maximumScales;
+	private float[] previousRolls;
 
 	public TextParticle(ClientLevel level, TextParticleSnapshot snapshot) {
 		super(level, snapshot.position().x(), snapshot.position().y(), snapshot.position().z());
@@ -45,8 +48,10 @@ public class TextParticle extends Particle {
 		}
 
 		if (snapshot.startedTick() != next.startedTick()) {
+			previousRolls = null;
 			playbackTicks = Math.max(0, level.getGameTime() - next.startedTick());
 		}
+		if (snapshot.uprightAlongBaseline() != next.uprightAlongBaseline()) previousRolls = null;
 
 		snapshot = next;
 		maximumScales = null;
@@ -82,6 +87,7 @@ public class TextParticle extends Particle {
 		}
 
 		layout = TextParticleLayout.create(minecraft.font, snapshot.text(), snapshot.outlineColor());
+		previousRolls = null;
 		language = currentLanguage;
 		layoutEpoch = TextParticleClient.layoutEpoch();
 		unicodeFont = currentUnicode;
@@ -109,7 +115,7 @@ public class TextParticle extends Particle {
 		setBoundingBox(new AABB(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius));
 	}
 
-	public void extract(Vec3 camera, float fallbackYaw, float partialTick, List<TextParticleGroup.Draw> draws) {
+	public void extract(Vec3 camera, Vector3fc cameraRight, float fallbackYaw, float partialTick, List<TextParticleGroup.Draw> draws) {
 		double elapsed = playbackTicks + partialTick;
 		var rotation = snapshot.rotation();
 		float unit = snapshot.size() / layout.lineHeight();
@@ -117,6 +123,11 @@ public class TextParticle extends Particle {
 		var base = GlyphBillboard.baseline(relativeX, relativeY, relativeZ, (float) Math.toRadians(rotation.x()),
 				(float) Math.toRadians(rotation.y()), (float) Math.toRadians(rotation.z()), unit);
 		int light = getLightCoords(partialTick);
+		boolean aligned = snapshot.faceCameraPerGlyph() && snapshot.uprightAlongBaseline();
+		if (aligned && previousRolls == null) {
+			previousRolls = new float[layout.glyphs().size()];
+			Arrays.fill(previousRolls, Float.NaN);
+		}
 
 		for (int index = 0; index < layout.glyphs().size(); index++) {
 			double delay = revealRank(index) * (double) snapshot.characterIntervalTicks();
@@ -134,6 +145,7 @@ public class TextParticle extends Particle {
 			var pose = snapshot.faceCameraPerGlyph() ? GlyphBillboard.face(base, glyph.x(), glyph.y(), unit, fallbackYaw)
 					: new Matrix4f(base).translate(glyph.x(), glyph.y(), 0);
 			var frame = new GlyphFrame(angles, scale, (float) age, snapshot.entranceTicks(), 1, 0);
+			if (aligned) previousRolls[index] = GlyphBillboard.alignUpright(pose, base, cameraRight, (float) Math.toRadians(angles.z()), previousRolls[index]);
 			for (var mesh : glyph.meshes()) {
 				draws.add(new TextParticleGroup.Draw(mesh, pose, light, frame));
 			}

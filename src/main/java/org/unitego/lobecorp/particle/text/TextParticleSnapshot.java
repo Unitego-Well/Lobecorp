@@ -21,7 +21,7 @@ import java.util.UUID;
 public record TextParticleSnapshot(UUID id, long revision, long startedTick, Component text, Vec3 position,
                                    Vec3 rotation, float size, TextRevealMode revealMode, int characterIntervalTicks,
                                    TextGlyphAnimation animation, Map<Integer, TextGlyphAnimation> characterAnimations,
-		                           int outlineColor, boolean faceCameraPerGlyph, int entranceTicks) {
+		                           int outlineColor, boolean faceCameraPerGlyph, int entranceTicks, boolean uprightAlongBaseline) {
 	private static final String INVALID_SIZE = "文本单字字号必须是有限正数";
 	private static final String INVALID_INTERVAL = "文本逐字间隔至少为一 tick";
 	private static final String INVALID_VECTOR = "文本位置和旋转必须为有限数值";
@@ -46,7 +46,8 @@ public record TextParticleSnapshot(UUID id, long revision, long startedTick, Com
 					.forGetter(TextParticleSnapshot::characterAnimations),
 			Codec.INT.fieldOf("outline_color").forGetter(TextParticleSnapshot::outlineColor),
 			Codec.BOOL.optionalFieldOf("face_camera_per_glyph", false).forGetter(TextParticleSnapshot::faceCameraPerGlyph),
-			Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("entrance_ticks", 0).forGetter(TextParticleSnapshot::entranceTicks)
+			Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("entrance_ticks", 0).forGetter(TextParticleSnapshot::entranceTicks),
+			Codec.BOOL.optionalFieldOf("upright_along_baseline", false).forGetter(TextParticleSnapshot::uprightAlongBaseline)
 	).apply(instance, TextParticleSnapshot::new));
 	public static final StreamCodec<RegistryFriendlyByteBuf, TextParticleSnapshot> STREAM_CODEC =
 			ByteBufCodecs.fromCodecWithRegistries(CODEC);
@@ -84,6 +85,14 @@ public record TextParticleSnapshot(UUID id, long revision, long startedTick, Com
 
 	private static DataResult<Float> validateSize(float size) {
 		return Float.isFinite(size) && size > 0 ? DataResult.success(size) : DataResult.error(() -> INVALID_SIZE);
+	}
+
+	public TextParticleSnapshot(UUID id, long revision, long startedTick, Component text, Vec3 position,
+	                            Vec3 rotation, float size, TextRevealMode revealMode, int characterIntervalTicks,
+	                            TextGlyphAnimation animation, Map<Integer, TextGlyphAnimation> characterAnimations,
+	                            int outlineColor, boolean faceCameraPerGlyph, int entranceTicks) {
+		this(id, revision, startedTick, text, position, rotation, size, revealMode, characterIntervalTicks,
+				animation, characterAnimations, outlineColor, faceCameraPerGlyph, entranceTicks, false);
 	}
 
 	private static DataResult<Vec3> validateVector(Vec3 vector) {

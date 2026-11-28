@@ -27,6 +27,7 @@ public class TextParticleInstance {
 	private TextGlyphAnimation animation = TextGlyphAnimation.NONE;
 	private int outlineColor = 0xff181820;
 	private boolean faceCameraPerGlyph;
+	private boolean uprightAlongBaseline;
 	private int entranceTicks;
 	private long revision;
 	private long startedTick;
@@ -173,8 +174,13 @@ public class TextParticleInstance {
 	}
 
 	public void setGlyphPresentation(boolean faceCameraPerGlyph, int entranceTicks) {
-		if (removed || entranceTicks < 0 || this.faceCameraPerGlyph == faceCameraPerGlyph && this.entranceTicks == entranceTicks) return;
+		setGlyphPresentation(faceCameraPerGlyph, entranceTicks, false);
+	}
+
+	public void setGlyphPresentation(boolean faceCameraPerGlyph, int entranceTicks, boolean uprightAlongBaseline) {
+		if (removed || entranceTicks < 0 || this.faceCameraPerGlyph == faceCameraPerGlyph && this.entranceTicks == entranceTicks && this.uprightAlongBaseline == uprightAlongBaseline) return;
 		this.faceCameraPerGlyph = faceCameraPerGlyph;
+		this.uprightAlongBaseline = uprightAlongBaseline;
 		this.entranceTicks = entranceTicks;
 		changed(false);
 	}
@@ -192,7 +198,7 @@ public class TextParticleInstance {
 	/// 快照组件与实例内的可变组件树隔离，调用者不能通过快照修改实例。
 	public TextParticleSnapshot snapshot() {
 		return new TextParticleSnapshot(id, revision, startedTick, copyText(text), position, rotation, size,
-				revealMode, characterIntervalTicks, animation, characterAnimations, outlineColor, faceCameraPerGlyph, entranceTicks);
+				revealMode, characterIntervalTicks, animation, characterAnimations, outlineColor, faceCameraPerGlyph, entranceTicks, uprightAlongBaseline);
 	}
 
 	private void changed(boolean restart) {

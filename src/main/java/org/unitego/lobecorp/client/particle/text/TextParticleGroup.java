@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import org.jspecify.annotations.NullMarked;
 
@@ -29,6 +30,7 @@ public class TextParticleGroup extends ParticleGroup<TextParticle> {
 	@Override
 	public ParticleGroupRenderState extractRenderState(Frustum frustum, Camera camera, float partialTickTime) {
 		var draws = new ArrayList<Draw>();
+		var cameraRight = new Vector3f(1, 0, 0).rotate(camera.rotation());
 		for (var particle : particles) {
 			if (!particle.isAlive()) {
 				continue;
@@ -36,7 +38,7 @@ public class TextParticleGroup extends ParticleGroup<TextParticle> {
 
 			particle.ensureLayout();
 			if (frustum.isVisible(particle.getBoundingBox())) {
-				particle.extract(camera.position(), (float) Math.toRadians(180 - camera.yRot()), partialTickTime, draws);
+				particle.extract(camera.position(), cameraRight, (float) Math.toRadians(180 - camera.yRot()), partialTickTime, draws);
 			}
 		}
 

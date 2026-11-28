@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.text;
 
 import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
@@ -29,7 +30,7 @@ class MaskedGlyphTest {
 				(left, top, color, shadow) -> glyph.createGlyph(left, top, color, shadow, style, 0, 0), provider::effect, output::add));
 		assertEquals(9, output.size());
 		for (var drawn : output) assertSame(rectangle, assertInstanceOf(MaterialGlyph.class, drawn).surface());
-		assertEquals(shader, ((MaterialGlyph) output.getLast()).shader());
+		assertEquals(List.of(shader), ((MaterialGlyph) output.getLast()).shaders());
 		verify(provider.effect()).createEffect(0, 0, 7, 8, 0, -1, 0, 0);
 	}
 }

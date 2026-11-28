@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.text;
 
 import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonParser;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.RegistryAccess;
@@ -14,6 +15,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TextEffectTest {
+	@Test void shaderStackCodecPreservesOrderStrengthAndLegacyDefaults() {
+		var old = TextLayer.SHADER.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"shader\":\"lobecorp:scanline\"}")).getOrThrow();
+		assertEquals(TextBlend.REPLACE, old.blend());
+		assertEquals(1F, old.strength());
+		var stack = List.<TextLayer>of(old, new TextLayer.Shader(old.id(), 1, TextBlend.NORMAL, 0.5F));
+		var codec = TextLayer.CODEC.listOf();
+		assertEquals(stack, codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, stack).getOrThrow()).getOrThrow());
+		assertThrows(IllegalArgumentException.class, () -> new TextLayer.Shader(old.id(), 0, TextBlend.ADD, Float.NaN));
+	}
 	@Test
 	void materialLayersSurviveNetworkAndKeepSourceText() {
 		var shader = new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 3);

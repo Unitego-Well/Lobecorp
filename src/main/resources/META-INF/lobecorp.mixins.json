@@ -45,6 +45,7 @@
 	"client": [
 		"text.PreparedGlyphMixin",
 		"text.GlyphBufferMixin",
+		"text.WorldGlyphProgramMixin",
 		"text.FontProviderAccess",
 		"text.TextRenderTypeAccess",
 		"text.TextRenderSetupMixin",

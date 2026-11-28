@@ -187,6 +187,7 @@ public final class TextShaderRegistry {
 		var pipeline = select(program, original.pipeline());
 		if (pipeline == original.pipeline()) return original;
 		return WORLD.computeIfAbsent(original, ignored -> new HashMap<>()).computeIfAbsent(pipeline, selected -> {
+			WorldGlyphPrograms.mark(selected);
 			var setup = ((TextRenderTypeAccess) (Object) original).lobecorp$textState();
 			return RenderType.create(selected.getLocation().toString(), ((TextPipelineCopy) (Object) setup).lobecorp$copyPipeline(selected));
 		});

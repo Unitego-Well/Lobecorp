@@ -7,13 +7,26 @@ description: Lobecorp Photon 特效制作、编辑器与资源事务、命名动
 
 先明确目标是资源制作、系统实现还是已有结果核查。输入为当前工作区、目标工程或资源、预期表现与授权范围。涉及 MCP 编辑时必读[事务顺序](../../../docs/tooling/photon/photon-effect-mcp-api.md#使用顺序)，实际连接须核对 `effect_capabilities` 和 `effect_state`。涉及运行实例、截图、输入或 Debug 时转到[游戏操控技能](../lobecorp-game-control/SKILL.md)准备目标环境。
 
+## 编辑器入口与现行边界
+
+- **原生入口** `/photon_editor`：保留 Photon 原生界面，隐藏项目扩展对象与命名动画专用轨道。
+- **扩展入口** `/lobecorp photon_editor`：
+  - `视图`：`命名动画工作区`（含工程预览轨道 `lobecorp_animation_preview`，发布 FX 时排除），开启性能诊断属性时附带 `性能分析`。
+  - `工具`：按 **曲线与关键帧**、**预览与播放控制**（支持动态一键关闭区间循环/独显/临时参数覆盖，含 `BeamEmitter` 宽度与长度预览及左上角状态徽标）、**发射器批处理与诊断**（分组批量修改、9 类本地化模块剪贴板与预设库、材质/渲染诊断）、**快捷键与使用指南** 分组。
+  - **上下文与检视器**：`ActivatorTrack` 右键与右侧检视器直达激活行为配置；`RendererSetting` 保留原生 `Layer` / `Order` 并提供 `视线深度排序` 与 `不透明像素遮挡`；内部形状 `lobecorp_spacetime_rift_rim` 在普通粒子下拉菜单隐藏。
+  - 原激光组合工作区、`.mfxlib` 特效库面板、重复工程预览弹窗与裸 `"NBT"` 规则弹窗已移除，不再向通用编辑器添加单一实体硬编码。
+
+## 按需读取
+
 | 当前任务 | 按需读取 |
 |---|---|
 | 特效设计、分层、复刻参考或渲染问题 | [制作经验](../../../docs/reference/effects/effect-authoring-lessons.md)、[具体特效契约](../../../docs/systems/effects/README.md) |
-| 原生和扩展编辑器、发射器、命名动画、运行实例 | [Photon 系统契约](../../../docs/systems/photon/README.md) |
-| 普通 FX 分段、释放段与速度曲线 | 先暂停并读取工程版本，通过编辑事务保存时间轴，再播放并回读实际切段位置。参数见[分段与速度曲线](../../../docs/tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)，改动验证见[Photon 专项回归](../../../docs/standards/workflow/game-testing.md#photon-专项回归)。 |
+| 原生和扩展编辑器、发射器、命名动画、运行实例 | [Photon 系统契约](../../../docs/systems/photon/README.md)、[光子编辑器](../../../docs/systems/photon/photon-editor.md) |
+| 普通 FX 分段、释放段与速度曲线 | 先暂停并读取工程版本，通过编辑事务保存时间轴，再播放并回读实际切段位置。参数见[分段与速度曲线](../../../docs/tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)，改动验证见[Photon 专项回归](../../../docs/standards/validation-and-testing.md#photon-专项回归)。 |
 | 工程事务、资源路径、保存导出与 MCP 调试 | [Photon 工具手册](../../../docs/tooling/photon/README.md)，写入按实际能力、工程身份和 revision 执行 |
 | 视觉对照及性能证据 | [性能工具](../../../docs/tooling/photon/photon-performance-tool.md)、[采集与离线分析脚本](../../../tools/photon/performance/README.md) |
 | 规划或追溯 | [Photon 设计](../../../docs/design/photon/README.md)、[Photon 历史与证据](../../../docs/records/photon/README.md) |
 
-制作与视觉对照使用透视视角，核对比例、方向、阶段与实际运行对象。保存、导出、运行表现和性能分别验收。常规采集优先复用已核对的脚本入口，先按手册识别预览、离线审计与显式运行参数。游戏启动、采集、编辑和写入须在本轮授权内。遇到缺失能力、未知参数或未约定变更，按[停问规则](../../../docs/standards/workflow/preparation.md#开始任务前)暂停相关操作。
+## 验收与约束
+
+制作与视觉对照使用透视视角，核对比例、方向、阶段与实际运行对象。静态诊断、编译（不打包）、DataGen、纯 JVM 测试、保存/导出与实机视觉表现分别验收，互不替代。游戏启动、采集、编辑和写入须在本轮授权内。遇到缺失能力、未知参数或未约定变更，按[停问规则](../../../docs/standards/workflow-and-workspace.md#开始任务前)暂停相关操作。

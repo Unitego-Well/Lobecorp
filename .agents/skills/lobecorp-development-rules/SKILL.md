@@ -9,8 +9,8 @@ description: Lobecorp 项目代码规范统一入口；按必读、条件必读�
 
 ## 必读：Java 源码修改
 
-1. 读取[Java 与包规范](../../../docs/standards/development/java-and-packages.md)中常量与可见性、成员排列、接口命名、注释、方法与代码块、包与职责分类，以及本次改动涉及的其他章节。
-2. 读取[Java 25 语法与注释规范](../../../docs/standards/development/java-25-language-and-comments.md)，按本次代码适用范围执行；格式配置以[项目 EditorConfig](../../../.editorconfig)为准。
+1. 读取[Java 与包规范](../../../docs/standards/java-and-architecture.md)中常量与可见性、成员排列、接口命名、注释、方法与代码块、包与职责分类，以及本次改动涉及的其他章节。
+2. 读取[Java 25 语法与注释规范](../../../docs/standards/java-and-architecture.md)，按本次代码适用范围执行；格式配置以[项目 EditorConfig](../../../.editorconfig)为准。
 3. 已读且未变化的正文不重复读取；本技能、索引和示例不替代规范正文。
 4. 代码检查、IDE 诊断或 IDEA 连接异常时，按下方 IDEA 专项流程读取对应宿主技能；不得用 Rider 结果替代 IDEA 结果。
 
@@ -20,22 +20,22 @@ description: Lobecorp 项目代码规范统一入口；按必读、条件必读�
 
 | 任务涉及 | 必须补读 |
 |---|---|
-| 注册声明、注册项引用、延迟包装或定义扩展 | [注册设计与审查](../lobecorp-registration-design/SKILL.md)；[注册引用与定义设计](../../../docs/standards/development/java-and-packages.md#注册引用与定义设计) |
-| 翻译键、名称与 DataGen 翻译 | [翻译归属](../../../docs/standards/development/java-and-packages.md#翻译归属)；涉及 Encounter 时另读其翻译登记章节 |
-| Encounter、Horde、具体玩法及其归属 | [Encounter 结构规范](../../../docs/standards/development/encounter-structure.md) |
-| 实体、AI、技能、动画、同步或星束命中 | [实体、技能与表现契约](../../../docs/standards/development/entity-contracts.md)的相关章节 |
+| 注册声明、注册项引用、延迟包装或定义扩展 | [注册设计与审查](../lobecorp-registration-design/SKILL.md)；[注册引用与定义设计](../../../docs/standards/java-and-architecture.md#注册引用与定义设计) |
+| 翻译键、名称与 DataGen 翻译 | [翻译归属](../../../docs/standards/java-and-architecture.md#翻译归属)；涉及 Encounter 时另读其翻译登记章节 |
+| Encounter、Horde、具体玩法及其归属 | [Encounter 结构规范](../../../docs/standards/domain-contracts.md) |
+| 实体、AI、技能、动画、同步或星束命中 | [实体、技能与表现契约](../../../docs/standards/domain-contracts.md)的相关章节 |
 | 事件订阅、监听或分发 | [事件监听规范](../../../docs/systems/core/events.md#订阅规则) |
-| 新增或调整 API、系统、抽象、接口或依赖 | [接口与依赖复用](../../../docs/standards/development/api-reuse.md) |
-| Bench、Mixin 或相关辅助类 | [Bench、Mixin 与辅助类](../../../docs/standards/development/java-and-packages.md#benchmixin-与辅助类) |
+| 新增或调整 API、系统、抽象、接口或依赖 | [接口与依赖复用](../../../docs/standards/java-and-architecture.md) |
+| Bench、Mixin 或相关辅助类 | [Bench、Mixin 与辅助类](../../../docs/standards/java-and-architecture.md#benchmixin-与辅助类) |
 | IDEA 连接、索引或工具缺失 | [连接核对与恢复后验证](references/idea-validation.md#连接核对与恢复后验证) |
 | IDEA 代码检查、Java 诊断或语义验证 | [诊断与规范检查](references/idea-validation.md#诊断与规范检查) |
 | IDEA 外部修改后的链接或配置核对 | [工具与状态核对](references/idea-validation.md#工具与状态核对) |
 
 ## 按需读取
 
-- [开发规范索引](../../../docs/standards/development/README.md)按主题列出正文；[代码规范示例](../../../docs/standards/development/code-examples.md)提供对应源码片段与路径，按需要查阅。示例只说明局部写法，不代表整个文件符合规范。
+- [开发规范索引](../../../docs/standards/README.md)按主题列出正文；[代码规范示例](../../../docs/standards/code-examples.md)提供对应源码片段与路径，按需要查阅。示例只说明局部写法，不代表整个文件符合规范。
 - 从[系统索引](../../../docs/systems/README.md)选择与任务相关的系统契约，并核对实际源码；目标规范不等于迁移完成。
-- 工具、运行或过程文档按[项目入口](../../../AGENTS.md)选择；涉及游戏开发启动与测试窗口时，读取[测试窗口原生最大化](../../../docs/standards/workflow/game-testing.md#测试窗口原生最大化)。
+- 工具、运行或过程文档按[项目入口](../../../AGENTS.md)选择；涉及游戏开发启动与测试窗口时，读取[测试窗口原生最大化](../../../docs/standards/validation-and-testing.md#测试窗口原生最大化)。
 
 ## IDEA 代码验证流程
 

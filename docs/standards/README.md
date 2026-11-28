@@ -1,10 +1,12 @@
-# 项目规范
+# Lobecorp 项目规范
 
-维护：2026-11-10。项目只维护自身约束；通用授权、沟通和执行按[项目入口](../../AGENTS.md)所指共享协议。技能与索引引用正文，不复制条款。
+维护：2026-11-28。本目录只维护 Lobecorp 项目自身约束；通用沟通、授权与模型规则见全局 `~/.agents/AGENTS.md`。技能与入口只做导航，不复制条款。
 
-| 分类 | 入口 |
+| 规范文档 | 适用范围 |
 |---|---|
-| 开发与领域 | [Java、包、Encounter 和实体契约](development/README.md) |
-| 项目流程 | [工具边界、场景保护和收尾](workflow/README.md) |
-| 专项协作 | [DS 调用与执行](collaboration/README.md) |
-| 文档治理 | [归属、生命周期和提交边界](documentation/README.md) |
+| [Java 与架构规范](java-and-architecture.md) | 包结构、Java 25、导入/修饰符、注册与 API 复用（必读） |
+| [代码示例附录](code-examples.md) | 常见 Java 25、注册与领域代码范例（按需查阅） |
+| [领域契约](domain-contracts.md) | Encounter 结构、实体技能、碰撞与动画同步契约 |
+| [流程与工作区](workflow-and-workspace.md) | 任务准备、IDEA Git/MCP 优先、每阶段自动提交与工作区保护 |
+| [验证与测试](validation-and-testing.md) | 静态检查、编译、Data、游戏实机控制与视觉验收分层 |
+| [项目文档规范](documentation.md) | 文档归属、变更记录、问题清单与提交脱敏红线 |

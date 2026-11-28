@@ -10,4 +10,8 @@ public interface IScreenParticleContent {
 	float height();
 
 	void extract(GuiGraphicsExtractor graphics, float opacity);
+
+	default void extract(GuiGraphicsExtractor graphics, float opacity, float highlight) {
+		extract(graphics, opacity);
+	}
 }

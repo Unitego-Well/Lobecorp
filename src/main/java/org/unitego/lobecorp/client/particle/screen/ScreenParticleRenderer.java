@@ -197,11 +197,16 @@ public class ScreenParticleRenderer {
 			pose.rotate(shakeAngle);
 			pose.scale(scale);
 			if (intersectsScreen(pose, content.width(), content.height())) {
-				content.extract(graphics, opacity);
+				content.extract(graphics, opacity, number ? appearanceHighlight(age) : 0);
 			}
 		} finally {
 			pose.popMatrix();
 		}
+	}
+
+	static float appearanceHighlight(float age) {
+		float remaining = 1 - Mth.clamp(age / 5F, 0, 1);
+		return 0.48F * remaining * remaining;
 	}
 
 	private static float damageScale(float ratio) {

@@ -11,7 +11,8 @@ import org.joml.Matrix4fc;
 import org.unitego.lobecorp.text.TextLayer;
 import java.util.List;
 
-public record MaterialGlyph(TextRenderable surface, Style style, List<TextLayer.Shader> shaders) implements TextRenderable.Styled {
+public record MaterialGlyph(TextRenderable surface, Style style, List<TextLayer.Shader> shaders, boolean outline) implements TextRenderable.Styled {
+	public MaterialGlyph(TextRenderable surface, Style style, List<TextLayer.Shader> shaders) { this(surface, style, shaders, false); }
 	public MaterialGlyph { shaders = List.copyOf(shaders); }
 	@Override public void render(Matrix4fc pose, VertexConsumer vertices, int light, boolean flat) { surface.render(pose, vertices, light, flat); }
 	@Override public RenderType renderType(Font.DisplayMode mode) { return renderType(mode, false); }

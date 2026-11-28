@@ -90,7 +90,7 @@ entityId、runtimeId、startGameTime、durationTicks；[QueenConvergentParticleO
 
 [DamageParticles](../../../src/main/java/org/unitego/lobecorp/particle/damage/DamageParticles.java) 在服务端伤害结算后广播一次通知；客户端以固定世界发生点逐帧投影到 GUI，只有当前客户端玩家自己的近战改用屏幕中心。文本和纹理由同一内容接口包装，寿命、同来源／同目标／同伤害类型的滑动窗口合并与对象池统一由 `ScreenParticles` 管理。
 
-此系统提交 GUI 渲染状态，不创建世界 `Particle` 或展示实体。文本复用已有字形捕获与八方向描边缓存，并按 GUI 材质聚合；动画只变换二维 pose 和透明度。配置、精确命中点来源、投影与遮挡限制以及公开调用示例见[屏幕伤害粒子](screen-damage-particles.md)。
+此系统提交 GUI 渲染状态，不创建世界 `Particle` 或展示实体。世界字幕与屏幕数字均捕获字体系统生成的正文与边缘，不再复制网格追加第二套轮廓。屏幕数字按 GUI 材质聚合，首次出现时只提亮正文。默认样式、覆盖规则和人工验收见[文字特效](text-effects.md#世界字幕与伤害数字)；配置、投影与遮挡限制见[屏幕伤害粒子](screen-damage-particles.md)。
 
 ## 女皇粒子系列
 

@@ -58,7 +58,7 @@ public class TextParticle extends Particle {
 	public void tick() {
 		playbackTicks++;
 		ensureLayout();
-		var refreshed = layout.refreshObfuscated(Minecraft.getInstance().font, snapshot.outlineColor());
+		var refreshed = layout.refreshAnimated(Minecraft.getInstance().font);
 		if (refreshed != layout) {
 			layout = refreshed;
 			updateBounds();

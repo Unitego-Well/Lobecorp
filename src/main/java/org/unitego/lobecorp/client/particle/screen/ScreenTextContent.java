@@ -16,6 +16,10 @@ import net.minecraft.locale.Language;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.ARGB;
+import org.unitego.lobecorp.client.particle.text.ParticleTextStyle;
+import org.unitego.lobecorp.client.visual.text.MaterialGlyph;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
@@ -42,7 +46,9 @@ public class ScreenTextContent implements IScreenParticleContent {
 	private @Nullable Language language;
 	private boolean unicode;
 	private boolean japanese;
-	private boolean obfuscated;
+	private boolean animated;
+	private List<FormattedCharSequence> lines = List.of();
+	private int[] lineWidths = new int[0];
 	private long epoch = -1;
 	private long preparedTick = Long.MIN_VALUE;
 	private float width;
@@ -78,6 +84,11 @@ public class ScreenTextContent implements IScreenParticleContent {
 
 	@Override
 	public void extract(GuiGraphicsExtractor graphics, float opacity) {
+		extract(graphics, opacity, 0);
+	}
+
+	@Override
+	public void extract(GuiGraphicsExtractor graphics, float opacity, float highlight) {
 		ensurePrepared();
 		if (!(opacity > 0) || batches.isEmpty()) {
 			return;
@@ -98,7 +109,7 @@ public class ScreenTextContent implements IScreenParticleContent {
 		}
 
 		for (var batch : batches) {
-			graphics.submitGuiElementRenderState(new MeshState(pose, batch, Math.min(opacity, 1), scissor, bounds));
+			graphics.submitGuiElementRenderState(new MeshState(pose, batch, Math.min(opacity, 1), highlight, scissor, bounds));
 		}
 	}
 
@@ -109,7 +120,11 @@ public class ScreenTextContent implements IScreenParticleContent {
 		boolean currentJapanese = minecraft.options.japaneseGlyphVariants().get();
 		long tick = minecraft.level == null ? Long.MIN_VALUE : minecraft.level.getGameTime();
 		if (epoch == reloadEpoch && cachedFont == minecraft.font && language == currentLanguage
-				&& unicode == currentUnicode && japanese == currentJapanese && (!obfuscated || preparedTick == tick)) {
+				&& unicode == currentUnicode && japanese == currentJapanese) {
+			if (animated && preparedTick != tick) {
+				preparedTick = tick;
+				prepare(cachedFont);
+			}
 			return;
 		}
 
@@ -119,30 +134,28 @@ public class ScreenTextContent implements IScreenParticleContent {
 		japanese = currentJapanese;
 		epoch = reloadEpoch;
 		preparedTick = tick;
+		lines = cachedFont.split(text, Integer.MAX_VALUE);
+		lineWidths = lines.stream().mapToInt(cachedFont::width).toArray();
 		prepare(cachedFont);
 	}
 
 	private void prepare(Font font) {
 		var preparedPieces = new ArrayList<Piece>();
-		var lines = font.split(text, Integer.MAX_VALUE);
 		float lineTop = -lines.size() * font.lineHeight / 2F;
 		float logicalWidth = 0;
-		obfuscated = false;
-		for (var line : lines) {
-			float lineWidth = font.width(line);
+		animated = false;
+		for (int indexLine = 0; indexLine < lines.size(); indexLine++) {
+			var line = lines.get(indexLine);
+			float lineWidth = lineWidths[indexLine];
 			logicalWidth = Math.max(logicalWidth, lineWidth);
-			var prepared = font.prepareText(line, -lineWidth / 2, lineTop, DEFAULT_TEXT_COLOR, false, false, 0);
+			FormattedCharSequence styled = sink -> line.accept((index, style, codepoint) ->
+					sink.accept(index, ParticleTextStyle.outline(style, outlineColor), codepoint));
+			var prepared = font.prepareText(styled, -lineWidth / 2, lineTop, DEFAULT_TEXT_COLOR, false, false, 0);
 			prepared.visit(new Font.GlyphVisitor() {
 				@Override
 				public void acceptGlyph(TextRenderable.Styled glyph) {
-					obfuscated |= glyph.style().isObfuscated();
-					var mesh = capture(glyph);
-					if (outlineColor != 0) {
-						preparedPieces.add(new Piece(glyph, mesh.createOutline(
-								() -> glyph.renderType(Font.DisplayMode.NORMAL, false), outlineColor), true));
-					}
-
-					preparedPieces.add(new Piece(glyph, mesh, false));
+					animated |= ParticleTextStyle.animated(glyph.style());
+					preparedPieces.add(new Piece(glyph, capture(glyph), glyph instanceof MaterialGlyph material && material.outline()));
 				}
 
 				@Override
@@ -238,7 +251,7 @@ public class ScreenTextContent implements IScreenParticleContent {
 	private record Batch(Material material, TextureSetup texture, List<Piece> pieces) {
 	}
 
-	private record MeshState(Matrix3x2fc pose, Batch batch, float opacity, @Nullable ScreenRectangle scissorArea,
+	private record MeshState(Matrix3x2fc pose, Batch batch, float opacity, float highlight, @Nullable ScreenRectangle scissorArea,
 	                         ScreenRectangle bounds) implements GuiElementRenderState {
 
 		@Override
@@ -262,6 +275,7 @@ public class ScreenTextContent implements IScreenParticleContent {
 					float x = vertices[offset];
 					float y = vertices[offset + 1];
 					int color = colors[index];
+					if (highlight > 0 && !piece.outline()) color = ARGB.srgbLerp(highlight, color, color | 0xffffff);
 					int alpha = Math.round((color >>> 24) * opacity);
 					buffer.addVertex(pose.m00() * x + pose.m10() * y + pose.m20(),
 									pose.m01() * x + pose.m11() * y + pose.m21(), 0)

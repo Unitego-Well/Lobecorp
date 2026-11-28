@@ -25,7 +25,7 @@ public class TextParticleInstance {
 	private TextRevealMode revealMode = TextRevealMode.DIRECT;
 	private int characterIntervalTicks = DEFAULT_CHARACTER_INTERVAL_TICKS;
 	private TextGlyphAnimation animation = TextGlyphAnimation.NONE;
-	private int outlineColor;
+	private int outlineColor = 0xff181820;
 	private long revision;
 	private long startedTick;
 	private boolean removed;

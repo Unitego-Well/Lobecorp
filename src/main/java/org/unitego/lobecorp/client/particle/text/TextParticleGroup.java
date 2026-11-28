@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import org.joml.Matrix4f;
+import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ public class TextParticleGroup extends ParticleGroup<TextParticle> {
 
 			particle.ensureLayout();
 			if (frustum.isVisible(particle.getBoundingBox())) {
-				particle.extract(camera.position(), partialTickTime, draws);
+				particle.extract(camera.position(), (float) Math.toRadians(180 - camera.yRot()), partialTickTime, draws);
 			}
 		}
 
@@ -50,7 +51,7 @@ public class TextParticleGroup extends ParticleGroup<TextParticle> {
 	}
 
 	/// 每帧矩阵是提取阶段创建的快照，提交回调不再访问粒子或客户端 tick 状态。
-	public record Draw(TextGlyphMesh mesh, Matrix4f pose, int light) {
+	public record Draw(TextParticleLayout.Surface mesh, Matrix4f pose, int light, GlyphFrame frame) {
 	}
 
 	private record Batch(RenderType type, List<Draw> draws) {
@@ -59,7 +60,9 @@ public class TextParticleGroup extends ParticleGroup<TextParticle> {
 			var pose = new Matrix4f();
 			for (var draw : draws) {
 				base.pose().mul(draw.pose(), pose);
-				draw.mesh().render(pose, buffer, draw.light());
+				var surface = draw.mesh();
+				pose.translate(-surface.centerX(), -surface.centerY(), 0);
+				surface.glyph().render(pose, buffer, draw.light(), false, draw.frame(), surface.centerX(), surface.centerY());
 			}
 		}
 	}

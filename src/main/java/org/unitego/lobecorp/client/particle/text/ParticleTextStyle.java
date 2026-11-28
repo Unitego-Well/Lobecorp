@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Style;
 import org.unitego.lobecorp.text.ITextEffectStyle;
-import org.unitego.lobecorp.text.TextEffect;
 import org.unitego.lobecorp.text.TextLayer;
 
 public final class ParticleTextStyle {
@@ -21,7 +20,6 @@ public final class ParticleTextStyle {
 		return access.lobecorp$withEffects(combined);
 	}
 	public static boolean animated(Style style) {
-		var layers = ITextEffectStyle.of(style).lobecorp$effects();
-		return style.isObfuscated() || layers != null && (layers.contains(TextEffect.SHINE) || layers.contains(TextEffect.WAVE));
+		return style.isObfuscated();
 	}
 }

@@ -7,7 +7,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 
 public sealed interface TextLayer permits TextEffect, TextLayer.Outline, TextLayer.Shader {
-	Codec<Outline> OUTLINE = Codec.intRange(0, 0xffffff).fieldOf("outline").xmap(Outline::new, Outline::rgb).codec();
+	Codec<Outline> OUTLINE = RecordCodecBuilder.create(instance -> instance.group(
+			Codec.intRange(0, 0xffffff).fieldOf("outline").forGetter(Outline::rgb),
+			Codec.BOOL.optionalFieldOf("font_offset", false).forGetter(Outline::fontOffset)
+	).apply(instance, Outline::new));
 	Codec<Shader> SHADER = RecordCodecBuilder.create(instance -> instance.group(
 			Identifier.CODEC.fieldOf("shader").forGetter(Shader::id),
 			Codec.intRange(0, 15).optionalFieldOf("level", 0).forGetter(Shader::level),
@@ -22,7 +25,8 @@ public sealed interface TextLayer permits TextEffect, TextLayer.Outline, TextLay
 				case Shader shader -> Either.right(Either.right(shader));
 			});
 
-	record Outline(int rgb) implements TextLayer {
+	record Outline(int rgb, boolean fontOffset) implements TextLayer {
+		public Outline(int rgb) { this(rgb, false); }
 		public Outline { if (rgb < 0 || rgb > 0xffffff) throw new IllegalArgumentException("RGB 超出范围"); }
 	}
 	record Shader(Identifier id, int level, TextBlend blend, float strength) implements TextLayer {

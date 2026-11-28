@@ -123,9 +123,9 @@ Java源码旧八参构造保留默认普通伤害；线格式最后用VarInt打�
 - [ScreenTextContent](../../../src/main/java/org/unitego/lobecorp/client/particle/screen/ScreenTextContent.java) 接受 `Component`，自然支持 `MutableComponent`；构造时通过 Component CODEC 深复制完整文本与样式，外部后续修改不改变已发射内容。含注册表引用的复杂样式使用当前客户端世界的序列化上下文。
 - [ScreenTextureContent](../../../src/main/java/org/unitego/lobecorp/client/particle/screen/ScreenTextureContent.java) 接受原生 `Identifier` 纹理、GUI 宽高和可选 ARGB tint，绘制完整 UV。其他内容可实现同一接口，不必伪装为文本。
 
-文本按行准备一次，复用 `TextGlyphMesh.Capture` 捕获局部几何，正文和八方向一像素描边使用同一次字形选择。按 GUI pipeline 与纹理聚合；常见单材质数字把轮廓和正文合在同一个状态，先轮廓后正文；多材质依赖准确 bounds 和原生 GUI 层排序。不逐字提交 `TextSubmit`，不为每个数字强制 `nextStratum`。
+文本按行准备一次，保留原字形和 GPU 输入，按 GUI pipeline 与图集聚合。正文和轮廓在同一个片段程序中处理，不需要轮廓批次；多材质仍依赖准确的绘制边界和原生 GUI 层排序。不逐字提交 `TextSubmit`，不为每个数字强制 `nextStratum`。
 
-字体／语言／Unicode／日文字形选项变化及 FONTS 重载后重建缓存；混淆、波浪与扫光按客户端世界 tick 刷新字形，不重新测宽换行。纹理视图或动态字体材质变化会重新分组。数字出生前五刻的提亮仅改变正文顶点色，不影响图标、边缘、运动或淡出。新描边由字体系统生成，粒子不再复制八份网格；详见[样式覆盖及验收](text-effects.md#世界字幕与伤害数字)。未进行性能实测。
+字体／语言／Unicode／日文字形选项变化及 FONTS 重载后重建缓存。只有混淆需要重新选字；波浪和扫光直接使用显卡时钟。纹理视图或材质变化会重新分组。数字出生前五刻的提亮在片段阶段作用于正文，不影响图标、边缘、运动或淡出。详见[样式覆盖及验收](text-effects.md#世界字幕与伤害数字)。未进行性能实测。
 
 提取时冻结二维矩阵、透明度、bounds、材质和稳定网格引用，延迟绘制不捕获可回收的池实例。自定义内容同样必须冻结提交状态，不能把随后会被修改或回收的数据直接交给渲染器。
 

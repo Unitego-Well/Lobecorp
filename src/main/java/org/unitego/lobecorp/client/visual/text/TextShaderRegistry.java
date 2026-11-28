@@ -32,11 +32,15 @@ public final class TextShaderRegistry {
 	private static final Map<RenderType, Map<RenderPipeline, RenderType>> WORLD = new WeakHashMap<>();
 	private static final Map<Identifier, LayerProgram> LAYERS = new HashMap<>();
 	private static final Map<Identifier, Optional<String>> BODIES = new HashMap<>();
-	private static final Map<RenderPipeline, Map<List<TextLayer.Shader>, RenderPipeline>> STACKS = new HashMap<>();
+	private static final Map<RenderPipeline, Map<GlyphProgram, RenderPipeline>> STACKS = new HashMap<>();
 	private static final Identifier TEMPLATE = Lobecorp.id("core/text_stack");
 	private static final Identifier VERTEX = Lobecorp.id("core/text_scanline");
 	private static int serial;
 	static {
+		registerLayer(GlyphProgram.GRADIENT.id(), Lobecorp.id("shaders/text/gradient.glsl"), 0);
+		registerLayer(GlyphProgram.SHINE.id(), Lobecorp.id("shaders/text/shine.glsl"), 0);
+		registerLayer(GlyphProgram.WAVE.id(), null, Lobecorp.id("shaders/text/wave.glsl"), 0, 1.5F);
+		registerSurfaceLayer(Lobecorp.id("cinematic_dissolve"), Lobecorp.id("shaders/text/cinematic_dissolve.glsl"), 0, 0.28F);
 		register(Lobecorp.id("scanline"), VERTEX, 3);
 		registerLayer(Lobecorp.id("scanline"), Lobecorp.id("shaders/text/scanline.glsl"), 3);
 		registerLayer(Lobecorp.id("amber"), Lobecorp.id("shaders/text/amber.glsl"), 3);
@@ -44,8 +48,36 @@ public final class TextShaderRegistry {
 	private TextShaderRegistry() {}
 
 	public static synchronized void registerLayer(Identifier id, Identifier body, int maxLevel) {
+		registerLayer(id, body, null, maxLevel);
+	}
+	public static synchronized void registerLayer(Identifier id, Identifier body, Identifier vertexBody, int maxLevel) {
+		registerLayer(id, body, vertexBody, maxLevel, 0);
+	}
+	public static synchronized void registerLayer(Identifier id, Identifier body, Identifier vertexBody, int maxLevel, float maxDisplacement) {
 		if (maxLevel < 0 || maxLevel > 15) throw new IllegalArgumentException("等级范围为 0 至 15");
-		if (LAYERS.putIfAbsent(id, new LayerProgram(body, maxLevel)) != null) throw new IllegalArgumentException("重复材质层：" + id);
+		if (body == null && vertexBody == null) throw new IllegalArgumentException("材质层至少需要一个阶段");
+		if (!Float.isFinite(maxDisplacement) || maxDisplacement < 0) throw new IllegalArgumentException("效果边界必须是有限非负值");
+		if (LAYERS.putIfAbsent(id, new LayerProgram(body, vertexBody, null, maxLevel, maxDisplacement, 0)) != null) throw new IllegalArgumentException("重复材质层：" + id);
+	}
+	public static synchronized void registerSurfaceLayer(Identifier id, Identifier body, int maxLevel, float lowerMargin) {
+		if (maxLevel < 0 || maxLevel > 15 || !Float.isFinite(lowerMargin) || lowerMargin < 0 || body == null) throw new IllegalArgumentException("无效的覆盖率材质");
+		if (LAYERS.putIfAbsent(id, new LayerProgram(null, null, body, maxLevel, 0, lowerMargin)) != null) throw new IllegalArgumentException("重复材质层：" + id);
+	}
+	static synchronized float lowerMargin(List<TextLayer.Shader> layers) {
+		float margin = 0;
+		for (var layer : layers) {
+			var program = LAYERS.get(layer.id());
+			if (program != null && layer.level() <= program.maxLevel) margin = Math.max(margin, program.lowerMargin);
+		}
+		return margin;
+	}
+	static synchronized float displacement(List<TextLayer.Shader> layers) {
+		float extent = 0;
+		for (var layer : layers) {
+			var program = LAYERS.get(layer.id());
+			if (program != null && layer.level() <= program.maxLevel) extent += layer.strength() * program.maxDisplacement;
+		}
+		return extent;
 	}
 
 	@SubscribeEvent public static void registerReload(AddClientReloadListenersEvent event) {
@@ -61,47 +93,69 @@ public final class TextShaderRegistry {
 		} catch (IOException missing) { return Optional.empty(); }
 	}
 
-	static synchronized RenderPipeline select(List<TextLayer.Shader> shaders, RenderPipeline vanilla) {
-		if (shaders.size() == 1) {
+	static synchronized RenderPipeline select(GlyphProgram program, RenderPipeline vanilla) {
+		if (!GlyphAttribute.AVAILABLE) return vanilla;
+		var shaders = program.layers();
+		boolean geometry = program.outlinePass() || program.outline() >= 0;
+		if (!geometry && shaders.size() == 1) {
 			var only = shaders.getFirst();
-			if (only.strength() == 1 && only.blend() == TextBlend.REPLACE && MATERIALS.containsKey(only.id())) return select(only, vanilla);
+			if (only.strength() == 1 && only.blend() == TextBlend.REPLACE && MATERIALS.containsKey(only.id()) && !LAYERS.containsKey(only.id())) return select(only, vanilla);
 		}
 		boolean intensity = vanilla == RenderPipelines.GUI_TEXT_INTENSITY || vanilla == RenderPipelines.TEXT_INTENSITY || vanilla == RenderPipelines.TEXT_INTENSITY_SEE_THROUGH;
 		boolean through = vanilla == RenderPipelines.TEXT_SEE_THROUGH || vanilla == RenderPipelines.TEXT_INTENSITY_SEE_THROUGH;
 		if (!intensity && !through && vanilla != RenderPipelines.GUI_TEXT && vanilla != RenderPipelines.TEXT && vanilla != RenderPipelines.TEXT_POLYGON_OFFSET) return vanilla;
 		var cache = STACKS.computeIfAbsent(vanilla, ignored -> new HashMap<>());
+		var cached = cache.get(program);
+		if (cached != null && cached != vanilla) return cached;
+		RenderPipeline base = vanilla;
+		{
+			var key = new GlyphProgram(List.of(), program.outline(), program.outlinePass());
+			if (cache.containsKey(key)) base = cache.get(key);
+			else if (cache.size() < 256) {
+				base = compile(key, vanilla, intensity, through);
+				cache.put(key, base);
+			}
+		}
 		var result = TextShaderComposer.lastValid(shaders, vanilla, accepted -> {
 			var layer = accepted.getLast();
 			var definition = LAYERS.get(layer.id());
 			if (definition == null || layer.level() > definition.maxLevel) return vanilla;
-			var candidate = cache.get(accepted);
+			var key = new GlyphProgram(accepted, program.outline(), program.outlinePass());
+			var candidate = cache.get(key);
 			if (candidate == null && cache.size() < 256) {
-				candidate = compile(accepted, vanilla, intensity, through);
-				cache.put(List.copyOf(accepted), candidate);
+				candidate = compile(key, vanilla, intensity, through);
+				cache.put(key, candidate);
 			}
 			return candidate;
 		});
-		if (result == vanilla) for (var layer : shaders.reversed()) {
+		if (result == vanilla && !geometry) for (var layer : shaders.reversed()) {
 			if (layer.strength() != 1 || layer.blend() != TextBlend.REPLACE || !MATERIALS.containsKey(layer.id())) continue;
 			var standalone = select(layer, vanilla);
 			if (standalone != vanilla) return standalone;
 		}
-		return result;
+		return result == vanilla ? base : result;
 	}
 
-	private static RenderPipeline compile(List<TextLayer.Shader> stack, RenderPipeline vanilla, boolean intensity, boolean through) {
+	private static RenderPipeline compile(GlyphProgram program, RenderPipeline vanilla, boolean intensity, boolean through) {
 		var manager = Minecraft.getInstance().getShaderManager();
-		String fragment = TextShaderComposer.compose(manager.getShader(TEMPLATE, ShaderType.FRAGMENT), stack,
-				id -> BODIES.computeIfAbsent(LAYERS.get(id).body, TextShaderRegistry::readBody).orElse(null));
-		if (fragment == null) return vanilla;
+		String fragment = TextShaderComposer.compose(manager.getShader(TEMPLATE, ShaderType.FRAGMENT), program.layers(),
+				id -> program.outlinePass() || LAYERS.get(id).body == null ? "" : BODIES.computeIfAbsent(LAYERS.get(id).body, TextShaderRegistry::readBody).orElse(null));
+		String vertex = TextShaderComposer.composeVertex(manager.getShader(TEMPLATE, ShaderType.VERTEX), program.layers(),
+				id -> LAYERS.get(id).vertex == null ? "" : BODIES.computeIfAbsent(LAYERS.get(id).vertex, TextShaderRegistry::readBody).orElse(null));
+		if (fragment == null || vertex == null) return vanilla;
+		String finalFragment = TextShaderComposer.surface(fragment, program.layers(),
+				id -> program.outlinePass() || LAYERS.get(id).surface == null ? "" : BODIES.computeIfAbsent(LAYERS.get(id).surface, TextShaderRegistry::readBody).orElse(null));
+		if (finalFragment == null) return vanilla;
 		var id = Lobecorp.id("generated/text_stack_" + serial++);
-		var builder = vanilla.toBuilder().withUniform("Globals", UniformType.UNIFORM_BUFFER).withLocation(id).withVertexShader(VERTEX).withFragmentShader(id);
+		var builder = vanilla.toBuilder().withUniform("Globals", UniformType.UNIFORM_BUFFER).withLocation(id).withVertexShader(id).withFragmentShader(id)
+				.withVertexFormat(GlyphVertices.FORMAT, vanilla.getVertexFormatMode());
+		if (program.outline() >= 0) builder.withShaderDefine("LC_OUTLINE", program.outline());
 		if (intensity) builder.withShaderDefine("INTENSITY");
 		if (!through) builder.withShaderDefine("LIT_FOG");
 		var pipeline = builder.build();
-		return RenderSystem.getDevice().precompilePipeline(pipeline, (key, type) -> key.equals(id) && type == ShaderType.FRAGMENT ? fragment : manager.getShader(key, type)).isValid() ? pipeline : vanilla;
+		return RenderSystem.getDevice().precompilePipeline(pipeline, (key, type) -> key.equals(id) ? (type == ShaderType.FRAGMENT ? finalFragment : vertex) : manager.getShader(key, type)).isValid() ? pipeline : vanilla;
 	}
-	private record LayerProgram(Identifier body, int maxLevel) {}
+	private record LayerProgram(Identifier body, Identifier vertex, Identifier surface, int maxLevel, float maxDisplacement, float lowerMargin) {}
 
 	public static synchronized void register(Identifier id, Identifier program, int maxLevel) {
 		if (maxLevel < 0 || maxLevel > 15) throw new IllegalArgumentException("等级范围为 0 至 15");
@@ -129,8 +183,8 @@ public final class TextShaderRegistry {
 		return RenderSystem.getDevice().precompilePipeline(variants[level]).isValid() ? variants[level] : vanilla;
 	}
 
-	static synchronized RenderType select(List<TextLayer.Shader> shaders, RenderType original) {
-		var pipeline = select(shaders, original.pipeline());
+	static synchronized RenderType select(GlyphProgram program, RenderType original) {
+		var pipeline = select(program, original.pipeline());
 		if (pipeline == original.pipeline()) return original;
 		return WORLD.computeIfAbsent(original, ignored -> new HashMap<>()).computeIfAbsent(pipeline, selected -> {
 			var setup = ((TextRenderTypeAccess) (Object) original).lobecorp$textState();

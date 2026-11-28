@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.particle.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -197,16 +198,12 @@ public class ScreenParticleRenderer {
 			pose.rotate(shakeAngle);
 			pose.scale(scale);
 			if (intersectsScreen(pose, content.width(), content.height())) {
-				content.extract(graphics, opacity, number ? appearanceHighlight(age) : 0);
+				if (number) content.extract(graphics, GlyphFrame.damage(age, opacity));
+				else content.extract(graphics, opacity);
 			}
 		} finally {
 			pose.popMatrix();
 		}
-	}
-
-	static float appearanceHighlight(float age) {
-		float remaining = 1 - Mth.clamp(age / 5F, 0, 1);
-		return 0.48F * remaining * remaining;
 	}
 
 	private static float damageScale(float ratio) {

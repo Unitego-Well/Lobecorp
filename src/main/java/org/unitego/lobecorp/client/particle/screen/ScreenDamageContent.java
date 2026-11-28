@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.client.particle.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
@@ -85,14 +86,19 @@ public class ScreenDamageContent implements IScreenParticleContent {
 
 	@Override
 	public void extract(GuiGraphicsExtractor graphics, float opacity, float highlight) {
+		extract(graphics, new GlyphFrame(GlyphFrame.STILL.rotation(), GlyphFrame.UNIT, 0, 0, opacity, highlight));
+	}
+
+	@Override
+	public void extract(GuiGraphicsExtractor graphics, GlyphFrame frame) {
 		var pose = graphics.pose();
 		pose.pushMatrix();
 		pose.translate((ICON_SIZE - width()) / 2, 0);
-		icon.extract(graphics, opacity);
+		icon.extract(graphics, frame.opacity());
 		pose.popMatrix();
 		pose.pushMatrix();
 		pose.translate((ICON_SIZE + ICON_GAP) / 2, 0);
-		text.extract(graphics, opacity, highlight);
+		text.extract(graphics, frame);
 		pose.popMatrix();
 	}
 

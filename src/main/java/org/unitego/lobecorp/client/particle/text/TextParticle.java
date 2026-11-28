@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.unitego.lobecorp.particle.text.TextParticleSnapshot;
+import org.unitego.lobecorp.client.visual.text.GlyphFrame;
 import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 
 import java.util.List;
@@ -108,11 +109,13 @@ public class TextParticle extends Particle {
 		setBoundingBox(new AABB(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius));
 	}
 
-	public void extract(Vec3 camera, float partialTick, List<TextParticleGroup.Draw> draws) {
+	public void extract(Vec3 camera, float fallbackYaw, float partialTick, List<TextParticleGroup.Draw> draws) {
 		double elapsed = playbackTicks + partialTick;
 		var rotation = snapshot.rotation();
 		float unit = snapshot.size() / layout.lineHeight();
-		var base = new Matrix4f().translation((float) (x - camera.x()), (float) (y - camera.y()), (float) (z - camera.z()))
+		float relativeX = (float) (x - camera.x()), relativeY = (float) (y - camera.y()), relativeZ = (float) (z - camera.z());
+		var base = snapshot.faceCameraPerGlyph() ? GlyphBillboard.baseline(relativeX, relativeY, relativeZ, (float) Math.toRadians(rotation.z()), unit, fallbackYaw)
+				: new Matrix4f().translation(relativeX, relativeY, relativeZ)
 				.rotateXYZ((float) Math.toRadians(rotation.x()), (float) Math.toRadians(rotation.y()), (float) Math.toRadians(rotation.z()))
 				.scale(unit, -unit, unit);
 		int light = getLightCoords(partialTick);
@@ -125,15 +128,16 @@ public class TextParticle extends Particle {
 
 			var glyph = layout.glyphs().get(index);
 			var animation = snapshot.characterAnimations().getOrDefault(index, snapshot.animation());
-			var transform = animation.sample(elapsed - delay);
+			double age = elapsed - delay;
+			if (age == 0 && snapshot.entranceTicks() > 0) continue;
+			var transform = animation.sample(age);
 			var angles = transform.rotation();
 			var scale = transform.scale();
-			var pose = new Matrix4f(base).translate(glyph.x(), glyph.y(), 0)
-					.rotateXYZ((float) Math.toRadians(angles.x()), (float) Math.toRadians(angles.y()), (float) Math.toRadians(angles.z()))
-					.scale((float) scale.x(), (float) scale.y(), (float) scale.z());
-
+			var pose = snapshot.faceCameraPerGlyph() ? GlyphBillboard.face(base, glyph.x(), glyph.y(), unit, fallbackYaw)
+					: new Matrix4f(base).translate(glyph.x(), glyph.y(), 0);
+			var frame = new GlyphFrame(angles, scale, (float) age, snapshot.entranceTicks(), 1, 0);
 			for (var mesh : glyph.meshes()) {
-				draws.add(new TextParticleGroup.Draw(mesh, pose, light));
+				draws.add(new TextParticleGroup.Draw(mesh, pose, light, frame));
 			}
 		}
 	}

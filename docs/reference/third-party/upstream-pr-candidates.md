@@ -27,6 +27,7 @@
 
 ## 四、本地清理与保留项
 
-- **本地删除候选**：`WorldSceneRenderer.projectionMatrix` 访问器（升级至 LDLib2 `26.1.2.47` 后字段仍为 `Matrix4f`，且项目内仅见注册声明、无调用点；待实机全回归后可安全移除）。
+- **已完成本地删除**：`WorldSceneRendererProjectionAccessor` 及 Mixin 注册项（全仓确认无消费者，已于 `2079b480` 移除，待实机双编辑器预览回归确认）。
+- **最小复现与提案清单**：见 [上游 PR 最小复现与提案清单](upstream-pr-repro-plan.md)。
 - **暂保留（待实机验证）**：LDLib2 编辑器/资源容器相关 Mixin、KilaGraph `RenderTypeFactoryMixin`。
 - **保留本地（Lobecorp 专有）**：憎恶女皇等技能与资源绑定、自定义命令与编辑器菜单、开发资源定位、工程预览轨、阶段演出与泛光所有者混合策略、性能诊断开关。

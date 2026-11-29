@@ -330,10 +330,9 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 	}
 
 	private static Prepared normalize(Prepared prepared) {
-		var tags = PhotonOwnedLaser.prepareCpu(prepared);
 		var components = new LinkedHashMap<String, Component>();
 		prepared.components().forEach((name, component) -> components.put(name,
-				new Component(component.resource(), component.sourcePack(), tags.get(name))));
+				new Component(component.resource(), component.sourcePack(), component.definition().copy())));
 		return new Prepared(prepared.source(), components);
 	}
 

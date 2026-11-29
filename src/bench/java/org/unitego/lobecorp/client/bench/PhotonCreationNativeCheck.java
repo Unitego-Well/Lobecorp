@@ -52,11 +52,10 @@ public class PhotonCreationNativeCheck {
 	private static final int EXPECTED_OBJECTS = 80;
 	private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(30);
 	private static final List<String> RESOURCES = List.of(
-			"lobecorp:the_queen_of_hatred/laser", "lobecorp:the_queen_of_hatred/light_ball",
+			"lobecorp:the_queen_of_hatred/queen_arcana_beam", "lobecorp:the_queen_of_hatred/queen_star_beam",
 			"lobecorp:the_queen_of_hatred/magic_circle", "lobecorp:the_queen_of_hatred/magic_circle2",
 			"lobecorp:the_queen_of_hatred/magic_circle3", "lobecorp:the_queen_of_hatred/accumulate_particle",
 			"lobecorp:the_queen_of_hatred/laser_spell", "lobecorp:the_queen_of_hatred/star_beam_spell",
-			"lobecorp:the_queen_of_hatred/star_beam_spell_ball", "lobecorp:the_queen_of_hatred/star_beam_spell_beam",
 			PhotonRepeatedEffectConfig.NATIVE_FX);
 	private static final Map<String, PhotonCreationNativeCheck> RUNS = new LinkedHashMap<>();
 	private final JsonObject report = new JsonObject();

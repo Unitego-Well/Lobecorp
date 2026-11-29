@@ -7,8 +7,8 @@ import net.neoforged.neoforge.client.resources.VanillaClientListeners;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.SpacetimeRiftPlayback;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamResourcePreparation;
+import org.unitego.lobecorp.client.photon.runtime.QueenSkillEffects;
 
 public interface PhotonEffectResourceRegistration {
 	Identifier OWNED_EFFECT_RESOURCES = Lobecorp.id("photon_owned_effect_resources");
@@ -21,8 +21,8 @@ public interface PhotonEffectResourceRegistration {
 		SpacetimeRiftPlayback.registerPreload();
 		event.addListener(RIFT_PLAYBACK, (ResourceManagerReloadListener) _ -> SpacetimeRiftPlayback.prepareFirstPlayback());
 		event.addDependency(FX_PRELOAD, RIFT_PLAYBACK);
-		PhotonOwnedLaser.register();
 		QueenBeamResourcePreparation.register();
+		QueenSkillEffects.registerPreload();
 		var owned = OWNED_EFFECT_RESOURCES;
 		event.addListener(owned, new PhotonOwnedEffectResources());
 		event.addDependency(FX_CACHE, owned);

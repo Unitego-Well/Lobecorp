@@ -81,6 +81,8 @@
 		"photon.render.client.PhotonFullscreenPassMixin",
 		"photon.render.client.NoisePreviewAccessor",
 		"photon.editor.client.FXHierarchyViewMixin",
+		"photon.editor.client.ShapeSettingMixin",
+		"photon.editor.client.ActivatorTrackEditorMixin",
 		"photon.editor.client.FXTimelineViewAccessor",
 		"photon.editor.client.TrackRenameUIStateAccessor",
 		"photon.editor.client.TrackEditorMixin",

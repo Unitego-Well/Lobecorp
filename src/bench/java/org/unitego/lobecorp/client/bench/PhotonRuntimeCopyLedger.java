@@ -50,12 +50,11 @@ public class PhotonRuntimeCopyLedger {
 		report.addProperty("phase_scope", "CODEC decode includes factory, type guards, setters and adaptation; wrapper guard is a separate probe, not part of direct CODEC copy; phases are not additive");
 		report.addProperty("frequency_evidence", "20261030 remaining laser main objects.csv: reverse_muzzle FX_COPY=451; flow_model_template=132; not weights for this microbenchmark");
 		try {
-			// 激光根优先，其次旧主窗口的高频模型所属light_ball；其余是旧详细归档实际出现的依赖资源。
-			for (var id : List.of("lobecorp:the_queen_of_hatred/laser", "lobecorp:the_queen_of_hatred/light_ball",
+			for (var id : List.of("lobecorp:the_queen_of_hatred/queen_arcana_beam",
+					"lobecorp:the_queen_of_hatred/queen_star_beam",
 					"lobecorp:the_queen_of_hatred/magic_circle", "lobecorp:the_queen_of_hatred/magic_circle2",
 					"lobecorp:the_queen_of_hatred/magic_circle3", "lobecorp:the_queen_of_hatred/accumulate_particle",
 					"lobecorp:the_queen_of_hatred/laser_spell", "lobecorp:the_queen_of_hatred/star_beam_spell",
-					"lobecorp:the_queen_of_hatred/star_beam_spell_ball", "lobecorp:the_queen_of_hatred/star_beam_spell_beam",
 					PhotonRepeatedEffectConfig.NATIVE_FX)) {
 				resource(id);
 			}

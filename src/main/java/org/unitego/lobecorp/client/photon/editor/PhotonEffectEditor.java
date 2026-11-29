@@ -10,7 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
+import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -21,22 +23,16 @@ public class PhotonEffectEditor extends FXEditor {
 	public static final String COMMAND_NAME = "photon_editor";
 	public static final Identifier WINDOW_ID = Lobecorp.id(COMMAND_NAME);
 
-	private @Nullable PhotonCompositionWorkspace compositionWorkspace;
 	private boolean applyingViewScale;
 	private @Nullable String curveCreationPreset;
 
 	public PhotonEffectEditor() {
-		viewMenu.registerMenuCreator((_, menu) -> menu.leaf(PhotonEditorTranslationKeys.COMPOSITION, this::openComposition));
-	}
-
-	private void openComposition() {
-		var container = compositionWorkspace == null ? null : compositionWorkspace.getViewContainer();
-		if (container == null) {
-			container = bottomWindow.getLeftTop();
-			compositionWorkspace = new PhotonCompositionWorkspace(this);
-			container.addView(compositionWorkspace);
-		}
-		container.selectView(compositionWorkspace);
+		viewMenu.registerMenuCreator((_, menu) -> {
+			menu.leaf(PhotonNamedLibraryPanel.TITLE, () -> PhotonNamedLibraryPanel.open(this));
+			if (Boolean.getBoolean(PhotonMixinPlugin.PROFILE_PROPERTY)) {
+				menu.leaf(PhotonPerformanceTranslationKeys.key("title"), () -> PhotonPerformancePanel.open(this));
+			}
+		});
 	}
 
 	public static boolean open() {
@@ -94,14 +90,6 @@ public class PhotonEffectEditor extends FXEditor {
 
 	public @Nullable String curveCreationPreset() {
 		return curveCreationPreset;
-	}
-
-	@Override
-	protected void closeCurrentProject() {
-		if (compositionWorkspace != null) {
-			compositionWorkspace.projectClosed();
-		}
-		super.closeCurrentProject();
 	}
 
 	@Override

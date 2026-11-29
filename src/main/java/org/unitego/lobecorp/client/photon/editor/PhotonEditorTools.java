@@ -18,7 +18,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.layout.LayoutProperties;
 import com.lowdragmc.lowdraglib2.gui.util.TreeBuilder;
 import com.lowdragmc.lowdraglib2.syncdata.IPersistedSerializable;
 import com.lowdragmc.lowdraglib2.utils.PersistedParser;
-import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.timeline.AnimatedProperty;
 import com.lowdragmc.photon.client.fx.timeline.AnimationTrack;
@@ -42,18 +41,13 @@ import dev.vfyjxf.taffy.style.TaffyDisplay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2f;
-import org.joml.Vector3f;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
 import org.unitego.lobecorp.config.photon.PhotonEditorSettings;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
-import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorActions;
 import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.client.photon.runtime.PhotonBeamLengthAccess;
 import org.unitego.lobecorp.util.photon.editor.*;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimePreviewUtil;
 
@@ -85,13 +79,12 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	private boolean loopPreview;
 	private FXTimelineView rangeTimeline;
 	private Map<RuntimeValue<?>, Object> overrides = new LinkedHashMap<>();
+	private final Map<PhotonBeamLengthAccess, Float> beamLengths = new LinkedHashMap<>();
 	private Map<IFXObject, Boolean> visibility = new LinkedHashMap<>();
 	private FXRuntime previewRuntime;
 	private Dialog parameterDialog;
 	private FXRuntime boundRuntime;
 	/// 特效管理工程单独持有一份按需预览运行态，避免与编辑器工程的预览互相覆盖。
-	private FXRuntime libraryPreview;
-	private Identifier libraryPreviewId;
 	private Map<AnimatedProperty, Map<Long, Integer>> linkedTangents = new WeakHashMap<>();
 
 	public PhotonEditorTools(FXEditor editor) {
@@ -349,8 +342,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	}
 
 	private void toolMenu(TreeBuilder.Menu menu) {
-		menu.leaf(PhotonNamedLibraryPanel.TITLE, () -> PhotonNamedLibraryPanel.open(editor));
-		menu.leaf(PhotonProjectPreviewPanel.TITLE, () -> PhotonProjectPreviewPanel.open(editor));
 		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_CURVES, curves -> {
 			leaf(curves, PhotonEditorTranslationKeys.PRECISE_FEATURE, () -> editSelection(false));
 			leaf(curves, "time_scale", () -> editSelection(true));
@@ -364,21 +355,25 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			curves.leaf(key("action.fit_all"), () -> safely(() -> fit(true)));
 		});
 		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_PREVIEW, preview -> {
+			syncPreviewRange();
 			leaf(preview, "range_preview", this::rangeDialog);
+			if (loopPreview) {
+				preview.leaf(key("disable_range"), () -> loopPreview = false);
+			}
+			preview.leaf(visibility.isEmpty() ? key("feature.solo") : key("exit_solo"), () -> safely(this::toggleSolo));
 			leaf(preview, "parameters", this::parameterPanel);
-			leaf(preview, "solo", this::toggleSolo);
+			if (!overrides.isEmpty() || !beamLengths.isEmpty()) {
+				preview.leaf(key("clear_parameters"), () -> safely(this::clearParameters));
+			}
 			leaf(preview, "seed", this::seedPanel);
-			leaf(preview, "step", () -> step(1));
+			preview.leaf(key("action.step_back"), () -> safely(() -> step(-1)));
+			preview.leaf(key("action.step_forward"), () -> safely(() -> step(1)));
 		});
 		menu.branch(PhotonEditorTranslationKeys.LOBECORP_PHOTON_PARTICLES, particles -> {
-			particles.leaf(key("control"), () -> PhotonActivationPanel.open(editor));
 			leaf(particles, "batch_properties", this::batchPanel);
 			leaf(particles, "presets", this::presetPanel);
 			leaf(particles, "diagnostics", this::diagnostics);
 		});
-		if (Boolean.getBoolean(PhotonMixinPlugin.PROFILE_PROPERTY)) {
-			menu.leaf(PhotonPerformanceTranslationKeys.key("title"), () -> PhotonPerformancePanel.open(editor));
-		}
 		menu.leaf(key("documents"), this::documents);
 	}
 
@@ -397,6 +392,9 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		content.addChild(documentText(Component.translatable(key("help"))));
 		content.addChild(documentText(Component.translatable(key("details"))));
 		content.addChild(documentText(Component.translatable(key("clipboard_help"))));
+		content.addChild(documentText(Component.translatable(key("guide.preview"))));
+		content.addChild(documentText(Component.translatable(key("guide.batch"))));
+		content.addChild(documentText(Component.translatable(key("guide.bindings"))));
 
 		for (var shortcut : PhotonEditorShortcut.values()) {
 			var action = shortcut.id();
@@ -411,12 +409,13 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		try {
 			action.run();
 		} catch (IllegalArgumentException error) {
-			message();
+			var reason = error.getMessage();
+			dialog("tools", new TextElement().setText(reason == null ? Component.translatable(key("invalid")) : Component.literal(reason))).show(editor);
 		}
 	}
 
-	private void message() {
-		dialog("tools", new TextElement().setText(key("invalid"))).show(editor);
+	private static IllegalArgumentException invalid(String reason) {
+		return new IllegalArgumentException(Component.translatable(key("error." + reason)).getString());
 	}
 
 	private boolean canRunShortcut(PhotonEditorShortcut action, KeymapContext context) {
@@ -451,7 +450,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			case RANGE_OUT -> previewEnd = timeline().currentTimeTicks();
 			case RANGE_LOOP -> {
 				if (previewEnd <= previewStart) {
-					throw new IllegalArgumentException();
+					throw invalid("range");
 				}
 				loopPreview = !loopPreview;
 			}
@@ -465,7 +464,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		var result = PhotonCurveEditUtil.selections(timeline());
 
 		if (result.isEmpty()) {
-			throw new IllegalArgumentException();
+			throw invalid("keys");
 		}
 
 		return result.stream().map(selection -> new PhotonCurveEditUtil.Selection(
@@ -508,7 +507,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		var dialog = dialog(scaling ? "feature.time_scale" : "feature.precise", group);
 		dialog.addButton(new Button().setText(key("apply")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != currentRuntime) {
-				throw new IllegalArgumentException();
+				throw invalid("changed");
 			}
 			PhotonCurveEditUtil.transform(timeline(), selection, time[0], value[0], factor[0]);
 			dialog.close();
@@ -529,7 +528,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		PhotonCurveEasingUtil.choose(view, PhotonEditorTranslationKeys.BATCH_CURVE_EASING, PhotonEditorTranslationKeys.BATCH_CURVE_EASING_TIP, preset -> {
 			if (editor.runtime != runtime || timeline() != view || PhotonEditorTimelineUtil.of(view) != model
 					|| !PhotonCurveEasingUtil.selectionUnchanged(model, selection, snapshots)) {
-				throw new IllegalArgumentException();
+				throw invalid("changed");
 			}
 
 			tangents(selection, preset);
@@ -685,6 +684,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		}
 
 		overrides.forEach(RuntimeValue::setRaw);
+		beamLengths.forEach(PhotonBeamLengthAccess::lobecorp$setBeamLength);
 	}
 
 	public boolean previewVisible(FXRuntime runtime, IFXObject object) {
@@ -695,6 +695,24 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		return visibility.getOrDefault(object, true);
 	}
 
+	public List<String> previewBadges() {
+		if (!loopPreview && visibility.isEmpty() && overrides.isEmpty() && beamLengths.isEmpty()) {
+			return List.of();
+		}
+
+		var badges = new ArrayList<String>();
+		if (loopPreview) {
+			badges.add(Component.translatable(key("badge.range"), previewStart, previewEnd).getString());
+		}
+		if (!visibility.isEmpty()) {
+			badges.add(Component.translatable(key("badge.solo")).getString());
+		}
+		if (!overrides.isEmpty() || !beamLengths.isEmpty()) {
+			badges.add(Component.translatable(key("badge.parameters")).getString());
+		}
+		return badges;
+	}
+
 	private List<IFXObject> selectedObjects() {
 		return editor.hierarchyView.treeList.getSelected().stream().map(FXObjectTreeNode::getKey).toList();
 	}
@@ -703,7 +721,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		var result = selectedObjects().stream().filter(ParticleEmitter.class::isInstance).map(ParticleEmitter.class::cast).toList();
 
 		if (result.isEmpty()) {
-			throw new IllegalArgumentException();
+			throw invalid("particles");
 		}
 		return result;
 	}
@@ -714,13 +732,13 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			parameterDialog = null;
 		}
 
-		var objects = selectedObjects();
+		var objects = selectedObjects().stream().filter(object -> object instanceof ParticleEmitter || object instanceof BeamEmitter).toList();
 
-		if (objects.isEmpty()) {
-			throw new IllegalArgumentException();
+		if (objects.isEmpty() || editor.runtime == null) {
+			throw invalid("emitters");
 		}
 		previewRuntime = editor.runtime;
-		var content = new UIElement();
+		var content = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(3));
 		content.addChild(new TextElement().setText(key("parameter_tip")));
 
 		for (var object : objects) {
@@ -753,6 +771,12 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 					replayPreview();
 				}, color[0], false), key("parameter_tip")));
 			} else if (object instanceof BeamEmitter beam) {
+				var access = (PhotonBeamLengthAccess) beam.runtime();
+				float length = beam.getConfig().getEnd().length();
+				group.addConfigurator(new NumberConfigurator(key("beam_length"), () -> beamLengths.getOrDefault(access, length), value -> {
+					beamLengths.put(access, value.floatValue());
+					replayPreview();
+				}, length, false).setRange(0, Float.MAX_VALUE));
 				float[] width = {sample(beam.runtime().width.get())};
 				group.addConfigurator(PhotonEditorTooltipUtil.tips(new NumberConfigurator("BeamConfig.width", () -> width[0], value -> {
 					width[0] = value.floatValue();
@@ -792,6 +816,8 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 	}
 
 	private void clearParameters() {
+		beamLengths.keySet().forEach(access -> access.lobecorp$setBeamLength(null));
+		beamLengths.clear();
 		overrides.keySet().forEach(RuntimeValue::clear);
 
 		overrides.clear();
@@ -811,7 +837,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		var selected = selectedObjects();
 
 		if (selected.isEmpty() || editor.runtime == null) {
-			throw new IllegalArgumentException();
+			throw invalid("branch");
 		}
 		previewRuntime = editor.runtime;
 
@@ -828,77 +854,6 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 
 	private void restoreSolo() {
 		visibility.clear();
-	}
-
-	/// 特效管理工程用：把编辑器预览切换到指定特效，同一时刻只保留一份运行态。
-	///
-	/// 与打开FX工程不同，这里不经过工程文件，也不创建整个目录的运行态；传入null表示清空预览。
-	/// 返回是否切换成功，失败时保留原预览并记录原因。
-	public boolean previewEffect(@Nullable Identifier effect) {
-		if (effect == null) {
-			clearEffectPreview();
-			return true;
-		}
-
-		if (Objects.equals(libraryPreviewId, effect) && libraryPreview != null) {
-			return true;
-		}
-
-		var definition = FXHelper.getFX(effect);
-
-		if (definition == null) {
-			Lobecorp.LOGGER.warn("特效管理预览失败，定义缺失：{}", effect);
-			return false;
-		}
-
-		FXRuntime next;
-
-		try {
-			next = definition.createInternalRuntime();
-		} catch (RuntimeException invalid) {
-			Lobecorp.LOGGER.warn("特效管理预览失败，运行态创建异常：{}", effect, invalid);
-			return false;
-		}
-
-		clearEffectPreview();
-		libraryPreview = next;
-		libraryPreviewId = effect;
-		next.root.updatePos(new Vector3f(0.5f, 2, 0.5f));
-		editor.runtime = next;
-		previewRuntime = next;
-		editor.hierarchyView.loadFXRuntime(next);
-		editor.timelineView.rebuild();
-		editor.sceneView.loadScene();
-		editor.reloadEffect();
-		bindRuntime();
-		return true;
-	}
-
-	/// 释放特效管理预览持有的运行态；编辑器自身工程的预览不受影响。
-	public void clearEffectPreview() {
-		if (libraryPreview == null) {
-			return;
-		}
-
-		PhotonRuntimePreviewUtil.unbind(libraryPreview, this);
-
-		var owned = libraryPreview;
-		libraryPreview = null;
-		libraryPreviewId = null;
-
-		if (editor.runtime == owned) {
-			editor.runtime = null;
-			previewRuntime = null;
-			editor.hierarchyView.clearFXRuntime();
-			editor.timelineView.clear();
-			editor.sceneView.clearScene();
-		}
-
-		boundRuntime = null;
-	}
-
-	public @Nullable Identifier previewEffectId() {
-		return libraryPreviewId;
 	}
 
 	public void clearPreview() {
@@ -941,22 +896,18 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		boolean[] checks = new boolean[6];
 		var source = particles.getFirst();
 		var group = new ConfiguratorGroup("", false).hideTitle();
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new BooleanConfigurator("ParticleConfig.startSpeed", () -> checks[0], v -> checks[0] = v, false, false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new NumberConfigurator("ParticleConfig.startSpeed", () -> speed[0], v -> speed[0] = v.floatValue(), speed[0], false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new BooleanConfigurator("ParticleConfig.startSize", () -> checks[1], v -> checks[1] = v, false, false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new NumberConfigurator("ParticleConfig.startSize", () -> size[0], v -> size[0] = v.floatValue(), size[0], false).setRange(0, Float.MAX_VALUE), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new BooleanConfigurator("ParticleConfig.startColor", () -> checks[2], v -> checks[2] = v, false, false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new ColorConfigurator("ParticleConfig.startColor", () -> color[0], v -> color[0] = v, color[0], false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new BooleanConfigurator("photon.emitter.config.renderer.orderInLayer", () -> checks[3], v -> checks[3] = v, false, false), key("batch_tip")));
-		group.addConfigurator(PhotonEditorTooltipUtil.tips(new NumberConfigurator("photon.emitter.config.renderer.orderInLayer", () -> order[0], v -> order[0] = v.intValue(), order[0], false), key("batch_tip")));
+		batchField(group, "ParticleConfig.startSpeed", checks, 0, new NumberConfigurator("", () -> speed[0], value -> speed[0] = value.floatValue(), speed[0], false));
+		batchField(group, "ParticleConfig.startSize", checks, 1, new NumberConfigurator("", () -> size[0], value -> size[0] = value.floatValue(), size[0], false).setRange(0, Float.MAX_VALUE));
+		batchField(group, "ParticleConfig.startColor", checks, 2, new ColorConfigurator("", () -> color[0], value -> color[0] = value, color[0], false));
+		batchField(group, "photon.emitter.config.renderer.orderInLayer", checks, 3, new NumberConfigurator("", () -> order[0], value -> order[0] = value.intValue(), order[0], false));
 		group.addConfigurator(new BooleanConfigurator(key("batch_materials"), () -> checks[4], v -> checks[4] = v, false, false));
 		group.addConfigurator(new BooleanConfigurator(key("batch_cycles"), () -> checks[5], v -> checks[5] = v, false, false));
-		group.addChild(new TextElement().setText(Component.translatable(key("batch_source")).append(Component.literal(": " + source.getName()))));
-		var dialog = dialog("feature.batch_properties", new UIElement().addChildren(new TextElement().setText(key("batch_tip")), group));
+		var sourceLabel = new TextElement().setText(Component.translatable(key("batch_source")).append(Component.literal(": " + source.getName())));
+		var dialog = dialog("feature.batch_properties", new UIElement().addChildren(documentText(Component.translatable(key("batch_tip"))), sourceLabel, group));
 		var runtime = editor.runtime;
 		dialog.addButton(new Button().setText(key("apply")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != runtime) {
-				throw new IllegalArgumentException();
+				throw invalid("changed");
 			}
 			var targets = particles.stream().map(particle -> (IPersistedSerializable) particle.config).toList();
 			var sourceRenderer = readModule(source, "renderer");
@@ -1008,7 +959,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 						var materials = sourceRenderer.get("materials");
 
 						if (materials == null) {
-							throw new IllegalArgumentException();
+							throw invalid("material");
 						}
 						renderer.put("materials", materials.copy());
 						writeModule(particle, "renderer", renderer);
@@ -1034,6 +985,15 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		dialog.show(editor);
 	}
 
+	private static void batchField(ConfiguratorGroup group, String name, boolean[] checks, int index, Configurator field) {
+		group.addConfigurator(new BooleanConfigurator(name, () -> checks[index], enabled -> {
+			checks[index] = enabled;
+			field.setDisplay(enabled);
+		}, false, false));
+		group.addConfigurator(field);
+		field.setDisplay(false);
+	}
+
 	private IPersistedSerializable module(ParticleEmitter particle, String name) {
 		return switch (name) {
 			case "rotationOverLifetime" -> particle.config.rotationOverLifetime;
@@ -1045,7 +1005,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			case "renderer" -> particle.config;
 			case "emission" -> particle.config.emission;
 			case "shape" -> particle.config.shape;
-			default -> throw new IllegalArgumentException();
+			default -> throw invalid("module");
 		};
 	}
 
@@ -1076,44 +1036,49 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 		String[] name = {""}, module = {MODULES.getFirst()};
 		var settings = PhotonEditorSettings.of(editor);
 		var group = new ConfiguratorGroup("", false).hideTitle();
-		var selector = new Selector<String>().setCandidates(MODULES).setSelected(module[0], false)
-				.setOnValueChanged(value -> module[0] = value);
-		PhotonEditorTooltipUtil.tooltip(selector, key("module") + PhotonEditorTooltipUtil.TOOLTIP_SUFFIX);
-		group.addChild(selector);
-		group.addConfigurator(new StringConfigurator(key("preset_name"), () -> name[0], v -> name[0] = v, "", false));
+		group.addConfigurator(new SelectorConfigurator<>(key("module"), () -> module[0], value -> module[0] = value,
+				module[0], false, MODULES, value -> Component.translatable(key("module." + value)).getString()));
+		var clipboard = new ConfiguratorGroup(key("module_clipboard"), false);
+		var library = new ConfiguratorGroup(key("module_library"), false);
+		group.addConfigurator(clipboard);
+		group.addConfigurator(library);
+		library.addConfigurator(new StringConfigurator(key("preset_name"), () -> name[0], value -> name[0] = value, "", false));
 		var presets = new Selector<String>().setCandidates(settings.presets().keySet().stream().sorted().toList())
 				.setOnValueChanged(value -> name[0] = value);
 		PhotonEditorTooltipUtil.tooltip(presets, key("feature.presets") + PhotonEditorTooltipUtil.TOOLTIP_SUFFIX);
-		group.addChild(presets);
+		library.addChild(presets);
 		var runtime = editor.runtime;
 		var dialog = dialog("feature.presets", group);
-		dialog.addButton(new Button().setText(key("copy_module")).setOnClick(_ -> safely(() -> {
+		clipboard.addChild(new Button().setText(key("copy_module")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != runtime) {
-				throw new IllegalArgumentException();
+				throw invalid("changed");
 			}
 
 			if (particles.isEmpty()) {
-				throw new IllegalArgumentException();
+				throw invalid("particles");
 			}
 			var data = new CompoundTag();
 			data.putString("module", module[0]);
 			data.put("value", readModule(particles.getFirst(), module[0]));
 			PhotonSystemClipboardUtil.write(PhotonSystemClipboardUtil.MODULE, data);
 		})));
-		dialog.addButton(new Button().setText(key("paste_module")).setOnClick(_ -> safely(() -> {
+		clipboard.addChild(new Button().setText(key("paste_module")).setOnClick(_ -> safely(() -> {
 			if (editor.runtime != runtime || particles.isEmpty()) {
-				throw new IllegalArgumentException();
+				throw invalid("changed");
 			}
 
 			var data = PhotonSystemClipboardUtil.read(PhotonSystemClipboardUtil.MODULE);
 			if (data == null || !module[0].equals(data.getStringOr("module", "")) || !data.contains("value")) {
-				throw new IllegalArgumentException();
+				throw invalid("clipboard");
 			}
 			applyModule(particles, module[0], data.getCompoundOrEmpty("value"));
 		})));
-		dialog.addButton(new Button().setText(key("save_preset")).setOnClick(_ -> safely(() -> {
-			if (editor.runtime != runtime || name[0].isBlank()) {
-				throw new IllegalArgumentException();
+		library.addChild(new Button().setText(key("save_preset")).setOnClick(_ -> safely(() -> {
+			if (editor.runtime != runtime) {
+				throw invalid("changed");
+			}
+			if (name[0].isBlank()) {
+				throw invalid("name");
 			}
 			var tag = new CompoundTag();
 			tag.putString("module", module[0]);
@@ -1122,13 +1087,25 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 			editor.editorSettings.saveAllSettingsToFile();
 			presets.setCandidates(settings.presets().keySet().stream().sorted().toList());
 		})));
-		dialog.addButton(new Button().setText(key("load_preset")).setOnClick(_ -> safely(() -> {
+		library.addChild(new Button().setText(key("load_preset")).setOnClick(_ -> safely(() -> {
 			var tag = settings.presets().get(name[0]);
 
-			if (editor.runtime != runtime || tag == null || !module[0].equals(tag.getStringOr("module", ""))) {
-				throw new IllegalArgumentException();
+			if (editor.runtime != runtime) {
+				throw invalid("changed");
+			}
+			if (tag == null || !module[0].equals(tag.getStringOr("module", ""))) {
+				throw invalid("preset");
 			}
 			applyModule(particles, module[0], tag.getCompoundOrEmpty("data"));
+		})));
+		library.addChild(new Button().setText(key("delete_preset")).setOnClick(_ -> safely(() -> {
+			if (settings.presets().remove(name[0]) == null) {
+				throw invalid("preset");
+			}
+
+			name[0] = "";
+			editor.editorSettings.saveAllSettingsToFile();
+			presets.setCandidates(settings.presets().keySet().stream().sorted().toList());
 		})));
 		dialog.show(editor);
 	}
@@ -1177,7 +1154,7 @@ public class PhotonEditorTools implements PhotonRuntimePreviewUtil.Preview {
 
 	private void diagnostics() {
 		if (editor.runtime == null) {
-			throw new IllegalArgumentException();
+			throw invalid("runtime");
 		}
 		var content = new UIElement().addChild(new TextElement().setText(key("diagnostic_tip")));
 

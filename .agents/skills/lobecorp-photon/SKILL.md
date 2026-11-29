@@ -20,7 +20,7 @@ description: Lobecorp Photon 特效制作、编辑器与资源事务、命名动
 
 | 当前任务 | 按需读取 |
 |---|---|
-| 特效设计、分层、复刻参考或渲染问题 | [制作经验](../../../docs/reference/effects/effect-authoring-lessons.md)、[具体特效契约](../../../docs/systems/effects/README.md) |
+| 特效设计、分层、武器刀光与战斗反馈、复刻参考或渲染问题 | [制作经验](../../../docs/reference/effects/effect-authoring-lessons.md)（含[武器刀光与战斗反馈](../../../docs/reference/effects/effect-authoring-lessons.md#武器刀光与战斗反馈2026-11-28)）、[具体特效契约](../../../docs/systems/effects/README.md) |
 | 原生和扩展编辑器、发射器、命名动画、运行实例 | [Photon 系统契约](../../../docs/systems/photon/README.md)、[光子编辑器](../../../docs/systems/photon/photon-editor.md) |
 | 普通 FX 分段、释放段与速度曲线 | 先暂停并读取工程版本，通过编辑事务保存时间轴，再播放并回读实际切段位置。参数见[分段与速度曲线](../../../docs/tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)，改动验证见[Photon 专项回归](../../../docs/standards/validation-and-testing.md#photon-专项回归)。 |
 | 工程事务、资源路径、保存导出与 MCP 调试 | [Photon 工具手册](../../../docs/tooling/photon/README.md)，写入按实际能力、工程身份和 revision 执行 |

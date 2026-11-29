@@ -13,9 +13,6 @@ import org.unitego.lobecorp.client.photon.editor.PhotonEditorAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorDockedPanel;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.client.photon.editor.PhotonSceneAxisView;
-import org.unitego.lobecorp.client.photon.model.project.PhotonEffectLibraryPanel;
-import org.unitego.lobecorp.client.photon.model.project.PhotonEffectLibraryProject;
-import org.unitego.lobecorp.registry.translation.PhotonEffectLibraryTranslationKeys;
 
 import java.io.File;
 
@@ -32,12 +29,9 @@ public abstract class FXEditorMixin extends Editor implements PhotonEditorAccess
 		}
 
 		var editor = (FXEditor) (Object) this;
-		editor.sceneView.addChild(new PhotonSceneAxisView(editor.sceneView));
-
 		lobecorp$editorTools = new PhotonEditorTools(editor);
+		editor.sceneView.addChild(new PhotonSceneAxisView(editor.sceneView, lobecorp$editorTools));
 		PhotonEditorTools.installMenus(editor);
-		editor.fileMenu.addProjectProvider(PhotonEffectLibraryProject.TYPE);
-		editor.fileMenu.registerMenuCreator((_, menu) -> menu.leaf(PhotonEffectLibraryTranslationKeys.OPEN_MENU, () -> PhotonEffectLibraryPanel.open(editor)));
 	}
 
 

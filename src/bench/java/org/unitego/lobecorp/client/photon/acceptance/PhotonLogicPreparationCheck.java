@@ -2,17 +2,13 @@ package org.unitego.lobecorp.client.photon.acceptance;
 
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.gui.editor.FXProject;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectAssets;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Prepared;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Readiness;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.Kind;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.State;
@@ -40,8 +36,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 	private SourceKey other;
 	private CompletableFuture<SourceKey> replacement;
 	private CompletableFuture<SourceKey> invalidDefinition;
-	private final SourceKey zeroScale = new SourceKey(PhotonOwnedLaser.ID, SourceKind.AUTHORING, 1, UUID.randomUUID());
-	private CompletableFuture<SourceKey> invalidScale;
 	private final Set<SourceKey> retryNotifications = new HashSet<>();
 	private Task device;
 	private int stage;
@@ -121,9 +115,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 			case 1 -> replacementStep();
 			case 2 -> deviceFailureStep();
 			case 3 -> deviceReadyStep();
-			case 4 -> {
-				return exportedStep();
-			}
 			default -> {
 				return true;
 			}
@@ -152,9 +143,7 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		var old = queue(source(FIRST, SourceKind.AUTHORING, 2));
 		var next = source(FIRST, SourceKind.AUTHORING, 3);
 		replacement = queue(next);
-		var invalidTag = new FX().serializeNBT(Platform.getFrozenRegistry());
-		invalidTag.putInt("version", FXProject.VERSION + 1);
-		invalidDefinition = PhotonOwnedEffectResources.queueSnapshot(source(SECOND, SourceKind.AUTHORING, 2), Map.of("fixture", invalidTag));
+		invalidDefinition = PhotonOwnedEffectResources.queueSnapshot(source(SECOND, SourceKind.AUTHORING, 2), Map.of());
 		completions.add(invalidDefinition);
 		expect("prepare.replacement_cancels_old_completion", old.isCancelled());
 		author = next;
@@ -226,43 +215,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		stage = 4;
 	}
 
-	private boolean exportedStep() {
-		var revision = PhotonOwnedEffectResources.resourceRevision();
-		var key = new SourceKey(PhotonOwnedLaser.ID, SourceKind.EXPORTED_FX, revision);
-		var result = PhotonOwnedEffectResources.lookup(key);
-		if (result.readiness() != Readiness.READY) {
-			return false;
-		}
-		var prepared = Objects.requireNonNull(result.prepared(), "READY缺少导出成果");
-		if (invalidScale == null) {
-			var components = new LinkedHashMap<String, CompoundTag>();
-			prepared.components().forEach((name, component) -> components.put(name, component.definition()));
-			var registry = Platform.getFrozenRegistry();
-			var laser = new FX();
-			laser.deserializeNBT(registry, components.get("laser"));
-			var emitter = laser.getFxData().objects().stream().filter(object -> object.getName().equals("laser"))
-					.findFirst().orElseThrow();
-			emitter.transform().localScale(new Vector3f(0, 1, 1));
-			components.put("laser", laser.serializeNBT(registry));
-			invalidScale = PhotonOwnedEffectResources.queueSnapshot(zeroScale, components, _ -> retryNotifications.add(zeroScale));
-			return false;
-		}
-
-		if (!invalidScale.isDone()) {
-			return false;
-		}
-
-		expect("prepare.zero_author_scale_finishes_own_future", invalidScale.isCompletedExceptionally() && !invalidScale.isCancelled()
-				&& invalidScale.exceptionNow() instanceof PhotonOwnedEffectResources.InvalidSnapshotException failure
-				&& failure.getMessage().contains("X 和 Z") && !retryNotifications.contains(zeroScale));
-		expect("exported.real_resource_source_kind", prepared.source().kind() == SourceKind.EXPORTED_FX);
-		expect("exported.real_resource_revision", prepared.source().revision() == revision);
-		expect("exported.wrong_revision_rejected", PhotonOwnedEffectResources.lookup(
-				new SourceKey(PhotonOwnedLaser.ID, SourceKind.EXPORTED_FX, revision + 1)).readiness() != Readiness.READY);
-		stage = 5;
-		return true;
-	}
-
 	private void observeFailure(SourceKey key, Kind kind) {
 		if (observedFailures.contains(key)) {
 			return;
@@ -318,7 +270,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		first.blocked.clear();
 		second.blocked.clear();
 		var cleanup = new ArrayList<Runnable>();
-		cleanup.add(() -> PhotonOwnedEffectResources.invalidatePreview(zeroScale));
 		for (var id : List.of(FIRST, SECOND)) {
 			cleanup.add(() -> PhotonOwnedEffectResources.invalidateAuthoring(id));
 			cleanup.add(() -> PhotonOwnedEffectResources.invalidatePublishedPreview(id));

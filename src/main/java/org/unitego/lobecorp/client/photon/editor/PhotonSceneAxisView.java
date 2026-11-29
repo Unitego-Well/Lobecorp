@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.IGUIContext;
 import com.lowdragmc.lowdraglib2.gui.util.DrawerHelperClient;
 import com.lowdragmc.photon.gui.editor.view.scene.SceneView;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import net.minecraft.client.Minecraft;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
@@ -29,20 +30,13 @@ public class PhotonSceneAxisView extends UIElement {
 	private static final List<String> AXIS_NAMES = List.of("X", "Y", "Z");
 	private static final int[] AXIS_COLORS = {0xFFCE4358, 0xFF53BE5C, 0xFF537DD5};
 	private final SceneView view;
+	private final PhotonEditorTools tools;
 
-	public PhotonSceneAxisView(SceneView view) {
+	public PhotonSceneAxisView(SceneView view, PhotonEditorTools tools) {
 		this.view = view;
+		this.tools = tools;
 		setAllowHitTest(false);
-		layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(MARGIN).bottom(MARGIN)
-				.width(SIZE).height(SIZE));
-	}
-
-	@Override
-	public void screenTick() {
-		super.screenTick();
-		var panel = view.fxObjectAnimationView;
-		float panelHeight = panel.getParent() != null && panel.isDisplayed() ? panel.getSizeHeight() : 0;
-		getLayout().bottom(MARGIN + panelHeight);
+		layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
 	}
 
 	@Override
@@ -52,6 +46,13 @@ public class PhotonSceneAxisView extends UIElement {
 		}
 
 		var renderer = view.sceneEditor.scene.<WorldSceneRenderer>getRenderer();
+		float badgeY = getContentY() + MARGIN;
+		for (String badge : tools.previewBadges()) {
+			float left = getContentX() + MARGIN;
+			DrawerHelperClient.drawSolidRect(gui, left, badgeY, Minecraft.getInstance().font.width(badge) + 8, 13, 0xB0202730);
+			DrawerHelperClient.drawStringSized(gui, badge, left + 4, badgeY + 2, 0xFFF2F4F7, false, 1, false);
+			badgeY += 15;
+		}
 
 		if (renderer == null) {
 			return;
@@ -60,7 +61,9 @@ public class PhotonSceneAxisView extends UIElement {
 		var forward = new Vector3f(renderer.getLookAt()).sub(renderer.getEyePos()).normalize();
 		var right = new Vector3f(forward).cross(renderer.getWorldUp()).normalize();
 		var up = new Vector3f(right).cross(forward).normalize();
-		var center = new Vector2f(getContentX() + SIZE / 2f, getContentY() + SIZE / 2f);
+		var panel = view.fxObjectAnimationView;
+		float panelHeight = panel.getParent() != null && panel.isDisplayed() ? panel.getSizeHeight() : 0;
+		var center = new Vector2f(getContentX() + MARGIN + SIZE / 2f, getContentY() + getSizeHeight() - MARGIN - panelHeight - SIZE / 2f);
 		var endpoints = new ArrayList<AxisEndpoint>();
 
 		for (int axis = 0; axis < AXIS_NAMES.size(); axis++) {

@@ -34,14 +34,12 @@ public class PhotonNamedInspectorPages extends TabView {
 	private final Consumer<String> error;
 	private final Map<String, UIElement> pages = new LinkedHashMap<>();
 	private final UIElement animationProperties;
-	private final Runnable advancedRules;
 
 	public PhotonNamedInspectorPages(PhotonNamedAuthoringSession session, Supplier<UUID> selected,
-	                                 UIElement animation, Consumer<String> error, Runnable advancedRules) {
+	                                 UIElement animation, Consumer<String> error) {
 		this.session = session;
 		this.selected = selected;
 		this.error = error;
-		this.advancedRules = advancedRules;
 		animationProperties = animation;
 		pages.put("markers", new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(3)));
 		layout(layout -> layout.widthPercent(100).flex(1).minHeight(0).flexDirection(FlexDirection.COLUMN_REVERSE));
@@ -85,7 +83,11 @@ public class PhotonNamedInspectorPages extends TabView {
 	}
 
 	public void refresh() {
-		animationProperties.addChild(pages.get("markers"));
+		var markers = pages.get("markers");
+		if (markers.getParent() != animationProperties) {
+			animationProperties.addChild(markers);
+		}
+
 		for (var entry : pages.entrySet()) {
 			var key = entry.getKey();
 			var content = entry.getValue();
@@ -95,7 +97,6 @@ public class PhotonNamedInspectorPages extends TabView {
 			}
 			if (key.equals("rules")) {
 				defaultAnimation(content);
-				content.addChild(new Button().setText(Component.literal("NBT")).setOnClick(_ -> advancedRules.run()));
 			}
 			var list = list(key);
 			for (int index = 0; index < list.size(); index++) {

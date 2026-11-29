@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.client.photon.model.project;
+package org.unitego.lobecorp.client.photon.editor;
 
 import com.lowdragmc.photon.client.fx.FX;
 import com.mojang.logging.annotations.MethodsReturnNonnullByDefault;

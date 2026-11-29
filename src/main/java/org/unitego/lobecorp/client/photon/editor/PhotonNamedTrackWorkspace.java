@@ -65,10 +65,10 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 	}
 
 	public void show() {
-		var dialog = new PhotonEditorDockedPanel(projectTest ? PhotonProjectPreviewPanel.TITLE : TIMELINE_PANEL, PhotonEditorDockedPanel.Slot.BOTTOM);
+		var dialog = new PhotonEditorDockedPanel(projectTest ? PROJECT_PREVIEW_TRACK : TIMELINE_PANEL, PhotonEditorDockedPanel.Slot.BOTTOM);
 		dialog.setId("named.timeline." + definitionId);
 		dialog.setName("named.timeline." + definitionId);
-		dialog.setDynamicName(() -> Component.translatable(projectTest ? PhotonProjectPreviewPanel.TITLE : TIMELINE_PANEL)
+		dialog.setDynamicName(() -> Component.translatable(projectTest ? PROJECT_PREVIEW_TRACK : TIMELINE_PANEL)
 				.append(Component.literal(" / " + original.getStringOr("name", ""))));
 		dialog.group(session, false);
 		dialog.contentContainer.layout(layout -> layout.flexDirection(FlexDirection.COLUMN));
@@ -76,6 +76,10 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 		toolbar.addChild(new Button().setText("+").setOnClick(event -> {
 			var menu = TreeBuilder.Menu.start();
 			for (var type : PhotonRegistries.TIMELINE_TRACKS) {
+				if (!projectTest && type.name().equals("lobecorp_animation_call")) {
+					continue;
+				}
+
 				menu.leaf(Component.translatable("photon.timeline_track." + type.name()), () -> attempt(() -> context.addTrack(type.create())));
 			}
 			context.openMenu(event.x, event.y, menu);

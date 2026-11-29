@@ -1,0 +1,20 @@
+{
+  "vertex": "lobecorp:pixel_vfx_surface",
+  "fragment": "lobecorp:pixel_vfx_surface",
+  "samplers": [],
+  "uniforms": [
+    { "name": "AlphaDither", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "ColorDither", "type": "float", "count": 1, "values": [0.8] },
+    { "name": "ColorLevels", "type": "float", "count": 1, "values": [6.0] },
+    { "name": "Erosion", "type": "float", "count": 1, "values": [0.15] },
+    { "name": "GridDensity", "type": "float", "count": 2, "values": [48.0, 24.0] },
+    { "name": "GridSpace", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "HighlightColor", "type": "float", "count": 3, "values": [1.0, 0.95, 0.69] },
+    { "name": "MidColor", "type": "float", "count": 3, "values": [0.96, 0.42, 0.24] },
+    { "name": "OutlineColor", "type": "float", "count": 3, "values": [1.0, 0.86, 0.54] },
+    { "name": "OutlineEnabled", "type": "float", "count": 1, "values": [1.0] },
+    { "name": "PixelMode", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "ShadowColor", "type": "float", "count": 3, "values": [0.25, 0.06, 0.18] },
+    { "name": "ShapeMode", "type": "float", "count": 1, "values": [0.0] }
+  ]
+}

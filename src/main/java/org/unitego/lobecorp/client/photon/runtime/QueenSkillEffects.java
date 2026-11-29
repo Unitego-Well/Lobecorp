@@ -130,10 +130,7 @@ public class QueenSkillEffects {
 			return;
 		}
 		var bound = BOUND.remove(event.getRuntime().id());
-		if (bound != null) {
-			bound.stopNatural();
-			WORLD.add(bound);
-		}
+		retireBound(bound);
 	}
 
 	public static void triggerWorldEffect(ClientLevel level, QueenSkillEffectPayload.Kind kind,
@@ -178,7 +175,7 @@ public class QueenSkillEffects {
 		var boundIt = BOUND.entrySet().iterator();
 		while (boundIt.hasNext()) {
 			var active = boundIt.next().getValue();
-			if (!active.isAlive()) {
+			if (active.mustRelease() || !active.isAlive()) {
 				active.close();
 				boundIt.remove();
 			} else if (active.owner != null && (!active.owner.isAlive() || active.owner.isRemoved())) {
@@ -188,7 +185,7 @@ public class QueenSkillEffects {
 			}
 		}
 		WORLD.removeIf(active -> {
-			if (!active.isAlive()) {
+			if (active.mustRelease() || !active.isAlive()) {
 				active.close();
 				return true;
 			}
@@ -255,16 +252,26 @@ public class QueenSkillEffects {
 
 	private static void spawnBound(ClientLevel level, long runtimeId, Identifier fxId, TheQueenOfHatred owner,
 	                               float forwardOffset, float yOffset, boolean matchPitch, float scale) {
-		var prev = BOUND.remove(runtimeId);
-		if (prev != null) {
-			prev.stopNatural();
-			WORLD.add(prev);
-		}
+		retireBound(BOUND.remove(runtimeId));
 		var active = createEffect(level, fxId, owner, owner.position(), owner.getYRot(),
 				forwardOffset, yOffset, matchPitch, scale);
 		if (active != null) {
-			active.tryStartPhased();
+			if (fxId.equals(FX_ARCANA_CAST) || fxId.equals(FX_CONVERGENT) || fxId.equals(FX_HELIX)) {
+				active.tryStartPhased();
+			}
 			BOUND.put(runtimeId, active);
+		}
+	}
+
+	private static void retireBound(@Nullable ActiveEffect active) {
+		if (active == null) {
+			return;
+		}
+		if (active.mustRelease()) {
+			active.close();
+		} else {
+			active.stopNatural();
+			WORLD.add(active);
 		}
 	}
 
@@ -436,6 +443,11 @@ public class QueenSkillEffects {
 				return false;
 			}
 			return effect.isAlive();
+		}
+
+		private boolean mustRelease() {
+			return phasedPlayback != null && (Minecraft.getInstance().level != effect.getLevel()
+					|| owner == null || !owner.isAlive() || owner.isRemoved());
 		}
 
 		private void stopNatural() {

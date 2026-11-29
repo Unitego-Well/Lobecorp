@@ -1,12 +1,16 @@
 package org.unitego.lobecorp.client.photon.playback;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.client.photon.playback.PhotonEffectPhasePlan.Phase;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Completion;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
+import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -17,6 +21,50 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhotonEffectPlaybackTest {
+	@Test
+	void queenPublishedEffectsCompleteOrReleaseTheirOwnPhases() throws IOException {
+		for (var effect : List.of("queen_convergent_collapse", "queen_helix_cataclysm")) {
+			var path = "/assets/lobecorp/fx/the_queen_of_hatred/" + effect + ".fx";
+			try (var input = getClass().getResourceAsStream(path)) {
+				assertNotNull(input, path);
+				var resource = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
+				var controller = resource.getCompoundOrEmpty("fxData").getListOrEmpty("fxObjects").compoundStream()
+						.filter(object -> object.getStringOr("type", "").equals("lobecorp_animation_controller"))
+						.findFirst().orElseThrow();
+				var library = PhotonNamedCodecUtil.read(controller.getCompoundOrEmpty("data").getCompoundOrEmpty("definition"));
+				var plan = PhotonEffectPhasePlan.compile(library, library.animations().getFirst());
+				assertNotNull(plan, effect);
+				var definitions = new EnumMap<Phase, Definition>(Phase.class);
+				for (var phase : Phase.values()) {
+					var slot = plan.slot(phase);
+					assertNotNull(slot, phase.name());
+					definitions.put(phase, library.animations().stream().filter(clip -> clip.id().equals(slot.id()))
+							.findFirst().orElseThrow());
+				}
+				var host = new Host(new PhotonBloomContributions(), new Object(), definitions);
+				var normal = host.play(plan);
+				host.advance(definitions.get(Phase.ENTER).duration());
+				assertEquals(Phase.LOOP, normal.phase());
+				normal.requestExit();
+				assertEquals(Phase.EXIT, normal.phase());
+				assertFalse(normal.released());
+				host.advance(definitions.get(Phase.EXIT).duration());
+				assertTrue(normal.released());
+
+				host.starts.clear();
+				var interrupted = host.play(plan);
+				host.advance(1);
+				interrupted.requestExit();
+				assertEquals(List.of(Phase.ENTER, Phase.EXIT), host.starts);
+				interrupted.release();
+				assertTrue(interrupted.released());
+				assertTrue(host.clips.isEmpty());
+				assertTrue(host.playing.isEmpty());
+				assertEquals(0, host.bloom.owners(host.target));
+			}
+		}
+	}
+
 	@Test
 	void transfersRemainingTicksAndCompletesExitOnce() {
 		var host = new Host();
@@ -109,9 +157,8 @@ class PhotonEffectPlaybackTest {
 	private static final class Host implements PhotonEffectPlayback.Driver {
 		private final PhotonBloomContributions bloom;
 		private final Object target;
-		private final Map<Phase, Definition> definitions = Map.of(Phase.ENTER, clip("enter", 4),
-				Phase.LOOP, clip("loop", 3), Phase.EXIT, clip("exit", 2));
-		private final PhotonNamedLibrary library = new PhotonNamedLibrary(new CompoundTag(), "", List.copyOf(definitions.values()), List.of());
+		private final Map<Phase, Definition> definitions;
+		private final PhotonNamedLibrary library;
 		private final List<Phase> starts = new ArrayList<>();
 		private final List<String> completions = new ArrayList<>();
 		private final LinkedHashSet<PhotonEffectPlayback> playing = new LinkedHashSet<>();
@@ -122,8 +169,14 @@ class PhotonEffectPlaybackTest {
 		}
 
 		private Host(PhotonBloomContributions bloom, Object target) {
+			this(bloom, target, Map.of(Phase.ENTER, clip("enter", 4), Phase.LOOP, clip("loop", 3), Phase.EXIT, clip("exit", 2)));
+		}
+
+		private Host(PhotonBloomContributions bloom, Object target, Map<Phase, Definition> definitions) {
 			this.bloom = bloom;
 			this.target = target;
+			this.definitions = Map.copyOf(definitions);
+			library = new PhotonNamedLibrary(new CompoundTag(), "", List.copyOf(definitions.values()), List.of());
 		}
 
 		private PhotonEffectPlayback play(boolean enter, boolean loop, boolean exit) {
@@ -133,6 +186,10 @@ class PhotonEffectPlaybackTest {
 			if (exit) references.put(Phase.EXIT, "exit");
 			var plan = PhotonEffectPhasePlan.compile(library, references,
 					Map.of(Phase.ENTER, position -> 0.8 * position, Phase.LOOP, _ -> 0.5));
+			return play(plan);
+		}
+
+		private PhotonEffectPlayback play(PhotonEffectPhasePlan plan) {
 			var playback = new PhotonEffectPlayback(plan, this, bloom, target, Map.of());
 			playing.add(playback);
 			playback.start();

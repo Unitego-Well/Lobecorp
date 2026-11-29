@@ -15,12 +15,12 @@ layout(std140) uniform PhotonCustomMaterial {
     float Erosion;
     vec2 GridDensity;
     float GridSpace;
-    vec3 HighlightColor;
-    vec3 MidColor;
-    vec3 OutlineColor;
+    vec4 HighlightColor;
+    vec4 MidColor;
+    vec4 OutlineColor;
     float OutlineEnabled;
     float PixelMode;
-    vec3 ShadowColor;
+    vec4 ShadowColor;
     float ShapeMode;
 };
 
@@ -83,7 +83,7 @@ void main() {
         if (OutlineEnabled >= 0.5 && pixelOutline(vec4(
             sampleDistance(uv + offsetX, cellWidth), sampleDistance(uv - offsetX, cellWidth),
             sampleDistance(uv + offsetY, cellWidth), sampleDistance(uv - offsetY, cellWidth)))) {
-            fragColor = vec4(OutlineColor, 1.0);
+            fragColor = OutlineColor;
             return;
         }
         opacity = pixelAlpha(surfaceOpacity(distanceToEdge), threshold, AlphaDither);
@@ -93,5 +93,5 @@ void main() {
     if (opacity <= 0.0) {
         discard;
     }
-    fragColor = vec4(pixelPalette(tone, ShadowColor, MidColor, HighlightColor), opacity);
+    fragColor = vec4(pixelPalette(tone, ShadowColor.rgb, MidColor.rgb, HighlightColor.rgb), opacity);
 }

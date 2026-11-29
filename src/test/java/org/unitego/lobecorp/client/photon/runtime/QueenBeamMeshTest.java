@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class QueenBeamMeshTest {
 	@Test
-	void projectAndExportContainTheSameThreeNativeShaderGraphModelEmitters() throws Exception {
+	void projectAndExportContainTheSameThreeNativeCustomShaderModelEmitters() throws Exception {
 		var project = resource("queen_laser_mesh.fxproj");
 		var export = resource("queen_laser_mesh.fx");
 		PhotonEditorProjectGuardUtil.requireSupportedFile(project.toFile());
@@ -23,11 +23,13 @@ class QueenBeamMeshTest {
 		var layers = exportedFx.getCompoundOrEmpty("fxData").getListOrEmpty("fxObjects").compoundStream().toList();
 		assertEquals(3, layers.size());
 		String[] expectedModels = {"core", "body", "plasma"};
-		String[] expectedGraphs = {"bright_core", "pink_body", "white_plasma"};
+		float[] expectedScales = {0.52f, 1.0f, 1.42f};
 		for (int index = 0; index < layers.size(); index++) {
 			var layer = layers.get(index);
 			assertEquals("particle_emitter", layer.getStringOr("type", ""));
-			var renderer = layer.getCompoundOrEmpty("data").getCompoundOrEmpty("config").getCompoundOrEmpty("renderer");
+			var data = layer.getCompoundOrEmpty("data");
+			assertEquals(expectedScales[index], data.getCompoundOrEmpty("transform").getListOrEmpty("localScale").getFloatOr(0, 0f), 1e-5f);
+			var renderer = data.getCompoundOrEmpty("config").getCompoundOrEmpty("renderer");
 			assertEquals("Model", renderer.getStringOr("renderMode", ""));
 			var source = renderer.getCompoundOrEmpty("model").getCompoundOrEmpty("source");
 			assertEquals("obj_model", source.getStringOr("type", ""));
@@ -35,9 +37,9 @@ class QueenBeamMeshTest {
 					source.getCompoundOrEmpty("data").getStringOr("modelLocation", ""));
 			var materialEntry = renderer.getCompoundOrEmpty("materials").getListOrEmpty("payload").getCompoundOrEmpty(0);
 			var material = materialEntry.getCompoundOrEmpty("material");
-			assertEquals("shader_graph", material.getStringOr("type", ""));
-			assertEquals("file(./../../src/main/resources/assets/lobecorp/shaders/photon/queen_arcana_beam/beam/" + expectedGraphs[index] + ".shader_graph.nbt)",
-					material.getCompoundOrEmpty("data").getStringOr("graphPath", ""));
+			assertEquals("custom_shader", material.getStringOr("type", ""));
+			assertEquals("lobecorp:queen_laser_beam",
+					material.getCompoundOrEmpty("data").getStringOr("shaderLocation", ""));
 		}
 	}
 

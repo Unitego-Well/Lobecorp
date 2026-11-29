@@ -24,130 +24,95 @@ layout(std140) uniform PhotonCustomMaterial {
     float ShapeMode;
 };
 
-float polygonRingDistance(vec2 point, float radius, float sides, float halfWidth) {
-    float sector = 6.2831853 / sides;
-    float angle = atan(point.y, point.x + 0.000001);
-    float localAngle = mod(angle + sector * 0.5, sector) - sector * 0.5;
-    float edgeDistance = length(point) * cos(localAngle) - radius * cos(sector * 0.5);
-    return abs(edgeDistance) - halfWidth;
-}
-
-vec2 rotatePoint(vec2 point, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return vec2(point.x * c - point.y * s, point.x * s + point.y * c);
-}
-
-float slashDistance(vec2 point) {
-    vec2 center = vec2(0.0, -0.72);
-    vec2 offset = point - center;
-    float radius = length(offset);
-    float angle = atan(offset.x, offset.y);
-    float sweep = mix(-0.32, 0.28, surfacePhase);
-    float relAngle = angle - sweep;
-    float span = 0.68;
-    float normAngle = relAngle / span;
-    float taper = pow(max(1.0 - normAngle * normAngle, 0.0), 0.75);
-    float headBias = smoothstep(-1.0, 0.35, normAngle);
-    float outerRadius = 1.18 + 0.05 * sin(relAngle * 5.0 - surfacePhase * 6.2831853);
-    float thickness = (0.04 + 0.30 * taper) * mix(0.62, 1.12, headBias);
-    float innerRadius = outerRadius - thickness;
-
-    float streakNoise = pixelValueNoise(vec2(relAngle * 11.0 - surfacePhase * 10.0, radius * 16.0));
-    float fineNoise = pixelValueNoise(vec2(relAngle * 24.0 - surfacePhase * 18.0, radius * 28.0));
-    float trailMask = smoothstep(0.35, -0.95, normAngle);
-    float tear = (streakNoise * 0.65 + fineNoise * 0.35 - 0.42) * 0.14 * (0.35 + trailMask * 1.15);
-
-    float radialDist = max(radius - outerRadius, innerRadius - radius + tear);
-    float endDist = (abs(relAngle) - span) * 0.85;
-    float mainSlash = max(radialDist, endDist);
-
-    float echoOuter = innerRadius - 0.045;
-    float echoThickness = 0.042 * taper * (0.4 + 0.6 * trailMask);
-    float echoSlash = max(max(radius - echoOuter, (echoOuter - echoThickness) - radius + tear * 0.5), endDist + 0.06);
-
-    return min(mainSlash, echoSlash);
-}
-
-float circleDistance(vec2 point) {
-    float radius = length(point);
-    float angle = atan(point.y, point.x + 0.000001);
-    float cwAngle = angle - surfacePhase * 1.5707963;
-    float ccwAngle = angle + surfacePhase * 2.0943951;
-    float pulse = 1.0 + 0.06 * sin(surfacePhase * 12.5663706);
-
-    float outerRim = abs(radius - 0.88) - 0.022;
-    float outerInnerRim = abs(radius - 0.74) - 0.018;
-    float tickWave = cos(cwAngle * 24.0);
-    float runeTicks = max(abs(radius - 0.81) - 0.055, (0.48 - tickWave) * 0.065);
-    float outerBand = min(min(outerRim, outerInnerRim), runeTicks);
-
-    vec2 starPointA = rotatePoint(point, surfacePhase * 2.0943951);
-    vec2 starPointB = rotatePoint(point, surfacePhase * 2.0943951 + 1.04719755);
-    float hexagram = min(
-        polygonRingDistance(starPointA, 0.68, 3.0, 0.021),
-        polygonRingDistance(starPointB, 0.68, 3.0, 0.021)
-    );
-    float midRing = abs(radius - 0.50) - 0.017;
-
-    float cardinalAngle = mod(ccwAngle + 0.78539816, 1.5707963) - 0.78539816;
-    vec2 nodePos = vec2(cos(cardinalAngle), sin(cardinalAngle)) * radius - vec2(0.68, 0.0);
-    float cardinalNodes = length(nodePos) - 0.052 * pulse;
-
-    vec2 corePoint = rotatePoint(point, -surfacePhase * 3.1415926);
-    float coreDiamond = polygonRingDistance(corePoint, 0.22 * pulse, 4.0, 0.022);
-    float coreDot = radius - 0.075 * pulse;
-
-    float combined = min(outerBand, min(hexagram, midRing));
-    combined = min(combined, min(cardinalNodes, min(coreDiamond, coreDot)));
-    return combined;
-}
-
-float shapeDistance(vec2 uv) {
-    vec2 point = uv * 2.0 - 1.0;
-    if (ShapeMode < 0.5) {
-        return slashDistance(point);
+float fbmNoise(vec2 p) {
+    float value = 0.0;
+    float amp = 0.55;
+    for (int i = 0; i < 3; i++) {
+        value += amp * pixelValueNoise(p);
+        p = p * 2.05 + vec2(17.3, 9.1);
+        amp *= 0.5;
     }
-    return circleDistance(point);
+    return value;
 }
 
-float sampleDistance(vec2 uv, float cellWidth) {
-    return pixelErodedDistance(shapeDistance(uv), Erosion, cellWidth);
+vec2 evalSlashField(vec2 uv) {
+    vec2 p = uv * 2.0 - 1.0;
+    vec2 center = vec2(0.0, -0.95);
+    vec2 offset = p - center;
+    float r = length(offset);
+    float ang = atan(offset.x, offset.y);
+    float sweep = mix(-0.22, 0.22, surfacePhase);
+    float relAng = ang - sweep;
+    float span = 0.66;
+    float normAng = relAng / span;
+
+    float arcMask = pow(max(1.0 - normAng * normAng, 0.0), 0.72);
+    float headMask = smoothstep(-0.95, 0.45, normAng);
+    float tailMask = smoothstep(0.45, -0.90, normAng);
+
+    float flowA = fbmNoise(vec2(relAng * 7.5 - surfacePhase * 9.0, r * 10.0));
+    float flowB = pixelValueNoise(vec2(relAng * 18.0 - surfacePhase * 15.0, r * 18.0));
+
+    float outerR = 1.44 + 0.04 * (flowA - 0.5);
+    float thickness = (0.06 + 0.42 * arcMask) * mix(0.65, 1.15, headMask);
+    float innerR = outerR - thickness;
+
+    float radialPos = clamp((r - innerR) / max(thickness, 0.001), 0.0, 1.0);
+    float tear = (flowA * 0.65 + flowB * 0.35 - 0.48) * 0.48 * tailMask;
+    float bodyAlpha = smoothstep(0.0, 0.28, radialPos + tear) * smoothstep(1.08, 0.88, radialPos) * smoothstep(0.0, 0.14, arcMask);
+
+    float outerGlow = exp(-abs(r - (outerR - 0.08)) * 9.5) * arcMask * 0.52;
+    float bladeCore = pow(smoothstep(0.55, 0.96, radialPos), 1.8) * arcMask * mix(0.5, 1.2, headMask);
+
+    float emberField = pixelValueNoise(vec2(relAng * 22.0 - surfacePhase * 12.0, r * 24.0));
+    float emberMask = smoothstep(0.76, 0.92, emberField) * smoothstep(0.65, 0.0, abs(r - (innerR - 0.04)) * 3.8) * tailMask * arcMask;
+
+    float energy = clamp(bodyAlpha * (0.45 + 0.55 * flowA) + bladeCore * 0.75 + outerGlow * 0.45 + emberMask * 0.9, 0.0, 1.0);
+    float alpha = clamp(bodyAlpha * 0.96 + outerGlow * 0.65 + emberMask * 0.95, 0.0, 1.0);
+    alpha *= smoothstep(0.0, 0.08, 1.0 - Erosion * 0.5);
+    return vec2(energy, alpha);
 }
 
-float surfaceTone(vec2 uv, float distanceToEdge) {
-    vec2 point = uv * 2.0 - 1.0;
+vec2 evalVortexField(vec2 uv) {
+    vec2 p = uv * 2.0 - 1.0;
+    float r = length(p);
+    float ang = atan(p.y, p.x + 0.000001);
+    float pulse = 0.94 + 0.06 * sin(surfacePhase * 12.5663706);
+    float rot = surfacePhase * 6.2831853;
+
+    float swirlAngle = ang - rot * 0.65 + log(r + 0.12) * 3.6;
+    float arms = 0.5 + 0.5 * cos(swirlAngle * 3.0);
+    arms = pow(arms, 1.65);
+
+    vec2 polarFlow = vec2(ang * 2.5 - rot * 0.8, r * 6.5 - surfacePhase * 5.0);
+    float nebula = fbmNoise(polarFlow + vec2(arms * 1.4, r * 3.0));
+
+    float radialEnv = smoothstep(0.96, 0.25, r) * smoothstep(0.06, 0.28, r);
+    float spiralBody = radialEnv * (0.28 + 0.72 * arms) * (0.45 + 0.75 * nebula);
+
+    float outerHalo = exp(-pow((r - 0.72 * pulse) * 7.5, 2.0)) * (0.55 + 0.45 * nebula);
+    float coreGlow = exp(-r * 6.2 / pulse);
+    float crossFlare = (exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 3.2) + exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 3.2)) * smoothstep(0.75, 0.0, r) * 0.75;
+
+    float moteNoise = pixelValueNoise(vec2(ang * 9.0 + rot * 1.2, r * 14.0));
+    float motes = smoothstep(0.80, 0.94, moteNoise) * smoothstep(0.95, 0.35, r) * smoothstep(0.18, 0.45, r);
+
+    float energy = clamp(spiralBody * 0.82 + outerHalo * 0.55 + coreGlow * 1.15 + crossFlare * 0.75 + motes * 0.95, 0.0, 1.0);
+    float alpha = clamp(spiralBody * 0.88 + outerHalo * 0.72 + coreGlow * 1.0 + crossFlare * 0.55 + motes * 0.95, 0.0, 1.0);
+    alpha *= smoothstep(1.0, 0.82, r);
+    return vec2(energy, alpha);
+}
+
+vec2 evalField(vec2 uv) {
     if (ShapeMode < 0.5) {
-        vec2 offset = point - vec2(0.0, -0.72);
-        float radius = length(offset);
-        float angle = atan(offset.x, offset.y) - mix(-0.32, 0.28, surfacePhase);
-        float edgeCore = smoothstep(0.92, 1.18, radius);
-        float headGlow = smoothstep(-0.65, 0.45, angle);
-        float streaks = pixelValueNoise(vec2(angle * 16.0 - surfacePhase * 14.0, radius * 22.0));
-        float interior = clamp(-distanceToEdge * 5.2, 0.0, 1.0);
-        return clamp(0.18 + edgeCore * 0.52 + headGlow * 0.20 + interior * 0.22 + (streaks - 0.5) * 0.24, 0.0, 1.0);
+        return evalSlashField(uv);
     }
-    float radius = length(point);
-    float angle = atan(point.y, point.x + 0.000001);
-    float radialWave = 0.5 + 0.5 * sin(radius * 18.0 - surfacePhase * 12.5663706);
-    float angularShimmer = 0.5 + 0.5 * cos(angle * 6.0 + surfacePhase * 6.2831853);
-    float coreBoost = smoothstep(0.32, 0.0, radius) * 0.35;
-    float interior = clamp(-distanceToEdge * 14.0, 0.0, 1.0);
-    return clamp(0.24 + interior * 0.48 + radialWave * 0.16 + angularShimmer * 0.12 + coreBoost, 0.0, 1.0);
-}
-
-float surfaceOpacity(float distanceToEdge) {
-    if (ShapeMode < 0.5) {
-        return clamp(0.82 - distanceToEdge * 6.5, 0.0, 1.0);
-    }
-    return clamp(0.80 - distanceToEdge * 9.0, 0.0, 1.0);
+    return evalVortexField(uv);
 }
 
 void main() {
-    float distanceToEdge = shapeDistance(surfaceUv);
-    float aa = max(fwidth(distanceToEdge), 0.0001);
-    float opacity = surfaceOpacity(distanceToEdge) * (1.0 - smoothstep(-aa, aa, distanceToEdge));
-    float tone = surfaceTone(surfaceUv, distanceToEdge);
+    vec2 sampleUv = surfaceUv;
+    ivec2 cell = ivec2(0);
     if (PixelMode >= 0.5) {
         vec2 density = max(round(GridDensity), vec2(1.0));
         vec2 origin = vec2(0.0);
@@ -161,29 +126,34 @@ void main() {
                 cellToUv = mat2(dFdx(surfaceUv), dFdy(surfaceUv)) * inverse(worldDerivatives);
             }
         }
-        ivec2 cell = pixelCell(position, origin, density);
+        cell = pixelCell(position, origin, density);
         vec2 center = pixelCenter(cell, origin, density);
-        vec2 uv = GridSpace < 0.5 ? center : surfaceUv + cellToUv * (center - surfaceWorld);
-        vec2 offsetX = cellToUv[0] / density.x;
-        vec2 offsetY = cellToUv[1] / density.y;
-        float cellWidth = 2.0 * max(length(offsetX), length(offsetY));
-        distanceToEdge = sampleDistance(uv, cellWidth);
-        if (distanceToEdge > 0.0) {
-            discard;
-        }
-        float threshold = pixelBayer(cell);
-        if (OutlineEnabled >= 0.5 && pixelOutline(vec4(
-            sampleDistance(uv + offsetX, cellWidth), sampleDistance(uv - offsetX, cellWidth),
-            sampleDistance(uv + offsetY, cellWidth), sampleDistance(uv - offsetY, cellWidth)))) {
-            fragColor = OutlineColor;
-            return;
-        }
-        opacity = pixelAlpha(surfaceOpacity(distanceToEdge), threshold, AlphaDither);
-        tone = surfaceTone(uv, distanceToEdge);
-        tone = pixelQuantize(tone, ColorLevels, mix(0.5, threshold, clamp(ColorDither, 0.0, 1.0)));
+        sampleUv = GridSpace < 0.5 ? center : surfaceUv + cellToUv * (center - surfaceWorld);
     }
-    if (opacity <= 0.0) {
+
+    vec2 field = evalField(sampleUv);
+    float tone = field.x;
+    float opacity = field.y;
+
+    if (opacity <= 0.03) {
         discard;
     }
-    fragColor = vec4(pixelPalette(tone, ShadowColor.rgb, MidColor.rgb, HighlightColor.rgb), opacity);
+
+    if (PixelMode >= 0.5) {
+        float threshold = pixelBayer(cell);
+        float colorSteps = max(ColorLevels, 2.0);
+        float ditherBias = mix(0.5, threshold, clamp(ColorDither, 0.0, 1.0) * 0.45);
+        tone = pixelQuantize(tone, colorSteps, ditherBias);
+
+        float alphaSteps = max(colorSteps + 1.0, 5.0);
+        float steppedAlpha = floor(opacity * alphaSteps + 0.35) / alphaSteps;
+        opacity = mix(steppedAlpha, pixelAlpha(opacity, threshold, 1.0), clamp(AlphaDither, 0.0, 1.0));
+        if (opacity <= 0.03) {
+            discard;
+        }
+    }
+
+    vec3 color = pixelPalette(tone, ShadowColor.rgb, MidColor.rgb, HighlightColor.rgb);
+    color += HighlightColor.rgb * smoothstep(0.84, 1.0, tone) * 0.25;
+    fragColor = vec4(color, opacity);
 }

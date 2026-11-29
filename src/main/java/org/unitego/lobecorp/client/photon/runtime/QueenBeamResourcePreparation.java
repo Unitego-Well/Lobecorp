@@ -53,6 +53,9 @@ public class QueenBeamResourcePreparation {
 			}
 			effectIds.add(effectId);
 		}
+		if (QueenBeamMesh.MODE.layers > 0) {
+			effectIds.add(QueenBeamMesh.EFFECT);
+		}
 		var next = List.copyOf(effectIds);
 		if (complete) {
 			cachedEffects = next;

@@ -65,6 +65,10 @@ public class QueenBeamEffects {
 				: prewarmedLevel == level && prewarmed && prewarmQueue == null);
 	}
 
+	public static QueenBeamMesh.Metrics meshMetrics() {
+		return QueenBeamMesh.snapshot();
+	}
+
 	public static void tick() {
 		PhotonOwnedEffectResources.refreshDeviceResources();
 		var level = Minecraft.getInstance().level;
@@ -90,6 +94,10 @@ public class QueenBeamEffects {
 				continue;
 			}
 			var id = snapshot.instanceId();
+			if (TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId())
+					&& QueenBeamMesh.MODE == QueenBeamMesh.Mode.EMPTY) {
+				continue;
+			}
 			visible.add(id);
 			if (Objects.equals(RETIRED.get(id), snapshot.playbackRevision())) {
 				continue;
@@ -105,12 +113,19 @@ public class QueenBeamEffects {
 						PhotonCastProfiler.begin("beam:" + snapshot.definitionId());
 					}
 					boolean completed = false;
+					boolean meshCast = TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId())
+							&& QueenBeamMesh.MODE.layers > 0;
+					boolean warm = meshCast && QueenBeamResourcePreparation.ready();
+					long startNanos = meshCast ? System.nanoTime() : 0;
 					try {
 						beam = new Beam(owner, snapshot);
 						PLAYING.put(id, beam);
 						beam.update(snapshot);
 						completed = true;
 					} finally {
+						if (meshCast) {
+							QueenBeamMesh.countCast(warm, System.nanoTime() - startNanos);
+						}
 						PhotonCastProfiler.end(completed ? "cast-tick" : "cast-tick-failed");
 					}
 				} else {
@@ -339,6 +354,7 @@ public class QueenBeamEffects {
 	}
 
 	private static class Beam {
+		private @Nullable QueenBeamMesh mesh;
 		private final TheQueenOfHatred owner;
 		private final PhotonGeoEffect effect;
 		private final Identifier effectId;
@@ -429,6 +445,12 @@ public class QueenBeamEffects {
 					PhotonCastProfiler.mark("emit");
 				}
 				var rootObject = (FXObject) effect.runtime().root;
+				if (TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId()) && QueenBeamMesh.MODE.layers > 0) {
+					mesh = QueenBeamMesh.create(owner.level());
+					if (mesh != null) {
+						emitter.paused(true);
+					}
+				}
 				var previousFrame = rootObject.getOnUpdateFrame();
 				rootObject.setOnUpdateFrame(partial -> {
 					try {
@@ -437,6 +459,7 @@ public class QueenBeamEffects {
 							if (active && phase != Phase.RECOVERY) {
 								inputs();
 							}
+							updateMeshes();
 						}
 					} catch (RuntimeException invalid) {
 						finishAndClose(instanceId);
@@ -454,6 +477,7 @@ public class QueenBeamEffects {
 					PhotonCastProfiler.mark("namedSeek");
 				}
 			} catch (RuntimeException invalid) {
+				closeMesh();
 				effect.close();
 				throw invalid;
 			}
@@ -464,10 +488,19 @@ public class QueenBeamEffects {
 		}
 
 		private void release(boolean recycle) {
+			closeMesh();
 			if (recycle && POOL) {
 				QueenBeamEffects.recycle(effectId, effect);
 			} else {
 				effect.close();
+			}
+		}
+
+		private void closeMesh() {
+			if (mesh != null) {
+				mesh.close();
+				mesh = null;
+				emitter.paused(false);
 			}
 		}
 
@@ -533,7 +566,7 @@ public class QueenBeamEffects {
 			var value = parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE);
 			var next = value == Phase.OUTPUT.ordinal() ? Phase.OUTPUT : value == Phase.RECOVERY.ordinal() ? Phase.RECOVERY : Phase.CHARGE;
 			witnessedCharge |= next == Phase.CHARGE;
-			if (next == Phase.CHARGE && !preparedOutput) {
+			if (next == Phase.CHARGE && !preparedOutput && mesh == null) {
 				PhotonCastProfiler.mark("prepareNextStart");
 				preparedOutput = emitter.prepareNext();
 				PhotonCastProfiler.mark("prepareNext");
@@ -608,6 +641,16 @@ public class QueenBeamEffects {
 					child.stageParameters(handle, beamInputs);
 				}
 			}
+		}
+
+		private void updateMeshes() {
+			if (mesh == null || !active) {
+				return;
+			}
+			boolean recovery = phase == Phase.RECOVERY;
+			var handle = animations().playback(recovery ? "laser_end" : "laser_start");
+			float progress = handle == null ? 1 : (float) handle.clock().progress(0);
+			mesh.update(start, end, (float) LaserSkill.WIDTH, QueenBeamMesh.opacity(progress, recovery));
 		}
 	}
 }

@@ -3,7 +3,7 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.particle.QueenMagicCircleParticleOptions;
+import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
@@ -77,8 +77,6 @@ public class PillarOfLightSkill extends EntitySkill<TheQueenOfHatred> {
 			runtime.setData(POSITIONS, positions);
 			if (queen.level() instanceof ServerLevel level) {
 				for (Vec3 position : positions) {
-					QueenMagicCircleParticleOptions.send(level, position, RADIUS,
-							LOCK_BEFORE_ACTIVATION_TICKS, false);
 				}
 			}
 		}
@@ -98,7 +96,7 @@ public class PillarOfLightSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setSource(queen);
 			hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 			hitbox.activate();
-			QueenMagicCircleParticleOptions.send(level, position, RADIUS, FLASH_TICKS, true);
+			QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.RETRIBUTION_PILLAR, position, queen.getYRot(), 1.0F);
 		}
 	}
 

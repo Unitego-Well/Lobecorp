@@ -5,7 +5,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.particle.QueenMagicCircleParticleOptions;
+import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -59,7 +59,7 @@ public class SlownessSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setSource(queen);
 			hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 			hitbox.activate();
-			QueenMagicCircleParticleOptions.send(level, position, RADIUS, EFFECT_TICKS, false);
+			QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.ARCANA_CAST, position.add(0.0, 0.25, 0.0), queen.getYRot(), 1.35F);
 		}
 	}
 

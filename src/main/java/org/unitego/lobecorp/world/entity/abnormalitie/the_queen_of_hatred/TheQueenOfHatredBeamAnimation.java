@@ -26,7 +26,7 @@ public class TheQueenOfHatredBeamAnimation {
 
 		stop(runtime);
 		queen.cancelConductorSitting();
-		queen.stopActionAnimation();
+		queen.stopServerActionAnimation();
 		boolean star = runtime.skill() instanceof StarBeamSkill;
 		var definition = star
 				? queen.isPhaseTwo() ? TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO

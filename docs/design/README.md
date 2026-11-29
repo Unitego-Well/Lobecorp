@@ -6,3 +6,4 @@
 |---|---|
 | Photon | [需求、模型与性能方案](photon/README.md) |
 | Horde | [极端场景方案](horde/README.md) |
+| 异想体设计 | [憎恶皇后（O-01-04）](abnormalities/the-queen-of-hatred-design.md) |

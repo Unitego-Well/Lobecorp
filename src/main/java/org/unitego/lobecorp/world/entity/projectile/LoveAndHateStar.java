@@ -23,6 +23,7 @@ import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,13 +49,7 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 	}
 
 	public static void fire(ServerLevel level, Player player, Vec3 origin, Vec3 direction, float damage) {
-		var star = new LoveAndHateStar(LcEntityTypes.LOVE_AND_HATE_STAR.get(), level);
-		star.setOwner(player);
-		star.setPos(origin.subtract(0, SIZE * 0.5, 0));
-		star.setDeltaMovement(direction.scale(SPEED));
-		star.damage = damage;
-		star.channel = CHANNELS[player.getRandom().nextInt(CHANNELS.length)];
-		level.addFreshEntity(star);
+		MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, direction, damage);
 	}
 
 	@Override

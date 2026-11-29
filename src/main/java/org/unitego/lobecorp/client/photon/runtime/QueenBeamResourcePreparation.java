@@ -30,22 +30,18 @@ public class QueenBeamResourcePreparation {
 	private static List<Identifier> cachedEffects = List.of();
 	private static long cachedEffectsRevision = Long.MIN_VALUE;
 	private static PhotonRuntimeFactory.Mode cachedEffectsMode;
-	private static boolean cachedEffectsOwned;
 	private static PreparationStamp cachedPreparationStamp;
 
 	private static List<Identifier> effects() {
 		long revision = PhotonOwnedEffectResources.resourceRevision();
 		var mode = PhotonRuntimeFactory.mode();
-		boolean owned = QueenOwnedLaserEffects.enabled();
-		if (revision == cachedEffectsRevision && mode == cachedEffectsMode && owned == cachedEffectsOwned) {
+		if (revision == cachedEffectsRevision && mode == cachedEffectsMode) {
 			return cachedEffects;
 		}
 		var candidates = List.of(TheQueenOfHatredAnimationDefinitions.LASER,
 						TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO,
 						TheQueenOfHatredAnimationDefinitions.STAR_BEAM,
-						TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO).stream()
-				.filter(id -> !owned || TheQueenOfHatredAnimationDefinitions.isStarBeam(id))
-				.toList();
+						TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO);
 		var effectIds = new LinkedHashSet<Identifier>();
 		boolean complete = true;
 		for (var id : candidates) {
@@ -62,7 +58,6 @@ public class QueenBeamResourcePreparation {
 			cachedEffects = next;
 			cachedEffectsRevision = revision;
 			cachedEffectsMode = mode;
-			cachedEffectsOwned = owned;
 		}
 		return next;
 	}

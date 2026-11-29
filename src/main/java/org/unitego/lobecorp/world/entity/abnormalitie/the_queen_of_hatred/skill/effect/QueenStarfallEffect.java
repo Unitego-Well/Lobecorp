@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarfallSkill;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
@@ -53,12 +52,10 @@ public class QueenStarfallEffect extends SkillVirtualEntity {
 		double radius = Math.sqrt(random.nextDouble()) * StarfallSkill.RADIUS;
 		Vec3 destination = position().add(Math.cos(angle) * radius, 0.0, Math.sin(angle) * radius);
 		double height = MINIMUM_HEIGHT + random.nextDouble() * (MAXIMUM_HEIGHT - MINIMUM_HEIGHT);
-		List<EntityType<MagicStarProjectile>> types = List.of(AbnormalitieEntityTypes.MAGIC_NORMAL_STAR.get(),
-				AbnormalitieEntityTypes.MAGIC_HOMING_STAR.get(), AbnormalitieEntityTypes.MAGIC_BURST_STAR.get());
-		var star = new MagicStarProjectile(types.get(random.nextInt(types.size())), level());
-		star.configure(queen, MagicStarProjectile.StarSize.MEDIUM, MagicStarProjectile.StarVariant.A,
-				destination.add(0.0, height, 0.0), new Vec3(0.0, -1.0, 0.0));
+		List<MagicStarVirtualEntity.Mode> modes = List.of(MagicStarVirtualEntity.Mode.QUEEN_NORMAL,
+				MagicStarVirtualEntity.Mode.QUEEN_HOMING, MagicStarVirtualEntity.Mode.QUEEN_BURST);
+		var star = MagicStarVirtualEntity.fireQueenStar(serverLevel(), queen, modes.get(random.nextInt(modes.size())),
+				MagicStarProjectile.StarSize.MEDIUM, destination.add(0.0, height, 0.0), new Vec3(0.0, -1.0, 0.0));
 		star.setFlightParameters(STAR_LIFETIME_TICKS, DAMAGE_MULTIPLIER, BURST_RADIUS);
-		serverLevel().addFreshEntity(star);
 	}
 }

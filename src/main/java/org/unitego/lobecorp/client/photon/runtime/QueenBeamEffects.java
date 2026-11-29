@@ -91,14 +91,6 @@ public class QueenBeamEffects {
 			}
 			var id = snapshot.instanceId();
 			visible.add(id);
-			try {
-				if (QueenOwnedLaserEffects.handle(owner, snapshot)) {
-					finish(id);
-					continue;
-				}
-			} catch (RuntimeException failure) {
-				Lobecorp.LOGGER.warn("自有激光组合失败，采用旧路径 {}", id, failure);
-			}
 			if (Objects.equals(RETIRED.get(id), snapshot.playbackRevision())) {
 				continue;
 			}
@@ -139,7 +131,6 @@ public class QueenBeamEffects {
 				finish(id);
 			}
 		}
-		QueenOwnedLaserEffects.retain(visible);
 		RETIRED.keySet().retainAll(visible);
 		drainPrewarm();
 	}
@@ -170,13 +161,6 @@ public class QueenBeamEffects {
 					TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO,
 					TheQueenOfHatredAnimationDefinitions.STAR_BEAM,
 					TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO)) {
-				if (QueenOwnedLaserEffects.enabled()
-						&& !TheQueenOfHatredAnimationDefinitions.isStarBeam(animationId)
-						&& PhotonOwnedEffectResources.lookup(new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-								PhotonOwnedEffectResources.SourceKind.EXPORTED_FX, PhotonOwnedEffectResources.resourceRevision()))
-						.readiness() == PhotonOwnedEffectResources.Readiness.READY) {
-					continue;
-				}
 				var animation = LcAnimationDefinitions.resolve(animationId);
 				var effectId = animation == null ? null : animation.effectId();
 
@@ -291,7 +275,6 @@ public class QueenBeamEffects {
 	}
 
 	public static void clear() {
-		QueenOwnedLaserEffects.clear();
 		PLAYING.values().forEach(value -> value.effect.close());
 		PLAYING.clear();
 		RETIRED.clear();

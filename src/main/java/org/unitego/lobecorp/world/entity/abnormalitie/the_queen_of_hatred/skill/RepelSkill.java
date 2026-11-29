@@ -7,7 +7,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
-import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
@@ -41,6 +41,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		if (queen.level() instanceof ServerLevel level) {
 			SkillVirtualEntities.add(new RepelWaveEffect(queen, level, runtime));
+			QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.REPEL_NOVA, queen.position(), queen.getYRot(), 1.0F);
 		}
 	}
 
@@ -134,8 +135,6 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 			hitbox.setData(WAVE_EFFECT, this);
-			level.sendParticles(LcParticleTypes.QUEEN_REPEL_WAVE.get(), position().x, position().y, position().z,
-					1, 0.0, 0.0, 0.0, 0.0);
 		}
 
 		/// 客户端冲击波视觉效果使用的总时长，单位为游戏刻。
@@ -199,8 +198,8 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 					: new Vec3(offset.x, 0.0, offset.z).normalize();
 			Vec3 currentMovement = target.getDeltaMovement();
 			// 命中时叠加按距离衰减的水平冲量和抬升分量。
-			double horizontalImpulse = 10.0;
-			double verticalImpulse = 0.5;
+			double horizontalImpulse = 10.0 / 3.0;
+			double verticalImpulse = 0.5 / 3.0;
 			target.setDeltaMovement(currentMovement.add(
 					horizontalDirection.x * horizontalImpulse * attenuation,
 					verticalImpulse * attenuation,

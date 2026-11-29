@@ -10,7 +10,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.ActivityData;
 import net.minecraft.world.entity.ai.Brain;
-import net.minecraft.world.entity.ai.behavior.*;
+import net.minecraft.world.entity.ai.behavior.Behavior;
+import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.behavior.LookAtTargetSink;
+import net.minecraft.world.entity.ai.behavior.MoveToTargetSink;
+import net.minecraft.world.entity.ai.behavior.OneShot;
+import net.minecraft.world.entity.ai.behavior.RunOne;
+import net.minecraft.world.entity.ai.behavior.StartAttacking;
+import net.minecraft.world.entity.ai.behavior.StopAttackingIfTargetInvalid;
 import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
@@ -29,108 +38,111 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.registry.world.entity.state.TheQueenOfHatredStates;
+import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.ai.BrainUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.*;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.CataclysmBeamSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.ConvergentSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.HatredChargeSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.MarkSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.MonsterBiteSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.PurificationSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.RefractionSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarBeamSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.SweepSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.TailWhipSkill;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.TeleportSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCastRequest;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static net.minecraft.SharedConstants.TICKS_PER_SECOND;
 
-/// 憎恶皇后的 Brain 活动与闲置行为。
+/// 憎恶皇后的三阶段 Brain 行为调度、双模移动策略、闲置日常与世界文字弹幕控制。
 public final class TheQueenOfHatredAi {
-	/// Brain 活动优先级。
-	/// Brain 核心活动的调度优先级。
 	private static final int CORE_ACTIVITY_PRIORITY = 0;
-	/// Brain 闲置活动的调度优先级。
 	private static final int IDLE_ACTIVITY_PRIORITY = 5;
-	/// 战斗活动中目标检查行为的优先级。
 	private static final int FIGHT_TARGET_CHECK_PRIORITY = 0;
-	/// 战斗活动中技能施放行为的优先级。
-	private static final int FIGHT_SKILL_PRIORITY = 1;
-	/// AI 选择横扫的最大距离，单位为格。
-	private static final double SWEEP_SELECTION_RANGE = SweepSkill.MELEE_RANGE;
+	private static final int FIGHT_COMBAT_PRIORITY = 1;
+
+	private static final double MELEE_RANGE = SweepSkill.MELEE_RANGE;
 	private static final int MELEE_CLOSE_ENOUGH_DISTANCE = 2;
-	/// 近身围攻时优先回旋所需的有效敌人数。
 	private static final int SPIN_DEFENSE_TARGET_COUNT = 2;
-	/// 吸引范围内至少三个有效敌人时优先聚爆。
-	private static final int CONVERGENT_TARGET_COUNT = 3;
-	/// AI 传送落点距目标的水平距离，单位为格，落点位于横扫范围内。
-	private static final double TELEPORT_TARGET_OFFSET = 3.0;
-	/// 围绕目标搜索安全传送落点的方向数。
+	private static final int CONVERGENT_PHASE_ONE_TARGET_COUNT = 3;
+	private static final int CONVERGENT_PHASE_TWO_TARGET_COUNT = 2;
+
+	/// 传送仅作为极端超距或寻路卡死的非常规兜底。
+	private static final double TELEPORT_EMERGENCY_DISTANCE = 24.0;
+	private static final long TELEPORT_STUCK_THRESHOLD_TICKS = 60L;
+	private static final double TELEPORT_TARGET_OFFSET = 3.5;
 	private static final int TELEPORT_DESTINATION_DIRECTIONS = 8;
-	/// 传送落点允许与目标脚下相差的高度，单位为格。
 	private static final int TELEPORT_VERTICAL_SEARCH_DISTANCE = 2;
-	/// 闲置随机游走参数。
-	/// 随机游走的速度倍率。
+
+	/// 悬浮高度与游走参数。
+	private static final double PREFERRED_HOVER_CLEARANCE = 2.2;
+	private static final double MAXIMUM_HOVER_CLEARANCE = 4.0;
+	private static final double HOVER_ASSIST_HEIGHT_DIFF = 2.5;
+	private static final int HOVER_ASSIST_DURATION_TICKS = 70;
+	private static final int STRAFE_SWITCH_MIN_TICKS = 45;
+	private static final int STRAFE_SWITCH_MAX_TICKS = 90;
+	private static final int PHASE_ONE_MONOLOGUE_INTERVAL_TICKS = 55;
+	private static final int PHASE_TWO_MONOLOGUE_INTERVAL_TICKS = 38;
+	private static final int PHASE_THREE_WHISPER_INTERVAL_TICKS = 45;
+
+	/// 一阶段非战斗闲置参数（保留原有坐姿与边缘坐姿规则）。
 	private static final float IDLE_STROLL_SPEED = 1.0F;
-	/// 闲置随机游走的最短触发间隔，单位为游戏刻。
+	private static final float RESTLESS_STROLL_SPEED = 1.15F;
+	private static final float MONSTER_PROWL_SPEED = 1.25F;
 	private static final int IDLE_STROLL_INTERVAL_TICKS = 10 * TICKS_PER_SECOND;
-	/// 女皇随机动作选择的最短间隔，单位为游戏刻。
+	private static final int RESTLESS_STROLL_INTERVAL_TICKS = 3 * TICKS_PER_SECOND;
 	private static final int MINIMUM_IDLE_ACTION_INTERVAL_TICKS = 20 * TICKS_PER_SECOND;
-	/// 女皇随机动作选择的最长间隔，单位为游戏刻。
 	private static final int MAXIMUM_IDLE_ACTION_INTERVAL_TICKS = 40 * TICKS_PER_SECOND;
-	/// rest 一次性动画的时长，资源中为 2.75 秒，单位为游戏刻。
 	private static final int REST_DURATION_TICKS = 55;
-	/// toss 一次性动画的时长，资源中为 2 秒，单位为游戏刻。
 	private static final int TOSS_DURATION_TICKS = 2 * TICKS_PER_SECOND;
-	/// 坐下动作的最短持续时间，单位为游戏刻。
 	private static final int MINIMUM_SITTING_DURATION_TICKS = 60 * TICKS_PER_SECOND;
-	/// 坐下动作的最长持续时间，单位为游戏刻。
 	private static final int MAXIMUM_SITTING_DURATION_TICKS = 120 * TICKS_PER_SECOND;
-	/// 随机游走目的地的最小水平距离，单位为格。
 	private static final int MINIMUM_IDLE_STROLL_DISTANCE = 2;
-	/// 随机游走目的地的最大水平距离，单位为格。
 	private static final int MAXIMUM_IDLE_STROLL_DISTANCE = 6;
-	/// 随机游走目的地搜索允许的垂直距离，单位为格。
 	private static final int IDLE_STROLL_VERTICAL_DISTANCE = 1;
-	/// 单次随机游走最多尝试生成目的地的次数。
 	private static final int IDLE_STROLL_DESTINATION_ATTEMPTS = 8;
-	/// 随机游走目的地的最小水平距离平方。
 	private static final double MINIMUM_IDLE_STROLL_DISTANCE_SQUARED =
 			MINIMUM_IDLE_STROLL_DISTANCE * MINIMUM_IDLE_STROLL_DISTANCE;
-	/// 随机游走目的地的最大水平距离平方。
 	private static final double MAXIMUM_IDLE_STROLL_DISTANCE_SQUARED =
 			MAXIMUM_IDLE_STROLL_DISTANCE * MAXIMUM_IDLE_STROLL_DISTANCE;
-	/// 判断平整地面时使用的高度误差。
 	private static final double GROUND_CHECK_EPSILON = 1.0E-5D;
-	/// 坐到边缘时允许身体超出支撑面的距离。
 	private static final double SITTING_EDGE_OVERHANG = 0.1D;
-	/// 闲置注视参数。
-	/// 注视目标允许的最小转向角度。
 	private static final int MINIMUM_LOOK_ANGLE = 45;
-	/// 注视目标允许的最大转向角度。
 	private static final int MAXIMUM_LOOK_ANGLE = 90;
-	/// 闲置注视行为的最短持续时间，单位为游戏刻。
 	private static final int MINIMUM_IDLE_LOOK_TICKS = TICKS_PER_SECOND;
-	/// 闲置注视行为的最长持续时间，单位为游戏刻。
 	private static final int MAXIMUM_IDLE_LOOK_TICKS = 2 * TICKS_PER_SECOND;
-	/// 随机转向时允许的最大水平偏转角度。
 	private static final float RANDOM_LOOK_MAXIMUM_YAW = 180.0F;
-	/// 随机转向时允许的最小俯仰角度。
 	private static final float RANDOM_LOOK_MINIMUM_PITCH = -30.0F;
-	/// 随机转向时允许的最大俯仰角度。
 	private static final float RANDOM_LOOK_MAXIMUM_PITCH = 30.0F;
-	/// 闲置停止参数。
-	/// 闲置停止行为的最短持续时间，单位为游戏刻。
 	private static final int MINIMUM_IDLE_WAIT_TICKS = TICKS_PER_SECOND;
-	/// 闲置停止行为的最长持续时间，单位为游戏刻。
 	private static final int MAXIMUM_IDLE_WAIT_TICKS = 2 * TICKS_PER_SECOND;
-	/// 闲置行为选择权重。
-	/// 随机游走行为在 RunOne 中的选择权重。
 	private static final int IDLE_STROLL_WEIGHT = 40;
-	/// 注视生物行为在 RunOne 中的选择权重。
 	private static final int IDLE_LOOK_ENTITY_WEIGHT = 15;
-	/// 随机看向方向行为在 RunOne 中的选择权重。
 	private static final int IDLE_LOOK_DIRECTION_WEIGHT = 3;
-	/// 停止行为在 RunOne 中的选择权重。
 	private static final int IDLE_STOP_WEIGHT = 10;
-	/// 憎恶皇后的 Brain 记忆与 Sensor 配置。
+
+	/// 三阶段独立行为配置，后续增改技能与节奏只需调整对应阶段。
+	private static final PhaseProfile PHASE_ONE_PROFILE = new PhaseProfile(
+			true, false, 8.0, 15.0, 15, 25, 0, 0, 1.0F, 0.34, true, 240);
+	private static final PhaseProfile PHASE_TWO_PROFILE = new PhaseProfile(
+			false, true, 3.0, 10.0, 4, 10, 3, 18, 1.35F, 0.42, false, 80);
+	private static final PhaseProfile PHASE_THREE_PROFILE = new PhaseProfile(
+			false, false, 0.0, 4.5, 2, 6, 0, 0, 1.45F, 0.0, false, 60);
+
 	private static final Brain.Provider<TheQueenOfHatred> BRAIN_PROVIDER =
 			BrainUtil.provider(TheQueenOfHatredAi::getActivities)
 					.addMemoryTypes(
@@ -142,6 +154,8 @@ public final class TheQueenOfHatredAi {
 					)
 					.addSensorTypes(SensorType.NEAREST_LIVING_ENTITIES, SensorType.HURT_BY)
 					.build();
+
+	private final TheQueenOfHatredCallouts callouts = new TheQueenOfHatredCallouts();
 	private long nextIdleStrollGameTime;
 	private long nextIdleActionGameTime;
 	private long idleAnimationEndGameTime;
@@ -155,12 +169,31 @@ public final class TheQueenOfHatredAi {
 	private boolean sittingEdgeFacingLocked;
 	private boolean sittingEdgeApproachingDirectly;
 
+	private long combatStartGameTime;
+	private long nextSkillDecisionGameTime;
+	private long breatherEndGameTime;
+	private long hoverAssistEndGameTime;
+	private long nextStrafeSwitchGameTime;
+	private long nextCombatMonologueGameTime;
+	private int strafeDirection = 1;
+	private int phaseTwoBurstCount;
+	private boolean inCombat;
+	/// 预留给第二步的二阶段入场 8 道绿午夜球形激光钩子。
+	private boolean pendingPhaseTwoEntryBurst;
+
 	TheQueenOfHatredAi() {
 	}
 
-	/// 创建并初始化女皇的 Brain。
 	public static Brain<TheQueenOfHatred> makeBrain(TheQueenOfHatred queen, Brain.Packed packedBrain) {
 		return BRAIN_PROVIDER.makeBrain(queen, packedBrain);
+	}
+
+	private static PhaseProfile profileFor(TheQueenOfHatred queen) {
+		return switch (queen.getPhase()) {
+			case TheQueenOfHatred.PHASE_TWO -> PHASE_TWO_PROFILE;
+			case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_PROFILE;
+			default -> PHASE_ONE_PROFILE;
+		};
 	}
 
 	private static List<ActivityData<TheQueenOfHatred>> getActivities(TheQueenOfHatred owner) {
@@ -170,10 +203,7 @@ public final class TheQueenOfHatredAi {
 						new MoveToTargetSink()
 				)),
 				ActivityData.create(Activity.IDLE, IDLE_ACTIVITY_PRIORITY, ImmutableList.of(
-						StartAttacking.create((_, queen) -> queen.getBrain()
-								.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
-								.orElse(NearestVisibleLivingEntities.empty())
-								.findClosest(queen::isHatedTarget)),
+						StartAttacking.create((_, queen) -> selectInitialTarget(queen)),
 						new RunOne<>(ImmutableList.of(
 								Pair.of(walkToRandomDestination(), IDLE_STROLL_WEIGHT),
 								Pair.of(lookAtRandomLivingEntity(), IDLE_LOOK_ENTITY_WEIGHT),
@@ -183,106 +213,511 @@ public final class TheQueenOfHatredAi {
 				)),
 				ActivityData.create(Activity.FIGHT, ImmutableList.of(
 								Pair.of(FIGHT_TARGET_CHECK_PRIORITY, StopAttackingIfTargetInvalid.create()),
-								Pair.of(FIGHT_SKILL_PRIORITY, performCombatSkill())
+								Pair.of(FIGHT_COMBAT_PRIORITY, combatDecision())
 						), Set.of(Pair.of(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT)),
 						Set.of(MemoryModuleType.ATTACK_TARGET))
 		);
 	}
 
-	private static OneShot<TheQueenOfHatred> performCombatSkill() {
+	private static Optional<LivingEntity> selectInitialTarget(TheQueenOfHatred queen) {
+		NearestVisibleLivingEntities visible = queen.getBrain()
+				.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
+				.orElse(NearestVisibleLivingEntities.empty());
+		var marked = visible.findClosest(candidate -> queen.isHatedTarget(candidate)
+				&& candidate.hasEffect(LcMobEffects.HATRED_MARK));
+		return marked.isPresent() ? marked : visible.findClosest(queen::isHatedTarget);
+	}
+
+	private static OneShot<TheQueenOfHatred> combatDecision() {
 		return BehaviorBuilder.create(instance -> instance.group(
 				instance.present(MemoryModuleType.ATTACK_TARGET)
-		).apply(instance, target -> (level, queen, _) -> {
+		).apply(instance, targetMemory -> (level, queen, gameTime) -> {
+			TheQueenOfHatredAi ai = queen.ai();
 			queen.cancelConductorSitting();
-			LivingEntity attackTarget = instance.get(target);
+			LivingEntity attackTarget = ai.resolveCombatTarget(queen, instance.get(targetMemory));
+			if (attackTarget != instance.get(targetMemory)) {
+				targetMemory.set(attackTarget);
+			}
+
+			PhaseProfile profile = profileFor(queen);
+			if (!ai.inCombat) {
+				ai.onEnterCombat(queen, attackTarget, gameTime);
+			}
+
+			if (ai.pendingPhaseTwoEntryBurst && queen.getPhase() == TheQueenOfHatred.PHASE_TWO) {
+				return ai.handlePhaseTwoEntryHook(queen, attackTarget, gameTime);
+			}
+
 			var active = EntitySkillUtil.getActiveSkills(queen);
 			if (active.stream().anyMatch(runtime -> !runtime.isInterruptibleBySkill())) {
 				if (active.stream().anyMatch(EntitySkillRuntime::usesMeleeControls)
 						&& active.stream().noneMatch(runtime -> runtime.skill().locksNavigation())) {
-					BehaviorUtils.setWalkAndLookTargetMemories(queen, attackTarget, 1.0F, MELEE_CLOSE_ENOUGH_DISTANCE);
+					if (queen.isHovering()) {
+						ai.updateHoverMovement(queen, attackTarget, profile, gameTime, true);
+					} else {
+						BehaviorUtils.setWalkAndLookTargetMemories(queen, attackTarget,
+								profile.groundChaseSpeed, MELEE_CLOSE_ENOUGH_DISTANCE);
+					}
 				}
 				return false;
 			}
 
-			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PURIFICATION.get())) {
+			if (ai.breatherEndGameTime > 0L) {
+				if (gameTime < ai.breatherEndGameTime) {
+					queen.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+					queen.getNavigation().stop();
+					queen.setHoverVelocity(Vec3.ZERO);
+					return false;
+				}
+				ai.breatherEndGameTime = 0L;
+				queen.stopServerActionAnimation();
+			}
+
+			ai.updateCombatMovement(queen, attackTarget, profile, gameTime);
+
+			if (gameTime >= ai.nextCombatMonologueGameTime) {
+				CalloutEvent monologue = switch (queen.getPhase()) {
+					case TheQueenOfHatred.PHASE_TWO -> CalloutEvent.PHASE_TWO_MONOLOGUE;
+					case TheQueenOfHatred.PHASE_THREE -> CalloutEvent.PHASE_THREE_WHISPER;
+					default -> CalloutEvent.PHASE_ONE_MONOLOGUE;
+				};
+				int interval = switch (queen.getPhase()) {
+					case TheQueenOfHatred.PHASE_TWO -> PHASE_TWO_MONOLOGUE_INTERVAL_TICKS;
+					case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_WHISPER_INTERVAL_TICKS;
+					default -> PHASE_ONE_MONOLOGUE_INTERVAL_TICKS;
+				};
+				ai.callouts.emit(queen, monologue, attackTarget, false);
+				ai.nextCombatMonologueGameTime = gameTime + interval;
+			}
+
+			if (gameTime < ai.nextSkillDecisionGameTime) {
+				return false;
+			}
+
+			boolean started = ai.castCombatSkill(level, queen, attackTarget, profile, gameTime);
+			if (started) {
+				int gap = Mth.nextInt(queen.getRandom(), profile.minSkillGapTicks, profile.maxSkillGapTicks);
+				ai.nextSkillDecisionGameTime = gameTime + gap;
+			}
+			return started;
+		}));
+	}
+
+	private void onEnterCombat(TheQueenOfHatred queen, LivingEntity target, long gameTime) {
+		inCombat = true;
+		combatStartGameTime = gameTime;
+		nextSkillDecisionGameTime = gameTime + 6L;
+		phaseTwoBurstCount = 0;
+		if (queen.getPhase() == TheQueenOfHatred.PHASE_ONE) {
+			callouts.emit(queen, CalloutEvent.ENGAGE, target, true);
+		}
+	}
+
+	private void onLeaveCombat(TheQueenOfHatred queen) {
+		if (!inCombat && !queen.isHovering()) {
+			return;
+		}
+		inCombat = false;
+		combatStartGameTime = 0L;
+		breatherEndGameTime = 0L;
+		hoverAssistEndGameTime = 0L;
+		phaseTwoBurstCount = 0;
+		queen.setHovering(false);
+		queen.setHoverVelocity(Vec3.ZERO);
+	}
+
+	/// 二阶段入场钩子：仅触发一次「爱恨穹光」8 道绿午夜球形旋转激光大招。
+	private boolean handlePhaseTwoEntryHook(TheQueenOfHatred queen, LivingEntity target, long gameTime) {
+		queen.setHovering(true);
+		double groundY = findGroundHeight(queen);
+		double desiredY = groundY + PREFERRED_HOVER_CLEARANCE + 0.8;
+		if (queen.getY() < desiredY - 0.6 && queen.isInPhaseTransitionInvulnerability()) {
+			queen.setHoverVelocity(new Vec3(0.0, Mth.clamp((desiredY - queen.getY()) * 0.25, 0.05, 0.35), 0.0));
+			EntityFacingUtil.aim(queen, target.getEyePosition(), false);
+			return false;
+		}
+
+		queen.setHoverVelocity(Vec3.ZERO);
+		pendingPhaseTwoEntryBurst = false;
+		boolean started = EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.HELIX_BEAM.get()).started();
+		if (!started) {
+			queen.setHovering(false);
+		}
+		return started;
+	}
+
+	private LivingEntity resolveCombatTarget(TheQueenOfHatred queen, LivingEntity current) {
+		if (current.hasEffect(LcMobEffects.HATRED_MARK)) {
+			return current;
+		}
+		NearestVisibleLivingEntities visible = queen.getBrain()
+				.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
+				.orElse(NearestVisibleLivingEntities.empty());
+		return visible.findClosest(candidate -> queen.isHatedTarget(candidate)
+						&& candidate.hasEffect(LcMobEffects.HATRED_MARK))
+				.orElse(current);
+	}
+
+	private void updateCombatMovement(TheQueenOfHatred queen, LivingEntity target, PhaseProfile profile, long gameTime) {
+		if (profile.combatHoverPrimary) {
+			queen.setHovering(true);
+			updateHoverMovement(queen, target, profile, gameTime, false);
+			return;
+		}
+
+		if (profile.combatHoverAssist) {
+			boolean targetHigh = target.getY() - queen.getY() >= HOVER_ASSIST_HEIGHT_DIFF;
+			boolean pathStuck = isPathStuck(queen, gameTime, 30L);
+			if (targetHigh || pathStuck) {
+				hoverAssistEndGameTime = Math.max(hoverAssistEndGameTime, gameTime + HOVER_ASSIST_DURATION_TICKS);
+			}
+			if (gameTime < hoverAssistEndGameTime) {
+				queen.setHovering(true);
+				updateHoverMovement(queen, target, profile, gameTime, false);
+				return;
+			}
+		}
+
+		queen.setHovering(false);
+		BehaviorUtils.setWalkAndLookTargetMemories(queen, target,
+				profile.groundChaseSpeed, MELEE_CLOSE_ENOUGH_DISTANCE);
+	}
+
+	private void updateHoverMovement(TheQueenOfHatred queen, LivingEntity target, PhaseProfile profile,
+	                                 long gameTime, boolean closeIn) {
+		if (gameTime >= nextStrafeSwitchGameTime) {
+			strafeDirection = queen.getRandom().nextBoolean() ? 1 : -1;
+			nextStrafeSwitchGameTime = gameTime
+					+ Mth.nextInt(queen.getRandom(), STRAFE_SWITCH_MIN_TICKS, STRAFE_SWITCH_MAX_TICKS);
+		}
+
+		Vec3 toTarget = target.position().subtract(queen.position());
+		Vec3 horizontal = new Vec3(toTarget.x, 0.0, toTarget.z);
+		double horizontalDist = horizontal.length();
+		Vec3 forward = horizontalDist > 1.0E-4 ? horizontal.scale(1.0 / horizontalDist)
+				: Vec3.directionFromRotation(0.0F, queen.getYRot());
+		Vec3 right = new Vec3(-forward.z, 0.0, forward.x).scale(strafeDirection);
+
+		Vec3 desiredHorizontal;
+		if (closeIn) {
+			desiredHorizontal = forward.scale(profile.hoverSpeed);
+		} else if (horizontalDist < profile.preferredMinRange) {
+			desiredHorizontal = forward.scale(-profile.hoverSpeed * 0.85).add(right.scale(profile.hoverSpeed * 0.55));
+		} else if (horizontalDist > profile.preferredMaxRange) {
+			desiredHorizontal = forward.scale(profile.hoverSpeed).add(right.scale(profile.hoverSpeed * 0.25));
+		} else {
+			desiredHorizontal = right.scale(profile.hoverSpeed * 0.72);
+		}
+
+		double groundY = findGroundHeight(queen);
+		double desiredY = Math.max(groundY + PREFERRED_HOVER_CLEARANCE, target.getY() + 1.4);
+		desiredY = Math.min(desiredY, groundY + MAXIMUM_HOVER_CLEARANCE + Math.max(0.0, target.getY() - groundY));
+		double vy = Mth.clamp((desiredY - queen.getY()) * 0.18, -0.25, 0.28);
+
+		queen.setHoverVelocity(new Vec3(desiredHorizontal.x, vy, desiredHorizontal.z));
+		queen.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(target, true));
+		queen.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+		queen.getNavigation().stop();
+	}
+
+	private static double findGroundHeight(TheQueenOfHatred queen) {
+		BlockPos.MutableBlockPos cursor = queen.blockPosition().mutable();
+		int minY = Math.max(queen.level().getMinY(), cursor.getY() - 12);
+		while (cursor.getY() > minY) {
+			BlockState state = queen.level().getBlockState(cursor);
+			VoxelShape shape = state.getCollisionShape(queen.level(), cursor);
+			if (!shape.isEmpty()) {
+				return cursor.getY() + shape.max(Direction.Axis.Y);
+			}
+			cursor.move(Direction.DOWN);
+		}
+		return queen.getY() - PREFERRED_HOVER_CLEARANCE;
+	}
+
+	private boolean castCombatSkill(ServerLevel level, TheQueenOfHatred queen, LivingEntity target,
+	                                PhaseProfile profile, long gameTime) {
+		int phase = queen.getPhase();
+		double distance = queen.distanceTo(target);
+		boolean targetMarked = target.hasEffect(LcMobEffects.HATRED_MARK);
+
+		// 1. 自保逻辑（仅一、二阶段；三阶段怪物放弃防御）
+		if (phase < TheQueenOfHatred.PHASE_THREE) {
+			if (PurificationSkill.needsPurification(queen)
+					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PURIFICATION.get())) {
 				return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.PURIFICATION.get()).started();
 			}
-
-			if (!queen.hasEffect(LcMobEffects.QUEEN_DAMAGE_REDUCTION)
-					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.DAMAGE_REDUCTION.get())) {
+			boolean needsReduction = !queen.hasEffect(LcMobEffects.QUEEN_DAMAGE_REDUCTION)
+					&& (phase == TheQueenOfHatred.PHASE_ONE || queen.getHealth() <= queen.getMaxHealth() * 0.6F);
+			if (needsReduction && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.DAMAGE_REDUCTION.get())) {
 				return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.DAMAGE_REDUCTION.get()).started();
 			}
+		}
 
-			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CONVERGENT.get())
-					&& level.getEntitiesOfClass(LivingEntity.class, queen.getBoundingBox().inflate(ConvergentSkill.PULL_RADIUS),
-							candidate -> candidate.isAlive() && queen.isHatedTarget(candidate) && queen.hasLineOfSight(candidate)
-									&& queen.distanceToSqr(candidate) <= ConvergentSkill.PULL_RADIUS * ConvergentSkill.PULL_RADIUS)
-					.size() >= CONVERGENT_TARGET_COUNT) {
-				return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.CONVERGENT.get()).started();
+		// 2. 恶徒印记点名（一、二阶段）
+		if (phase < TheQueenOfHatred.PHASE_THREE && !targetMarked
+				&& distance <= MarkSkill.RANGE
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.MARK.get())) {
+			boolean started = EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
+					TheQueenOfHatredSkills.MARK.get(), target, null)).started();
+			if (started) {
+				callouts.emit(queen, CalloutEvent.MARK_VILLAIN, target, true);
 			}
+			return started;
+		}
 
-			if (queen.distanceTo(attackTarget) <= SWEEP_SELECTION_RANGE) {
-				boolean spinAvailable = !EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SPIN.get());
-				if (spinAvailable && level.getEntitiesOfClass(LivingEntity.class,
-								queen.getBoundingBox().inflate(SWEEP_SELECTION_RANGE), candidate -> candidate.isAlive()
-										&& queen.isHatedTarget(candidate) && queen.hasLineOfSight(candidate)
-										&& queen.distanceToSqr(candidate) <= SWEEP_SELECTION_RANGE * SWEEP_SELECTION_RANGE)
-						.size() >= SPIN_DEFENSE_TARGET_COUNT) {
-					return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.SPIN.get()).started();
-				}
-
-				if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
-					return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-							TheQueenOfHatredSkills.SWEEP.get(), attackTarget, null)).started();
-				}
-
-				if (spinAvailable) {
-					return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.SPIN.get()).started();
-				}
-
+		// 3. 传送应急兜底（常规战斗绝不主动选用）
+		if ((distance >= TELEPORT_EMERGENCY_DISTANCE || isPathStuck(queen, gameTime, TELEPORT_STUCK_THRESHOLD_TICKS))
+				&& !EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.TELEPORT.get())) {
+			Vec3 destination = teleportDestination(queen, target);
+			if (destination != null) {
 				return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-						TheQueenOfHatredSkills.ATTACK.get(), attackTarget, null)).started();
+						TheQueenOfHatredSkills.TELEPORT.get(), null, destination)).started();
 			}
+		}
 
-			for (var skill : List.of(TheQueenOfHatredSkills.MARK.get(), TheQueenOfHatredSkills.SLOWNESS.get(),
-					TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get(), TheQueenOfHatredSkills.STARFALL.get(), TheQueenOfHatredSkills.LASER.get())) {
-				if (EntitySkillUtil.canCast(queen, skill)) {
-					return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(skill, attackTarget, null)).started();
-				}
+		// 4. 人形终结技「以爱与恨之名（激光）」条件触发（三阶段改走怪物专属终末狂束）
+		long combatElapsed = gameTime - combatStartGameTime;
+		boolean laserReady = phase < TheQueenOfHatred.PHASE_THREE
+				&& combatElapsed >= profile.laserCooldownThresholdTicks
+				&& distance >= LaserSkill.MINIMUM_RANGE && distance <= LaserSkill.RANGE
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.LASER.get());
+		if (laserReady && (phase >= TheQueenOfHatred.PHASE_TWO || targetMarked || queen.getRandom().nextFloat() < 0.25F)) {
+			if (profile.combatHoverAssist) {
+				hoverAssistEndGameTime = Math.max(hoverAssistEndGameTime, gameTime + 60L);
 			}
-
-			if (queen.distanceToSqr(attackTarget) <= StarBeamSkill.RANGE * StarBeamSkill.RANGE
-					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STAR_BEAM.get())) {
-				return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-						TheQueenOfHatredSkills.STAR_BEAM.get(), attackTarget, null)).started();
+			boolean started = EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
+					TheQueenOfHatredSkills.LASER.get(), target, null)).started();
+			if (started) {
+				callouts.emit(queen, phase == TheQueenOfHatred.PHASE_ONE
+						? CalloutEvent.PHASE_ONE_LASER : CalloutEvent.PHASE_TWO_LASER, target, true);
+				onOffensiveSkillCast(queen, profile, gameTime);
 			}
+			return started;
+		}
 
-			if (queen.distanceToSqr(attackTarget) <= RefractionSkill.range() * RefractionSkill.range()
-					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REFRACTION.get())) {
-				return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-						TheQueenOfHatredSkills.REFRACTION.get(), attackTarget, null)).started();
-			}
+		// 5. 按阶段独立技能池与权重选取
+		return switch (phase) {
+			case TheQueenOfHatred.PHASE_TWO -> selectPhaseTwoSkill(level, queen, target, distance, targetMarked, profile, gameTime);
+			case TheQueenOfHatred.PHASE_THREE -> selectPhaseThreeSkill(level, queen, target, distance, profile, gameTime);
+			default -> selectPhaseOneSkill(level, queen, target, distance, targetMarked, profile, gameTime);
+		};
+	}
 
-			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.DASH.get())) {
-				return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-						TheQueenOfHatredSkills.DASH.get(), attackTarget, null)).started();
-			}
+	private boolean selectPhaseOneSkill(ServerLevel level, TheQueenOfHatred queen, LivingEntity target,
+	                                    double distance, boolean targetMarked, PhaseProfile profile, long gameTime) {
+		List<SkillCandidate> candidates = new ArrayList<>();
+		int meleeEnemies = countEnemiesInRadius(level, queen, MELEE_RANGE);
+		int pullEnemies = countEnemiesInRadius(level, queen, ConvergentSkill.PULL_RADIUS);
 
+		if (distance <= MELEE_RANGE + 1.0) {
 			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.BLINK.get())) {
-				return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-						TheQueenOfHatredSkills.BLINK.get(), attackTarget, null)).started();
+				Vec3 retreatPos = queen.position().add(queen.position().subtract(target.position())
+						.multiply(1.0, 0.0, 1.0).normalize().scale(8.0));
+				candidates.add(new SkillCandidate(36, () -> EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.BLINK.get(), null, retreatPos)).started(), null));
 			}
+			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REPEL.get())) {
+				candidates.add(new SkillCandidate(28, () -> EntitySkillUtil.cast(queen,
+						TheQueenOfHatredSkills.REPEL.get()).started(), CalloutEvent.PHASE_ONE_SPELL));
+			}
+			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
+				candidates.add(new SkillCandidate(24, () -> EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.SWEEP.get(), target, null)).started(), null));
+			}
+			if (meleeEnemies >= SPIN_DEFENSE_TARGET_COUNT
+					&& !EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SPIN.get())) {
+				candidates.add(new SkillCandidate(20, () -> EntitySkillUtil.cast(queen,
+						TheQueenOfHatredSkills.SPIN.get()).started(), null));
+			}
+			if (distance <= MELEE_RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.ATTACK.get())) {
+				candidates.add(new SkillCandidate(14, () -> EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.ATTACK.get(), target, null)).started(), null));
+			}
+		}
 
-			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.TELEPORT.get())) {
-				Vec3 destination = teleportDestination(queen, attackTarget);
-				if (destination != null) {
-					return EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
-							TheQueenOfHatredSkills.TELEPORT.get(), null, destination)).started();
+		if (pullEnemies >= CONVERGENT_PHASE_ONE_TARGET_COUNT
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CONVERGENT.get())) {
+			candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
+					TheQueenOfHatredSkills.CONVERGENT.get()).started(), CalloutEvent.PHASE_ONE_SPELL));
+		}
+		if (distance <= StarBeamSkill.RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STAR_BEAM.get())) {
+			candidates.add(new SkillCandidate(targetMarked ? 36 : 26, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STAR_BEAM.get(), target, null)).started(),
+					CalloutEvent.PHASE_ONE_SPELL));
+		}
+		if (distance <= RefractionSkill.range() && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REFRACTION.get())) {
+			candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.REFRACTION.get(), target, null)).started(), null));
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get())) {
+			candidates.add(new SkillCandidate(targetMarked ? 32 : 22, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get(), target, null)).started(),
+					CalloutEvent.PHASE_ONE_SPELL));
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STARFALL.get())) {
+			candidates.add(new SkillCandidate(20, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STARFALL.get(), target, null)).started(),
+					CalloutEvent.PHASE_ONE_SPELL));
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.SLOWNESS.get())) {
+			candidates.add(new SkillCandidate(18, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.SLOWNESS.get(), target, null)).started(), null));
+		}
+		if (distance > MELEE_RANGE && distance <= 12.0
+				&& !EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
+			candidates.add(new SkillCandidate(14, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.SWEEP.get(), target, null)).started(), null));
+		}
+
+		return pickAndCast(queen, target, candidates, profile, gameTime);
+	}
+
+	private boolean selectPhaseTwoSkill(ServerLevel level, TheQueenOfHatred queen, LivingEntity target,
+	                                    double distance, boolean targetMarked, PhaseProfile profile, long gameTime) {
+		List<SkillCandidate> candidates = new ArrayList<>();
+		int meleeEnemies = countEnemiesInRadius(level, queen, MELEE_RANGE);
+		int pullEnemies = countEnemiesInRadius(level, queen, ConvergentSkill.PULL_RADIUS);
+
+		if (pullEnemies >= CONVERGENT_PHASE_TWO_TARGET_COUNT
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CONVERGENT.get())) {
+			candidates.add(new SkillCandidate(34, () -> EntitySkillUtil.cast(queen,
+					TheQueenOfHatredSkills.CONVERGENT.get()).started(), CalloutEvent.PHASE_TWO_ATTACK));
+		}
+		if (distance > MELEE_RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.DASH.get())) {
+			candidates.add(new SkillCandidate(targetMarked ? 42 : 34, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.DASH.get(), target, null)).started(),
+					CalloutEvent.PHASE_TWO_ATTACK));
+		}
+		if (distance <= MELEE_RANGE) {
+			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SPIN.get())) {
+				candidates.add(new SkillCandidate(meleeEnemies >= SPIN_DEFENSE_TARGET_COUNT ? 40 : 28,
+						() -> EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.SPIN.get()).started(),
+						CalloutEvent.PHASE_TWO_ATTACK));
+			}
+			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
+				candidates.add(new SkillCandidate(32, () -> EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.SWEEP.get(), target, null)).started(), null));
+			}
+			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.ATTACK.get())) {
+				candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.ATTACK.get(), target, null)).started(), null));
+			}
+			if (meleeEnemies >= SPIN_DEFENSE_TARGET_COUNT
+					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REPEL.get())) {
+				candidates.add(new SkillCandidate(22, () -> EntitySkillUtil.cast(queen,
+						TheQueenOfHatredSkills.REPEL.get()).started(), CalloutEvent.PHASE_TWO_ATTACK));
+			}
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get())) {
+			candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get(), target, null)).started(), null));
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STARFALL.get())) {
+			candidates.add(new SkillCandidate(24, () -> {
+				hoverAssistEndGameTime = Math.max(hoverAssistEndGameTime, gameTime + 45L);
+				return EntitySkillUtil.cast(queen,
+						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STARFALL.get(), target, null)).started();
+			}, CalloutEvent.PHASE_TWO_ATTACK));
+		}
+		if (distance <= StarBeamSkill.RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STAR_BEAM.get())) {
+			candidates.add(new SkillCandidate(22, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STAR_BEAM.get(), target, null)).started(), null));
+		}
+		if (distance <= RefractionSkill.range() && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REFRACTION.get())) {
+			candidates.add(new SkillCandidate(16, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.REFRACTION.get(), target, null)).started(), null));
+		}
+		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.SLOWNESS.get())) {
+			candidates.add(new SkillCandidate(14, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.SLOWNESS.get(), target, null)).started(), null));
+		}
+
+		return pickAndCast(queen, target, candidates, profile, gameTime);
+	}
+
+	/// 三阶段蛇形怪物专属技能调度：纯地面高压追猎，禁用防御与优雅拉扯。
+	private boolean selectPhaseThreeSkill(ServerLevel level, TheQueenOfHatred queen, LivingEntity target,
+	                                      double distance, PhaseProfile profile, long gameTime) {
+		List<SkillCandidate> candidates = new ArrayList<>();
+		int nearbyEnemies = countEnemiesInRadius(level, queen, TailWhipSkill.RADIUS);
+
+		if (distance <= MonsterBiteSkill.RANGE
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.MONSTER_BITE.get())) {
+			candidates.add(new SkillCandidate(42, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.MONSTER_BITE.get(), target, null)).started(), null));
+		}
+		if (distance <= TailWhipSkill.RADIUS
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.TAIL_WHIP.get())) {
+			candidates.add(new SkillCandidate(nearbyEnemies >= 2 ? 48 : 30, () -> EntitySkillUtil.cast(queen,
+					TheQueenOfHatredSkills.TAIL_WHIP.get()).started(), CalloutEvent.PHASE_THREE_WHISPER));
+		}
+		if (distance >= HatredChargeSkill.MINIMUM_RANGE && distance <= HatredChargeSkill.MAXIMUM_RANGE
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.HATRED_CHARGE.get())) {
+			candidates.add(new SkillCandidate(44, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.HATRED_CHARGE.get(), target, null)).started(),
+					CalloutEvent.PHASE_THREE_WHISPER));
+		}
+		if (distance <= CataclysmBeamSkill.RANGE
+				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CATACLYSM_BEAM.get())) {
+			candidates.add(new SkillCandidate(distance > TailWhipSkill.RADIUS ? 38 : 22, () -> EntitySkillUtil.cast(queen,
+					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.CATACLYSM_BEAM.get(), target, null)).started(),
+					CalloutEvent.PHASE_THREE_WHISPER));
+		}
+
+		return pickAndCast(queen, target, candidates, profile, gameTime);
+	}
+
+	private boolean pickAndCast(TheQueenOfHatred queen, LivingEntity target, List<SkillCandidate> candidates,
+	                            PhaseProfile profile, long gameTime) {
+		if (candidates.isEmpty()) {
+			return false;
+		}
+		int totalWeight = 0;
+		for (SkillCandidate candidate : candidates) {
+			totalWeight += candidate.weight;
+		}
+		int roll = queen.getRandom().nextInt(totalWeight);
+		for (SkillCandidate candidate : candidates) {
+			roll -= candidate.weight;
+			if (roll < 0) {
+				boolean started = candidate.action.get();
+				if (started) {
+					if (candidate.callout != null && queen.getRandom().nextFloat() < 0.85F) {
+						callouts.emit(queen, candidate.callout, target, false);
+					}
+					onOffensiveSkillCast(queen, profile, gameTime);
 				}
+				return started;
 			}
+		}
+		return false;
+	}
 
-			return EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.REPEL.get()).started();
-		}));
+	private void onOffensiveSkillCast(TheQueenOfHatred queen, PhaseProfile profile, long gameTime) {
+		if (profile.burstBeforeBreather <= 0) {
+			return;
+		}
+		phaseTwoBurstCount++;
+		if (phaseTwoBurstCount >= profile.burstBeforeBreather) {
+			phaseTwoBurstCount = 0;
+			breatherEndGameTime = gameTime + profile.breatherTicks;
+			queen.playServerActionAnimation(TheQueenOfHatredAnim.REST);
+			LivingEntity target = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+			callouts.emit(queen, CalloutEvent.PHASE_TWO_BREATHER, target, false);
+		}
+	}
+
+	private static int countEnemiesInRadius(ServerLevel level, TheQueenOfHatred queen, double radius) {
+		double radiusSqr = radius * radius;
+		return level.getEntitiesOfClass(LivingEntity.class, queen.getBoundingBox().inflate(radius),
+				candidate -> candidate.isAlive() && queen.isHatedTarget(candidate)
+						&& queen.hasLineOfSight(candidate) && queen.distanceToSqr(candidate) <= radiusSqr).size();
+	}
+
+	private static boolean isPathStuck(TheQueenOfHatred queen, long gameTime, long thresholdTicks) {
+		return queen.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
+				.map(since -> gameTime - since >= thresholdTicks)
+				.orElse(false);
 	}
 
 	@Nullable
@@ -301,7 +736,6 @@ public final class TheQueenOfHatredAi {
 				}
 			}
 		}
-
 		return null;
 	}
 
@@ -334,7 +768,12 @@ public final class TheQueenOfHatredAi {
 				return false;
 			}
 
-			walkTarget.set(new WalkTarget(destination, IDLE_STROLL_SPEED, 0));
+			float speed = switch (queen.getPhase()) {
+				case TheQueenOfHatred.PHASE_TWO -> RESTLESS_STROLL_SPEED;
+				case TheQueenOfHatred.PHASE_THREE -> MONSTER_PROWL_SPEED;
+				default -> IDLE_STROLL_SPEED;
+			};
+			walkTarget.set(new WalkTarget(destination, speed, 0));
 			queen.ai().delayNextIdleStroll(queen);
 			return true;
 		}));
@@ -380,12 +819,40 @@ public final class TheQueenOfHatredAi {
 		queen.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
 	}
 
+	void onPhaseChanged(TheQueenOfHatred queen, ServerLevel level, int newPhase) {
+		cancelSitting(queen);
+		breatherEndGameTime = 0L;
+		phaseTwoBurstCount = 0;
+		combatStartGameTime = level.getGameTime();
+		nextSkillDecisionGameTime = level.getGameTime() + 10L;
+		LivingEntity target = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+
+		if (newPhase == TheQueenOfHatred.PHASE_TWO) {
+			pendingPhaseTwoEntryBurst = true;
+			callouts.emit(queen, CalloutEvent.PHASE_TWO_TRANSITION, target, true);
+		} else if (newPhase == TheQueenOfHatred.PHASE_THREE) {
+			pendingPhaseTwoEntryBurst = false;
+			hoverAssistEndGameTime = 0L;
+			queen.setHovering(false);
+			callouts.emit(queen, CalloutEvent.PHASE_THREE_TRANSITION, target, true);
+		}
+	}
+
+	void onRemoved(TheQueenOfHatred queen) {
+		callouts.clear();
+	}
+
+	public TheQueenOfHatredCallouts callouts() {
+		return callouts;
+	}
+
 	private boolean canStartIdleStroll(TheQueenOfHatred queen) {
 		return queen.level().getGameTime() >= nextIdleStrollGameTime;
 	}
 
 	private void delayNextIdleStroll(TheQueenOfHatred queen) {
-		nextIdleStrollGameTime = queen.level().getGameTime() + IDLE_STROLL_INTERVAL_TICKS;
+		int interval = queen.isPhaseTwo() ? RESTLESS_STROLL_INTERVAL_TICKS : IDLE_STROLL_INTERVAL_TICKS;
+		nextIdleStrollGameTime = queen.level().getGameTime() + interval;
 	}
 
 	private long nextIdleActionGameTime() {
@@ -400,7 +867,6 @@ public final class TheQueenOfHatredAi {
 		if (!queen.onGround() || queen.isOnFire()) {
 			return SittingGround.UNSAFE;
 		}
-
 		return getSittingGround(queen, queen.getBoundingBox());
 	}
 
@@ -428,7 +894,6 @@ public final class TheQueenOfHatredAi {
 					if (!shape.isEmpty()) {
 						return SittingGround.UNSAFE;
 					}
-
 					unsupportedBlocks++;
 					continue;
 				}
@@ -439,7 +904,6 @@ public final class TheQueenOfHatredAi {
 				} else if (Math.abs(supportTop - top) > GROUND_CHECK_EPSILON) {
 					return SittingGround.UNSAFE;
 				}
-
 				supportedBlocks++;
 			}
 		}
@@ -514,8 +978,7 @@ public final class TheQueenOfHatredAi {
 			     z <= queen.blockPosition().getZ() + MAXIMUM_IDLE_STROLL_DISTANCE; z++) {
 				double deltaX = queen.getX() - (x + 0.5D);
 				double deltaZ = queen.getZ() - (z + 0.5D);
-				if (deltaX * deltaX + deltaZ * deltaZ
-						> MAXIMUM_IDLE_STROLL_DISTANCE_SQUARED) {
+				if (deltaX * deltaX + deltaZ * deltaZ > MAXIMUM_IDLE_STROLL_DISTANCE_SQUARED) {
 					continue;
 				}
 
@@ -575,8 +1038,8 @@ public final class TheQueenOfHatredAi {
 			return false;
 		}
 
-		sittingEdgeApproachTarget = approachTarget.position();
-		sittingEdgeFacingYaw = approachTarget.facingYaw();
+		sittingEdgeApproachTarget = approachTarget.position;
+		sittingEdgeFacingYaw = approachTarget.facingYaw;
 		hasSittingEdgeFacingYaw = true;
 		sittingEdgeApproachSpeedModifier = IDLE_STROLL_SPEED;
 		queen.getBrain().setMemory(MemoryModuleType.WALK_TARGET,
@@ -599,7 +1062,6 @@ public final class TheQueenOfHatredAi {
 				if (queen.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
 					return true;
 				}
-
 				cancelSittingEdgeApproach(queen);
 				return false;
 			}
@@ -686,7 +1148,7 @@ public final class TheQueenOfHatredAi {
 				MINIMUM_IDLE_ACTION_INTERVAL_TICKS, MAXIMUM_IDLE_ACTION_INTERVAL_TICKS));
 		if (idleAnimationEndGameTime != 0) {
 			idleAnimationEndGameTime = 0;
-			queen.stopActionAnimation();
+			queen.stopServerActionAnimation();
 		}
 
 		cancelSittingEdgeApproach(queen);
@@ -706,9 +1168,12 @@ public final class TheQueenOfHatredAi {
 
 	void updateActivity(TheQueenOfHatred queen) {
 		queen.getBrain().setActiveActivityToFirstValid(List.of(Activity.FIGHT, Activity.IDLE));
-		if (queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).isPresent()) {
+		boolean hasTarget = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).isPresent();
+		if (hasTarget) {
 			cancelSitting(queen);
 			cancelSittingEdgeApproach(queen);
+		} else {
+			onLeaveCombat(queen);
 		}
 
 		if (queen.isSittingOrFadingOut() && !queen.getNavigation().isDone()) {
@@ -722,8 +1187,14 @@ public final class TheQueenOfHatredAi {
 	}
 
 	void tick(TheQueenOfHatred queen) {
+		callouts.tick(queen);
 		long gameTime = queen.level().getGameTime();
 		if (EntitySkillUtil.hasActiveSkills(queen)) {
+			cancelSitting(queen);
+			return;
+		}
+
+		if (!profileFor(queen).allowHumanIdle) {
 			cancelSitting(queen);
 			return;
 		}
@@ -731,11 +1202,10 @@ public final class TheQueenOfHatredAi {
 		if (idleAnimationEndGameTime != 0) {
 			if (gameTime >= idleAnimationEndGameTime) {
 				idleAnimationEndGameTime = 0;
-				queen.stopActionAnimation();
+				queen.stopServerActionAnimation();
 				scheduleNextIdleAction(queen, Mth.nextInt(queen.getRandom(),
 						MINIMUM_IDLE_ACTION_INTERVAL_TICKS, MAXIMUM_IDLE_ACTION_INTERVAL_TICKS));
 			}
-
 			return;
 		}
 
@@ -758,7 +1228,6 @@ public final class TheQueenOfHatredAi {
 				scheduleNextIdleAction(queen, Mth.nextInt(queen.getRandom(),
 						MINIMUM_IDLE_ACTION_INTERVAL_TICKS, MAXIMUM_IDLE_ACTION_INTERVAL_TICKS));
 			}
-
 			return;
 		}
 
@@ -785,7 +1254,7 @@ public final class TheQueenOfHatredAi {
 			queen.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
 			queen.getNavigation().stop();
 			queen.setDeltaMovement(Vec3.ZERO);
-			queen.playActionAnimation(action == IdleAction.REST ? TheQueenOfHatredAnim.REST : TheQueenOfHatredAnim.TOSS);
+			queen.playServerActionAnimation(action == IdleAction.REST ? TheQueenOfHatredAnim.REST : TheQueenOfHatredAnim.TOSS);
 			idleAnimationEndGameTime = gameTime + (action == IdleAction.REST ? REST_DURATION_TICKS : TOSS_DURATION_TICKS);
 			return;
 		}
@@ -801,8 +1270,7 @@ public final class TheQueenOfHatredAi {
 		}
 
 		startSitting(queen, Mth.nextInt(queen.getRandom(),
-						MINIMUM_SITTING_DURATION_TICKS, MAXIMUM_SITTING_DURATION_TICKS),
-				false);
+				MINIMUM_SITTING_DURATION_TICKS, MAXIMUM_SITTING_DURATION_TICKS), false);
 	}
 
 	private enum IdleAction {
@@ -817,7 +1285,61 @@ public final class TheQueenOfHatredAi {
 		EDGE
 	}
 
-	private record SittingEdgeApproachTarget(Vec3 position, float facingYaw) {
+	private static final class PhaseProfile {
+		private final boolean combatHoverPrimary;
+		private final boolean combatHoverAssist;
+		private final double preferredMinRange;
+		private final double preferredMaxRange;
+		private final int minSkillGapTicks;
+		private final int maxSkillGapTicks;
+		private final int burstBeforeBreather;
+		private final int breatherTicks;
+		private final float groundChaseSpeed;
+		private final double hoverSpeed;
+		private final boolean allowHumanIdle;
+		private final int laserCooldownThresholdTicks;
+
+		private PhaseProfile(boolean combatHoverPrimary, boolean combatHoverAssist,
+		                     double preferredMinRange, double preferredMaxRange,
+		                     int minSkillGapTicks, int maxSkillGapTicks,
+		                     int burstBeforeBreather, int breatherTicks,
+		                     float groundChaseSpeed, double hoverSpeed,
+		                     boolean allowHumanIdle, int laserCooldownThresholdTicks) {
+			this.combatHoverPrimary = combatHoverPrimary;
+			this.combatHoverAssist = combatHoverAssist;
+			this.preferredMinRange = preferredMinRange;
+			this.preferredMaxRange = preferredMaxRange;
+			this.minSkillGapTicks = minSkillGapTicks;
+			this.maxSkillGapTicks = maxSkillGapTicks;
+			this.burstBeforeBreather = burstBeforeBreather;
+			this.breatherTicks = breatherTicks;
+			this.groundChaseSpeed = groundChaseSpeed;
+			this.hoverSpeed = hoverSpeed;
+			this.allowHumanIdle = allowHumanIdle;
+			this.laserCooldownThresholdTicks = laserCooldownThresholdTicks;
+		}
+	}
+
+	private static final class SkillCandidate {
+		private final int weight;
+		private final Supplier<Boolean> action;
+		private final @Nullable CalloutEvent callout;
+
+		private SkillCandidate(int weight, Supplier<Boolean> action, @Nullable CalloutEvent callout) {
+			this.weight = weight;
+			this.action = action;
+			this.callout = callout;
+		}
+	}
+
+	private static final class SittingEdgeApproachTarget {
+		private final Vec3 position;
+		private final float facingYaw;
+
+		private SittingEdgeApproachTarget(Vec3 position, float facingYaw) {
+			this.position = position;
+			this.facingYaw = facingYaw;
+		}
 	}
 
 	private static final class RandomStopAndWaitBehavior extends Behavior<TheQueenOfHatred> {

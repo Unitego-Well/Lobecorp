@@ -185,7 +185,7 @@ dependencies {
     testImplementation(libs.mockito.subclass)
     testRuntimeOnly(libs.junit.platform.launcher)
 
-    implementation(libs.anvilcraftlib)
+    // implementation(libs.anvilcraftlib)
     jarJar(libs.mixinsquared)?.let { implementation(it) }
     implementation(libs.geckolib)
     interfaceInjectionData(libs.geckolib)
@@ -203,7 +203,7 @@ dependencies {
     // MCP由单独的编译与运行配置管理，其余本地JAR作为开发依赖。
     implementation(fileTree("lib") { include("*.jar"); exclude("minecraft-mcp-*.jar") })
 
-    internalTestMods(libs.anvilcraftlib)
+    // internalTestMods(libs.anvilcraftlib)
     internalTestMods(libs.geckolib)
     internalTestMods(libs.curios)
     internalTestMods(libs.jei)

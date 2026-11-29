@@ -41,7 +41,10 @@ public class PhotonNamedHandleTest {
 		parent.parameters(Map.of("duration", List.of(30f)));
 		child.advance(0);
 		assertEquals(List.of(20f), child.parameter("duration"));
-		assertThrows(IllegalArgumentException.class, () -> child.follow("duration", child, "duration"));
+		child.follow("duration", child, "duration");
+		child.parameters(Map.of("duration", List.of(35f)));
+		child.advance(0);
+		assertEquals(List.of(20f), child.parameter("duration"));
 	}
 
 	@Test
@@ -55,16 +58,18 @@ public class PhotonNamedHandleTest {
 		handle.completeControlled();
 		assertEquals(40, handle.authoredTime(0));
 		handle.dispose();
-		assertThrows(IllegalStateException.class, () -> handle.parameters(Map.of()));
+		handle.parameters(Map.of("duration", List.of(30f)));
+		assertEquals(List.of(99f), handle.parameter("duration"));
 	}
 
 	@Test
-	public void rejectsUnknownParameterWithoutChangingCurrentValues() {
+	public void ignoresUnknownParameterAndInvalidLoopDuration() {
 		var handle = new PhotonNamedHandle(definition(), 40, 1, -1, true, false, Map.of());
 		var original = handle.parameters();
-		assertThrows(IllegalArgumentException.class, () -> handle.parameters(Map.of("missing", List.of(5f))));
+		handle.parameters(Map.of("missing", List.of(5f)));
 		assertEquals(original, handle.parameters());
-		assertThrows(IllegalArgumentException.class, () -> handle.duration(0));
+		handle.duration(0);
+		assertEquals(10, handle.clock().duration());
 	}
 
 	@Test

@@ -2,12 +2,19 @@ package org.unitego.lobecorp.client.photon.playback;
 
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.Photon;
+import com.lowdragmc.photon.client.fx.EntityEffectExecutor;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.timeline.PhotonSignals;
 import com.lowdragmc.photon.client.gameobject.FXObject;
 import com.lowdragmc.photon.gui.editor.FXProjectEffectExecutor;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.client.photon.editor.PhotonAuthoringPose;
+import org.unitego.lobecorp.client.photon.playback.PhotonEffectPhasePlan.Phase;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormBackend;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTimelineTrack;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTrack;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.*;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceOwnerUtil;
@@ -33,6 +40,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	private final PhotonNamedNativeTracks.Speeds speeds;
 	private final Map<String, PhotonNamedPlan> plans = new LinkedHashMap<>();
 	private final Map<UUID, Entry> playing = new LinkedHashMap<>();
+	private final Set<PhotonEffectPlayback> phased = new LinkedHashSet<>();
 	private final Map<FXObject, BooleanSupplier> retention = new LinkedHashMap<>();
 	private final ArrayDeque<Notification> events = new ArrayDeque<>();
 	private final FXObject root;
@@ -54,6 +62,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	private boolean dispatching;
 	private boolean closed;
 	private boolean applying;
+	private boolean advancingPhases;
 	private long revision;
 	private @Nullable String failure;
 	private @Nullable Entry preview;
@@ -206,6 +215,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		}
 
 		handle.clock().seek(handle.definition().loop() ? position : Math.min(1, position));
+		entry.seekParticles = true;
 		entry.pendingTicks = 0;
 		entry.notifiedPosition = handle.position(0);
 		revision++;
@@ -277,6 +287,35 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	public PhotonNamedHandle play(String name, double duration, boolean restart, Map<String, List<Float>> inputs) {
 		return play(name, duration, restart, inputs, false);
+	}
+
+	public PhotonEffectPlayback playPhased(PhotonEffectPhasePlan plan, GpuTextureView bloomTarget,
+	                                       Map<String, List<Float>> inputs) {
+		requireOpen();
+		Objects.requireNonNull(bloomTarget);
+		var clips = new EnumMap<Phase, PhotonNamedPlan>(Phase.class);
+		for (var phase : Phase.values()) {
+			var slot = plan.slot(phase);
+			if (slot != null) {
+				var clip = plans.get(slot.id().toString());
+				if (clip == null || !clip.definition.id().equals(slot.id())) {
+					throw PhotonEffectPhasePlan.invalid(phase, slot.displayName());
+				}
+				clips.put(phase, clip);
+			}
+		}
+		var playback = new PhotonEffectPlayback(plan, new PhaseDriver(clips), PhotonBloomContributions.RENDER,
+				bloomTarget, inputs);
+		phased.add(playback);
+		try {
+			playback.start();
+		} catch (RuntimeException invalid) {
+			playback.finish();
+			throw invalid;
+		}
+		drainEvents();
+		refresh();
+		return playback;
 	}
 
 	private PhotonNamedHandle play(String name, double duration, boolean restart, Map<String, List<Float>> inputs, boolean controlled) {
@@ -384,8 +423,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	public boolean ownsPlayback(PhotonNamedHandle handle) {
-		var entry = playing.get(handle.definition().id());
-		return !closed && entry != null && entry.handle == handle && !handle.disposed();
+		return current(handle) != null;
 	}
 
 	/// 工程调用拥有独立播放身份，不能替换另一个测试窗口或同名的全局播放。
@@ -420,6 +458,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			return;
 		}
 		handle.drive(Math.clamp(authoredTime / entry.plan.authoredDuration, 0, 1));
+		entry.seekParticles = true;
 		entry.notifiedPosition = handle.position(0);
 		revision++;
 		refresh();
@@ -433,6 +472,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		}
 
 		entry.handle.drive(Math.clamp(authoredTime / entry.plan.authoredDuration, 0, 1));
+		entry.seekParticles = true;
 		entry.notifiedPosition = entry.handle.position(0);
 		revision++;
 		refresh();
@@ -494,6 +534,10 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	public void stop(PhotonNamedHandle handle) {
 		var entry = current(handle);
 		if (entry == null) {
+			return;
+		}
+		if (entry.phaseOwner != null) {
+			entry.phaseOwner.release();
 			return;
 		}
 
@@ -560,9 +604,20 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			float rate = runtime.getRate();
 
 			for (var entry : List.copyOf(playing.values())) {
+				if (entry.phaseOwner != null) {
+					continue;
+				}
 				entry.handle.advance(entry.pendingTicks);
 				entry.pendingTicks = rate;
 				notifyProgress(entry);
+			}
+			advancingPhases = true;
+			try {
+				for (var playback : List.copyOf(phased)) {
+					playback.advance(pendingEffectTicks);
+				}
+			} finally {
+				advancingPhases = false;
 			}
 
 			drainEvents();
@@ -632,7 +687,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	private void refresh() {
-		if (!dispatching && !applying && !closed) {
+		if (!dispatching && !applying && !advancingPhases && !closed) {
 			try {
 				mixer.begin();
 				gates.begin();
@@ -645,6 +700,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 
 	private void samplePass(double partial, boolean simulation) {
 		var entries = ordered();
+		for (var playback : phased) {
+			playback.sample(partial);
+		}
 
 		if (simulation) {
 			speeds.begin();
@@ -673,6 +731,15 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			try {
 
 				if (simulation) {
+					long cycle = handle.clock().loops(0);
+					for (var emitterTrack : entry.particles) {
+						if (entry.seekParticles) {
+							emitterTrack.seek(cycle, time);
+						} else {
+							emitterTrack.forward(cycle, time);
+						}
+					}
+					entry.seekParticles = false;
 					entry.children.evaluate(entry.plan.childTracks(), time);
 				} else {
 					entry.children.frame(time);
@@ -711,7 +778,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		if (simulation) {
 			speeds.finish();
 			for (var entry : entries) {
-				if (entry.handle.clock().takeCompletion()) {
+				if (entry.phaseOwner == null && entry.handle.clock().takeCompletion()) {
 					queue(new Notification(Event.COMPLETE, entry.handle, "", "", new CompoundTag()));
 
 					if (entry.completion == Completion.RELEASE && playing.get(entry.handle.definition().id()) == entry) {
@@ -879,6 +946,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			return null;
 		}
 		var entry = playing.get(handle.definition().id());
+		if (entry == null || entry.handle != handle) {
+			entry = playing.get(handle.id());
+		}
 
 		if (entry == null || entry.handle != handle || handle.disposed()) {
 			return null;
@@ -888,6 +958,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 	}
 
 	private void release(Entry entry) {
+		entry.particles.forEach(PhotonParticleStormTrack::close);
 		try {
 			entry.children.close();
 		} catch (RuntimeException failure) {
@@ -951,6 +1022,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		}
 
 		closed = true;
+		for (var playback : List.copyOf(phased)) {
+			playback.hostClosed();
+		}
 		orderedEntries = List.of();
 		preview = null;
 		mixer.clear();
@@ -995,17 +1069,92 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		private final PhotonNamedPlan plan;
 		private final PhotonChildWindows children;
 		private final PhotonNamedNativeTracks nativeTracks;
+		private final List<PhotonParticleStormTrack> particles;
+		private boolean seekParticles;
 		private double pendingTicks;
 		private double notifiedPosition = -Double.MIN_VALUE;
 		private Completion completion;
 		private boolean authoring;
+		private @Nullable PhotonEffectPlayback phaseOwner;
 
 		private Entry(PhotonNamedHandle handle, PhotonNamedPlan plan, FXRuntime runtime, @Nullable PhotonNamedRuntime callHost) {
 			this.handle = handle;
 			this.plan = plan;
 			completion = handle.definition().completion();
 			children = new PhotonChildWindows(runtime, handle, callHost);
+			var executor = runtime.getRoot().getEffectExecutor();
+			particles = executor == null || executor.getLevel() == null ? List.of() : plan.leaves.stream()
+					.filter(track -> !track.mute() && track instanceof PhotonParticleStormTimelineTrack)
+					.map(PhotonParticleStormTimelineTrack.class::cast)
+					.map(track -> new PhotonParticleStormTrack(track.cues(), new PhotonParticleStormBackend(executor.getLevel(),
+							() -> {
+								var position = runtime.getRoot().transform().position();
+								return new Vec3(position.x(), position.y(), position.z());
+						}, executor instanceof EntityEffectExecutor entityExecutor ? entityExecutor.owner() : null))).toList();
 			nativeTracks = new PhotonNamedNativeTracks(runtime, plan.timeline, plan.leaves, plan.hasAudio(), plan.hasPostProcess());
+		}
+	}
+
+	private final class PhaseDriver implements PhotonEffectPlayback.Driver {
+		private final Map<Phase, PhotonNamedPlan> clips;
+
+		private PhaseDriver(Map<Phase, PhotonNamedPlan> clips) {
+			this.clips = clips;
+		}
+
+		@Override
+		public PhotonNamedHandle start(PhotonEffectPlayback owner, Phase phase, Map<String, List<Float>> inputs) {
+			if (closed || !phased.contains(owner)) {
+				throw new IllegalStateException("阶段播放宿主已关闭。");
+			}
+			var plan = clips.get(phase);
+			var handle = new PhotonNamedHandle(plan.definition, plan.authoredDuration, sequence++, -1,
+					phase == Phase.LOOP, false, inputs);
+			var entry = new Entry(handle, plan, runtime, null);
+			entry.phaseOwner = owner;
+			playing.put(handle.id(), entry);
+			orderedEntries = null;
+			revision++;
+			queue(new Notification(Event.START, handle, "", "", new CompoundTag()));
+			return handle;
+		}
+
+		@Override
+		public double authoredDuration(Phase phase) {
+			return clips.get(phase).authoredDuration;
+		}
+
+		@Override
+		public void progress(PhotonNamedHandle handle) {
+			var entry = current(handle);
+			if (entry != null) {
+				notifyProgress(entry);
+			}
+		}
+
+		@Override
+		public void complete(PhotonNamedHandle handle) {
+			queue(new Notification(Event.COMPLETE, handle, "", "", new CompoundTag()));
+		}
+
+		@Override
+		public void stop(PhotonNamedHandle handle) {
+			var entry = playing.remove(handle.id());
+			if (entry != null) {
+				orderedEntries = null;
+				release(entry);
+				revision++;
+			}
+		}
+
+		@Override
+		public void unregister(PhotonEffectPlayback playback) {
+			phased.remove(playback);
+		}
+
+		@Override
+		public void refresh() {
+			PhotonNamedRuntime.this.refresh();
 		}
 	}
 }

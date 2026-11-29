@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonCallTrack;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTimelineTrack;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
@@ -71,7 +72,7 @@ public class PhotonNamedPlan {
 			if (track instanceof AnimationTrack animation) {
 				staticDescriptions = collectAnimationProperties(runtime, definition, template, animation, staticDescriptions, prepared);
 			} else if (track instanceof PhotonCallTrack && !projectPreview || !(track instanceof ActivatorTrack || track instanceof ControlTrack
-					|| track instanceof PhotonChildTrack
+					|| track instanceof PhotonChildTrack || track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SpeedTrack || track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack)) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			} else if (track instanceof PhotonChildTrack child) {
@@ -229,6 +230,7 @@ public class PhotonNamedPlan {
 		for (var track : timeline.leafTracks(false)) {
 			if (!track.mute() && (track instanceof PhotonCallTrack || !(track instanceof AnimationTrack || track instanceof ActivatorTrack
 					|| track instanceof ControlTrack || track instanceof SpeedTrack || track instanceof PhotonChildTrack
+					|| track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack))) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			}

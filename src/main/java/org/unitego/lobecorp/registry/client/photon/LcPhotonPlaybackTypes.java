@@ -13,11 +13,15 @@ import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonCallTrack;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrackEditor;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTimelineTrack;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 
 import java.io.IOException;
 
 public interface LcPhotonPlaybackTypes {
+	@LDLRegisterClient(name = PhotonParticleStormTimelineTrack.TYPE, registry = "photon:timeline_track")
+	public static final TrackType PARTICLE_STORM = new TrackType(PhotonParticleStormTimelineTrack.class,
+			PhotonParticleStormTimelineTrack::new, new PhotonChildTrackEditor());
 	@LDLRegisterClient(name = "lobecorp_child_animation", registry = "photon:timeline_track")
 	public static final TrackType CHILD = new TrackType(PhotonChildTrack.class, PhotonChildTrack::new, new PhotonChildTrackEditor());
 	@LDLRegisterClient(name = "lobecorp_animation_call", registry = "photon:timeline_track")

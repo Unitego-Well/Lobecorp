@@ -12,9 +12,11 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
@@ -50,7 +52,6 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 	public static final Identifier GUARD_RELEASE = Lobecorp.id("mimicry/guard_release");
 	private static final TypedDataKey<Action> ACTION = TypedDataKey.create();
 	private static final int GUARD_TICKS = 20;
-	private static final int PERFECT_GUARD_TICKS = 10;
 	private static final TypedDataKey<Motion> OPENING = TypedDataKey.create();
 	private static final double CHARGE_TIME = 12 / 24.0;
 	private static final double HEAVY_START = 21 / 24.0;
@@ -63,7 +64,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 	private final boolean startsInGuard;
 
 	public MimicrySkill(Properties properties, boolean startsInGuard) {
-		super(properties, 3);
+		super(properties, startsInGuard ? 1 : 3, startsInGuard ? DEFAULT_CONTINUATION_WINDOW_TICKS : 5);
 		this.startsInGuard = startsInGuard;
 	}
 
@@ -91,13 +92,9 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 			if (elapsed >= GUARD_TICKS) {
 				continue;
 			}
-			if (elapsed < PERFECT_GUARD_TICKS) {
-				action.counterReady = true;
-				EntitySkillUtil.setCooldown(player, runtime.skill(), 0);
-				event.setCanceled(true);
-			} else {
-				event.setAmount(event.getAmount() * 0.5F);
-			}
+			action.counterReady = true;
+			event.setAmount(event.getAmount() * 0.5F);
+			broadcastGuardEffect(player, MimicryEffectPayload.Kind.GUARD_BLOCK);
 			return;
 		}
 	}
@@ -118,6 +115,8 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 					action.charged = true;
 					action.animation.seek(HEAVY_START);
 					action.animation.setPaused(true);
+					broadcastEffect(player, MimicryEffectPayload.Kind.CHARGE_READY,
+							player.position().add(0.0, player.getBbHeight() * 0.65, 0.0), player.getLookAngle());
 				}
 			} else if (action.motion == Motion.GUARD_START && time + END_TOLERANCE >= Motion.GUARD_START.end) {
 				play(player, runtime, action, Motion.GUARD_HOLD);
@@ -133,11 +132,29 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 	}
 
 	private static void push(ServerLevel level, Player player, WeaponSkillSource source) {
+		var forward = Vec3.directionFromRotation(0.0F, player.getYHeadRot());
+		broadcastEffect(player, MimicryEffectPayload.Kind.PUSH,
+				player.position().add(0.0, player.getBbHeight() * 0.58, 0.0).add(forward.scale(0.75)), forward);
 		var bounds = player.getBoundingBox().inflate(PUSH_RANGE);
 		for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds,
 				candidate -> EgoWeaponUtil.accepts(player, candidate, source.weapon())
 						&& facingDot(player, candidate.position()) >= 0)) {
-			damage(player, source, target, PUSH_DAMAGE);
+			if (damage(player, source, target, PUSH_DAMAGE)) {
+				broadcastEffect(player, MimicryEffectPayload.Kind.HIT, target.position().add(0, target.getBbHeight() * 0.55, 0), forward);
+			}
+		}
+	}
+
+	private static void broadcastGuardEffect(Player player, MimicryEffectPayload.Kind kind) {
+		var forward = Vec3.directionFromRotation(0.0F, player.getYHeadRot());
+		broadcastEffect(player, kind,
+				player.position().add(0.0, player.getBbHeight() * 0.60, 0.0).add(forward.scale(0.65)), forward);
+	}
+
+	private static void broadcastEffect(Player player, MimicryEffectPayload.Kind kind, Vec3 position, Vec3 direction) {
+		if (!player.level().isClientSide()) {
+			PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+					new MimicryEffectPayload(player.level().dimension(), kind, position, direction));
 		}
 	}
 
@@ -192,7 +209,9 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 			return;
 		}
 		if (motion == Motion.HEAVY) {
-			action.animation.seek(HEAVY_START);
+			if (!action.charged) {
+				action.animation.seek(HEAVY_START);
+			}
 			action.animation.setPaused(false);
 		}
 		var source = action.source;
@@ -204,7 +223,19 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		}
 		var template = new HitboxTemplate(BLADE, entity -> entity instanceof LivingEntity target
 				&& EgoWeaponUtil.accepts(player, target, source.weapon()),
-				context -> damage(player, source, (LivingEntity) context.target(), motion.damage), HitboxPurpose.MELEE);
+				context -> {
+					var target = (LivingEntity) context.target();
+					boolean hit = damage(player, source, target, motion.damage);
+					if (hit) {
+						var hitKind = (motion == Motion.HEAVY || motion == Motion.COUNTER)
+								? MimicryEffectPayload.Kind.HEAVY_HIT
+								: MimicryEffectPayload.Kind.HIT;
+						var hitPos = target.position().add(0.0, target.getBbHeight() * 0.55, 0.0);
+						var hitDir = target.position().subtract(player.position());
+						broadcastEffect(player, hitKind, hitPos, hitDir);
+					}
+					return hit;
+				}, HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, player.position(), (int) Math.ceil(motion.end * 20 / action.speed) + 2, runtime);
 		hitbox.setSource(player);
 		String item = player.getMainArm() == HumanoidArm.LEFT ? "left_item" : "right_item";
@@ -299,7 +330,19 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 				}
 			}
 			attack(owner, runtime, action, opening);
+		} else if (runtime.sequenceStage() > 0) {
+			attack(owner, runtime, action, runtime.sequenceStage() == 1 ? Motion.LIGHT_2 : Motion.LIGHT_3);
 		} else {
+			if (!owner.level().isClientSide()) {
+				for (var previous : EntitySkillUtil.getActiveSkills(owner)) {
+					var previousAction = previous.getData(ACTION);
+					if (previous != runtime && previousAction != null
+							&& previousAction.source.hand() == source.hand()
+							&& previousAction.animation != null && previousAction.animation.isStopped()) {
+						previousAction.stopPlayback();
+					}
+				}
+			}
 			action.attackHeld = true;
 			charge(owner, runtime, action);
 		}
@@ -352,16 +395,12 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 	}
 
 	private static boolean release(Player player, EntitySkillRuntime<?> runtime, Action action) {
-		boolean held = action.attackHeld || player.getData(LcAttachmentTypes.ITEM_OPERATIONS).pinnedEntry != null;
+		var input = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
+		boolean held = action.attackHeld || input.pinnedEntry != null && input.pinnedRuntimeId == runtime.id();
 		action.attackHeld = false;
 		if (action.charging && held && action.animation != null) {
-			var next = switch (runtime.sequenceStage()) {
-				case 1 -> Motion.LIGHT_2;
-				case 2 -> Motion.LIGHT_3;
-				default -> Motion.LIGHT_1;
-			};
 			attack(player, runtime, action, action.charged || action.animation.timeSeconds() + END_TOLERANCE >= CHARGE_TIME
-					? Motion.HEAVY : next);
+					? Motion.HEAVY : Motion.LIGHT_1);
 			return true;
 		}
 		return !held || runtime.sequenceStage() >= 2 || !action.motion.canChargeAfter();
@@ -438,7 +477,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		}
 
 		private boolean canChargeAfter() {
-			return this == LIGHT_1 || this == LIGHT_2 || this == LIGHT_3 || this == COUNTER_FOLLOW_UP;
+			return this == LIGHT_1 || this == LIGHT_2 || this == HEAVY || this == COUNTER_FOLLOW_UP;
 		}
 	}
 

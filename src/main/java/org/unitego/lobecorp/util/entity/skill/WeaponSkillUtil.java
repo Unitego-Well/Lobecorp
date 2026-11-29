@@ -13,6 +13,8 @@ import org.unitego.lobecorp.world.entity.skill.weapon.WeaponSkillSource;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.operation.ItemOperation;
+import org.unitego.lobecorp.world.item.operation.ItemOperationState;
 
 public interface WeaponSkillUtil {
 	static boolean control(Player player, IEgoWeapon weapon, InteractionHand hand, IEntitySkill<Player> skill, Identifier action) {
@@ -107,6 +109,14 @@ public interface WeaponSkillUtil {
 	}
 
 	@SuppressWarnings("unchecked")
+	static boolean castDefenseEntry(Player player, IEgoWeapon weapon, InteractionHand hand, Identifier id) {
+		var session = player.getData(LcAttachmentTypes.ITEM_OPERATIONS).sessions().get(ItemOperationState.key(hand, ItemOperation.USE));
+		if (session == null || !session.consumeDefensePress()) {
+			return true;
+		}
+		return castEntry(player, weapon, hand, id);
+	}
+
 	static boolean castEntry(Player player, IEgoWeapon weapon, InteractionHand hand, Identifier id) {
 		var stack = player.getItemInHand(hand);
 		var source = new WeaponSkillSource(weapon, hand, stack);

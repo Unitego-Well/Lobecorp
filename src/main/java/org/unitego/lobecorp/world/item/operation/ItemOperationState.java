@@ -89,6 +89,15 @@ public class ItemOperationState {
 		public boolean longFired;
 		public boolean shortFired;
 		public boolean defaultHold;
+		private boolean defenseConsumed;
+
+		public boolean consumeDefensePress() {
+			if (defenseConsumed) {
+				return false;
+			}
+			defenseConsumed = true;
+			return true;
+		}
 		public long nextRepeat;
 
 		public Session(Source source, long sequence, long time, ItemOperationBinding binding) {

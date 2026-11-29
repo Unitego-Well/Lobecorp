@@ -25,7 +25,7 @@ public class MimicryOperations implements IWeaponOperations {
 			return true;
 		}
 		if (operation == ItemOperation.USE && phase == ItemOperationPhase.PRESS) {
-			return WeaponSkillUtil.castEntry(player, weapon, hand, ItemSkills.SECONDARY);
+			return WeaponSkillUtil.castDefenseEntry(player, weapon, hand, ItemSkills.SECONDARY);
 		}
 
 		var runtime = WeaponSkillUtil.activeEntry(player, weapon, hand, ItemSkills.SECONDARY);

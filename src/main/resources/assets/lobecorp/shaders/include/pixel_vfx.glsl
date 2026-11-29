@@ -32,3 +32,20 @@ bool pixelOutline(vec4 neighborDistances) {
 float pixelAlpha(float opacity, float threshold, float strength) {
     return mix(opacity, step(threshold, opacity), clamp(strength, 0.0, 1.0));
 }
+
+float pixelHash(vec2 cell) {
+    vec3 p3 = fract(vec3(cell.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float pixelValueNoise(vec2 position) {
+    vec2 base = floor(position);
+    vec2 frac = fract(position);
+    vec2 smoothFrac = frac * frac * (3.0 - 2.0 * frac);
+    float a = pixelHash(base);
+    float b = pixelHash(base + vec2(1.0, 0.0));
+    float c = pixelHash(base + vec2(0.0, 1.0));
+    float d = pixelHash(base + vec2(1.0, 1.0));
+    return mix(mix(a, b, smoothFrac.x), mix(c, d, smoothFrac.x), smoothFrac.y);
+}

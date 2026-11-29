@@ -388,11 +388,11 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 				.movement(LcMovementAnimationController.TRANSITION_TICKS, SweeperAnim.IDLE.getAnimation(),
 						SweeperAnim.MOVE.getAnimation(), SweeperAnim.RUN.getAnimation())
 				.blendType(LcControllerBlendType.ADDITIVE)
-				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
+				.shortestRotationTransitions()
 				.build())));
 		controllers.add(LcAnimationControllerUtil.withDistanceLod(new LcAnimationControllerBuilder<Sweeper>("action", 2, _ -> PlayState.STOP)
 				.blendType(LcControllerBlendType.OVERRIDE)
-				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
+				.shortestRotationTransitions()
 				.triggerableAnim(SweeperAnim.ATTACK1.name(), SweeperAnim.ATTACK1.getAnimation())
 				.triggerableAnim(SweeperAnim.ATTACK2.name(), SweeperAnim.ATTACK2.getAnimation())
 				.triggerableAnim(SweeperAnim.ATTACK3.name(), SweeperAnim.ATTACK3.getAnimation())

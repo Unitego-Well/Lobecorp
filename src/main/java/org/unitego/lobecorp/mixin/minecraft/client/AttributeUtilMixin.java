@@ -39,11 +39,12 @@ public class AttributeUtilMixin {
 	}
 
 	@WrapMethod(method = "applyTextFor", remap = false)
-	private static void lobecorp$captureSourceModifiers(ItemStack stack, Consumer<Component> tooltip,
-	                                                    Multimap<Holder<Attribute>, AttributeModifier> modifierMap,
-	                                                    AttributeTooltipContext ctx, Operation<Void> original) {
-		var context = ctx instanceof ItemAttributeTooltip.Context capture ? capture.forModifiers(modifierMap) : ctx;
-		original.call(stack, tooltip, modifierMap, context);
+	private static void lobecorp$displayAttackBaseValues(ItemStack stack, Consumer<Component> tooltip,
+	                                                     Multimap<Holder<Attribute>, AttributeModifier> modifierMap,
+	                                                     AttributeTooltipContext ctx, Operation<Void> original) {
+		var display = ItemAttributeTooltip.displayModifiers(modifierMap);
+		var context = ctx instanceof ItemAttributeTooltip.Context capture ? capture.forModifiers(display) : ctx;
+		original.call(stack, tooltip, display, context);
 	}
 
 	@SuppressWarnings("LocalMayUseName")

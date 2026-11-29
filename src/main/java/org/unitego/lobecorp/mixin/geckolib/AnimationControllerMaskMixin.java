@@ -82,7 +82,7 @@ public abstract class AnimationControllerMaskMixin<T extends GeoAnimatable> impl
 		this.lobecorp$fadeOutTicks = 5;
 		this.lobecorp$fadeInTransitionMode = LcTransitionMode.OVERLAP;
 		this.lobecorp$fadeOutTransitionMode = LcTransitionMode.SEQUENTIAL;
-		this.lobecorp$fadeInRotationTransitionMode = LcRotationTransitionMode.NORMAL;
+		this.lobecorp$fadeInRotationTransitionMode = LcRotationTransitionMode.SHORTEST_PATH;
 		this.lobecorp$fadeOutRotationTransitionMode = LcRotationTransitionMode.SHORTEST_PATH;
 		this.lobecorp$rotationTransitionMode = LcRotationTransitionMode.NORMAL;
 		this.lobecorp$movementAnimations = Set.of();

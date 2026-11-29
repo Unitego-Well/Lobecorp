@@ -173,6 +173,7 @@ public class FruitOfUnderstanding extends PathfinderMob implements IVioletOrdeal
 					return state.setAndContinue(movement.moving() ? WALK : IDLE);
 				})
 				.movement(LcMovementAnimationController.TRANSITION_TICKS, IDLE, WALK)
+				.shortestRotationTransitions()
 				.triggerableAnim("normal_attack", RawAnimation.begin().thenPlay("normal_attack"))
 				.triggerableAnim("bullet_attack", RawAnimation.begin().thenPlay("bullet_attack"))
 				.triggerableAnim("self_destruct_charge", RawAnimation.begin().thenLoop("self_destruct_charge"))

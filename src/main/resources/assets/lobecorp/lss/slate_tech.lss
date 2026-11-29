@@ -1,0 +1,818 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  Slate Tech — 冷深蓝灰零圆角技术面板主题（9-slice 像素立体切面 + 语义色芯片）。
+//
+//  图集：lobecorp:textures/gui/slate_tech.png（128x128，16x16 单元格为主）
+//
+//  核心调色板
+//    外框暗线    #14171e     深凹画布    #1e232d / #222834 / #232833
+//    栏位底      #292f3b     面板底      #2b313e     卡片/区块   #343b4a
+//    高亮/选中   #3b4659     按钮默认    #434c5e     高光边      #4e586d / #626e87
+//    主文        #eff2f7     次文        #c7d1dd     弱文        #99a6ba
+//    主强调蓝    #63bcfc     成功绿      #55d889 / #2f7d38
+//    警告琥珀    #f6bd4b     青色耗时    #59cef2
+//    紫罗兰      #c9a6fc     危险红      #ff858e
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── 基础表面与面板 ───────────────────────────────────────────────────────────
+.panel_bg {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 0, 16, 16, 2, 2, 2, 4);
+  padding-all: 5;
+  padding-bottom: 7;
+  gap-all: 4;
+}
+
+.preview_bg {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 4;
+  padding-bottom: 5;
+}
+
+.configurator_preview_bg {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 4;
+}
+
+// ── 排版 ─────────────────────────────────────────────────────────────────────
+text, label {
+  text-shadow: false;
+  text-color: #eff2f7;
+}
+
+// ── 按钮 ─────────────────────────────────────────────────────────────────────
+button:host,
+tag-field:host button {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 16, 16, 16, 2, 2, 2, 4);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 16, 16, 16, 2, 2, 2, 4);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 16, 16, 16, 2, 2, 2, 3);
+  padding-all: 3;
+  padding-bottom: 5;
+  height: 18;
+}
+
+button:host .__button_text__ {
+  text-color: #c7d1dd;
+  text-shadow: false;
+}
+
+button:host:hovered .__button_text__ {
+  text-color: #eff2f7;
+  text-shadow: false;
+}
+
+button:disabled:host {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 16, 16, 16, 2, 2, 2, 3);
+}
+
+button:disabled:host .__button_text__ {
+  text-color: #626e87;
+  text-shadow: false;
+}
+
+.__confirm-button__,
+.st-btn-confirm {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 16, 16, 16, 2, 2, 2, 4);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 16, 16, 16, 2, 2, 2, 4);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 16, 16, 16, 2, 2, 2, 3);
+}
+
+.__confirm-button__ .__button_text__,
+.st-btn-confirm .__button_text__ {
+  text-color: #eff2f7;
+  text-shadow: false;
+}
+
+.__reject-button__,
+.st-btn-reject {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 16, 16, 16, 2, 2, 2, 4);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 32, 16, 16, 2, 2, 2, 4);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 32, 16, 16, 2, 2, 2, 3);
+}
+
+.__reject-button__ .__button_text__,
+.st-btn-reject .__button_text__ {
+  text-color: #eff2f7;
+  text-shadow: false;
+}
+
+// ── 文本输入与搜索 ───────────────────────────────────────────────────────────
+text-field, text-area {
+  text-color: #eff2f7;
+  cursor-color: #63bcfc;
+  error-color: #ff858e;
+  text-shadow: false;
+}
+
+text-field:host,
+.__tag-field_text-field__,
+.__search-component_text-field__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  focus-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 48, 16, 16, 1, 1, 1, 1);
+  padding-all: 3;
+}
+
+search-component:host {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  focus-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 48, 16, 16, 1, 1, 1, 1);
+  height: 16;
+}
+
+// ── 开关（直角绿色导轨 + 立体白滑块） ──────────────────────────────────────
+switch:host {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 48, 16, 10, 2, 2, 2, 2);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 48, 16, 10, 2, 2, 2, 2);
+  unmark-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 48, 10, 10, 1, 1, 1, 2);
+  mark-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 48, 10, 10, 1, 1, 1, 2);
+  height: 12;
+  width: 24;
+  padding-all: 1;
+}
+
+// ── 下拉选择器 ───────────────────────────────────────────────────────────────
+selector:host {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 16, 16, 16, 2, 2, 2, 4);
+  focus-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 48, 16, 16, 1, 1, 1, 1);
+  padding-bottom: 2;
+  height: 18;
+}
+
+selector:host:hovered {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 16, 16, 16, 2, 2, 2, 4);
+}
+
+.__selector_button-icon__ {
+  background: sprite(ldlib2:textures/gui/down.png) scale(0.55) color(#99a6ba);
+}
+
+.__selector_dialog__, .__search-component_dialog__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 80, 16, 16, 2, 2, 2, 2);
+  padding-all: 3;
+}
+
+// ── 进度条 ───────────────────────────────────────────────────────────────────
+progress-bar:host {
+  height: 8;
+}
+
+progress-bar:host label {
+  font-size: 6;
+  text-color: #eff2f7;
+}
+
+.__progress-bar_bar-container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 64, 16, 16, 1, 1, 1, 1);
+  padding-all: 1;
+}
+
+.__progress-bar_bar__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 64, 16, 16, 1, 1, 1, 1);
+  padding-all: 0;
+}
+
+.st-progress-warn .__progress-bar_bar__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 64, 16, 16, 1, 1, 1, 1);
+}
+
+// ── 物品槽与流体槽 ───────────────────────────────────────────────────────────
+item-slot, .item-slot_bg {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 32, 16, 16, 2, 2, 2, 2);
+  hover-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 64, 16, 16, 1, 1, 1, 1);
+}
+
+fluid-slot, .fluid-slot_bg {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 32, 16, 16, 2, 2, 2, 2);
+}
+
+// ── 颜色选择器 ───────────────────────────────────────────────────────────────
+color-selector:host text-field {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  focus-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 48, 16, 16, 1, 1, 1, 1);
+  padding-all: 3;
+}
+
+color-selector:host button {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 64, 16, 16, 2, 2, 2, 3);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 64, 16, 16, 2, 2, 2, 3);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 64, 16, 16, 2, 2, 2, 2);
+}
+
+color-selector:host .__color-selector_alpha-slider__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  margin-right: 3;
+  padding-all: 2;
+}
+
+color-selector:host .__color-selector_color-slider__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  margin-bottom: 3;
+  padding-all: 2;
+}
+
+color-selector:host .__color-selector_color-preview__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  margin-right: 3;
+  margin-bottom: 3;
+  padding-all: 2;
+}
+
+// ── 切换钮 ───────────────────────────────────────────────────────────────────
+toggle:host {
+  mark-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+  height: 15;
+}
+
+.__toggle_button__ {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 64, 16, 16, 2, 2, 2, 3);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 64, 16, 16, 2, 2, 2, 3);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 64, 16, 16, 2, 2, 2, 2);
+}
+
+toggle:on .__toggle_button__ {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 64, 16, 16, 2, 2, 2, 3);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 32, 16, 16, 2, 2, 2, 4);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+}
+
+.__toggle_mark-icon__ {
+  margin-all: 2;
+  width: auto;
+  height: auto;
+  flex: 1;
+}
+
+// ── 文本域与树形列表 ─────────────────────────────────────────────────────────
+text-area {
+  scroller-view-margin: 8;
+}
+
+text-area:host {
+  focus-overlay: sprite(lobecorp:textures/gui/slate_tech.png, 112, 48, 16, 16, 1, 1, 1, 1);
+}
+
+tree-list {
+  collapse-icon: sprite(ldlib2:textures/gui/icon/gdp_icons.png, 188, 240, 5, 5) color(#99a6ba);
+  expand-icon: sprite(ldlib2:textures/gui/icon/gdp_icons.png, 132, 230, 5, 5) color(#99a6ba);
+}
+
+.__text-area_content-view__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 3;
+}
+
+.__text-area_horizontal-scroller__ {
+  height: 5;
+  margin-top: 2;
+}
+
+.__text-area_vertical-scroller__ {
+  width: 5;
+  margin-left: 2;
+}
+
+// ── 滚动条与滚动视图 ─────────────────────────────────────────────────────────
+scroller-horizontal:host {
+  height: 6;
+}
+
+scroller-vertical:host {
+  width: 6;
+}
+
+.__scroller_scroll_container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 48, 16, 16, 1, 1, 1, 1);
+  padding-all: 0;
+}
+
+scroller-horizontal .__scroller_scroll_bar__,
+scroller-vertical .__scroller_scroll_bar__ {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 48, 16, 16, 1, 1, 1, 1);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 48, 16, 16, 1, 1, 1, 1);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+}
+
+.__scroller_head_button__, .__scroller_tail_button__ {
+  display: none;
+}
+
+scroller-view {
+  scroller-view-margin: 8;
+}
+
+.__scroller_view_view-port__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 3;
+}
+
+.__scroller_view_horizontal-scroller__ {
+  height: 6;
+  margin-top: 2;
+}
+
+.__scroller_view_vertical-scroller__ {
+  width: 6;
+  margin-left: 2;
+}
+
+// ── 滑块 ─────────────────────────────────────────────────────────────────────
+slider-horizontal:host {
+  height: 10;
+}
+
+slider-vertical:host {
+  width: 10;
+}
+
+slider-horizontal, slider-vertical {
+  slider-track-size: 3;
+  slider-handle-size: 6;
+}
+
+.__slider_track__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 64, 16, 16, 1, 1, 1, 1);
+}
+
+.__slider_fill__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 64, 16, 16, 1, 1, 1, 1);
+}
+
+.__slider_handle__ {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 48, 10, 10, 1, 1, 1, 2);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 48, 10, 10, 1, 1, 1, 2) color(#ffffff);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+}
+
+// ── 标签页（顶部主标签 + 分类子标签） ────────────────────────────────────────
+.__tab-view_tab_header_container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+  margin-bottom: -1;
+  padding-all: 3;
+}
+
+.__tab-view_tab_header_container__ .__scroller_view_view-container__ {
+  gap-all: 3;
+}
+
+.__tab-view_tab_content_container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 4;
+}
+
+tab-view .__tab-view_tab_scroller__ {
+  margin-bottom: 0;
+}
+
+tab:host {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 16, 16, 16, 2, 2, 2, 4);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 32, 16, 16, 2, 2, 2, 4);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 32, 16, 16, 3, 3, 3, 5);
+  padding-all: 3;
+  padding-bottom: 5;
+  height: 18;
+}
+
+tab:host:selected {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 32, 16, 16, 3, 3, 3, 5);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 32, 16, 16, 3, 3, 3, 5);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 32, 16, 16, 3, 3, 3, 5);
+}
+
+tab:host:not(tab:selected) label {
+  text-color: #c7d1dd;
+  text-shadow: false;
+}
+
+tab:host:selected label {
+  text-color: #eff2f7;
+  text-shadow: false;
+}
+
+// ── 对话框与菜单 ─────────────────────────────────────────────────────────────
+.__dialog_title__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 80, 16, 16, 2, 2, 2, 3);
+  padding-bottom: 4;
+}
+
+.__dialog_title__ > label {
+  text-color: #eff2f7;
+}
+
+.__dialog_content-container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 5;
+}
+
+.__dialog_button-container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 4;
+}
+
+menu {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 80, 16, 16, 2, 2, 2, 2);
+  arrow: sprite(ldlib2:textures/gui/right.png) scale(0.55) color(#99a6ba);
+  padding-all: 2;
+}
+
+// ── 编辑器与配置器适配 ───────────────────────────────────────────────────────
+.__editor__ code-editor {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__editor_top__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__editor__ button:host {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 64, 16, 16, 2, 2, 2, 3);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 64, 16, 16, 2, 2, 2, 3);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 64, 16, 16, 2, 2, 2, 3);
+}
+
+.__editor__ tab:host {
+  height: 16;
+}
+
+.__editor-gizmo-bar__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__view-container__ {
+  background: #232833;
+}
+
+.__view-container_tab-view__ .__tab-view_tab_content_container__ {
+  padding-all: 3;
+}
+
+.__view-container_collapse-button__ {
+  height: 14;
+  width: 14;
+}
+
+.__ui-editor-view_header__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__ui-editor-view_canvas__ {
+  background: #1e232d;
+}
+
+.__editor-window_active__ {
+  background: #63bcfc;
+}
+
+.__editor-window_inactive__ {
+  background: #343b4a;
+}
+
+.__configurator-group__ .__configurator-group_container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 4;
+}
+
+.__configurator-group__ > .__configurator_line__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 64, 16, 16, 2, 2, 2, 3);
+}
+
+.__configurator-group__ > .__configurator_line__:hovered:not(:disabled) {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 64, 16, 16, 2, 2, 2, 3);
+}
+
+.__configurator-group__ > .__configurator_line__ > .__configurator_label__ {
+  text-color: #c7d1dd;
+  text-shadow: false;
+}
+
+.__array-configurator_button-group__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 2;
+}
+
+.__array-configurator_item_selected__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 0, 16, 16, 2, 2, 2, 2);
+}
+
+// ── 节点图与快捷键 ───────────────────────────────────────────────────────────
+.__blackboard-var-prop_title-bar__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 80, 16, 16, 2, 2, 2, 3);
+}
+
+.__blackboard-var-prop_content__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+}
+
+.__node-graph-view_canvas__ {
+  background: #1e232d;
+}
+
+.__node-graph-view_canvas-view__ {
+  color: #2b313e;
+}
+
+.__node-element__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+}
+
+.__node-title-element__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 80, 16, 16, 2, 2, 2, 3);
+  padding-bottom: 4;
+}
+
+.__block-node__ > .__node-title-element__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+}
+
+.__block-list-container__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__node-preview__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 3;
+}
+
+.__item-library__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__item-library_description-panel__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 0, 16, 16, 2, 2, 2, 4);
+  padding-all: 5;
+  padding-bottom: 7;
+  gap-all: 4;
+}
+
+.__keymap_chord__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__keymap_chord__:hovered {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 0, 16, 16, 2, 2, 2, 4);
+}
+
+.__keymap_chord__.__capturing__ {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 0, 16, 16, 2, 2, 2, 2);
+}
+
+.__keymap_chord-text__ {
+  text-color: #eff2f7;
+  text-shadow: false;
+}
+
+.__keymap_chord__.__conflict__ .__keymap_chord-text__ {
+  text-color: #ff858e;
+}
+
+// ── Slate Tech 业务布局与组件类（.st-*） ─────────────────────────────────────
+.st-shell {
+  background: #1e232d;
+  gap-all: 4;
+}
+
+.st-canvas {
+  background: #232833;
+  padding-all: 5;
+  gap-all: 4;
+}
+
+.st-topbar {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+  padding-horizontal: 5;
+  padding-vertical: 3;
+  gap-all: 4;
+}
+
+.st-sidebar {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 112, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 4;
+  gap-all: 4;
+}
+
+.st-section {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 0, 16, 16, 2, 2, 2, 3);
+  padding-all: 5;
+  padding-bottom: 6;
+  gap-all: 4;
+}
+
+.st-card {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 0, 16, 16, 2, 2, 2, 4);
+  padding-all: 5;
+  padding-bottom: 7;
+  gap-all: 3;
+}
+
+.st-card:hovered {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 0, 16, 16, 2, 2, 2, 4);
+}
+
+.st-card-selected {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-well {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 4;
+  gap-all: 3;
+}
+
+.st-tooltip {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 0, 16, 16, 2, 2, 2, 2);
+  padding-all: 6;
+  gap-all: 4;
+}
+
+.st-divider {
+  background: #394355;
+  height: 1;
+}
+
+// ── 导航、筛选芯片与树节点行 ─────────────────────────────────────────────────
+.st-nav-item {
+  background: empty;
+  padding-all: 4;
+}
+
+.st-nav-item:hovered {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 32, 16, 16, 2, 2, 2, 2);
+}
+
+.st-nav-item-active {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 32, 16, 16, 2, 2, 2, 2);
+  padding-all: 4;
+}
+
+.st-chip {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 96, 32, 16, 16, 2, 2, 2, 2);
+  padding-horizontal: 5;
+  padding-vertical: 2;
+}
+
+.st-chip:hovered {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 0, 16, 16, 2, 2, 2, 4);
+}
+
+.st-chip-active {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 32, 16, 16, 2, 2, 2, 2);
+  padding-horizontal: 5;
+  padding-vertical: 2;
+}
+
+.st-tree-row {
+  background: empty;
+  padding-horizontal: 4;
+  padding-vertical: 2;
+}
+
+.st-tree-row:hovered {
+  background: #2b313e;
+}
+
+.st-tree-row-selected {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 0, 16, 16, 2, 2, 2, 2);
+  padding-horizontal: 4;
+  padding-vertical: 2;
+}
+
+.st-icon-btn {
+  base-background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 64, 16, 16, 2, 2, 2, 3);
+  hover-background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 64, 16, 16, 2, 2, 2, 3);
+  pressed-background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 64, 16, 16, 2, 2, 2, 2);
+  width: 16;
+  height: 16;
+  padding-all: 2;
+}
+
+// ── 语义徽章与管线边框块（对应蓝 / 绿 / 琥珀 / 青 / 紫 / 红） ────────────────
+.st-badge-info {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 0, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-info label, .st-badge-info text {
+  text-color: #63bcfc;
+}
+
+.st-badge-success {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 16, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-success label, .st-badge-success text {
+  text-color: #55d889;
+}
+
+.st-badge-warn {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 32, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-warn label, .st-badge-warn text {
+  text-color: #f6bd4b;
+}
+
+.st-badge-cyan {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 48, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-cyan label, .st-badge-cyan text {
+  text-color: #59cef2;
+}
+
+.st-badge-purple {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 64, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-purple label, .st-badge-purple text {
+  text-color: #c9a6fc;
+}
+
+.st-badge-danger {
+  background: sprite(lobecorp:textures/gui/slate_tech.png, 80, 80, 16, 16, 1, 1, 1, 1);
+  padding-horizontal: 4;
+  padding-vertical: 1;
+}
+
+.st-badge-danger label, .st-badge-danger text {
+  text-color: #ff858e;
+}
+
+.st-callout-info {
+  background: rect(#222834, 0, 1, #4f8fbf);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-callout-success {
+  background: rect(#222834, 0, 1, #49a773);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-callout-warn {
+  background: rect(#222834, 0, 1, #b89247);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-callout-cyan {
+  background: rect(#222834, 0, 1, #4ca0bd);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-callout-purple {
+  background: rect(#222834, 0, 1, #9a84c4);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+.st-callout-danger {
+  background: rect(#222834, 0, 1, #a85763);
+  padding-all: 5;
+  gap-all: 3;
+}
+
+// ── 文本色工具类 ─────────────────────────────────────────────────────────────
+.st-text-primary {
+  text-color: #eff2f7;
+}
+
+.st-text-secondary {
+  text-color: #c7d1dd;
+}
+
+.st-text-muted {
+  text-color: #99a6ba;
+}
+
+.st-text-accent {
+  text-color: #63bcfc;
+}
+
+.st-text-success {
+  text-color: #55d889;
+}
+
+.st-text-warn {
+  text-color: #f6bd4b;
+}
+
+.st-text-cyan {
+  text-color: #59cef2;
+}
+
+.st-text-purple {
+  text-color: #c9a6fc;
+}
+
+.st-text-danger {
+  text-color: #ff858e;
+}

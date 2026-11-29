@@ -115,6 +115,29 @@ public class LcAnimationInstance {
 				axes.contains(LcRootMotion.Axis.Z) ? value.z : 0);
 	}
 
+	private static boolean sameActivePolicy(@Nullable LcPlayerAnimationPolicy previous,
+	                                        @Nullable LcPlayerAnimationPolicy next) {
+		if (previous == null || next == null) {
+			return previous == next;
+		}
+
+		var before = previous.transitions();
+		var after = next.transitions();
+		return previous.sources().equals(next.sources())
+				&& previous.bones().equals(next.bones())
+				&& previous.channels().equals(next.channels())
+				&& Double.compare(previous.weight(), next.weight()) == 0
+				&& previous.priority() == next.priority()
+				&& previous.layer().equals(next.layer())
+				&& previous.firstPersonArms() == next.firstPersonArms()
+				&& before.fadeInTicks() == after.fadeInTicks()
+				&& before.fadeInTransitionMode() == after.fadeInTransitionMode()
+				&& before.fadeInRotationTransitionMode() == after.fadeInRotationTransitionMode()
+				&& before.animationTransitionMode() == after.animationTransitionMode()
+				&& before.rotationTransitionMode() == after.rotationTransitionMode()
+				&& before.blendType() == after.blendType();
+	}
+
 	public UUID id() {
 		return id;
 	}
@@ -190,8 +213,11 @@ public class LcAnimationInstance {
 		}
 
 		if (!Objects.equals(playerPolicy, policy)) {
+			boolean activeChanged = !sameActivePolicy(playerPolicy, policy);
 			playerPolicy = policy;
-			markVisualRevision();
+			if (activeChanged) {
+				markVisualRevision();
+			}
 			logDebug(Event.SERVER_POLICY);
 		}
 	}

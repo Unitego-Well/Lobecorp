@@ -17,6 +17,7 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
 import org.unitego.lobecorp.client.horde.HordeRendering;
 import org.unitego.lobecorp.client.hud.RuntimeOverlayHud;
 import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
+import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.render.IrisRenderBridge;
 import org.unitego.lobecorp.client.render.pit.PitRendering;
@@ -48,6 +49,7 @@ public class ClientRenderingEvents {
 		VirtualEntityRenderDispatcher.extract(event);
 		PitRendering.extract(event);
 		MagicBulletTrail.extract(event);
+		MimicryWeaponTrail.extract(event);
 		HordeRendering.extract(event);
 		if (!Minecraft.getInstance().isPaused()) {
 			MidnightCleanupAtmosphere.extract(event.getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -82,6 +84,7 @@ public class ClientRenderingEvents {
 		if (IrisRenderBridge.active()) {
 			PitRendering.render(event.getModelViewMatrix());
 			MagicBulletTrail.render(event.getModelViewMatrix());
+			MimicryWeaponTrail.render(event.getModelViewMatrix());
 		}
 	}
 
@@ -101,6 +104,7 @@ public class ClientRenderingEvents {
 		if (!IrisRenderBridge.active()) {
 			PitRendering.render(null);
 			MagicBulletTrail.render(null);
+			MimicryWeaponTrail.render(null);
 		}
 	}
 

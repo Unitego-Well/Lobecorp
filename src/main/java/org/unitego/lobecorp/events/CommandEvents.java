@@ -13,7 +13,6 @@ import org.unitego.lobecorp.registry.command.EncounterCommand;
 import org.unitego.lobecorp.registry.command.HordeCommand;
 import org.unitego.lobecorp.registry.command.LcAnimationCommand;
 import org.unitego.lobecorp.registry.command.LcDebugCommand;
-import org.unitego.lobecorp.registry.command.SpacetimeRiftCommand;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class CommandEvents {
@@ -36,6 +35,5 @@ public class CommandEvents {
 		}
 		HordeCommand.register(event.getDispatcher());
 		EncounterCommand.register(event.getDispatcher());
-		SpacetimeRiftCommand.register(event.getDispatcher());
 	}
 }

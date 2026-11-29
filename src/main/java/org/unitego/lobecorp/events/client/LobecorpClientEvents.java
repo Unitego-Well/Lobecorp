@@ -12,6 +12,7 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
+import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
@@ -35,7 +36,9 @@ import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorCommand;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
 import org.unitego.lobecorp.registry.client.photon.PhotonEffectResourceRegistration;
+import org.unitego.lobecorp.registry.client.virtualentity.VirtualEntityRenderers;
 import org.unitego.lobecorp.registry.command.LcDebugCommand;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.debug.LcDebugUtil.Category;
 
@@ -47,6 +50,8 @@ public class LobecorpClientEvents {
 	public static void onRegisterConfigScreens(FMLClientSetupEvent event) {
 		VisualQualityConfigScreens.register();
 		event.enqueueWork(CurioRenderers::register);
+		event.enqueueWork(() -> VirtualEntityRenderers.register(
+				VirtualEntityTypes.QUEEN_HELIX_BEAM.get(), new QueenHelixBeamRenderer()));
 
 		event.enqueueWork(() -> {
 			boolean diagnostic = LcDebugUtil.isEnabled(Category.ANIMATION);

@@ -52,15 +52,6 @@ public abstract class LevelRendererMixin {
 		original.call(renderer, poseStack, state, collector);
 	}
 
-	@WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/LevelRenderer;submitBlockEntities(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeStorage;)V"))
-	private void lobecorp$submitBlockEntitiesOnce(LevelRenderer renderer, PoseStack poseStack, LevelRenderState state,
-	                                              SubmitNodeStorage storage, Operation<Void> original) {
-		if (!EntityForegroundParticles.needsBlockEntityDepth()) {
-			original.call(renderer, poseStack, state, storage);
-		}
-	}
-
 	@Inject(method = "blockChanged", at = @At("HEAD"))
 	private void lobecorp$invalidateGround(BlockGetter level, BlockPos pos, BlockState old,
 	                                       BlockState current, int updateFlags, CallbackInfo callback) {

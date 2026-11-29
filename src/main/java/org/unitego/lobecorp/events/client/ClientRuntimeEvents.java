@@ -48,6 +48,8 @@ import org.unitego.lobecorp.client.hud.filter.DamageFilter;
 import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
 import org.unitego.lobecorp.client.item.operation.ItemOperationInput;
 import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
+import org.unitego.lobecorp.client.item.weapon.MimicryCombatEffects;
+import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
 import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.render.pit.PitTerrainMask;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
@@ -56,10 +58,12 @@ import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
+import org.unitego.lobecorp.client.photon.runtime.QueenSkillEffects;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
+import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.event.client.ClientLeftClickAttackEvent;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
@@ -131,6 +135,8 @@ public class ClientRuntimeEvents {
 	@SubscribeEvent
 	public static void onSweeperCameraAngles(ViewportEvent.ComputeCameraAngles event) {
 		CameraControl.angles(event);
+		MimicryCombatEffects.applyCameraShake(event);
+		QueenSkillEffects.applyCameraShake(event);
 
 		var minecraft = Minecraft.getInstance();
 		if (minecraft.level == null || minecraft.player == null) {
@@ -168,7 +174,10 @@ public class ClientRuntimeEvents {
 		LcClientAttachments.clear();
 		LcPlayerAnimationRuntime.clear();
 		LcClientAnimations.clear();
+		MimicryWeaponTrail.clear();
+		MimicryCombatEffects.clear();
 		QueenBeamEffects.clear();
+		QueenSkillEffects.clear();
 		PhotonRuntimeFactory.invalidateWorld();
 	}
 
@@ -189,7 +198,10 @@ public class ClientRuntimeEvents {
 		ConductorControls.clearSession();
 		CameraControl.clear();
 		PlayerInteractionControl.clear();
+		MimicryWeaponTrail.clear();
+		MimicryCombatEffects.clear();
 		QueenBeamEffects.clear();
+		QueenSkillEffects.clear();
 		PhotonRuntimeFactory.invalidateWorld();
 		PhotonFrameCapture.cancel();
 	}
@@ -213,7 +225,10 @@ public class ClientRuntimeEvents {
 			ScreenParticles.clear();
 			TextParticleClient.clear();
 			LcClientAnimations.clearWorld();
+			MimicryWeaponTrail.clear();
+		MimicryCombatEffects.clear();
 			QueenBeamEffects.clear();
+			QueenSkillEffects.clear();
 			PhotonRuntimeFactory.invalidateWorld();
 			LcAttachments.clear(level);
 			LcAttachedItems.clear(level);
@@ -231,6 +246,7 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onGameShuttingDown(GameShuttingDownEvent event) {
+		EntityForegroundParticles.clear();
 		PitTerrainMask.close();
 		HordeGpuRenderer.clear();
 		HordeGpuRenderer.clearModels();
@@ -270,7 +286,10 @@ public class ClientRuntimeEvents {
 		RationalityFilter.INSTANCE.tick();
 		ConductorClient.tick();
 		ConductorControls.onTick(event);
+		MimicryWeaponTrail.tick();
+		MimicryCombatEffects.tick();
 		QueenBeamEffects.tick();
+		QueenSkillEffects.tick();
 		MidnightCleanupCinematic.tick();
 		HordeClient.tick();
 		EncounterClient.tick();
@@ -397,6 +416,26 @@ public class ClientRuntimeEvents {
 		if (ItemOperationInput.attack()) {
 			event.consumeVanillaAttack();
 		}
+	}
+
+	@SubscribeEvent
+	public static void onQueenSkillStarted(EntitySkillEvent.Started event) {
+		QueenSkillEffects.onSkillStarted(event);
+	}
+
+	@SubscribeEvent
+	public static void onQueenSkillActivated(EntitySkillEvent.Activated event) {
+		QueenSkillEffects.onSkillActivated(event);
+	}
+
+	@SubscribeEvent
+	public static void onQueenSkillCompleted(EntitySkillEvent.Completed event) {
+		QueenSkillEffects.onSkillEnded(event);
+	}
+
+	@SubscribeEvent
+	public static void onQueenSkillCancelled(EntitySkillEvent.Cancelled event) {
+		QueenSkillEffects.onSkillEnded(event);
 	}
 
 	/// 清理所有 HUD 会话状态；管理器只保留指挥家等 LDLib2 消费者。

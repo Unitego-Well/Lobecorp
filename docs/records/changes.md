@@ -2,6 +2,19 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-11-28 光子编辑器扩展重整、旧激光链路退役与技能更新
+
+- **旧激光链路与冗余入口退役**：删除 `PhotonOwnedLaser`、`PhotonOwnedLaserComposition`、`QueenOwnedLaserEffects`、`PhotonCompositionWorkspace`、`PhotonCompositionProjectAccess`、`PhotonCompositionExportUtil`、`PhotonFixedRenderSettings`、`.mfxlib` 特效管理工程/面板、重复的 `PhotonProjectPreviewPanel` 与裸 `"NBT"` 弹窗，以及 16 份无引用示例/旧组合 FX 资源；`PhotonExportDefinition` 迁入 `client.photon.editor`；女皇激光与星束统一由 `QueenBeamEffects` 播放与预热，并同步清理适配 `src/bench` 相关验收与采集类。保留既有工程预览字段 `lobecorp_animation_preview` 无损往返。
+- **编辑器隔离、菜单与检视器重排**：新增 `ShapeSettingMixin` 隐藏内部形状 `lobecorp_spacetime_rift_rim`，在 `FXHierarchyViewMixin` / `FXTimelineViewMixin` 隔离原生编辑器与主时间轴；新增 `ActivatorTrackEditorMixin` 将 `激活行为` 接入右键菜单与右侧检视器；恢复 `RendererSetting` 原生 `Layer` / `Order` 显示并直出 `视线深度排序` 与 `不透明像素遮挡`；重组 `视图` / `工具` 菜单、批量修改与 9 类本地化模块预设面板（支持删除预设）、补齐 `BeamEmitter` 光束长度临时覆盖与左上角状态徽标，细化 34 项翻译键与中文报错，修复命名动画面板重复挂载 `markers` 缺陷。[光子编辑器](../systems/photon/photon-editor.md#现行入口与菜单) · [修复对照](../systems/photon/photon-ldlib2-fixes.md#现行功能矩阵)
+- **文档与技能同步**：更新 `.agents/skills/lobecorp-photon/SKILL.md`、`docs/systems/photon/photon-editor.md`、`docs/systems/photon/photon-ldlib2-fixes.md` 与 `docs/tooling/photon/photon-effect-mcp.md`。
+- **验证结果**：IDEA `get_file_problems` 检查 5 个核心新增/修改 Java 文件均为 0 错误；Gradle `compileJava`、`compileTestJava`、`compileBenchJava` 全部通过（未打包）；Photon 纯 JVM 测试 127 项中 120 通过、6 失败（`PhotonNamedHandleTest` 3 项、`PhotonPlaybackClockTest` 1 项、`PhotonNamedAuthoringTest` 1 项、`PhotonTrackCompatibilityTest` 1 项，均未改动对应实现）、1 跳过。DataGen 语言生成与游戏内编辑器 UI/视觉效果待实机验收。
+
+## 2026-11-27 统一动画过渡标准与女皇／拟态过渡修复
+
+- **GeckoLib 控制器统一过渡与单通道触发**：`AnimationControllerMaskMixin` 将默认 `fadeInRotationTransitionMode` 修正为 `SHORTEST_PATH`；`LcAnimationControllerBuilder` 新增 `shortestRotationTransitions()` 统一配置淡入、淡出与层内切换三段最短路径旋转。`TheQueenOfHatred` 将技能回调入口（`playActionAnimation` / `stopActionAnimation`）收口为客户端守卫、`TheQueenOfHatredAi` 与 `TheQueenOfHatredBeamAnimation` 改用独立服务端入口（`playServerActionAnimation` / `stopServerActionAnimation`），消除服务端 GeckoLib 触发包与客户端技能同步回调的双重触发；女皇 `action` 控制器改用 `OVERLAP`，女皇、清道夫与理解的果实统一接入 `shortestRotationTransitions()`。[实体动画](../systems/animation/animation.md#2026-11-27-统一动画过渡与单通道触发标准) · [实体契约](../standards/development/entity-contracts.md#实体ai动画与技能边界)
+- **玩家动画退场参数与活动修订隔离**：`LcAnimationInstance#setPlayerPolicy` 仅在影响当前活动呈现的策略字段变化时递增 `playbackRevision`；`LcPlayerAnimationMixer` 的同层活动身份比较排除仅退场生效的字段，同时把新退场参数保留到当前 `LayerState` 供真正停止时使用。`MimicrySkill` 在后摇内被新攻击接续时显式停止旧实例退场视觉残留，修复拟态轻2结束时的多余 2 tick 自我替换过渡与连段拉扯。[玩家动画](../systems/animation/player-animation.md#2026-11-27-退场参数更新与活动策略修订隔离)
+- **验证结果**：11 个改动 Java 文件 IDEA `get_file_problems` 均为 0 错误；Gradle `compileJava`、`compileTestJava`、`compileBenchJava` 全部编译通过；定向 JUnit（`LcPlayerChannelOwnershipTest` 含新增退场时长更新用例、`LcAnimationRuntimeTest`、`LcMovementAnimationControllerTest`、`HeldAnimationSessionTest`）全部通过。未打包，未启动游戏；女皇各类攻击与拟态轻2结束的实机画面效果待用户验收。
+
 ## 2026-11-25 设计复核与修正
 
 - 通用开发脚本在输出分页前识别实际写入。写批次保留全部回执，非零偏移在执行前拒绝。定向检查覆盖 21 项写入、只读续页、部分失败和超过摘要字符预算的 55 项回执。[开发脚本](../tooling/dev-scripts.md#输出分页与退出码)

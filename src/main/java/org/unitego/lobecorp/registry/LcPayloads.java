@@ -17,6 +17,7 @@ import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.network.tc.weapon.MagicBulletCutPayload;
+import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
 import org.unitego.lobecorp.network.tc.text.TextParticleStatePayload;
@@ -77,7 +78,9 @@ public interface LcPayloads {
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);
 		playToClient(registrar, EncounterStatePayload.TYPE, EncounterStatePayload.STREAM_CODEC);
 		playToClient(registrar, MagicBulletCutPayload.TYPE, MagicBulletCutPayload.STREAM_CODEC);
+		playToClient(registrar, MimicryEffectPayload.TYPE, MimicryEffectPayload.STREAM_CODEC);
 		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
+		playToClient(registrar, QueenSkillEffectPayload.TYPE, QueenSkillEffectPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
 		playToClient(registrar, WarpAnchorRiftPayload.TYPE, WarpAnchorRiftPayload.STREAM_CODEC);
 	}

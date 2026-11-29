@@ -5,6 +5,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.unitego.lobecorp.client.hud.PlayerStatusHud;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
+import org.unitego.lobecorp.client.hud.boss.QueenBossBarHud;
 import org.unitego.lobecorp.client.hud.encounter.EncounterHud;
 import org.unitego.lobecorp.client.hud.filter.DamageFilter;
 import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
@@ -37,6 +38,7 @@ public interface PlayerHudRegistration {
 		event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, DamageFilter.ID,
 				DamageFilter.INSTANCE);
 		event.registerAbove(DamageFilter.ID, EncounterHud.ID, TopLeftHud.INSTANCE);
+		event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, QueenBossBarHud.ID, QueenBossBarHud.INSTANCE);
 		event.registerAboveAll(RationalityFilter.ID, RationalityFilter.INSTANCE);
 	}
 }

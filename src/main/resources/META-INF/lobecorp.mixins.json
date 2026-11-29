@@ -13,6 +13,7 @@
 		"DamageSourceMixin",
 		"conductor.entity.BrainConductorMixin",
 		"entity.BreezeMixin",
+		"entity.AttributesMixin",
 		"entity.DragonHoldingPatternPhaseMixin",
 		"entity.EntityMixin",
 		"entity.LivingEntityMixin",

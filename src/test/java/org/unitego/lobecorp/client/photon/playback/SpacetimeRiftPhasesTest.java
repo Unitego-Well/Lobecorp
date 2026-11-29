@@ -89,6 +89,21 @@ class SpacetimeRiftPhasesTest {
 	}
 
 	@Test
+	void manualReleaseSkipsTheRemainingFiniteHold() {
+		var phases = new SpacetimeRiftPhases(10, 100, 20);
+		var clock = start(phases);
+		step(clock, 15);
+		assertEquals("hold", clock.current());
+		assertTrue(clock.release());
+		assertTrue(clock.applyPendingJump());
+		assertEquals("close", clock.current());
+		assertEquals(1, phases.openness(clock.time()));
+		step(clock, 20);
+		assertTrue(clock.endPending());
+		assertEquals(0, phases.openness(clock.time()));
+	}
+
+	@Test
 	void releaseDuringOpeningKeepsTheCurrentAperture() {
 		var phases = new SpacetimeRiftPhases(40, -1, 20);
 		var clock = start(phases);

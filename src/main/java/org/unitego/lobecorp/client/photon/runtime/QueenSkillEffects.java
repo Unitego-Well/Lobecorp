@@ -256,7 +256,8 @@ public class QueenSkillEffects {
 		var active = createEffect(level, fxId, owner, owner.position(), owner.getYRot(),
 				forwardOffset, yOffset, matchPitch, scale);
 		if (active != null) {
-			if (fxId.equals(FX_ARCANA_CAST) || fxId.equals(FX_CONVERGENT) || fxId.equals(FX_HELIX)) {
+			if (fxId.equals(FX_ARCANA_CAST) || fxId.equals(FX_CONVERGENT) || fxId.equals(FX_HELIX)
+					|| fxId.equals(FX_RAMPAGE_CHARGE) || fxId.equals(FX_CATACLYSM_BEAM)) {
 				active.tryStartPhased();
 			}
 			BOUND.put(runtimeId, active);

@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class PhotonEffectPlaybackTest {
 	@Test
 	void queenPublishedEffectsCompleteOrReleaseTheirOwnPhases() throws IOException {
-		for (var effect : List.of("queen_convergent_collapse", "queen_helix_cataclysm")) {
+		for (var effect : List.of("queen_convergent_collapse", "queen_helix_cataclysm",
+				"queen_rampage_charge", "queen_cataclysm_beam")) {
 			var path = "/assets/lobecorp/fx/the_queen_of_hatred/" + effect + ".fx";
 			try (var input = getClass().getResourceAsStream(path)) {
 				assertNotNull(input, path);
@@ -48,7 +49,13 @@ class PhotonEffectPlaybackTest {
 				normal.requestExit();
 				assertEquals(Phase.EXIT, normal.phase());
 				assertFalse(normal.released());
-				host.advance(definitions.get(Phase.EXIT).duration());
+				var exit = definitions.get(Phase.EXIT);
+				if (effect.equals("queen_cataclysm_beam") || effect.equals("queen_rampage_charge")) {
+					assertFalse(exit.tracks().isEmpty());
+				}
+				host.advance(exit.duration() - 1);
+				assertFalse(normal.released());
+				host.advance(1);
 				assertTrue(normal.released());
 
 				host.starts.clear();
@@ -61,6 +68,31 @@ class PhotonEffectPlaybackTest {
 				assertTrue(host.clips.isEmpty());
 				assertTrue(host.playing.isEmpty());
 				assertEquals(0, host.bloom.owners(host.target));
+			}
+		}
+	}
+
+	@Test
+	void independentBeamKeepsLengthWidthAndEnabledChildBindings() throws IOException {
+		try (var input = getClass().getResourceAsStream("/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fx")) {
+			assertNotNull(input);
+			var resource = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
+			var controller = resource.getCompoundOrEmpty("fxData").getListOrEmpty("fxObjects").compoundStream()
+					.filter(object -> object.getStringOr("type", "").equals("lobecorp_animation_controller"))
+					.findFirst().orElseThrow();
+			var library = PhotonNamedCodecUtil.read(controller.getCompoundOrEmpty("data").getCompoundOrEmpty("definition"));
+			var output = library.animations().stream().filter(clip -> clip.name().equals("laser_start")).findFirst().orElseThrow();
+			var child = output.tracks().stream().map(track -> track.getCompoundOrEmpty("data"))
+					.filter(track -> track.getStringOr("name", "").equals("laser_playback")).findFirst().orElseThrow();
+			var bindings = child.getListOrEmpty("clips").getCompoundOrEmpty(0).getListOrEmpty("inputs");
+			var values = Map.of("length", List.of(18F), "width", List.of(0.75F), "enabled", List.of(1F));
+			var handle = new PhotonNamedHandle(output, output.duration(), 0, -1, false, false, values);
+			for (var entry : values.entrySet()) {
+				var parameter = output.parameters().stream().filter(value -> value.name().equals(entry.getKey())).findFirst().orElseThrow();
+				assertEquals(entry.getValue(), handle.parameter(parameter.id().toString()));
+				assertTrue(bindings.compoundStream().anyMatch(binding -> binding.getBooleanOr("follow", false)
+						&& binding.getStringOr("source", "").equals(parameter.id().toString())
+						&& binding.getStringOr("target", "").equals(parameter.id().toString())));
 			}
 		}
 	}

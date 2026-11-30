@@ -88,3 +88,11 @@
 **裂隙时长**：默认完全采用美术时间线。显式传入开合时长时，仅在 emit 前映射实例私有副本中的有限区间；未来若新增动画键、音频或 Control Clip，须同步映射相关项，否则拒绝动态覆盖。零时长不创建同起点空段。27t 制作基准仅用于已有演出映射，粒子寿命时钟和连续材质时间不得随 Section 回绕或被错误缩放。
 
 **下一轮最小验证**：只编译、不打包（`.\gradlew.bat compileJava compileTestJava`）；定向运行 `PhotonGeoEffectTest`、`SpacetimeRiftPhasesTest`、`PhotonTimelineProgramTest`，新增 `PhotonSectionContractTest`。覆盖柔和释放与排空、旧代次隔离、无效契约拒绝、共享定义不变，以及工程与导出一致。核心验收：**修改资产默认区段，不改 Java 即可改变默认播放节奏**。本轮仅留档，未运行编译、测试或客户端。
+
+## 第 1 步实施与验证记录
+
+- `PhotonGeoEffect` 分离命令资格、退场和排空，软停止只请求一次；仅显式预热停止可重启。`QueenSkillEffects` 将释放中的绑定实例移到世界跟踪列表，保留旧命名退场与世界卸载清理。
+- `SectionedEffectHandle` 直接使用原生区段控制器；`SectionedEffectManager` 分开跟踪命令目标和尾部，以匹配实例防止旧命令影响同键替换实例。
+- `PhotonSectionContract` 在原生未静音时长上校验起点、跳转、释放及必需区段；编辑自动化和工程守卫共用该校验，保留原有往返检查和未知扩展保护。
+- 初次构建因默认 JDK 21 不满足 BenchMod 插件要求而停止；切换 JDK 25 后，`.\gradlew.bat compileJava compileTestJava` 通过。测试夹具改用真实原生区段控制器，避免 Mockito 子类模式模拟终态类失败。
+- `.\gradlew.bat test --tests '*PhotonGeoEffectTest' --tests '*PhotonSectionContractTest' --tests '*PhotonTimelineProgramTest' --tests '*QueenBeamMeshTest'` 通过，覆盖退场与排空、强关、过期租约、同键替换、空尾段和静音哨兵，以及跳转与释放引用。未启动客户端、未打包、未迁移裂隙或女皇资产。

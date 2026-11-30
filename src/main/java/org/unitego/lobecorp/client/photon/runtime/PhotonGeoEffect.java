@@ -10,17 +10,30 @@ import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 
+import java.util.function.Supplier;
+
 /// 一个权威表现快照拥有一个原生FX运行实例；宿主失效或世界切换时显式销毁。
 public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 	private final Level level;
 	private final FXRuntime runtime;
 	private final PhotonRuntimeFactory.Lease lease;
+	private final Supplier<Level> currentLevel;
 	private boolean closed;
 	private boolean started;
-	private boolean stopped;
+	private boolean exitRequested;
+	private boolean stoppedForReuse;
+
+	public enum State {
+		READY, ACTIVE, EXITING, DRAINING, FINISHED, CLOSED
+	}
 
 	public PhotonGeoEffect(FX definition, Level level) {
+		this(definition, level, () -> Minecraft.getInstance().level);
+	}
+
+	PhotonGeoEffect(FX definition, Level level, Supplier<Level> currentLevel) {
 		this.level = level;
+		this.currentLevel = currentLevel;
 		lease = PhotonRuntimeFactory.acquire(definition, level);
 		runtime = lease.runtime();
 	}
@@ -35,7 +48,7 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 	}
 
 	public void anchor(Vector3f position, Quaternionf rotation, Vector3f scale) {
-		if (closed || !lease.current() || stopped) {
+		if (!canAcceptCommands()) {
 			return;
 		}
 		runtime.root.updatePos(new Vector3f(position));
@@ -44,7 +57,7 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 	}
 
 	public void start() {
-		if (!closed && lease.current() && !started && !stopped) {
+		if (state() == State.READY) {
 			started = true;
 			lease.emit(this);
 		}
@@ -52,31 +65,77 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 
 	/// 复用前调用：先由 stop(true) 销毁，再重新 emit 同一对象树；失败返回 false 由调用方回退新建。
 	public boolean restart() {
-		if (!stopped || closed || !lease.current()) {
+		if (!stoppedForReuse || !hasCurrentHost()) {
 			return false;
 		}
 
-		stopped = false;
+		stoppedForReuse = false;
 		started = false;
 		start();
 		return started;
 	}
 
-	// 停止或换世界即失效；启动后还检查运行是否结束、有效性与宿主代次。
 	public boolean isAlive() {
-		return !closed && lease.current() && !stopped && Minecraft.getInstance().level == level
-				&& (!started || !runtime.isFinished() && runtime.isValid()
-				&& (runtime.getHost() == null || runtime.getHost().generation() == runtime.getGenerationAtEmit()));
+		return canAcceptCommands();
+	}
+
+	private boolean hasCurrentHost() {
+		return !closed && currentLevel.get() == level && lease.current()
+				&& (!started || runtime.getHost() == null
+				|| runtime.getHost().generation() == runtime.getGenerationAtEmit());
+	}
+
+	public State state() {
+		if (!hasCurrentHost()) {
+			return State.CLOSED;
+		}
+		if (stoppedForReuse || exitRequested && !started) {
+			return State.FINISHED;
+		}
+		if (!started) {
+			return State.READY;
+		}
+		return classify(exitRequested, runtime.sections().isReleased(), runtime.isReleasing(),
+				runtime.isFinished(), runtime.isTracked(), runtime.isValid());
+	}
+
+	static State classify(boolean exitRequested, boolean sectionReleased, boolean releasing,
+	                      boolean finished, boolean tracked, boolean valid) {
+		if (finished || !tracked) {
+			return State.FINISHED;
+		}
+		if (releasing) {
+			return State.EXITING;
+		}
+		return exitRequested || !valid ? State.DRAINING : sectionReleased ? State.EXITING : State.ACTIVE;
+	}
+
+	public boolean canAcceptCommands() {
+		var state = state();
+		return state == State.READY || state == State.ACTIVE;
+	}
+
+	public boolean isTrackingTail() {
+		var state = state();
+		return state == State.EXITING || state == State.DRAINING;
+	}
+
+	public boolean isReleasingOrDraining() {
+		return isTrackingTail();
 	}
 
 	public void stop(boolean force) {
-		if (!closed && lease.current() && (!stopped || force)) {
-			stopped = true;
-			if (force) {
+		if (!hasCurrentHost()) {
+			return;
+		}
+		if (force) {
+			if (!exitRequested && !isTrackingTail()) {
 				lease.stopForReuse();
-			} else {
-				runtime.destroy(false);
+				stoppedForReuse = true;
 			}
+		} else if (!exitRequested && !stoppedForReuse) {
+			exitRequested = true;
+			runtime.destroy(false);
 		}
 	}
 

@@ -175,7 +175,13 @@ public class QueenSkillEffects {
 		var boundIt = BOUND.entrySet().iterator();
 		while (boundIt.hasNext()) {
 			var active = boundIt.next().getValue();
-			if (active.mustRelease() || !active.isAlive()) {
+			if (active.mustRelease()) {
+				active.close();
+				boundIt.remove();
+			} else if (active.effect.isTrackingTail()) {
+				WORLD.add(active);
+				boundIt.remove();
+			} else if (!active.isAlive()) {
 				active.close();
 				boundIt.remove();
 			} else if (active.owner != null && (!active.owner.isAlive() || active.owner.isRemoved())) {
@@ -441,14 +447,13 @@ public class QueenSkillEffects {
 		private boolean isAlive() {
 			if (phasedPlayback != null && exitRequested && phasedPlayback.released()) {
 				effect.stop(false);
-				return false;
 			}
-			return effect.isAlive();
+			return effect.canAcceptCommands() || effect.isTrackingTail();
 		}
 
 		private boolean mustRelease() {
-			return phasedPlayback != null && (Minecraft.getInstance().level != effect.getLevel()
-					|| owner == null || !owner.isAlive() || owner.isRemoved());
+			return Minecraft.getInstance().level != effect.getLevel()
+					|| effect.state() == PhotonGeoEffect.State.CLOSED;
 		}
 
 		private void stopNatural() {

@@ -26,6 +26,7 @@ import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonPlaybackTagUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnConfigUtil;
+import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.io.File;
 import java.io.IOException;
@@ -109,7 +110,8 @@ public class PhotonEditorProjectGuardUtil {
 			}
 		}
 
-		return containsTag(data.timeline().serializeNBT(Platform.getFrozenRegistry()));
+		return !PhotonSectionContract.problem(data.timeline()).isEmpty()
+				|| containsTag(data.timeline().serializeNBT(Platform.getFrozenRegistry()));
 	}
 
 	public static boolean containsFileExtensions(File file) {
@@ -251,6 +253,16 @@ public class PhotonEditorProjectGuardUtil {
 		}
 
 		if (tag instanceof CompoundTag compound) {
+			if (compound.contains("fxObjects") && compound.get("timeline") instanceof CompoundTag timeline
+					&& (timeline.contains("sections") || timeline.contains("release"))) {
+				try {
+					if (!PhotonSectionContract.problem(timeline, Platform.getFrozenRegistry()).isEmpty()) {
+						return true;
+					}
+				} catch (RuntimeException invalid) {
+					return true;
+				}
+			}
 			var type = compound.getStringOr("type", "");
 			if (type.equals("lobecorp_animation_controller")) {
 				return requiresNamedAdapter(compound, depth);

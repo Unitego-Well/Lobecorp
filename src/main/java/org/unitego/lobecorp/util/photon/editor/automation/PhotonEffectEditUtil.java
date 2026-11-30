@@ -22,6 +22,7 @@ import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandE
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil.Handle;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedTrackAuthoringUtil;
+import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.util.*;
 
@@ -205,6 +206,10 @@ public class PhotonEffectEditUtil {
 		var timeline = project.getFx().getFxData().timeline();
 		var original = timeline.serializeNBT(Platform.getFrozenRegistry());
 		var data = timelineData(PhotonEffectJsonUtil.object(operation, "timeline"), original, Platform.getFrozenRegistry());
+		var problem = PhotonSectionContract.problem(data, Platform.getFrozenRegistry());
+		if (!problem.isEmpty()) {
+			throw new PhotonEffectCommandException(Code.INVALID_DATA, problem);
+		}
 		timeline.deserializeNBT(Platform.getFrozenRegistry(), data);
 
 		if (!PhotonEffectJsonUtil.json(data).equals(PhotonEffectJsonUtil.json(timeline.serializeNBT(Platform.getFrozenRegistry())))) {
@@ -296,6 +301,10 @@ public class PhotonEffectEditUtil {
 		validateParents(data.objects());
 		ids.add(FXRuntime.ROOT_UUID);
 		validateTracks(data.timeline().leafTracks(true), ids);
+		var problem = PhotonSectionContract.problem(data.timeline());
+		if (!problem.isEmpty()) {
+			throw new PhotonEffectCommandException(Code.INVALID_DATA, problem);
+		}
 
 	}
 

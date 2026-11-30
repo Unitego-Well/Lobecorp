@@ -64,3 +64,9 @@
 | `treat.png` | 16×128 | 无同名材质 | 同上 |
 
 施法阵优先复用 `magic_circle_1.png` / `magic_circle_2.png` 做可独立控制的双层，`magic_circle2.png` 作补层，`magic_circle3_1.png` 至 `_4.png` 作局部装饰候选；三色加色粒子只做少量点缀。合成观感仍须后续预览确认；本轮不改游戏资产，不启动客户端。
+
+## 阶段 A：Photon 编辑器切屏保护
+
+- LDLib2 `26.1.2.47` 的 `EditorWindow.java:124` 在 `hostAsScreen()` 内直接调用 `setScreen`，没有线程或窗口保护。项目手动入口 `PhotonEffectEditor.java:49` 与自动化宿主 `PhotonEffectProjectUtil.java:162`、`:459`、`:487` 均调用此方法。项目自动化入口及文件后台任务的完成回调已向客户端线程派发。历史日志仅记录工作线程告警，没有调用栈，不能反推 `19888` 的具体触发命令。
+- `EditorWindowMixin.java:24` 在统一宿主入口将切屏交回客户端线程。仅在窗口句柄和鼠标处理器就绪时切屏；已抓鼠则先 `releaseMouse()`。不前置窗口，不主动聚焦，不改原生弹出窗口策略。
+- JDK 25 下 `compileJava compileTestJava` 与定向 `ConductorSessionCleanupTest`、`PhotonResourceReaderTest` 均成功，退出码 0，共 30 项通过。这些是邻近回归，不覆盖实际 Mixin 注入或鼠标行为。未打包、未启动客户端；阶段 B 前仍需单独验证后台切屏不锁鼠或抢焦点。

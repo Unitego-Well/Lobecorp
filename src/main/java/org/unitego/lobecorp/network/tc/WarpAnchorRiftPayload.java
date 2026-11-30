@@ -21,11 +21,25 @@ import org.unitego.lobecorp.world.item.component.WarpAnchor;
 import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 import java.util.UUID;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 @NullMarked
-public record WarpAnchorRiftPayload(ResourceKey<Level> dimension, UUID owner, Vec3 origin, Phase phase, long tick)
+public record WarpAnchorRiftPayload(ResourceKey<Level> dimension, UUID owner, Vec3 origin, Phase phase, long tick, long generation)
 		implements IToClientPayload {
 	public enum Phase {OPEN, CANCEL, TRANSFER}
+	private static final Map<ServerPlayer, Charge> CHARGES = new WeakHashMap<>();
+
+	private static final class Charge {
+		private final WarpAnchor data;
+		private final WarpAnchorRiftPayload open;
+
+		private Charge(WarpAnchor data, WarpAnchorRiftPayload open) {
+			this.data = data;
+			this.open = open;
+		}
+	}
+	private static long nextGeneration;
 
 	public static final Type<WarpAnchorRiftPayload> TYPE = new Type<>(Lobecorp.id("warp_anchor_rift"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, WarpAnchorRiftPayload> STREAM_CODEC =
@@ -36,20 +50,27 @@ public record WarpAnchorRiftPayload(ResourceKey<Level> dimension, UUID owner, Ve
 			var departure = player.level().getServer().getLevel(source.dimension());
 			if (departure != null) {
 				var pos = location.position();
-				PacketDistributor.sendToPlayersTrackingChunk(departure, ChunkPos.containing(BlockPos.containing(pos)),
-						new WarpAnchorRiftPayload(source.dimension(), player.getUUID(), pos, phase, departure.getGameTime()));
+				var charge = phase == Phase.OPEN ? null : CHARGES.get(player);
+				if (phase != Phase.OPEN && (charge == null || charge.data != data)) {
+					return;
+				}
+				var payload = new WarpAnchorRiftPayload(source.dimension(), player.getUUID(), pos, phase,
+						departure.getGameTime(), charge == null ? ++nextGeneration : charge.open.generation());
+				if (phase == Phase.OPEN) {
+					CHARGES.put(player, new Charge(data, payload));
+				} else {
+					CHARGES.remove(player);
+				}
+				PacketDistributor.sendToPlayersTrackingChunk(departure, ChunkPos.containing(BlockPos.containing(pos)), payload);
 			}
 		}));
 	}
 
 	public static void syncTracking(ServerPlayer viewer, ServerPlayer user) {
-		if (!user.isUsingItem() || !(user.getUseItem().getItem() instanceof WarpAnchorItem)) {
-			return;
+		var open = CHARGES.get(user);
+		if (open != null && user.isUsingItem() && user.getUseItem().getItem() instanceof WarpAnchorItem) {
+			PacketDistributor.sendToPlayer(viewer, open.open);
 		}
-		var data = user.getUseItem().getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
-		data.chargeOrigin().ifPresent(source -> source.location().ifPresent(location ->
-				PacketDistributor.sendToPlayer(viewer, new WarpAnchorRiftPayload(source.dimension(), user.getUUID(),
-						location.position(), Phase.OPEN, user.level().getGameTime() - user.getTicksUsingItem()))));
 	}
 
 	private void write(RegistryFriendlyByteBuf buffer) {
@@ -58,11 +79,12 @@ public record WarpAnchorRiftPayload(ResourceKey<Level> dimension, UUID owner, Ve
 		Vec3.STREAM_CODEC.encode(buffer, origin);
 		buffer.writeEnum(phase);
 		buffer.writeVarLong(tick);
+		buffer.writeVarLong(generation);
 	}
 
 	private static WarpAnchorRiftPayload read(RegistryFriendlyByteBuf buffer) {
 		return new WarpAnchorRiftPayload(ResourceKey.streamCodec(Registries.DIMENSION).decode(buffer),
-				UUIDUtil.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), buffer.readEnum(Phase.class), buffer.readVarLong());
+				UUIDUtil.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), buffer.readEnum(Phase.class), buffer.readVarLong(), buffer.readVarLong());
 	}
 
 	@Override

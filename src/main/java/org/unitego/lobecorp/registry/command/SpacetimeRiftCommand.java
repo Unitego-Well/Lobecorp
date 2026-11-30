@@ -12,7 +12,7 @@ public interface SpacetimeRiftCommand {
 	static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var position = Commands.argument("pos", BlockPosArgument.blockPos())
 				.executes(context -> {
-					SpacetimeRiftPayload.play(context.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(context, "pos"), 27, 53, 11);
+					SpacetimeRiftPayload.play(context.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(context, "pos"));
 					return 1;
 				});
 		var close = Commands.argument("closeTicks", IntegerArgumentType.integer(0)).executes(context -> {

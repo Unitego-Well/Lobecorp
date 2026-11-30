@@ -1,17 +1,79 @@
 package org.unitego.lobecorp.client.photon.playback;
 
 import com.lowdragmc.photon.client.fx.FXData;
+import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.timeline.SectionClock;
 import com.lowdragmc.photon.client.fx.timeline.SignalTrack;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting.Burst;
 import org.junit.jupiter.api.Test;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.network.tc.SpacetimeRiftPayload;
+import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
+import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.util.List;
+import java.util.UUID;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpacetimeRiftPhasesTest {
+	@Test
+	void preparedAndColdRuntimesHaveIndependentTimelines() {
+		var source = new FX();
+		new SpacetimeRiftPhases(27, 53, 11).configure(source.getFxData().timeline());
+		SpacetimeRiftEffect.prepare(source);
+		var first = SpacetimeRiftEffect.acquire(source).createRuntime().fxData.timeline();
+		var cold = SpacetimeRiftEffect.acquire(source).createRuntime().fxData.timeline();
+		assertEquals(first.getDuration(), cold.getDuration());
+		assertEquals(first.releaseSection(), cold.releaseSection());
+		first.sections().getFirst().name("changed");
+		first.tracks().clear();
+		assertEquals("open", cold.sections().getFirst().name());
+		assertEquals("open", source.getFxData().timeline().sections().getFirst().name());
+		assertFalse(cold.tracks().isEmpty());
+	}
+
+	@Test
+	void rejectsPriorChargeSettlementEvenAtTheSameTick() {
+		var event = new WarpAnchorRiftPayload(Level.OVERWORLD, UUID.randomUUID(), Vec3.ZERO,
+				WarpAnchorRiftPayload.Phase.CANCEL, 80, 12);
+		assertTrue(WarpAnchorRiftPlayback.matchesGeneration(12, event));
+		assertFalse(WarpAnchorRiftPlayback.matchesGeneration(13, event));
+	}
+	@Test
+	void assetsRoundTripAndDefineDefaultTiming() throws Exception {
+		var directory = Path.of("src/main/resources/assets/lobecorp/fx/prototypes");
+		for (var root = Path.of("").toAbsolutePath(); root != null; root = root.getParent()) {
+			if (Files.isDirectory(root.resolve(directory))) {
+				directory = root.resolve(directory);
+				break;
+			}
+		}
+		var project = NbtIo.read(directory.resolve("spacetime_rift.fxproj")).getCompoundOrEmpty("data").getCompoundOrEmpty("fx");
+		var export = NbtIo.readCompressed(directory.resolve("spacetime_rift.fx"), NbtAccounter.unlimitedHeap());
+		var authored = project.getCompoundOrEmpty("fxData").getCompoundOrEmpty("timeline");
+		assertEquals(authored, export.getCompoundOrEmpty("fxData").getCompoundOrEmpty("timeline"));
+		var provider = HolderLookup.Provider.create(Stream.empty());
+		var timeline = new Timeline();
+		timeline.deserializeNBT(provider, authored);
+		assertEquals("", PhotonSectionContract.problem(timeline));
+		assertEquals(authored, timeline.serializeNBT(provider));
+		var copy = timeline.copy();
+		var hold = copy.sections().get(1);
+		hold.start(hold.start() + 4);
+		assertEquals(4, SpacetimeRiftPhases.authored(copy).openingTicks() - SpacetimeRiftPhases.authored(timeline).openingTicks());
+		assertTrue(new SpacetimeRiftPayload(Level.OVERWORLD, BlockPos.ZERO, -1, -1, -1).usesAssetTiming());
+		assertFalse(new SpacetimeRiftPayload(Level.OVERWORLD, BlockPos.ZERO, 0, -1, 0).usesAssetTiming());
+	}
 	@Test
 	void runtimeCopyPreservesTheCloseSignal() {
 		var definition = new FXData();

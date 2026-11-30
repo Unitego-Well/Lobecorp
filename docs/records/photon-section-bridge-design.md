@@ -96,3 +96,10 @@
 - `PhotonSectionContract` 在原生未静音时长上校验起点、跳转、释放及必需区段；编辑自动化和工程守卫共用该校验，保留原有往返检查和未知扩展保护。
 - 初次构建因默认 JDK 21 不满足 BenchMod 插件要求而停止；切换 JDK 25 后，`.\gradlew.bat compileJava compileTestJava` 通过。测试夹具改用真实原生区段控制器，避免 Mockito 子类模式模拟终态类失败。
 - `.\gradlew.bat test --tests '*PhotonGeoEffectTest' --tests '*PhotonSectionContractTest' --tests '*PhotonTimelineProgramTest' --tests '*QueenBeamMeshTest'` 通过，覆盖退场与排空、强关、过期租约、同键替换、空尾段和静音哨兵，以及跳转与释放引用。未启动客户端、未打包、未迁移裂隙或女皇资产。
+
+## 第 2 步实施与验证记录
+
+- 裂隙工程与导出写入同一原生时间线。`open`、`hold`、`close` 分别从第 0、27、80 刻开始，`close` 是释放目标，第 91 刻的 `closed` Signal 定义内容终点。
+- 默认命令发送资产时长标记，客户端从时间线读取开合节奏。显式覆盖仅重排实例区段和闭合哨兵，支持跳过零长开场或维持，以及无限维持。冷建和预热实例均持有独立时间线。
+- 区段句柄适配裂隙已有的方块执行器。迁跃锚用实例代次匹配结算，管理器跟踪当前命令目标和释放尾部。取消时沿用当前开度，传送结算以完整开度进入释放。
+- JDK 25 下 `compileJava compileTestJava` 和定向测试通过。真实工程和导出通过原生 Timeline 序列化往返与区段契约校验。回归覆盖修改资产默认节奏、预热和冷建隔离、时长边界、开度捕获及代次匹配。

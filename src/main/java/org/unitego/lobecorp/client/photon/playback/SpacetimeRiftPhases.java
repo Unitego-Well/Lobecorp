@@ -6,16 +6,18 @@ import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.fx.timeline.TimelineSection;
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting.Burst;
 import com.lowdragmc.photon.gui.editor.view.timeline.PhotonTrackTypes;
+import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /// 单个裂缝实例的分段和开度。手动释放时只改变闭合起点。
 public class SpacetimeRiftPhases {
 	private static final String RELEASE = "close";
-	private final int openTicks;
+	private final double openTicks;
 	private final int holdTicks;
-	private final int closeTicks;
+	private final double closeTicks;
 	private final double releaseStart;
 	private double closeFrom = 1;
 
@@ -26,7 +28,44 @@ public class SpacetimeRiftPhases {
 		releaseStart = (double) openTicks + (holdTicks == -1 ? 1 : holdTicks);
 	}
 
+	private SpacetimeRiftPhases(Timeline timeline) {
+		var problem = PhotonSectionContract.problem(timeline, Set.of("open", "hold", "close"), true);
+		if (!problem.isEmpty() || !RELEASE.equals(timeline.releaseSection())) {
+			throw new IllegalArgumentException("裂隙区段无效：" + problem);
+		}
+		openTicks = timeline.sections().stream().filter(section -> section.name().equals("hold")).findFirst().orElseThrow().start();
+		releaseStart = timeline.sections().stream().filter(section -> section.name().equals(RELEASE)).findFirst().orElseThrow().start();
+		closeTicks = timeline.getDuration() - releaseStart;
+		holdTicks = 0;
+	}
+
+	static SpacetimeRiftPhases authored(Timeline timeline) {
+		return new SpacetimeRiftPhases(timeline);
+	}
+
+	double openingTicks() {
+		return openTicks;
+	}
+
 	public void configure(Timeline timeline) {
+		if (!timeline.sections().isEmpty()) {
+			var tracks = timeline.leafTracks(true);
+			if (tracks.size() != 1 || !(tracks.getFirst() instanceof SignalTrack signal) || signal.mute()
+					|| signal.signals().size() != 1 || !signal.signals().getFirst().name().equals("closed")) {
+				throw new IllegalArgumentException("裂隙时间覆盖仅支持单独的闭合哨兵轨道。");
+			}
+			timeline.sections().clear();
+			configureSections(timeline);
+			signal.signals().set(0, new Signal(releaseStart + Math.max(1, closeTicks), "closed"));
+			return;
+		}
+		configureSections(timeline);
+		var end = (SignalTrack) PhotonTrackTypes.SIGNAL.create();
+		end.signals().add(new Signal(releaseStart + Math.max(1, closeTicks), "closed"));
+		timeline.tracks().add(end);
+	}
+
+	private void configureSections(Timeline timeline) {
 		if (openTicks > 0) {
 			timeline.sections().add(new TimelineSection("open", 0));
 		}
@@ -36,10 +75,6 @@ public class SpacetimeRiftPhases {
 		}
 		timeline.sections().add(new TimelineSection(RELEASE, releaseStart).then(TimelineSection.Then.END));
 		timeline.releaseSection(RELEASE).releaseNow(true);
-		// 原生时钟以末尾信号为内容终点；零刻闭合也需要一个可跳转的释放段。
-		var end = (SignalTrack) PhotonTrackTypes.SIGNAL.create();
-		end.signals().add(new Signal(releaseStart + Math.max(1, closeTicks), "closed"));
-		timeline.tracks().add(end);
 	}
 
 	/// 资源中的裂岸喷发按 27 刻展开编排。最后一组维持原间隔，直至裂缝收尾。

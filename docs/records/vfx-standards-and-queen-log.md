@@ -70,3 +70,22 @@
 - LDLib2 `26.1.2.47` 的 `EditorWindow.java:124` 在 `hostAsScreen()` 内直接调用 `setScreen`，没有线程或窗口保护。项目手动入口 `PhotonEffectEditor.java:49` 与自动化宿主 `PhotonEffectProjectUtil.java:162`、`:459`、`:487` 均调用此方法。项目自动化入口及文件后台任务的完成回调已向客户端线程派发。历史日志仅记录工作线程告警，没有调用栈，不能反推 `19888` 的具体触发命令。
 - `EditorWindowMixin.java:24` 在统一宿主入口将切屏交回客户端线程。仅在窗口句柄和鼠标处理器就绪时切屏；已抓鼠则先 `releaseMouse()`。不前置窗口，不主动聚焦，不改原生弹出窗口策略。
 - JDK 25 下 `compileJava compileTestJava` 与定向 `ConductorSessionCleanupTest`、`PhotonResourceReaderTest` 均成功，退出码 0，共 30 项通过。这些是邻近回归，不覆盖实际 Mixin 注入或鼠标行为。未打包、未启动客户端；阶段 B 前仍需单独验证后台切屏不锁鼠或抢焦点。
+
+## 阶段 B：后台切屏冒烟受阻
+
+- 检查时 `19888` 无监听。现有 `.run/Client_MCP_Controls.run.xml` 的 JVM 参数和环境变量均指向 `19878`，工作目录为 `run/client`。未确认可后台启动的 `19888` 配置，未借用其他端口或启动实例。
+- 未运行切屏冒烟。`run/client/logs/latest.log:9397` 是此前的非主线程告警，不是本轮结果。未改写施法阵工程或导出，未启用 MCP 接管，未生成截图或提交。
+
+## 2026-12-01：预热去重与旧女皇特效退役
+
+- 女皇预热在启动异步批次前认领当前资源周期。同步遍历按资源 ID 记录成功、缺失和失败，失败不再进入周期性调度重试。新资源应用后清空记录并重新入队。异步原生预载与同步遍历仍各自读取资源，尚未验证两个阶段共用逐 ID 失败结果。
+- 删除旧女皇特效 25 对和专属着色器，解绑动画定义并停用旧预加载注册。库存测试改用裂隙原型，子动画绑定与历史模型检查改读既有测试包。
+- JDK 25 编译及退役相关定向测试 49 项通过。较广 Photon 回归执行 311 项，10 项失败，1 项跳过。其中两项基线失败随后已在定向回归中通过。其余涉及验收清单定位、索引映射、材质注入清单、持久化元数据、命名动画与工程预览。未打包，未操作客户端。
+- 收尾：工程预览用例改用裂隙工程的临时副本并写入预览夹具，验证预览可读及文件字节不变。JDK 25 编译及退役、预热、裂隙、迁跃锚、区段契约定向回归退出 0。广域失败的旧 XML 已被后续定向报告覆盖；根据上次失败记录和当前断言核对，未改验收清单定位（两项）、索引映射（两项）、材质 Mixin 清单、持久化解析器反射签名及命名控制器守卫（各一项）。未宣称广域回归全绿。
+
+## 阶段 B：实机重构与切屏复验
+
+- IDEA `Client` 启动后 `19888/api/status` 返回 `ok:true`。玩家就绪后打开 Photon，回读 `ModularUIScreen`。本次 `latest.log` 未匹配 `setScreen called from non-game thread`；退出接管回读 `control_mode:false`，关闭测试客户端后端口拒绝连接。
+- 施法阵复用女皇贴图：`magic_circle_1` 外环、`magic_circle2` 蕾丝环、`magic_circle_2` 核心、`shock_wave` 入场冲击、`particle` 和 `particle2` 星屑。前三层无限寿命并沿用年龄周期设置。原生区段为 `enter@0`、`loop@8`（`repeat=0`）、`exit@28`，释放立即跳转，末尾信号在 38 刻，星屑使用 `drain`。
+- 实测进入首轮持续、持续到 `pass:8`，发出释放返回 `accepted:true`，进入 `exit` 并抵达 38 刻。确认法阵在第九轮仍可见；旋转接缝与末帧残留未逐帧核验。原生导出通过校验，`warnings:[]`；工程时间轴随后与导出的原生序列化结果对齐，磁盘时间轴逐项一致。对齐后未再次启动客户端。
+- 实机截图均为 1225 × 641：`run/client/screenshots/queen_arcana_cast_enter.png`、`run/client/screenshots/queen_arcana_cast_loop_1.png`、`run/client/screenshots/queen_arcana_cast_loop_multi.png`、`run/client/screenshots/queen_arcana_cast_exit.png`。未提交或打包。

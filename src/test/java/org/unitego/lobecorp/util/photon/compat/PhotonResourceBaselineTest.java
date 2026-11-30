@@ -46,33 +46,26 @@ public class PhotonResourceBaselineTest {
 			}
 		}
 
-		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("counterattack.mfxproj")));
-		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("laser_spell.fxproj")));
+		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("counterattack.lcmodel.json")));
+		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("spacetime_rift.fxproj")));
 		assertTrue(packageEntries > 0);
 		System.out.println("R0_SOURCE_BASELINE=" + new Gson().toJson(sources));
 	}
 
 	@Test
-	public void keepsDifferentCounterattackAssetsAndExistingMorphsDistinct() throws Exception {
+	public void inventoriesCounterattackModelAndArchivedEffectMorphs() throws Exception {
 		var root = projectRoot().resolve("src/main/resources/assets/lobecorp");
 		var model = PhotonResourceInspection.inspect(PhotonResourceReader.read(
 				root.resolve("models/photon/the_queen_of_hatred/counterattack.lcmodel.json"))).models().getFirst();
-		var project = PhotonResourceInspection.inspect(PhotonResourceReader.read(
-				root.resolve("models/photon/the_queen_of_hatred/counterattack.mfxproj"))).models().getFirst();
 		assertEquals(242, model.vertices());
 		assertEquals(128, model.faces());
 		assertEquals(2, model.parts());
 		assertEquals(3, model.materials());
-		assertEquals(121, project.vertices());
-		assertEquals(224, project.faces());
-		assertEquals(1, project.parts());
 
 		for (var name : List.of("light_ball", "queen_star_beam")) {
 			var report = PhotonResourceInspection.inspect(PhotonResourceReader.read(
-					root.resolve("fx/the_queen_of_hatred/" + name + ".fxproj")));
-			assertTrue(report.models().stream().anyMatch(value -> value.morphs() > 0), name);
-			assertTrue(report.types().keySet().stream().anyMatch(PhotonResourceInspection::isLegacyType));
-			assertFalse(report.legacyFields().isEmpty());
+					projectRoot().resolve(PACK_FIXTURES).resolve(name + ".fxpack")));
+			assertTrue(report.entries().stream().anyMatch(entry -> entry.models().stream().anyMatch(value -> value.morphs() > 0)), name);
 		}
 	}
 

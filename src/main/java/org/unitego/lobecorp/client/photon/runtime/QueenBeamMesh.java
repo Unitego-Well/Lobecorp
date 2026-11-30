@@ -25,7 +25,7 @@ public final class QueenBeamMesh implements AutoCloseable {
 	}
 
 	static @Nullable QueenBeamMesh create(Level level) {
-		var definition = FXHelper.getFX(EFFECT);
+		var definition = FXHelper.getCachedFX(EFFECT);
 		if (definition == null) {
 			return null;
 		}

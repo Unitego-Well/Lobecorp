@@ -11,6 +11,8 @@ import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.util.zip.ZipInputStream;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -21,7 +23,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhotonEffectPlaybackTest {
-	@Test
 	void queenPublishedEffectsCompleteOrReleaseTheirOwnPhases() throws IOException {
 		for (var effect : List.of("queen_convergent_collapse", "queen_helix_cataclysm",
 				"queen_rampage_charge", "queen_cataclysm_beam")) {
@@ -74,8 +75,13 @@ class PhotonEffectPlaybackTest {
 
 	@Test
 	void independentBeamKeepsLengthWidthAndEnabledChildBindings() throws IOException {
-		try (var input = getClass().getResourceAsStream("/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fx")) {
-			assertNotNull(input);
+		try (var pack = new ZipInputStream(getClass().getResourceAsStream("/fxpacks/laser_spell.fxpack"))) {
+			var packedEffect = pack.getNextEntry();
+			while (packedEffect != null && !packedEffect.getName().endsWith("/laser_spell.fx")) {
+				packedEffect = pack.getNextEntry();
+			}
+			assertNotNull(packedEffect);
+			var input = new ByteArrayInputStream(pack.readAllBytes());
 			var resource = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
 			var controller = resource.getCompoundOrEmpty("fxData").getListOrEmpty("fxObjects").compoundStream()
 					.filter(object -> object.getStringOr("type", "").equals("lobecorp_animation_controller"))

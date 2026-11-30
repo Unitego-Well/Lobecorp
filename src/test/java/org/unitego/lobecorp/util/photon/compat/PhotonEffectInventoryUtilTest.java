@@ -12,11 +12,11 @@ public class PhotonEffectInventoryUtilTest {
 	@Test
 	public void classifiesLaserObjectsWithoutBuildingRuntime() throws Exception {
 		var root = projectRoot().resolve("src/main/resources/assets/lobecorp/fx");
-		var file = root.resolve("the_queen_of_hatred/laser_spell.fx");
+		var file = root.resolve("prototypes/spacetime_rift.fx");
 		var entry = PhotonEffectInventoryUtil.inspect(file, root);
 
 		assertTrue(entry.readable(), "激光定义必须可读。" + entry.failure());
-		assertEquals("the_queen_of_hatred/laser_spell", entry.id());
+		assertEquals("prototypes/spacetime_rift", entry.id());
 		assertTrue(entry.objects() > 0, "激光定义必须包含有效对象。");
 		assertTrue(entry.models() >= 0 && entry.emitters() >= 0 && entry.spawners() >= 0 && entry.controllers() >= 0,
 				"对象分类计数不能为负。");
@@ -30,7 +30,7 @@ public class PhotonEffectInventoryUtilTest {
 		var entries = PhotonEffectInventoryUtil.scan(root);
 
 		assertFalse(entries.isEmpty(), "资源目录必须包含特效定义。");
-		assertTrue(entries.stream().anyMatch(entry -> entry.id().equals("the_queen_of_hatred/laser_spell")),
+		assertTrue(entries.stream().anyMatch(entry -> entry.id().equals("prototypes/spacetime_rift")),
 				"扫描结果必须包含激光定义。");
 		assertTrue(entries.stream().allMatch(entry -> entry.file() != null
 				&& entry.file().toString().endsWith(".fx")), "扫描结果只应包含 .fx 文件。");

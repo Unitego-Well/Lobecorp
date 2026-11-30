@@ -57,9 +57,6 @@ public class QueenBeamResourcePreparation {
 			}
 			effectIds.add(effectId);
 		}
-		if (QueenBeamMesh.MODE.layers > 0) {
-			effectIds.add(QueenBeamMesh.EFFECT);
-		}
 		var next = List.copyOf(effectIds);
 		if (complete) {
 			cachedEffects = next;
@@ -102,9 +99,6 @@ public class QueenBeamResourcePreparation {
 		failure = "";
 		var visited = new HashSet<Identifier>();
 		try {
-			if (resources.isEmpty()) {
-				throw new IllegalStateException("技能资源定义尚未登记");
-			}
 			for (var id : resources) {
 				try {
 					prepare(id, visited);

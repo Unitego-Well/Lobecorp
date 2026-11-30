@@ -301,7 +301,7 @@ public class QueenSkillEffects {
 	private static @Nullable ActiveEffect createEffect(ClientLevel level, Identifier fxId,
 	                                                   @Nullable Entity owner, Vec3 fallbackPos, float fallbackYaw,
 	                                                   float forwardOffset, float yOffset, boolean matchPitch, float scale) {
-		var definition = FXHelper.getFX(fxId);
+		var definition = FXHelper.getCachedFX(fxId);
 		if (definition == null) {
 			return null;
 		}
@@ -331,7 +331,7 @@ public class QueenSkillEffects {
 	}
 
 	private static @Nullable StarEffect spawnStar(ClientLevel level, MagicStarVirtualEntity star) {
-		var definition = FXHelper.getFX(FX_MAGIC_STAR);
+		var definition = FXHelper.getCachedFX(FX_MAGIC_STAR);
 		if (definition == null) {
 			return null;
 		}

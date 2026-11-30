@@ -9,8 +9,6 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 public interface TheQueenOfHatredAnimationDefinitions {
 	public static final String UPPER_BODY = "up_body";
 	public static final Identifier RESOURCE = Lobecorp.id("entity/the_queen_of_hatred");
-	public static final Identifier LASER_EFFECT = Lobecorp.id("the_queen_of_hatred/laser_spell");
-	public static final Identifier STAR_EFFECT = Lobecorp.id("the_queen_of_hatred/star_beam_spell");
 	public static final String AIM_PITCH = "q.head_x_rotation";
 	public static final LcAnimationDefinitionRef LASER = register("the_queen_of_hatred/laser", "aim", BeamKind.LASER);
 	public static final LcAnimationDefinitionRef LASER_PHASE_TWO = register("the_queen_of_hatred/laser_phase_two", "aim2", BeamKind.LASER);
@@ -52,8 +50,7 @@ public interface TheQueenOfHatredAnimationDefinitions {
 
 		private BeamDefinition(String animation, BeamKind kind) {
 			super(LcAnimationDefinition.wrap(RESOURCE, RESOURCE, animation)
-					.poseSampler((queries, pose) -> aimPose(pose, (float) queries.get(AIM_PITCH)))
-					.effect(kind == BeamKind.STAR ? STAR_EFFECT : LASER_EFFECT));
+					.poseSampler((queries, pose) -> aimPose(pose, (float) queries.get(AIM_PITCH))));
 			this.kind = kind;
 		}
 	}

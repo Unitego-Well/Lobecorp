@@ -129,7 +129,8 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 			return;
 		}
 		if (force) {
-			if (!exitRequested && !isTrackingTail()) {
+			var current = state();
+			if (current == State.READY || current == State.ACTIVE) {
 				lease.stopForReuse();
 				stoppedForReuse = true;
 			}

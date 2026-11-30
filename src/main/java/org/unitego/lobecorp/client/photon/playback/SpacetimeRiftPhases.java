@@ -36,6 +36,10 @@ public class SpacetimeRiftPhases {
 		openTicks = timeline.sections().stream().filter(section -> section.name().equals("hold")).findFirst().orElseThrow().start();
 		releaseStart = timeline.sections().stream().filter(section -> section.name().equals(RELEASE)).findFirst().orElseThrow().start();
 		closeTicks = timeline.getDuration() - releaseStart;
+		var open = timeline.sections().stream().filter(section -> section.name().equals("open")).findFirst().orElseThrow();
+		if (open.start() != 0 || !(0 < openTicks && openTicks < releaseStart && closeTicks > 0)) {
+			throw new IllegalArgumentException("裂隙必须按 open=0、hold、close、内容终点严格递增。");
+		}
 		holdTicks = 0;
 	}
 

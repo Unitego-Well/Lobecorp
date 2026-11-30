@@ -14,11 +14,14 @@ import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
 import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /// 以蓄力者和出发点定位同一个裂缝，复用 Photon 的方块实例生命周期。
 public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 	private static final SectionedEffectManager<UUID> EFFECTS = new SectionedEffectManager<>();
+	private static final Map<UUID, Long> HIGHEST_GENERATIONS = new HashMap<>();
 	private static Level activeLevel;
 	private final UUID owner;
 	private final long chargeStart;
@@ -37,18 +40,29 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 	}
 
 	public static void receive(Level level, WarpAnchorRiftPayload event) {
+		receive(level, event, () -> startRift(level, event));
+	}
+
+	static void receive(Level level, WarpAnchorRiftPayload event, Runnable start) {
 		if (activeLevel != level) {
-			EFFECTS.forceCloseAll();
+			clear();
 			activeLevel = level;
+		}
+		var highest = HIGHEST_GENERATIONS.get(event.owner());
+		if (event.phase() == WarpAnchorRiftPayload.Phase.OPEN) {
+			if (highest == null || event.generation() > highest) {
+				HIGHEST_GENERATIONS.put(event.owner(), event.generation());
+				start.run();
+			}
+			return;
+		}
+		if (highest == null || highest != event.generation()) {
+			return;
 		}
 		EFFECTS.tick();
 		var pos = BlockPos.containing(event.origin());
 		var instances = BlockEffectExecutor.CACHE.getOrDefault(pos, List.of());
 		for (var instance : instances) {
-			if (instance instanceof WarpAnchorRiftPlayback newer && newer.level == level && newer.owner.equals(event.owner())
-					&& event.phase() == WarpAnchorRiftPayload.Phase.OPEN && newer.generation > event.generation()) {
-				return;
-			}
 			if (instance instanceof WarpAnchorRiftPlayback rift && rift.level == level && rift.owner.equals(event.owner())
 					&& matchesGeneration(rift.generation, event) && rift.runtime != null) {
 				switch (event.phase()) {
@@ -61,16 +75,24 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 				return;
 			}
 		}
-		if (event.phase() == WarpAnchorRiftPayload.Phase.OPEN) {
-			var definition = FXHelper.getFX(RESOURCE);
-			if (definition != null) {
-				var rift = new WarpAnchorRiftPlayback(definition, level, pos, event);
-				rift.start();
-				EFFECTS.bind(event.owner(), rift.sections);
-			} else {
-				Lobecorp.LOGGER.warn("迁跃锚缺少时空裂缝资源 {}", RESOURCE);
-			}
+	}
+
+	private static void startRift(Level level, WarpAnchorRiftPayload event) {
+		var pos = BlockPos.containing(event.origin());
+		var definition = FXHelper.getFX(RESOURCE);
+		if (definition != null) {
+			var rift = new WarpAnchorRiftPlayback(definition, level, pos, event);
+			rift.start();
+			EFFECTS.bind(event.owner(), rift.sections);
+		} else {
+			Lobecorp.LOGGER.warn("迁跃锚缺少时空裂缝资源 {}", RESOURCE);
 		}
+	}
+
+	public static void clear() {
+		EFFECTS.forceCloseAll();
+		HIGHEST_GENERATIONS.clear();
+		activeLevel = null;
 	}
 
 	static boolean matchesGeneration(long generation, WarpAnchorRiftPayload event) {

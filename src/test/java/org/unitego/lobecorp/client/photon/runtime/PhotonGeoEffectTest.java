@@ -21,6 +21,8 @@ public class PhotonGeoEffectTest {
 		var runtime = mock(FXRuntime.class);
 		var effect = effect(runtime);
 		effect.start();
+		when(runtime.isTracked()).thenReturn(true);
+		when(runtime.isValid()).thenReturn(true);
 		effect.stop(true);
 		effect.stop(true);
 		effect.close();
@@ -35,6 +37,8 @@ public class PhotonGeoEffectTest {
 		var runtime = mock(FXRuntime.class);
 		var effect = effect(runtime);
 		effect.start();
+		when(runtime.isTracked()).thenReturn(true);
+		when(runtime.isValid()).thenReturn(true);
 		effect.stop(true);
 		assertTrue(effect.restart());
 		effect.stop(false);
@@ -45,6 +49,17 @@ public class PhotonGeoEffectTest {
 		order.verify(runtime).emit(effect);
 		order.verify(runtime).destroy(false);
 		order.verify(runtime).destroy(true);
+	}
+
+	@Test
+	public void finishedEffectCannotBeRearmed() {
+		var runtime = mock(FXRuntime.class);
+		var effect = effect(runtime);
+		effect.start();
+		when(runtime.isFinished()).thenReturn(true);
+		effect.stop(true);
+		assertFalse(effect.restart());
+		verify(runtime, never()).destroy(true);
 	}
 
 	@Test

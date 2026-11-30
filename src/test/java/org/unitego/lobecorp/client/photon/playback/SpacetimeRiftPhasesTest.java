@@ -7,6 +7,10 @@ import com.lowdragmc.photon.client.fx.timeline.SignalTrack;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting.Burst;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.core.HolderLookup;
@@ -26,6 +30,39 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpacetimeRiftPhasesTest {
+	@Test
+	void guardPreservesUnknownFieldsInExportFile(@TempDir Path directory) throws Exception {
+		var timeline = new Timeline();
+		new SpacetimeRiftPhases(27, 53, 11).configure(timeline);
+		var provider = HolderLookup.Provider.create(Stream.empty());
+		var serialized = timeline.serializeNBT(provider);
+		serialized.putString("futureHint", "preserve");
+		var data = new CompoundTag();
+		data.put("fxObjects", new ListTag());
+		data.put("timeline", serialized);
+		var root = new CompoundTag();
+		root.put("fxData", data);
+		var file = directory.resolve("probe.fx");
+		NbtIo.writeCompressed(root, file);
+		PhotonEditorProjectGuardUtil.requireSupportedFile(file.toFile());
+		assertEquals(root, NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()));
+	}
+	@Test
+	void rejectsAuthoredCloseBeforeHold() {
+		var timeline = new Timeline();
+		new SpacetimeRiftPhases(27, 53, 11).configure(timeline);
+		timeline.sections().getLast().start(20);
+		assertThrows(IllegalArgumentException.class, () -> SpacetimeRiftPhases.authored(timeline));
+	}
+
+	@Test
+	void zeroCloseHidesImmediatelyBeforeSentinelFinishes() {
+		var phases = new SpacetimeRiftPhases(2, 1, 0);
+		var timeline = new Timeline();
+		phases.configure(timeline);
+		assertEquals(0, phases.openness(3));
+		assertEquals(4, timeline.getDuration());
+	}
 	@Test
 	void preparedAndColdRuntimesHaveIndependentTimelines() {
 		var source = new FX();

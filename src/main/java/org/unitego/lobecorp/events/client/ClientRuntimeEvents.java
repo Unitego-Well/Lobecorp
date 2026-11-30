@@ -59,6 +59,7 @@ import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
 import org.unitego.lobecorp.client.photon.runtime.QueenSkillEffects;
+import org.unitego.lobecorp.client.photon.playback.WarpAnchorRiftPlayback;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
@@ -229,6 +230,7 @@ public class ClientRuntimeEvents {
 		MimicryCombatEffects.clear();
 			QueenBeamEffects.clear();
 			QueenSkillEffects.clear();
+			WarpAnchorRiftPlayback.clear();
 			PhotonRuntimeFactory.invalidateWorld();
 			LcAttachments.clear(level);
 			LcAttachedItems.clear(level);

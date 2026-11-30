@@ -317,6 +317,11 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 						PhotonOwnedPreparationScheduler.cancel(task.id());
 						Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
 					} catch (RuntimeException invalid) {
+						if (task.kind() == PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM) {
+							PhotonOwnedPreparationScheduler.cancel(task.id());
+							Lobecorp.LOGGER.warn("本周期女皇预热失败", invalid);
+							return;
+						}
 						if (pending != null && invalid instanceof InvalidSnapshotException) {
 							failSnapshot(task, pending, invalid);
 							return;
@@ -348,6 +353,10 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 	}
 
 	private static void startQueen(PhotonOwnedPreparationScheduler.Task task) {
+		if (!QueenBeamResourcePreparation.claim()) {
+			PhotonOwnedPreparationScheduler.cancel(task.id());
+			return;
+		}
 		// Photon 的异步预载负责文件读取；设备准备只在客户端提交。
 		var resources = QueenBeamResourcePreparation.preload();
 		dispatch(task, () -> {
@@ -355,9 +364,6 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			return true;
 		}, _ -> {
 			QueenBeamResourcePreparation.prepare();
-			if (!QueenBeamResourcePreparation.ready()) {
-				throw new IllegalStateException(QueenBeamResourcePreparation.failure());
-			}
 		});
 	}
 
@@ -717,6 +723,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			}
 		}
 		preparing = false;
+		QueenBeamResourcePreparation.reset();
 		PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, generation);
 	}
 

@@ -16,6 +16,8 @@ import java.util.HashSet;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,6 +28,8 @@ public class QueenBeamResourcePreparation {
 	private static final long RETRY_DELAY_NANOS = 1_000_000_000L;
 	private static final PreparationGate GATE = new PreparationGate();
 	private static String failure = "";
+	private enum Outcome { SUCCESS, MISSING, FAILED }
+	private static final Map<Identifier, Outcome> outcomes = new LinkedHashMap<>();
 	private static Set<Identifier> dependencies = Set.of();
 	private static List<Identifier> cachedEffects = List.of();
 	private static long cachedEffectsRevision = Long.MIN_VALUE;
@@ -75,6 +79,16 @@ public class QueenBeamResourcePreparation {
 		return ENABLED ? FXHelper.preload(effects()) : CompletableFuture.completedFuture(null);
 	}
 
+	static boolean claim() {
+		return ENABLED && GATE.claim();
+	}
+
+	static void reset() {
+		GATE.reset();
+		outcomes.clear();
+		failure = "";
+	}
+
 	public static void prepare() {
 		if (!ENABLED) {
 			return;
@@ -92,10 +106,16 @@ public class QueenBeamResourcePreparation {
 				throw new IllegalStateException("技能资源定义尚未登记");
 			}
 			for (var id : resources) {
-				prepare(id, visited);
-				FXHelper.preloadNow(id);
+				try {
+					prepare(id, visited);
+				} catch (RuntimeException invalid) {
+					failure = invalid.toString();
+					Lobecorp.LOGGER.warn("技能静态资源准备失败：{}", id, invalid);
+				}
 			}
-			GATE.complete(stamp);
+			if (failure.isEmpty() && outcomes.values().stream().allMatch(outcome -> outcome == Outcome.SUCCESS)) {
+				GATE.complete(stamp);
+			}
 		} catch (RuntimeException invalid) {
 			failure = invalid.toString();
 			if (invalid instanceof UnsupportedEffect) {
@@ -122,15 +142,15 @@ public class QueenBeamResourcePreparation {
 	}
 
 	private static void prepare(Identifier id, Set<Identifier> visited) {
-		if (!visited.add(id)) {
+		if (!visited.add(id) || outcomes.containsKey(id)) {
 			return;
 		}
+		try {
 		FX fx = FXHelper.getFX(id);
 		if (fx == null) {
-			if (PhotonEditorProjectGuardUtil.containsEffectExtensions(id)) {
-				throw new UnsupportedEffect(id.toString());
-			}
-			throw new IllegalArgumentException("技能资源缺失：" + id);
+			outcomes.put(id, Outcome.MISSING);
+			failure = "技能资源不可用：" + id;
+			return;
 		}
 		for (var object : fx.getFxData().objects()) {
 			if (object instanceof PhotonChildSpawner child && child.config.source == PhotonSpawnConfig.Source.FX
@@ -142,6 +162,12 @@ public class QueenBeamResourcePreparation {
 		}
 		if (PhotonRuntimeFactory.mode() != PhotonRuntimeFactory.Mode.NATIVE) {
 			PhotonRuntimeFactory.prepare(fx);
+		}
+		outcomes.put(id, Outcome.SUCCESS);
+		} catch (RuntimeException invalid) {
+			outcomes.put(id, Outcome.FAILED);
+			failure = invalid.toString();
+			Lobecorp.LOGGER.warn("技能静态资源准备失败：{}", id, invalid);
 		}
 	}
 
@@ -168,9 +194,24 @@ public class QueenBeamResourcePreparation {
 	}
 
 	public static class PreparationGate {
+		private boolean claimed;
 		private String attempted = "";
 		private String completed = "";
 		private long lastAttempt;
+
+		boolean claim() {
+			if (claimed) {
+				return false;
+			}
+			claimed = true;
+			return true;
+		}
+
+		void reset() {
+			claimed = false;
+			attempted = "";
+			completed = "";
+		}
 
 		public boolean begin(String stamp, long now) {
 			if (completed.equals(stamp) || attempted.equals(stamp) && now - lastAttempt < RETRY_DELAY_NANOS) {

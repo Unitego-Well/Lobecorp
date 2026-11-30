@@ -7,6 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class QueenBeamPreparationGateTest {
 	@Test
+	public void onlyReloadReopensDispatchAfterFailure() {
+		var gate = new QueenBeamResourcePreparation.PreparationGate();
+		assertTrue(gate.claim());
+		gate.fail("missing", 100);
+		assertFalse(gate.claim());
+		gate.reset();
+		assertTrue(gate.claim());
+		assertFalse(gate.claim());
+	}
+	@Test
 	public void retriesFailedAttemptAfterDelayWithoutChangingGeneration() {
 		var gate = new QueenBeamResourcePreparation.PreparationGate();
 		assertTrue(gate.begin("native:1", 0));

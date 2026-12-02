@@ -6,6 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 
+import java.util.Objects;
+
 public sealed interface TextLayer permits TextEffect, TextLayer.Outline, TextLayer.Shader {
 	Codec<Outline> OUTLINE = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(0, 0xffffff).fieldOf("outline").forGetter(Outline::rgb),
@@ -32,8 +34,8 @@ public sealed interface TextLayer permits TextEffect, TextLayer.Outline, TextLay
 	record Shader(Identifier id, int level, TextBlend blend, float strength) implements TextLayer {
 		public Shader(Identifier id, int level) { this(id, level, TextBlend.REPLACE, 1F); }
 		public Shader {
-			java.util.Objects.requireNonNull(id);
-			java.util.Objects.requireNonNull(blend);
+			Objects.requireNonNull(id);
+			Objects.requireNonNull(blend);
 			if (!(strength >= 0 && strength <= 1)) throw new IllegalArgumentException("强度范围为 0 至 1");
 			if (level < 0 || level > 15) throw new IllegalArgumentException("材质等级超出范围");
 		}

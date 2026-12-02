@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
+import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
@@ -128,6 +129,7 @@ public class LobecorpClientEvents {
 		MidnightCleanupResources.registerReload(event);
 		LcClientAnimationResourceRegistration.registerReload(event);
 		HordeResourceRegistration.registerReload(event);
+		TextShaderRegistry.registerReload(event);
 	}
 
 	@SubscribeEvent

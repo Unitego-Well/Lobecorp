@@ -11,9 +11,6 @@ import java.io.StringWriter;
 import com.mojang.blaze3d.shaders.ShaderType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import org.unitego.lobecorp.text.TextBlend;
 import java.util.Map;
@@ -26,7 +23,6 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.text.TextLayer;
 
-@EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public final class TextShaderRegistry {
 	private static final Map<Identifier, Material> MATERIALS = new HashMap<>();
 	private static final Map<RenderType, Map<RenderPipeline, RenderType>> WORLD = new WeakHashMap<>();
@@ -80,7 +76,7 @@ public final class TextShaderRegistry {
 		return extent;
 	}
 
-	@SubscribeEvent public static void registerReload(AddClientReloadListenersEvent event) {
+	public static void registerReload(AddClientReloadListenersEvent event) {
 		event.addListener(Lobecorp.id("text_shader_stack"), (ResourceManagerReloadListener) manager -> clearStacks());
 	}
 	private static synchronized void clearStacks() { BODIES.clear(); STACKS.clear(); WORLD.clear(); }

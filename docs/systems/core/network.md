@@ -1,6 +1,6 @@
 # 网络协议与同步
 
-核对日期为 2026-11-25。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `59`。
+核对日期为 2026-11-25。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `61`。
 
 命中框同步包含所属维度，玩家持物动画携带播放时确定的来源。服务端和客户端须使用相同协议。手势由客户端按实际按住时间分类，服务端校验会话、来源和技能资格。[命中框](../entities/hitbox.md) · [玩家动画](../animation/player-animation.md)
 

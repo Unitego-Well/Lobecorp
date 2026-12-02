@@ -111,7 +111,7 @@ flowchart LR
 | 直接复用 | 四色伤害 `LcDamageContext`，理智恐慌 `ResourceBreakUtil`，危险等级 `DangerLevel`，考验实体 `OrdealEntityTypes`，现有 LDLib2 UI。 |
 | 沿用范式 | 参考 `ConductorData` 的世界级持久化方式，服务端开关与玩法规则接入 `ServerConfig`。 |
 | 补全 | 四维评级及工作属性、独立 E.G.O 整甲叠加层、29 条饰品工作效果。 |
-| 新建 | `LcBlocks` 收容设施、`FacilitySavedData`、`WorkSession`、`WorkerProfile` 和异想体定义契约。 |
+| 新建 | 在现有 `LcBlocks` 注册器中新增收容设施。新增 `FacilitySavedData`、`WorkSession`、`WorkerProfile` 和异想体定义契约。 |
 
 ## 分期验收
 

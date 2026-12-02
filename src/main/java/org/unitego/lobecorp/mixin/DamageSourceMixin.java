@@ -13,11 +13,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.unitego.lobecorp.api.IDamageSourceExpand;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.equipment.IEquipmentDamageSource;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponDamageContext;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 @Mixin(DamageSource.class)
@@ -26,6 +28,8 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 	private @Nullable EgoWeaponDamageContext lobecorp$equipmentAttack;
 	@Unique
 	private @Nullable Boolean lobecorp$hitboxMelee;
+	@Unique
+	private Map<LcDamageType, Float> lobecorp$channelWeights = Map.of();
 	@Unique
 	private @Nullable Set<TagKey<DamageType>> lobecorp$modifiableTags;
 	/// 需要从原始及动态伤害标签中排除的标签。
@@ -41,6 +45,7 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 		var source = new DamageSource(type, original.getDirectEntity(), original.getEntity(), position);
 		var copy = (DamageSourceMixin) (Object) source;
 		copy.lobecorp$equipmentAttack = lobecorp$equipmentAttack;
+		copy.lobecorp$channelWeights = lobecorp$channelWeights;
 		copy.lobecorp$modifiableTags = lobecorp$modifiableTags == null ? null : new HashSet<>(lobecorp$modifiableTags);
 		copy.lobecorp$eliminateTags = lobecorp$eliminateTags == null ? null : new HashSet<>(lobecorp$eliminateTags);
 		copy.lobecorp$hitboxMelee = melee;
@@ -50,6 +55,16 @@ public abstract class DamageSourceMixin implements IDamageSourceExpand, IEquipme
 	@Override
 	public @Nullable Boolean lobecorp$getHitboxMelee() {
 		return lobecorp$hitboxMelee;
+	}
+
+	@Override
+	public Map<LcDamageType, Float> lobecorp$getChannelWeights() {
+		return lobecorp$channelWeights;
+	}
+
+	@Override
+	public void lobecorp$setChannelWeights(Map<LcDamageType, Float> weights) {
+		lobecorp$channelWeights = Map.copyOf(weights);
 	}
 
 	@Override

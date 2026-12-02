@@ -154,13 +154,27 @@ public class LcDamageContext {
 	public float prepare(LivingEntity entity, DamageSource source, float amount) {
 		var resistance = armorResistance(entity);
 		float healthAmount = Math.max(0.0F, amount - shieldReduction);
-		float physics = calculate(entity, source, LcDamageType.PHYSICS, healthAmount, resistance);
-		float erosion = calculate(entity, source, LcDamageType.EROSION, healthAmount, resistance);
+		var weights = source.lobecorp$getChannelWeights();
+		if (!weights.isEmpty()) {
+			return prepare(entity, source,
+					Math.max(0, amount * weights.getOrDefault(LcDamageType.PHYSICS, 0.0F) - shieldReduction),
+					Math.max(0, amount * weights.getOrDefault(LcDamageType.EROSION, 0.0F) - shieldReduction),
+					amount * weights.getOrDefault(LcDamageType.SPIRIT, 0.0F),
+					amount * weights.getOrDefault(LcDamageType.THE_SOUL, 0.0F), resistance);
+		}
+
+		return prepare(entity, source, healthAmount, healthAmount, amount, amount, resistance);
+	}
+
+	private float prepare(LivingEntity entity, DamageSource source, float physicsAmount, float erosionAmount,
+	                      float spiritAmount, float soulAmount, ArmorResistance resistance) {
+		float physics = calculate(entity, source, LcDamageType.PHYSICS, physicsAmount, resistance);
+		float erosion = calculate(entity, source, LcDamageType.EROSION, erosionAmount, resistance);
 		physicsDamage = Math.max(0.0F, physics);
 		erosionDamage = Math.max(0.0F, erosion);
 		healthRecovery = Math.max(0.0, -(double) physics) + Math.max(0.0, -(double) erosion);
-		spiritDamage = calculate(entity, source, LcDamageType.SPIRIT, amount, resistance);
-		soulDamage = calculate(entity, source, LcDamageType.THE_SOUL, amount, resistance);
+		spiritDamage = calculate(entity, source, LcDamageType.SPIRIT, spiritAmount, resistance);
+		soulDamage = calculate(entity, source, LcDamageType.THE_SOUL, soulAmount, resistance);
 		if (!entity.getAttributes().hasAttribute(LcAttributes.MAX_RATIONALITY)) {
 			float converted = spiritDamage * SPIRIT_HEALTH_MULTIPLIER;
 			spiritHealthDamage = Math.max(0.0F, converted);

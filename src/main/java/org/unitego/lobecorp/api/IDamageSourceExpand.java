@@ -8,11 +8,20 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 /// 通过 Interface Injection 暴露伤害类型标签读写；默认实现由 `DamageSourceMixin` 覆盖。
 public interface IDamageSourceExpand {
+	default Map<LcDamageType, Float> lobecorp$getChannelWeights() {
+		return Map.of();
+	}
+
+	default void lobecorp$setChannelWeights(Map<LcDamageType, Float> weights) {
+		throw new NoMixinException();
+	}
+
 	default DamageSource lobecorp$forHitbox(Vec3 position, boolean melee) {
 		throw new NoMixinException();
 	}

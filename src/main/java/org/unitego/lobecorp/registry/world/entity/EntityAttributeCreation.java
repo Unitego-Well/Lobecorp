@@ -56,7 +56,8 @@ public interface EntityAttributeCreation {
 			}
 
 			if (type == EntityType.PLAYER) {
-				for (var attribute : List.of(LcAttributes.FORTITUDE_POINTS, LcAttributes.PRUDENCE_POINTS, LcAttributes.TEMPERANCE_POINTS, LcAttributes.JUSTICE_POINTS)) {
+				for (var attribute : List.of(LcAttributes.FORTITUDE_POINTS, LcAttributes.PRUDENCE_POINTS,
+						LcAttributes.TEMPERANCE_POINTS, LcAttributes.JUSTICE_POINTS, LcAttributes.WORK_SUCCESS_RATE, LcAttributes.WORK_SPEED)) {
 					if (!event.has(type, attribute)) {
 						event.add(type, attribute);
 					}

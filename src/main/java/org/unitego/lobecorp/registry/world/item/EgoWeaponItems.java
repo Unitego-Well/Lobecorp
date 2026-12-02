@@ -21,6 +21,8 @@ import org.unitego.lobecorp.registry.world.entity.skill.DaredevilWeaponSkills;
 import org.unitego.lobecorp.world.item.equipment.weapon.DaredevilWeaponItem;
 import org.unitego.lobecorp.registry.world.entity.skill.EgoWeaponSkills;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
+import org.unitego.lobecorp.world.item.component.VirtueRequirements.Scale;
+import org.unitego.lobecorp.world.item.component.VirtueRequirements.Target;
 import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
 import org.unitego.lobecorp.world.item.component.weapon.*;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
@@ -38,6 +40,7 @@ import java.util.function.BiFunction;
 
 public interface EgoWeaponItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
+	int TWILIGHT_REQUIRED_VIRTUE_POINTS = 111;
 
 	DeferredItem<EgoWeaponItem> SODA = register("Soda", "美味苏打", new EgoWeaponItem.Builder("soda_weapon", EgoWeaponSkills.SODA_ATTACK, EgoWeaponSkills.SODA_AIM)
 			.description(TranslationRegistry.register("item.lobecorp.soda_weapon.description",
@@ -918,7 +921,12 @@ public interface EgoWeaponItems {
 			.level(DangerLevel.ALEPH)
 			.damage(14.0F)
 			.speed(2.0)
-			.requirements(VirtueRequirements.fromLegacy(111, 111, 111, 111, 0))
+			.requirements(VirtueRequirements.builder()
+					.atLeast(Target.FORTITUDE, Scale.EFFECTIVE_VALUE, TWILIGHT_REQUIRED_VIRTUE_POINTS)
+					.atLeast(Target.PRUDENCE, Scale.EFFECTIVE_VALUE, TWILIGHT_REQUIRED_VIRTUE_POINTS)
+					.atLeast(Target.TEMPERANCE, Scale.EFFECTIVE_VALUE, TWILIGHT_REQUIRED_VIRTUE_POINTS)
+					.atLeast(Target.JUSTICE, Scale.EFFECTIVE_VALUE, TWILIGHT_REQUIRED_VIRTUE_POINTS)
+					.build())
 			.damageTypes(new WeaponDamageTypes(
 					List.of(LcDamageType.PHYSICS, LcDamageType.SPIRIT, LcDamageType.EROSION, LcDamageType.THE_SOUL),
 					WeaponDamageTypes.Selection.SIMULTANEOUS))

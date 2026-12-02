@@ -19,6 +19,7 @@ import org.unitego.lobecorp.api.virtue.VirtueRating;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.registry.translation.EquipmentRequirementTranslationKeys;
+import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,12 +69,28 @@ public record VirtueRequirements(List<Rule> rules) {
 			return Virtues.rating(entity, target.virtue()).ordinal() + 1;
 		}
 
+		return compositeRating(entity, false);
+	}
+
+	private static int compositeRating(LivingEntity entity, boolean legacy) {
 		int total = 0;
 		for (var virtue : VirtueType.values()) {
-			total += Virtues.rating(entity, virtue).ordinal() + 1;
+			var rating = legacy ? VirtueRating.of(legacyRatingValue(entity, virtue)) : Virtues.rating(entity, virtue);
+			total += rating.ordinal() + 1;
 		}
 
 		return total >= 16 ? 5 : Math.clamp(total / 3, 1, 4);
+	}
+
+	private static double legacyRatingValue(LivingEntity entity, VirtueType virtue) {
+		return switch (virtue) {
+			case FORTITUDE -> attributeValue(entity, Attributes.MAX_HEALTH);
+			case PRUDENCE -> attributeValue(entity, LcAttributes.MAX_RATIONALITY);
+			case TEMPERANCE -> rawValue(entity, Target.TEMPERANCE);
+			case JUSTICE -> attributeValue(entity, Attributes.MOVEMENT_SPEED)
+					+ attributeValue(entity, Attributes.ATTACK_SPEED)
+					+ attributeValue(entity, NeoForgeMod.SWIM_SPEED);
+		};
 	}
 
 	/// 综合数值仍使用既有综合评级公式，不另引入综合属性或四德原值求和。
@@ -86,7 +103,7 @@ public record VirtueRequirements(List<Rule> rules) {
 			case JUSTICE -> attributeValue(entity, Attributes.ATTACK_SPEED)
 					+ attributeValue(entity, Attributes.MOVEMENT_SPEED)
 					+ attributeValue(entity, NeoForgeMod.SWIM_SPEED);
-			case COMPOSITE -> rating(entity, Target.COMPOSITE);
+			case COMPOSITE -> compositeRating(entity, true);
 		};
 	}
 
@@ -130,16 +147,18 @@ public record VirtueRequirements(List<Rule> rules) {
 			var line = Component.translatable(
 					EquipmentRequirementTranslationKeys.ENTRY,
 					target,
-					Component.translatable(rule.scale() == Scale.RATING
-							? EquipmentRequirementTranslationKeys.RATING : EquipmentRequirementTranslationKeys.RAW_VALUE),
+					Component.translatable(rule.scale().translationKey()),
 					rule.description());
 			tooltipAdder.accept(missing ? line.withStyle(ChatFormatting.RED) : line);
 		}
 	}
 
 	private static boolean matches(LivingEntity entity, Rule rule) {
-		return rule.matches(rule.scale() == Scale.RATING
-				? rating(entity, rule.target()) : rawValue(entity, rule.target()));
+		return rule.matches(switch (rule.scale()) {
+			case RATING -> rating(entity, rule.target());
+			case RAW_VALUE -> rawValue(entity, rule.target());
+			case EFFECTIVE_VALUE -> Virtues.points(entity, rule.target().virtue());
+		});
 	}
 
 	public enum Target implements StringRepresentable {
@@ -174,13 +193,21 @@ public record VirtueRequirements(List<Rule> rules) {
 	}
 
 	public enum Scale implements StringRepresentable {
-		RATING, RAW_VALUE;
+		RATING, RAW_VALUE, EFFECTIVE_VALUE;
 
 		public static final Codec<Scale> CODEC = StringRepresentable.fromEnum(Scale::values);
 
 		@Override
 		public String getSerializedName() {
 			return name().toLowerCase(Locale.ROOT);
+		}
+
+		private String translationKey() {
+			return switch (this) {
+				case RATING -> EquipmentRequirementTranslationKeys.RATING;
+				case RAW_VALUE -> EquipmentRequirementTranslationKeys.RAW_VALUE;
+				case EFFECTIVE_VALUE -> EquipmentRequirementTranslationKeys.EFFECTIVE_VALUE;
+			};
 		}
 	}
 
@@ -207,6 +234,10 @@ public record VirtueRequirements(List<Rule> rules) {
 			Objects.requireNonNull(target);
 			Objects.requireNonNull(scale);
 			Objects.requireNonNull(comparison);
+			if (target == Target.COMPOSITE && scale == Scale.EFFECTIVE_VALUE) {
+				throw new IllegalArgumentException("综合需求不支持有效值");
+			}
+
 			values = List.copyOf(values);
 			if (values.isEmpty() || (comparison == Comparison.BETWEEN && values.size() != 2)
 					|| ((comparison == Comparison.AT_LEAST || comparison == Comparison.AT_MOST) && values.size() != 1)) {

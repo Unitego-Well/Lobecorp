@@ -11,12 +11,15 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtue.VirtueRating;
 import org.unitego.lobecorp.api.virtue.VirtueType;
+import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
 import java.util.Locale;
 
 /// 可用于任意持有四德属性的生物，属性同步与持久化由引擎负责。
 public class VirtueUtil {
+	private static final double WORK_SUCCESS_PERCENTAGE_POINTS_PER_TEMPERANCE = 0.5;
+
 	public static void setPoints(LivingEntity entity, VirtueType type, double points) {
 		if (entity.level().isClientSide() || !Double.isFinite(points)) {
 			return;
@@ -34,14 +37,7 @@ public class VirtueUtil {
 	}
 
 	public static VirtueRating rating(LivingEntity entity, VirtueType type) {
-		double value = switch (type) {
-			case FORTITUDE -> value(entity, Attributes.MAX_HEALTH);
-			case PRUDENCE -> value(entity, LcAttributes.MAX_RATIONALITY);
-			case TEMPERANCE -> value(entity, Attributes.BLOCK_BREAK_SPEED) + value(entity, Attributes.ATTACK_KNOCKBACK);
-			case JUSTICE ->
-					value(entity, Attributes.MOVEMENT_SPEED) + value(entity, Attributes.ATTACK_SPEED) + value(entity, NeoForgeMod.SWIM_SPEED);
-		};
-		return VirtueRating.of(value);
+		return VirtueRating.of(Virtues.points(entity, type));
 	}
 
 	public static boolean meets(LivingEntity entity, VirtueType type, VirtueRating required) {
@@ -92,6 +88,8 @@ public class VirtueUtil {
 			case TEMPERANCE -> {
 				apply(entity, Attributes.BLOCK_BREAK_SPEED, id, points * 0.02);
 				apply(entity, Attributes.ATTACK_KNOCKBACK, id, points * 0.015);
+				apply(entity, LcAttributes.WORK_SUCCESS_RATE, id, points * WORK_SUCCESS_PERCENTAGE_POINTS_PER_TEMPERANCE);
+				apply(entity, LcAttributes.WORK_SPEED, id, points);
 			}
 			case JUSTICE -> {
 				apply(entity, Attributes.MOVEMENT_SPEED, id, points * 0.001);
@@ -99,10 +97,6 @@ public class VirtueUtil {
 				apply(entity, NeoForgeMod.SWIM_SPEED, id, points * 0.01);
 			}
 		}
-	}
-
-	private static double value(LivingEntity entity, Holder<Attribute> attribute) {
-		return entity.getAttribute(attribute) == null ? 0 : entity.getAttributeValue(attribute);
 	}
 
 	private static void apply(LivingEntity entity, Holder<Attribute> attribute, Identifier id, double amount) {

@@ -1,6 +1,8 @@
 # 网络协议与同步
 
-核对日期为 2026-11-25。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `61`。
+核对日期为 2026-12-03。协议登记由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 决定，当前 `NETWORK_VERSION` 为 `63`。
+
+协议 63 提供收容终端、总控和研发台的分页快照。场站由服务端交互打开，操作携带会话和修订号。服务端重查维度、距离、主管、场站绑定和当前页，每条快照只接受一次操作。可执行操作与解锁文案由服务端生成，切换界面后到达的旧响应不会覆盖当前页面。室内工作快照包含当前机会编号、目标、正负能量盒、有效历时及暂停状态。客户端按键只提交工作会话与机会编号，服务端判定时机、距离、工具与姿态。
 
 命中框同步包含所属维度，玩家持物动画携带播放时确定的来源。服务端和客户端须使用相同协议。手势由客户端按实际按住时间分类，服务端校验会话、来源和技能资格。[命中框](../entities/hitbox.md) · [玩家动画](../animation/player-animation.md)
 

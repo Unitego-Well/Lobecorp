@@ -2,6 +2,11 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-03 M4 收容设施与四色工作
+
+- **已实现** 工作终端、设施总控台与 E.G.O 研发台接入设施连接器和服务端交互。玩家可预约四色工作、开班与收工、分开结算能源和物种研究点，并通过总控培训或在研发台按蓝图领取产物。[收容设施与四色工作](../systems/encounters/containment.md)
+- **验证结果** Java 25 `compileJava`、`runData`、IDEA 错误检查与 `git diff --check` 均通过。四个定向测试类共 13 项通过。网络协议为 `63`，站点操作核对快照修订号，工作互动核对机会编号。实机与多人均待验收，站点实物沿用原版占位外观。[网络协议](../systems/core/network.md)
+
 ## 2026-11-28 光子编辑器扩展重整、旧激光链路退役与技能更新
 
 - **旧激光链路与冗余入口退役**：删除 `PhotonOwnedLaser`、`PhotonOwnedLaserComposition`、`QueenOwnedLaserEffects`、`PhotonCompositionWorkspace`、`PhotonCompositionProjectAccess`、`PhotonCompositionExportUtil`、`PhotonFixedRenderSettings`、`.mfxlib` 特效管理工程/面板、重复的 `PhotonProjectPreviewPanel` 与裸 `"NBT"` 弹窗，以及 16 份无引用示例/旧组合 FX 资源；`PhotonExportDefinition` 迁入 `client.photon.editor`；女皇激光与星束统一由 `QueenBeamEffects` 播放与预热，并同步清理适配 `src/bench` 相关验收与采集类。保留既有工程预览字段 `lobecorp_animation_preview` 无损往返。

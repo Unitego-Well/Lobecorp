@@ -5,6 +5,7 @@
 | 分类 | 入口 |
 |---|---|
 | 正文 | [指挥家系统](conductor.md) |
+| 正文 | [收容设施与四色工作](containment.md) |
 | 正文 | [Encounter 与 Horde API](encounters.md) |
 | 正文 | [群体事件与深夜清扫](horde-events.md) |
 | 正文 | [深夜清扫：固定线路 GPU 三维浪潮](horde-rendering-implementation.md) |

@@ -25,6 +25,8 @@ import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
+import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 
 public interface EgoArmorItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
@@ -883,6 +885,13 @@ public interface EgoArmorItems {
 	                   DeferredItem<EgoArmorItem> boots) implements IArmorSuit {
 		@Override
 		public boolean matches(LivingEntity entity) {
+			var equipped = EgoArmorSuitUtil.equipped(entity);
+			if (equipped.isPresent()) {
+				var stack = equipped.get().stack();
+				return stack.getItem() instanceof EgoArmorSuitItem item
+						&& item.spec().synergySuit() == this && item.isActive(entity, stack);
+			}
+
 			return entity.getItemBySlot(EquipmentSlot.CHEST).is(chestplate.get())
 					&& entity.getItemBySlot(EquipmentSlot.LEGS).is(leggings.get())
 					&& entity.getItemBySlot(EquipmentSlot.FEET).is(boots.get());
@@ -894,7 +903,7 @@ public interface EgoArmorItems {
 			var material = MaterialValues.forLevel(level);
 			var builder = ItemAttributeModifiers.builder();
 			var slot = EquipmentSlotGroup.bySlot(type.getSlot());
-			var modifierId = Lobecorp.id("ego_armor/" + type.getName());
+			var modifierId = EgoArmorItem.modifierId(type);
 			double offset = switch (type) {
 				case CHESTPLATE -> 0.01;
 				case LEGGINGS -> 0;
@@ -915,7 +924,7 @@ public interface EgoArmorItems {
 		                                  double resistance, double baseline, double offset,
 		                                  ArmorType type, EquipmentSlotGroup slot) {
 			// 三件均分相对基线的差值；靴减0.01、胸加0.01，完整套装仍为声明抗性。
-			builder.add(attribute, new AttributeModifier(Lobecorp.id("ego_armor/" + type.getName()),
+			builder.add(attribute, new AttributeModifier(EgoArmorItem.modifierId(type),
 					(resistance - baseline) / 3 + offset, AttributeModifier.Operation.ADD_VALUE), slot);
 		}
 	}

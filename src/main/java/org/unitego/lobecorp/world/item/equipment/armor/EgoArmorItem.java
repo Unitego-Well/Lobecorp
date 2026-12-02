@@ -7,6 +7,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
@@ -48,6 +49,10 @@ public class EgoArmorItem extends Item implements GeoItem {
 
 	public ArmorType armorType() {
 		return armorType;
+	}
+
+	public static Identifier modifierId(ArmorType type) {
+		return Lobecorp.id("ego_armor/" + type.getName());
 	}
 
 	@Override

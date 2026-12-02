@@ -33,7 +33,7 @@ import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 
 public interface LcPayloads {
 	/// 当前客户端载荷协议版本。
-	String NETWORK_VERSION = "60";
+	String NETWORK_VERSION = "61";
 
 	public static void register(RegisterPayloadHandlersEvent event) {
 		PayloadRegistrar registrar = event.registrar(NETWORK_VERSION);

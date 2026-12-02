@@ -36,6 +36,15 @@ public class VirtueUtil {
 		return entity.getAttribute(type.attribute()) == null ? 0 : entity.getAttributeValue(type.attribute());
 	}
 
+	public static double basePoints(LivingEntity entity, VirtueType type) {
+		var attribute = entity.getAttribute(type.attribute());
+		return attribute == null ? 0.0 : attribute.getBaseValue();
+	}
+
+	public static void addBasePoints(LivingEntity entity, VirtueType type, double delta) {
+		setPoints(entity, type, basePoints(entity, type) + delta);
+	}
+
 	public static VirtueRating rating(LivingEntity entity, VirtueType type) {
 		return VirtueRating.of(Virtues.points(entity, type));
 	}

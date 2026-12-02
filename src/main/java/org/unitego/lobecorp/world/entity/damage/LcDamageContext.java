@@ -1,17 +1,27 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.damage.DangerDamagePolicy;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
+import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
 
 import java.util.EnumSet;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Set;
 
 /// 单次命中的运行态；由 DamageContainer 持有，嵌套命中使用各自容器，不持久化。
@@ -141,15 +151,16 @@ public class LcDamageContext {
 		physicsDamage = remaining;
 	}
 
-	public float prepare(LivingEntity entity, float amount) {
+	public float prepare(LivingEntity entity, DamageSource source, float amount) {
+		var resistance = armorResistance(entity);
 		float healthAmount = Math.max(0.0F, amount - shieldReduction);
-		float physics = calculate(entity, LcDamageType.PHYSICS, healthAmount);
-		float erosion = calculate(entity, LcDamageType.EROSION, healthAmount);
+		float physics = calculate(entity, source, LcDamageType.PHYSICS, healthAmount, resistance);
+		float erosion = calculate(entity, source, LcDamageType.EROSION, healthAmount, resistance);
 		physicsDamage = Math.max(0.0F, physics);
 		erosionDamage = Math.max(0.0F, erosion);
 		healthRecovery = Math.max(0.0, -(double) physics) + Math.max(0.0, -(double) erosion);
-		spiritDamage = calculate(entity, LcDamageType.SPIRIT, amount);
-		soulDamage = calculate(entity, LcDamageType.THE_SOUL, amount);
+		spiritDamage = calculate(entity, source, LcDamageType.SPIRIT, amount, resistance);
+		soulDamage = calculate(entity, source, LcDamageType.THE_SOUL, amount, resistance);
 		if (!entity.getAttributes().hasAttribute(LcAttributes.MAX_RATIONALITY)) {
 			float converted = spiritDamage * SPIRIT_HEALTH_MULTIPLIER;
 			spiritHealthDamage = Math.max(0.0F, converted);
@@ -167,13 +178,13 @@ public class LcDamageContext {
 	}
 
 	/// 零系数直接免疫；只有负系数能够吸收，防御造成的负结果被截断为零。
-	private float calculate(LivingEntity entity, LcDamageType type, float amount) {
+	private float calculate(LivingEntity entity, DamageSource source, LcDamageType type, float amount,
+	                        ArmorResistance resistance) {
 		if (!types.contains(type) || amount <= 0.0F) {
 			return 0.0F;
 		}
 
-		var vulnerable = entity.getAttribute(type.getVulnerable());
-		double coefficient = vulnerable == null ? type.getVulnerable().value().getDefaultValue() : vulnerable.getValue();
+		double coefficient = resistance.coefficient(entity, type) * dangerMultiplier(entity, source, type, resistance);
 		if (coefficient == 0.0) {
 			return 0.0F;
 		}
@@ -186,6 +197,85 @@ public class LcDamageContext {
 		var defense = entity.getAttribute(type.getDefense());
 		double defenseValue = defense == null ? type.getDefense().value().getDefaultValue() : defense.getValue();
 		return finiteDamage(Math.max(0.0, scaled - defenseValue));
+	}
+
+	public static Map<LcDamageType, Double> effectiveResistance(LivingEntity entity) {
+		var resistance = armorResistance(entity);
+		var coefficients = new EnumMap<LcDamageType, Double>(LcDamageType.class);
+		for (var type : LcDamageType.values()) {
+			coefficients.put(type, resistance.coefficient(entity, type));
+		}
+		return coefficients;
+	}
+
+	private static ArmorResistance armorResistance(LivingEntity entity) {
+		var equipment = EgoArmorSuitUtil.equipped(entity);
+		var suppressed = equipment.isPresent() ? EgoArmorSuitUtil.legacyResistanceModifiers(entity) : Set.<Identifier>of();
+		var equippedStack = equipment.map(result -> result.stack()).orElse(ItemStack.EMPTY);
+		if (equippedStack.getItem() instanceof EgoArmorSuitItem item && item.isActive(entity, equippedStack)) {
+			return new ArmorResistance(equippedStack, item.spec(), suppressed);
+		}
+		return new ArmorResistance(ItemStack.EMPTY, null, suppressed);
+	}
+
+	private static class ArmorResistance {
+		private final ItemStack activeStack;
+		private final @Nullable EgoArmorSuitSpec spec;
+		private final Set<Identifier> suppressed;
+
+		private ArmorResistance(ItemStack activeStack, @Nullable EgoArmorSuitSpec spec, Set<Identifier> suppressed) {
+			this.activeStack = activeStack;
+			this.spec = spec;
+			this.suppressed = suppressed;
+		}
+
+		private double coefficient(LivingEntity entity, LcDamageType type) {
+			var vulnerable = entity.getAttribute(type.getVulnerable());
+			double baseline = type.getVulnerable().value().getDefaultValue();
+			double suitDelta = spec == null ? 0.0 : spec.multiplier(type) - baseline;
+			return vulnerable == null ? baseline + suitDelta : resistance(vulnerable, suitDelta, suppressed);
+		}
+	}
+
+	private static double resistance(AttributeInstance vulnerable, double suitDelta, Set<Identifier> suppressed) {
+		if (suppressed.isEmpty() && suitDelta == 0.0) {
+			return vulnerable.getValue();
+		}
+
+		var filtered = new AttributeInstance(vulnerable.getAttribute(), instance -> {});
+		filtered.setBaseValue(vulnerable.getBaseValue() + suitDelta);
+		for (var modifier : vulnerable.getModifiers()) {
+			if (!suppressed.contains(modifier.id())) {
+				filtered.addTransientModifier(modifier);
+			}
+		}
+		return filtered.getValue();
+	}
+
+	private static double dangerMultiplier(LivingEntity entity, DamageSource source, LcDamageType type,
+	                                       ArmorResistance resistance) {
+		var suit = resistance.spec;
+		var attacker = source.getEntity();
+		var policy = suit != null && suit.damagePolicy() != DangerDamagePolicy.NEUTRAL ? suit.damagePolicy()
+				: entity instanceof DangerDamagePolicy defenderPolicy ? defenderPolicy
+				: attacker instanceof DangerDamagePolicy attackerPolicy ? attackerPolicy : DangerDamagePolicy.NEUTRAL;
+		if (policy == DangerDamagePolicy.NEUTRAL) {
+			return 1.0;
+		}
+
+		var equipmentAttack = source.lobecorp$getEquipmentAttack();
+		var weapon = equipmentAttack == null ? source.getWeaponItem() : equipmentAttack.stack();
+		var attackLevel = weapon == null ? null : DangerLevelUtil.get(weapon).orElse(null);
+		if (attackLevel == null && attacker != null) {
+			attackLevel = DangerLevelUtil.get(attacker).orElse(null);
+		}
+		var defenseLevel = DangerLevelUtil.get(resistance.activeStack).or(() -> DangerLevelUtil.get(entity)).orElse(null);
+		if (attackLevel == null || defenseLevel == null) {
+			return 1.0;
+		}
+
+		double multiplier = policy.multiplier(source, entity, type, attackLevel.getLevelValue() - defenseLevel.getLevelValue());
+		return Double.isFinite(multiplier) && multiplier >= 0.0 ? multiplier : 1.0;
 	}
 
 	/// 普通通道先完成减伤和回血抵消，再加入不接受第二轮减伤的灵魂溢出。

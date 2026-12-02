@@ -189,7 +189,7 @@ public class LcDamageUtil {
 			return;
 		}
 
-		float healthDamage = context.prepare(entity, amount);
+		float healthDamage = context.prepare(entity, source, amount);
 		container.setNewDamage(healthDamage);
 		original.call(level, source, healthDamage);
 		context.finish(entity, source);

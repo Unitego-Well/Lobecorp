@@ -24,9 +24,10 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
+import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
+
 public class FacilitySavedData extends SavedData {
 	private static final Codec<UUID> UUID_KEY = UUIDUtil.STRING_CODEC;
-	private static final Codec<Long> NON_NEGATIVE_LONG = Codec.longRange(0, Long.MAX_VALUE);
 	private static final Codec<Set<GlobalPos>> POSITIONS = GlobalPos.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 	private static final Codec<Set<UUID>> ENTITY_IDS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 	public static final Codec<FacilitySavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -190,6 +191,23 @@ public class FacilitySavedData extends SavedData {
 	public List<UUID> pendingShells() {
 		return facilities.values().stream().flatMap(facility -> facility.specimens.entrySet().stream())
 				.filter(entry -> entry.getValue().pendingShellSpawn()).map(Map.Entry::getKey).toList();
+	}
+
+	public List<UUID> pendingRecoveryDrops() {
+		return facilities.values().stream().flatMap(facility -> facility.specimens.entrySet().stream())
+				.filter(entry -> entry.getValue().pendingRecoveryDrop()).map(Map.Entry::getKey).toList();
+	}
+
+	public boolean finishRecoveryDrop(UUID facilityId, UUID specimenId, long claimVersion) {
+		var facility = facilities.get(facilityId);
+		var current = facility == null ? null : facility.specimens.get(specimenId);
+		if (current == null || current.claimVersion() != claimVersion || !current.pendingRecoveryDrop()) {
+			return false;
+		}
+
+		facility.specimens.put(specimenId, current.withRecoveryDrop(false));
+		changed();
+		return true;
 	}
 
 	public boolean queueShell(UUID facilityId, UUID specimenId, UUID dyingEntity, GlobalPos position, long gameTime) {

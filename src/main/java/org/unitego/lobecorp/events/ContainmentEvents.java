@@ -5,7 +5,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -96,6 +96,9 @@ public class ContainmentEvents {
 		for (var specimenId : ledger.pendingShells()) {
 			spawnPendingShell(server, ledger, specimenId);
 		}
+		for (var specimenId : ledger.pendingRecoveryDrops()) {
+			dropRecoveryEgg(server, ledger, specimenId);
+		}
 	}
 
 	public static void coreRemoved(ServerLevel level, GlobalPos position) {
@@ -117,18 +120,38 @@ public class ContainmentEvents {
 
 			var specimenId = entry.getKey();
 			var dormant = specimen.withState(SpecimenState.DORMANT_EGG, Optional.empty(), Optional.empty(),
-					Optional.of(position), 0, specimen.migrationExpireGameTime(), 0, specimen.stability());
+					Optional.of(position), 0, specimen.migrationExpireGameTime(), 0, specimen.stability()).withRecoveryDrop(true);
 			if (!ledger.tryTransitionSpecimen(facilityId, specimenId, specimen.state(), specimen.claimVersion(), dormant)) {
 				continue;
 			}
 
-			var egg = new DormantEggData(specimen.definition(), specimenId, ledger.revision(), false, Optional.empty());
 			specimen.entity().ifPresent(entityId -> retireEntity(server, ledger, entityId));
-			Block.popResource(level, position.pos(), DormantEggItem.create(egg));
+			dropRecoveryEgg(server, ledger, specimenId);
 		}
 
 		ledger.unregisterUnit(unitId);
 		resetDoors(server, ledger);
+	}
+
+	private static void dropRecoveryEgg(MinecraftServer server, FacilitySavedData ledger, UUID specimenId) {
+		var facilityId = ledger.findSpecimenFacility(specimenId).orElse(null);
+		var specimen = ledger.specimen(facilityId, specimenId).orElse(null);
+		if (specimen == null || !specimen.pendingRecoveryDrop() || specimen.lastPosition().isEmpty()) {
+			return;
+		}
+
+		var position = specimen.lastPosition().get();
+		var level = server.getLevel(position.dimension());
+		if (level == null || !level.isLoaded(position.pos())) {
+			return;
+		}
+
+		var egg = new DormantEggData(specimen.definition(), specimenId, specimen.claimVersion(), false, Optional.empty());
+		var drop = new ItemEntity(level, position.pos().getX() + 0.5, position.pos().getY() + 0.5,
+				position.pos().getZ() + 0.5, DormantEggItem.create(egg));
+		if (level.addFreshEntity(drop) && !ledger.finishRecoveryDrop(facilityId, specimenId, specimen.claimVersion())) {
+			drop.discard();
+		}
 	}
 
 	public static void doorRemoved(ServerLevel level, GlobalPos position) {

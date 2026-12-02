@@ -9,10 +9,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
+
 public class FacilityResearch {
 	private static final Codec<Set<Identifier>> IDS = Identifier.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 	public static final Codec<FacilityResearch> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-			Codec.longRange(0, Long.MAX_VALUE).fieldOf("points").forGetter(FacilityResearch::points),
+			NON_NEGATIVE_LONG.fieldOf("points").forGetter(FacilityResearch::points),
 			IDS.fieldOf("archive_stages").forGetter(FacilityResearch::archiveStages),
 			IDS.fieldOf("blueprints").forGetter(FacilityResearch::blueprints)
 	).apply(instance, FacilityResearch::new));

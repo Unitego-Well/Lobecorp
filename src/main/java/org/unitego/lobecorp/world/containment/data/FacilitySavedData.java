@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -106,6 +107,15 @@ public class FacilitySavedData extends SavedData {
 
 	public Optional<UUID> unitFacility(UUID unitId) {
 		return Optional.ofNullable(units.get(unitId)).map(unit -> unit.facilityId);
+	}
+
+	public Optional<GlobalPos> unitPosition(UUID unitId) {
+		return Optional.ofNullable(units.get(unitId)).map(unit -> unit.position);
+	}
+
+	public Optional<UUID> doorUnit(GlobalPos position) {
+		return units.entrySet().stream().filter(entry -> entry.getValue().doors.contains(position))
+				.map(Map.Entry::getKey).findFirst();
 	}
 
 	public boolean claimDoor(UUID unitId, GlobalPos position) {
@@ -266,7 +276,7 @@ public class FacilitySavedData extends SavedData {
 			return false;
 		}
 
-		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false));
+		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0));
 		changed();
 		return true;
 	}
@@ -311,21 +321,87 @@ public class FacilitySavedData extends SavedData {
 		}
 
 		var facility = requireFacility(facilityId);
-		var definition = Objects.requireNonNull(LcRegistries.ABNORMALITY.getValue(species.identifier()), "Unknown abnormality");
+		if (!facility.shiftActive) {
+			throw new IllegalStateException("Work energy requires an active shift");
+		}
+		Objects.requireNonNull(LcRegistries.ABNORMALITY.getValue(species.identifier()), "Unknown abnormality");
 		long pending = Math.addExact(facility.pendingShiftEnergy, boxes);
-		var research = facility.research(species).award(boxes, definition);
+		var research = facility.research(species).award(boxes);
 		facility.research.put(species, research);
 		facility.pendingShiftEnergy = pending;
-		facility.shiftActive = true;
 		changed();
 	}
 
-	public void beginShift(UUID facilityId) {
-		var facility = requireFacility(facilityId);
-		if (!facility.shiftActive) {
-			facility.shiftActive = true;
-			changed();
+	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
+	                             int positiveBoxes, int qliphothDelta) {
+		var facility = facilities.get(facilityId);
+		var unit = units.get(unitId);
+		var specimen = facility == null ? null : facility.specimens.get(specimenId);
+		if (facility == null || !facility.shiftActive || unit == null || !unit.facilityId.equals(facilityId)
+				|| specimen == null || specimen.state() != SpecimenState.CONTAINED
+				|| specimen.claimVersion() != expectedClaimVersion || specimen.unitId().filter(unitId::equals).isEmpty()) {
+			return false;
 		}
+
+		var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
+		var research = facility.research(specimen.definition());
+		if (definition == null || positiveBoxes < 0 || positiveBoxes > definition.boxCount()
+				|| facility.pendingShiftEnergy > Long.MAX_VALUE - positiveBoxes
+				|| research.points() > Long.MAX_VALUE - positiveBoxes || revision == Long.MAX_VALUE) {
+			return false;
+		}
+
+		int counter = (int) Math.clamp((long) specimen.qliphoth() + qliphothDelta, 0L, (long) definition.qliphothLimit());
+		var nextSpecimen = specimen.withWorkResult(counter, revision + 1);
+		if (positiveBoxes > 0) {
+			facility.research.put(specimen.definition(), research.award(positiveBoxes));
+			facility.pendingShiftEnergy += positiveBoxes;
+		}
+		facility.specimens.put(specimenId, nextSpecimen);
+		changed();
+		return true;
+	}
+
+	public boolean tryUnlockResearch(UUID facilityId, ResourceKey<AbnormalityDefinition> species, Identifier stageId) {
+		var facility = facilities.get(facilityId);
+		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
+		if (facility == null || definition == null) {
+			return false;
+		}
+
+		var previous = facility.research(species);
+		for (var stage : definition.researchStages()) {
+			if (previous.archiveStages().contains(stage.id())) {
+				continue;
+			}
+			if (!stage.id().equals(stageId)) {
+				return false;
+			}
+			var next = previous.unlock(stage);
+			if (next == previous) {
+				return false;
+			}
+			facility.research.put(species, next);
+			changed();
+			return true;
+		}
+		return false;
+	}
+
+	public void beginShift(UUID facilityId) {
+		beginShift(facilityId, 0);
+	}
+
+	public boolean beginShift(UUID facilityId, long target) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || facility.shiftActive || target < 0) {
+			return false;
+		}
+
+		facility.shiftActive = true;
+		facility.energyTarget = target;
+		changed();
+		return true;
 	}
 
 	public long settleShift(UUID facilityId) {
@@ -459,7 +535,8 @@ public class FacilitySavedData extends SavedData {
 				Codec.unboundedMap(UUID_KEY, SpecimenData.CODEC).fieldOf("specimens").forGetter(facility -> facility.specimens),
 				NON_NEGATIVE_LONG.fieldOf("pending_shift_energy").forGetter(Facility::pendingShiftEnergy),
 				NON_NEGATIVE_LONG.fieldOf("settled_energy").forGetter(Facility::settledEnergy),
-				Codec.BOOL.optionalFieldOf("shift_active", false).forGetter(Facility::shiftActive)
+				Codec.BOOL.optionalFieldOf("shift_active", false).forGetter(Facility::shiftActive),
+				NON_NEGATIVE_LONG.optionalFieldOf("energy_target", 0L).forGetter(Facility::energyTarget)
 		).apply(instance, Facility::new));
 
 		private final UUID supervisor;
@@ -468,15 +545,18 @@ public class FacilitySavedData extends SavedData {
 		private long pendingShiftEnergy;
 		private long settledEnergy;
 		private boolean shiftActive;
+		private long energyTarget;
 
 		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
-		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy, boolean shiftActive) {
+		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy,
+		                 boolean shiftActive, long energyTarget) {
 			this.supervisor = Objects.requireNonNull(supervisor);
 			this.research = new HashMap<>(research);
 			this.specimens = new HashMap<>(specimens);
 			this.pendingShiftEnergy = pendingShiftEnergy;
 			this.settledEnergy = settledEnergy;
 			this.shiftActive = shiftActive;
+			this.energyTarget = energyTarget;
 		}
 
 		public UUID supervisor() {
@@ -501,6 +581,14 @@ public class FacilitySavedData extends SavedData {
 
 		public boolean shiftActive() {
 			return shiftActive;
+		}
+
+		public long energyTarget() {
+			return energyTarget;
+		}
+
+		public Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> researchEntries() {
+			return Map.copyOf(research);
 		}
 
 		public boolean canRelocateSpecimen() {

@@ -9,7 +9,9 @@ public interface ContainmentTranslationKeys {
 	String RELOCATION_DENIED = TranslationRegistry.register("containment.lobecorp.relocation_denied",
 			"Relocation requires a contained specimen and a facility on standby.", "迁移需要标本处于收容状态、设施处于待命。");
 	String LINK_SOURCE = TranslationRegistry.register("containment.lobecorp.link_source",
-			"Core selected. Use on a door or another core.", "已选定核心，再对隔离门或另一核心使用。");
+			"Core selected. Use on a door, station, or another core.", "已选定核心，再对隔离门、设施站点或另一核心使用。");
+	String LINK_STATION = TranslationRegistry.register("containment.lobecorp.link_station",
+			"Facility station linked.", "设施站点已绑定。");
 	String LINK_FACILITY = TranslationRegistry.register("containment.lobecorp.link_facility",
 			"Core joined the selected facility.", "核心已并入选定设施。");
 	String LINK_DOOR_DENIED = TranslationRegistry.register("containment.lobecorp.link_door_denied",

@@ -2,10 +2,12 @@ package org.unitego.lobecorp.world.containment;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 
 import java.util.List;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,11 +23,20 @@ public class AbnormalityDefinition {
 	private final Map<LcDamageType, Float> retaliationDamage;
 	private final List<ResearchStage> researchStages;
 	private final boolean wildEligible;
+	private final Map<Identifier, Blueprint> blueprints;
 
 	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
 	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
 	                             Map<LcDamageType, Float> retaliationDamage, List<ResearchStage> researchStages,
 	                             boolean wildEligible) {
+		this(entityType, dangerLevel, workPreferences, boxCount, qliphothLimit, retaliationDamage, researchStages,
+				wildEligible, Map.of());
+	}
+
+	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
+	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
+	                             Map<LcDamageType, Float> retaliationDamage, List<ResearchStage> researchStages,
+	                             boolean wildEligible, Map<Identifier, Blueprint> blueprints) {
 		if (boxCount <= 0 || qliphothLimit < 0 || wildEligible && entityType.isEmpty()) {
 			throw new IllegalArgumentException("Invalid abnormality limits or wild entity type");
 		}
@@ -38,6 +49,7 @@ public class AbnormalityDefinition {
 		this.retaliationDamage = Map.copyOf(retaliationDamage);
 		this.researchStages = List.copyOf(researchStages);
 		this.wildEligible = wildEligible;
+		this.blueprints = Map.copyOf(blueprints);
 	}
 
 	public Optional<Supplier<? extends EntityType<?>>> entityType() {
@@ -72,6 +84,10 @@ public class AbnormalityDefinition {
 		return wildEligible;
 	}
 
+	public Map<Identifier, Blueprint> blueprints() {
+		return blueprints;
+	}
+
 	public static class WorkPreferences {
 		private final Map<WorkType, Double> baseChances;
 
@@ -92,8 +108,14 @@ public class AbnormalityDefinition {
 		private final Identifier id;
 		private final long requiredPoints;
 		private final Set<Identifier> blueprints;
+		private final Map<ArchiveSection, List<String>> archiveEntries;
 
 		public ResearchStage(Identifier id, long requiredPoints, Set<Identifier> blueprints) {
+			this(id, requiredPoints, blueprints, Map.of());
+		}
+
+		public ResearchStage(Identifier id, long requiredPoints, Set<Identifier> blueprints,
+		                     Map<ArchiveSection, List<String>> archiveEntries) {
 			if (requiredPoints < 0) {
 				throw new IllegalArgumentException("Research points cannot be negative");
 			}
@@ -101,6 +123,9 @@ public class AbnormalityDefinition {
 			this.id = Objects.requireNonNull(id);
 			this.requiredPoints = requiredPoints;
 			this.blueprints = Set.copyOf(blueprints);
+			var entries = new EnumMap<ArchiveSection, List<String>>(ArchiveSection.class);
+			archiveEntries.forEach((section, keys) -> entries.put(section, List.copyOf(keys)));
+			this.archiveEntries = Map.copyOf(entries);
 		}
 
 		public Identifier id() {
@@ -113,6 +138,62 @@ public class AbnormalityDefinition {
 
 		public Set<Identifier> blueprints() {
 			return blueprints;
+		}
+
+		public Map<ArchiveSection, List<String>> archiveEntries() {
+			return archiveEntries;
+		}
+	}
+
+	public enum ArchiveSection {
+		NAME, PREFERENCES, MANAGEMENT, BREACH, BLUEPRINTS
+	}
+
+	public static class Blueprint {
+		private final long energyCost;
+		private final List<Ingredient> ingredients;
+		private final Supplier<? extends Item> output;
+
+		public Blueprint(long energyCost, List<Ingredient> ingredients, Supplier<? extends Item> output) {
+			if (energyCost <= 0) {
+				throw new IllegalArgumentException("Blueprint energy cost must be positive");
+			}
+			this.energyCost = energyCost;
+			this.ingredients = List.copyOf(ingredients);
+			this.output = Objects.requireNonNull(output);
+		}
+
+		public long energyCost() {
+			return energyCost;
+		}
+
+		public List<Ingredient> ingredients() {
+			return ingredients;
+		}
+
+		public Item output() {
+			return output.get();
+		}
+	}
+
+	public static class Ingredient {
+		private final Supplier<? extends Item> item;
+		private final int count;
+
+		public Ingredient(Supplier<? extends Item> item, int count) {
+			if (count <= 0) {
+				throw new IllegalArgumentException("Blueprint material count must be positive");
+			}
+			this.item = Objects.requireNonNull(item);
+			this.count = count;
+		}
+
+		public Item item() {
+			return item.get();
+		}
+
+		public int count() {
+			return count;
 		}
 	}
 }

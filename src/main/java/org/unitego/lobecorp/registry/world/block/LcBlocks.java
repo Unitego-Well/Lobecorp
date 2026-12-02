@@ -10,12 +10,20 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlock;
+import org.unitego.lobecorp.world.containment.room.FacilityStationBlock;
+import org.unitego.lobecorp.world.containment.room.FacilityStations;
 
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public interface LcBlocks {
 	DeferredRegister.Blocks REGISTER = DeferredRegister.createBlocks(Lobecorp.NAMESPACE);
+	DeferredBlock<FacilityStationBlock> WORK_TERMINAL = registerStation(
+			"work_terminal", "Containment Work Terminal", "收容工作终端", FacilityStations.Kind.TERMINAL);
+	DeferredBlock<FacilityStationBlock> FACILITY_CONSOLE = registerStation(
+			"facility_console", "Facility Control Console", "设施总控台", FacilityStations.Kind.CONTROL_CONSOLE);
+	DeferredBlock<FacilityStationBlock> EGO_RESEARCH_BENCH = registerStation(
+			"ego_research_bench", "E.G.O Research Bench", "E.G.O 研发台", FacilityStations.Kind.RESEARCH_BENCH);
 	DeferredBlock<ContainmentCoreBlock> CONTAINMENT_CORE = register(REGISTER,
 			"containment_core", "Containment Core", "收容核心", ContainmentCoreBlock::new,
 			properties -> properties.strength(4, 12).requiresCorrectToolForDrops());
@@ -27,6 +35,12 @@ public interface LcBlocks {
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
+	}
+
+	private static DeferredBlock<FacilityStationBlock> registerStation(String name, String english, String chinese,
+	                                                                  FacilityStations.Kind kind) {
+		return register(REGISTER, name, english, chinese, properties -> new FacilityStationBlock(properties, kind),
+				properties -> properties.strength(3, 8));
 	}
 
 	static <B extends Block> DeferredBlock<B> register(

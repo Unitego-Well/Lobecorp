@@ -146,6 +146,12 @@ public class SpecimenData {
 				pendingShellSpawn, pendingRecoveryDrop);
 	}
 
+	public SpecimenData withWorkResult(int counter, long version) {
+		return new SpecimenData(definition, state, counter, stability, unit, entity, lastPosition,
+				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, version, unitId,
+				pendingShellSpawn, pendingRecoveryDrop);
+	}
+
 	public SpecimenData withState(SpecimenState nextState, Optional<GlobalPos> nextUnit, Optional<UUID> nextEntity,
 	                              Optional<GlobalPos> position, long reviveDeadline, long migrationDeadline,
 	                              long shellDeadline, double nextStability) {

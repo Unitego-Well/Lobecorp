@@ -13,9 +13,13 @@ import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
+import org.unitego.lobecorp.world.containment.room.FacilityStationBlock;
+import org.unitego.lobecorp.world.containment.room.FacilityStationBlockEntity;
+import org.unitego.lobecorp.world.containment.room.FacilityStations;
 import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 
 public class FacilityLinkerItem extends Item {
+	private static final double STATION_LINK_DISTANCE_SQUARED = 32 * 32;
 	public FacilityLinkerItem(Properties properties) {
 		super(properties.stacksTo(1));
 	}
@@ -25,7 +29,7 @@ public class FacilityLinkerItem extends Item {
 		var position = context.getClickedPos();
 		var state = context.getLevel().getBlockState(position);
 		boolean coreTarget = state.getBlock() instanceof ContainmentCoreBlock;
-		if (!coreTarget && !(state.getBlock() instanceof AirtightDoorBlock)) {
+		if (!coreTarget && !(state.getBlock() instanceof AirtightDoorBlock || state.getBlock() instanceof FacilityStationBlock)) {
 			return InteractionResult.PASS;
 		}
 		if (!(context.getLevel() instanceof ServerLevel level) || !(context.getPlayer() instanceof ServerPlayer player)) {
@@ -61,6 +65,15 @@ public class FacilityLinkerItem extends Item {
 			}
 			player.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.LINK_DOOR_DENIED), true);
 			return InteractionResult.FAIL;
+		}
+		if (source != null && state.getBlock() instanceof FacilityStationBlock stationBlock
+				&& position.distSqr(source.getBlockPos()) <= STATION_LINK_DISTANCE_SQUARED
+				&& level.getBlockEntity(position) instanceof FacilityStationBlockEntity station
+				&& player.getUUID().equals(station.owner())) {
+			station.bind(stationBlock.kind() == FacilityStations.Kind.TERMINAL ? source.unitId() : source.facilityId());
+			stack.remove(component);
+			player.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.LINK_STATION), true);
+			return InteractionResult.SUCCESS;
 		}
 
 		player.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.LINK_DENIED), true);

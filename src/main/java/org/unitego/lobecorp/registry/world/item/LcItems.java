@@ -22,6 +22,9 @@ public interface LcItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
 	DeferredItem<BlockItem> CONTAINMENT_CORE = REGISTER.registerSimpleBlockItem(LcBlocks.CONTAINMENT_CORE);
 	DeferredItem<BlockItem> AIRTIGHT_DOOR = REGISTER.registerSimpleBlockItem(LcBlocks.AIRTIGHT_DOOR);
+	DeferredItem<BlockItem> WORK_TERMINAL = REGISTER.registerSimpleBlockItem(LcBlocks.WORK_TERMINAL);
+	DeferredItem<BlockItem> FACILITY_CONSOLE = REGISTER.registerSimpleBlockItem(LcBlocks.FACILITY_CONSOLE);
+	DeferredItem<BlockItem> EGO_RESEARCH_BENCH = REGISTER.registerSimpleBlockItem(LcBlocks.EGO_RESEARCH_BENCH);
 	DeferredItem<DormantEggItem> DORMANT_EGG = register(REGISTER, "dormant_egg",
 			"Dormant Egg", "休眠卵", DormantEggItem::new);
 	DeferredItem<ContainmentEncapsulatorItem> CONTAINMENT_ENCAPSULATOR = register(REGISTER, "containment_encapsulator",

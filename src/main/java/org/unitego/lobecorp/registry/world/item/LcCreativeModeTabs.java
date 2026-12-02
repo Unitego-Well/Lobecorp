@@ -19,6 +19,9 @@ public interface LcCreativeModeTabs {
 				output.accept(WarpItems.WARP_ANCHOR.get());
 				output.accept(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get());
 				output.accept(TestItems.SUSPENDED_BELL.get());
+				output.accept(LcItems.WORK_TERMINAL.get());
+				output.accept(LcItems.FACILITY_CONSOLE.get());
+				output.accept(LcItems.EGO_RESEARCH_BENCH.get());
 			});
 	DeferredHolder<CreativeModeTab, CreativeModeTab> FOOD = register(REGISTER, "food", "Lobecorp Food", "脑叶公司·食物",
 			b -> b.icon(() -> FoodItems.CANNED_ENKEPHALIN.get().getDefaultInstance()),

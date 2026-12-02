@@ -39,11 +39,32 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 	private UUID specimenId;
 	private final Set<BlockPos> doors = new LinkedHashSet<>();
 	private ContainmentRoomSnapshot snapshot;
+	private ContainmentRoomSnapshot lastSealedRoom;
 	private DangerLevel sampledRating;
 	private long nextRevivalAttempt;
 
 	public ContainmentCoreBlockEntity(BlockPos position, BlockState state) {
 		super(LcBlockEntities.CONTAINMENT_CORE.get(), position, state);
+	}
+
+	public UUID facilityId() {
+		return facilityId;
+	}
+
+	public UUID unitId() {
+		return unitId;
+	}
+
+	public UUID specimenId() {
+		return specimenId;
+	}
+
+	public boolean containsInterior(ServerLevel level, BlockPos position) {
+		var room = refreshRoom(level);
+		if (!sealed(room)) {
+			room = lastSealedRoom;
+		}
+		return room != null && room.interiorPositions().contains(position);
 	}
 
 	public void assignSupervisor(ServerLevel level, UUID supervisor) {
@@ -106,6 +127,9 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 			var interior = getBlockPos().relative(getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING));
 			snapshot = index.validateAndTrack(level, getBlockPos(), interior, rating);
 			sampledRating = rating;
+			if (sealed(snapshot)) {
+				lastSealedRoom = snapshot;
+			}
 		}
 
 		return snapshot;

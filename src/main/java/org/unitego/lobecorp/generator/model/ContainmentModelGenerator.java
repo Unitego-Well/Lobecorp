@@ -24,6 +24,9 @@ public class ContainmentModelGenerator {
 				BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/iron_block"))));
 		items.accept(LcItems.CONTAINMENT_CORE.get(),
 				ItemModelUtils.plainModel(Identifier.withDefaultNamespace("block/iron_block")));
+		station(blocks, items, LcBlocks.WORK_TERMINAL.get(), "observer");
+		station(blocks, items, LcBlocks.FACILITY_CONSOLE.get(), "iron_block");
+		station(blocks, items, LcBlocks.EGO_RESEARCH_BENCH.get(), "smithing_table");
 		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
 			@Override
 			public Block block() {
@@ -67,6 +70,12 @@ public class ContainmentModelGenerator {
 
 	private static MultiVariant door(String door, String suffix) {
 		return BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/" + door + suffix));
+	}
+
+	private static void station(BlockModelGenerators blocks, ItemModelOutput items, Block block, String modelName) {
+		var model = Identifier.withDefaultNamespace("block/" + modelName);
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block, BlockModelGenerators.plainVariant(model)));
+		items.accept(block.asItem(), ItemModelUtils.plainModel(model));
 	}
 
 	private static void item(ItemModelOutput output, Item item, String model) {

@@ -42,17 +42,19 @@ public class FacilityResearch {
 		return blueprints;
 	}
 
-	public FacilityResearch award(long amount, AbnormalityDefinition definition) {
-		long total = Math.addExact(points, amount);
-		var stages = new HashSet<>(archiveStages);
-		var unlocked = new HashSet<>(blueprints);
-		for (var stage : definition.researchStages()) {
-			if (stage.requiredPoints() <= total) {
-				stages.add(stage.id());
-				unlocked.addAll(stage.blueprints());
-			}
+	public FacilityResearch award(long amount) {
+		return new FacilityResearch(Math.addExact(points, amount), archiveStages, blueprints);
+	}
+
+	public FacilityResearch unlock(AbnormalityDefinition.ResearchStage stage) {
+		if (archiveStages.contains(stage.id()) || stage.requiredPoints() > points) {
+			return this;
 		}
 
-		return new FacilityResearch(total, stages, unlocked);
+		var stages = new HashSet<>(archiveStages);
+		var unlocked = new HashSet<>(blueprints);
+		stages.add(stage.id());
+		unlocked.addAll(stage.blueprints());
+		return new FacilityResearch(points - stage.requiredPoints(), stages, unlocked);
 	}
 }

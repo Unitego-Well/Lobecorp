@@ -21,6 +21,7 @@ import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.particle.text.TextParticles;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomIndex;
+import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.LoveAndHateAttack;
 import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
@@ -85,6 +86,7 @@ public class WorldTickEvents {
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
 		ContainmentEvents.maintain(event.getServer());
+		WorkSessions.tick(event.getServer());
 		ConductorChunkLoading.onServerTick(event);
 		Encounters.tick(event.getServer());
 		HordeRuntime.get(event.getServer()).tick();
@@ -112,6 +114,7 @@ public class WorldTickEvents {
 			TextParticles.clear(event.getServer());
 			HordeRuntime.clear(event.getServer());
 			ContainmentRoomIndex.clear(event.getServer());
+			WorkSessions.clear(event.getServer());
 			Encounters.clear(event.getServer());
 		}
 	}

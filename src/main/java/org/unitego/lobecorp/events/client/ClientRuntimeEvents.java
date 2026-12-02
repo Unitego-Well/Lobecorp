@@ -42,6 +42,7 @@ import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
 import org.unitego.lobecorp.client.horde.HordeGroundCache;
 import org.unitego.lobecorp.client.horde.HordeMeshCache;
 import org.unitego.lobecorp.client.hud.HudLayerManager;
+import org.unitego.lobecorp.client.containment.ContainmentClient;
 import org.unitego.lobecorp.client.hud.PlayerStatusHud;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
 import org.unitego.lobecorp.client.hud.filter.DamageFilter;
@@ -264,6 +265,7 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onClientTick(ClientTickEvent.Post event) {
+		ContainmentClient.tick();
 		LcClientAnimations.retryPendingContent();
 		DamageActionReports.digging();
 		ItemOperationInput.tick();

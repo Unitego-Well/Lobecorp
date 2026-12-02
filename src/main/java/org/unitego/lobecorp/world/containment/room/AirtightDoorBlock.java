@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -20,8 +22,11 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.events.ContainmentEvents;
+import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
+import org.unitego.lobecorp.world.containment.work.WorkSessions;
 
 import java.util.Locale;
 
@@ -29,6 +34,7 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 	public static final MapCodec<AirtightDoorBlock> CODEC = simpleCodec(AirtightDoorBlock::new);
 	public static final BooleanProperty LOCKED = BooleanProperty.create("locked");
 	public static final EnumProperty<Lamp> LAMP = EnumProperty.create("lamp", Lamp.class);
+	private static final int PASSAGE_TICKS = 20;
 
 	public AirtightDoorBlock(Properties properties) {
 		super(BlockSetType.OAK, properties);
@@ -69,7 +75,53 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos position, Player player,
 	                                           BlockHitResult hit) {
-		return isLocked(state) ? InteractionResult.FAIL : super.useWithoutItem(state, level, position, player, hit);
+		if (!isLocked(state)) {
+			return super.useWithoutItem(state, level, position, player, hit);
+		}
+		if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer worker)) {
+			return InteractionResult.SUCCESS;
+		}
+		if (!canUseLockedDoor(server, worker, position, state)) {
+			return InteractionResult.FAIL;
+		}
+
+		var lower = lowerPosition(position, state);
+		super.setOpen(worker, server, state, position, true);
+		server.scheduleTick(lower, this, PASSAGE_TICKS);
+		return InteractionResult.SUCCESS;
+	}
+
+	private boolean canUseLockedDoor(ServerLevel level, ServerPlayer worker, BlockPos position, BlockState state) {
+		if (!worker.isAlive() || worker.isSpectator()) {
+			return false;
+		}
+		var ledger = FacilitySavedData.get(level.getServer());
+		var lower = lowerPosition(position, state);
+		var unitId = ledger.doorUnit(GlobalPos.of(level.dimension(), lower)).orElse(null);
+		if (unitId == null) {
+			return true;
+		}
+		var core = FacilityStations.loadedCore(level, ledger, unitId);
+		if (core != null && core.containsInterior(level, worker.blockPosition())) {
+			return true;
+		}
+		var relative = worker.position().subtract(lower.getCenter());
+		var outside = outsideFacing(state);
+		boolean interiorSide = relative.x * outside.getStepX() + relative.z * outside.getStepZ() <= 0;
+		return interiorSide || state.getValue(LAMP) == Lamp.WORKING && WorkSessions.canPass(worker, unitId);
+	}
+
+	@Override
+	protected void tick(BlockState state, ServerLevel level, BlockPos position, RandomSource random) {
+		if (!isLocked(state) || !isOpen(state)) {
+			return;
+		}
+		var bounds = new AABB(position).minmax(new AABB(position.above()));
+		if (!level.getEntitiesOfClass(Player.class, bounds, player -> player.isAlive() && !player.isSpectator()).isEmpty()) {
+			level.scheduleTick(position, this, PASSAGE_TICKS);
+			return;
+		}
+		super.setOpen(null, level, state, position, false);
 	}
 
 	@Override
@@ -108,9 +160,9 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 		}
 
 		if (locked && !isLocked(lowerState)) {
-			super.setOpen(null, level, lowerState, lower, false);
-			lowerState = level.getBlockState(lower);
-			upperState = level.getBlockState(lower.above());
+			if (isOpen(lowerState)) {
+				level.scheduleTick(lower, this, PASSAGE_TICKS);
+			}
 		}
 
 		level.setBlock(lower, lowerState.setValue(LOCKED, locked).setValue(LAMP, lamp), Block.UPDATE_CLIENTS);

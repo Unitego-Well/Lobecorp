@@ -152,8 +152,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0",
 								"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
-								"对异想体“一罪与百善”进行工作的成功率提高10%"),
-						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.penitence_curios.description.1"))
+								"对异想体“一罪与百善”进行工作的成功率提高10%"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> IN_THE_NAME_OF_LOVE_AND_HATE = LcItems.register(REGISTER, "in_the_name_of_love_and_hate_curios", "In The Name Of Love And Hate", "以爱与恨之名",
@@ -357,7 +356,6 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
 								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
-						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.grinder_mk4_curios.description.1"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2"))
 					.factory(EgoCurioItem::new));
 
@@ -378,8 +376,7 @@ public interface EgoCuriosItems {
 					.justice(6, 6, 6)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0",
-								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"),
-						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.justitia_curios.description.1"))
+								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SMILE = LcItems.register(REGISTER, "smile_curios", "Smile", "笑靥",
@@ -498,7 +495,6 @@ public interface EgoCuriosItems {
 					.fortitude(4)
 					.factory(EgoCurioItem::new));
 
-	// TODO 收容工作减益尚缺工作系统；武器攻速联动已接通。
 	DeferredItem<EgoCurioItem> SANGUINE_DESIRE = LcItems.register(REGISTER, "sanguine_desire_curios", "Sanguine Desire", "血之渴望",
 			new CurioBuilder()
 					.slot("mouth")
@@ -507,8 +503,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0",
 								"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
-								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"),
-						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.1", "Pending: containment work success and speed modifiers.", "待接入：收容工作成功率、工作速度降低10点"))
+								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"))
 					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
 					.factory(EgoCurioItem::new));
@@ -653,8 +648,7 @@ public interface EgoCuriosItems {
 					.fortitude(6)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0",
-								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"),
-						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.gold_rush_curios.description.1"))
+								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> AMITA = LcItems.register(REGISTER, "amita_curios", "Amita", "无量",

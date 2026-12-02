@@ -11,6 +11,8 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.containment.ContainmentKeys;
+import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
@@ -136,6 +138,7 @@ public class LobecorpClientEvents {
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
 		ConductorKeyMappings.register(event);
 		ItemTooltipKeyMappings.register(event);
+		ContainmentKeys.register(event);
 	}
 
 	@SubscribeEvent
@@ -148,5 +151,6 @@ public class LobecorpClientEvents {
 		ConductorHudRegistration.register(event);
 		ScreenParticleRegistration.register(event);
 		PlayerHudRegistration.register(event);
+		ContainmentWorkHud.register(event);
 	}
 }

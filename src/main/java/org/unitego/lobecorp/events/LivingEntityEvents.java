@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.events;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -46,6 +47,7 @@ import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
+import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatEvents;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
@@ -241,6 +243,10 @@ public class LivingEntityEvents {
 
 		if (!(level instanceof ServerLevel serverLevel)) {
 			return;
+		}
+
+		if (entity instanceof ServerPlayer serverPlayer) {
+			WorkSessions.leaveLevel(serverLevel, serverPlayer);
 		}
 
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);

@@ -1,0 +1,75 @@
+package org.unitego.lobecorp.generator.model;
+
+import net.minecraft.client.data.models.BlockModelGenerators;
+import net.minecraft.client.data.models.ItemModelOutput;
+import net.minecraft.client.data.models.MultiVariant;
+import net.minecraft.client.data.models.blockstates.BlockModelDefinitionGenerator;
+import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
+import net.minecraft.client.data.models.model.ItemModelUtils;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+
+import java.util.LinkedHashMap;
+import java.util.Optional;
+
+public class ContainmentModelGenerator {
+	public static void generate(BlockModelGenerators blocks, ItemModelOutput items) {
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(LcBlocks.CONTAINMENT_CORE.get(),
+				BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/iron_block"))));
+		items.accept(LcItems.CONTAINMENT_CORE.get(),
+				ItemModelUtils.plainModel(Identifier.withDefaultNamespace("block/iron_block")));
+		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
+			@Override
+			public Block block() {
+				return LcBlocks.AIRTIGHT_DOOR.get();
+			}
+
+			@Override
+			public BlockStateModelDispatcher create() {
+				var variants = new LinkedHashMap<String, BlockStateModel.Unbaked>();
+				for (var lamp : AirtightDoorBlock.Lamp.values()) {
+					String top = switch (lamp) {
+						case STANDBY -> "warped_door";
+						case WORKING -> "bamboo_door";
+						case ALERT -> "crimson_door";
+					};
+					var definition = BlockModelGenerators.createDoor(block(),
+							door("iron_door", "_bottom_left"), door("iron_door", "_bottom_left_open"),
+							door("iron_door", "_bottom_right"), door("iron_door", "_bottom_right_open"),
+							door(top, "_top_left"), door(top, "_top_left_open"),
+							door(top, "_top_right"), door(top, "_top_right_open")).create();
+					definition.simpleModels().orElseThrow().models().forEach((variant, model) ->
+							variants.put(variant + ",lamp=" + lamp.getSerializedName(), model));
+				}
+
+				return new BlockStateModelDispatcher(Optional.of(new BlockStateModelDispatcher.SimpleModelSelectors(variants)),
+						Optional.empty());
+			}
+		});
+
+		item(items, LcItems.AIRTIGHT_DOOR.get(), "iron_door");
+		item(items, LcItems.DORMANT_EGG.get(), "egg");
+		item(items, LcItems.CONTAINMENT_ENCAPSULATOR.get(), "shears");
+		item(items, LcItems.RELOCATION_SEALER.get(), "brush");
+		item(items, LcItems.FACILITY_LINKER.get(), "compass_00");
+		item(items, LcItems.ZAYIN_CATALYST.get(), "quartz");
+		item(items, LcItems.TETH_CATALYST.get(), "copper_ingot");
+		item(items, LcItems.HE_CATALYST.get(), "gold_ingot");
+		item(items, LcItems.WAW_CATALYST.get(), "amethyst_shard");
+		item(items, LcItems.ALEPH_CATALYST.get(), "nether_star");
+	}
+
+	private static MultiVariant door(String door, String suffix) {
+		return BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/" + door + suffix));
+	}
+
+	private static void item(ItemModelOutput output, Item item, String model) {
+		output.accept(item, ItemModelUtils.plainModel(Identifier.withDefaultNamespace("item/" + model)));
+	}
+}

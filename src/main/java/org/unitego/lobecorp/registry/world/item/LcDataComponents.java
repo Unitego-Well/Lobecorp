@@ -11,6 +11,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.world.item.component.DormantEggData;
+import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 import org.unitego.lobecorp.world.item.component.*;
 
 import java.util.UUID;
@@ -32,6 +34,10 @@ public interface LcDataComponents {
 			"weapon_damage_types", WeaponDamageTypes.CODEC, WeaponDamageTypes.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<EquipmentPending>> EQUIPMENT_PENDING = register(
 			"equipment_pending", EquipmentPending.CODEC, EquipmentPending.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<DormantEggData>> DORMANT_EGG = register(
+			"dormant_egg", DormantEggData.CODEC, DormantEggData.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<FacilityLinkerData>> FACILITY_LINKER = register(
+			"facility_linker", FacilityLinkerData.CODEC, FacilityLinkerData.STREAM_CODEC);
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.unitego.lobecorp.world.containment.room.ContainmentRoomIndex;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 
 @Mixin(Level.class)
@@ -18,6 +19,7 @@ public abstract class LevelMixin {
 	                                            CallbackInfoReturnable<Boolean> result) {
 		if (result.getReturnValueZ() && (Object) this instanceof ServerLevel level) {
 			HordeRuntime.blockUpdated(level, pos);
+			ContainmentRoomIndex.blockUpdated(level, pos);
 		}
 	}
 }

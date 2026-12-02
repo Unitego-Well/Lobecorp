@@ -25,6 +25,8 @@ import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
+import org.unitego.lobecorp.api.virtue.Virtues;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
@@ -60,6 +62,7 @@ import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 public class LivingEntityEvents {
 	@SubscribeEvent
 	public static void onPlayerClone(PlayerEvent.Clone event) {
+		double deathPenalty = event.isWasDeath() ? ContainmentConfig.DEATH_ATTRIBUTE_PENALTY.get() : 0;
 		for (var type : VirtueType.values()) {
 			var old = event.getOriginal().getAttribute(type.attribute());
 			var next = event.getEntity().getAttribute(type.attribute());
@@ -67,6 +70,9 @@ public class LivingEntityEvents {
 				next.setBaseValue(old.getBaseValue());
 				for (var modifier : old.getPermanentModifiers()) {
 					next.addOrReplacePermanentModifier(modifier);
+				}
+				if (deathPenalty > 0) {
+					Virtues.addBasePoints(event.getEntity(), type, -old.getBaseValue() * deathPenalty);
 				}
 			}
 		}
@@ -266,7 +272,8 @@ public class LivingEntityEvents {
 			}
 		}
 
-		if (entity.getRemovalReason() != Entity.RemovalReason.KILLED) {
+		boolean suppressCorpse = ContainmentEvents.confirmDeath(serverLevel, entity);
+		if (entity.getRemovalReason() != Entity.RemovalReason.KILLED || suppressCorpse) {
 			return;
 		}
 

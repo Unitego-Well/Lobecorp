@@ -1,17 +1,46 @@
 package org.unitego.lobecorp.registry.world.item;
 
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.registry.translation.LangHandler;
+import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.world.item.tool.AwakeningCatalystItem;
+import org.unitego.lobecorp.world.item.tool.ContainmentEncapsulatorItem;
+import org.unitego.lobecorp.world.item.tool.DormantEggItem;
+import org.unitego.lobecorp.world.item.tool.FacilityLinkerItem;
+import org.unitego.lobecorp.world.item.tool.RelocationSealerItem;
 
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public interface LcItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
+	DeferredItem<BlockItem> CONTAINMENT_CORE = REGISTER.registerSimpleBlockItem(LcBlocks.CONTAINMENT_CORE);
+	DeferredItem<BlockItem> AIRTIGHT_DOOR = REGISTER.registerSimpleBlockItem(LcBlocks.AIRTIGHT_DOOR);
+	DeferredItem<DormantEggItem> DORMANT_EGG = register(REGISTER, "dormant_egg",
+			"Dormant Egg", "休眠卵", DormantEggItem::new);
+	DeferredItem<ContainmentEncapsulatorItem> CONTAINMENT_ENCAPSULATOR = register(REGISTER, "containment_encapsulator",
+			"Containment Encapsulator", "收容封装具", ContainmentEncapsulatorItem::new);
+	DeferredItem<RelocationSealerItem> RELOCATION_SEALER = register(REGISTER, "relocation_sealer",
+			"Relocation Sealer", "封存迁移具", RelocationSealerItem::new);
+	DeferredItem<FacilityLinkerItem> FACILITY_LINKER = register(REGISTER, "facility_linker",
+			"Facility Linker", "设施连接器", FacilityLinkerItem::new);
+	DeferredItem<AwakeningCatalystItem> ZAYIN_CATALYST = registerCatalyst(DangerLevel.ZAYIN, "ZAYIN Awakening Catalyst", "ZAYIN 唤醒触媒");
+	DeferredItem<AwakeningCatalystItem> TETH_CATALYST = registerCatalyst(DangerLevel.TETH, "TETH Awakening Catalyst", "TETH 唤醒触媒");
+	DeferredItem<AwakeningCatalystItem> HE_CATALYST = registerCatalyst(DangerLevel.HE, "HE Awakening Catalyst", "HE 唤醒触媒");
+	DeferredItem<AwakeningCatalystItem> WAW_CATALYST = registerCatalyst(DangerLevel.WAW, "WAW Awakening Catalyst", "WAW 唤醒触媒");
+	DeferredItem<AwakeningCatalystItem> ALEPH_CATALYST = registerCatalyst(DangerLevel.ALEPH, "ALEPH Awakening Catalyst", "ALEPH 唤醒触媒");
+
+	private static DeferredItem<AwakeningCatalystItem> registerCatalyst(DangerLevel rating, String english, String chinese) {
+		return register(REGISTER, "awakening_catalyst_" + rating.getSerializedName(), english, chinese,
+				properties -> new AwakeningCatalystItem(properties, rating),
+				properties -> properties.component(LcDataComponents.DANGER_LEVEL.get(), rating));
+	}
 
 	static void init(IEventBus iEventBus) {
 		FoodItems.init(iEventBus);

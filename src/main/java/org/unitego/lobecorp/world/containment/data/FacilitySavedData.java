@@ -1,0 +1,534 @@
+package org.unitego.lobecorp.world.containment.data;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
+import org.unitego.lobecorp.registry.LcRegistrieKeys;
+import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.UUID;
+
+public class FacilitySavedData extends SavedData {
+	private static final Codec<UUID> UUID_KEY = UUIDUtil.STRING_CODEC;
+	private static final Codec<Long> NON_NEGATIVE_LONG = Codec.longRange(0, Long.MAX_VALUE);
+	private static final Codec<Set<GlobalPos>> POSITIONS = GlobalPos.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
+	private static final Codec<Set<UUID>> ENTITY_IDS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
+	public static final Codec<FacilitySavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			Codec.unboundedMap(UUID_KEY, Facility.CODEC).optionalFieldOf("facilities", Map.of()).forGetter(data -> data.facilities),
+			WildSlot.CODEC.listOf().optionalFieldOf("wild_slots", List.of()).forGetter(data -> List.copyOf(data.wildSlots.values())),
+			NON_NEGATIVE_LONG.optionalFieldOf("revision", 0L).forGetter(FacilitySavedData::revision),
+			Codec.unboundedMap(UUID_KEY, Unit.CODEC).optionalFieldOf("units", Map.of()).forGetter(data -> data.units),
+			POSITIONS.optionalFieldOf("doors_to_reset", Set.of()).forGetter(data -> data.doorsToReset),
+			ENTITY_IDS.optionalFieldOf("retired_entities", Set.of()).forGetter(data -> data.retiredEntities)
+	).apply(instance, FacilitySavedData::new));
+	private static final SavedDataType<FacilitySavedData> TYPE =
+			new SavedDataType<>(Lobecorp.id("containment_facilities"), FacilitySavedData::new, CODEC);
+
+	private final Map<UUID, Facility> facilities;
+	private final Map<WildRegion, WildSlot> wildSlots = new HashMap<>();
+	private final Map<UUID, Unit> units;
+	private final Set<GlobalPos> doorsToReset;
+	private final Set<UUID> retiredEntities;
+	private long revision;
+
+	public FacilitySavedData() {
+		this(Map.of(), List.of(), 0L, Map.of(), Set.of(), Set.of());
+	}
+
+	private FacilitySavedData(Map<UUID, Facility> facilities, List<WildSlot> wildSlots, long revision,
+	                          Map<UUID, Unit> units, Set<GlobalPos> doorsToReset, Set<UUID> retiredEntities) {
+		this.facilities = new HashMap<>(facilities);
+		for (var slot : wildSlots) {
+			this.wildSlots.put(slot.region, slot);
+		}
+
+		this.revision = revision;
+		this.units = new HashMap<>(units);
+		this.doorsToReset = new HashSet<>(doorsToReset);
+		this.retiredEntities = new HashSet<>(retiredEntities);
+	}
+
+	public static FacilitySavedData get(MinecraftServer server) {
+		return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+	}
+
+	public long revision() {
+		return revision;
+	}
+
+	public Optional<Facility> facility(UUID facilityId) {
+		return Optional.ofNullable(facilities.get(facilityId));
+	}
+
+	public boolean hasUnit(UUID unitId) {
+		return units.containsKey(unitId);
+	}
+
+	public void registerUnit(UUID unitId, UUID facilityId, GlobalPos position) {
+		if (!units.containsKey(unitId)) {
+			units.put(unitId, new Unit(facilityId, position, Set.of()));
+			changed();
+		}
+	}
+
+	public boolean moveUnit(UUID unitId, UUID targetFacilityId) {
+		var unit = units.get(unitId);
+		if (unit == null || !facilities.containsKey(targetFacilityId)) {
+			return false;
+		}
+
+		unit.facilityId = targetFacilityId;
+		changed();
+		return true;
+	}
+
+	public Optional<UUID> unitAt(GlobalPos position) {
+		return units.entrySet().stream().filter(entry -> entry.getValue().position.equals(position))
+				.map(Map.Entry::getKey).findFirst();
+	}
+
+	public Optional<UUID> unitFacility(UUID unitId) {
+		return Optional.ofNullable(units.get(unitId)).map(unit -> unit.facilityId);
+	}
+
+	public boolean claimDoor(UUID unitId, GlobalPos position) {
+		var unit = units.get(unitId);
+		if (unit == null || units.values().stream().anyMatch(other -> other != unit && other.doors.contains(position))) {
+			return false;
+		}
+
+		if (unit.doors.add(position)) {
+			doorsToReset.remove(position);
+			changed();
+		}
+		return true;
+	}
+
+	public boolean ownsDoor(UUID unitId, GlobalPos position) {
+		var unit = units.get(unitId);
+		return unit != null && unit.doors.contains(position);
+	}
+
+	public void releaseDoor(GlobalPos position) {
+		for (var unit : units.values()) {
+			if (unit.doors.remove(position)) {
+				doorsToReset.add(position);
+				changed();
+				return;
+			}
+		}
+	}
+
+	public Set<GlobalPos> doorsToReset() {
+		return Set.copyOf(doorsToReset);
+	}
+
+	public void completeDoorReset(GlobalPos position) {
+		if (doorsToReset.remove(position)) {
+			changed();
+		}
+	}
+
+	public void unregisterUnit(UUID unitId) {
+		var unit = units.remove(unitId);
+		if (unit != null) {
+			doorsToReset.addAll(unit.doors);
+			changed();
+		}
+	}
+
+	public void retireEntity(UUID entityId) {
+		if (retiredEntities.add(entityId)) {
+			changed();
+		}
+	}
+
+	public boolean consumeRetiredEntity(UUID entityId) {
+		if (!retiredEntities.remove(entityId)) {
+			return false;
+		}
+
+		changed();
+		return true;
+	}
+
+	public Optional<UUID> findSpecimenFacility(UUID specimenId) {
+		return facilities.entrySet().stream().filter(entry -> entry.getValue().specimens.containsKey(specimenId))
+				.map(Map.Entry::getKey).findFirst();
+	}
+
+	public Optional<SpecimenData> specimen(UUID facilityId, UUID specimenId) {
+		return facility(facilityId).map(facility -> facility.specimens.get(specimenId));
+	}
+
+	public Optional<UUID> findSpecimenByEntity(UUID entityId) {
+		return facilities.values().stream().flatMap(facility -> facility.specimens.entrySet().stream())
+				.filter(entry -> entry.getValue().entity().filter(entityId::equals).isPresent())
+				.map(Map.Entry::getKey).findFirst();
+	}
+
+	public Optional<WildSlot> findWildSlot(UUID specimenId) {
+		return wildSlots.values().stream().filter(slot -> slot.specimenId.equals(specimenId)).findFirst();
+	}
+
+	public List<UUID> pendingShells() {
+		return facilities.values().stream().flatMap(facility -> facility.specimens.entrySet().stream())
+				.filter(entry -> entry.getValue().pendingShellSpawn()).map(Map.Entry::getKey).toList();
+	}
+
+	public boolean queueShell(UUID facilityId, UUID specimenId, UUID dyingEntity, GlobalPos position, long gameTime) {
+		var facility = facilities.get(facilityId);
+		var specimen = facility == null ? null : facility.specimens.get(specimenId);
+		if (specimen == null || specimen.entity().filter(dyingEntity::equals).isEmpty()) {
+			return false;
+		}
+
+		boolean wild = specimen.state() == SpecimenState.WILD_ACTIVE;
+		if (!wild && specimen.state() != SpecimenState.BREACHED && specimen.state() != SpecimenState.CONTAINED) {
+			return false;
+		}
+
+		long expiry = wild ? Math.addExact(gameTime, ContainmentConfig.WILD_SHELL_TIMEOUT.get()) : 0;
+		facility.specimens.put(specimenId, specimen.pendingShellAt(position, expiry).withClaimVersion(revision + 1));
+		if (wild) {
+			findWildSlot(specimenId).ifPresent(slot -> wildSlots.put(slot.region,
+					new WildSlot(slot.region, specimenId, revision + 1, Optional.of(expiry))));
+		}
+		changed();
+		return true;
+	}
+
+	public void expireWildShell(UUID facilityId, UUID specimenId, long expectedClaimVersion, long gameTime) {
+		var facility = facilities.get(facilityId);
+		var current = facility == null ? null : facility.specimens.get(specimenId);
+		if (current == null || current.state() != SpecimenState.WILD_EGG_SHELL
+				|| current.claimVersion() != expectedClaimVersion || current.wildShellExpireGameTime() <= 0
+				|| gameTime < current.wildShellExpireGameTime()) {
+			return;
+		}
+
+		findWildSlot(specimenId).filter(slot -> slot.expired(gameTime)).ifPresent(slot -> wildSlots.remove(slot.region));
+		facility.specimens.remove(specimenId);
+		changed();
+	}
+
+	public boolean hasContainmentCapacity(UUID facilityId, UUID entering) {
+		var facility = requireFacility(facilityId);
+		long local = facility.specimens.entrySet().stream().filter(entry -> occupiesRoom(entry, entering)).count();
+		long supervised = facilities.values().stream().filter(other -> other.supervisor.equals(facility.supervisor))
+				.flatMap(other -> other.specimens.entrySet().stream()).filter(entry -> occupiesRoom(entry, entering)).count();
+		return local < ContainmentConfig.FACILITY_CAPACITY.get() && supervised < ContainmentConfig.SUPERVISOR_CAPACITY.get();
+	}
+
+	private static boolean occupiesRoom(Map.Entry<UUID, SpecimenData> entry, UUID entering) {
+		var specimen = entry.getValue();
+		return !entry.getKey().equals(entering) && specimen.unit().isPresent()
+				&& (specimen.state() == SpecimenState.CONTAINED || specimen.state() == SpecimenState.REVIVING
+				|| specimen.state() == SpecimenState.BREACHED);
+	}
+
+	public boolean createFacility(UUID facilityId, UUID supervisor) {
+		if (facilities.containsKey(facilityId)) {
+			return false;
+		}
+
+		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false));
+		changed();
+		return true;
+	}
+
+	public boolean addSpecimen(UUID facilityId, UUID specimenId, SpecimenData specimen) {
+		var facility = requireFacility(facilityId);
+		if (facilities.values().stream().anyMatch(other -> other.specimens.containsKey(specimenId))) {
+			return false;
+		}
+
+		facility.specimens.put(Objects.requireNonNull(specimenId), specimen.withClaimVersion(revision + 1));
+		changed();
+		return true;
+	}
+
+	public boolean tryTransitionSpecimen(UUID facilityId, UUID specimenId, SpecimenState expectedState,
+	                                     long expectedClaimVersion, SpecimenData replacement) {
+		return tryTransferSpecimen(facilityId, facilityId, specimenId, expectedState, expectedClaimVersion, replacement);
+	}
+
+	public boolean tryTransferSpecimen(UUID fromFacilityId, UUID toFacilityId, UUID specimenId, SpecimenState expectedState,
+	                                   long expectedClaimVersion, SpecimenData replacement) {
+		var facility = requireFacility(fromFacilityId);
+		var target = requireFacility(toFacilityId);
+		var current = facility.specimens.get(specimenId);
+		if (current == null || current.state() != expectedState || current.claimVersion() != expectedClaimVersion
+				|| !current.definition().equals(replacement.definition())
+				|| target != facility && target.specimens.containsKey(specimenId)) {
+			return false;
+		}
+
+		var next = replacement.withClaimVersion(revision + 1);
+		facility.specimens.remove(specimenId);
+		target.specimens.put(specimenId, next);
+		changed();
+		return true;
+	}
+
+	public void recordPositiveBoxes(UUID facilityId, ResourceKey<AbnormalityDefinition> species, long boxes) {
+		if (boxes <= 0) {
+			throw new IllegalArgumentException("Positive box count must be greater than zero");
+		}
+
+		var facility = requireFacility(facilityId);
+		var definition = Objects.requireNonNull(LcRegistries.ABNORMALITY.getValue(species.identifier()), "Unknown abnormality");
+		long pending = Math.addExact(facility.pendingShiftEnergy, boxes);
+		var research = facility.research(species).award(boxes, definition);
+		facility.research.put(species, research);
+		facility.pendingShiftEnergy = pending;
+		facility.shiftActive = true;
+		changed();
+	}
+
+	public void beginShift(UUID facilityId) {
+		var facility = requireFacility(facilityId);
+		if (!facility.shiftActive) {
+			facility.shiftActive = true;
+			changed();
+		}
+	}
+
+	public long settleShift(UUID facilityId) {
+		var facility = requireFacility(facilityId);
+		long settled = facility.pendingShiftEnergy;
+		if (settled != 0 || facility.shiftActive) {
+			facility.settledEnergy = Math.addExact(facility.settledEnergy, settled);
+			facility.pendingShiftEnergy = 0;
+			facility.shiftActive = false;
+			changed();
+		}
+
+		return settled;
+	}
+
+	public boolean terminateShift(UUID facilityId) {
+		var facility = requireFacility(facilityId);
+		if (!facility.shiftActive) {
+			return false;
+		}
+
+		long penalty = Math.min(facility.settledEnergy, ContainmentConfig.EMERGENCY_SETTLED_ENERGY_PENALTY.get());
+		facility.settledEnergy -= penalty;
+		facility.pendingShiftEnergy = 0;
+		facility.shiftActive = false;
+		changed();
+		return true;
+	}
+
+	public boolean trySpendSettledEnergy(UUID facilityId, long amount) {
+		var facility = requireFacility(facilityId);
+		if (amount <= 0 || amount > facility.settledEnergy) {
+			return false;
+		}
+
+		facility.settledEnergy -= amount;
+		changed();
+		return true;
+	}
+
+	public OptionalLong tryReserveWildSlot(WildRegion region, UUID specimenId, long gameTime) {
+		var definition = LcRegistries.ABNORMALITY.getValue(region.definition().identifier());
+		var current = wildSlots.get(region);
+		if (definition == null || !definition.wildEligible() || current != null && !current.expired(gameTime)) {
+			return OptionalLong.empty();
+		}
+		if (current != null) {
+			purgeExpiredWildSlots(gameTime);
+		}
+
+		var slot = new WildSlot(region, Objects.requireNonNull(specimenId), revision + 1, Optional.empty());
+		wildSlots.put(region, slot);
+		changed();
+		return OptionalLong.of(slot.claimVersion);
+	}
+
+	public OptionalLong transferWildSlotToShell(WildRegion region, long expectedClaimVersion, long gameTime) {
+		var current = wildSlots.get(region);
+		if (current == null || current.claimVersion != expectedClaimVersion || current.shellExpireGameTime.isPresent()) {
+			return OptionalLong.empty();
+		}
+
+		long expiry = Math.addExact(gameTime, ContainmentConfig.WILD_SHELL_TIMEOUT.get());
+		var slot = new WildSlot(region, current.specimenId, revision + 1, Optional.of(expiry));
+		wildSlots.put(region, slot);
+		changed();
+		return OptionalLong.of(slot.claimVersion);
+	}
+
+	public boolean releaseWildSlot(WildRegion region, long expectedClaimVersion) {
+		var current = wildSlots.get(region);
+		if (current == null || current.claimVersion != expectedClaimVersion) {
+			return false;
+		}
+
+		wildSlots.remove(region);
+		changed();
+		return true;
+	}
+
+	public Optional<WildSlot> wildSlot(WildRegion region, long gameTime) {
+		return Optional.ofNullable(wildSlots.get(region)).filter(slot -> !slot.expired(gameTime));
+	}
+
+	public int purgeExpiredWildSlots(long gameTime) {
+		int before = wildSlots.size();
+		boolean removed = wildSlots.values().removeIf(slot -> slot.expired(gameTime));
+		for (var facility : facilities.values()) {
+			removed |= facility.specimens.values().removeIf(specimen -> specimen.state() == SpecimenState.WILD_EGG_SHELL
+					&& specimen.wildShellExpireGameTime() > 0 && gameTime >= specimen.wildShellExpireGameTime());
+		}
+		if (removed) {
+			changed();
+		}
+
+		return before - wildSlots.size();
+	}
+
+	private Facility requireFacility(UUID facilityId) {
+		return Objects.requireNonNull(facilities.get(facilityId), "Unknown facility");
+	}
+
+	private void changed() {
+		revision++;
+		setDirty();
+	}
+
+	private static class Unit {
+		private static final Codec<Unit> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				UUIDUtil.CODEC.fieldOf("facility").forGetter(unit -> unit.facilityId),
+				GlobalPos.CODEC.fieldOf("position").forGetter(unit -> unit.position),
+				POSITIONS.fieldOf("doors").forGetter(unit -> unit.doors)
+		).apply(instance, Unit::new));
+
+		private UUID facilityId;
+		private final GlobalPos position;
+		private final Set<GlobalPos> doors;
+
+		private Unit(UUID facilityId, GlobalPos position, Set<GlobalPos> doors) {
+			this.facilityId = facilityId;
+			this.position = position;
+			this.doors = new HashSet<>(doors);
+		}
+	}
+
+	public static class Facility {
+		private static final Codec<Facility> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				UUIDUtil.CODEC.fieldOf("supervisor").forGetter(Facility::supervisor),
+				Codec.unboundedMap(ResourceKey.codec(LcRegistrieKeys.ABNORMALITY), FacilityResearch.CODEC)
+						.fieldOf("research").forGetter(facility -> facility.research),
+				Codec.unboundedMap(UUID_KEY, SpecimenData.CODEC).fieldOf("specimens").forGetter(facility -> facility.specimens),
+				NON_NEGATIVE_LONG.fieldOf("pending_shift_energy").forGetter(Facility::pendingShiftEnergy),
+				NON_NEGATIVE_LONG.fieldOf("settled_energy").forGetter(Facility::settledEnergy),
+				Codec.BOOL.optionalFieldOf("shift_active", false).forGetter(Facility::shiftActive)
+		).apply(instance, Facility::new));
+
+		private final UUID supervisor;
+		private final Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research;
+		private final Map<UUID, SpecimenData> specimens;
+		private long pendingShiftEnergy;
+		private long settledEnergy;
+		private boolean shiftActive;
+
+		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
+		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy, boolean shiftActive) {
+			this.supervisor = Objects.requireNonNull(supervisor);
+			this.research = new HashMap<>(research);
+			this.specimens = new HashMap<>(specimens);
+			this.pendingShiftEnergy = pendingShiftEnergy;
+			this.settledEnergy = settledEnergy;
+			this.shiftActive = shiftActive;
+		}
+
+		public UUID supervisor() {
+			return supervisor;
+		}
+
+		public FacilityResearch research(ResourceKey<AbnormalityDefinition> definition) {
+			return research.getOrDefault(definition, FacilityResearch.EMPTY);
+		}
+
+		public Map<UUID, SpecimenData> specimens() {
+			return Map.copyOf(specimens);
+		}
+
+		public long pendingShiftEnergy() {
+			return pendingShiftEnergy;
+		}
+
+		public long settledEnergy() {
+			return settledEnergy;
+		}
+
+		public boolean shiftActive() {
+			return shiftActive;
+		}
+
+		public boolean canRelocateSpecimen() {
+			return !shiftActive && specimens.values().stream().noneMatch(specimen -> specimen.state() == SpecimenState.BREACHED
+					|| specimen.state() == SpecimenState.WILD_EGG_SHELL && specimen.unit().isPresent());
+		}
+	}
+
+	public static class WildSlot {
+		private static final Codec<WildSlot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				WildRegion.CODEC.fieldOf("region").forGetter(WildSlot::region),
+				UUIDUtil.CODEC.fieldOf("specimen_id").forGetter(WildSlot::specimenId),
+				NON_NEGATIVE_LONG.fieldOf("claim_version").forGetter(WildSlot::claimVersion),
+				NON_NEGATIVE_LONG.optionalFieldOf("shell_expire_game_time").forGetter(WildSlot::shellExpireGameTime)
+		).apply(instance, WildSlot::new));
+
+		private final WildRegion region;
+		private final UUID specimenId;
+		private final long claimVersion;
+		private final Optional<Long> shellExpireGameTime;
+
+		private WildSlot(WildRegion region, UUID specimenId, long claimVersion, Optional<Long> shellExpireGameTime) {
+			this.region = region;
+			this.specimenId = specimenId;
+			this.claimVersion = claimVersion;
+			this.shellExpireGameTime = shellExpireGameTime;
+		}
+
+		public WildRegion region() {
+			return region;
+		}
+
+		public UUID specimenId() {
+			return specimenId;
+		}
+
+		public long claimVersion() {
+			return claimVersion;
+		}
+
+		public Optional<Long> shellExpireGameTime() {
+			return shellExpireGameTime;
+		}
+
+		public boolean expired(long gameTime) {
+			return shellExpireGameTime.isPresent() && gameTime >= shellExpireGameTime.get();
+		}
+	}
+}

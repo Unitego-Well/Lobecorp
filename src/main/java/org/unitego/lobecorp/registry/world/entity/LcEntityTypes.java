@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
+import org.unitego.lobecorp.world.containment.AbnormalityEggShellEntity;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
 
@@ -22,6 +23,9 @@ public interface LcEntityTypes {
 	DeferredHolder<EntityType<?>, EntityType<LoveAndHateStar>> LOVE_AND_HATE_STAR = register(REGISTER,
 			"love_and_hate_star", "Love and Hate", "爱与恨", LoveAndHateStar::new, MobCategory.MISC,
 			builder -> builder.sized(LoveAndHateStar.SIZE, LoveAndHateStar.SIZE).updateInterval(1));
+	DeferredHolder<EntityType<?>, EntityType<AbnormalityEggShellEntity>> ABNORMALITY_EGG_SHELL = register(REGISTER,
+			"abnormality_egg_shell", "Abnormality Egg Shell", "异想体卵壳", AbnormalityEggShellEntity::new,
+			MobCategory.MISC, builder -> builder.sized(0.75F, 0.85F).fireImmune());
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);

@@ -1,0 +1,56 @@
+package org.unitego.lobecorp.world.containment.data;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class FacilityResearch {
+	private static final Codec<Set<Identifier>> IDS = Identifier.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
+	public static final Codec<FacilityResearch> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			Codec.longRange(0, Long.MAX_VALUE).fieldOf("points").forGetter(FacilityResearch::points),
+			IDS.fieldOf("archive_stages").forGetter(FacilityResearch::archiveStages),
+			IDS.fieldOf("blueprints").forGetter(FacilityResearch::blueprints)
+	).apply(instance, FacilityResearch::new));
+	public static final FacilityResearch EMPTY = new FacilityResearch(0, Set.of(), Set.of());
+
+	private final long points;
+	private final Set<Identifier> archiveStages;
+	private final Set<Identifier> blueprints;
+
+	private FacilityResearch(long points, Set<Identifier> archiveStages, Set<Identifier> blueprints) {
+		this.points = points;
+		this.archiveStages = Set.copyOf(archiveStages);
+		this.blueprints = Set.copyOf(blueprints);
+	}
+
+	public long points() {
+		return points;
+	}
+
+	public Set<Identifier> archiveStages() {
+		return archiveStages;
+	}
+
+	public Set<Identifier> blueprints() {
+		return blueprints;
+	}
+
+	public FacilityResearch award(long amount, AbnormalityDefinition definition) {
+		long total = Math.addExact(points, amount);
+		var stages = new HashSet<>(archiveStages);
+		var unlocked = new HashSet<>(blueprints);
+		for (var stage : definition.researchStages()) {
+			if (stage.requiredPoints() <= total) {
+				stages.add(stage.id());
+				unlocked.addAll(stage.blueprints());
+			}
+		}
+
+		return new FacilityResearch(total, stages, unlocked);
+	}
+}

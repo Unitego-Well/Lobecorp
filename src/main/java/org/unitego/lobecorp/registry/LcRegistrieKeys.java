@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.encounter.EncounterDefinition;
 import org.unitego.lobecorp.world.entity.damage.PanicType;
 import org.unitego.lobecorp.world.entity.damage.SoulType;
@@ -25,4 +26,5 @@ public interface LcRegistrieKeys {
 	ResourceKey<Registry<IEntitySkill<?>>> ENTITY_SKILL = ResourceKey.createRegistryKey(Lobecorp.id("entity_skill"));
 	ResourceKey<Registry<EntitySkillGroup>> ENTITY_SKILL_GROUP = ResourceKey.createRegistryKey(Lobecorp.id("entity_skill_group"));
 	ResourceKey<Registry<EncounterDefinition<?>>> ENCOUNTER = ResourceKey.createRegistryKey(Lobecorp.id("encounter"));
+	ResourceKey<Registry<AbnormalityDefinition>> ABNORMALITY = ResourceKey.createRegistryKey(Lobecorp.id("abnormality"));
 }

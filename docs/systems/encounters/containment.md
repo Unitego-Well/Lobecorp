@@ -56,6 +56,26 @@
 
 ## 运行验收边界
 
-默认异想体定义表为空，当前没有自然入库流程调用方。站点、权限、开班与空态可以独立验证，完整工作需要有效定义和在册收容标本，研发出货还需要有效蓝图。站点实物沿用原版占位外观。P2、P3 的扩展玩法以策划案为准。
+## 内置异想体目录
 
-M5 的 Java 25 `compileJava`、`runData`、IDEA 错误检查及 12 项定向测试均通过。实机与多人流程待验收。收容网络使用协议 `63`，站点操作校验绑定当前会话和快照修订号。 [网络协议](../core/network.md)
+`data/lobecorp/catalog/abnormalities.json` 随模组发布，启动时填充 `LcAbnormalities`。目录版本为 `1`，稳定键 `id` 用于注册。`code` 可省略，无独立编号的子形态可使用 `parent_id`。`source` 标注来源，`names` 保存中英文名称及可选的工具提示和伪装名，`kind` 和 `danger_level` 分别记录类型与危险等级。缺省 `native_entity` 时使用替身，`stand_in.entity_type` 和 `scale` 控制外观。`escapable` 默认关闭。
+
+`work` 控制四类工作偏好、逆卡巴拉计数、箱数、观察解锁点数及四色反击。`traits` 列出特性，`linked_ids` 引用目录中的稳定键。工具的 `tool.mode` 可选 `INSTANT`、`CHANNELLED` 或 `BORROWED`。`INSTANT` 的 `duration_ticks` 须为 `0`，驻留与借用须为正整数，并可设定 `state_tag` 和治疗量。新增目录条目后，DataGen 自动导出中英文名称、可用编号、工具提示和伪装名。
+
+装备关联使用 `equipment.weapons`、`armor_pieces`、`armor_suits` 和 `curios` 中的完整物品 ID，启动时核对注册 ID 与物品类别。原生实体必须属于 `AbnormalitieEntityTypes` 的已注册非杂项实体，反向索引要求每种真身只对应一条定义。内置清单包含训练兔兔与憎恶皇后，关联两件武器、六件护甲分件及两件饰品。两条种子的单件整甲列表为空。装备关联供检索使用，研发出货仍需独立蓝图。
+
+例如在 `abnormalities.json` 的 `entries` 中追加以下无编号替身：
+
+```json
+{
+  "id": "sample_statue",
+  "source": "project_extension",
+  "names": { "en_us": "Sample Statue", "zh_cn": "示例雕像" },
+  "danger_level": "ZAYIN",
+  "stand_in": { "entity_type": "minecraft:goat", "scale": 1.0 }
+}
+```
+
+在 `expected-abnormalities.json` 的根对象中追加 `"sample_statue": {}`。若条目有真身或装备，分别写入 `native_entity` 和 `weapons`、`armor_pieces`、`armor_suits`、`curios` 四个可选预期字段。更新两份文件后运行 `runData` 和 `AbnormalityCatalogTest`，核对双语键、注册集合和各类装备 ID。
+
+历史记录：M5 在协议 `63` 时通过 Java 25 `compileJava`、`runData`、IDEA 错误检查及 12 项定向测试。现行协议为 `65`，站点操作仍校验当前会话与快照修订号。实机与多人流程待验收。 [网络协议](../core/network.md)

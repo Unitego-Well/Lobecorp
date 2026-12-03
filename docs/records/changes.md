@@ -3903,3 +3903,9 @@ LcItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT直接使用DeferredItem<WarpAnchorItem>
 - **高阶构件** T2/T3 新门组按六格预检实体碰撞，保留门轴并统一物品 `block_state` 朝向。主控统一耐久、拆除和防夹，跨区块待拆部件随账本保存。复电仅取消断电关门请求。T3 隔离按归一化主控及目标维度判定。自定义门控节点核对实际门框，抑止器冷却保存到 `Unit.CODEC`，观测窗按水平点积判向并继续检查窗后实墙。 [收容系统](../systems/encounters/containment.md)
 - **验证结果** 各切片 IDEA 错误检查及 Java 25 定向测试通过，DataGen 已生成整甲槽与四向观测窗等资源。阶段 1 至 3 合并回归共 26 个测试类、121 项，零失败、零跳过，`BUILD SUCCESSFUL in 47s`。`git diff --check` 通过。实际寻路、跨区块拆门和多人交互待实机验收。
 - **待办（P3-0B）** 全图鉴外部名册待用户提供数据或确认生成策略。
+
+## 2026-12-03 P3-0B 数据驱动异想体目录底座
+
+- **目录与装备** 内置 JSON 在启动时填充异想体注册表，支持真身、替身、工具和条目关联。目录与对照名册逐条核验，原生实体使用动态唯一反向索引。校验要求实际物品 ID 和装备类别匹配，并拒绝小数或溢出的整数配置。现有两条种子关联 2 件武器、6 件护甲分件和 2 件饰品。
+- **双语与验证** DataGen 自动导出目录翻译。IDEA 错误检查无报错，Java 25 `compileJava runData` 通过，两轮定向测试分别通过 17 项和 15 项，`git diff --check` 通过。独立 Astra 终审通过。 [目录 Schema](../systems/encounters/containment.md#内置异想体目录)
+- **后续填表** 全量外部名册留待新会话按 Schema 更新目录和对照名册 JSON。

@@ -7,6 +7,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.training_rabbits.TrainingRabbits;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
@@ -15,6 +16,10 @@ import java.util.function.UnaryOperator;
 
 public interface AbnormalitieEntityTypes {
 	DeferredRegister.Entities REGISTER = DeferredRegister.createEntities(Lobecorp.NAMESPACE);
+
+	DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>> STAND_IN_ABNORMALITY = register(
+			"stand_in_abnormality", "Abnormality", "异想体", StandInAbnormalityEntity::new, MobCategory.MISC,
+			builder -> builder.sized(0.6F, 1.4F));
 
 	//region ZAYIN
 

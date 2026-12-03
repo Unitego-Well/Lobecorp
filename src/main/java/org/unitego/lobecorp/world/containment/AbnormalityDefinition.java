@@ -24,6 +24,11 @@ public class AbnormalityDefinition {
 	private final List<ResearchStage> researchStages;
 	private final boolean wildEligible;
 	private final Map<Identifier, Blueprint> blueprints;
+	private final Optional<Identifier> appearance;
+	private final float appearanceScale;
+	private final boolean canBreach;
+	private final List<AbnormalityTrait> traits;
+	private final Optional<ToolBehavior> toolBehavior;
 
 	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
 	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
@@ -37,8 +42,21 @@ public class AbnormalityDefinition {
 	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
 	                             Map<LcDamageType, Float> retaliationDamage, List<ResearchStage> researchStages,
 	                             boolean wildEligible, Map<Identifier, Blueprint> blueprints) {
+		this(entityType, dangerLevel, workPreferences, boxCount, qliphothLimit, retaliationDamage, researchStages,
+				wildEligible, blueprints, Optional.empty(), 1F, entityType.isPresent(), List.of(), Optional.empty());
+	}
+
+	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
+	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
+	                             Map<LcDamageType, Float> retaliationDamage, List<ResearchStage> researchStages,
+	                             boolean wildEligible, Map<Identifier, Blueprint> blueprints, Optional<Identifier> appearance,
+	                             float appearanceScale, boolean canBreach, List<AbnormalityTrait> traits,
+	                             Optional<ToolBehavior> toolBehavior) {
 		if (boxCount <= 0 || qliphothLimit < 0 || wildEligible && entityType.isEmpty()) {
 			throw new IllegalArgumentException("Invalid abnormality limits or wild entity type");
+		}
+		if (!Float.isFinite(appearanceScale) || appearanceScale <= 0 || canBreach && toolBehavior.isPresent()) {
+			throw new IllegalArgumentException("Invalid abnormality appearance or breach mode");
 		}
 
 		this.entityType = entityType;
@@ -50,6 +68,31 @@ public class AbnormalityDefinition {
 		this.researchStages = List.copyOf(researchStages);
 		this.wildEligible = wildEligible;
 		this.blueprints = Map.copyOf(blueprints);
+		this.appearance = Objects.requireNonNull(appearance);
+		this.appearanceScale = appearanceScale;
+		this.canBreach = canBreach;
+		this.traits = List.copyOf(traits);
+		this.toolBehavior = Objects.requireNonNull(toolBehavior);
+	}
+
+	public Optional<Identifier> appearance() {
+		return appearance;
+	}
+
+	public float appearanceScale() {
+		return appearanceScale;
+	}
+
+	public boolean canBreach() {
+		return canBreach;
+	}
+
+	public List<AbnormalityTrait> traits() {
+		return traits;
+	}
+
+	public Optional<ToolBehavior> toolBehavior() {
+		return toolBehavior;
 	}
 
 	public Optional<Supplier<? extends EntityType<?>>> entityType() {

@@ -7,6 +7,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 
 import java.util.Map;
@@ -27,6 +28,10 @@ public class LcAbnormalities {
 	}
 
 	public static Optional<ResourceKey<AbnormalityDefinition>> findByEntityType(EntityType<?> type) {
+		if (!(AbnormalitieEntityTypes.TRAINING_RABBITS.isBound() && type == AbnormalitieEntityTypes.TRAINING_RABBITS.get())
+				&& !(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.isBound() && type == AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get())) {
+			return Optional.empty();
+		}
 		return LcRegistries.ABNORMALITY.entrySet().stream()
 				.filter(entry -> entry.getValue().entityType().map(Supplier::get).orElse(null) == type)
 				.map(Map.Entry::getKey)

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.registry.world.item;
 
+import org.unitego.lobecorp.world.item.component.BorrowedToolData;
+
 import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -19,6 +21,8 @@ import java.util.UUID;
 
 public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
+	DeferredHolder<DataComponentType<?>, DataComponentType<BorrowedToolData>> BORROWED_ABNORMALITY_TOOL = register(
+			"borrowed_abnormality_tool", BorrowedToolData.CODEC, BorrowedToolData.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = register(

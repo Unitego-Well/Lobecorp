@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.unitego.lobecorp.registry.world.block.LcBlockEntities;
+import org.unitego.lobecorp.registry.world.block.LcBlocks;
 
 import java.util.UUID;
 
@@ -34,6 +35,16 @@ public class FacilityStationBlockEntity extends BlockEntity {
 	public void bind(UUID target) {
 		binding = target;
 		setChanged();
+	}
+
+	public boolean claimLegacyArchive(UUID supervisor, UUID facility) {
+		if (!getBlockState().is(LcBlocks.SPECIAL_ARCHIVE_TERMINAL.get()) || owner != null || binding != null) {
+			return false;
+		}
+		owner = supervisor;
+		binding = facility;
+		setChanged();
+		return true;
 	}
 
 	@Override

@@ -82,7 +82,8 @@ public class LcWireEnums {
 			List.of(WorkSnapshot.Phase.QUEUED, WorkSnapshot.Phase.ACTIVE, WorkSnapshot.Phase.COMPLETED, WorkSnapshot.Phase.LEFT,
 					WorkSnapshot.Phase.CANCELLED, WorkSnapshot.Phase.DIED, WorkSnapshot.Phase.SHIFT_ENDED));
 	public static final Mapping<FacilityStations.Kind> STATION = new Mapping<>(FacilityStations.Kind.class,
-			List.of(FacilityStations.Kind.TERMINAL, FacilityStations.Kind.CONTROL_CONSOLE, FacilityStations.Kind.RESEARCH_BENCH));
+			List.of(FacilityStations.Kind.TERMINAL, FacilityStations.Kind.CONTROL_CONSOLE, FacilityStations.Kind.RESEARCH_BENCH,
+					FacilityStations.Kind.SPECIAL_ARCHIVE));
 	public static final Mapping<Tab> STATION_TAB = new Mapping<>(Tab.class, List.of(Tab.OVERVIEW, Tab.EXTRACTION));
 	public static final Mapping<Phase> RIFT_PHASE = new Mapping<>(Phase.class, List.of(Phase.OPEN, Phase.CANCEL, Phase.TRANSFER));
 	public static final Mapping<HitboxPurpose> HITBOX_PURPOSE = new Mapping<>(HitboxPurpose.class,

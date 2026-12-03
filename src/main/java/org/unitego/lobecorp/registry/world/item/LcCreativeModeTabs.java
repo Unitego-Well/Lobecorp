@@ -42,6 +42,7 @@ public interface LcCreativeModeTabs {
 				output.accept(LcItems.ALEPH_CATALYST.get());
 				output.accept(LcItems.REPRESSION_SUPPRESSOR.get());
 				output.accept(LcItems.ANOMALY_TRACE_CARRIER.get());
+				output.accept(LcItems.ECHO_SHARD.get());
 			});
 	DeferredHolder<CreativeModeTab, CreativeModeTab> FOOD = register(REGISTER, "food", "Lobecorp Food", "脑叶公司·食物",
 			b -> b.icon(() -> FoodItems.CANNED_ENKEPHALIN.get().getDefaultInstance()),

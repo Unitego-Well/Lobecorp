@@ -1,13 +1,21 @@
 package org.unitego.lobecorp.world.containment.room;
 
+import org.unitego.lobecorp.world.containment.data.SpecimenState;
+import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.phys.AABB;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
@@ -15,18 +23,25 @@ import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
+import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
+import org.unitego.lobecorp.world.containment.data.FacilityIntakeState;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.item.tool.DormantEggItem;
+import org.unitego.lobecorp.world.item.component.DormantEggData;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 public class FacilityStations {
 	private static final double USE_DISTANCE_SQUARED = 64;
@@ -34,7 +49,7 @@ public class FacilityStations {
 	private static final int TRAINING_STEP = 25;
 
 	public enum Kind {
-		TERMINAL, CONTROL_CONSOLE, RESEARCH_BENCH
+		TERMINAL, CONTROL_CONSOLE, RESEARCH_BENCH, SPECIAL_ARCHIVE
 	}
 
 	public static Optional<View> resolve(ServerPlayer player, BlockPos stationPosition) {
@@ -74,10 +89,166 @@ public class FacilityStations {
 		return view != null && view.facility.shiftActive() && WorkSessions.queue(player, view.unitId, type);
 	}
 
+	public static List<FacilityEmployee> availableEmployees(ServerPlayer player, BlockPos station, UUID facility) {
+		return player.level().getEntitiesOfClass(FacilityEmployee.class, new AABB(station).inflate(64),
+				employee -> employee.available() && employee.serves(facility, player.getUUID())).stream()
+				.sorted(Comparator.comparingDouble(employee -> employee.distanceToSqr(station.getCenter())))
+				.limit(16).toList();
+	}
+
+	public static boolean assignEmployee(ServerPlayer player, BlockPos station, UUID employeeId, WorkType type) {
+		var view = matching(player, station, Kind.TERMINAL);
+		return view != null && view.facility.shiftActive()
+				&& availableEmployees(player, station, view.facilityId).stream()
+				.filter(employee -> employee.getUUID().equals(employeeId))
+				.anyMatch(employee -> WorkSessions.queue(player, employee, view.unitId, type));
+	}
+
+	public static boolean hireEmployee(ServerPlayer player, BlockPos station) {
+		var view = matching(player, station, Kind.CONTROL_CONSOLE);
+		if (view == null) {
+			return false;
+		}
+		var inventory = player.getInventory();
+		var materials = allocateMaterials(inventory, new HashMap<>(Map.of(Items.EMERALD, 8L)));
+		if (materials == null) {
+			return false;
+		}
+		var level = player.level();
+		var employee = LcEntityTypes.FACILITY_EMPLOYEE.get().create(level, EntitySpawnReason.COMMAND);
+		if (employee == null) {
+			return false;
+		}
+		employee.hire(view.facilityId, player.getUUID());
+		for (var direction : Direction.Plane.HORIZONTAL) {
+			var position = station.relative(direction);
+			if (!level.isLoaded(position) || !level.getWorldBorder().isWithinBounds(position)) {
+				continue;
+			}
+			employee.absSnapTo(position.getX() + 0.5, position.getY(), position.getZ() + 0.5, 0, 0);
+			if (level.noCollision(employee) && level.addFreshEntity(employee)) {
+				materials.forEach((slot, count) -> inventory.removeItem(slot, count));
+				inventory.setChanged();
+				return true;
+			}
+		}
+		employee.discard();
+		return false;
+	}
+
+	public static boolean useTool(ServerPlayer player, BlockPos station, UUID specimenId) {
+		var view = matching(player, station, Kind.TERMINAL);
+		if (view == null || !view.facility.shiftActive()) {
+			return false;
+		}
+		var core = loadedCore(player.level(), ledger(player), view.unitId);
+		var specimen = view.facility.specimens().get(specimenId);
+		if (core == null || !specimenId.equals(core.specimenId()) || specimen == null
+				|| specimen.state() != SpecimenState.CONTAINED) {
+			return false;
+		}
+		var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
+		return definition != null && definition.toolBehavior()
+				.filter(tool -> tool.use(player, view.facilityId, specimenId, specimen)).isPresent();
+	}
+
 	public static boolean beginShift(ServerPlayer player, BlockPos station, long target) {
 		var view = matching(player, station, Kind.CONTROL_CONSOLE);
-		return view != null && target > 0 && ledger(player).beginShift(view.facilityId, target,
-				player.level().getServer().overworld().getGameTime(), ContainmentConfig.MELTDOWN_INTERVAL_TICKS.get());
+		var ledger = ledger(player);
+		if (view == null || target <= 0 || !ledger.beginShift(view.facilityId, target,
+				player.level().getServer().overworld().getGameTime(), ContainmentConfig.MELTDOWN_INTERVAL_TICKS.get())) {
+			return false;
+		}
+		var level = player.level();
+		var choices = LcAbnormalities.definitionKeys();
+		if (!choices.isEmpty()) {
+			int offset = level.getRandom().nextInt(choices.size());
+			for (int index = 0; index < choices.size(); index++) {
+				var definition = choices.get((offset + index) % choices.size());
+				var unit = vacantUnit(level, ledger, view.facilityId, definition);
+				if (unit.isPresent() && ledger.offerVisit(view.facilityId,
+						new FacilityIntakeState.Visit(UUID.randomUUID(), unit.get(), definition))) {
+					break;
+				}
+			}
+		}
+		return true;
+	}
+
+	public static boolean exchange(ServerPlayer player, BlockPos station, boolean trace) {
+		var view = matching(player, station, Kind.CONTROL_CONSOLE);
+		var choices = LcAbnormalities.definitionKeys();
+		if (view == null || choices.isEmpty()) {
+			return false;
+		}
+		var cost = trace ? Map.of(LcItems.ANOMALY_TRACE_CARRIER.get(), 1L) : Map.of(Items.EMERALD, 16L);
+		var inventory = player.getInventory();
+		var materials = allocateMaterials(inventory, new HashMap<>(cost));
+		if (materials == null) {
+			return false;
+		}
+		var ledger = ledger(player);
+		var species = choices.get(player.level().getRandom().nextInt(choices.size()));
+		return deliverEgg(player, materials, () -> ledger.issueDormantEgg(view.facilityId, species));
+	}
+
+	public static boolean decideVisit(ServerPlayer player, BlockPos station, UUID visitId, boolean approve) {
+		var view = matching(player, station, Kind.CONTROL_CONSOLE);
+		if (view == null) {
+			return false;
+		}
+		var ledger = ledger(player);
+		if (!approve) {
+			return ledger.rejectVisit(view.facilityId, visitId);
+		}
+		var visit = view.facility.intake().visit().filter(value -> value.id().equals(visitId)).orElse(null);
+		if (visit == null || !eligibleVisitUnit(player.level(), ledger, view.facilityId, visit.unit(), visit.definition())) {
+			return false;
+		}
+		return deliverEgg(player, Map.of(), () -> ledger.approveVisit(view.facilityId, visitId));
+	}
+
+	private static Optional<UUID> vacantUnit(ServerLevel level, FacilitySavedData ledger, UUID facility,
+	                                         ResourceKey<AbnormalityDefinition> species) {
+		for (var position : ledger.corePositions(facility)) {
+			if (position.dimension().equals(level.dimension()) && level.isLoaded(position.pos())
+					&& level.getBlockEntity(position.pos()) instanceof ContainmentCoreBlockEntity core
+					&& eligibleVisitUnit(level, ledger, facility, core.unitId(), species)) {
+				return Optional.of(core.unitId());
+			}
+		}
+		return Optional.empty();
+	}
+
+	private static boolean eligibleVisitUnit(ServerLevel level, FacilitySavedData ledger, UUID facility, UUID unit,
+	                                         ResourceKey<AbnormalityDefinition> species) {
+		var core = loadedCore(level, ledger, unit);
+		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
+		if (core == null || core.specimenId() != null || !facility.equals(core.facilityId())
+				|| definition == null || !ledger.hasContainmentCapacity(facility, null)) {
+			return false;
+		}
+		var seed = core.getBlockPos().relative(core.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING));
+		var room = ContainmentRoomValidator.validate(level, seed, definition.dangerLevel());
+		return room.status() == ContainmentRoomStatus.SEALED_STABLE || room.status() == ContainmentRoomStatus.SEALED_UNSTABLE;
+	}
+
+	private static boolean deliverEgg(ServerPlayer player, Map<Integer, Integer> materials,
+	                                  Supplier<Optional<DormantEggData>> issue) {
+		var inventory = player.getInventory();
+		var destination = planDelivery(inventory::getItem, Inventory.INVENTORY_SIZE, inventory.getMaxStackSize(), materials,
+				new ItemStack(LcItems.DORMANT_EGG.get())).orElse(null);
+		if (destination == null) {
+			return false;
+		}
+		var egg = issue.get().orElse(null);
+		if (egg == null) {
+			return false;
+		}
+		materials.forEach((slot, count) -> inventory.getItem(slot).shrink(count));
+		inventory.setItem(destination.slot(), DormantEggItem.create(egg));
+		inventory.setChanged();
+		return true;
 	}
 
 	public static boolean settleShift(ServerPlayer player, BlockPos station) {
@@ -120,21 +291,7 @@ public class FacilityStations {
 
 	public static boolean claimExtraction(ServerPlayer player, BlockPos station, int index, long revision) {
 		var view = matching(player, station, Kind.CONTROL_CONSOLE);
-		if (view == null) {
-			return false;
-		}
-		var destination = extractionDelivery(player).orElse(null);
-		if (destination == null) {
-			return false;
-		}
-		var egg = ledger(player).selectExtraction(view.facilityId, index, revision).orElse(null);
-		if (egg == null) {
-			return false;
-		}
-		var inventory = player.getInventory();
-		inventory.setItem(destination.slot(), DormantEggItem.create(egg));
-		inventory.setChanged();
-		return true;
+		return view != null && deliverEgg(player, Map.of(), () -> ledger(player).selectExtraction(view.facilityId, index, revision));
 	}
 
 	private static Optional<Delivery> extractionDelivery(ServerPlayer player) {
@@ -162,7 +319,16 @@ public class FacilityStations {
 	public static boolean unlock(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,
 	                             Identifier stage) {
 		var view = resolve(player, station).orElse(null);
-		return view != null && hasSpecies(view, species) && ledger(player).tryUnlockResearch(view.facilityId, species, stage);
+		if (view == null || !hasSpecies(view, species) || !ledger(player).tryUnlockResearch(view.facilityId, species, stage)) {
+			return false;
+		}
+		for (var specimen : view.facility.specimens().values()) {
+			if (specimen.definition().equals(species)
+					&& specimen.entity().map(player.level()::getEntity).orElse(null) instanceof StandInAbnormalityEntity standIn) {
+				ContainmentEvents.sendArchiveName(player, standIn);
+			}
+		}
+		return true;
 	}
 
 	public static boolean research(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,
@@ -202,7 +368,10 @@ public class FacilityStations {
 		for (var ingredient : blueprint.ingredients()) {
 			needed.merge(ingredient.item(), (long) ingredient.count(), Math::addExact);
 		}
+		return allocateMaterials(inventory, needed);
+	}
 
+	static Map<Integer, Integer> allocateMaterials(Inventory inventory, Map<Item, Long> needed) {
 		var slots = new LinkedHashMap<Integer, Integer>();
 		for (int slot = 0; slot < Inventory.INVENTORY_SIZE && !needed.isEmpty(); slot++) {
 			var stack = inventory.getItem(slot);
@@ -266,7 +435,7 @@ public class FacilityStations {
 				|| view.facility.specimens().values().stream().anyMatch(specimen -> specimen.definition().equals(species));
 	}
 
-	private static View matching(ServerPlayer player, BlockPos position, Kind kind) {
+	static View matching(ServerPlayer player, BlockPos position, Kind kind) {
 		return resolve(player, position).filter(view -> view.kind == kind).orElse(null);
 	}
 

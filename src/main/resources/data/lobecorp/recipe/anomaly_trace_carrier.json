@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:paper",
+    "lobecorp:echo_shard",
+    "lobecorp:echo_shard"
+  ],
+  "result": {
+    "id": "lobecorp:anomaly_trace_carrier"
+  }
+}

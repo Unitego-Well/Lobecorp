@@ -5,6 +5,8 @@ import com.mojang.serialization.DataResult;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -13,12 +15,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
-import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.containment.room.IContainmentDoorBlock;
+import org.unitego.lobecorp.world.containment.room.QliphothSuppressorBlock;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 
 import java.util.HashMap;
@@ -33,6 +38,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -51,7 +57,8 @@ public class FacilitySavedData extends SavedData {
 			NON_NEGATIVE_LONG.optionalFieldOf("revision", 0L).forGetter(FacilitySavedData::revision),
 			Codec.unboundedMap(UUID_KEY, Unit.CODEC).optionalFieldOf("units", Map.of()).forGetter(data -> data.units),
 			POSITIONS.optionalFieldOf("doors_to_reset", Set.of()).forGetter(data -> data.doorsToReset),
-			ENTITY_IDS.optionalFieldOf("retired_entities", Set.of()).forGetter(data -> data.retiredEntities)
+			ENTITY_IDS.optionalFieldOf("retired_entities", Set.of()).forGetter(data -> data.retiredEntities),
+			GateCleanup.CODEC.listOf().optionalFieldOf("gate_cleanup", List.of()).forGetter(data -> List.copyOf(data.gateCleanup.values()))
 	).apply(instance, FacilitySavedData::new));
 	private static final SavedDataType<FacilitySavedData> TYPE =
 			new SavedDataType<>(Lobecorp.id("containment_facilities"), FacilitySavedData::new, CODEC);
@@ -61,12 +68,13 @@ public class FacilitySavedData extends SavedData {
 	private final Map<UUID, Unit> units;
 	private final Set<GlobalPos> doorsToReset;
 	private final Set<UUID> retiredEntities;
+	private final Map<GlobalPos, GateCleanup> gateCleanup = new HashMap<>();
 	private long revision;
 	private Function<ResourceKey<AbnormalityDefinition>, AbnormalityDefinition> definitions =
 			key -> LcRegistries.ABNORMALITY.getValue(key.identifier());
 
 	public FacilitySavedData() {
-		this(Map.of(), List.of(), 0L, Map.of(), Set.of(), Set.of());
+		this(Map.of(), List.of(), 0L, Map.of(), Set.of(), Set.of(), List.of());
 	}
 
 	protected FacilitySavedData(Function<ResourceKey<AbnormalityDefinition>, AbnormalityDefinition> definitions) {
@@ -75,7 +83,8 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	private FacilitySavedData(Map<UUID, Facility> facilities, List<WildSlot> wildSlots, long revision,
-	                          Map<UUID, Unit> units, Set<GlobalPos> doorsToReset, Set<UUID> retiredEntities) {
+	                          Map<UUID, Unit> units, Set<GlobalPos> doorsToReset, Set<UUID> retiredEntities,
+	                          List<GateCleanup> gateCleanup) {
 		this.facilities = new HashMap<>(facilities);
 		for (var slot : wildSlots) {
 			this.wildSlots.put(slot.region, slot);
@@ -85,6 +94,62 @@ public class FacilitySavedData extends SavedData {
 		this.units = new HashMap<>(units);
 		this.doorsToReset = new HashSet<>(doorsToReset);
 		this.retiredEntities = new HashSet<>(retiredEntities);
+		gateCleanup.forEach(entry -> this.gateCleanup.put(entry.target(), entry));
+	}
+
+	public void queueGateCleanup(GateCleanup entry) {
+		if (gateCleanup.putIfAbsent(entry.target(), entry) == null) {
+			changed();
+		}
+	}
+
+	public List<GateCleanup> gateCleanup(ResourceKey<Level> dimension, ChunkPos chunk) {
+		return gateCleanup.values().stream().filter(entry -> entry.target().dimension().equals(dimension)
+				&& ChunkPos.containing(entry.target().pos()).equals(chunk)).toList();
+	}
+
+	public boolean hasGateCleanup(GlobalPos target) {
+		return gateCleanup.containsKey(target) || gateCleanup.values().stream().anyMatch(entry -> entry.anchor().equals(target));
+	}
+
+	public void completeGateCleanup(GateCleanup entry) {
+		if (gateCleanup.remove(entry.target(), entry)) {
+			changed();
+		}
+	}
+
+	public static final class GateCleanup {
+		private static final Codec<GateCleanup> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				GlobalPos.CODEC.fieldOf("anchor").forGetter(GateCleanup::anchor),
+				BlockPos.CODEC.fieldOf("cell").forGetter(entry -> entry.target().pos()),
+				Direction.CODEC.fieldOf("facing").forGetter(GateCleanup::facing),
+				Codec.intRange(0, 5).fieldOf("part").forGetter(GateCleanup::part),
+				Codec.BOOL.optionalFieldOf("drop_controller", false).forGetter(GateCleanup::drop),
+				UUIDUtil.CODEC.optionalFieldOf("unit").forGetter(GateCleanup::unit)
+		).apply(instance, GateCleanup::new));
+
+		private final GlobalPos anchor;
+		private final GlobalPos target;
+		private final Direction facing;
+		private final int part;
+		private final boolean drop;
+		private final Optional<UUID> unit;
+
+		public GateCleanup(GlobalPos anchor, BlockPos position, Direction facing, int part, boolean drop, Optional<UUID> unit) {
+			this.anchor = anchor;
+			target = GlobalPos.of(anchor.dimension(), position);
+			this.facing = facing;
+			this.part = part;
+			this.drop = drop;
+			this.unit = unit;
+		}
+
+		public GlobalPos anchor() { return anchor; }
+		public GlobalPos target() { return target; }
+		public Direction facing() { return facing; }
+		public int part() { return part; }
+		public boolean drop() { return drop; }
+		public Optional<UUID> unit() { return unit; }
 	}
 
 	public static FacilitySavedData get(MinecraftServer server) {
@@ -99,13 +164,23 @@ public class FacilitySavedData extends SavedData {
 		return Optional.ofNullable(facilities.get(facilityId));
 	}
 
+	public Optional<AbnormalityDefinition> definition(SpecimenData specimen) {
+		return Optional.ofNullable(definitions.apply(specimen.definition()));
+	}
+
+	public List<UUID> heldTools() {
+		return facilities.values().stream().flatMap(facility -> facility.specimens.entrySet().stream())
+				.filter(entry -> entry.getValue().behavior().holder().isPresent())
+				.map(Map.Entry::getKey).toList();
+	}
+
 	public boolean hasUnit(UUID unitId) {
 		return units.containsKey(unitId);
 	}
 
 	public void registerUnit(UUID unitId, UUID facilityId, GlobalPos position) {
 		if (!units.containsKey(unitId)) {
-			units.put(unitId, new Unit(facilityId, position, Set.of(), Map.of(), Map.of(), Set.of()));
+			units.put(unitId, new Unit(facilityId, position, Set.of(), Map.of(), Map.of(), Set.of(), 0));
 			changed();
 		}
 	}
@@ -197,9 +272,12 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	public boolean canOpenDoor(GlobalPos door, Predicate<GlobalPos> partnerClosed) {
+		return airlockPartner(door).map(partnerClosed::test).orElse(true);
+	}
+
+	public Optional<GlobalPos> airlockPartner(GlobalPos door) {
 		var unit = doorUnit(door).map(units::get).orElse(null);
-		var partner = unit == null ? null : unit.airlocks.get(door);
-		return partner == null || partnerClosed.test(partner);
+		return Optional.ofNullable(unit == null ? null : unit.airlocks.get(door));
 	}
 
 	public boolean bindAlarm(UUID unitId, GlobalPos position) {
@@ -231,10 +309,15 @@ public class FacilitySavedData extends SavedData {
 
 	public boolean damageDoor(ServerLevel level, GlobalPos position, int amount) {
 		if (!position.dimension().equals(level.dimension()) || !level.isLoaded(position.pos())
-				|| !(level.getBlockState(position.pos()).getBlock() instanceof AirtightDoorBlock door)) {
+				|| !(level.getBlockState(position.pos()).getBlock() instanceof IContainmentDoorBlock door)) {
 			return false;
 		}
-		return damageDoor(position, door.maxDurability(), amount);
+		var state = level.getBlockState(position.pos());
+		var anchor = door.resolveControllerPos(level, position.pos(), state);
+		if (!level.isLoaded(anchor) || !(level.getBlockState(anchor).getBlock() instanceof IContainmentDoorBlock controller)) {
+			return false;
+		}
+		return damageDoor(GlobalPos.of(position.dimension(), anchor), controller.maxDurability(), amount);
 	}
 
 	protected boolean damageDoor(GlobalPos position, int maximum, int amount) {
@@ -413,7 +496,7 @@ public class FacilitySavedData extends SavedData {
 		}
 
 		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0, 0,
-				List.of(), 0, 0, 0, false, Optional.empty()));
+				List.of(), 0, 0, 0, false, Optional.empty(), Optional.empty()));
 		changed();
 		return true;
 	}
@@ -471,6 +554,11 @@ public class FacilitySavedData extends SavedData {
 
 	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
 	                             int positiveBoxes, int qliphothDelta) {
+		return trySettleWork(facilityId, unitId, specimenId, expectedClaimVersion, positiveBoxes, qliphothDelta, 0, false);
+	}
+
+	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
+	                             int positiveBoxes, int qliphothDelta, long now, boolean poweredSuppressor) {
 		var facility = facilities.get(facilityId);
 		var unit = units.get(unitId);
 		var specimen = facility == null ? null : facility.specimens.get(specimenId);
@@ -488,7 +576,8 @@ public class FacilitySavedData extends SavedData {
 			return false;
 		}
 
-		int counter = (int) Math.clamp((long) specimen.qliphoth() + qliphothDelta, 0L, (long) definition.qliphothLimit());
+		int delta = suppressCounterDecrease(unit, specimen.qliphoth(), qliphothDelta, now, poweredSuppressor);
+		int counter = (int) Math.clamp((long) specimen.qliphoth() + delta, 0L, (long) definition.qliphothLimit());
 		var nextSpecimen = specimen.withWorkResult(counter, revision + 1);
 		if (positiveBoxes > 0) {
 			facility.research.put(specimen.definition(), research.award(positiveBoxes));
@@ -497,6 +586,19 @@ public class FacilitySavedData extends SavedData {
 		facility.specimens.put(specimenId, nextSpecimen);
 		changed();
 		return true;
+	}
+
+	private static int suppressCounterDecrease(Unit unit, int counter, int delta, long now, boolean powered) {
+		if (unit != null && powered && counter > 0 && delta < 0 && now >= unit.suppressorCooldown) {
+			unit.suppressorCooldown = now + Math.min(QliphothSuppressorBlock.COOLDOWN_TICKS, Long.MAX_VALUE - now);
+			return delta + 1;
+		}
+		return delta;
+	}
+
+	public long suppressorCooldown(UUID unitId) {
+		var unit = units.get(unitId);
+		return unit == null ? 0 : unit.suppressorCooldown;
 	}
 
 	public boolean tryUnlockResearch(UUID facilityId, ResourceKey<AbnormalityDefinition> species, Identifier stageId) {
@@ -577,7 +679,7 @@ public class FacilitySavedData extends SavedData {
 			}
 			specimen.entity().ifPresent(retired::add);
 			var definition = definitions.apply(specimen.definition());
-			boolean physical = definition == null || definition.entityType().isPresent();
+			boolean physical = definition == null || definition.canBreach();
 			int counter = definition == null ? specimen.qliphoth() : definition.qliphothLimit();
 			boolean validUnit = specimen.unitId().flatMap(this::unitFacility).filter(facilityId::equals).isPresent();
 			var recovery = validUnit
@@ -599,12 +701,24 @@ public class FacilitySavedData extends SavedData {
 		facility.meltdownLevel = 0;
 		facility.ordealTriggeredInShift = false;
 		facility.activeOrdealId = Optional.empty();
+		facility.intake = new FacilityIntakeState(Optional.empty(), facility.intake.activeArchive());
 		facility.specimens.replaceAll((id, specimen) -> specimen.meltdownExpireGameTime() == 0
 				? specimen : specimen.withMeltdown(0));
 	}
 
 	public List<UUID> tickMeltdowns(long gameTime, int intervalTicks, int durationTicks, long penalty) {
+		return tickMeltdowns(gameTime, intervalTicks, durationTicks, penalty, ignored -> {});
+	}
+
+	public List<UUID> tickMeltdowns(long gameTime, int intervalTicks, int durationTicks, long penalty,
+	                               Consumer<UUID> onCounterZero) {
+		return tickMeltdowns(gameTime, intervalTicks, durationTicks, penalty, onCounterZero, ignored -> false);
+	}
+
+	public List<UUID> tickMeltdowns(long gameTime, int intervalTicks, int durationTicks, long penalty,
+	                               Consumer<UUID> onCounterZero, Predicate<GlobalPos> poweredSuppressor) {
 		var breached = new ArrayList<UUID>();
+		var counterZero = new ArrayList<UUID>();
 		for (var facility : facilities.values()) {
 			if (!facility.shiftActive) {
 				continue;
@@ -617,8 +731,14 @@ public class FacilitySavedData extends SavedData {
 					continue;
 				}
 				facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty);
-				int counter = Math.max(0, specimen.qliphoth() - 1);
+				var unit = specimen.unitId().map(units::get).orElse(null);
+				int delta = suppressCounterDecrease(unit, specimen.qliphoth(), -1, gameTime,
+						unit != null && poweredSuppressor.test(unit.position));
+				int counter = Math.max(0, specimen.qliphoth() + delta);
 				entry.setValue(specimen.withMeltdown(0).withWorkResult(counter, revision + 1));
+				if (specimen.qliphoth() > 0 && counter == 0) {
+					counterZero.add(entry.getKey());
+				}
 				if (counter == 0 && breach(facility, entry, 0)) {
 					breached.add(entry.getKey());
 				}
@@ -644,6 +764,7 @@ public class FacilitySavedData extends SavedData {
 				changed();
 			}
 		}
+		counterZero.forEach(onCounterZero);
 		return List.copyOf(breached);
 	}
 
@@ -660,7 +781,8 @@ public class FacilitySavedData extends SavedData {
 	public boolean markOrdealStarted(UUID facilityId, UUID instanceId) {
 		var facility = facilities.get(facilityId);
 		if (facility == null || !facility.shiftActive || facility.ordealTriggeredInShift
-				|| facilities.values().stream().anyMatch(other -> other.activeOrdealId.filter(instanceId::equals).isPresent())) {
+				|| facilities.values().stream().anyMatch(other -> other.activeOrdealId.filter(instanceId::equals).isPresent()
+				|| other.intake.activeArchive().filter(instanceId::equals).isPresent())) {
 			return false;
 		}
 		facility.ordealTriggeredInShift = true;
@@ -725,9 +847,18 @@ public class FacilitySavedData extends SavedData {
 			return Optional.empty();
 		}
 		var key = facility.extractionChoices.get(index);
-		var definition = definitions.apply(key);
-		if (definition == null) {
+		if (definitions.apply(key) == null) {
 			refundMissingExtraction(facilityId);
+			return Optional.empty();
+		}
+		var egg = issueDormantEgg(facilityId, key);
+		egg.ifPresent(ignored -> clearExtraction(facility));
+		return egg;
+	}
+
+	public Optional<DormantEggData> issueDormantEgg(UUID facilityId, ResourceKey<AbnormalityDefinition> key) {
+		var definition = definitions.apply(key);
+		if (!facilities.containsKey(facilityId) || definition == null || revision == Long.MAX_VALUE) {
 			return Optional.empty();
 		}
 		var id = UUID.randomUUID();
@@ -736,8 +867,66 @@ public class FacilitySavedData extends SavedData {
 		if (!addSpecimen(facilityId, id, specimen)) {
 			return Optional.empty();
 		}
-		clearExtraction(facility);
 		return Optional.of(new DormantEggData(key, id, specimen.claimVersion(), false, Optional.empty()));
+	}
+
+	public boolean offerVisit(UUID facilityId, FacilityIntakeState.Visit visit) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || !facility.shiftActive || facility.intake.visit().isPresent()
+				|| unitFacility(visit.unit()).filter(facilityId::equals).isEmpty() || definitions.apply(visit.definition()) == null) {
+			return false;
+		}
+		facility.intake = new FacilityIntakeState(Optional.of(visit), facility.intake.activeArchive());
+		changed();
+		return true;
+	}
+
+	public Optional<DormantEggData> approveVisit(UUID facilityId, UUID visitId) {
+		var facility = facilities.get(facilityId);
+		var visit = facility == null ? null : facility.intake.visit().filter(value -> value.id().equals(visitId)).orElse(null);
+		if (visit == null || !facility.shiftActive || unitFacility(visit.unit()).filter(facilityId::equals).isEmpty()) {
+			return Optional.empty();
+		}
+		var egg = issueDormantEgg(facilityId, visit.definition());
+		egg.ifPresent(ignored -> facility.intake = new FacilityIntakeState(Optional.empty(), facility.intake.activeArchive()));
+		return egg;
+	}
+
+	public boolean rejectVisit(UUID facilityId, UUID visitId) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || facility.intake.visit().filter(visit -> visit.id().equals(visitId)).isEmpty()) {
+			return false;
+		}
+		facility.intake = new FacilityIntakeState(Optional.empty(), facility.intake.activeArchive());
+		changed();
+		return true;
+	}
+
+	public boolean markArchiveStarted(UUID facilityId, UUID event) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || facility.intake.activeArchive().isPresent()
+				|| facilities.values().stream().anyMatch(other -> other.activeOrdealId.filter(event::equals).isPresent()
+				|| other.intake.activeArchive().filter(event::equals).isPresent())) {
+			return false;
+		}
+		facility.intake = new FacilityIntakeState(facility.intake.visit(), Optional.of(event));
+		changed();
+		return true;
+	}
+
+	public boolean clearArchive(UUID event) {
+		for (var facility : facilities.values()) {
+			if (facility.intake.activeArchive().filter(event::equals).isPresent()) {
+				facility.intake = new FacilityIntakeState(facility.intake.visit(), Optional.empty());
+				changed();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public List<UUID> activeArchives() {
+		return facilities.values().stream().flatMap(facility -> facility.intake.activeArchive().stream()).toList();
 	}
 
 	private static void clearExtraction(Facility facility) {
@@ -774,7 +963,7 @@ public class FacilitySavedData extends SavedData {
 	private boolean breach(Facility facility, Map.Entry<UUID, SpecimenData> entry, long penalty) {
 		var specimen = entry.getValue();
 		var definition = definitions.apply(specimen.definition());
-		boolean physical = definition != null && definition.entityType().isPresent();
+		boolean physical = definition != null && definition.canBreach();
 		if (!physical) {
 			facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty);
 		}
@@ -871,7 +1060,8 @@ public class FacilitySavedData extends SavedData {
 				POSITIONS.fieldOf("doors").forGetter(unit -> unit.doors),
 				AIRLOCKS.optionalFieldOf("airlocks", Map.of()).forGetter(unit -> unit.airlocks),
 				DAMAGE.optionalFieldOf("door_damage", Map.of()).forGetter(unit -> unit.damage),
-				POSITIONS.optionalFieldOf("alarms", Set.of()).forGetter(unit -> unit.alarms)
+				POSITIONS.optionalFieldOf("alarms", Set.of()).forGetter(unit -> unit.alarms),
+				NON_NEGATIVE_LONG.optionalFieldOf("suppressor_cooldown", 0L).forGetter(unit -> unit.suppressorCooldown)
 		).apply(instance, Unit::new));
 
 		private static <T> Codec<Map<GlobalPos, T>> doorEntries(Codec<T> value) {
@@ -890,15 +1080,17 @@ public class FacilitySavedData extends SavedData {
 		private final Map<GlobalPos, GlobalPos> airlocks;
 		private final Map<GlobalPos, Integer> damage;
 		private final Set<GlobalPos> alarms;
+		private long suppressorCooldown;
 
 		private Unit(UUID facilityId, GlobalPos position, Set<GlobalPos> doors, Map<GlobalPos, GlobalPos> airlocks,
-		             Map<GlobalPos, Integer> damage, Set<GlobalPos> alarms) {
+		             Map<GlobalPos, Integer> damage, Set<GlobalPos> alarms, long suppressorCooldown) {
 			this.facilityId = facilityId;
 			this.position = position;
 			this.doors = new HashSet<>(doors);
 			this.airlocks = new HashMap<>(airlocks);
 			this.damage = new HashMap<>(damage);
 			this.alarms = new HashSet<>(alarms);
+			this.suppressorCooldown = suppressorCooldown;
 		}
 	}
 
@@ -922,7 +1114,8 @@ public class FacilitySavedData extends SavedData {
 				NON_NEGATIVE_LONG.optionalFieldOf("extraction_paid_cost", 0L).forGetter(facility -> facility.extractionPaidCost),
 				Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("meltdown_level", 0).forGetter(Facility::meltdownLevel),
 				Codec.BOOL.optionalFieldOf("ordeal_triggered", false).forGetter(Facility::ordealTriggeredInShift),
-				UUIDUtil.CODEC.optionalFieldOf("active_ordeal").forGetter(Facility::activeOrdealId)
+				UUIDUtil.CODEC.optionalFieldOf("active_ordeal").forGetter(Facility::activeOrdealId),
+				FacilityIntakeState.CODEC.optionalFieldOf("intake").forGetter(facility -> Optional.of(facility.intake))
 		).apply(instance, Facility::new));
 
 		private final UUID supervisor;
@@ -939,12 +1132,14 @@ public class FacilitySavedData extends SavedData {
 		private int meltdownLevel;
 		private boolean ordealTriggeredInShift;
 		private Optional<UUID> activeOrdealId;
+		private FacilityIntakeState intake;
 
 		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
 		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy,
 		                 boolean shiftActive, long energyTarget, long nextMeltdownGameTime,
 		                 List<ResourceKey<AbnormalityDefinition>> extractionChoices, long extractionRevision, long extractionPaidCost,
-		                 int meltdownLevel, boolean ordealTriggeredInShift, Optional<UUID> activeOrdealId) {
+		                 int meltdownLevel, boolean ordealTriggeredInShift, Optional<UUID> activeOrdealId,
+		                 Optional<FacilityIntakeState> intake) {
 			this.supervisor = Objects.requireNonNull(supervisor);
 			this.research = new HashMap<>(research);
 			this.specimens = new HashMap<>(specimens);
@@ -959,6 +1154,11 @@ public class FacilitySavedData extends SavedData {
 			this.meltdownLevel = meltdownLevel;
 			this.ordealTriggeredInShift = ordealTriggeredInShift;
 			this.activeOrdealId = activeOrdealId;
+			this.intake = intake.orElseGet(FacilityIntakeState::empty);
+		}
+
+		public FacilityIntakeState intake() {
+			return intake;
 		}
 
 		public List<ResourceKey<AbnormalityDefinition>> extractionChoices() { return extractionChoices; }

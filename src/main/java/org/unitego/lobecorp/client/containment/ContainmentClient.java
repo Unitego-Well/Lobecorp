@@ -230,6 +230,7 @@ public class ContainmentClient {
 			case TERMINAL -> ContainmentUiTranslationKeys.UNIT;
 			case CONTROL_CONSOLE -> ContainmentUiTranslationKeys.CONTROL;
 			case RESEARCH_BENCH -> ContainmentUiTranslationKeys.RESEARCH;
+			case SPECIAL_ARCHIVE -> ContainmentUiTranslationKeys.ARCHIVE;
 		};
 	}
 }

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.registry.translation;
 
+import org.unitego.lobecorp.world.containment.work.WorkSnapshot.Phase;
+
 import org.unitego.lobecorp.world.containment.WorkType;
 
 import static org.unitego.lobecorp.registry.translation.TranslationRegistry.register;
@@ -40,6 +42,20 @@ public interface ContainmentUiTranslationKeys {
 	String UNIT_NUMBER = register("screen.lobecorp.containment.unit_number", "Unit · %s", "单元编号 · %s");
 	String QLIPHOTH = register("screen.lobecorp.containment.qliphoth", "Qliphoth counter · %s", "逆卡巴拉计数 · %s");
 	String UNKNOWN = register("screen.lobecorp.containment.unknown", "Unidentified specimen", "未识别标本");
+	String ARCHIVE = register("screen.lobecorp.containment.archive", "Special Archive", "特殊档案");
+	String ARCHIVE_ACTIVE = register("screen.lobecorp.containment.archive_active", "An archive challenge is active", "特殊档案挑战正在进行");
+	String ARCHIVE_NO_HISTORY = register("screen.lobecorp.containment.archive_no_history", "Unlock a research entry to recall it", "解锁研究条目后可开启回忆");
+	String ARCHIVE_MEMORY = register("screen.lobecorp.containment.archive_memory", "Start archive recall", "启动档案回忆");
+	String ARCHIVE_TRACE = register("screen.lobecorp.containment.archive_trace", "Deduce trace (1 carrier)", "痕迹反推（消耗 1 个载体）");
+	String ARCHIVE_MIRROR = register("screen.lobecorp.containment.archive_mirror", "Enter mirror world", "进入镜世界");
+	String EXCHANGE_EMERALDS = register("screen.lobecorp.containment.exchange_emeralds", "Exchange 16 emeralds for a dormant egg", "用 16 颗绿宝石兑换休眠卵");
+	String EXCHANGE_TRACE = register("screen.lobecorp.containment.exchange_trace", "Exchange a trace carrier for a dormant egg", "用痕迹载体兑换休眠卵");
+	String VISIT_DISGUISE = register("screen.lobecorp.containment.visit_disguise", "A visitor is requesting a temporary guest room.", "一名来访者申请临时客房。");
+	String VISIT_APPROVE = register("screen.lobecorp.containment.visit_approve", "Approve visit", "批准造访");
+	String VISIT_REJECT = register("screen.lobecorp.containment.visit_reject", "Reject visit", "拒绝造访");
+	String EMPLOYEE_HIRE = register("screen.lobecorp.containment.employee_hire", "Hire employee (8 emeralds)", "招募员工（8 颗绿宝石）");
+	String EMPLOYEE_ASSIGN = register("screen.lobecorp.containment.employee_assign", "Assign %s · %s", "分配 %s · %s");
+	String EMPLOYEE_LOG = register("screen.lobecorp.containment.employee_log", "%s · %s · %s positive boxes · %s", "%s · %s · %s 个正能量盒 · %s");
 	String NO_SPECIMEN = register("screen.lobecorp.containment.no_specimen", "No specimen", "无标本");
 	String MONITOR = register("screen.lobecorp.containment.monitor", "%s · %s", "%s · %s");
 	String CONTAINED = register("screen.lobecorp.containment.contained", "Contained", "已收容");
@@ -76,6 +92,16 @@ public interface ContainmentUiTranslationKeys {
 	String WORK_CANCELLED = register("hud.lobecorp.containment.cancelled", "Work cancelled", "工作已取消");
 	String WORK_DIED = register("hud.lobecorp.containment.died", "Work ended on death", "工作因死亡中止");
 	String WORK_SHIFT_ENDED = register("hud.lobecorp.containment.shift_ended", "Shift ended", "班次结束");
+
+	static String employeePhase(Phase phase) {
+		return switch (phase) {
+			case COMPLETED -> WORK_COMPLETED;
+			case LEFT -> WORK_LEFT;
+			case DIED -> WORK_DIED;
+			case SHIFT_ENDED -> WORK_SHIFT_ENDED;
+			default -> WORK_CANCELLED;
+		};
+	}
 	String WORK_GRADE = register("hud.lobecorp.containment.grade", "%s · %s", "%s · %s");
 	String GRADE_GOOD = register("hud.lobecorp.containment.good", "Good", "优");
 	String GRADE_NORMAL = register("hud.lobecorp.containment.normal", "Normal", "良");

@@ -50,7 +50,7 @@ public class VirtueUtil {
 	}
 
 	public static boolean meets(LivingEntity entity, VirtueType type, VirtueRating required) {
-		return rating(entity, type).ordinal() >= required.ordinal();
+		return rating(entity, type).wireId() >= required.wireId();
 	}
 
 	public static void refresh(LivingEntity entity) {

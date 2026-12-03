@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc.containment;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -32,15 +33,15 @@ public record ContainmentStationPayload(UUID session, int revision, boolean open
 		buffer.writeVarInt(payload.revision());
 		buffer.writeBoolean(payload.open());
 		buffer.writeBoolean(payload.available());
-		buffer.writeEnum(payload.kind());
-		buffer.writeEnum(payload.tab());
+		LcWireEnums.STATION.write(buffer, payload.kind());
+		LcWireEnums.STATION_TAB.write(buffer, payload.tab());
 		ROWS.encode(buffer, payload.rows());
 	}
 
 	private static ContainmentStationPayload decode(RegistryFriendlyByteBuf buffer) {
 		return new ContainmentStationPayload(UUIDUtil.STREAM_CODEC.decode(buffer), buffer.readVarInt(),
-				buffer.readBoolean(), buffer.readBoolean(), buffer.readEnum(FacilityStations.Kind.class),
-				buffer.readEnum(Tab.class), ROWS.decode(buffer));
+				buffer.readBoolean(), buffer.readBoolean(), LcWireEnums.STATION.read(buffer),
+				LcWireEnums.STATION_TAB.read(buffer), ROWS.decode(buffer));
 	}
 
 	@Override

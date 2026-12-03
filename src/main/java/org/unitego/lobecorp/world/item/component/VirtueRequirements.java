@@ -66,7 +66,7 @@ public record VirtueRequirements(List<Rule> rules) {
 
 	private static int rating(LivingEntity entity, Target target) {
 		if (target != Target.COMPOSITE) {
-			return Virtues.rating(entity, target.virtue()).ordinal() + 1;
+			return Virtues.rating(entity, target.virtue()).wireId();
 		}
 
 		return compositeRating(entity, false);
@@ -76,7 +76,7 @@ public record VirtueRequirements(List<Rule> rules) {
 		int total = 0;
 		for (var virtue : VirtueType.values()) {
 			var rating = legacy ? VirtueRating.of(legacyRatingValue(entity, virtue)) : Virtues.rating(entity, virtue);
-			total += rating.ordinal() + 1;
+			total += rating.wireId();
 		}
 
 		return total >= 16 ? 5 : Math.clamp(total / 3, 1, 4);
@@ -249,7 +249,7 @@ public record VirtueRequirements(List<Rule> rules) {
 					throw new IllegalArgumentException("需求值必须是有限非负数");
 				}
 				if (scale == Scale.RATING
-						&& (value < 1 || value > VirtueRating.values().length || value != Math.rint(value))) {
+						&& (value < VirtueRating.I.wireId() || value > VirtueRating.EX.wireId() || value != Math.rint(value))) {
 					throw new IllegalArgumentException("需求评级必须为 1～6 的整数");
 				}
 			}
@@ -282,7 +282,7 @@ public record VirtueRequirements(List<Rule> rules) {
 
 		private String displayValue(double value) {
 			if (scale == Scale.RATING) {
-				return VirtueRating.values()[(int) value - 1].name();
+				return VirtueRating.byWireId((int) value).name();
 			}
 
 			return Double.toString(value);
@@ -323,7 +323,7 @@ public record VirtueRequirements(List<Rule> rules) {
 				throw new IllegalArgumentException("旧需求值不能为负数");
 			}
 			if (value != 0) {
-				rule(Rule.atLeast(target, value <= VirtueRating.values().length ? Scale.RATING : Scale.RAW_VALUE, value));
+				rule(Rule.atLeast(target, value <= VirtueRating.EX.wireId() ? Scale.RATING : Scale.RAW_VALUE, value));
 			}
 
 			return this;

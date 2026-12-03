@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.ts;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -42,7 +43,7 @@ public record ConductorCommandPayload(Action action, String team, String otherTe
 	public static final StreamCodec<RegistryFriendlyByteBuf, ConductorCommandPayload> STREAM_CODEC = new StreamCodec<>() {
 		@Override
 		public @NonNull ConductorCommandPayload decode(@NonNull RegistryFriendlyByteBuf buffer) {
-			Action action = Action.values()[buffer.readVarInt()];
+			Action action = LcWireEnums.CONDUCTOR_ACTION.read(buffer);
 			String team = buffer.readUtf();
 			String otherTeam = buffer.readUtf();
 			int count = buffer.readVarInt();
@@ -61,19 +62,19 @@ public record ConductorCommandPayload(Action action, String team, String otherTe
 			double x = buffer.readDouble();
 			double y = buffer.readDouble();
 			double z = buffer.readDouble();
-			ConductorData.BehaviorState mode = ConductorData.BehaviorState.values()[buffer.readVarInt()];
+			ConductorData.BehaviorState mode = LcWireEnums.BEHAVIOR_STATE.read(buffer);
 			boolean flag = buffer.readBoolean();
 			String skill = buffer.readUtf();
 			int color = buffer.readInt();
-			TargetSelection targetSelection = TargetSelection.values()[buffer.readVarInt()];
+			TargetSelection targetSelection = LcWireEnums.TARGET_SELECTION.read(buffer);
 			return new ConductorCommandPayload(action, team, otherTeam, units, target, x, y, z,
-					mode, flag, skill, color, targetSelection, buffer.readEnum(ConductorData.FormationMode.class),
-					buffer.readEnum(ConductorData.CombatBehavior.class));
+					mode, flag, skill, color, targetSelection, LcWireEnums.FORMATION.read(buffer),
+					LcWireEnums.COMBAT_BEHAVIOR.read(buffer));
 		}
 
 		@Override
 		public void encode(@NonNull RegistryFriendlyByteBuf buffer, @NonNull ConductorCommandPayload payload) {
-			buffer.writeVarInt(payload.action.ordinal());
+			LcWireEnums.CONDUCTOR_ACTION.write(buffer, payload.action);
 			buffer.writeUtf(payload.team);
 			buffer.writeUtf(payload.otherTeam);
 			buffer.writeVarInt(payload.units.size());
@@ -86,13 +87,13 @@ public record ConductorCommandPayload(Action action, String team, String otherTe
 			buffer.writeDouble(payload.x);
 			buffer.writeDouble(payload.y);
 			buffer.writeDouble(payload.z);
-			buffer.writeVarInt(payload.mode.ordinal());
+			LcWireEnums.BEHAVIOR_STATE.write(buffer, payload.mode);
 			buffer.writeBoolean(payload.flag);
 			buffer.writeUtf(payload.skill);
 			buffer.writeInt(payload.color);
-			buffer.writeVarInt(payload.targetSelection.ordinal());
-			buffer.writeEnum(payload.formationMode);
-			buffer.writeEnum(payload.combatBehavior);
+			LcWireEnums.TARGET_SELECTION.write(buffer, payload.targetSelection);
+			LcWireEnums.FORMATION.write(buffer, payload.formationMode);
+			LcWireEnums.COMBAT_BEHAVIOR.write(buffer, payload.combatBehavior);
 		}
 	};
 	/// 单条指挥命令允许携带的单位数量上限，单位为 UUID 条目。

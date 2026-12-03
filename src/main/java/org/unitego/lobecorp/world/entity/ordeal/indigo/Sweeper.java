@@ -35,6 +35,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.*;
 import org.unitego.lobecorp.conductor.control.ConductorWork;
@@ -91,6 +92,7 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	private final LcMovementAnimationController movement = new LcMovementAnimationController();
 	private final SweeperAi ai = SweeperAi.create(this);
 	private long lastCombatGameTime;
+	private @Nullable HitboxEffectContext meleeContact;
 	@Nullable
 	private Entity entityTarget;
 
@@ -133,31 +135,31 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	/// 当前变种
 	public SweeperVariant getVariant() {
-		return SweeperVariant.values()[Math.floorMod(getEntityData().get(DATA_VARIANT), SweeperVariant.values().length)];
+		return SweeperVariant.byStoredId(getEntityData().get(DATA_VARIANT));
 	}
 
 	public void setVariant(SweeperVariant variant) {
-		getEntityData().set(DATA_VARIANT, variant.ordinal());
+		getEntityData().set(DATA_VARIANT, variant.wireId());
 	}
 
 	/// 生成时随机分配变种
 	@Override
 	public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnReason, @Nullable SpawnGroupData groupData) {
-		setVariant(SweeperVariant.values()[level.getRandom().nextInt(SweeperVariant.values().length)]);
+		setVariant(SweeperVariant.byStoredId(level.getRandom().nextInt(SweeperVariant.variantCount())));
 		return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
-		setVariant(SweeperVariant.values()[Math.floorMod(input.read("Variant", Codec.INT).orElse(0), SweeperVariant.values().length)]);
+		setVariant(SweeperVariant.byStoredId(input.read("Variant", Codec.INT).orElse(0)));
 		setBiomass(input.read(BIOMASS_SAVE_KEY, Codec.FLOAT).orElse(0.0F));
 	}
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
-		output.store("Variant", Codec.INT, getVariant().ordinal());
+		output.store("Variant", Codec.INT, getVariant().wireId());
 		output.store(BIOMASS_SAVE_KEY, Codec.FLOAT, getBiomass());
 	}
 
@@ -314,16 +316,37 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 			attribute.addOrUpdateTransientModifier(modifier);
 		}
 
-		boolean result = doHurtTarget(level, target);
-		if (attribute != null) {
-			attribute.removeModifier(ATTACK_MULTIPLIER);
+		try {
+			return doHurtTarget(level, target);
+		} finally {
+			if (attribute != null) {
+				attribute.removeModifier(ATTACK_MULTIPLIER);
+			}
 		}
-
-		return result;
 	}
 
 	public boolean doHurtTarget(ServerLevel level, LivingEntity target, float multiplier) {
 		return doHurtTarget(level, target, new AttributeModifier(ATTACK_MULTIPLIER, multiplier, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+	}
+
+	public boolean doHurtTarget(ServerLevel level, LivingEntity target, float multiplier, @Nullable HitboxEffectContext contact) {
+		var previous = meleeContact;
+		meleeContact = contact;
+		try {
+			return doHurtTarget(level, target, multiplier);
+		} finally {
+			meleeContact = previous;
+		}
+	}
+
+	public DamageSource consumeMeleeContact(Entity target, DamageSource source) {
+		var contact = meleeContact;
+		if (contact == null || contact.target() != target || source.getEntity() != this) {
+			return source;
+		}
+
+		meleeContact = null;
+		return contact.damageSource(source);
 	}
 
 	public void updateMovementSpeed() {

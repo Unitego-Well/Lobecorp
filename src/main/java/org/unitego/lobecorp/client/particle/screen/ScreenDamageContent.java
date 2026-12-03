@@ -44,7 +44,7 @@ public class ScreenDamageContent implements IScreenParticleContent {
 			case DamageParticlePayload.RATIONALITY_LOSS -> RATIONALITY_LOSS_STYLE;
 			case DamageParticlePayload.DAMAGE_SPIRIT -> SPIRIT_STYLE;
 			case DamageParticlePayload.DAMAGE_SOUL -> SOUL_STYLE;
-			case DamageParticlePayload.DAMAGE -> channel == LcDamageType.THE_SOUL.ordinal() ? HEALTH_STYLE : damageAppearance(channel);
+			case DamageParticlePayload.DAMAGE -> channel == LcDamageType.THE_SOUL.wireId() ? HEALTH_STYLE : damageAppearance(channel);
 			case DamageParticlePayload.RECOVERY -> RECOVERY_STYLE;
 			case DamageParticlePayload.RECOVERY_SOUL -> SOUL_RECOVERY_STYLE;
 			default -> damageAppearance(channel);
@@ -52,12 +52,8 @@ public class ScreenDamageContent implements IScreenParticleContent {
 	}
 
 	private static Appearance damageAppearance(int channel) {
-		var types = LcDamageType.values();
-		if (channel < 0 || channel >= types.length) {
-			return MAGIC_STYLE;
-		}
-
-		return switch (types[channel]) {
+		return switch (LcDamageType.byWireId(channel)) {
+			case null -> MAGIC_STYLE;
 			case PHYSICS -> PHYSICS_STYLE;
 			case SPIRIT -> SPIRIT_STYLE;
 			case EROSION -> EROSION_STYLE;

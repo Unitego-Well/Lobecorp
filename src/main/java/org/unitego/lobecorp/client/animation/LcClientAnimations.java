@@ -352,7 +352,7 @@ public class LcClientAnimations {
 		var snapshot = frame.current;
 		var values = snapshot.parameters();
 		var phase = values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE, 0.0).intValue();
-		if (phase == Phase.OUTPUT.ordinal()) {
+		if (phase == Phase.OUTPUT.wireId()) {
 			return 1;
 		}
 
@@ -362,11 +362,11 @@ public class LcClientAnimations {
 			tick = Math.floor(tick * fps / LcAnimationInstance.TICKS_PER_SECOND) * LcAnimationInstance.TICKS_PER_SECOND / fps;
 		}
 		var elapsed = Math.max(0, tick - values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE_STARTED_TICK, tick));
-		var ticks = values.getOrDefault(phase == Phase.RECOVERY.ordinal()
+		var ticks = values.getOrDefault(phase == Phase.RECOVERY.wireId()
 				? TheQueenOfHatredBeamAnimation.RECOVERY_TICKS : TheQueenOfHatredBeamAnimation.WINDUP_TICKS, 0.0);
 		var progress = ticks <= 0 ? 1 : Math.clamp(elapsed / ticks, 0, 1);
 		var eased = progress * progress * (3 - 2 * progress);
-		return phase == Phase.RECOVERY.ordinal() ? 1 - eased : eased;
+		return phase == Phase.RECOVERY.wireId() ? 1 - eased : eased;
 	}
 
 	public static @Nullable LcSkeletalPose visualPoseForEntity(int entityId, float partialTick) {

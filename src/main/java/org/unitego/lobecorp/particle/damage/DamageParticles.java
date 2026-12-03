@@ -99,7 +99,7 @@ public class DamageParticles {
 		var displayChannel = channel == null ? channel(source) : channel;
 		var payload = new DamageParticlePayload(level.dimension(), target.getUUID(), attacker,
 				damageType, position, amount, target.getMaxHealth(), hit.melee(), kind,
-				displayChannel == null ? -1 : displayChannel.ordinal(), level.getGameTime());
+				displayChannel == null ? LcDamageType.NO_CHANNEL : displayChannel.wireId(), level.getGameTime());
 		PacketDistributor.sendToPlayersNear(level, null, position.x, position.y, position.z, SYNC_RANGE, payload);
 	}
 

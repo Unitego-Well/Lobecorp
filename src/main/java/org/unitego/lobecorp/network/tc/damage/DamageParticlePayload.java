@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc.damage;
 
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.NonNull;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
 
@@ -41,7 +43,14 @@ public record DamageParticlePayload(ResourceKey<Level> dimension, UUID target, O
 			ByteBufCodecs.VAR_LONG, DamageParticlePayload::gameTick,
 			(dimension, target, attacker, damageType, position, amount, maxHealth, presentation, channel, gameTick) ->
 					new DamageParticlePayload(dimension, target, attacker, damageType, position, amount, maxHealth,
-							(presentation & 1) != 0, presentation >>> 1, channel, gameTick));
+							(presentation & 1) != 0, presentation >>> 1, decodeChannel(channel), gameTick));
+
+	private static int decodeChannel(int channel) {
+		if (channel != LcDamageType.NO_CHANNEL && LcDamageType.byWireId(channel) == null) {
+			throw new DecoderException("Invalid damage particle channel: " + channel);
+		}
+		return channel;
+	}
 
 	public DamageParticlePayload(ResourceKey<Level> dimension, UUID target, Optional<UUID> attacker,
 	                             Identifier damageType, Vec3 position, float amount, float maxHealth,

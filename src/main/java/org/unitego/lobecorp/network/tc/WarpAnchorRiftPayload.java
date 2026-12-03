@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
@@ -77,14 +78,14 @@ public record WarpAnchorRiftPayload(ResourceKey<Level> dimension, UUID owner, Ve
 		ResourceKey.streamCodec(Registries.DIMENSION).encode(buffer, dimension);
 		UUIDUtil.STREAM_CODEC.encode(buffer, owner);
 		Vec3.STREAM_CODEC.encode(buffer, origin);
-		buffer.writeEnum(phase);
+		LcWireEnums.RIFT_PHASE.write(buffer, phase);
 		buffer.writeVarLong(tick);
 		buffer.writeVarLong(generation);
 	}
 
 	private static WarpAnchorRiftPayload read(RegistryFriendlyByteBuf buffer) {
 		return new WarpAnchorRiftPayload(ResourceKey.streamCodec(Registries.DIMENSION).decode(buffer),
-				UUIDUtil.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), buffer.readEnum(Phase.class), buffer.readVarLong(), buffer.readVarLong());
+				UUIDUtil.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), LcWireEnums.RIFT_PHASE.read(buffer), buffer.readVarLong(), buffer.readVarLong());
 	}
 
 	@Override

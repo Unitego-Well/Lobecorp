@@ -4,7 +4,7 @@ import com.geckolib.animation.AnimationController;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import org.unitego.lobecorp.util.serialization.EnumStreamCodecUtil;
+import org.unitego.lobecorp.network.LcWireEnums;
 
 /// 同步一次动画操作使用的混合与过渡配置。
 public record LcAnimationTransitionSettings(
@@ -19,11 +19,11 @@ public record LcAnimationTransitionSettings(
 		LcControllerBlendType blendType
 ) {
 	private static final StreamCodec<ByteBuf, LcTransitionMode> TRANSITION_MODE_CODEC =
-			EnumStreamCodecUtil.create(LcTransitionMode.class);
+			LcWireEnums.TRANSITION.codec();
 	private static final StreamCodec<ByteBuf, LcRotationTransitionMode> ROTATION_TRANSITION_MODE_CODEC =
-			EnumStreamCodecUtil.create(LcRotationTransitionMode.class);
+			LcWireEnums.ROTATION.codec();
 	private static final StreamCodec<ByteBuf, LcControllerBlendType> BLEND_TYPE_CODEC =
-			EnumStreamCodecUtil.create(LcControllerBlendType.class);
+			LcWireEnums.BLEND.codec();
 	public static final StreamCodec<ByteBuf, LcAnimationTransitionSettings> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, LcAnimationTransitionSettings::fadeInTicks,
 			ByteBufCodecs.VAR_INT, LcAnimationTransitionSettings::fadeOutTicks,

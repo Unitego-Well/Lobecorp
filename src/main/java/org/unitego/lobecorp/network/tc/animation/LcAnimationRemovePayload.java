@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc.animation;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,9 +18,9 @@ public record LcAnimationRemovePayload(UUID instanceId, LcAnimationTermination r
 	public static final StreamCodec<RegistryFriendlyByteBuf, LcAnimationRemovePayload> STREAM_CODEC = StreamCodec.of(
 			(buffer, payload) -> {
 				buffer.writeUUID(payload.instanceId());
-				buffer.writeEnum(payload.reason());
+				LcWireEnums.TERMINATION.write(buffer, payload.reason());
 			},
-			buffer -> new LcAnimationRemovePayload(buffer.readUUID(), buffer.readEnum(LcAnimationTermination.class)));
+			buffer -> new LcAnimationRemovePayload(buffer.readUUID(), LcWireEnums.TERMINATION.read(buffer)));
 
 	@Override
 	public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

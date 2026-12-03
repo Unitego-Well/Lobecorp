@@ -1,12 +1,12 @@
 package org.unitego.lobecorp.network.tc.animation;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
@@ -139,7 +139,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 			buffer.writeLong(payload.playbackRevision());
 			buffer.writeLong(payload.startedTick());
 			buffer.writeLong(payload.stoppedTick());
-			buffer.writeEnum(payload.termination());
+			LcWireEnums.TERMINATION.write(buffer, payload.termination());
 		}
 		if (payload.has(PARAMETERS)) {
 			buffer.writeVarInt(payload.parameters().size());
@@ -155,7 +155,8 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		}
 		if (payload.has(ROOT)) {
 			writeNullable(buffer, payload.rootBone());
-			writeEnums(buffer, payload.rootAxes());
+			buffer.writeVarInt(payload.rootAxes().size());
+			payload.rootAxes().forEach(axis -> LcWireEnums.ROOT_AXIS.write(buffer, axis));
 		}
 		if (payload.has(POLICY)) {
 			writePolicy(buffer, payload.playerPolicy());
@@ -167,7 +168,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		if (payload.has(ITEMS)) {
 			buffer.writeVarInt(payload.itemTracks().size());
 			for (var track : payload.itemTracks()) {
-				buffer.writeEnum(track.arm());
+				LcWireEnums.ARM.write(buffer, track.arm());
 				ITEM_CODEC.encode(buffer, track.item());
 				buffer.writeBoolean(track.sourceId() != null);
 				if (track.sourceId() != null) {
@@ -197,7 +198,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		var revision = clock ? buffer.readLong() : 0;
 		var startedTick = clock ? buffer.readLong() : 0;
 		var stoppedTick = clock ? buffer.readLong() : 0;
-		var termination = clock ? buffer.readEnum(LcAnimationTermination.class) : LcAnimationTermination.UNAVAILABLE;
+		var termination = clock ? LcWireEnums.TERMINATION.read(buffer) : LcAnimationTermination.UNAVAILABLE;
 		Map<String, Double> parameters = new LinkedHashMap<>();
 		Set<String> removed = new LinkedHashSet<>();
 		if ((fields & PARAMETERS) != 0) {
@@ -213,7 +214,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		var world = (fields & WORLD) != 0 ? readTransform(buffer) : LcTransform.identity();
 		boolean root = (fields & ROOT) != 0;
 		var rootBone = root ? readNullable(buffer) : null;
-		var axes = root ? readEnums(buffer, LcRootMotion.Axis.class) : Set.<LcRootMotion.Axis>of();
+		var axes = root ? readRootAxes(buffer) : Set.<LcRootMotion.Axis>of();
 		var policy = (fields & POLICY) != 0 ? readPolicy(buffer) : null;
 		boolean retirement = (fields & RETIREMENT) != 0;
 		var visualRetirement = retirement && buffer.readBoolean();
@@ -222,7 +223,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		if ((fields & ITEMS) != 0) {
 			int count = buffer.readVarInt();
 			for (int index = 0; index < count; index++) {
-				tracks.add(new LcHeldItemTrack(buffer.readEnum(HumanoidArm.class), ITEM_CODEC.decode(buffer),
+				tracks.add(new LcHeldItemTrack(LcWireEnums.ARM.read(buffer), ITEM_CODEC.decode(buffer),
 						buffer.readBoolean() ? buffer.readUUID() : null));
 			}
 		}
@@ -259,16 +260,11 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		return new LcSkeletalPose(bones, angles);
 	}
 
-	private static <E extends Enum<E>> void writeEnums(RegistryFriendlyByteBuf buffer, Set<E> values) {
-		buffer.writeVarInt(values.size());
-		values.forEach(buffer::writeEnum);
-	}
-
-	private static <E extends Enum<E>> Set<E> readEnums(RegistryFriendlyByteBuf buffer, Class<E> type) {
-		var values = EnumSet.noneOf(type);
+	private static Set<LcRootMotion.Axis> readRootAxes(RegistryFriendlyByteBuf buffer) {
+		var values = EnumSet.noneOf(LcRootMotion.Axis.class);
 		int count = buffer.readVarInt();
 		for (int index = 0; index < count; index++) {
-			values.add(buffer.readEnum(type));
+			values.add(LcWireEnums.ROOT_AXIS.read(buffer));
 		}
 		return values;
 	}
@@ -287,7 +283,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		buffer.writeVarInt(policy.bones().size());
 		policy.bones().forEach(buffer::writeUtf);
 		buffer.writeVarInt(policy.channels().size());
-		policy.channels().forEach(buffer::writeEnum);
+		policy.channels().forEach(channel -> LcWireEnums.ANIMATION_CHANNEL.write(buffer, channel));
 		buffer.writeDouble(policy.weight());
 		buffer.writeVarInt(policy.priority());
 		Identifier.STREAM_CODEC.encode(buffer, policy.layer());
@@ -315,7 +311,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		Set<LcPlayerAnimationPolicy.Channel> channels = EnumSet.noneOf(LcPlayerAnimationPolicy.Channel.class);
 		var channelCount = buffer.readVarInt();
 		for (int index = 0; index < channelCount; index++) {
-			channels.add(buffer.readEnum(LcPlayerAnimationPolicy.Channel.class));
+			channels.add(LcWireEnums.ANIMATION_CHANNEL.read(buffer));
 		}
 
 		return new LcPlayerAnimationPolicy(sources, bones, channels, buffer.readDouble(), buffer.readVarInt(),

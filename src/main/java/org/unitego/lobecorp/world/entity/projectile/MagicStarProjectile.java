@@ -146,7 +146,7 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 
 	public void setStarSize(StarSize size) {
 		starSize = size;
-		getEntityData().set(DATA_SIZE, size.ordinal());
+		getEntityData().set(DATA_SIZE, size.wireId());
 		refreshDimensions();
 	}
 
@@ -155,7 +155,7 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	}
 
 	public void setVariant(StarVariant variant) {
-		getEntityData().set(DATA_VARIANT, variant.ordinal());
+		getEntityData().set(DATA_VARIANT, variant.wireId());
 	}
 
 	@Override
@@ -167,8 +167,8 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
-		builder.define(DATA_SIZE, StarSize.TINY.ordinal());
-		builder.define(DATA_VARIANT, StarVariant.A.ordinal());
+		builder.define(DATA_SIZE, StarSize.TINY.wireId());
+		builder.define(DATA_VARIANT, StarVariant.A.wireId());
 	}
 
 	@Override
@@ -183,8 +183,8 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
-		output.putInt("StarSize", starSize.ordinal());
-		output.putInt("StarVariant", variant().ordinal());
+		output.putInt("StarSize", starSize.wireId());
+		output.putInt("StarVariant", variant().wireId());
 		output.putInt(STATIONARY_LIFETIME_KEY, stationaryLifetimeTicks);
 		output.putInt(SPLITS_REMAINING_KEY, splitsRemaining);
 		output.putInt(FLIGHT_LIFETIME_KEY, flightLifetimeTicks);
@@ -202,8 +202,8 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
-		setStarSize(StarSize.byId(input.getIntOr("StarSize", StarSize.TINY.ordinal())));
-		setVariant(StarVariant.byId(input.getIntOr("StarVariant", StarVariant.A.ordinal())));
+		setStarSize(StarSize.byId(input.getIntOr("StarSize", StarSize.TINY.wireId())));
+		setVariant(StarVariant.byId(input.getIntOr("StarVariant", StarVariant.A.wireId())));
 		stationaryLifetimeTicks = input.getIntOr(STATIONARY_LIFETIME_KEY, 0);
 		splitsRemaining = input.getIntOr(SPLITS_REMAINING_KEY, 0);
 		flightLifetimeTicks = input.getIntOr(FLIGHT_LIFETIME_KEY, MAX_LIFETIME_TICKS);
@@ -317,16 +317,27 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	}
 
 	public enum StarSize {
-		TINY(0.2F), SMALL(0.5F), MEDIUM(1.0F), LARGE(2.5F);
+		TINY(0, 0.2F), SMALL(1, 0.5F), MEDIUM(2, 1.0F), LARGE(3, 2.5F);
 
+		private final int wireId;
 		private final float width;
 
-		StarSize(float width) {
+		StarSize(int wireId, float width) {
+			this.wireId = wireId;
 			this.width = width;
 		}
 
 		public static StarSize byId(int id) {
-			return values()[Mth.clamp(id, 0, values().length - 1)];
+			return switch (Mth.clamp(id, 0, 3)) {
+				case 1 -> SMALL;
+				case 2 -> MEDIUM;
+				case 3 -> LARGE;
+				default -> TINY;
+			};
+		}
+
+		public int wireId() {
+			return wireId;
 		}
 
 		public float width() {
@@ -339,10 +350,25 @@ public class MagicStarProjectile extends ThrowableItemProjectile {
 	}
 
 	public enum StarVariant {
-		A, B, C, D;
+		A(0), B(1), C(2), D(3);
+
+		private final int wireId;
+
+		StarVariant(int wireId) {
+			this.wireId = wireId;
+		}
+
+		public int wireId() {
+			return wireId;
+		}
 
 		public static StarVariant byId(int id) {
-			return values()[Mth.clamp(id, 0, values().length - 1)];
+			return switch (Mth.clamp(id, 0, 3)) {
+				case 1 -> B;
+				case 2 -> C;
+				case 3 -> D;
+				default -> A;
+			};
 		}
 	}
 }

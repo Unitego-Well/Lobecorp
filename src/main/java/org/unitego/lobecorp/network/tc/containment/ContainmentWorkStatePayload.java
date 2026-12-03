@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc.containment;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -11,7 +12,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.containment.ContainmentClient;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
-import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.work.WorkSnapshot;
 
 public record ContainmentWorkStatePayload(WorkSnapshot snapshot) implements IToClientPayload {
@@ -23,8 +23,8 @@ public record ContainmentWorkStatePayload(WorkSnapshot snapshot) implements IToC
 		var snapshot = payload.snapshot();
 		UUIDUtil.STREAM_CODEC.encode(buffer, snapshot.sessionId());
 		UUIDUtil.STREAM_CODEC.encode(buffer, snapshot.unitId());
-		buffer.writeEnum(snapshot.workType());
-		buffer.writeEnum(snapshot.phase());
+		LcWireEnums.WORK.write(buffer, snapshot.workType());
+		LcWireEnums.WORK_PHASE.write(buffer, snapshot.phase());
 		buffer.writeVarInt(snapshot.positiveBoxes());
 		buffer.writeVarInt(snapshot.negativeBoxes());
 		buffer.writeVarInt(snapshot.totalBoxes());
@@ -38,7 +38,7 @@ public record ContainmentWorkStatePayload(WorkSnapshot snapshot) implements IToC
 	private static ContainmentWorkStatePayload decode(RegistryFriendlyByteBuf buffer) {
 		return new ContainmentWorkStatePayload(new WorkSnapshot(
 				UUIDUtil.STREAM_CODEC.decode(buffer), UUIDUtil.STREAM_CODEC.decode(buffer),
-				buffer.readEnum(WorkType.class), buffer.readEnum(WorkSnapshot.Phase.class),
+				LcWireEnums.WORK.read(buffer), LcWireEnums.WORK_PHASE.read(buffer),
 				buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
 				ByteBufCodecs.optional(BlockPos.STREAM_CODEC).decode(buffer),
 				buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean()));

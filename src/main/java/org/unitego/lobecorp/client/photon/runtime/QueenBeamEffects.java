@@ -472,7 +472,7 @@ public class QueenBeamEffects {
 				});
 				var charge = animations().play("charge_start", parameter(snapshot, TheQueenOfHatredBeamAnimation.WINDUP_TICKS), true, Map.of());
 				PhotonCastProfiler.mark("namedBegin");
-				if (parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE) != Phase.CHARGE.ordinal()) {
+				if (parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE) != Phase.CHARGE.wireId()) {
 					animations().seek(charge, charge.authoredDuration());
 					PhotonCastProfiler.mark("namedSeek");
 				}
@@ -564,7 +564,7 @@ public class QueenBeamEffects {
 
 		private void update(LcAnimationSnapshot snapshot) {
 			var value = parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE);
-			var next = value == Phase.OUTPUT.ordinal() ? Phase.OUTPUT : value == Phase.RECOVERY.ordinal() ? Phase.RECOVERY : Phase.CHARGE;
+			var next = value == Phase.OUTPUT.wireId() ? Phase.OUTPUT : value == Phase.RECOVERY.wireId() ? Phase.RECOVERY : Phase.CHARGE;
 			witnessedCharge |= next == Phase.CHARGE;
 			if (next == Phase.CHARGE && !preparedOutput && mesh == null) {
 				PhotonCastProfiler.mark("prepareNextStart");

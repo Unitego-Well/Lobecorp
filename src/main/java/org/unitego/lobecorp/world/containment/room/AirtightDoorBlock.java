@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.containment.room;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.AABB;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.events.ContainmentEvents;
+import org.unitego.lobecorp.registry.translation.ContainmentTranslationKeys;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 
@@ -75,6 +77,15 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 		return rating;
 	}
 
+	public int maxDurability() {
+		return switch (rating) {
+			case ZAYIN, TETH -> 100;
+			case HE -> 150;
+			case WAW -> 250;
+			case ALEPH -> 500;
+		};
+	}
+
 	@Override
 	public boolean isLocked(BlockState state) {
 		return state.getValue(LOCKED);
@@ -83,6 +94,15 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos position, Player player,
 	                                           BlockHitResult hit) {
+		if (isOpen(state)) {
+			return super.useWithoutItem(state, level, position, player, hit);
+		}
+		if (!isOpen(state) && level instanceof ServerLevel server && !canOpenAirlock(server, position, state)) {
+			if (player instanceof ServerPlayer worker) {
+				worker.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.AIRLOCK_BLOCKED), true);
+			}
+			return InteractionResult.FAIL;
+		}
 		if (!isLocked(state)) {
 			return super.useWithoutItem(state, level, position, player, hit);
 		}
@@ -134,7 +154,7 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 
 	@Override
 	public void setOpen(Entity entity, Level level, BlockState state, BlockPos position, boolean open) {
-		if (!isLocked(state)) {
+		if (!open || !isLocked(state) && (!(level instanceof ServerLevel server) || canOpenAirlock(server, position, state))) {
 			super.setOpen(entity, level, state, position, open);
 		}
 	}
@@ -142,9 +162,21 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 	@Override
 	protected void neighborChanged(BlockState state, Level level, BlockPos position, Block source,
 	                               Orientation orientation, boolean movedByPiston) {
-		if (!isLocked(state)) {
+		if (!isLocked(state) && (isOpen(state) || !(level instanceof ServerLevel server)
+				|| canOpenAirlock(server, position, state))) {
 			super.neighborChanged(state, level, position, source, orientation, movedByPiston);
 		}
+	}
+
+	private boolean canOpenAirlock(ServerLevel level, BlockPos position, BlockState state) {
+		var key = GlobalPos.of(level.dimension(), lowerPosition(position, state));
+		return FacilitySavedData.get(level.getServer()).canOpenDoor(key, partner -> {
+			if (!partner.dimension().equals(level.dimension()) || !level.isLoaded(partner.pos())) {
+				return false;
+			}
+			var opposite = level.getBlockState(partner.pos());
+			return opposite.getBlock() instanceof AirtightDoorBlock door && !door.isOpen(opposite);
+		});
 	}
 
 	public BlockPos lowerPosition(BlockPos position, BlockState state) {

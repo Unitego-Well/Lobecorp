@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.item.tool;
 
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,6 +12,8 @@ import net.minecraft.world.item.context.UseOnContext;
 import org.unitego.lobecorp.registry.translation.ContainmentTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.containment.room.ContainmentAlarmLampBlock;
+import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
 import org.unitego.lobecorp.world.containment.room.FacilityStationBlock;
@@ -29,7 +32,8 @@ public class FacilityLinkerItem extends Item {
 		var position = context.getClickedPos();
 		var state = context.getLevel().getBlockState(position);
 		boolean coreTarget = state.getBlock() instanceof ContainmentCoreBlock;
-		if (!coreTarget && !(state.getBlock() instanceof AirtightDoorBlock || state.getBlock() instanceof FacilityStationBlock)) {
+		if (!coreTarget && !(state.getBlock() instanceof AirtightDoorBlock || state.getBlock() instanceof FacilityStationBlock
+				|| state.getBlock() instanceof ContainmentAlarmLampBlock)) {
 			return InteractionResult.PASS;
 		}
 		if (!(context.getLevel() instanceof ServerLevel level) || !(context.getPlayer() instanceof ServerPlayer player)) {
@@ -38,7 +42,10 @@ public class FacilityLinkerItem extends Item {
 
 		var component = LcDataComponents.FACILITY_LINKER.get();
 		var data = stack.get(component);
-		var source = data != null && data.core().dimension().equals(level.dimension()) && level.isLoaded(data.core().pos())
+		if (state.getBlock() instanceof AirtightDoorBlock door && (player.isShiftKeyDown() || data != null && data.door())) {
+			return linkAirlock(stack, player, level, door.lowerPosition(position, state), data);
+		}
+		var source = data != null && !data.door() && data.core().dimension().equals(level.dimension()) && level.isLoaded(data.core().pos())
 				&& level.getBlockEntity(data.core().pos()) instanceof ContainmentCoreBlockEntity selected
 				&& selected.supervisedBy(level, player.getUUID()) ? selected : null;
 		if (coreTarget && level.getBlockEntity(position) instanceof ContainmentCoreBlockEntity core
@@ -75,8 +82,53 @@ public class FacilityLinkerItem extends Item {
 			player.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.LINK_STATION), true);
 			return InteractionResult.SUCCESS;
 		}
+		if (source != null && state.getBlock() instanceof ContainmentAlarmLampBlock
+				&& position.distSqr(source.getBlockPos()) <= STATION_LINK_DISTANCE_SQUARED
+				&& FacilitySavedData.get(level.getServer()).bindAlarm(source.unitId(), GlobalPos.of(level.dimension(), position))) {
+			stack.remove(component);
+			return feedback(player, ContainmentTranslationKeys.ALARM_LINKED, true);
+		}
 
 		player.sendSystemMessage(Component.translatable(ContainmentTranslationKeys.LINK_DENIED), true);
 		return InteractionResult.FAIL;
+	}
+
+	private InteractionResult linkAirlock(ItemStack stack, ServerPlayer player, ServerLevel level, BlockPos position,
+	                                     FacilityLinkerData selection) {
+		var ledger = FacilitySavedData.get(level.getServer());
+		var target = GlobalPos.of(level.dimension(), position);
+		var unit = ledger.doorUnit(target).orElse(null);
+		var facility = ledger.unitFacility(unit).flatMap(ledger::facility).orElse(null);
+		if (facility == null || !facility.supervisor().equals(player.getUUID())) {
+			return feedback(player, ContainmentTranslationKeys.AIRLOCK_DENIED, false);
+		}
+		var component = LcDataComponents.FACILITY_LINKER.get();
+		if (selection == null || !selection.door()) {
+			if (ledger.unpairAirlock(target)) {
+				stack.remove(component);
+				return feedback(player, ContainmentTranslationKeys.AIRLOCK_UNLINKED, true);
+			}
+			stack.set(component, new FacilityLinkerData(target, true));
+			return feedback(player, ContainmentTranslationKeys.AIRLOCK_SELECTED, true);
+		}
+		var first = selection.core();
+		if (!first.dimension().equals(level.dimension()) || first.pos().distSqr(position) > STATION_LINK_DISTANCE_SQUARED
+				|| !level.isLoaded(first.pos())) {
+			return feedback(player, ContainmentTranslationKeys.AIRLOCK_DENIED, false);
+		}
+		var firstState = level.getBlockState(first.pos());
+		var secondState = level.getBlockState(position);
+		if (!(firstState.getBlock() instanceof AirtightDoorBlock firstDoor)
+				|| !(secondState.getBlock() instanceof AirtightDoorBlock secondDoor)
+				|| firstDoor.isOpen(firstState) && secondDoor.isOpen(secondState) || !ledger.pairAirlock(unit, first, target)) {
+			return feedback(player, ContainmentTranslationKeys.AIRLOCK_DENIED, false);
+		}
+		stack.remove(component);
+		return feedback(player, ContainmentTranslationKeys.AIRLOCK_LINKED, true);
+	}
+
+	private static InteractionResult feedback(ServerPlayer player, String key, boolean success) {
+		player.sendSystemMessage(Component.translatable(key), true);
+		return success ? InteractionResult.SUCCESS : InteractionResult.FAIL;
 	}
 }

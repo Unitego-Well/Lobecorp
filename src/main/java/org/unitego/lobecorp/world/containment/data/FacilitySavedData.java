@@ -1,12 +1,14 @@
 package org.unitego.lobecorp.world.containment.data;
 
 import com.mojang.serialization.Codec;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.unitego.lobecorp.Lobecorp;
@@ -14,6 +16,7 @@ import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 
 import java.util.HashMap;
 import java.util.ArrayList;
@@ -26,6 +29,8 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
 
@@ -94,7 +99,7 @@ public class FacilitySavedData extends SavedData {
 
 	public void registerUnit(UUID unitId, UUID facilityId, GlobalPos position) {
 		if (!units.containsKey(unitId)) {
-			units.put(unitId, new Unit(facilityId, position, Set.of()));
+			units.put(unitId, new Unit(facilityId, position, Set.of(), Map.of(), Map.of(), Set.of()));
 			changed();
 		}
 	}
@@ -149,11 +154,109 @@ public class FacilitySavedData extends SavedData {
 	public void releaseDoor(GlobalPos position) {
 		for (var unit : units.values()) {
 			if (unit.doors.remove(position)) {
-				doorsToReset.add(position);
+				var partner = unit.airlocks.remove(position);
+				if (partner != null) {
+					unit.airlocks.remove(partner);
+				}
+				unit.damage.remove(position);
+				doorsToReset.remove(position);
 				changed();
 				return;
 			}
 		}
+	}
+
+	public boolean pairAirlock(UUID unitId, GlobalPos first, GlobalPos second) {
+		var unit = units.get(unitId);
+		if (unit == null || first.equals(second) || !first.dimension().equals(second.dimension())
+				|| !unit.doors.contains(first) || !unit.doors.contains(second)
+				|| unit.airlocks.containsKey(first) || unit.airlocks.containsKey(second)) {
+			return false;
+		}
+		unit.airlocks.put(first, second);
+		unit.airlocks.put(second, first);
+		changed();
+		return true;
+	}
+
+	public boolean unpairAirlock(GlobalPos door) {
+		var unit = doorUnit(door).map(units::get).orElse(null);
+		var partner = unit == null ? null : unit.airlocks.remove(door);
+		if (partner == null) {
+			return false;
+		}
+		unit.airlocks.remove(partner);
+		changed();
+		return true;
+	}
+
+	public boolean canOpenDoor(GlobalPos door, Predicate<GlobalPos> partnerClosed) {
+		var unit = doorUnit(door).map(units::get).orElse(null);
+		var partner = unit == null ? null : unit.airlocks.get(door);
+		return partner == null || partnerClosed.test(partner);
+	}
+
+	public boolean bindAlarm(UUID unitId, GlobalPos position) {
+		var unit = units.get(unitId);
+		if (unit == null || !unit.position.dimension().equals(position.dimension())
+				|| units.values().stream().anyMatch(other -> other != unit && other.alarms.contains(position))) {
+			return false;
+		}
+		if (unit.alarms.add(position)) {
+			doorsToReset.remove(position);
+			changed();
+		}
+		return true;
+	}
+
+	public Set<GlobalPos> alarms(UUID unitId) {
+		var unit = units.get(unitId);
+		return unit == null ? Set.of() : Set.copyOf(unit.alarms);
+	}
+
+	public void releaseAlarm(GlobalPos position) {
+		for (var unit : units.values()) {
+			if (unit.alarms.remove(position)) {
+				changed();
+				break;
+			}
+		}
+	}
+
+	public boolean damageDoor(ServerLevel level, GlobalPos position, int amount) {
+		if (!position.dimension().equals(level.dimension()) || !level.isLoaded(position.pos())
+				|| !(level.getBlockState(position.pos()).getBlock() instanceof AirtightDoorBlock door)) {
+			return false;
+		}
+		return damageDoor(position, door.maxDurability(), amount);
+	}
+
+	protected boolean damageDoor(GlobalPos position, int maximum, int amount) {
+		var unit = doorUnit(position).map(units::get).orElse(null);
+		if (unit == null || amount <= 0) {
+			return false;
+		}
+		int oldDamage = unit.damage.getOrDefault(position, 0);
+		int damage = (int) Math.min(maximum, (long) oldDamage + amount);
+		if (damage != oldDamage) {
+			unit.damage.put(position, damage);
+			changed();
+		}
+		return damage >= maximum;
+	}
+
+	public boolean isDoorBroken(GlobalPos position, int maximum) {
+		var unit = doorUnit(position).map(units::get).orElse(null);
+		return unit != null && unit.damage.getOrDefault(position, 0) >= maximum;
+	}
+
+	public boolean resetDoorDurability(GlobalPos position) {
+		var unit = doorUnit(position).map(units::get).orElse(null);
+		if (unit == null || unit.damage.remove(position) == null) {
+			return false;
+		}
+		changed();
+		return true;
 	}
 
 	public Set<GlobalPos> doorsToReset() {
@@ -170,8 +273,25 @@ public class FacilitySavedData extends SavedData {
 		var unit = units.remove(unitId);
 		if (unit != null) {
 			doorsToReset.addAll(unit.doors);
+			doorsToReset.addAll(unit.alarms);
 			changed();
 		}
+	}
+
+	public boolean recallBreachedSpecimen(UUID facilityId, UUID specimenId, UUID entityId, long expectedVersion,
+	                                      GlobalPos deathPosition, long gameTime) {
+		var specimen = specimen(facilityId, specimenId).orElse(null);
+		if (specimen == null || specimen.state() != SpecimenState.BREACHED || specimen.claimVersion() != expectedVersion
+				|| specimen.entity().filter(entityId::equals).isEmpty()) {
+			return false;
+		}
+		boolean validCore = specimen.unitId().map(units::get).filter(unit -> unit.facilityId.equals(facilityId))
+				.filter(unit -> specimen.unit().filter(unit.position::equals).isPresent()).isPresent();
+		var recovered = specimen.withState(validCore ? SpecimenState.REVIVING : SpecimenState.DORMANT_EGG,
+				validCore ? specimen.unit() : Optional.empty(), Optional.empty(), Optional.of(deathPosition),
+				validCore ? gameTime + EMERGENCY_REVIVAL_TICKS : 0, specimen.migrationExpireGameTime(), 0, specimen.stability())
+				.withRecoveryDrop(!validCore);
+		return tryTransitionSpecimen(facilityId, specimenId, SpecimenState.BREACHED, expectedVersion, recovered);
 	}
 
 	public void retireEntity(UUID entityId) {
@@ -626,20 +746,42 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	private static class Unit {
+		private static final Codec<Map<GlobalPos, GlobalPos>> AIRLOCKS = doorEntries(GlobalPos.CODEC);
+		private static final Codec<Map<GlobalPos, Integer>> DAMAGE = doorEntries(Codec.intRange(0, Integer.MAX_VALUE));
 		private static final Codec<Unit> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				UUIDUtil.CODEC.fieldOf("facility").forGetter(unit -> unit.facilityId),
 				GlobalPos.CODEC.fieldOf("position").forGetter(unit -> unit.position),
-				POSITIONS.fieldOf("doors").forGetter(unit -> unit.doors)
+				POSITIONS.fieldOf("doors").forGetter(unit -> unit.doors),
+				AIRLOCKS.optionalFieldOf("airlocks", Map.of()).forGetter(unit -> unit.airlocks),
+				DAMAGE.optionalFieldOf("door_damage", Map.of()).forGetter(unit -> unit.damage),
+				POSITIONS.optionalFieldOf("alarms", Set.of()).forGetter(unit -> unit.alarms)
 		).apply(instance, Unit::new));
+
+		private static <T> Codec<Map<GlobalPos, T>> doorEntries(Codec<T> value) {
+			Codec<Pair<GlobalPos, T>> entryCodec = RecordCodecBuilder.create(instance -> instance.group(
+					GlobalPos.CODEC.fieldOf("door").forGetter(Pair::getFirst),
+					value.fieldOf("value").forGetter(Pair::getSecond)
+			).apply(instance, Pair::of));
+			return entryCodec.listOf().xmap(
+					entries -> entries.stream().collect(Collectors.toMap(Pair::getFirst, Pair::getSecond, (first, second) -> second)),
+					entries -> entries.entrySet().stream().map(entry -> Pair.of(entry.getKey(), entry.getValue())).toList());
+		}
 
 		private UUID facilityId;
 		private final GlobalPos position;
 		private final Set<GlobalPos> doors;
+		private final Map<GlobalPos, GlobalPos> airlocks;
+		private final Map<GlobalPos, Integer> damage;
+		private final Set<GlobalPos> alarms;
 
-		private Unit(UUID facilityId, GlobalPos position, Set<GlobalPos> doors) {
+		private Unit(UUID facilityId, GlobalPos position, Set<GlobalPos> doors, Map<GlobalPos, GlobalPos> airlocks,
+		             Map<GlobalPos, Integer> damage, Set<GlobalPos> alarms) {
 			this.facilityId = facilityId;
 			this.position = position;
 			this.doors = new HashSet<>(doors);
+			this.airlocks = new HashMap<>(airlocks);
+			this.damage = new HashMap<>(damage);
+			this.alarms = new HashSet<>(alarms);
 		}
 	}
 

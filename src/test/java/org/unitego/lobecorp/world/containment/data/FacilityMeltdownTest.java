@@ -101,6 +101,47 @@ public class FacilityMeltdownTest {
 		assertEquals(Optional.of(fixture.position), fixture.specimen().lastPosition());
 	}
 
+	@Test
+	public void manualSuppressionStillQueuesShell() {
+		var fixture = new Fixture(true);
+		fixture.tick(SCHEDULED);
+		fixture.tick(EXPIRES);
+		assertTrue(fixture.ledger.queueShell(fixture.facilityId, fixture.specimenId, fixture.entityId, fixture.position, EXPIRES));
+		assertEquals(SpecimenState.WILD_EGG_SHELL, fixture.specimen().state());
+		assertTrue(fixture.specimen().pendingShellSpawn());
+	}
+
+	@Test
+	public void automaticRecallUsesAbsoluteDeadlineAndRejectsDuplicateDeath() {
+		var fixture = new Fixture(true);
+		fixture.tick(SCHEDULED);
+		fixture.tick(EXPIRES);
+		long version = fixture.specimen().claimVersion();
+		assertTrue(fixture.ledger.recallBreachedSpecimen(fixture.facilityId, fixture.specimenId, fixture.entityId,
+				version, fixture.position, EXPIRES));
+		assertEquals(SpecimenState.REVIVING, fixture.specimen().state());
+		assertEquals(EXPIRES + 200, fixture.specimen().reviveExpireGameTime());
+		assertTrue(fixture.specimen().entity().isEmpty());
+		assertTrue(fixture.specimen().claimVersion() > version);
+		assertFalse(fixture.ledger.recallBreachedSpecimen(fixture.facilityId, fixture.specimenId, fixture.entityId,
+				version, fixture.position, EXPIRES));
+	}
+
+	@Test
+	public void automaticRecallDropsEggAtDeathPositionWhenOriginalCoreWasReplaced() {
+		var fixture = new Fixture(true);
+		fixture.tick(SCHEDULED);
+		fixture.tick(EXPIRES);
+		fixture.ledger.unregisterUnit(fixture.unitId);
+		fixture.ledger.registerUnit(UUID.randomUUID(), fixture.facilityId, fixture.position);
+		var deathPosition = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, 64, 8));
+		assertTrue(fixture.ledger.recallBreachedSpecimen(fixture.facilityId, fixture.specimenId, fixture.entityId,
+				fixture.specimen().claimVersion(), deathPosition, EXPIRES));
+		assertEquals(SpecimenState.DORMANT_EGG, fixture.specimen().state());
+		assertTrue(fixture.specimen().pendingRecoveryDrop());
+		assertEquals(Optional.of(deathPosition), fixture.specimen().lastPosition());
+	}
+
 	private static class Fixture {
 		private final UUID facilityId = UUID.randomUUID();
 		private final UUID specimenId = UUID.randomUUID();

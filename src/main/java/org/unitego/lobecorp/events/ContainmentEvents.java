@@ -19,6 +19,7 @@ import org.unitego.lobecorp.world.containment.AbnormalityEggShellEntity;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.containment.room.ContainmentAlarmLampBlock;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
@@ -112,7 +113,14 @@ public class ContainmentEvents {
 		var specimenId = ledger.findSpecimenByEntity(entity.getUUID()).orElse(null);
 		var facilityId = ledger.findSpecimenFacility(specimenId).orElse(null);
 		var location = GlobalPos.of(level.dimension(), entity.blockPosition());
-		if (!ledger.queueShell(facilityId, specimenId, entity.getUUID(), location, level.getServer().overworld().getGameTime())) {
+		var specimen = ledger.specimen(facilityId, specimenId).orElse(null);
+		long now = level.getServer().overworld().getGameTime();
+		if (ContainmentConfig.AUTO_RECONTAIN.get() && specimen != null
+				&& ledger.recallBreachedSpecimen(facilityId, specimenId, entity.getUUID(), specimen.claimVersion(), location, now)) {
+			dropRecoveryEgg(level.getServer(), ledger, specimenId);
+			return true;
+		}
+		if (!ledger.queueShell(facilityId, specimenId, entity.getUUID(), location, now)) {
 			return false;
 		}
 
@@ -218,6 +226,7 @@ public class ContainmentEvents {
 			if (state.getBlock() instanceof AirtightDoorBlock door) {
 				door.updateAccess(level, position.pos(), state, false, AirtightDoorBlock.Lamp.STANDBY);
 			}
+			ContainmentAlarmLampBlock.setLit(level, position.pos(), state, false);
 			ledger.completeDoorReset(position);
 		}
 	}

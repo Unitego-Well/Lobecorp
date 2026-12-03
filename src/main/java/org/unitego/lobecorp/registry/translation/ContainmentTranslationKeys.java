@@ -1,6 +1,19 @@
 package org.unitego.lobecorp.registry.translation;
 
 public interface ContainmentTranslationKeys {
+	String AIRLOCK_SELECTED = TranslationRegistry.register("containment.lobecorp.airlock_selected",
+			"First airlock door selected.", "已选定第一扇气闸门。");
+	String AIRLOCK_LINKED = TranslationRegistry.register("containment.lobecorp.airlock_linked",
+			"Airlock doors paired.", "双门气闸已配对。");
+	String AIRLOCK_UNLINKED = TranslationRegistry.register("containment.lobecorp.airlock_unlinked",
+			"Airlock pairing removed.", "双门气闸已解除配对。");
+	String AIRLOCK_DENIED = TranslationRegistry.register("containment.lobecorp.airlock_denied",
+			"Select two unpaired doors in the same unit. Close at least one door first.",
+			"请选择同一收容单元内两扇未配对的门，并先关闭至少一扇门。");
+	String AIRLOCK_BLOCKED = TranslationRegistry.register("containment.lobecorp.airlock_blocked",
+			"The other airlock door must be loaded and closed.", "气闸另一扇门必须已加载且关闭。");
+	String ALARM_LINKED = TranslationRegistry.register("containment.lobecorp.alarm_linked",
+			"Alarm lamp linked to the unit.", "警报灯已绑定到收容单元。");
 	String MELTDOWN_COUNTDOWN = TranslationRegistry.register("containment.lobecorp.meltdown_countdown",
 			"Meltdown: %s s remaining", "融毁告警：剩余 %s 秒");
 	String CORE_EXTRACTION = TranslationRegistry.register("containment.lobecorp.core_extraction", "Core Extraction", "核心提取");

@@ -318,9 +318,25 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 		boolean alert = specimen != null && (breached || specimen.state() == SpecimenState.WILD_EGG_SHELL
 				|| specimen.meltdownExpireGameTime() > level.getServer().overworld().getGameTime());
 		var lamp = alert ? AirtightDoorBlock.Lamp.ALERT : active ? AirtightDoorBlock.Lamp.WORKING : AirtightDoorBlock.Lamp.STANDBY;
-		if (doors.removeIf(position -> updateDoor(level, position, lamp, !breached && (active || alert || reviving), breached))) {
+		boolean lock = active || alert || reviving;
+		var attacker = breached ? specimen.entity().map(level::getEntity).orElse(null) : null;
+		if (doors.removeIf(position -> updateDoor(level, position, lamp, lock, breached,
+				attacker != null && level.getGameTime() % 20 == 0 && attacker.distanceToSqr(position.getCenter()) <= 9))) {
 			setChanged();
 		}
+		boolean alarm = breached && doors.stream().anyMatch(position -> {
+			if (!level.isLoaded(position)) {
+				return false;
+			}
+			var state = level.getBlockState(position);
+			return state.getBlock() instanceof AirtightDoorBlock door && FacilitySavedData.get(level.getServer())
+					.isDoorBroken(GlobalPos.of(level.dimension(), position), door.maxDurability());
+		});
+		FacilitySavedData.get(level.getServer()).alarms(unitId).forEach(position -> {
+			if (position.dimension().equals(level.dimension()) && level.isLoaded(position.pos())) {
+				ContainmentAlarmLampBlock.setLit(level, position.pos(), level.getBlockState(position.pos()), alarm);
+			}
+		});
 	}
 
 	public void refreshDoors(ServerLevel level) {
@@ -328,9 +344,14 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 	}
 
 	private boolean updateDoor(ServerLevel level, BlockPos position, AirtightDoorBlock.Lamp lamp, boolean locked,
-	                           boolean openForBreach) {
-		if (!FacilitySavedData.get(level.getServer()).ownsDoor(unitId, GlobalPos.of(level.dimension(), position))) {
+	                           boolean breached, boolean hit) {
+		var ledger = FacilitySavedData.get(level.getServer());
+		var key = GlobalPos.of(level.dimension(), position);
+		if (!ledger.ownsDoor(unitId, key)) {
 			return true;
+		}
+		if (!breached) {
+			ledger.resetDoorDurability(key);
 		}
 		if (!level.isLoaded(position)) {
 			return false;
@@ -341,10 +362,15 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 			FacilitySavedData.get(level.getServer()).releaseDoor(GlobalPos.of(level.dimension(), position));
 			return true;
 		}
-		if (state.getValue(AirtightDoorBlock.LAMP) != lamp || door.isLocked(state) != locked) {
-			door.updateAccess(level, position, state, locked, lamp);
+		if (hit && !door.isOpen(state)) {
+			ledger.damageDoor(level, key, 20);
 		}
-		if (openForBreach) {
+		boolean broken = breached && ledger.isDoorBroken(key, door.maxDurability());
+		boolean lock = locked && !broken;
+		if (state.getValue(AirtightDoorBlock.LAMP) != lamp || door.isLocked(state) != lock) {
+			door.updateAccess(level, position, state, lock, lamp);
+		}
+		if (broken) {
 			var updated = level.getBlockState(position);
 			if (updated.is(door) && !door.isOpen(updated)) {
 				door.setOpen(null, level, updated, position, true);

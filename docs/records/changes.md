@@ -3881,3 +3881,9 @@ LcItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT直接使用DeferredItem<WarpAnchorItem>
 
 
 2026-11-12最终检查：Java25 `compileJava`、`processResources` 与 `runData` 通过，复用同版本Minecraft制品并跳过createMinecraftArtifacts。Data初次新增1份空伤害标签，最终229份输出written0/removed0；日志56条WARN、0条ERROR/FATAL。38份涉及Java文件IDE错误检查无错误，修正后的模板Codec与运行态文件已复核。Git差异空白检查通过。未运行单元测试、游戏、存档往返、联机同步或输入法验收，不能将Data启动视为这些行为已验证。未提交或推送。
+
+## 2026-12-03 阶段 1 四色伤害与实体状态
+
+- **已实现** 实体点分标签采用独立引用计数，憎恶皇后致死拦截按嵌套伤害帧恢复。四色按单色逐段派发，保留跨刻连击和盾牌批次耐久。星弹冻结发射颜色与武器归属，旧持续伤害实例保留兼容读取。
+- **结算边界** NeoForge 26.1.2.130 在 `onLivingDamagePre` 返回后检查实体存活，因此扣魂与独立灵魂代偿移到父命中 `Post` 尾部。父子容器分别记录资源、生命上限截顶与代偿扣血。原生跨刻连击按段金额来源决定是否沿用玩家难度缩放，复制入站金额和独立抽取金额各自只缩放一次。 [四色伤害与生物资源](../systems/entities/four-color-damage.md)
+- **验证结果** IDEA 错误检查通过。Java 25 `compileJava runData` 退出 `0`，生成或更新 9 份伤害 JSON，无陈旧文件删除。末轮定向回归 25 项通过，`BUILD SUCCESSFUL in 40s`。实机战斗和联机待验收，网络协议仍为 `64`。

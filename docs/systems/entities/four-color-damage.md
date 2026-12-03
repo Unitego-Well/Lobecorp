@@ -31,7 +31,9 @@
 
 耗尽易伤按目标灵魂类型给通用承伤倍率属性添加临时乘算修饰，灵魂回满时移除。正灵魂伤害先按灵魂通道计算并消耗灵魂护盾，随后扣除现有灵魂，耗尽期间已恢复的灵魂也参与抵扣。只有超出当前灵魂的部分换算为生命伤害，恰好打空时没有溢出。换算公式是 `参与换算的灵魂伤害 ÷ 灵魂上限 × 100% × 本次扣灵魂后有效最大生命值`。例如灵魂上限 20、还剩 3、结算后受到 8 点灵魂伤害，溢出的 5 点转为有效生命上限的 25%。
 
-换算部分在普通通道减伤完成后加入，不再经过护甲、保护、抗性、生命减伤或吸收生命；同一击的普通通道仍照常结算。两部分共用一次原版受伤流程，尊重命中免疫、无敌帧和可取消的入站伤害事件，不另发伤害或强制扣血。负系数仍恢复灵魂，目标没有灵魂上限属性时仍沿用下节的缺属性规则。
+现行实现先在父蓝伤的 Pre 返回处结算灵魂护盾并暂存请求，再在父命中的 Post 尾部扣魂。资源变更监听同步更新生命上限，随后按 `max(0, 饰品处理后的请求 − 本次实际扣魂) / 有效灵魂上限 × 扣魂后最大生命` 换算并派发独立的 `lobecorp:soul_compensation`。恰好耗尽、灵魂上限为零或资源事件已使目标死亡时，省略子命中。负系数仍恢复灵魂，缺少灵魂上限属性时仍走下节的 1.5 倍父命中换算。
+
+子命中保留原直接来源、责任实体、命中位置及持续伤害身份。它绕过护甲、盾牌、受击间隔、抗性、保护、额外生命和本模组已结算的承伤倍率，保留创造无敌、女皇阶段保护、图腾、击杀归因和 NeoForge 事件取消能力。父命中只记录本次资源变化及生命上限截顶，子命中只记录子容器实际扣血。资源事件触发的其他伤害各自结算，反馈使用蓝色。
 
 实体分配示例（二选一）：
 
@@ -70,39 +72,37 @@ ResourceBreaks.setSoulType(entity, SoulTypes.FRACTURED_ECHO);
 
 四色盾仍在原有减伤/通道结算后吸收，不前移实际扣盾。数字记录真实池消耗，不把破盾免除溢出当成消耗；生命数字包括NeoForge Post的生命伤害与min(ABSORPTION减免,实际施加伤害)。额外生命消耗仍触发原伤害滤镜，护盾消耗不触发滤镜。
 
-完整四色全挡时，现有实体Mixin内的本次状态供LivingKnockBackEvent取消击退；原版受击广播、hurtTime、方向镜头及markHurt局部跳过。原版玩家、横扫、生物近战和刺击的追加击退读取紧邻伤害调用的局部结果，把对应强度置零/跳过该次调用；成功返回值不变，不全局禁用实体击退，不覆盖其他独立位移。捕获状态只针对紧邻调用，finally恢复，嵌套不继承捕获标记。无独立反馈类、账本或攻击批次系统。
+完整四色全挡时，实体 Mixin 的本次状态供 `LivingKnockBackEvent` 取消击退，原版受击广播、`hurtTime`、方向镜头及 `markHurt` 局部跳过。原版玩家、横扫、生物近战和刺击的追加击退读取紧邻伤害调用的结果。`finally` 恢复捕获状态，嵌套命中独立处理。
 
 负系数恢复按实际前后增量显示绿色+数值，满上限无实际恢复则不显示；生命、理智、灵魂用数字展示类别隔离，不混加。正资源伤害也按实际变化发送，原伤害/回血/护盾公式保持。
 
 Java25主/Bench/测试源码编译与jar通过，13份变更Java的IDEA检查无错误；复用既有同版本Minecraft制品，未运行测试、Data或游戏。原版钩子调用目标已对照字节码核对，仍不等于游戏注入、镜头或击退验收。数字协议见[屏幕伤害数字](../client/screen-damage-particles.md)。
 
 
-2026-10-19 实现；目标为 Minecraft 26.1.2、NeoForge 26.1.2.100、Java 25。检查结果以本页末尾和[修改记录](../../records/changes.md)为准。
+2026-10-19 的初始实现采用 Minecraft 26.1.2、NeoForge 26.1.2.100、Java 25。本页入口和结算说明以现行 NeoForge 26.1.2.130 实现为准，旧检查记录仅适用于对应日期的版本。 [修改记录](../../records/changes.md)
 
 ## 入口与类型
 
 类型枚举为 `api.LcDamageType`，沿用旧项目命名：`PHYSICS`／`physics`、`SPIRIT`／`spirit`、`EROSION`／`erosion`、`THE_SOUL`／
 `the_soul`。对应 Tag 由 `LcDamageTypeTags` 登记，属于伤害类型注册表。
 
-以 `DamageSource.is(TagKey)` 的有效标签识别类型，包含现有动态增删与原始标签排除机制。没有四色标签且受护甲影响的命中，以及标为 `c:is_physical` 的无四色命中，按物理承伤系数和物理防御计算一次，继续使用通用护盾路径。绕过护甲且无物理标记的命中沿用通用伤害流程。Data
-只生成四个空 Tag。
+每段命中只解析一个颜色。`LcDamageType.resolveExplicit` 按有效标签取灵魂、侵蚀、精神、物理中的最高优先级，包含标签的动态增删。没有显式色时，受护甲影响或标有 `c:is_physical` 的伤害按隐式物理结算，其余走无色结算。隐式物理与无色共用通用护盾路径。
 
 `IDamageSourceExpand` 提供：
 
 - `lobecorp$setLcDamageType(type)`：清除其他四色标签后设置单色，保留无关标签。
 - `lobecorp$addLcDamageType(type)`／`lobecorp$removeLcDamageType(type)`：追加／移除一个类型。
-- `lobecorp$getLcDamageTypes()`：读取当前有效类型的不可修改集合。
+- `lobecorp$getLcDamageTypes()`：读取显式颜色的空集合或单元素集合。`lobecorp$getAllTags()` 可读取原始有效标签。
 
-修改作用于该伤害来源实例；单次攻击应使用独立的 `DamageSource`，避免修改供其他攻击复用的缓存来源。
+同一次攻击需要多色时，使用 `MultiDamageUtil` 按声明顺序派发，每段复制独立的 `DamageSource`。原生武器的余段从该目标首段的 Post 派发，首段进入 Post 的完整格挡仍可续段，无敌帧提前拒绝时不续段。同一目标的同批次首个实际格挡段可扣盾牌耐久，其余段还能格挡。附加段直接调用目标受伤入口，每次攻击只走一次武器耐久逻辑。
 
 ```text
 DamageSource source = attacker.damageSources().mobAttack(attacker);
-source.lobecorp$setLcDamageType(LcDamageType.PHYSICS);
-source.lobecorp$addLcDamageType(LcDamageType.SPIRIT);
-target.hurtServer(level, source, 10.0F);
+var parts = MultiDamageUtil.parts(List.of(LcDamageType.PHYSICS, LcDamageType.SPIRIT), 10.0F);
+MultiDamageUtil.dispatch(level, target, source, parts);
 ```
 
-此例的物理和精神通道各自使用基础值 10，随后分别计算各自的属性与减伤；并非把 10 分成两份。
+两段均以 10 点为基础值，分别结算属性与减伤。
 
 ## 属性与结算
 
@@ -117,7 +117,7 @@ target.hurtServer(level, source, 10.0F);
 
 资源 ID 为上表字段的小写形式。防御与系数范围沿用旧项目的 −1024～1024，并使用 Neo 属性同步。
 
-先由原有 Incoming 事件应用全局 `DAMAGE_TAKEN_MULTIPLIER` 和阵营资格，再由一次原版受击流程处理命中与无敌帧。每个标记类型使用同一份有效基础值：
+普通伤害先由 Incoming 应用全局 `DAMAGE_TAKEN_MULTIPLIER` 和阵营资格，再由各段自己的原版受击流程处理命中与无敌帧。每段按解析出的颜色计算：
 
 - 系数为 0：直接免疫，负防御也不能打破免疫。
 - 系数为负：吸收 `基础值 × 系数绝对值`，跳过固定防御；物理／侵蚀恢复生命，精神恢复理智，灵魂恢复灵魂值。
@@ -126,18 +126,13 @@ target.hurtServer(level, source, 10.0F);
 
 正系数物理伤害继续计算原版护甲、韧性、保护附魔、抗性提升；侵蚀跳过护甲和韧性，也不读取物理防御，但仍受自身侵蚀防御／系数、保护附魔与抗性提升影响。精神和灵魂不进入这些生命减伤步骤，只改变对应资源。
 
-盾牌只格挡物理／侵蚀；混合攻击仍为未被盾牌阻挡的精神／灵魂保留本次受击资格。原版无敌、创造模式、阵营资格及无敌帧仍由引擎处理，无敌帧可通过原有
-`BYPASSES_COOLDOWN` Tag 绕过。
+盾牌格挡物理和侵蚀。独立精神与灵魂伤害保留引擎命中资格和 Post 仇恨记录。附加段使用 `BYPASSES_COOLDOWN`、`NO_KNOCKBACK` 和 `AVOIDS_GUARDIAN_THORNS`。
 
-物理和侵蚀正伤害在各自新属性与适用的原版护甲处理后，合并经过共同的保护／抗性及既有 Pre
-处理（包含清道夫生物质）。其结果与本次生命吸收量抵消后，只把非负结果交还原版生命／吸收生命流程；剩余回血经 `heal`
-处理。不会先造成一次致死扣血再补回血。精神、灵魂及剩余回血在本次被接受的实际受击流程结束时提交，纯资源伤害也沿用一次受击动画、击退及既有
-Post 仇恨记录。
+物理和侵蚀的生命伤害分别通过适用的护甲、抗性、保护及 Pre 处理。负系数产生的生命恢复先抵消本段伤害，余额走 `heal`。护盾在所有 Pre 监听器返回后按最终金额扣除。精神在父命中的实际伤害流程返回后提交，独立灵魂在 Post 尾部提交。
 
 ## 资源、同步与效果入口
 
-2026-10-21：新增四色吸收护盾，与当前四色伤害管线组合；生命通道在共同减伤及 Pre 后按通道权重分摊，
-资源通道在接受命中后结算。负系数恢复不消耗护盾，世界特效渲染留空。
+四色护盾按最终单色或通用护盾规则扣除。负系数恢复不消耗护盾。
 HUD、护盾容量／生命周期、破盾免伤配置及资源迁移边界见[玩家 HUD、滤镜与护盾](../client/player-hud-shields.md)。
 以下“本轮没有实现 HUD”为 2026-10-19 的历史检查边界。
 
@@ -155,21 +150,17 @@ Neo 附件机制。
 ）；事件包含实体、SPIRIT／THE_SOUL、前后数值及可空来源。后续阈值、归零和恢复效果通过此入口接入。本轮没有实现精神归零、灵魂惩罚、自动恢复或
 HUD。
 
-### 2026-11-16 DamageContainer 与事件上下文
+### DamageContainer 与事件上下文
 
-以下为当前源码契约，依据 `api.damage`、`mixin.neoforge.damage`、`LcDamageUtil`、`LcDamageContext` 和 `LivingEntityEvents` 核对；最终 `compileJava` 通过，14 个 Java 文件的 IDEA 错误检查均为 0 错误，仍有未处理的既有警告，`LcDamageUtil` 单文件复核 0 错误且冗余条件警告消除。Mixin 实际加载、游戏、视觉及性能未验证。下文既有检查记录仅代表其原阶段。
+下文检查记录适用于 2026-11-16 的实现阶段。
 
 `api.damage.ILcDamageContainer extends ILcDamageContextHolder`，由 `DamageContainerMixin` 为每个 `DamageContainer` 保存可空 `LcDamageContext`。Incoming 与 Pre 的 getter 委托同一容器；Post 在构造器 RETURN 捕获该容器中的同一上下文引用。上述 NeoForge 类通过 Mixin 实现接口，使用时显式强转，不登记到 `META-INF/interfaces.json`。`LivingEntity` 的相关扩展保留资源读写、护盾反馈及当前容器访问，不再持有上下文字段；当前容器取自引擎的 `damageContainers` 栈。
 
-Incoming 沿用唯一 NORMAL 入口，在既有业务末尾创建上下文；已取消时跳过创建。`LivingEntityMixin` 与 `PlayerMixin` 仍适配各自的 `actuallyHurt`，共用 `LcDamageUtil.actuallyHurt`：无敌帧接受命中后执行 `prepare`，原生命伤害调用返回后执行 `finish`，使资源及剩余回血在外层引擎受击反馈与死亡处理之前提交。
+Incoming 在普通业务末尾创建上下文，已取消时跳过。无敌帧接受后调用 `prepare`。Pre 的 NORMAL 入口保持饰品规避、清道夫生物质处理的顺序，所有 Pre 监听器返回后由 `CommonHooksDamageMixin` 统一扣盾并写回容器。显式物理保留原版护甲与护甲耐久流程，精神、侵蚀、灵魂在实际来源上暴露绕甲标签。
 
-Pre 唯一 NORMAL 入口保留原业务顺序：饰品生命伤害规避 → 清道夫战斗标记、生物质吸收与目标处理 → 无四色上下文时的通用护盾吸收。原先两个原版 Pre 调用点的 wrap 已移除；统一由 `CommonHooksDamageMixin` 在 `CommonHooks.onLivingDamagePre` 返回后调用 `afterDamagePre`／`combineHealth`，待所有 Pre 监听器完成后抵消负系数生命吸收恢复量并扣除生命结算对应的四色护盾，再将非负伤害写回容器；独立资源通道的扣盾与资源提交仍在 `finish`。
+白蓝命中由 `LivingShieldBlockEvent` 的 LOWEST 入口排除普通盾牌。父灵魂容器保存待提交值，Post 尾先清空，再扣魂并按需发出子命中，最后派发武器余段。生命上限截顶只采样该次截顶的 `setHealth`，独立代偿只采样其 `actuallyHurt` 中的 `setHealth`，两次采样分别写入对应容器。
 
-原版护甲入口仍保留必要适配，仅以物理通道调用原方法一次，之后合并绕过护甲的通道。`ArmorHurtEvent` 管理护甲耐久；`DamageContainer.Reduction.ARMOR` 回调发生在原护甲公式之后，若在该处重算会重复附魔计算，不能等价替代此入口。
-
-纯资源攻击的盾牌资格由唯一 `LivingShieldBlockEvent` LOWEST 入口处理，对具有独立资源但没有生命通道的上下文设置 `blocked=false`。混合攻击仍需原版格挡返回值适配，以保留未被盾牌阻挡的资源通道受击资格；护盾反馈状态的嵌套恢复仍由实体 Mixin 负责。
-
-## 本次检查
+## 2026-11-16 检查记录
 
 已通过 IDEA 编译，并在 Interface Injection 产物更新后完成全部本次 Java 文件的错误检查，无错误；仍有预留接口未使用、可选
 final、借用世界资源等编辑器提示，未为消除提示改变修饰符或关闭世界。新建类及既有文件修改行已通过 IDEA 格式化，关闭导入优化和成员重排。

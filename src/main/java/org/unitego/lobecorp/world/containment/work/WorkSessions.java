@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
+import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
@@ -120,6 +121,14 @@ public class WorkSessions {
 		}
 	}
 
+	public static void cancelUnit(MinecraftServer server, UUID unitId) {
+		for (var session : List.copyOf(sessions(server).values())) {
+			if (session.unit.equals(unitId)) {
+				finish(server, session, Phase.CANCELLED);
+			}
+		}
+	}
+
 	public static void tick(MinecraftServer server) {
 		for (var session : List.copyOf(sessions(server).values())) {
 			update(server, session);
@@ -175,6 +184,7 @@ public class WorkSessions {
 					|| !session.wasInside(player.blockPosition()) && !nearEntry(player, session.entranceDoors)) {
 				finish(server, session, Phase.CANCELLED);
 			} else if (validRoom) {
+				data.clearMeltdown(session.specimen);
 				session.start(room);
 				send(player, session, Phase.ACTIVE, target);
 			}
@@ -225,6 +235,10 @@ public class WorkSessions {
 			if (data.trySettleWork(session.facility, session.unit, session.specimen, session.expected.claimVersion(),
 					session.positive(), session.counterDelta())) {
 				session.grow();
+				if (data.specimen(session.facility, session.specimen).filter(specimen -> specimen.qliphoth() == 0).isPresent()
+						&& data.triggerBreach(session.specimen, server.overworld().getGameTime())) {
+					ContainmentEvents.onBreach(server, session.specimen);
+				}
 			} else {
 				phase = Phase.CANCELLED;
 			}

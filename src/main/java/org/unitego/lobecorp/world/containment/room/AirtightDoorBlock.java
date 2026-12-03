@@ -116,7 +116,7 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 		var relative = worker.position().subtract(lower.getCenter());
 		var outside = outsideFacing(state);
 		boolean interiorSide = relative.x * outside.getStepX() + relative.z * outside.getStepZ() <= 0;
-		return interiorSide || state.getValue(LAMP) == Lamp.WORKING && WorkSessions.canPass(worker, unitId);
+		return interiorSide || state.getValue(LAMP) != Lamp.STANDBY && WorkSessions.canPass(worker, unitId);
 	}
 
 	@Override

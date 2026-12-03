@@ -10,6 +10,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
+import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
@@ -68,7 +70,8 @@ public class FacilityStations {
 
 	public static boolean beginShift(ServerPlayer player, BlockPos station, long target) {
 		var view = matching(player, station, Kind.CONTROL_CONSOLE);
-		return view != null && target > 0 && ledger(player).beginShift(view.facilityId, target);
+		return view != null && target > 0 && ledger(player).beginShift(view.facilityId, target,
+				player.level().getServer().overworld().getGameTime(), ContainmentConfig.MELTDOWN_INTERVAL_TICKS.get());
 	}
 
 	public static boolean settleShift(ServerPlayer player, BlockPos station) {
@@ -85,11 +88,16 @@ public class FacilityStations {
 
 	public static boolean terminateShift(ServerPlayer player, BlockPos station) {
 		var view = matching(player, station, Kind.CONTROL_CONSOLE);
-		if (view == null || !ledger(player).terminateShift(view.facilityId)) {
+		if (view == null || !view.facility.shiftActive()) {
 			return false;
 		}
 
-		WorkSessions.cancelFacility(player.level().getServer(), view.facilityId);
+		var server = player.level().getServer();
+		var ledger = ledger(player);
+		for (var entityId : ledger.terminateShift(view.facilityId, server.overworld().getGameTime())) {
+			ContainmentEvents.retireEntity(server, ledger, entityId);
+		}
+		WorkSessions.cancelFacility(server, view.facilityId);
 		return true;
 	}
 

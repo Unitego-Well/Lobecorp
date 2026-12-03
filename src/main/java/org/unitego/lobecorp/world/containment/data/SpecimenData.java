@@ -32,7 +32,8 @@ public class SpecimenData {
 			NON_NEGATIVE_LONG.fieldOf("claim_version").forGetter(SpecimenData::claimVersion),
 			UUIDUtil.CODEC.optionalFieldOf("unit_id").forGetter(SpecimenData::unitId),
 			Codec.BOOL.optionalFieldOf("pending_shell_spawn", false).forGetter(SpecimenData::pendingShellSpawn),
-			Codec.BOOL.optionalFieldOf("pending_recovery_drop", false).forGetter(SpecimenData::pendingRecoveryDrop)
+			Codec.BOOL.optionalFieldOf("pending_recovery_drop", false).forGetter(SpecimenData::pendingRecoveryDrop),
+			NON_NEGATIVE_LONG.optionalFieldOf("meltdown_expire_game_time", 0L).forGetter(SpecimenData::meltdownExpireGameTime)
 	).apply(instance, SpecimenData::new));
 
 	private final ResourceKey<AbnormalityDefinition> definition;
@@ -49,20 +50,21 @@ public class SpecimenData {
 	private final Optional<UUID> unitId;
 	private final boolean pendingShellSpawn;
 	private final boolean pendingRecoveryDrop;
+	private final long meltdownExpireGameTime;
 
 	public SpecimenData(ResourceKey<AbnormalityDefinition> definition, SpecimenState state, int qliphoth,
 	                    double stability, Optional<GlobalPos> unit, Optional<UUID> entity,
 	                    Optional<GlobalPos> lastPosition, long reviveExpireGameTime, long migrationExpireGameTime,
 	                    long wildShellExpireGameTime, long claimVersion) {
 		this(definition, state, qliphoth, stability, unit, entity, lastPosition, reviveExpireGameTime,
-				migrationExpireGameTime, wildShellExpireGameTime, claimVersion, Optional.empty(), false, false);
+				migrationExpireGameTime, wildShellExpireGameTime, claimVersion, Optional.empty(), false, false, 0);
 	}
 
 	private SpecimenData(ResourceKey<AbnormalityDefinition> definition, SpecimenState state, int qliphoth,
 	                     double stability, Optional<GlobalPos> unit, Optional<UUID> entity,
 	                     Optional<GlobalPos> lastPosition, long reviveExpireGameTime, long migrationExpireGameTime,
 	                     long wildShellExpireGameTime, long claimVersion, Optional<UUID> unitId, boolean pendingShellSpawn,
-	                     boolean pendingRecoveryDrop) {
+	                     boolean pendingRecoveryDrop, long meltdownExpireGameTime) {
 		if (qliphoth < 0 || !Double.isFinite(stability) || stability < 0 || stability > 1
 				|| reviveExpireGameTime < 0 || migrationExpireGameTime < 0 || wildShellExpireGameTime < 0 || claimVersion < 0) {
 			throw new IllegalArgumentException("Invalid specimen state values");
@@ -82,6 +84,7 @@ public class SpecimenData {
 		this.unitId = unitId;
 		this.pendingShellSpawn = pendingShellSpawn;
 		this.pendingRecoveryDrop = pendingRecoveryDrop;
+		this.meltdownExpireGameTime = meltdownExpireGameTime;
 	}
 
 	public ResourceKey<AbnormalityDefinition> definition() {
@@ -143,13 +146,13 @@ public class SpecimenData {
 	public SpecimenData withClaimVersion(long version) {
 		return new SpecimenData(definition, state, qliphoth, stability, unit, entity, lastPosition,
 				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, version, unitId,
-				pendingShellSpawn, pendingRecoveryDrop);
+				pendingShellSpawn, pendingRecoveryDrop, meltdownExpireGameTime);
 	}
 
 	public SpecimenData withWorkResult(int counter, long version) {
 		return new SpecimenData(definition, state, counter, stability, unit, entity, lastPosition,
 				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, version, unitId,
-				pendingShellSpawn, pendingRecoveryDrop);
+				pendingShellSpawn, pendingRecoveryDrop, meltdownExpireGameTime);
 	}
 
 	public SpecimenData withState(SpecimenState nextState, Optional<GlobalPos> nextUnit, Optional<UUID> nextEntity,
@@ -157,23 +160,33 @@ public class SpecimenData {
 	                              long shellDeadline, double nextStability) {
 		return new SpecimenData(definition, nextState, qliphoth, nextStability, nextUnit, nextEntity, position,
 				reviveDeadline, migrationDeadline, shellDeadline, claimVersion,
-				nextUnit.isPresent() ? unitId : Optional.empty(), false, false);
+				nextUnit.isPresent() ? unitId : Optional.empty(), false, false, 0);
 	}
 
 	public SpecimenData withUnitId(UUID nextUnitId) {
 		return new SpecimenData(definition, state, qliphoth, stability, unit, entity, lastPosition,
 				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, claimVersion,
-				Optional.of(nextUnitId), pendingShellSpawn, pendingRecoveryDrop);
+				Optional.of(nextUnitId), pendingShellSpawn, pendingRecoveryDrop, meltdownExpireGameTime);
 	}
 
 	public SpecimenData pendingShellAt(GlobalPos position, long deadline) {
 		return new SpecimenData(definition, SpecimenState.WILD_EGG_SHELL, qliphoth, stability, unit,
-				Optional.empty(), Optional.of(position), 0, migrationExpireGameTime, deadline, claimVersion, unitId, true, false);
+				Optional.empty(), Optional.of(position), 0, migrationExpireGameTime, deadline, claimVersion, unitId, true, false, 0);
 	}
 
 	public SpecimenData withRecoveryDrop(boolean pending) {
 		return new SpecimenData(definition, state, qliphoth, stability, unit, entity, lastPosition,
 				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, claimVersion, unitId,
-				pendingShellSpawn, pending);
+				pendingShellSpawn, pending, meltdownExpireGameTime);
+	}
+
+	public long meltdownExpireGameTime() {
+		return meltdownExpireGameTime;
+	}
+
+	public SpecimenData withMeltdown(long deadline) {
+		return new SpecimenData(definition, state, qliphoth, stability, unit, entity, lastPosition,
+				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, claimVersion, unitId,
+				pendingShellSpawn, pendingRecoveryDrop, deadline);
 	}
 }

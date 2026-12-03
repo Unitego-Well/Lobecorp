@@ -18,6 +18,9 @@ public class ContainmentConfig {
 	public static final ModConfigSpec.IntValue EMERGENCY_SETTLED_ENERGY_PENALTY;
 	public static final ModConfigSpec.BooleanValue AUTO_RECONTAIN;
 	public static final ModConfigSpec.BooleanValue HIGH_RISK_WALL_DAMAGE;
+	public static final ModConfigSpec.IntValue MELTDOWN_INTERVAL_TICKS;
+	public static final ModConfigSpec.IntValue MELTDOWN_DURATION_TICKS;
+	public static final ModConfigSpec.IntValue MELTDOWN_ENERGY_PENALTY;
 
 	static {
 		var builder = ServerConfig.section("containment", ServerConfig.translation("containment"));
@@ -39,6 +42,9 @@ public class ContainmentConfig {
 		EMERGENCY_SETTLED_ENERGY_PENALTY = builder.defineInRange("emergency_settled_energy_penalty", 0, 0, Integer.MAX_VALUE);
 		AUTO_RECONTAIN = builder.define("auto_recontain", false);
 		HIGH_RISK_WALL_DAMAGE = builder.define("high_risk_wall_damage", false);
+		MELTDOWN_INTERVAL_TICKS = builder.defineInRange("meltdown_interval_ticks", 2400, 1, Integer.MAX_VALUE);
+		MELTDOWN_DURATION_TICKS = builder.defineInRange("meltdown_duration_ticks", 1200, 1, Integer.MAX_VALUE);
+		MELTDOWN_ENERGY_PENALTY = builder.defineInRange("meltdown_energy_penalty", 10, 0, Integer.MAX_VALUE);
 		builder.pop();
 	}
 

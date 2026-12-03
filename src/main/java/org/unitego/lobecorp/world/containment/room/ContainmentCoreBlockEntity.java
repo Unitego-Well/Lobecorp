@@ -159,7 +159,7 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 		}
 
 		if (originAlive && specimen.reviveExpireGameTime() > 0) {
-			long now = level.getGameTime();
+			long now = level.getServer().overworld().getGameTime();
 			long deadline = Math.max(now + REVIVAL_COOLDOWN, specimen.reviveExpireGameTime());
 			var reviving = specimen.withState(SpecimenState.REVIVING, Optional.of(here), Optional.empty(),
 					Optional.of(here), deadline, specimen.migrationExpireGameTime(), 0, snapshot.stability()).withUnitId(unitId);
@@ -191,6 +191,9 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 				Optional.ofNullable(spawned).map(Entity::getUUID),
 				Optional.of(spawned == null ? here : GlobalPos.of(level.dimension(), spawned.blockPosition())),
 				0, specimen.migrationExpireGameTime(), 0, snapshot.stability()).withUnitId(unitId);
+		if (specimen.qliphoth() == 0) {
+			contained = contained.withWorkResult(definition.qliphothLimit(), contained.claimVersion());
+		}
 		if (!ledger.tryTransferSpecimen(fromFacility, facilityId, id, specimen.state(), specimen.claimVersion(), contained)) {
 			if (spawned != null) {
 				spawned.discard();
@@ -297,7 +300,7 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 			return;
 		}
 
-		long now = level.getGameTime();
+		long now = level.getServer().overworld().getGameTime();
 		if (now >= specimen.reviveExpireGameTime() && now >= nextRevivalAttempt && sealed(snapshot)) {
 			nextRevivalAttempt = now + REVIVAL_RETRY_INTERVAL;
 			var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
@@ -310,15 +313,22 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 	private void updateDoors(ServerLevel level, SpecimenData specimen) {
 		var facility = FacilitySavedData.get(level.getServer()).facility(facilityId).orElse(null);
 		boolean active = facility != null && facility.shiftActive();
-		boolean alert = specimen != null && (specimen.state() == SpecimenState.BREACHED
-				|| specimen.state() == SpecimenState.WILD_EGG_SHELL);
+		boolean breached = specimen != null && specimen.state() == SpecimenState.BREACHED;
+		boolean reviving = specimen != null && specimen.state() == SpecimenState.REVIVING;
+		boolean alert = specimen != null && (breached || specimen.state() == SpecimenState.WILD_EGG_SHELL
+				|| specimen.meltdownExpireGameTime() > level.getServer().overworld().getGameTime());
 		var lamp = alert ? AirtightDoorBlock.Lamp.ALERT : active ? AirtightDoorBlock.Lamp.WORKING : AirtightDoorBlock.Lamp.STANDBY;
-		if (doors.removeIf(position -> updateDoor(level, position, lamp, active || alert))) {
+		if (doors.removeIf(position -> updateDoor(level, position, lamp, !breached && (active || alert || reviving), breached))) {
 			setChanged();
 		}
 	}
 
-	private boolean updateDoor(ServerLevel level, BlockPos position, AirtightDoorBlock.Lamp lamp, boolean locked) {
+	public void refreshDoors(ServerLevel level) {
+		updateDoors(level, currentSpecimen(level));
+	}
+
+	private boolean updateDoor(ServerLevel level, BlockPos position, AirtightDoorBlock.Lamp lamp, boolean locked,
+	                           boolean openForBreach) {
 		if (!FacilitySavedData.get(level.getServer()).ownsDoor(unitId, GlobalPos.of(level.dimension(), position))) {
 			return true;
 		}
@@ -333,6 +343,12 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 		}
 		if (state.getValue(AirtightDoorBlock.LAMP) != lamp || door.isLocked(state) != locked) {
 			door.updateAccess(level, position, state, locked, lamp);
+		}
+		if (openForBreach) {
+			var updated = level.getBlockState(position);
+			if (updated.is(door) && !door.isOpen(updated)) {
+				door.setOpen(null, level, updated, position, true);
+			}
 		}
 		return false;
 	}

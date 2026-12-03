@@ -18,6 +18,8 @@ import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
+import org.unitego.lobecorp.world.containment.data.SpecimenData;
+import org.unitego.lobecorp.registry.translation.ContainmentTranslationKeys;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 
 import java.util.ArrayList;
@@ -43,7 +45,7 @@ class StationRows {
 		result.denied = denied;
 
 		switch (view.kind()) {
-			case TERMINAL -> result.terminal(position, view, specimenId);
+			case TERMINAL -> result.terminal(position, view, specimenId, player.level().getServer().overworld().getGameTime());
 			case CONTROL_CONSOLE -> result.control(player, position, view.facility());
 			case RESEARCH_BENCH -> result.bench(position, view.facility());
 		}
@@ -76,7 +78,7 @@ class StationRows {
 				? actions.get(id - 1) : null;
 	}
 
-	private void terminal(BlockPos position, FacilityStations.View view, @Nullable UUID specimenId) {
+	private void terminal(BlockPos position, FacilityStations.View view, @Nullable UUID specimenId, long gameTime) {
 		var specimen = specimenId == null ? null : view.facility().specimens().get(specimenId);
 		text(ContainmentUiTranslationKeys.UNIT_NUMBER, view.unitId().toString());
 		if (specimen == null) {
@@ -86,6 +88,7 @@ class StationRows {
 
 		text(ContainmentUiTranslationKeys.MONITOR, name(view.facility(), specimen.definition()), state(specimen.state()));
 		text(ContainmentUiTranslationKeys.QLIPHOTH, specimen.qliphoth());
+		meltdown(specimen, gameTime);
 		if (!view.facility().shiftActive()) {
 			text(ContainmentUiTranslationKeys.NO_SHIFT);
 		} else if (specimen.state() == SpecimenState.CONTAINED) {
@@ -121,12 +124,19 @@ class StationRows {
 		for (var entry : facility.specimens().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
 			var specimen = entry.getValue();
 			text(ContainmentUiTranslationKeys.MONITOR, name(facility, specimen.definition()), state(specimen.state()));
+			meltdown(specimen, player.level().getServer().overworld().getGameTime());
 			species.add(specimen.definition());
 		}
 
 		for (var definition : species.stream().sorted(Comparator.comparing(ResourceKey::identifier)).toList()) {
 			text(name(facility, definition));
 			archive(position, facility, definition);
+		}
+	}
+
+	private void meltdown(SpecimenData specimen, long gameTime) {
+		if (specimen.meltdownExpireGameTime() > gameTime) {
+			text(ContainmentTranslationKeys.MELTDOWN_COUNTDOWN, Math.ceilDiv(specimen.meltdownExpireGameTime() - gameTime, 20));
 		}
 	}
 

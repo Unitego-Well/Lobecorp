@@ -16,6 +16,7 @@ import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +25,12 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
 
 public class FacilitySavedData extends SavedData {
+	private static final long EMERGENCY_REVIVAL_TICKS = 200;
 	private static final Codec<UUID> UUID_KEY = UUIDUtil.STRING_CODEC;
 	private static final Codec<Set<GlobalPos>> POSITIONS = GlobalPos.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 	private static final Codec<Set<UUID>> ENTITY_IDS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
@@ -48,9 +51,16 @@ public class FacilitySavedData extends SavedData {
 	private final Set<GlobalPos> doorsToReset;
 	private final Set<UUID> retiredEntities;
 	private long revision;
+	private Function<ResourceKey<AbnormalityDefinition>, AbnormalityDefinition> definitions =
+			key -> LcRegistries.ABNORMALITY.getValue(key.identifier());
 
 	public FacilitySavedData() {
 		this(Map.of(), List.of(), 0L, Map.of(), Set.of(), Set.of());
+	}
+
+	protected FacilitySavedData(Function<ResourceKey<AbnormalityDefinition>, AbnormalityDefinition> definitions) {
+		this();
+		this.definitions = Objects.requireNonNull(definitions);
 	}
 
 	private FacilitySavedData(Map<UUID, Facility> facilities, List<WildSlot> wildSlots, long revision,
@@ -276,7 +286,7 @@ public class FacilitySavedData extends SavedData {
 			return false;
 		}
 
-		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0));
+		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0, 0));
 		changed();
 		return true;
 	}
@@ -324,7 +334,7 @@ public class FacilitySavedData extends SavedData {
 		if (!facility.shiftActive) {
 			throw new IllegalStateException("Work energy requires an active shift");
 		}
-		Objects.requireNonNull(LcRegistries.ABNORMALITY.getValue(species.identifier()), "Unknown abnormality");
+		Objects.requireNonNull(definitions.apply(species), "Unknown abnormality");
 		long pending = Math.addExact(facility.pendingShiftEnergy, boxes);
 		var research = facility.research(species).award(boxes);
 		facility.research.put(species, research);
@@ -343,7 +353,7 @@ public class FacilitySavedData extends SavedData {
 			return false;
 		}
 
-		var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
+		var definition = definitions.apply(specimen.definition());
 		var research = facility.research(specimen.definition());
 		if (definition == null || positiveBoxes < 0 || positiveBoxes > definition.boxCount()
 				|| facility.pendingShiftEnergy > Long.MAX_VALUE - positiveBoxes
@@ -388,11 +398,7 @@ public class FacilitySavedData extends SavedData {
 		return false;
 	}
 
-	public void beginShift(UUID facilityId) {
-		beginShift(facilityId, 0);
-	}
-
-	public boolean beginShift(UUID facilityId, long target) {
+	public boolean beginShift(UUID facilityId, long target, long gameTime, int intervalTicks) {
 		var facility = facilities.get(facilityId);
 		if (facility == null || facility.shiftActive || target < 0) {
 			return false;
@@ -400,6 +406,7 @@ public class FacilitySavedData extends SavedData {
 
 		facility.shiftActive = true;
 		facility.energyTarget = target;
+		facility.nextMeltdownGameTime = gameTime + intervalTicks;
 		changed();
 		return true;
 	}
@@ -411,24 +418,133 @@ public class FacilitySavedData extends SavedData {
 			facility.settledEnergy = Math.addExact(facility.settledEnergy, settled);
 			facility.pendingShiftEnergy = 0;
 			facility.shiftActive = false;
+			clearFacilityMeltdowns(facility);
 			changed();
 		}
 
 		return settled;
 	}
 
-	public boolean terminateShift(UUID facilityId) {
+	public List<UUID> terminateShift(UUID facilityId, long gameTime) {
+		return terminateShift(facilityId, gameTime, ContainmentConfig.EMERGENCY_SETTLED_ENERGY_PENALTY.get());
+	}
+
+	protected List<UUID> terminateShift(UUID facilityId, long gameTime, long balancePenalty) {
 		var facility = requireFacility(facilityId);
 		if (!facility.shiftActive) {
-			return false;
+			return List.of();
 		}
 
-		long penalty = Math.min(facility.settledEnergy, ContainmentConfig.EMERGENCY_SETTLED_ENERGY_PENALTY.get());
-		facility.settledEnergy -= penalty;
+		facility.settledEnergy -= Math.min(facility.settledEnergy, balancePenalty);
 		facility.pendingShiftEnergy = 0;
 		facility.shiftActive = false;
+		clearFacilityMeltdowns(facility);
+		var retired = new ArrayList<UUID>();
+		for (var entry : facility.specimens.entrySet()) {
+			var specimen = entry.getValue();
+			if (specimen.state() != SpecimenState.BREACHED) {
+				continue;
+			}
+			specimen.entity().ifPresent(retired::add);
+			var definition = definitions.apply(specimen.definition());
+			boolean physical = definition == null || definition.entityType().isPresent();
+			int counter = definition == null ? specimen.qliphoth() : definition.qliphothLimit();
+			boolean validUnit = specimen.unitId().flatMap(this::unitFacility).filter(facilityId::equals).isPresent();
+			var recovery = validUnit
+					? specimen.withState(physical ? SpecimenState.REVIVING : SpecimenState.CONTAINED,
+							specimen.unit(), Optional.empty(), specimen.lastPosition(),
+							physical ? gameTime + EMERGENCY_REVIVAL_TICKS : 0, specimen.migrationExpireGameTime(), 0,
+							specimen.stability())
+					: specimen.withState(SpecimenState.DORMANT_EGG, Optional.empty(), Optional.empty(),
+							specimen.unit().or(specimen::lastPosition), 0, specimen.migrationExpireGameTime(), 0,
+							specimen.stability()).withRecoveryDrop(true);
+			entry.setValue(recovery.withWorkResult(counter, revision + 1));
+		}
 		changed();
-		return true;
+		return List.copyOf(retired);
+	}
+
+	private static void clearFacilityMeltdowns(Facility facility) {
+		facility.nextMeltdownGameTime = 0;
+		facility.specimens.replaceAll((id, specimen) -> specimen.meltdownExpireGameTime() == 0
+				? specimen : specimen.withMeltdown(0));
+	}
+
+	public List<UUID> tickMeltdowns(long gameTime, int intervalTicks, int durationTicks, long penalty) {
+		var breached = new ArrayList<UUID>();
+		for (var facility : facilities.values()) {
+			if (!facility.shiftActive) {
+				continue;
+			}
+
+			for (var entry : facility.specimens.entrySet()) {
+				var specimen = entry.getValue();
+				long deadline = specimen.meltdownExpireGameTime();
+				if (specimen.state() != SpecimenState.CONTAINED || deadline == 0 || gameTime < deadline) {
+					continue;
+				}
+				facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty);
+				int counter = Math.max(0, specimen.qliphoth() - 1);
+				entry.setValue(specimen.withMeltdown(0).withWorkResult(counter, revision + 1));
+				if (counter == 0 && breach(facility, entry, 0)) {
+					breached.add(entry.getKey());
+				}
+				changed();
+			}
+
+			if (facility.nextMeltdownGameTime == 0) {
+				facility.nextMeltdownGameTime = gameTime + intervalTicks;
+				changed();
+			} else if (gameTime >= facility.nextMeltdownGameTime) {
+				facility.specimens.entrySet().stream()
+						.filter(entry -> entry.getValue().state() == SpecimenState.CONTAINED
+								&& entry.getValue().meltdownExpireGameTime() == 0)
+						.min(Map.Entry.comparingByKey()).ifPresent(entry ->
+								entry.setValue(entry.getValue().withMeltdown(gameTime + durationTicks)));
+				facility.nextMeltdownGameTime = gameTime + intervalTicks;
+				changed();
+			}
+		}
+		return List.copyOf(breached);
+	}
+
+	public void clearMeltdown(UUID specimenId) {
+		findSpecimenFacility(specimenId).ifPresent(facilityId -> {
+			var facility = facilities.get(facilityId);
+			var specimen = facility.specimens.get(specimenId);
+			if (specimen.meltdownExpireGameTime() != 0) {
+				facility.specimens.put(specimenId, specimen.withMeltdown(0));
+				changed();
+			}
+		});
+	}
+
+	public boolean triggerBreach(UUID specimenId, long gameTime) {
+		var facility = findSpecimenFacility(specimenId).map(facilities::get).orElse(null);
+		if (facility == null) {
+			return false;
+		}
+		for (var entry : facility.specimens.entrySet()) {
+			if (entry.getKey().equals(specimenId) && entry.getValue().state() == SpecimenState.CONTAINED) {
+				boolean breached = breach(facility, entry, ContainmentConfig.MELTDOWN_ENERGY_PENALTY.get());
+				changed();
+				return breached;
+			}
+		}
+		return false;
+	}
+
+	private boolean breach(Facility facility, Map.Entry<UUID, SpecimenData> entry, long penalty) {
+		var specimen = entry.getValue();
+		var definition = definitions.apply(specimen.definition());
+		boolean physical = definition != null && definition.entityType().isPresent();
+		if (!physical) {
+			facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty);
+		}
+		entry.setValue(specimen.withState(physical ? SpecimenState.BREACHED : SpecimenState.CONTAINED,
+				specimen.unit(), specimen.entity(), specimen.lastPosition(), 0, specimen.migrationExpireGameTime(), 0,
+				specimen.stability()).withClaimVersion(revision + 1));
+		return physical;
 	}
 
 	public boolean trySpendSettledEnergy(UUID facilityId, long amount) {
@@ -536,7 +652,8 @@ public class FacilitySavedData extends SavedData {
 				NON_NEGATIVE_LONG.fieldOf("pending_shift_energy").forGetter(Facility::pendingShiftEnergy),
 				NON_NEGATIVE_LONG.fieldOf("settled_energy").forGetter(Facility::settledEnergy),
 				Codec.BOOL.optionalFieldOf("shift_active", false).forGetter(Facility::shiftActive),
-				NON_NEGATIVE_LONG.optionalFieldOf("energy_target", 0L).forGetter(Facility::energyTarget)
+				NON_NEGATIVE_LONG.optionalFieldOf("energy_target", 0L).forGetter(Facility::energyTarget),
+				NON_NEGATIVE_LONG.optionalFieldOf("next_meltdown_game_time", 0L).forGetter(Facility::nextMeltdownGameTime)
 		).apply(instance, Facility::new));
 
 		private final UUID supervisor;
@@ -546,10 +663,11 @@ public class FacilitySavedData extends SavedData {
 		private long settledEnergy;
 		private boolean shiftActive;
 		private long energyTarget;
+		private long nextMeltdownGameTime;
 
 		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
 		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy,
-		                 boolean shiftActive, long energyTarget) {
+		                 boolean shiftActive, long energyTarget, long nextMeltdownGameTime) {
 			this.supervisor = Objects.requireNonNull(supervisor);
 			this.research = new HashMap<>(research);
 			this.specimens = new HashMap<>(specimens);
@@ -557,6 +675,7 @@ public class FacilitySavedData extends SavedData {
 			this.settledEnergy = settledEnergy;
 			this.shiftActive = shiftActive;
 			this.energyTarget = energyTarget;
+			this.nextMeltdownGameTime = nextMeltdownGameTime;
 		}
 
 		public UUID supervisor() {
@@ -585,6 +704,10 @@ public class FacilitySavedData extends SavedData {
 
 		public long energyTarget() {
 			return energyTarget;
+		}
+
+		public long nextMeltdownGameTime() {
+			return nextMeltdownGameTime;
 		}
 
 		public Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> researchEntries() {

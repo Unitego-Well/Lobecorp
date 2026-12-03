@@ -12,12 +12,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.world.containment.AbnormalityEggShellEntity;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.containment.room.FacilityStations;
+import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 import org.unitego.lobecorp.world.item.tool.DormantEggItem;
 
@@ -44,9 +47,42 @@ public class ContainmentEvents {
 
 		var ledger = FacilitySavedData.get(level.getServer());
 		boolean retired = ledger.consumeRetiredEntity(entity.getUUID());
-		if (retired || binding.isPresent() && ledger.findSpecimenByEntity(entity.getUUID()).filter(binding.get()::equals).isEmpty()) {
+		boolean invalid = binding.filter(id -> ledger.findSpecimenFacility(id)
+				.flatMap(facilityId -> ledger.specimen(facilityId, id))
+				.filter(specimen -> specimen.entity().filter(entity.getUUID()::equals).isPresent())
+				.filter(specimen -> specimen.state() == SpecimenState.CONTAINED || specimen.state() == SpecimenState.BREACHED
+						|| specimen.state() == SpecimenState.WILD_ACTIVE).isEmpty()).isPresent();
+		if (retired || invalid) {
 			event.setCanceled(true);
+			entity.discard();
 		}
+	}
+
+	public static void tickMeltdowns(MinecraftServer server) {
+		long now = server.overworld().getGameTime();
+		if (now % 20 != 0) {
+			return;
+		}
+		var ledger = FacilitySavedData.get(server);
+		for (var specimenId : ledger.tickMeltdowns(now, ContainmentConfig.MELTDOWN_INTERVAL_TICKS.get(),
+				ContainmentConfig.MELTDOWN_DURATION_TICKS.get(), ContainmentConfig.MELTDOWN_ENERGY_PENALTY.get())) {
+			onBreach(server, specimenId);
+		}
+	}
+
+	public static void onBreach(MinecraftServer server, UUID specimenId) {
+		var ledger = FacilitySavedData.get(server);
+		var specimen = ledger.findSpecimenFacility(specimenId).flatMap(facilityId -> ledger.specimen(facilityId, specimenId));
+		specimen.flatMap(value -> value.unitId()).ifPresent(unitId -> {
+			WorkSessions.cancelUnit(server, unitId);
+			ledger.unitPosition(unitId).ifPresent(position -> {
+				var level = server.getLevel(position.dimension());
+				var core = level == null ? null : FacilityStations.loadedCore(level, ledger, unitId);
+				if (core != null) {
+					core.refreshDoors(level);
+				}
+			});
+		});
 	}
 
 	public static void bindLiving(Entity entity, UUID specimenId) {
@@ -160,7 +196,7 @@ public class ContainmentEvents {
 		resetDoors(level.getServer(), ledger);
 	}
 
-	private static void retireEntity(MinecraftServer server, FacilitySavedData ledger, UUID entityId) {
+	public static void retireEntity(MinecraftServer server, FacilitySavedData ledger, UUID entityId) {
 		for (var level : server.getAllLevels()) {
 			var entity = level.getEntity(entityId);
 			if (entity != null) {

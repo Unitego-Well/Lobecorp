@@ -85,6 +85,7 @@ public class WorldTickEvents {
 
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
+		ContainmentEvents.tickMeltdowns(event.getServer());
 		ContainmentEvents.maintain(event.getServer());
 		WorkSessions.tick(event.getServer());
 		ConductorChunkLoading.onServerTick(event);

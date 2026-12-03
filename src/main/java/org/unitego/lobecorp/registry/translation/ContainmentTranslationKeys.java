@@ -1,6 +1,8 @@
 package org.unitego.lobecorp.registry.translation;
 
 public interface ContainmentTranslationKeys {
+	String MELTDOWN_COUNTDOWN = TranslationRegistry.register("containment.lobecorp.meltdown_countdown",
+			"Meltdown: %s s remaining", "融毁告警：剩余 %s 秒");
 	String CORE_EXTRACTION = TranslationRegistry.register("containment.lobecorp.core_extraction", "Core Extraction", "核心提取");
 	String CORE_EXTRACTION_PLACEHOLDER = TranslationRegistry.register("containment.lobecorp.core_extraction.placeholder",
 			"Core extraction is not available yet.", "核心提取功能尚未开放。");

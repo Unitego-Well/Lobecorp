@@ -1,0 +1,24 @@
+{
+  "training_rabbits": {
+    "native_entity": "lobecorp:training_rabbits",
+    "weapons": ["lobecorp:standard_training_ego_weapon"],
+    "armor_pieces": [
+      "lobecorp:standard_training_ego_chestplate",
+      "lobecorp:standard_training_ego_leggings",
+      "lobecorp:standard_training_ego_boots"
+    ],
+    "armor_suits": [],
+    "curios": ["lobecorp:standard_training_ego_curios"]
+  },
+  "the_queen_of_hatred": {
+    "native_entity": "lobecorp:the_queen_of_hatred",
+    "weapons": ["lobecorp:in_the_name_of_love_and_hate_weapon"],
+    "armor_pieces": [
+      "lobecorp:in_the_name_of_love_and_hate_chestplate",
+      "lobecorp:in_the_name_of_love_and_hate_leggings",
+      "lobecorp:in_the_name_of_love_and_hate_boots"
+    ],
+    "armor_suits": [],
+    "curios": ["lobecorp:in_the_name_of_love_and_hate_curios"]
+  }
+}

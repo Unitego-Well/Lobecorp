@@ -29,6 +29,7 @@ public class AbnormalityDefinition {
 	private final boolean canBreach;
 	private final List<AbnormalityTrait> traits;
 	private final Optional<ToolBehavior> toolBehavior;
+	private final AbnormalityEquipment equipment;
 
 	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
 	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
@@ -52,6 +53,16 @@ public class AbnormalityDefinition {
 	                             boolean wildEligible, Map<Identifier, Blueprint> blueprints, Optional<Identifier> appearance,
 	                             float appearanceScale, boolean canBreach, List<AbnormalityTrait> traits,
 	                             Optional<ToolBehavior> toolBehavior) {
+		this(entityType, dangerLevel, workPreferences, boxCount, qliphothLimit, retaliationDamage, researchStages,
+				wildEligible, blueprints, appearance, appearanceScale, canBreach, traits, toolBehavior, AbnormalityEquipment.EMPTY);
+	}
+
+	public AbnormalityDefinition(Optional<Supplier<? extends EntityType<?>>> entityType, DangerLevel dangerLevel,
+	                             WorkPreferences workPreferences, int boxCount, int qliphothLimit,
+	                             Map<LcDamageType, Float> retaliationDamage, List<ResearchStage> researchStages,
+	                             boolean wildEligible, Map<Identifier, Blueprint> blueprints, Optional<Identifier> appearance,
+	                             float appearanceScale, boolean canBreach, List<AbnormalityTrait> traits,
+	                             Optional<ToolBehavior> toolBehavior, AbnormalityEquipment equipment) {
 		if (boxCount <= 0 || qliphothLimit < 0 || wildEligible && entityType.isEmpty()) {
 			throw new IllegalArgumentException("Invalid abnormality limits or wild entity type");
 		}
@@ -73,6 +84,11 @@ public class AbnormalityDefinition {
 		this.canBreach = canBreach;
 		this.traits = List.copyOf(traits);
 		this.toolBehavior = Objects.requireNonNull(toolBehavior);
+		this.equipment = Objects.requireNonNull(equipment);
+	}
+
+	public AbnormalityEquipment equipment() {
+		return equipment;
 	}
 
 	public Optional<Identifier> appearance() {

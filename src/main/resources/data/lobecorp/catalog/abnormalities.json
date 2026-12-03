@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "training_rabbits",
+      "source": "in_repo_native",
+      "names": { "en_us": "Training Rabbits", "zh_cn": "训练兔兔" },
+      "danger_level": "TETH",
+      "kind": "MANAGEMENT",
+      "native_entity": "lobecorp:training_rabbits",
+      "escapable": true,
+      "work": {
+        "preferences": { "instinct": 0.65, "insight": 0.65, "attachment": 0.65, "repression": 0.65 },
+        "counter": 2,
+        "boxes": 10,
+        "retaliation": { "physics": 1 }
+      },
+      "equipment": {
+        "weapons": ["lobecorp:standard_training_ego_weapon"],
+        "armor_pieces": [
+          "lobecorp:standard_training_ego_chestplate",
+          "lobecorp:standard_training_ego_leggings",
+          "lobecorp:standard_training_ego_boots"
+        ],
+        "armor_suits": [],
+        "curios": ["lobecorp:standard_training_ego_curios"]
+      }
+    },
+    {
+      "id": "the_queen_of_hatred",
+      "source": "in_repo_native",
+      "names": { "en_us": "The Queen Of Hatred", "zh_cn": "憎恶皇后" },
+      "danger_level": "WAW",
+      "kind": "MANAGEMENT",
+      "native_entity": "lobecorp:the_queen_of_hatred",
+      "escapable": true,
+      "work": {
+        "preferences": { "instinct": 0.4, "insight": 0.5, "attachment": 0.6, "repression": 0.35 },
+        "counter": 2,
+        "boxes": 20,
+        "retaliation": { "erosion": 3 }
+      },
+      "equipment": {
+        "weapons": ["lobecorp:in_the_name_of_love_and_hate_weapon"],
+        "armor_pieces": [
+          "lobecorp:in_the_name_of_love_and_hate_chestplate",
+          "lobecorp:in_the_name_of_love_and_hate_leggings",
+          "lobecorp:in_the_name_of_love_and_hate_boots"
+        ],
+        "armor_suits": [],
+        "curios": ["lobecorp:in_the_name_of_love_and_hate_curios"]
+      }
+    }
+  ]
+}

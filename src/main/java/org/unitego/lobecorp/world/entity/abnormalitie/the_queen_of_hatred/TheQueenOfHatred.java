@@ -99,8 +99,7 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 	private float skillLockedYBodyRot;
 	private boolean entityStatesInitialized;
 	private int phaseTransitionInvulnTicks;
-	private boolean interceptingPhaseLethal;
-	private boolean pendingPhaseAdvance;
+	private final PhaseDamageScope phaseDamage = new PhaseDamageScope();
 	private Vec3 hoverWantedVelocity = Vec3.ZERO;
 
 	public TheQueenOfHatred(Level level) {
@@ -139,8 +138,7 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 
 	@Override
 	public void setHealth(float health) {
-		if (interceptingPhaseLethal && health <= 0.0F) {
-			pendingPhaseAdvance = true;
+		if (phaseDamage != null && phaseDamage.interceptLethal(health)) {
 			super.setHealth(1.0F);
 			return;
 		}
@@ -156,17 +154,13 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 
 		boolean shouldInterceptLethal = !bypassesInvulnerability && getPhase() < PHASE_THREE;
 		boolean hurt;
-		interceptingPhaseLethal = shouldInterceptLethal;
-		pendingPhaseAdvance = false;
+		boolean previousInterception = phaseDamage.enter(shouldInterceptLethal);
 		try {
 			hurt = super.hurtServer(level, source, damage);
 		} finally {
-			interceptingPhaseLethal = false;
-		}
-
-		if (pendingPhaseAdvance && isAlive()) {
-			pendingPhaseAdvance = false;
-			advancePhase(level);
+			if (phaseDamage.exit(previousInterception) && isAlive()) {
+				advancePhase(level);
+			}
 		}
 
 		if (hurt && source.getEntity() instanceof LivingEntity attacker && attacker != this) {
@@ -175,6 +169,39 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 		}
 
 		return hurt;
+	}
+
+	static final class PhaseDamageScope {
+		private int depth;
+		private boolean interceptingPhaseLethal;
+		private boolean pendingPhaseAdvance;
+
+		boolean enter(boolean shouldInterceptLethal) {
+			boolean previousInterception = interceptingPhaseLethal;
+			interceptingPhaseLethal = shouldInterceptLethal;
+			depth++;
+			return previousInterception;
+		}
+
+		boolean interceptLethal(float health) {
+			if (interceptingPhaseLethal && health <= 0.0F) {
+				pendingPhaseAdvance = true;
+				return true;
+			}
+
+			return false;
+		}
+
+		boolean exit(boolean previousInterception) {
+			interceptingPhaseLethal = previousInterception;
+			if (--depth != 0) {
+				return false;
+			}
+
+			boolean advance = pendingPhaseAdvance;
+			pendingPhaseAdvance = false;
+			return advance;
+		}
 	}
 
 	public int getPhase() {

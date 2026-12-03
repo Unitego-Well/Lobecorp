@@ -65,7 +65,7 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 					if (!(context.target() instanceof LivingEntity target)) {
 						return false;
 					}
-					boolean success = EgoWeaponUtil.damage(owner, target, weapon, damage, false, channels, sourceStack);
+					boolean success = EgoWeaponUtil.damageOnContact(owner, target, weapon, damage, false, channels, sourceStack, context);
 					if (success) {
 						target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 10, 3));
 					}

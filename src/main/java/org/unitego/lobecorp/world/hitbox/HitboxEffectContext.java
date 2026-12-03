@@ -6,49 +6,46 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.util.function.Function;
+public final class HitboxEffectContext {
+	private final ServerLevel level;
+	private final HitboxInstance instance;
+	private final @Nullable Entity source;
+	private final Entity target;
+	private final Vec3 position;
 
-/// 判断框效果调用时的服务端上下文。
-///
-/// @param level    所在服务端维度
-/// @param instance 产生命中的实例
-/// @param source   可选来源实体
-/// @param target   当前候选目标
-/// @param position 服务端求得的世界接触位置
-public record HitboxEffectContext(ServerLevel level, HitboxInstance instance, @Nullable Entity source, Entity target,
-                                  Vec3 position) {
-	private static final ThreadLocal<HitboxEffectContext> CURRENT = new ThreadLocal<>();
-
-	private static void restore(@Nullable HitboxEffectContext context) {
-		if (context == null) {
-			CURRENT.remove();
-		} else {
-			CURRENT.set(context);
-		}
+	public HitboxEffectContext(ServerLevel level, HitboxInstance instance, @Nullable Entity source, Entity target, Vec3 position) {
+		this.level = level;
+		this.instance = instance;
+		this.source = source;
+		this.target = target;
+		this.position = position;
 	}
 
-	public static boolean applyDamage(Entity target, DamageSource source, Function<DamageSource, Boolean> apply) {
-		var contact = CURRENT.get();
-		if (contact == null || contact.target != target || contact.source != null && contact.source != source.getEntity()) {
-			return apply.apply(source);
-		}
-
-		CURRENT.remove();
-		try {
-			return apply.apply(source.lobecorp$forHitbox(contact.position,
-					contact.instance.template().purpose() == HitboxPurpose.MELEE));
-		} finally {
-			restore(contact);
-		}
+	public ServerLevel level() {
+		return level;
 	}
 
-	protected boolean apply() {
-		var previous = CURRENT.get();
-		CURRENT.set(this);
-		try {
-			return instance.template().effect().apply(this);
-		} finally {
-			restore(previous);
-		}
+	public HitboxInstance instance() {
+		return instance;
+	}
+
+	public @Nullable Entity source() {
+		return source;
+	}
+
+	public Entity target() {
+		return target;
+	}
+
+	public Vec3 position() {
+		return position;
+	}
+
+	public DamageSource damageSource(DamageSource source) {
+		return source.lobecorp$forHitbox(position, instance.template().purpose() == HitboxPurpose.MELEE);
+	}
+
+	boolean apply() {
+		return instance.template().effect().apply(this);
 	}
 }

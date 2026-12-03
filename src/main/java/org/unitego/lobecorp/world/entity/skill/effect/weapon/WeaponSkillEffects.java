@@ -41,8 +41,8 @@ public interface WeaponSkillEffects {
 			case "contact" -> {
 				if (!player.level().isClientSide() && fact.target() instanceof LivingEntity target) {
 					var source = runtime.weaponSource();
-					return EgoWeaponUtil.damage(player, target, source.weapon(),
-							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true, source.stack());
+					return EgoWeaponUtil.damageOnContact(player, target, source.weapon(),
+							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true, source.stack(), fact.contact());
 				}
 				return false;
 			}

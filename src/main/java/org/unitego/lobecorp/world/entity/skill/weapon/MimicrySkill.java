@@ -41,6 +41,8 @@ import org.unitego.lobecorp.world.entity.skill.MultiStageBasicSkill;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 
 import static org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.*;
@@ -139,7 +141,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds,
 				candidate -> EgoWeaponUtil.accepts(player, candidate, source.weapon())
 						&& facingDot(player, candidate.position()) >= 0)) {
-			if (damage(player, source, target, PUSH_DAMAGE)) {
+			if (damage(player, source, target, PUSH_DAMAGE, null)) {
 				broadcastEffect(player, MimicryEffectPayload.Kind.HIT, target.position().add(0, target.getBbHeight() * 0.55, 0), forward);
 			}
 		}
@@ -158,9 +160,10 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 		}
 	}
 
-	private static boolean damage(Player player, WeaponSkillSource source, LivingEntity target, double multiplier) {
+	private static boolean damage(Player player, WeaponSkillSource source, LivingEntity target, double multiplier,
+	                              @Nullable HitboxEffectContext contact) {
 		return EgoWeaponUtil.scaledDamage(player, target, source.weapon(),
-				HandAttackAttributeUtil.damage(player, source.hand()), multiplier, source.stack());
+				HandAttackAttributeUtil.damage(player, source.hand()), multiplier, source.stack(), contact);
 	}
 
 	private static void play(Player player, EntitySkillRuntime<?> runtime, Action action, Motion motion) {
@@ -225,7 +228,7 @@ public class MimicrySkill extends MultiStageBasicSkill<Player> {
 				&& EgoWeaponUtil.accepts(player, target, source.weapon()),
 				context -> {
 					var target = (LivingEntity) context.target();
-					boolean hit = damage(player, source, target, motion.damage);
+					boolean hit = damage(player, source, target, motion.damage, context);
 					if (hit) {
 						var hitKind = (motion == Motion.HEAVY || motion == Motion.COUNTER)
 								? MimicryEffectPayload.Kind.HEAVY_HIT

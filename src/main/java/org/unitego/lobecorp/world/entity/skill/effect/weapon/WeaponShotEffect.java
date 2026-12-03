@@ -162,7 +162,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			if (level instanceof ServerLevel server) {
 				float amount = damage * (float) Math.pow(falloff, count);
 				var template = new HitboxTemplate(new SphereSize(.2), entity -> entity == target,
-						context -> EgoWeaponUtil.damage(owner, target, weapon, amount, true, channels, sourceStack));
+						context -> EgoWeaponUtil.damageOnContact(owner, target, weapon, amount, true, channels, sourceStack, context));
 				var hitbox = HitboxManager.create(template, server, hit.getLocation(), 1);
 				hitbox.setSource(owner);
 				hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);

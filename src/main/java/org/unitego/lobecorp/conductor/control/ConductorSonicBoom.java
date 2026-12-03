@@ -37,7 +37,7 @@ public final class ConductorSonicBoom {
 				if (!(context.source() instanceof Warden warden) || !(context.target() instanceof LivingEntity target)) {
 					return false;
 				}
-				if (!target.hurtServer(context.level(), warden.damageSources().sonicBoom(warden),
+				if (!target.hurtServer(context.level(), context.damageSource(warden.damageSources().sonicBoom(warden)),
 						(float) ConductorRules.WARDEN_SONIC_BOOM_DAMAGE)) {
 					return false;
 				}

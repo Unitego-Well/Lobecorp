@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.util.entity.skill;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -14,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.api.item.ItemHands;
+import org.unitego.lobecorp.api.item.IEquipmentSkillProvider;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
@@ -21,13 +21,10 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.EntitySkillDefaults;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.skill.*;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
-import org.unitego.lobecorp.world.item.component.ItemSkills;
-import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.*;
 
@@ -62,10 +59,8 @@ public class EntitySkillUtil {
 		var skills = new HashSet<>(EntitySkillDefaults.forType(entity.getType()));
 		for (var hand : InteractionHand.values()) {
 			var stack = entity.getItemInHand(hand);
-			if (ItemHands.canUse(entity, hand) && stack.getItem() instanceof IEgoWeapon weapon && weapon.canUse(entity, stack)) {
-				stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY)
-						.entries().forEach(entry -> entry.resolve(BuiltInRegistries.ITEM.getKey(weapon.asItem()))
-								.ifPresent(skills::add));
+			if (ItemHands.canUse(entity, hand) && stack.getItem() instanceof IEquipmentSkillProvider provider) {
+				provider.collectSkills(entity, hand, stack, skills::add);
 			}
 		}
 		return entity.getData(LcAttachmentTypes.ENTITY_SKILLS).apply(skills);

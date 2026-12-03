@@ -40,7 +40,6 @@ import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags.Lease;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
-import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 
 import java.util.Stack;
 
@@ -120,27 +119,19 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		lobecorp$capturingShieldBlock = false;
 		lobecorp$shieldBlocked = false;
 		try {
-			return HitboxEffectContext.applyDamage(this, source, resolved -> {
-				if (!EgoWeaponEventUtil.isNativeCandidate(resolved)) {
-					return original.call(level, resolved, damage);
-				}
+			if (!EgoWeaponEventUtil.isNativeCandidate(source)) {
+				return original.call(level, source, damage);
+			}
 
-				var target = lobecorp$getLivingEntity();
-				var isolated = resolved == source ? resolved.lobecorp$copyDamageSource() : resolved;
-				isolated.lobecorp$clearEquipmentAttack();
-				try {
-					if (isolated == resolved) {
-						return MultiDamageUtil.mergeFollowUp(isolated, original.call(level, isolated, damage));
-					}
-
-					var hit = DamageParticleHitContext.resolve(target, resolved);
-					try (var ignored = DamageParticleHitContext.at(target, isolated, hit.position(), hit.melee())) {
-						return MultiDamageUtil.mergeFollowUp(isolated, original.call(level, isolated, damage));
-					}
-				} finally {
-					isolated.lobecorp$setDamageBatch(null, false);
-				}
-			});
+			var target = lobecorp$getLivingEntity();
+			var isolated = source.lobecorp$copyDamageSource();
+			isolated.lobecorp$clearEquipmentAttack();
+			var hit = DamageParticleHitContext.resolve(target, source);
+			try (var ignored = DamageParticleHitContext.at(target, isolated, hit.position(), hit.melee())) {
+				return MultiDamageUtil.mergeFollowUp(isolated, original.call(level, isolated, damage));
+			} finally {
+				isolated.lobecorp$setDamageBatch(null, false);
+			}
 		} finally {
 			var lease = lobecorp$damageColorLease;
 			lobecorp$damageColorLease = previousLease;

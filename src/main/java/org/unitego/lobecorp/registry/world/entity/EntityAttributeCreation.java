@@ -2,12 +2,14 @@ package org.unitego.lobecorp.registry.world.entity;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
+import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.training_rabbits.TrainingRabbits;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
@@ -19,6 +21,9 @@ import java.util.List;
 
 public interface EntityAttributeCreation {
 	static void registry(EntityAttributeCreationEvent event) {
+		event.put(LcEntityTypes.FACILITY_EMPLOYEE.get(), FacilityEmployee.createMobAttributes()
+				.add(Attributes.MOVEMENT_SPEED, 0.29).build());
+		event.put(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY.get(), Mob.createMobAttributes().build());
 		register(event, LcEntityTypes.ENTITY_CORPSE.get(), EntityCorpse.class, EntityCorpse.createAttributes());
 		register(event, AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get(), TheQueenOfHatred.class, TheQueenOfHatred.createAttributes());
 		register(event, OrdealEntityTypes.SWEEPER.get(), Sweeper.class, Sweeper.createAttributes());
@@ -55,7 +60,7 @@ public interface EntityAttributeCreation {
 				}
 			}
 
-			if (type == EntityType.PLAYER) {
+			if (type == EntityType.PLAYER || type == LcEntityTypes.FACILITY_EMPLOYEE.get()) {
 				for (var attribute : List.of(LcAttributes.FORTITUDE_POINTS, LcAttributes.PRUDENCE_POINTS,
 						LcAttributes.TEMPERANCE_POINTS, LcAttributes.JUSTICE_POINTS, LcAttributes.WORK_SUCCESS_RATE, LcAttributes.WORK_SPEED)) {
 					if (!event.has(type, attribute)) {

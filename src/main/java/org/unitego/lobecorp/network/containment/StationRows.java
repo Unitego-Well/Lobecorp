@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.network.containment;
 
+import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.world.containment.room.FacilityArchives;
+import org.unitego.lobecorp.world.encounter.archive.ArchiveEncounter.Mode;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -48,7 +52,7 @@ class StationRows {
 		result.denied = denied;
 
 		switch (view.kind()) {
-			case TERMINAL -> result.terminal(position, view, specimenId, gameTime);
+			case TERMINAL -> result.terminal(player, position, view, specimenId, gameTime);
 			case CONTROL_CONSOLE -> {
 				if (tab == Tab.EXTRACTION) {
 					result.extraction(position, view.facility());
@@ -57,6 +61,7 @@ class StationRows {
 				}
 			}
 			case RESEARCH_BENCH -> result.bench(position, view.facility());
+			case SPECIAL_ARCHIVE -> result.specialArchive(position, view.facility());
 		}
 		return result;
 	}
@@ -111,7 +116,7 @@ class StationRows {
 				? actions.get(id - 1) : null;
 	}
 
-	private void terminal(BlockPos position, FacilityStations.View view, @Nullable UUID specimenId, long gameTime) {
+	private void terminal(ServerPlayer player, BlockPos position, FacilityStations.View view, @Nullable UUID specimenId, long gameTime) {
 		var specimen = specimenId == null ? null : view.facility().specimens().get(specimenId);
 		text(ContainmentUiTranslationKeys.UNIT_NUMBER, view.unitId().toString());
 		if (specimen == null) {
@@ -125,9 +130,23 @@ class StationRows {
 		if (!view.facility().shiftActive()) {
 			text(ContainmentUiTranslationKeys.NO_SHIFT);
 		} else if (specimen.state() == SpecimenState.CONTAINED) {
-			for (var type : WorkType.values()) {
-				button(ContainmentUiTranslationKeys.RESERVE, false, (actor, _) ->
-						FacilityStations.queue(actor, position, type), Component.translatable(ContainmentUiTranslationKeys.workType(type)));
+			var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
+			if (definition != null && definition.toolBehavior().isPresent()) {
+				button(LcItems.BORROWED_ABNORMALITY_TOOL.get().getDescriptionId(), false,
+						(actor, ignored) -> FacilityStations.useTool(actor, position, specimenId));
+			} else {
+				for (var type : WorkType.values()) {
+					button(ContainmentUiTranslationKeys.RESERVE, false, (actor, ignored) ->
+							FacilityStations.queue(actor, position, type), Component.translatable(ContainmentUiTranslationKeys.workType(type)));
+				}
+				for (var employee : FacilityStations.availableEmployees(player, position, view.facilityId())) {
+					var employeeId = employee.getUUID();
+					for (var type : WorkType.values()) {
+						button(ContainmentUiTranslationKeys.EMPLOYEE_ASSIGN, false, (actor, ignored) ->
+										FacilityStations.assignEmployee(actor, position, employeeId, type),
+								employee.getDisplayName(), Component.translatable(ContainmentUiTranslationKeys.workType(type)));
+					}
+				}
 			}
 		}
 
@@ -136,6 +155,16 @@ class StationRows {
 
 	private void control(ServerPlayer player, BlockPos position, FacilitySavedData.Facility facility, long gameTime) {
 		text(ContainmentUiTranslationKeys.ENERGY, facility.settledEnergy());
+		button(ContainmentUiTranslationKeys.EMPLOYEE_HIRE, false, (actor, ignored) -> FacilityStations.hireEmployee(actor, position));
+		button(ContainmentUiTranslationKeys.EXCHANGE_EMERALDS, false, (actor, ignored) -> FacilityStations.exchange(actor, position, false));
+		button(ContainmentUiTranslationKeys.EXCHANGE_TRACE, false, (actor, ignored) -> FacilityStations.exchange(actor, position, true));
+		facility.intake().visit().ifPresent(visit -> {
+			text(ContainmentUiTranslationKeys.VISIT_DISGUISE);
+			button(ContainmentUiTranslationKeys.VISIT_APPROVE, false, (actor, ignored) ->
+					FacilityStations.decideVisit(actor, position, visit.id(), true));
+			button(ContainmentUiTranslationKeys.VISIT_REJECT, false, (actor, ignored) ->
+					FacilityStations.decideVisit(actor, position, visit.id(), false));
+		});
 		if (facility.shiftActive() && ContainmentConfig.ENABLE_MELTDOWN_ORDEALS.get()) {
 			text(ContainmentUiTranslationKeys.ORDEAL_LEVEL, facility.meltdownLevel(),
 					ContainmentConfig.ORDEAL_MELTDOWN_THRESHOLD.get());
@@ -174,6 +203,20 @@ class StationRows {
 			text(name(facility, definition));
 			archive(position, facility, definition);
 		}
+	}
+
+	private void specialArchive(BlockPos position, FacilitySavedData.Facility facility) {
+		if (facility.intake().activeArchive().isPresent()) {
+			text(ContainmentUiTranslationKeys.ARCHIVE_ACTIVE);
+			return;
+		}
+		if (FacilityArchives.hasHistory(facility)) {
+			button(ContainmentUiTranslationKeys.ARCHIVE_MEMORY, false, (actor, ignored) -> FacilityArchives.start(actor, position, Mode.MEMORY));
+		} else {
+			text(ContainmentUiTranslationKeys.ARCHIVE_NO_HISTORY);
+		}
+		button(ContainmentUiTranslationKeys.ARCHIVE_TRACE, false, (actor, ignored) -> FacilityArchives.start(actor, position, Mode.TRACE));
+		button(ContainmentUiTranslationKeys.ARCHIVE_MIRROR, false, (actor, ignored) -> FacilityArchives.start(actor, position, Mode.MIRROR));
 	}
 
 	private void meltdown(SpecimenData specimen, long gameTime) {

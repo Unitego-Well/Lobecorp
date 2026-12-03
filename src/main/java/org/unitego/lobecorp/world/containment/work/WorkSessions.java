@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.containment.work;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,7 +11,12 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
 import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
+import org.unitego.lobecorp.world.entity.employee.EmployeeAi;
+import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.containment.WorkType;
+import org.unitego.lobecorp.world.containment.ToolBehavior;
+import org.unitego.lobecorp.world.containment.AbnormalityTrait;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
@@ -33,13 +39,23 @@ public class WorkSessions {
 	private static final Map<MinecraftServer, Map<UUID, WorkSession>> SERVERS = new HashMap<>();
 
 	public static boolean queue(ServerPlayer player, UUID unitId, WorkType workType) {
+		return queue(player, new PlayerWorkerProfile(player), unitId, workType);
+	}
+
+	public static boolean queue(ServerPlayer supervisor, FacilityEmployee employee, UUID unitId, WorkType workType) {
+		return queue(supervisor, (WorkerProfile) employee, unitId, workType);
+	}
+
+	private static boolean queue(ServerPlayer player, WorkerProfile profile, UUID unitId, WorkType workType) {
+		var worker = profile.workerEntity();
 		var level = player.level();
 		var server = level.getServer();
 		var data = FacilitySavedData.get(server);
 		var facilityId = data.unitFacility(unitId).orElse(null);
 		var facility = facilityId == null ? null : data.facility(facilityId).orElse(null);
 		if (facility == null || !facility.supervisor().equals(player.getUUID()) || !facility.shiftActive()
-				|| !player.isAlive() || player.isSpectator()) {
+				|| !player.isAlive() || player.isSpectator() || worker.level() != level || !worker.isAlive()
+				|| worker instanceof FacilityEmployee employee && !employee.serves(facilityId, player.getUUID())) {
 			return false;
 		}
 
@@ -56,25 +72,34 @@ public class WorkSessions {
 		}
 
 		var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
-		if (definition == null) {
+		if (definition == null || definition.toolBehavior().isPresent()) {
 			return false;
 		}
 
 		var room = core.refreshRoom(level);
-		if (!sealed(room.status()) || !nearEntry(player, room.boundaryDoors())
-				|| room.interiorPositions().contains(player.blockPosition())) {
+		if (!sealed(room.status()) || !allowedQueueRange(worker, room.boundaryDoors())
+				|| room.interiorPositions().contains(worker.blockPosition())) {
 			return false;
 		}
 
 		var sessions = SERVERS.computeIfAbsent(server, ignored -> new HashMap<>());
-		if (sessions.containsKey(player.getUUID()) || sessions.values().stream().anyMatch(session -> session.unit.equals(unitId))) {
+		if (sessions.containsKey(worker.getUUID()) || sessions.values().stream().anyMatch(session -> session.unit.equals(unitId))) {
 			return false;
 		}
 
-		var session = new WorkSession(player, unitId, facilityId, core.specimenId(), position, workType, specimen, definition, room);
-		sessions.put(player.getUUID(), session);
-		send(player, session, Phase.QUEUED, null);
+		if (worker instanceof FacilityEmployee employee && EmployeeAi.plan(level, data, unitId, core.getBlockPos(), room, employee)
+				.filter(employee::assign).isEmpty()) {
+			return false;
+		}
+		var session = new WorkSession(profile, player.getUUID(), unitId, facilityId, core.specimenId(), position, workType, specimen, definition, room);
+		sessions.put(worker.getUUID(), session);
+		send(worker, session, Phase.QUEUED, null);
 		return true;
+	}
+
+	public static boolean assigned(MinecraftServer server, FacilityEmployee employee, UUID unit) {
+		var session = sessions(server).get(employee.getUUID());
+		return session != null && session.unit.equals(unit) && session.core.dimension().equals(employee.level().dimension());
 	}
 
 	public static boolean interact(ServerPlayer player, UUID sessionId, int opportunity) {
@@ -102,6 +127,10 @@ public class WorkSessions {
 		if (!session.interact(player, opportunity, target)) {
 			return false;
 		}
+		data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
+			var context = new AbnormalityTrait.Context(level.getServer(), session.facility, session.specimen, specimen, player);
+			session.definition.traits().forEach(trait -> trait.onInteract(context));
+		});
 
 		send(player, session, Phase.ACTIVE, target);
 		return true;
@@ -109,8 +138,22 @@ public class WorkSessions {
 
 	public static boolean canPass(ServerPlayer player, UUID unitId) {
 		var session = sessions(player.level().getServer()).get(player.getUUID());
-		return session != null && session.unit.equals(unitId) && session.core.dimension().equals(player.level().dimension())
-				&& player.isAlive() && !player.isSpectator();
+		if (!player.isAlive() || player.isSpectator()) {
+			return false;
+		}
+		if (session != null && session.unit.equals(unitId) && session.core.dimension().equals(player.level().dimension())) {
+			return true;
+		}
+		var level = player.level();
+		var ledger = FacilitySavedData.get(level.getServer());
+		var facilityId = ledger.unitFacility(unitId).orElse(null);
+		var core = FacilityStations.loadedCore(level, ledger, unitId);
+		return core != null && ledger.facility(facilityId)
+				.filter(facility -> facility.shiftActive() && facility.supervisor().equals(player.getUUID())).isPresent()
+				&& ledger.specimen(facilityId, core.specimenId())
+				.filter(specimen -> specimen.state() == SpecimenState.CONTAINED)
+				.flatMap(ledger::definition).flatMap(definition -> definition.toolBehavior())
+				.filter(tool -> tool.mode() == ToolBehavior.Mode.CHANNELLED).isPresent();
 	}
 
 	public static void cancelFacility(MinecraftServer server, UUID facilityId) {
@@ -130,12 +173,14 @@ public class WorkSessions {
 	}
 
 	public static void tick(MinecraftServer server) {
+		ToolBehavior.tick(server, null);
 		for (var session : List.copyOf(sessions(server).values())) {
 			update(server, session);
 		}
 	}
 
 	public static void clear(MinecraftServer server) {
+		ToolBehavior.clear(server);
 		SERVERS.remove(server);
 	}
 
@@ -148,7 +193,7 @@ public class WorkSessions {
 	}
 
 	private static void update(MinecraftServer server, WorkSession session) {
-		var player = server.getPlayerList().getPlayer(session.worker);
+		var player = resolveWorker(server, session);
 		if (player == null) {
 			finish(server, session, Phase.CANCELLED);
 			return;
@@ -157,15 +202,16 @@ public class WorkSessions {
 			finish(server, session, Phase.DIED);
 			return;
 		}
-		if (player.isSpectator() || !session.core.dimension().equals(player.level().dimension())) {
+		if (player.isSpectator() || !(player.level() instanceof ServerLevel level)
+				|| !session.core.dimension().equals(level.dimension())) {
 			finish(server, session, Phase.CANCELLED);
 			return;
 		}
 
-		var level = player.level();
 		var now = level.getGameTime();
 		var data = FacilitySavedData.get(server);
-		if (data.facility(session.facility).filter(FacilitySavedData.Facility::shiftActive).isEmpty()) {
+		if (data.facility(session.facility).filter(facility -> facility.shiftActive()
+				&& facility.supervisor().equals(session.supervisor)).isEmpty()) {
 			finish(server, session, Phase.SHIFT_ENDED);
 			return;
 		}
@@ -181,11 +227,15 @@ public class WorkSessions {
 		boolean validRoom = validRoom(room, player, target);
 		if (!session.active()) {
 			if (session.queuedExpired(now)
-					|| !session.wasInside(player.blockPosition()) && !nearEntry(player, session.entranceDoors)) {
+					|| !session.wasInside(player.blockPosition()) && !allowedQueueRange(player, session.entranceDoors)) {
 				finish(server, session, Phase.CANCELLED);
-			} else if (validRoom) {
+			} else if (validRoom && (!(player instanceof FacilityEmployee employee) || employee.readyToWork())) {
 				data.clearMeltdown(session.specimen);
 				session.start(room);
+				data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
+					var context = new AbnormalityTrait.Context(server, session.facility, session.specimen, specimen, player);
+					session.definition.traits().forEach(trait -> trait.onWorkStart(context));
+				});
 				send(player, session, Phase.ACTIVE, target);
 			}
 			return;
@@ -205,7 +255,7 @@ public class WorkSessions {
 		}
 	}
 
-	private static void advance(MinecraftServer server, ServerPlayer player, WorkSession session,
+	private static void advance(MinecraftServer server, LivingEntity player, WorkSession session,
 	                            ContainmentRoomSnapshot room, @Nullable LivingEntity target) {
 		session.acceptRoom(room);
 		var before = session.snapshot(Phase.ACTIVE, target);
@@ -219,7 +269,9 @@ public class WorkSessions {
 			if (before.paused() || before.opportunity() != after.opportunity()
 					|| before.positiveBoxes() != after.positiveBoxes() || before.negativeBoxes() != after.negativeBoxes()
 					|| after.elapsedTicks() % HUD_SYNC_INTERVAL == 0) {
-				ContainmentSync.work(player, after);
+				if (player instanceof ServerPlayer worker) {
+					ContainmentSync.work(worker, after);
+				}
 			}
 		}
 	}
@@ -229,12 +281,25 @@ public class WorkSessions {
 			return;
 		}
 
-		var player = server.getPlayerList().getPlayer(session.worker);
+		var player = resolveWorker(server, session);
+		if (player instanceof FacilityEmployee employee && employee.isAlive()) {
+			employee.beginExit();
+		}
 		if (phase == Phase.COMPLETED || phase == Phase.LEFT) {
 			var data = FacilitySavedData.get(server);
+			var level = server.getLevel(session.core.dimension());
+			var core = level == null ? null : coreAt(level, session.core, session.unit);
 			if (data.trySettleWork(session.facility, session.unit, session.specimen, session.expected.claimVersion(),
-					session.positive(), session.counterDelta())) {
+					session.positive(), session.counterDelta(), server.overworld().getGameTime(),
+					core != null && core.hasPoweredSuppressor(level))) {
 				session.grow();
+				data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
+					var context = new AbnormalityTrait.Context(server, session.facility, session.specimen, specimen, player);
+					session.definition.traits().forEach(trait -> trait.onWorkComplete(context));
+					if (specimen.qliphoth() == 0 && session.expected.qliphoth() > 0) {
+						session.definition.traits().forEach(trait -> trait.onCounterZero(context));
+					}
+				});
 				if (data.specimen(session.facility, session.specimen).filter(specimen -> specimen.qliphoth() == 0).isPresent()
 						&& data.triggerBreach(session.specimen, server.overworld().getGameTime())) {
 					ContainmentEvents.onBreach(server, session.specimen);
@@ -247,10 +312,29 @@ public class WorkSessions {
 		if (player != null) {
 			send(player, session, phase, null);
 		}
+		if (!session.worker.equals(session.supervisor)) {
+			var supervisor = server.getPlayerList().getPlayer(session.supervisor);
+			if (supervisor != null) {
+				supervisor.sendSystemMessage(Component.translatable(ContainmentUiTranslationKeys.EMPLOYEE_LOG,
+						player == null ? Component.translatable("entity.lobecorp.facility_employee") : player.getDisplayName(),
+						Component.translatable(ContainmentUiTranslationKeys.workType(session.type)), session.positive(),
+						Component.translatable(ContainmentUiTranslationKeys.employeePhase(phase))));
+			}
+		}
 	}
 
-	private static void send(ServerPlayer player, WorkSession session, Phase phase, @Nullable LivingEntity target) {
-		ContainmentSync.work(player, session.snapshot(phase, target));
+	private static @Nullable LivingEntity resolveWorker(MinecraftServer server, WorkSession session) {
+		if (session.worker.equals(session.supervisor)) {
+			return server.getPlayerList().getPlayer(session.worker);
+		}
+		var level = server.getLevel(session.core.dimension());
+		return level != null && level.getEntity(session.worker) instanceof FacilityEmployee employee ? employee : null;
+	}
+
+	private static void send(LivingEntity player, WorkSession session, Phase phase, @Nullable LivingEntity target) {
+		if (player instanceof ServerPlayer worker) {
+			ContainmentSync.work(worker, session.snapshot(phase, target));
+		}
 	}
 
 	private static Map<UUID, WorkSession> sessions(MinecraftServer server) {
@@ -264,7 +348,7 @@ public class WorkSessions {
 				? core : null;
 	}
 
-	private static boolean validRoom(ContainmentRoomSnapshot room, ServerPlayer player, @Nullable LivingEntity target) {
+	private static boolean validRoom(ContainmentRoomSnapshot room, LivingEntity player, @Nullable LivingEntity target) {
 		return sealed(room.status()) && room.interiorPositions().contains(player.blockPosition())
 				&& (target == null || room.interiorPositions().contains(target.blockPosition()));
 	}
@@ -280,17 +364,17 @@ public class WorkSessions {
 				&& (session.definition.entityType().isEmpty() ? specimen.entity().isEmpty() : target != null);
 	}
 
-	private static boolean nearEntry(ServerPlayer player, Set<BlockPos> doors) {
-		return doors.stream().anyMatch(door -> player.distanceToSqr(door.getCenter()) <= QUEUE_RANGE_SQUARED);
+	static boolean allowedQueueRange(LivingEntity worker, Set<BlockPos> doors) {
+		return worker instanceof FacilityEmployee || doors.stream().anyMatch(door -> worker.distanceToSqr(door.getCenter()) <= QUEUE_RANGE_SQUARED);
 	}
 
-	private static boolean openDoorNear(ServerPlayer player, Set<BlockPos> doors) {
+	private static boolean openDoorNear(LivingEntity player, Set<BlockPos> doors) {
 		for (var position : doors) {
 			if (player.distanceToSqr(position.getCenter()) > 9 || !player.level().isLoaded(position)) {
 				continue;
 			}
 			var state = player.level().getBlockState(position);
-			if (state.getBlock() instanceof IContainmentDoorBlock door && door.isOpen(state)) {
+			if (state.getBlock() instanceof IContainmentDoorBlock door && door.isOpen(player.level(), position, state)) {
 				return true;
 			}
 		}

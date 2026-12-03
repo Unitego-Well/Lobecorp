@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
@@ -18,12 +19,14 @@ import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.SpecimenData;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomSnapshot;
+import org.unitego.lobecorp.world.containment.room.ContainmentSight;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 public class WorkSession {
 	private static final int QUEUE_TICKS = 600;
@@ -33,6 +36,7 @@ public class WorkSession {
 	private static final double BONUS_CHANCE = 0.15;
 	final UUID id = UUID.randomUUID();
 	final UUID worker;
+	final UUID supervisor;
 	final UUID unit;
 	final UUID facility;
 	final UUID specimen;
@@ -47,15 +51,18 @@ public class WorkSession {
 	private int positive;
 	private int negative;
 	private int lastOpportunity = -1;
+	private int attempted = -1;
 	private int guarded;
 	private int holdTicks;
 	private List<BlockPos> scanTargets = List.of();
 	private ContainmentRoomSnapshot room;
 	private BlockPos traceTarget;
 
-	WorkSession(ServerPlayer player, UUID unit, UUID facility, UUID specimen, GlobalPos core, WorkType type,
+	WorkSession(WorkerProfile profile, UUID supervisor, UUID unit, UUID facility, UUID specimen, GlobalPos core, WorkType type,
 	            SpecimenData expected, AbnormalityDefinition definition, ContainmentRoomSnapshot room) {
-		worker = player.getUUID();
+		var entity = profile.workerEntity();
+		worker = entity.getUUID();
+		this.supervisor = supervisor;
 		this.unit = unit;
 		this.facility = facility;
 		this.specimen = specimen;
@@ -63,8 +70,8 @@ public class WorkSession {
 		this.type = type;
 		this.expected = expected;
 		this.definition = definition;
-		queuedAt = player.level().getGameTime();
-		profile = new WorkerProfile(player);
+		queuedAt = entity.level().getGameTime();
+		this.profile = profile;
 		entranceDoors = room.boundaryDoors();
 		acceptRoom(room);
 	}
@@ -174,8 +181,8 @@ public class WorkSession {
 	}
 
 	private static boolean visible(ServerPlayer player, Vec3 target) {
-		return player.level().clip(new ClipContext(player.getEyePosition(), target, ClipContext.Block.COLLIDER,
-				ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+		return ContainmentSight.clip(player.level(), player.getEyePosition(), target, ClipContext.Block.COLLIDER,
+				ClipContext.Fluid.NONE, player).getType() == HitResult.Type.MISS;
 	}
 
 	private Optional<BlockPos> targetPosition(int opportunity, @Nullable LivingEntity target) {
@@ -190,7 +197,7 @@ public class WorkSession {
 		return Optional.of(scanTargets.get(opportunity * scanTargets.size() / opportunityCount()));
 	}
 
-	boolean tick(ServerPlayer player, @Nullable LivingEntity target) {
+	boolean tick(LivingEntity player, @Nullable LivingEntity target) {
 		var clock = this.clock;
 		if (clock == null) {
 			return false;
@@ -198,14 +205,19 @@ public class WorkSession {
 
 		clock.advance(true);
 		var position = targetPosition(opportunity(), target).orElse(null);
-		if (type == WorkType.REPRESSION && position != null) {
+		if (player instanceof ServerPlayer serverPlayer && type == WorkType.REPRESSION && position != null) {
 			var focus = target == null ? position.getCenter() : target.getEyePosition();
 			double distance = target == null ? player.distanceToSqr(position.getCenter()) : player.distanceToSqr(target);
-			holdTicks = pressing(player, focus, distance) ? Math.min(holdTicks + 1, REPRESSION_HOLD_TICKS) : 0;
+			holdTicks = pressing(serverPlayer, focus, distance) ? Math.min(holdTicks + 1, REPRESSION_HOLD_TICKS) : 0;
 		} else {
 			holdTicks = 0;
 		}
-		cue(player, target, clock);
+		if (player instanceof ServerPlayer serverPlayer) {
+			cue(serverPlayer, target, clock);
+		} else {
+			tryEmployeeOpportunity(opportunity(), () ->
+					player.getRandom().nextDouble() < profile.chance(type, expected.definition(), definition));
+		}
 		int total = definition.boxCount();
 		int due = clock.boxesDue(total);
 		while (positive + negative < due && player.isAlive()) {
@@ -226,6 +238,18 @@ public class WorkSession {
 		}
 
 		return positive + negative == total;
+	}
+
+	boolean tryEmployeeOpportunity(int index, BooleanSupplier check) {
+		if (index < 0 || index <= attempted) {
+			return false;
+		}
+		attempted = index;
+		if (check.getAsBoolean()) {
+			guarded++;
+			return true;
+		}
+		return false;
 	}
 
 	private void cue(ServerPlayer player, @Nullable LivingEntity target, WorkClock clock) {

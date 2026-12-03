@@ -9,28 +9,23 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 
-public class WorkerProfile {
-	private static final int MIN_WORK_TICKS = 200;
-	private static final int MAX_WORK_TICKS = 360;
-	private static final int BASE_WORK_TICKS = 280;
-	private final LivingEntity entity;
+public interface WorkerProfile {
+	LivingEntity workerEntity();
 
-	public WorkerProfile(LivingEntity entity) {
-		this.entity = entity;
-	}
-
-	public int duration() {
+	default int duration() {
+		var entity = workerEntity();
 		double speed = entity.getAttributeValue(LcAttributes.WORK_SPEED) + WorkCurios.speed(entity);
-		return Mth.clamp((int) Math.round(BASE_WORK_TICKS * (1 - speed / 100)), MIN_WORK_TICKS, MAX_WORK_TICKS);
+		return Mth.clamp((int) Math.round(280 * (1 - speed / 100)), 200, 360);
 	}
 
-	public double chance(WorkType type, ResourceKey<AbnormalityDefinition> species, AbnormalityDefinition definition) {
+	default double chance(WorkType type, ResourceKey<AbnormalityDefinition> species, AbnormalityDefinition definition) {
+		var entity = workerEntity();
 		double points = entity.getAttributeValue(LcAttributes.WORK_SUCCESS_RATE)
 				+ WorkCurios.success(entity, type, species);
 		return Mth.clamp(definition.workPreferences().baseChance(type) + points / 100, 0, 1);
 	}
 
-	public void grow(WorkType type, DangerLevel danger, int positive, int processed, int total) {
+	default void grow(WorkType type, DangerLevel danger, int positive, int processed, int total) {
 		if (processed == 0) {
 			return;
 		}
@@ -42,6 +37,7 @@ public class WorkerProfile {
 			case WAW -> 85;
 			case ALEPH -> 101;
 		};
+		var entity = workerEntity();
 		double remaining = limit - Virtues.basePoints(entity, type.virtue());
 		if (remaining > 0) {
 			double performance = (processed + positive) / (2.0 * total);

@@ -11,11 +11,15 @@ import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.world.containment.AbnormalityEggShellEntity;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
+import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 
 import java.util.function.UnaryOperator;
 
 public interface LcEntityTypes {
 	DeferredRegister.Entities REGISTER = DeferredRegister.createEntities(Lobecorp.NAMESPACE);
+	DeferredHolder<EntityType<?>, EntityType<FacilityEmployee>> FACILITY_EMPLOYEE = register(
+			REGISTER, "facility_employee", "Facility Employee", "设施员工", FacilityEmployee::new, MobCategory.CREATURE,
+			builder -> builder.sized(0.6F, 1.8F));
 
 	DeferredHolder<EntityType<?>, EntityType<EntityCorpse<?>>> ENTITY_CORPSE = LcEntityTypes.register(REGISTER,
 			"entity_corpse", "Entity Corpse", "实体尸体", EntityCorpse::new, MobCategory.MISC);

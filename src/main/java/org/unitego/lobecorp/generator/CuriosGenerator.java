@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -42,7 +43,7 @@ public class CuriosGenerator extends CuriosDataProvider {
 		var suitSlot = EgoCurioSlots.SUIT_IDENTIFIER;
 		createSlot(suitSlot).size(1).order(SLOT_ORDER_START + EgoCurioSlots.ALL.size())
 				.addCosmetic(false).dropRule(DropRule.ALWAYS_KEEP)
-				.addValidator(EgoCurioSlots.TAG_VALIDATOR).addEntity(EntityType.PLAYER);
+				.addValidator(EgoCurioSlots.TAG_VALIDATOR).addEntity(EntityType.PLAYER).addEntity(LcEntityTypes.FACILITY_EMPLOYEE.get());
 		var suitTag = tag(suitSlot);
 		for (var item : BuiltInRegistries.ITEM) {
 			if (item instanceof EgoArmorSuitItem) {

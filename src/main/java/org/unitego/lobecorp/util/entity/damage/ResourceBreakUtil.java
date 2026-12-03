@@ -20,6 +20,7 @@ import org.unitego.lobecorp.registry.world.entity.PanicTypes;
 import org.unitego.lobecorp.registry.world.entity.SoulTypes;
 import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
+import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import org.unitego.lobecorp.world.entity.damage.PanicType;
 import org.unitego.lobecorp.world.entity.damage.SoulType;
 
@@ -105,7 +106,9 @@ public class ResourceBreakUtil {
 	}
 
 	public static void changed(LivingResourceChangeEvent event) {
-		update(event.getEntity(), false);
+		var entity = event.getEntity();
+		var context = LcDamageUtil.context(entity.lobecorp$getDamageContainer());
+		update(entity, false, context != null && context.ownsSoulEvent(event) ? context : null);
 		if (event.getDamageType() == LcDamageType.SPIRIT && event.getEntity().isAlive()) {
 			state(event.getEntity()).panicType().filter(Holder::isBound).map(Holder::value)
 					.ifPresent(type -> type.onRationalityChanged(event.getEntity()));
@@ -113,10 +116,10 @@ public class ResourceBreakUtil {
 	}
 
 	public static void tick(LivingEntity entity) {
-		update(entity, true);
+		update(entity, true, null);
 	}
 
-	private static void update(LivingEntity entity, boolean advance) {
+	private static void update(LivingEntity entity, boolean advance, @Nullable LcDamageContext context) {
 		if (entity.level().isClientSide() || !entity.isAlive()) {
 			return;
 		}
@@ -154,7 +157,7 @@ public class ResourceBreakUtil {
 			ResourceRecoveryUtil.soulDepletionChanged(entity, soul);
 		}
 
-		applySoul(entity, next);
+		applySoul(entity, next, context);
 	}
 
 	private static boolean broken(boolean wasBroken, float current, float maximum) {
@@ -173,11 +176,15 @@ public class ResourceBreakUtil {
 		return wasBroken || maximum > 0 && current <= -maximum;
 	}
 
-	private static void applySoul(LivingEntity entity, ResourceBreakState state) {
+	private static void applySoul(LivingEntity entity, ResourceBreakState state, @Nullable LcDamageContext context) {
 		double healthPenalty = state.soulHealthPenaltyRatio();
 		if (updateMultiplier(entity.getAttribute(Attributes.MAX_HEALTH), SOUL_HEALTH_PENALTY, -healthPenalty)
 				&& healthPenalty > 0) {
-			entity.setHealth(Math.min(entity.getHealth(), entity.getMaxHealth()));
+			float before = entity.getHealth();
+			entity.setHealth(Math.min(before, entity.getMaxHealth()));
+			if (context != null) {
+				context.addHealthLoss(before, entity.getHealth());
+			}
 		}
 
 		var type = state.soulType().filter(Holder::isBound).map(Holder::value).orElse(null);

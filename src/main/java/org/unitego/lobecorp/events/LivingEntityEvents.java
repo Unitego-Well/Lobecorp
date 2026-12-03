@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
@@ -36,6 +37,7 @@ import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -154,23 +156,30 @@ public class LivingEntityEvents {
 
 	@SubscribeEvent
 	public static void onLivingDamage(LivingDamageEvent.Pre event) {
-		if (EgoCurioUtil.avoidsHealthDamage(event.getEntity(), event.getNewDamage())) {
-			event.setNewDamage(0);
+		if (event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
+			return;
+		}
+
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
+		boolean resourceOnly = context != null && context.resourceOnly();
+		float healthDamage = resourceOnly ? 0 : event.getNewDamage();
+		if (EgoCurioUtil.avoidsHealthDamage(event.getEntity(), healthDamage)) {
+			healthDamage = 0;
+			if (!resourceOnly) {
+				event.setNewDamage(healthDamage);
+			}
 		}
 
 		if (event.getEntity() instanceof Sweeper sweeper) {
 			sweeper.markCombat();
-			float remainingDamage = sweeper.absorbDamageWithBiomass(event.getNewDamage());
-			event.setNewDamage(remainingDamage);
+			float remainingDamage = sweeper.absorbDamageWithBiomass(healthDamage);
+			if (!resourceOnly) {
+				event.setNewDamage(remainingDamage);
+			}
 
 			if (remainingDamage <= 0.0F && event.getSource().getEntity() instanceof LivingEntity attacker) {
 				sweeper.trySetAttackTargetFromDamage(attacker);
 			}
-		}
-
-		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
-		if (context == null || context.implicitPhysics()) {
-			event.setNewDamage(LcShieldUtil.absorbUntyped(event.getEntity(), event.getNewDamage()));
 		}
 	}
 
@@ -181,37 +190,61 @@ public class LivingEntityEvents {
 
 	@SubscribeEvent
 	public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
+		boolean compensation = event.getSource().is(LcDamageTypes.SOUL_COMPENSATION);
+		float healthDamage = compensation && context != null ? context.healthLoss() : event.getHealthDamage();
 		CombatEvents.onDamagePost(event);
-		if (event.getHealthDamage() > 0) {
+		if (healthDamage > 0) {
 			ResourceRecoveryUtil.onDamage(event.getEntity());
 		}
 
-		EgoWeaponEventUtil.hurt(event);
+		if (!compensation) {
+			EgoWeaponEventUtil.hurt(event);
+		}
 		if (!ContinuousDamageUtil.isContinuous(event.getSource())) {
-			if (event.getHealthDamage() > 0) {
+			if (healthDamage > 0) {
 				ContinuousDamages.report(event.getEntity(),
 						DamageActions.HURT, "", 1);
 			}
-			if (event.getSource().getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player)) {
+			if (!compensation && !event.getSource().lobecorp$isAdditionalDamage()
+					&& event.getSource().getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player)) {
 				ContinuousDamages.report(attacker,
 						DamageActions.ATTACK, "", 1);
 			}
 		}
-		if (event.getHealthDamage() > 0 && event.getEntity().level() instanceof ServerLevel level) {
+		if (healthDamage > 0 && event.getEntity().level() instanceof ServerLevel level) {
 			HordeRuntime.get(level.getServer()).engage(event.getEntity(), event.getSource().getEntity());
 			if (event.getSource().getEntity() instanceof LivingEntity attacker) {
 				HordeRuntime.get(level.getServer()).engage(attacker, event.getEntity());
 			}
 		}
 		DamageParticles.onDamage(event);
-		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
-		if ((context == null || context.implicitPhysics()) && DamageParticles.healthAndAbsorption(event) > 0) {
-			PlayerDamageFilterPayload.send(event.getEntity(), 1);
+		if (compensation) {
+			if (healthDamage > 0) {
+				PlayerDamageFilterPayload.send(event.getEntity(), 1 << LcDamageType.THE_SOUL.ordinal());
+			}
+		} else if ((context == null || !context.resourceOnly()) && DamageParticles.healthAndAbsorption(event) > 0) {
+			var color = context == null ? LcDamageType.PHYSICS : context.color();
+			PlayerDamageFilterPayload.send(event.getEntity(), 1 << color.ordinal());
 		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void settleDamagePost(LivingDamageEvent.Post event) {
+		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
+		if (context != null) {
+			context.settleSoul(event.getEntity(), event.getSource());
+		}
+		MultiDamageUtil.followUp(event.getEntity(), event.getSource());
 	}
 
 	@SubscribeEvent
 	public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+		if (event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
+			LcDamageUtil.incoming(event);
+			return;
+		}
+
 		LivingEntity entity = event.getEntity();
 		if (event.getSource().getEntity() instanceof LivingEntity attacker && attacker != entity
 				&& ResourceBreakUtil.preventsCombat(attacker)

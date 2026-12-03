@@ -8,4 +8,8 @@ import java.util.List;
 
 public interface IWeaponPattern extends IWeaponComponent {
 	WeaponAttackPlan plan(LivingEntity owner, float damage, List<LcDamageType> channels);
+
+	default boolean followUpAmountsUseIncomingDamage() {
+		return false;
+	}
 }

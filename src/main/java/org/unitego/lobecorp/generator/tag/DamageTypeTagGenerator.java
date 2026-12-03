@@ -28,6 +28,13 @@ public class DamageTypeTagGenerator extends DamageTypeTagsProvider {
 		tag(LcDamageTypeTags.THE_SOUL);
 		tag(LcDamageTypeTags.CAN_HURT_ALLIES);
 		tag(DamageTypeTags.IS_PROJECTILE).add(LcDamageTypes.MAGIC_STAR);
-		tag(DamageTypeTags.BYPASSES_COOLDOWN).add(LcDamageTypes.MAGIC_STAR);
+		tag(DamageTypeTags.BYPASSES_COOLDOWN).add(LcDamageTypes.MAGIC_STAR, LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.BYPASSES_ARMOR).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.BYPASSES_SHIELD).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.BYPASSES_EFFECTS).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.BYPASSES_RESISTANCE).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.BYPASSES_ENCHANTMENTS).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.NO_KNOCKBACK).add(LcDamageTypes.SOUL_COMPENSATION);
+		tag(DamageTypeTags.AVOIDS_GUARDIAN_THORNS).add(LcDamageTypes.SOUL_COMPENSATION);
 	}
 }

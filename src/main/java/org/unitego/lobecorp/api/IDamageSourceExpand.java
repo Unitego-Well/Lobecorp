@@ -4,26 +4,46 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil.Batch;
 
-import java.util.EnumSet;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 /// 通过 Interface Injection 暴露伤害类型标签读写；默认实现由 `DamageSourceMixin` 覆盖。
 public interface IDamageSourceExpand {
-	default Map<LcDamageType, Float> lobecorp$getChannelWeights() {
-		return Map.of();
-	}
-
-	default void lobecorp$setChannelWeights(Map<LcDamageType, Float> weights) {
-		throw new NoMixinException();
-	}
-
 	default DamageSource lobecorp$forHitbox(Vec3 position, boolean melee) {
 		throw new NoMixinException();
+	}
+
+	default DamageSource lobecorp$copyDamageSource() {
+		throw new NoMixinException();
+	}
+
+	default void lobecorp$clearEquipmentAttack() {
+		throw new NoMixinException();
+	}
+
+	default @Nullable ItemStack lobecorp$getWeaponAttribution() {
+		return null;
+	}
+
+	default void lobecorp$setWeaponAttribution(ItemStack stack) {
+		throw new NoMixinException();
+	}
+
+	default @Nullable Batch lobecorp$getDamageBatch() {
+		return null;
+	}
+
+	default void lobecorp$setDamageBatch(@Nullable Batch batch, boolean additional) {
+		throw new NoMixinException();
+	}
+
+	default boolean lobecorp$isAdditionalDamage() {
+		return false;
 	}
 
 	default @Nullable Boolean lobecorp$getHitboxMelee() {
@@ -50,15 +70,8 @@ public interface IDamageSourceExpand {
 	}
 
 	default Set<LcDamageType> lobecorp$getLcDamageTypes() {
-		var result = EnumSet.noneOf(LcDamageType.class);
-		Set<TagKey<DamageType>> tags = lobecorp$getAllTags();
-		for (LcDamageType type : LcDamageType.values()) {
-			if (tags.contains(type.getTag())) {
-				result.add(type);
-			}
-		}
-
-		return Set.copyOf(result);
+		var color = LcDamageType.resolveExplicit((DamageSource) this);
+		return color == null ? Set.of() : Set.of(color);
 	}
 
 	/// 获取可修改的标签的集合

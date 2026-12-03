@@ -7,6 +7,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.neoforged.neoforge.common.Tags;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 
@@ -25,6 +26,24 @@ public enum LcDamageType {
 		this.tag = tag;
 		this.defense = defense;
 		this.vulnerable = vulnerable;
+	}
+
+	public static @Nullable LcDamageType resolveExplicit(DamageSource source) {
+		if (source.is(THE_SOUL.tag)) {
+			return THE_SOUL;
+		}
+		if (source.is(EROSION.tag)) {
+			return EROSION;
+		}
+		if (source.is(SPIRIT.tag)) {
+			return SPIRIT;
+		}
+		return source.is(PHYSICS.tag) ? PHYSICS : null;
+	}
+
+	public static @Nullable LcDamageType resolve(DamageSource source) {
+		var explicit = resolveExplicit(source);
+		return explicit != null ? explicit : defaultsToPhysics(source) ? PHYSICS : null;
 	}
 
 	public static boolean defaultsToPhysics(DamageSource source) {

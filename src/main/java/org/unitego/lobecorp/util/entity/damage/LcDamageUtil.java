@@ -2,10 +2,12 @@ package org.unitego.lobecorp.util.entity.damage;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
@@ -17,8 +19,11 @@ import org.unitego.lobecorp.api.damage.ILcDamageContainer;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
+import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.registry.world.tag.ContinuousDamageTags;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import org.unitego.lobecorp.world.entity.damage.LcResourceState;
@@ -77,28 +82,68 @@ public class LcDamageUtil {
 	}
 
 	public static void setRationality(LivingEntity entity, float value) {
-		setResource(entity, LcDamageType.SPIRIT, value, null);
+		setResource(entity, LcDamageType.SPIRIT, value, null, null);
 	}
 
 	public static void setTheSoul(LivingEntity entity, float value) {
-		setResource(entity, LcDamageType.THE_SOUL, value, null);
+		setResource(entity, LcDamageType.THE_SOUL, value, null, null);
 	}
 
-	public static void applySpiritDamage(LivingEntity entity, DamageSource source, float damage) {
-		damage = EgoCurioUtil.resourceDamage(entity, LcDamageType.SPIRIT, damage);
-		float current = getRationality(entity);
-		setResource(entity, LcDamageType.SPIRIT, current - damage, source);
-		int kind = damage < 0 ? DamageParticlePayload.RECOVERY_SPIRIT : DamageParticlePayload.DAMAGE_SPIRIT;
-		float applied = damage < 0 ? Math.abs(getRationality(entity) - current) : damage;
-		DamageParticles.send(entity, source, applied, kind, LcDamageType.SPIRIT);
+	public static ResourceResult applySpiritDamage(LivingEntity entity, DamageSource source, float damage) {
+		var result = applyResourceDamage(entity, source, LcDamageType.SPIRIT, damage, null);
+		if (result.change() > 0) {
+			DamageParticles.send(entity, source, result.change(), DamageParticlePayload.RECOVERY_SPIRIT, LcDamageType.SPIRIT);
+		} else if (damage >= 0 && result.requested() >= 0) {
+			DamageParticles.send(entity, source, result.requested(), DamageParticlePayload.DAMAGE_SPIRIT, LcDamageType.SPIRIT);
+		}
+
+		return result;
 	}
 
-	/// 灵魂提示与实际扣血一起发送，此处只提交资源变化并返回溢出量。
-	public static float applySoulDamage(LivingEntity entity, DamageSource source, float damage) {
-		damage = EgoCurioUtil.resourceDamage(entity, LcDamageType.THE_SOUL, damage);
-		float current = getTheSoul(entity);
-		setResource(entity, LcDamageType.THE_SOUL, current - damage, source);
-		return damage > current ? damage - current : 0.0F;
+	public static ResourceResult applySoulDamage(LivingEntity entity, DamageSource source, float damage, LcDamageContext context) {
+		return applyResourceDamage(entity, source, LcDamageType.THE_SOUL, damage, context);
+	}
+
+	private static ResourceResult applyResourceDamage(LivingEntity entity, DamageSource source, LcDamageType color,
+	                                                 float damage, @Nullable LcDamageContext context) {
+		float requested = EgoCurioUtil.resourceDamage(entity, color, damage);
+		if (!Float.isFinite(requested)) {
+			requested = 0;
+		}
+
+		boolean soul = color == LcDamageType.THE_SOUL;
+		float current = soul ? getTheSoul(entity) : getRationality(entity);
+		float change = setResource(entity, color, (double) current - requested, source, context);
+		float overflow = soul && requested > current ? Math.max(0, requested - Math.max(0, -change)) : 0;
+		return new ResourceResult(requested, change, overflow);
+	}
+
+	public static final class ResourceResult {
+		private final float requested;
+		private final float change;
+		private final float overflow;
+
+		private ResourceResult(float requested, float change, float overflow) {
+			this.requested = requested;
+			this.change = change;
+			this.overflow = overflow;
+		}
+
+		public float requested() {
+			return requested;
+		}
+
+		public float change() {
+			return change;
+		}
+
+		public float overflow() {
+			return overflow;
+		}
+
+		public boolean consumed() {
+			return change < 0;
+		}
 	}
 
 	public static void refreshResources(LivingEntity entity) {
@@ -131,25 +176,37 @@ public class LcDamageUtil {
 		return previousMax > 0.0F ? Math.clamp(current / previousMax, signed ? -1.0F : 0.0F, 1.0F) * nextMax : 0.0F;
 	}
 
-	private static void setResource(LivingEntity entity, LcDamageType type, float value, @Nullable DamageSource source) {
-		if (entity.level().isClientSide() || !Float.isFinite(value)) {
-			return;
+	private static float setResource(LivingEntity entity, LcDamageType type, double value, @Nullable DamageSource source,
+	                                 @Nullable LcDamageContext context) {
+		if (entity.level().isClientSide() || !Double.isFinite(value)) {
+			return 0;
 		}
 
 		refreshResources(entity);
 		LcResourceState old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
 		boolean spirit = type == LcDamageType.SPIRIT;
 		float maximum = spirit ? old.maxRationality() : old.maxTheSoul();
-		float updatedValue = Math.clamp(value, spirit ? -maximum : 0.0F, maximum);
+		float updatedValue = (float) Math.clamp(value, spirit ? -maximum : 0.0F, maximum);
 		float oldValue = spirit ? old.rationality() : old.theSoul();
 		if (updatedValue == oldValue) {
-			return;
+			return 0;
 		}
 
 		var updated = new LcResourceState(spirit ? updatedValue : old.rationality(),
 				spirit ? old.theSoul() : updatedValue, old.maxRationality(), old.maxTheSoul());
 		entity.setData(LcAttachmentTypes.LC_RESOURCES, updated);
-		notifyChange(entity, type, oldValue, updatedValue, source);
+		var event = new LivingResourceChangeEvent(entity, type, oldValue, updatedValue, source);
+		if (context != null) {
+			context.setSoulEvent(event);
+		}
+		try {
+			NeoForge.EVENT_BUS.post(event);
+		} finally {
+			if (context != null) {
+				context.setSoulEvent(null);
+			}
+		}
+		return event.getNewValue() - event.getOldValue();
 	}
 
 	private static void notifyChange(LivingEntity entity, LcDamageType type, float oldValue, float newValue,
@@ -174,7 +231,7 @@ public class LcDamageUtil {
 
 	public static void shieldBlock(LivingShieldBlockEvent event) {
 		var context = context(event.getDamageContainer());
-		if (context != null && context.hasIndependentResources() && !context.hasHealthDamage()) {
+		if (context != null && context.bypassesItemShield()) {
 			event.setBlocked(false);
 		}
 	}
@@ -184,28 +241,55 @@ public class LcDamageUtil {
 	                                Operation<Void> original) {
 		var container = entity.lobecorp$getDamageContainer();
 		var context = context(container);
-		if (context == null) {
+		if (context == null || source.is(LcDamageTypes.SOUL_COMPENSATION)) {
 			original.call(level, source, amount);
 			return;
 		}
 
-		float healthDamage = context.prepare(entity, source, amount);
-		container.setNewDamage(healthDamage);
-		original.call(level, source, healthDamage);
+		float preparedDamage = context.prepare(entity, source, amount);
+		container.setNewDamage(preparedDamage);
+		original.call(level, source, preparedDamage);
 		context.finish(entity, source);
 	}
 
 	public static float afterDamagePre(LivingEntity entity, DamageContainer container, float damage) {
-		var context = context(container);
-		if (context == null || !context.isPrepared()) {
-			if (damage > 0) {
-				entity.lobecorp$setShieldBlocked(false);
-			}
+		if (container.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
 			return damage;
 		}
 
-		float remaining = context.combineHealth(entity, container.getSource(), damage);
+		var context = context(container);
+		float remaining = context == null || !context.isPrepared()
+				? LcShieldUtil.absorbUntyped(entity, Math.max(0, damage))
+				: context.combineHealth(entity, damage);
 		container.setNewDamage(remaining);
 		return remaining;
+	}
+
+	public static void applySoulCompensation(ServerLevel level, LivingEntity target, DamageSource parent, float amount) {
+		var type = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LcDamageTypes.SOUL_COMPENSATION);
+		var source = new DamageSource(type, parent.getDirectEntity(), parent.getEntity(), parent.sourcePositionRaw());
+		var equipment = parent.lobecorp$getEquipmentAttack();
+		var attribution = equipment == null ? parent.lobecorp$getWeaponAttribution() : equipment.stack();
+		source.lobecorp$setWeaponAttribution(attribution == null ? ItemStack.EMPTY : attribution);
+		if (ContinuousDamageUtil.isContinuous(parent)) {
+			source.lobecorp$add(ContinuousDamageTags.CONTINUOUS);
+		}
+
+		var hit = DamageParticleHitContext.resolve(target, parent);
+		DamageParticles.hurtAt(level, target, source, amount, hit.position(), hit.melee());
+	}
+
+	public static void applyHealthDamage(LivingEntity entity, float health, Operation<Void> original) {
+		var container = entity.lobecorp$getDamageContainer();
+		var context = container != null && container.getSource().is(LcDamageTypes.SOUL_COMPENSATION)
+				? context(container) : null;
+		if (context == null) {
+			original.call(entity, health);
+			return;
+		}
+
+		float before = entity.getHealth();
+		original.call(entity, health);
+		context.addHealthLoss(before, entity.getHealth());
 	}
 }

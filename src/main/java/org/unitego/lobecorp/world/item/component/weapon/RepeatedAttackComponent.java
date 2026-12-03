@@ -18,4 +18,9 @@ public record RepeatedAttackComponent(int count) implements IWeaponPattern {
 	public WeaponAttackPlan plan(LivingEntity owner, float damage, List<LcDamageType> channels) {
 		return new WeaponAttackPlan(Collections.nCopies(count, damage), channels);
 	}
+
+	@Override
+	public boolean followUpAmountsUseIncomingDamage() {
+		return true;
+	}
 }

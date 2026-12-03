@@ -21,6 +21,7 @@ import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
+import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentSynergyUtil;
@@ -122,7 +123,7 @@ public class EgoWeaponUtil {
 		if (target instanceof LivingEntity living) {
 			strike(owner, living, weapon, plan.damage().getFirst(), plan.damage().size() > 1, plan.channels(), stack);
 			if (plan.damage().size() > 1) {
-				SkillVirtualEntities.add(new WeaponBurstEffect(level, owner, living, weapon, plan, stack));
+				SkillVirtualEntities.add(new WeaponBurstEffect(level, owner, living, weapon, plan, stack, hand));
 			}
 		}
 		return true;
@@ -144,11 +145,17 @@ public class EgoWeaponUtil {
 
 	public static void strike(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount,
 	                          boolean bypass, List<LcDamageType> channels, ItemStack sourceStack) {
+		strike(owner, target, weapon, amount, bypass, channels, sourceStack, false);
+	}
+
+	public static void strike(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float amount,
+	                          boolean bypass, List<LcDamageType> channels, ItemStack sourceStack, boolean alreadyDifficultyScaled) {
 		if (!(owner.level() instanceof ServerLevel level) || !accepts(owner, target, weapon)) {
 			return;
 		}
+		var plan = new WeaponAttackPlan(List.of(amount), channels);
 		var template = new HitboxTemplate(new SphereSize(weapon.attackDefinition().range()), entity -> entity == target,
-				context -> damage(owner, target, weapon, amount, bypass, channels, sourceStack),
+				context -> damageAt(owner, target, weapon, plan, bypass, sourceStack, null, 1, alreadyDifficultyScaled),
 				weapon.attackDefinition().remote() ? HitboxPurpose.DAMAGE : HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, owner.position().add(0, owner.getBbHeight() * .5, 0), 1);
 		hitbox.setSource(owner);
@@ -178,29 +185,24 @@ public class EgoWeaponUtil {
 	/// 结算射线锁定目标的远程伤害，携带服务端接触点。
 	public static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
 	                               boolean bypass, List<LcDamageType> channels, ItemStack stack, @Nullable Vec3 contact) {
-		return damageAt(owner, target, weapon, base, bypass, channels, stack, contact, 1);
+		return damageAt(owner, target, weapon, new WeaponAttackPlan(List.of(base), channels), bypass, stack, contact, 1, false);
 	}
 
 	public static boolean scaledDamage(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
 	                                   double multiplier, ItemStack stack) {
-		return damageAt(owner, target, weapon, base, false, channels(owner, stack), stack, null, multiplier);
+		var plan = new WeaponAttackPlan(List.of(base), channels(owner, stack));
+		return damageAt(owner, target, weapon, plan, false, stack, null, multiplier, false);
 	}
 
-	private static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float base,
-	                                boolean bypass, List<LcDamageType> channels, ItemStack stack, @Nullable Vec3 contact,
-	                                double multiplier) {
+	private static boolean damageAt(LivingEntity owner, LivingEntity target, IEgoWeapon weapon, WeaponAttackPlan plan,
+	                                boolean bypass, ItemStack stack, @Nullable Vec3 contact,
+	                                double multiplier, boolean alreadyDifficultyScaled) {
 		if (!(owner.level() instanceof ServerLevel level) || !accepts(owner, target, weapon)) {
 			return false;
 		}
-		var source = owner.damageSources().mobAttack(owner);
-		source.lobecorp$setEquipmentAttack(
-				new EgoWeaponDamageContext(weapon,
-						new WeaponAttackPlan(List.of(base), channels), base, stack));
+		var source = owner.damageSources().mobAttack(owner).lobecorp$copyDamageSource();
+		source.lobecorp$setEquipmentAttack(new EgoWeaponDamageContext(weapon, plan, plan.damage().getFirst(), stack));
 		source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-		for (var channel : LcDamageType.values()) {
-			source.lobecorp$removeLcDamageType(channel);
-		}
-		channels.forEach(source::lobecorp$addLcDamageType);
 		if (indiscriminate(owner, weapon) || TargetFilterComponent.allowsFriendlyFire(weapon)) {
 			source.lobecorp$add(LcDamageTypeTags.CAN_HURT_ALLIES);
 		}
@@ -210,15 +212,16 @@ public class EgoWeaponUtil {
 		if (weapon.attackDefinition().remote() && weapon.component(NoRangedKnockbackComponent.class).isPresent()) {
 			source.lobecorp$disableHurtKnockback();
 		}
-		float amount = (float) (modifiedDamage(owner, weapon, stack, base) * multiplier);
+		var parts = damageParts(owner, weapon, stack, plan.damage().getFirst(), plan.channels(), multiplier);
 		var recovery = weapon.component(PlayerChannelRecoveryComponent.class);
-		if (recovery.isPresent() && recovery.get().recover(target, channels, amount)) {
+		if (recovery.isPresent() && recovery.get().recover(target, plan.channels(), parts.getFirst().amount())) {
 			return true;
 		}
 		float health = target.getHealth();
 		float spirit = target.lobecorp$getRationality();
 		float soul = target.lobecorp$getTheSoul();
-		boolean success = target.hurtServer(level, contact == null ? source : source.lobecorp$forHitbox(contact, false), amount);
+		boolean success = MultiDamageUtil.dispatch(level, target,
+				contact == null ? source : source.lobecorp$forHitbox(contact, false), parts, alreadyDifficultyScaled);
 		float actual = Math.max(0, health - target.getHealth())
 				+ Math.max(0, spirit - target.lobecorp$getRationality())
 				+ Math.max(0, soul - target.lobecorp$getTheSoul());
@@ -226,6 +229,12 @@ public class EgoWeaponUtil {
 			EgoWeaponEffectUtil.hit(owner, target, weapon, actual);
 		}
 		return success;
+	}
+
+	static List<MultiDamageUtil.Part> damageParts(LivingEntity owner, IEgoWeapon weapon, ItemStack stack, float base,
+	                                            List<LcDamageType> channels, double multiplier) {
+		float amount = (float) (modifiedDamage(owner, weapon, stack, base) * multiplier);
+		return MultiDamageUtil.parts(channels, amount);
 	}
 
 	public static float modifiedDamage(LivingEntity owner, IEgoWeapon weapon, float amount) {

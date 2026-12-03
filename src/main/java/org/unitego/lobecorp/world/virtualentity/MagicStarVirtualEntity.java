@@ -7,6 +7,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -42,7 +43,6 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	private static final double WEAPON_SPEED = 0.6;
 	private static final int WEAPON_LIFETIME = 5 * 20;
 	private static final double WEAPON_RADIUS = 0.35;
-	private static final LcDamageType[] CHANNELS = LcDamageType.values();
 
 	private Mode mode = Mode.QUEEN_NORMAL;
 	private MagicStarProjectile.StarSize starSize = MagicStarProjectile.StarSize.TINY;
@@ -53,6 +53,7 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	private @Nullable UUID excludedTarget;
 	private float weaponDamage;
 	private LcDamageType weaponChannel = LcDamageType.PHYSICS;
+	private ItemStack weaponStack = ItemStack.EMPTY;
 	private final Set<UUID> healedAllies = new HashSet<>();
 
 	public MagicStarVirtualEntity(VirtualEntityType<?> type, Level level) {
@@ -92,12 +93,13 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	}
 
 	public static MagicStarVirtualEntity fireLoveAndHate(ServerLevel level, Player player,
-	                                                     Vec3 origin, Vec3 direction, float damage) {
-		var channel = CHANNELS[player.getRandom().nextInt(CHANNELS.length)];
+	                                                     Vec3 origin, Vec3 direction, float damage, LcDamageType channel,
+	                                                     ItemStack weapon) {
 		var star = new MagicStarVirtualEntity(level, player, origin, direction.normalize().scale(WEAPON_SPEED),
 				WEAPON_LIFETIME, 0.55F, Mode.LOVE_AND_HATE);
 		star.weaponDamage = damage;
 		star.weaponChannel = channel;
+		star.weaponStack = weapon.copy();
 		SkillVirtualEntities.add(star);
 		return star;
 	}
@@ -164,12 +166,11 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 				recover(target);
 				continue;
 			}
-			var damageSource = owner instanceof Player player
-					? level.damageSources().playerAttack(player)
-					: level.damageSources().mobAttack(owner);
+			var damageSource = new DamageSource(level.registryAccess()
+					.lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LcDamageTypes.MAGIC_STAR), owner, owner);
 			damageSource.lobecorp$setLcDamageType(weaponChannel);
+			damageSource.lobecorp$setWeaponAttribution(weaponStack);
 			damageSource.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-			damageSource.addBypassesCooldow();
 			DamageParticles.hurtAt(level, target, damageSource.lobecorp$forHitbox(hitPoint, false),
 					weaponDamage, hitPoint, false);
 			remove();

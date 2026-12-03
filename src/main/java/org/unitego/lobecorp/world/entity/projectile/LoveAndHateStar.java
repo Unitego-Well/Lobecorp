@@ -48,8 +48,9 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 		super(type, level);
 	}
 
-	public static void fire(ServerLevel level, Player player, Vec3 origin, Vec3 direction, float damage) {
-		MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, direction, damage);
+	public static void fire(ServerLevel level, Player player, Vec3 origin, Vec3 direction, float damage, LcDamageType color,
+	                        ItemStack weapon) {
+		MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, direction, damage, color, weapon);
 	}
 
 	@Override

@@ -21,6 +21,9 @@ public class ContainmentConfig {
 	public static final ModConfigSpec.IntValue MELTDOWN_INTERVAL_TICKS;
 	public static final ModConfigSpec.IntValue MELTDOWN_DURATION_TICKS;
 	public static final ModConfigSpec.IntValue MELTDOWN_ENERGY_PENALTY;
+	public static final ModConfigSpec.IntValue EXTRACTION_COST;
+	public static final ModConfigSpec.BooleanValue ENABLE_MELTDOWN_ORDEALS;
+	public static final ModConfigSpec.IntValue ORDEAL_MELTDOWN_THRESHOLD;
 
 	static {
 		var builder = ServerConfig.section("containment", ServerConfig.translation("containment"));
@@ -45,6 +48,9 @@ public class ContainmentConfig {
 		MELTDOWN_INTERVAL_TICKS = builder.defineInRange("meltdown_interval_ticks", 2400, 1, Integer.MAX_VALUE);
 		MELTDOWN_DURATION_TICKS = builder.defineInRange("meltdown_duration_ticks", 1200, 1, Integer.MAX_VALUE);
 		MELTDOWN_ENERGY_PENALTY = builder.defineInRange("meltdown_energy_penalty", 10, 0, Integer.MAX_VALUE);
+		EXTRACTION_COST = builder.defineInRange("extraction_cost", 30, 0, Integer.MAX_VALUE);
+		ENABLE_MELTDOWN_ORDEALS = builder.define("enable_meltdown_ordeals", false);
+		ORDEAL_MELTDOWN_THRESHOLD = builder.defineInRange("ordeal_meltdown_threshold", 3, 1, Integer.MAX_VALUE);
 		builder.pop();
 	}
 

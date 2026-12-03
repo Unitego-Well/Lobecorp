@@ -61,8 +61,11 @@ public class ContainmentClient {
 	private static void renderStation(ContainmentPanel panel, ContainmentStationPayload snapshot) {
 		panel.replaceContent(content -> {
 			if (snapshot.kind() == FacilityStations.Kind.CONTROL_CONSOLE) {
-				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentTranslationKeys.CORE_EXTRACTION),
-						() -> placeholder(panel, snapshot, ContainmentTranslationKeys.CORE_EXTRACTION_PLACEHOLDER)));
+				boolean extraction = snapshot.tab() == ContainmentStationPayload.Tab.EXTRACTION;
+				content.addChild(ContainmentPanel.button(Component.translatable(extraction
+								? ContainmentUiTranslationKeys.CONTROL : ContainmentTranslationKeys.CORE_EXTRACTION),
+						() -> sendStation(snapshot, extraction ? ContainmentStationActionPayload.OVERVIEW
+								: ContainmentStationActionPayload.EXTRACTION, 0)));
 				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentTranslationKeys.VISITOR_APPROVAL),
 						() -> placeholder(panel, snapshot, ContainmentTranslationKeys.VISITOR_APPROVAL_PLACEHOLDER)));
 			}

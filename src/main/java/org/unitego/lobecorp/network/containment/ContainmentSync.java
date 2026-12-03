@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
+import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Tab;
 import org.unitego.lobecorp.network.tc.containment.ContainmentWorkStatePayload;
 import org.unitego.lobecorp.network.ts.containment.ContainmentStationActionPayload;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
@@ -64,6 +65,12 @@ public class ContainmentSync {
 			case StationRows.PREVIOUS -> session.page = session.rows.page(session.page - 1);
 			case StationRows.NEXT -> session.page = session.rows.page(session.page + 1);
 			case StationRows.REFRESH -> {}
+			case ContainmentStationActionPayload.OVERVIEW, ContainmentStationActionPayload.EXTRACTION -> {
+				if (view.kind() == FacilityStations.Kind.CONTROL_CONSOLE) {
+					session.tab = request.action() == ContainmentStationActionPayload.EXTRACTION ? Tab.EXTRACTION : Tab.OVERVIEW;
+					session.page = 0;
+				}
+			}
 			default -> {
 				var operation = session.rows.action(session.page, request.action());
 				denied = operation == null || !operation.test(player, request.argument());
@@ -107,15 +114,16 @@ public class ContainmentSync {
 
 	private static void send(ServerPlayer player, FacilityStations.View view, StationSession session,
 	                         boolean open, boolean denied) {
-		session.rows = StationRows.create(player, session.position.pos(), view, session.specimen, denied);
+		long gameTime = player.level().getServer().overworld().getGameTime();
+		session.rows = StationRows.create(player, session.position.pos(), view, session.specimen, session.tab, gameTime, denied);
 		session.page = session.rows.page(session.page);
 		PacketDistributor.sendToPlayer(player, new ContainmentStationPayload(session.token, session.revision,
-				open, true, view.kind(), session.rows.rows(session.page)));
+				open, true, view.kind(), session.tab, session.rows.rows(session.page)));
 	}
 
 	private static void unavailable(ServerPlayer player, StationSession session) {
 		PacketDistributor.sendToPlayer(player, new ContainmentStationPayload(session.token, ++session.revision,
-				false, false, session.kind, List.of()));
+				false, false, session.kind, session.tab, List.of()));
 	}
 
 	private static class StationSession {
@@ -127,6 +135,7 @@ public class ContainmentSync {
 		private final @Nullable UUID specimen;
 		private int revision;
 		private int page;
+		private Tab tab = Tab.OVERVIEW;
 		private StationRows rows;
 
 		private StationSession(GlobalPos position, FacilityStations.View view, @Nullable UUID specimen) {

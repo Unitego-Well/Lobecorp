@@ -15,6 +15,8 @@ import java.util.UUID;
 
 public record ContainmentStationActionPayload(UUID session, int revision, int action, long argument) implements IToServerPayload {
 	public static final int CHECK = -3;
+	public static final int OVERVIEW = -4;
+	public static final int EXTRACTION = -5;
 	public static final Type<ContainmentStationActionPayload> TYPE = new Type<>(Lobecorp.id("containment_station_action"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ContainmentStationActionPayload> STREAM_CODEC = StreamCodec.composite(
 			UUIDUtil.STREAM_CODEC, ContainmentStationActionPayload::session,

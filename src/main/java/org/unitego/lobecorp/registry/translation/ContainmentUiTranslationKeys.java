@@ -5,6 +5,15 @@ import org.unitego.lobecorp.world.containment.WorkType;
 import static org.unitego.lobecorp.registry.translation.TranslationRegistry.register;
 
 public interface ContainmentUiTranslationKeys {
+	String EXTRACTION_EMPTY = register("containment.lobecorp.extraction.empty",
+			"No abnormality definitions are available for extraction.", "当前没有可提取的异想体定义。");
+	String EXTRACTION_START = register("containment.lobecorp.extraction.start",
+			"Extract candidates (%s settled energy)", "提取候选（消耗 %s 已结算能源）");
+	String EXTRACTION_CLAIM = register("containment.lobecorp.extraction.claim",
+			"Claim specimen %s · %s", "领取候选 %s · %s");
+	String ORDEAL_LEVEL = register("containment.lobecorp.ordeal.level", "Meltdowns: %s / %s", "融毁等级：%s / %s");
+	String ORDEAL_ACTIVE = register("containment.lobecorp.ordeal.active", "Ordeal active", "考验进行中");
+	String ORDEAL_ENDED = register("containment.lobecorp.ordeal.ended", "Ordeal ended this shift", "本班考验已结束");
 	String PROFILE_KEY = register("key.lobecorp.containment.profile", "Supervisor profile", "主管档案");
 	String WORK_KEY = register("key.lobecorp.containment.work", "Work interaction", "工作互动");
 	String CATEGORY = register("key.category.lobecorp.containment", "Containment", "收容管理");

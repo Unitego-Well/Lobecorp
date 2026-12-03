@@ -38,8 +38,10 @@ public class StationRowsTest {
 			when(view.kind()).thenReturn(kind);
 			when(view.facility()).thenReturn(ledger.facility(facilityId).orElseThrow());
 			when(view.unitId()).thenReturn(kind == FacilityStations.Kind.TERMINAL ? unitId : null);
-			var rows = StationRows.create(player, BlockPos.ZERO, view, null, false);
-			var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, kind, rows.rows(0)));
+			var tab = ContainmentStationPayload.Tab.OVERVIEW;
+			var rows = StationRows.create(player, BlockPos.ZERO, view, null, tab, 0, false);
+			var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, kind, tab, rows.rows(0)));
+			assertEquals(tab, snapshot.tab());
 			assertEquals(kind, snapshot.kind());
 			var contents = snapshot.rows().stream()
 					.map(row -> assertInstanceOf(TranslatableContents.class, row.text().getContents())).toList();
@@ -53,6 +55,23 @@ public class StationRowsTest {
 				case RESEARCH_BENCH -> assertTrue(keys.contains(ContainmentUiTranslationKeys.NO_BLUEPRINTS));
 			}
 		}
+	}
+
+	@Test
+	public void emptyExtractionTabRoundTripsWithUnavailableDefinitionsNotice() {
+		var data = new FacilitySavedData();
+		var facility = UUID.randomUUID();
+		data.createFacility(facility, UUID.randomUUID());
+		var view = mock(FacilityStations.View.class);
+		when(view.kind()).thenReturn(FacilityStations.Kind.CONTROL_CONSOLE);
+		when(view.facility()).thenReturn(data.facility(facility).orElseThrow());
+		var tab = ContainmentStationPayload.Tab.EXTRACTION;
+		var rows = StationRows.create(mock(ServerPlayer.class), BlockPos.ZERO, view, null, tab, 0, false);
+		var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, view.kind(), tab, rows.rows(0)));
+		assertEquals(tab, snapshot.tab());
+		assertTrue(snapshot.rows().stream().map(row -> row.text().getContents())
+				.anyMatch(contents -> contents instanceof TranslatableContents text
+						&& text.getKey().equals(ContainmentUiTranslationKeys.EXTRACTION_EMPTY)));
 	}
 
 	private static ContainmentStationPayload roundTrip(ContainmentStationPayload payload) {

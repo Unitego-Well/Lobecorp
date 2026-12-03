@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.containment.data;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.GlobalPos;
@@ -9,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.unitego.lobecorp.Lobecorp;
@@ -17,10 +19,13 @@ import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.item.component.DormantEggData;
 
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,6 +41,7 @@ import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
 
 public class FacilitySavedData extends SavedData {
 	private static final long EMERGENCY_REVIVAL_TICKS = 200;
+	private static final int EXTRACTION_LIMIT = 3;
 	private static final Codec<UUID> UUID_KEY = UUIDUtil.STRING_CODEC;
 	private static final Codec<Set<GlobalPos>> POSITIONS = GlobalPos.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 	private static final Codec<Set<UUID>> ENTITY_IDS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
@@ -406,7 +412,8 @@ public class FacilitySavedData extends SavedData {
 			return false;
 		}
 
-		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0, 0));
+		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0, 0,
+				List.of(), 0, 0, 0, false, Optional.empty()));
 		changed();
 		return true;
 	}
@@ -534,6 +541,9 @@ public class FacilitySavedData extends SavedData {
 	public long settleShift(UUID facilityId) {
 		var facility = requireFacility(facilityId);
 		long settled = facility.pendingShiftEnergy;
+		if (!facility.canSettleEnergy()) {
+			return 0;
+		}
 		if (settled != 0 || facility.shiftActive) {
 			facility.settledEnergy = Math.addExact(facility.settledEnergy, settled);
 			facility.pendingShiftEnergy = 0;
@@ -586,6 +596,9 @@ public class FacilitySavedData extends SavedData {
 
 	private static void clearFacilityMeltdowns(Facility facility) {
 		facility.nextMeltdownGameTime = 0;
+		facility.meltdownLevel = 0;
+		facility.ordealTriggeredInShift = false;
+		facility.activeOrdealId = Optional.empty();
 		facility.specimens.replaceAll((id, specimen) -> specimen.meltdownExpireGameTime() == 0
 				? specimen : specimen.withMeltdown(0));
 	}
@@ -616,16 +629,120 @@ public class FacilitySavedData extends SavedData {
 				facility.nextMeltdownGameTime = gameTime + intervalTicks;
 				changed();
 			} else if (gameTime >= facility.nextMeltdownGameTime) {
-				facility.specimens.entrySet().stream()
+				var chosen = facility.specimens.entrySet().stream()
 						.filter(entry -> entry.getValue().state() == SpecimenState.CONTAINED
 								&& entry.getValue().meltdownExpireGameTime() == 0)
-						.min(Map.Entry.comparingByKey()).ifPresent(entry ->
-								entry.setValue(entry.getValue().withMeltdown(gameTime + durationTicks)));
+						.min(Map.Entry.comparingByKey());
+				if (chosen.isPresent()) {
+					var entry = chosen.get();
+					entry.setValue(entry.getValue().withMeltdown(gameTime + durationTicks));
+					if (facility.meltdownLevel < Integer.MAX_VALUE) {
+						facility.meltdownLevel++;
+					}
+				}
 				facility.nextMeltdownGameTime = gameTime + intervalTicks;
 				changed();
 			}
 		}
 		return List.copyOf(breached);
+	}
+
+	public List<UUID> eligibleOrdealFacilities(int threshold) {
+		return facilities.entrySet().stream().filter(entry -> entry.getValue().shiftActive
+				&& entry.getValue().meltdownLevel >= threshold && !entry.getValue().ordealTriggeredInShift)
+				.map(Map.Entry::getKey).toList();
+	}
+
+	public List<GlobalPos> corePositions(UUID facilityId) {
+		return units.values().stream().filter(unit -> unit.facilityId.equals(facilityId)).map(unit -> unit.position).toList();
+	}
+
+	public boolean markOrdealStarted(UUID facilityId, UUID instanceId) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || !facility.shiftActive || facility.ordealTriggeredInShift
+				|| facilities.values().stream().anyMatch(other -> other.activeOrdealId.filter(instanceId::equals).isPresent())) {
+			return false;
+		}
+		facility.ordealTriggeredInShift = true;
+		facility.activeOrdealId = Optional.of(instanceId);
+		changed();
+		return true;
+	}
+
+	public void clearOrdeal(UUID instanceId) {
+		for (var facility : facilities.values()) {
+			if (facility.activeOrdealId.filter(instanceId::equals).isPresent()) {
+				facility.activeOrdealId = Optional.empty();
+				changed();
+				return;
+			}
+		}
+	}
+
+	public void refundMissingExtraction(UUID facilityId) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || facility.extractionChoices.isEmpty()
+				|| facility.extractionChoices.stream().anyMatch(key -> definitions.apply(key) != null)) {
+			return;
+		}
+		facility.settledEnergy += facility.extractionPaidCost;
+		clearExtraction(facility);
+		changed();
+	}
+
+	public boolean startExtraction(UUID facilityId, List<ResourceKey<AbnormalityDefinition>> availableKeys,
+	                               long cost, RandomSource random) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || cost < 0) {
+			return false;
+		}
+		refundMissingExtraction(facilityId);
+		if (!facility.extractionChoices.isEmpty()) {
+			return true;
+		}
+		var candidates = new ArrayList<>(new LinkedHashSet<>(availableKeys));
+		candidates.removeIf(key -> definitions.apply(key) == null);
+		if (candidates.isEmpty() || facility.settledEnergy < cost || facility.extractionRevision == Long.MAX_VALUE) {
+			return false;
+		}
+
+		int count = Math.min(EXTRACTION_LIMIT, candidates.size());
+		for (int index = 0; index < count; index++) {
+			Collections.swap(candidates, index, index + random.nextInt(candidates.size() - index));
+		}
+		facility.extractionChoices = List.copyOf(candidates.subList(0, count));
+		facility.extractionPaidCost = cost;
+		facility.extractionRevision++;
+		facility.settledEnergy -= cost;
+		changed();
+		return true;
+	}
+
+	public Optional<DormantEggData> selectExtraction(UUID facilityId, int index, long expectedRevision) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || facility.extractionRevision != expectedRevision || index < 0
+				|| index >= facility.extractionChoices.size() || revision == Long.MAX_VALUE) {
+			return Optional.empty();
+		}
+		var key = facility.extractionChoices.get(index);
+		var definition = definitions.apply(key);
+		if (definition == null) {
+			refundMissingExtraction(facilityId);
+			return Optional.empty();
+		}
+		var id = UUID.randomUUID();
+		var specimen = new SpecimenData(key, SpecimenState.DORMANT_EGG, definition.qliphothLimit(), 1,
+				Optional.empty(), Optional.empty(), Optional.empty(), 0, 0, 0, revision + 1);
+		if (!addSpecimen(facilityId, id, specimen)) {
+			return Optional.empty();
+		}
+		clearExtraction(facility);
+		return Optional.of(new DormantEggData(key, id, specimen.claimVersion(), false, Optional.empty()));
+	}
+
+	private static void clearExtraction(Facility facility) {
+		facility.extractionChoices = List.of();
+		facility.extractionPaidCost = 0;
 	}
 
 	public void clearMeltdown(UUID specimenId) {
@@ -786,6 +903,10 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	public static class Facility {
+		private static final Codec<List<ResourceKey<AbnormalityDefinition>>> EXTRACTION_KEYS =
+				ResourceKey.codec(LcRegistrieKeys.ABNORMALITY).listOf().validate(keys ->
+						keys.size() <= EXTRACTION_LIMIT && new HashSet<>(keys).size() == keys.size()
+								? DataResult.success(keys) : DataResult.error(() -> "Invalid extraction choices"));
 		private static final Codec<Facility> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				UUIDUtil.CODEC.fieldOf("supervisor").forGetter(Facility::supervisor),
 				Codec.unboundedMap(ResourceKey.codec(LcRegistrieKeys.ABNORMALITY), FacilityResearch.CODEC)
@@ -795,7 +916,13 @@ public class FacilitySavedData extends SavedData {
 				NON_NEGATIVE_LONG.fieldOf("settled_energy").forGetter(Facility::settledEnergy),
 				Codec.BOOL.optionalFieldOf("shift_active", false).forGetter(Facility::shiftActive),
 				NON_NEGATIVE_LONG.optionalFieldOf("energy_target", 0L).forGetter(Facility::energyTarget),
-				NON_NEGATIVE_LONG.optionalFieldOf("next_meltdown_game_time", 0L).forGetter(Facility::nextMeltdownGameTime)
+				NON_NEGATIVE_LONG.optionalFieldOf("next_meltdown_game_time", 0L).forGetter(Facility::nextMeltdownGameTime),
+				EXTRACTION_KEYS.optionalFieldOf("extraction_choices", List.of()).forGetter(Facility::extractionChoices),
+				NON_NEGATIVE_LONG.optionalFieldOf("extraction_revision", 0L).forGetter(Facility::extractionRevision),
+				NON_NEGATIVE_LONG.optionalFieldOf("extraction_paid_cost", 0L).forGetter(facility -> facility.extractionPaidCost),
+				Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("meltdown_level", 0).forGetter(Facility::meltdownLevel),
+				Codec.BOOL.optionalFieldOf("ordeal_triggered", false).forGetter(Facility::ordealTriggeredInShift),
+				UUIDUtil.CODEC.optionalFieldOf("active_ordeal").forGetter(Facility::activeOrdealId)
 		).apply(instance, Facility::new));
 
 		private final UUID supervisor;
@@ -806,10 +933,18 @@ public class FacilitySavedData extends SavedData {
 		private boolean shiftActive;
 		private long energyTarget;
 		private long nextMeltdownGameTime;
+		private List<ResourceKey<AbnormalityDefinition>> extractionChoices;
+		private long extractionRevision;
+		private long extractionPaidCost;
+		private int meltdownLevel;
+		private boolean ordealTriggeredInShift;
+		private Optional<UUID> activeOrdealId;
 
 		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
 		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy,
-		                 boolean shiftActive, long energyTarget, long nextMeltdownGameTime) {
+		                 boolean shiftActive, long energyTarget, long nextMeltdownGameTime,
+		                 List<ResourceKey<AbnormalityDefinition>> extractionChoices, long extractionRevision, long extractionPaidCost,
+		                 int meltdownLevel, boolean ordealTriggeredInShift, Optional<UUID> activeOrdealId) {
 			this.supervisor = Objects.requireNonNull(supervisor);
 			this.research = new HashMap<>(research);
 			this.specimens = new HashMap<>(specimens);
@@ -818,7 +953,28 @@ public class FacilitySavedData extends SavedData {
 			this.shiftActive = shiftActive;
 			this.energyTarget = energyTarget;
 			this.nextMeltdownGameTime = nextMeltdownGameTime;
+			this.extractionChoices = List.copyOf(extractionChoices);
+			this.extractionRevision = extractionRevision;
+			this.extractionPaidCost = extractionPaidCost;
+			this.meltdownLevel = meltdownLevel;
+			this.ordealTriggeredInShift = ordealTriggeredInShift;
+			this.activeOrdealId = activeOrdealId;
 		}
+
+		public List<ResourceKey<AbnormalityDefinition>> extractionChoices() { return extractionChoices; }
+
+		public long extractionRevision() { return extractionRevision; }
+
+		public boolean canSettleEnergy() {
+			return settledEnergy <= Long.MAX_VALUE - extractionPaidCost
+					&& pendingShiftEnergy <= Long.MAX_VALUE - extractionPaidCost - settledEnergy;
+		}
+
+		public int meltdownLevel() { return meltdownLevel; }
+
+		public boolean ordealTriggeredInShift() { return ordealTriggeredInShift; }
+
+		public Optional<UUID> activeOrdealId() { return activeOrdealId; }
 
 		public UUID supervisor() {
 			return supervisor;

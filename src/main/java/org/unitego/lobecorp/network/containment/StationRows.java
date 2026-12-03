@@ -20,6 +20,9 @@ import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.data.SpecimenData;
 import org.unitego.lobecorp.registry.translation.ContainmentTranslationKeys;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
+import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
+import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Tab;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 
 import java.util.ArrayList;
@@ -40,16 +43,46 @@ class StationRows {
 	private boolean denied;
 
 	static StationRows create(ServerPlayer player, BlockPos position, FacilityStations.View view, @Nullable UUID specimenId,
-	                          boolean denied) {
+	                          Tab tab, long gameTime, boolean denied) {
 		var result = new StationRows();
 		result.denied = denied;
 
 		switch (view.kind()) {
-			case TERMINAL -> result.terminal(position, view, specimenId, player.level().getServer().overworld().getGameTime());
-			case CONTROL_CONSOLE -> result.control(player, position, view.facility());
+			case TERMINAL -> result.terminal(position, view, specimenId, gameTime);
+			case CONTROL_CONSOLE -> {
+				if (tab == Tab.EXTRACTION) {
+					result.extraction(position, view.facility());
+				} else {
+					result.control(player, position, view.facility(), gameTime);
+				}
+			}
 			case RESEARCH_BENCH -> result.bench(position, view.facility());
 		}
 		return result;
+	}
+
+	private void extraction(BlockPos position, FacilitySavedData.Facility facility) {
+		text(ContainmentUiTranslationKeys.ENERGY, facility.settledEnergy());
+		var choices = facility.extractionChoices();
+		if (choices.isEmpty()) {
+			if (LcAbnormalities.definitionKeys().isEmpty()) {
+				text(ContainmentUiTranslationKeys.EXTRACTION_EMPTY);
+			} else {
+				button(ContainmentUiTranslationKeys.EXTRACTION_START, false,
+						(actor, ignored) -> FacilityStations.startExtraction(actor, position), ContainmentConfig.EXTRACTION_COST.get());
+			}
+			return;
+		}
+		long revision = facility.extractionRevision();
+		for (int index = 0; index < choices.size(); index++) {
+			var species = choices.get(index);
+			int choice = index;
+			if (LcRegistries.ABNORMALITY.getValue(species.identifier()) != null) {
+				button(ContainmentUiTranslationKeys.EXTRACTION_CLAIM, false,
+						(actor, ignored) -> FacilityStations.claimExtraction(actor, position, choice, revision),
+						index + 1, name(facility, species));
+			}
+		}
 	}
 
 	int page(int requested) {
@@ -101,8 +134,17 @@ class StationRows {
 		archive(position, view.facility(), specimen.definition());
 	}
 
-	private void control(ServerPlayer player, BlockPos position, FacilitySavedData.Facility facility) {
+	private void control(ServerPlayer player, BlockPos position, FacilitySavedData.Facility facility, long gameTime) {
 		text(ContainmentUiTranslationKeys.ENERGY, facility.settledEnergy());
+		if (facility.shiftActive() && ContainmentConfig.ENABLE_MELTDOWN_ORDEALS.get()) {
+			text(ContainmentUiTranslationKeys.ORDEAL_LEVEL, facility.meltdownLevel(),
+					ContainmentConfig.ORDEAL_MELTDOWN_THRESHOLD.get());
+			if (facility.activeOrdealId().isPresent()) {
+				text(ContainmentUiTranslationKeys.ORDEAL_ACTIVE);
+			} else if (facility.ordealTriggeredInShift()) {
+				text(ContainmentUiTranslationKeys.ORDEAL_ENDED);
+			}
+		}
 		if (facility.shiftActive()) {
 			text(ContainmentUiTranslationKeys.SHIFT, facility.pendingShiftEnergy(), facility.energyTarget());
 			if (facility.pendingShiftEnergy() >= facility.energyTarget()) {
@@ -124,7 +166,7 @@ class StationRows {
 		for (var entry : facility.specimens().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
 			var specimen = entry.getValue();
 			text(ContainmentUiTranslationKeys.MONITOR, name(facility, specimen.definition()), state(specimen.state()));
-			meltdown(specimen, player.level().getServer().overworld().getGameTime());
+			meltdown(specimen, gameTime);
 			species.add(specimen.definition());
 		}
 

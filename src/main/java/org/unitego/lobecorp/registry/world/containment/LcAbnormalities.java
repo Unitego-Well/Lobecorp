@@ -10,6 +10,7 @@ import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -32,5 +33,9 @@ public class LcAbnormalities {
 				.reduce((first, second) -> {
 					throw new IllegalStateException("Multiple abnormality definitions for entity type: " + type);
 				});
+	}
+
+	public static List<ResourceKey<AbnormalityDefinition>> definitionKeys() {
+		return LcRegistries.ABNORMALITY.entrySet().stream().map(Map.Entry::getKey).toList();
 	}
 }

@@ -13,10 +13,13 @@ import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
+import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
+import org.unitego.lobecorp.world.item.tool.DormantEggItem;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -51,6 +54,9 @@ public class FacilityStations {
 				|| unitId != null && loadedCore(level, ledger, unitId) == null) {
 			return Optional.empty();
 		}
+		if (block.kind() == Kind.CONTROL_CONSOLE) {
+			ledger.refundMissingExtraction(facilityId);
+		}
 		return Optional.of(new View(block.kind(), facilityId, unitId, facility));
 	}
 
@@ -77,12 +83,14 @@ public class FacilityStations {
 	public static boolean settleShift(ServerPlayer player, BlockPos station) {
 		var view = matching(player, station, Kind.CONTROL_CONSOLE);
 		if (view == null || !view.facility.shiftActive() || view.facility.pendingShiftEnergy() < view.facility.energyTarget()
-				|| view.facility.settledEnergy() > Long.MAX_VALUE - view.facility.pendingShiftEnergy()) {
+				|| !view.facility.canSettleEnergy()) {
 			return false;
 		}
 
 		WorkSessions.cancelFacility(player.level().getServer(), view.facilityId);
+		var ordeal = view.facility.activeOrdealId();
 		ledger(player).settleShift(view.facilityId);
+		ordeal.ifPresent(id -> FacilityOrdeals.stop(player.level().getServer(), id));
 		return true;
 	}
 
@@ -94,11 +102,45 @@ public class FacilityStations {
 
 		var server = player.level().getServer();
 		var ledger = ledger(player);
+		var ordeal = view.facility.activeOrdealId();
 		for (var entityId : ledger.terminateShift(view.facilityId, server.overworld().getGameTime())) {
 			ContainmentEvents.retireEntity(server, ledger, entityId);
 		}
 		WorkSessions.cancelFacility(server, view.facilityId);
+		ordeal.ifPresent(id -> FacilityOrdeals.stop(server, id));
 		return true;
+	}
+
+	public static boolean startExtraction(ServerPlayer player, BlockPos station) {
+		var view = matching(player, station, Kind.CONTROL_CONSOLE);
+		return view != null && extractionDelivery(player).isPresent()
+				&& ledger(player).startExtraction(view.facilityId, LcAbnormalities.definitionKeys(),
+				ContainmentConfig.EXTRACTION_COST.get(), player.level().getRandom());
+	}
+
+	public static boolean claimExtraction(ServerPlayer player, BlockPos station, int index, long revision) {
+		var view = matching(player, station, Kind.CONTROL_CONSOLE);
+		if (view == null) {
+			return false;
+		}
+		var destination = extractionDelivery(player).orElse(null);
+		if (destination == null) {
+			return false;
+		}
+		var egg = ledger(player).selectExtraction(view.facilityId, index, revision).orElse(null);
+		if (egg == null) {
+			return false;
+		}
+		var inventory = player.getInventory();
+		inventory.setItem(destination.slot(), DormantEggItem.create(egg));
+		inventory.setChanged();
+		return true;
+	}
+
+	private static Optional<Delivery> extractionDelivery(ServerPlayer player) {
+		var inventory = player.getInventory();
+		return planDelivery(inventory::getItem, Inventory.INVENTORY_SIZE, inventory.getMaxStackSize(), Map.of(),
+				new ItemStack(LcItems.DORMANT_EGG.get()));
 	}
 
 	public static long trainingCost(double basePoints) {

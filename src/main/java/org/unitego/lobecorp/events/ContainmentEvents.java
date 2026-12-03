@@ -12,6 +12,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.event.HordeStoppedEvent;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
@@ -21,6 +22,7 @@ import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentAlarmLampBlock;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
+import org.unitego.lobecorp.world.containment.room.FacilityOrdeals;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 import org.unitego.lobecorp.world.item.tool.DormantEggItem;
@@ -69,6 +71,12 @@ public class ContainmentEvents {
 				ContainmentConfig.MELTDOWN_DURATION_TICKS.get(), ContainmentConfig.MELTDOWN_ENERGY_PENALTY.get())) {
 			onBreach(server, specimenId);
 		}
+		FacilityOrdeals.tick(server, ledger);
+	}
+
+	@SubscribeEvent
+	public static void onOrdealStopped(HordeStoppedEvent event) {
+		FacilitySavedData.get(event.server()).clearOrdeal(event.instance().id());
 	}
 
 	public static void onBreach(MinecraftServer server, UUID specimenId) {

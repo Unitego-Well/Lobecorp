@@ -18,7 +18,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record ContainmentStationPayload(UUID session, int revision, boolean open, boolean available,
-                                        FacilityStations.Kind kind, List<Row> rows) implements IToClientPayload {
+                                        FacilityStations.Kind kind, Tab tab, List<Row> rows) implements IToClientPayload {
+	public enum Tab { OVERVIEW, EXTRACTION }
 	public static final int MAX_ROWS = 384;
 	public static final Type<ContainmentStationPayload> TYPE = new Type<>(Lobecorp.id("containment_station"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ContainmentStationPayload> STREAM_CODEC =
@@ -32,13 +33,14 @@ public record ContainmentStationPayload(UUID session, int revision, boolean open
 		buffer.writeBoolean(payload.open());
 		buffer.writeBoolean(payload.available());
 		buffer.writeEnum(payload.kind());
+		buffer.writeEnum(payload.tab());
 		ROWS.encode(buffer, payload.rows());
 	}
 
 	private static ContainmentStationPayload decode(RegistryFriendlyByteBuf buffer) {
 		return new ContainmentStationPayload(UUIDUtil.STREAM_CODEC.decode(buffer), buffer.readVarInt(),
 				buffer.readBoolean(), buffer.readBoolean(), buffer.readEnum(FacilityStations.Kind.class),
-				ROWS.decode(buffer));
+				buffer.readEnum(Tab.class), ROWS.decode(buffer));
 	}
 
 	@Override

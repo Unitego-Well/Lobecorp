@@ -35,15 +35,23 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 	public static final BooleanProperty LOCKED = BooleanProperty.create("locked");
 	public static final EnumProperty<Lamp> LAMP = EnumProperty.create("lamp", Lamp.class);
 	private static final int PASSAGE_TICKS = 20;
+	private final DangerLevel rating;
+	private final MapCodec<AirtightDoorBlock> ratedCodec;
 
 	public AirtightDoorBlock(Properties properties) {
+		this(properties, DangerLevel.TETH);
+	}
+
+	public AirtightDoorBlock(Properties properties, DangerLevel rating) {
 		super(BlockSetType.OAK, properties);
+		this.rating = rating;
+		ratedCodec = rating == DangerLevel.TETH ? CODEC : simpleCodec(next -> new AirtightDoorBlock(next, rating));
 		registerDefaultState(defaultBlockState().setValue(LOCKED, false).setValue(LAMP, Lamp.STANDBY));
 	}
 
 	@Override
 	public MapCodec<AirtightDoorBlock> codec() {
-		return CODEC;
+		return ratedCodec;
 	}
 
 	@Override
@@ -64,7 +72,7 @@ public class AirtightDoorBlock extends DoorBlock implements IContainmentDoorBloc
 
 	@Override
 	public DangerLevel securityRating(BlockState state) {
-		return DangerLevel.TETH;
+		return rating;
 	}
 
 	@Override

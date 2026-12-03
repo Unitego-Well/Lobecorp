@@ -25,6 +25,17 @@ public interface LcItems {
 	DeferredItem<BlockItem> WORK_TERMINAL = REGISTER.registerSimpleBlockItem(LcBlocks.WORK_TERMINAL);
 	DeferredItem<BlockItem> FACILITY_CONSOLE = REGISTER.registerSimpleBlockItem(LcBlocks.FACILITY_CONSOLE);
 	DeferredItem<BlockItem> EGO_RESEARCH_BENCH = REGISTER.registerSimpleBlockItem(LcBlocks.EGO_RESEARCH_BENCH);
+	DeferredItem<BlockItem> HEAVY_BLAST_DOOR = REGISTER.registerSimpleBlockItem(LcBlocks.HEAVY_BLAST_DOOR);
+	DeferredItem<BlockItem> QLIPHOTH_ENERGY_GATE = REGISTER.registerSimpleBlockItem(LcBlocks.QLIPHOTH_ENERGY_GATE);
+	DeferredItem<BlockItem> CUSTOM_DOOR_NODE = REGISTER.registerSimpleBlockItem(LcBlocks.CUSTOM_DOOR_NODE);
+	DeferredItem<BlockItem> QLIPHOTH_SUPPRESSOR = REGISTER.registerSimpleBlockItem(LcBlocks.QLIPHOTH_SUPPRESSOR);
+	DeferredItem<BlockItem> BLAST_OBSERVATION_WINDOW = REGISTER.registerSimpleBlockItem(LcBlocks.BLAST_OBSERVATION_WINDOW);
+	DeferredItem<BlockItem> CONTAINMENT_ALARM_LAMP = REGISTER.registerSimpleBlockItem(LcBlocks.CONTAINMENT_ALARM_LAMP);
+	DeferredItem<BlockItem> SPECIAL_ARCHIVE_TERMINAL = REGISTER.registerSimpleBlockItem(LcBlocks.SPECIAL_ARCHIVE_TERMINAL);
+	DeferredItem<Item> REPRESSION_SUPPRESSOR = register(REGISTER, "repression_suppressor",
+			"Repression Suppressor", "压迫抑止具", Item::new, properties -> properties.stacksTo(1));
+	DeferredItem<Item> ANOMALY_TRACE_CARRIER = register(REGISTER, "anomaly_trace_carrier",
+			"Anomaly Trace Carrier", "异常痕迹载体", Item::new);
 	DeferredItem<DormantEggItem> DORMANT_EGG = register(REGISTER, "dormant_egg",
 			"Dormant Egg", "休眠卵", DormantEggItem::new);
 	DeferredItem<ContainmentEncapsulatorItem> CONTAINMENT_ENCAPSULATOR = register(REGISTER, "containment_encapsulator",

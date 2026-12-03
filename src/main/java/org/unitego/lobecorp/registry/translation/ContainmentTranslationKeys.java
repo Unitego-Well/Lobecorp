@@ -1,6 +1,17 @@
 package org.unitego.lobecorp.registry.translation;
 
 public interface ContainmentTranslationKeys {
+	String CORE_EXTRACTION = TranslationRegistry.register("containment.lobecorp.core_extraction", "Core Extraction", "核心提取");
+	String CORE_EXTRACTION_PLACEHOLDER = TranslationRegistry.register("containment.lobecorp.core_extraction.placeholder",
+			"Core extraction is not available yet.", "核心提取功能尚未开放。");
+	String VISITOR_APPROVAL = TranslationRegistry.register("containment.lobecorp.visitor_approval", "Visitor Approval", "造访审批");
+	String VISITOR_APPROVAL_PLACEHOLDER = TranslationRegistry.register("containment.lobecorp.visitor_approval.placeholder",
+			"Visitor approval is not available yet.", "造访审批功能尚未开放。");
+	String SPECIAL_ARCHIVE = TranslationRegistry.register("containment.lobecorp.special_archive", "Special Archive", "特殊档案");
+	String MEMORY_PLACEHOLDER = TranslationRegistry.register("containment.lobecorp.special_archive.memory",
+			"Memories are not available yet.", "回忆档案尚未开放。");
+	String MIRROR_PLACEHOLDER = TranslationRegistry.register("containment.lobecorp.special_archive.mirror",
+			"Mirror World challenges are not available yet.", "镜世界挑战尚未开放。");
 	String EGG_DEFINITION = TranslationRegistry.register("item.lobecorp.dormant_egg.definition", "Specimen: %s", "标本：%s");
 	String EGG_RELOCATED = TranslationRegistry.register("item.lobecorp.dormant_egg.relocated", "Sealed for relocation", "已封存迁移");
 	String EGG_RETURN = TranslationRegistry.register("item.lobecorp.dormant_egg.return", "Return to its containment core", "带回原收容核心");

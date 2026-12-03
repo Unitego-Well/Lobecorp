@@ -13,6 +13,7 @@ import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
 import org.unitego.lobecorp.network.ts.containment.ContainmentStationActionPayload;
 import org.unitego.lobecorp.network.ts.containment.ContainmentWorkInputPayload;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
+import org.unitego.lobecorp.registry.translation.ContainmentTranslationKeys;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.work.WorkSnapshot;
@@ -59,6 +60,12 @@ public class ContainmentClient {
 
 	private static void renderStation(ContainmentPanel panel, ContainmentStationPayload snapshot) {
 		panel.replaceContent(content -> {
+			if (snapshot.kind() == FacilityStations.Kind.CONTROL_CONSOLE) {
+				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentTranslationKeys.CORE_EXTRACTION),
+						() -> placeholder(panel, snapshot, ContainmentTranslationKeys.CORE_EXTRACTION_PLACEHOLDER)));
+				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentTranslationKeys.VISITOR_APPROVAL),
+						() -> placeholder(panel, snapshot, ContainmentTranslationKeys.VISITOR_APPROVAL_PLACEHOLDER)));
+			}
 			for (var row : snapshot.rows()) {
 				if (row.action() == 0) {
 					content.addChild(ContainmentPanel.label(row.text()));
@@ -79,6 +86,23 @@ public class ContainmentClient {
 			content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.REFRESH),
 					() -> sendStation(snapshot, 0, 0)));
 		});
+	}
+
+	private static void placeholder(ContainmentPanel panel, ContainmentStationPayload snapshot, String description) {
+		panel.replaceContent(content -> {
+			content.addChild(ContainmentPanel.label(Component.translatable(description)));
+			content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.CONTROL),
+					() -> renderStation(panel, snapshot)));
+		});
+	}
+
+	public static void openSpecialArchive() {
+		var panel = ContainmentPanel.create(Component.translatable(ContainmentTranslationKeys.SPECIAL_ARCHIVE));
+		panel.replaceContent(content -> {
+			content.addChild(ContainmentPanel.label(Component.translatable(ContainmentTranslationKeys.MEMORY_PLACEHOLDER)));
+			content.addChild(ContainmentPanel.label(Component.translatable(ContainmentTranslationKeys.MIRROR_PLACEHOLDER)));
+		});
+		Minecraft.getInstance().setScreen(panel);
 	}
 
 	private static void sendStationInput(ContainmentStationPayload snapshot, int action, TextField field) {

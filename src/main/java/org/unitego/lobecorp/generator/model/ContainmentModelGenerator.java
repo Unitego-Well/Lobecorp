@@ -16,6 +16,7 @@ import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 public class ContainmentModelGenerator {
@@ -27,6 +28,13 @@ public class ContainmentModelGenerator {
 		station(blocks, items, LcBlocks.WORK_TERMINAL.get(), "observer");
 		station(blocks, items, LcBlocks.FACILITY_CONSOLE.get(), "iron_block");
 		station(blocks, items, LcBlocks.EGO_RESEARCH_BENCH.get(), "smithing_table");
+		station(blocks, items, LcBlocks.SPECIAL_ARCHIVE_TERMINAL.get(), "chiseled_bookshelf");
+		station(blocks, items, LcBlocks.QLIPHOTH_SUPPRESSOR.get(), "lodestone");
+		station(blocks, items, LcBlocks.BLAST_OBSERVATION_WINDOW.get(), "glass");
+		alarm(blocks, items);
+		standardDoor(blocks, items, LcBlocks.HEAVY_BLAST_DOOR.get(), "iron_door");
+		standardDoor(blocks, items, LcBlocks.QLIPHOTH_ENERGY_GATE.get(), "iron_door");
+		standardDoor(blocks, items, LcBlocks.CUSTOM_DOOR_NODE.get(), "iron_door");
 		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
 			@Override
 			public Block block() {
@@ -66,6 +74,37 @@ public class ContainmentModelGenerator {
 		item(items, LcItems.HE_CATALYST.get(), "gold_ingot");
 		item(items, LcItems.WAW_CATALYST.get(), "amethyst_shard");
 		item(items, LcItems.ALEPH_CATALYST.get(), "nether_star");
+		item(items, LcItems.REPRESSION_SUPPRESSOR.get(), "blaze_rod");
+		item(items, LcItems.ANOMALY_TRACE_CARRIER.get(), "paper");
+	}
+
+	private static void standardDoor(BlockModelGenerators blocks, ItemModelOutput items, Block block, String model) {
+		blocks.blockStateOutput.accept(BlockModelGenerators.createDoor(block,
+				door(model, "_bottom_left"), door(model, "_bottom_left_open"),
+				door(model, "_bottom_right"), door(model, "_bottom_right_open"),
+				door(model, "_top_left"), door(model, "_top_left_open"),
+				door(model, "_top_right"), door(model, "_top_right_open")));
+		item(items, block.asItem(), model);
+	}
+
+	private static void alarm(BlockModelGenerators blocks, ItemModelOutput items) {
+		var off = Identifier.withDefaultNamespace("block/redstone_lamp");
+		var on = Identifier.withDefaultNamespace("block/redstone_lamp_on");
+		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
+			@Override
+			public Block block() {
+				return LcBlocks.CONTAINMENT_ALARM_LAMP.get();
+			}
+
+			@Override
+			public BlockStateModelDispatcher create() {
+				var variants = Map.of("lit=false", BlockModelGenerators.plainVariant(off).toUnbaked(),
+						"lit=true", BlockModelGenerators.plainVariant(on).toUnbaked());
+				return new BlockStateModelDispatcher(Optional.of(new BlockStateModelDispatcher.SimpleModelSelectors(variants)),
+						Optional.empty());
+			}
+		});
+		items.accept(LcItems.CONTAINMENT_ALARM_LAMP.get(), ItemModelUtils.plainModel(off));
 	}
 
 	private static MultiVariant door(String door, String suffix) {

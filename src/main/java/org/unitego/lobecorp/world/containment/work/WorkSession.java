@@ -14,6 +14,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.SpecimenData;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomSnapshot;
@@ -162,7 +163,8 @@ public class WorkSession {
 	}
 
 	private boolean pressing(ServerPlayer player, Vec3 focus, double distance) {
-		return player.getMainHandItem().is(Items.STICK) && player.isShiftKeyDown()
+		var held = player.getMainHandItem();
+		return (held.is(Items.STICK) || held.is(LcItems.REPRESSION_SUPPRESSOR.get())) && player.isShiftKeyDown()
 				&& distance <= 9 && aimsAt(player, focus);
 	}
 

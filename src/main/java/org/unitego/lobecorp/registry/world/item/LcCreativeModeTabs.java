@@ -22,6 +22,26 @@ public interface LcCreativeModeTabs {
 				output.accept(LcItems.WORK_TERMINAL.get());
 				output.accept(LcItems.FACILITY_CONSOLE.get());
 				output.accept(LcItems.EGO_RESEARCH_BENCH.get());
+				output.accept(LcItems.CONTAINMENT_CORE.get());
+				output.accept(LcItems.AIRTIGHT_DOOR.get());
+				output.accept(LcItems.HEAVY_BLAST_DOOR.get());
+				output.accept(LcItems.QLIPHOTH_ENERGY_GATE.get());
+				output.accept(LcItems.CUSTOM_DOOR_NODE.get());
+				output.accept(LcItems.QLIPHOTH_SUPPRESSOR.get());
+				output.accept(LcItems.BLAST_OBSERVATION_WINDOW.get());
+				output.accept(LcItems.CONTAINMENT_ALARM_LAMP.get());
+				output.accept(LcItems.SPECIAL_ARCHIVE_TERMINAL.get());
+				output.accept(LcItems.FACILITY_LINKER.get());
+				output.accept(LcItems.DORMANT_EGG.get());
+				output.accept(LcItems.CONTAINMENT_ENCAPSULATOR.get());
+				output.accept(LcItems.RELOCATION_SEALER.get());
+				output.accept(LcItems.ZAYIN_CATALYST.get());
+				output.accept(LcItems.TETH_CATALYST.get());
+				output.accept(LcItems.HE_CATALYST.get());
+				output.accept(LcItems.WAW_CATALYST.get());
+				output.accept(LcItems.ALEPH_CATALYST.get());
+				output.accept(LcItems.REPRESSION_SUPPRESSOR.get());
+				output.accept(LcItems.ANOMALY_TRACE_CARRIER.get());
 			});
 	DeferredHolder<CreativeModeTab, CreativeModeTab> FOOD = register(REGISTER, "food", "Lobecorp Food", "脑叶公司·食物",
 			b -> b.icon(() -> FoodItems.CANNED_ENKEPHALIN.get().getDefaultInstance()),

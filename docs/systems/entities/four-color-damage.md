@@ -86,7 +86,9 @@ Java25主/Bench/测试源码编译与jar通过，13份变更Java的IDEA检查无
 类型枚举为 `api.LcDamageType`，沿用旧项目命名：`PHYSICS`／`physics`、`SPIRIT`／`spirit`、`EROSION`／`erosion`、`THE_SOUL`／
 `the_soul`。对应 Tag 由 `LcDamageTypeTags` 登记，属于伤害类型注册表。
 
-每段命中只解析一个颜色。`LcDamageType.resolveExplicit` 按有效标签取灵魂、侵蚀、精神、物理中的最高优先级，包含标签的动态增删。没有显式色时，受护甲影响或标有 `c:is_physical` 的伤害按隐式物理结算，其余走无色结算。隐式物理与无色共用通用护盾路径。
+每段命中只解析一个颜色。`LcDamageType.resolveExplicit` 按有效标签取灵魂、侵蚀、精神、物理中的最高优先级，包含标签的动态增删。自有技能、工作反噬和武器星弹按所选颜色创建注册伤害来源，颜色取自数据包的静态标签。原生近战仍用原版伤害来源及本次命中的动态色标。
+
+没有显式色时，受护甲影响或标有 `c:is_physical` 的伤害按隐式物理结算，其余走无色结算。隐式物理、无色伤害与带 `lobecorp:untyped_shield` 策略标签的自有技能共用通用护盾路径。该策略标签只决定扣盾路径，颜色和护甲按伤害来源照常解析。工作反噬根据是否存在标本保留各自的归属、难度缩放、耗竭与击退规则。
 
 `IDamageSourceExpand` 提供：
 

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -99,7 +100,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 						return false;
 					}
 
-					effect.applyHit(queen, context.level(), target);
+					effect.applyHit(queen, context, target);
 					return true;
 				}
 		);
@@ -179,7 +180,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 			return distance + targetRadius >= previousRadius && distance - targetRadius <= radius;
 		}
 
-		private void applyHit(TheQueenOfHatred queen, ServerLevel level, LivingEntity target) {
+		private void applyHit(TheQueenOfHatred queen, HitboxEffectContext context, LivingEntity target) {
 			Vec3 offset = target.position().subtract(position());
 			double distance = offset.horizontalDistance();
 			double attenuation = Math.max(MINIMUM_WAVE_ATTENUATION,
@@ -187,7 +188,8 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 			float damage = (float) (queen.getAttributeValue(Attributes.ATTACK_DAMAGE)
 					* 0.5 * attenuation);
 			if (damage > 0.0F) {
-				boolean isHurt = target.hurtServer(level, queen.damageSources().mobAttack(queen), damage);
+				var source = LcDamageTypes.source(context.level(), LcDamageTypes.IMPLICIT_RED_SKILL, queen, queen);
+				boolean isHurt = target.hurtServer(context.level(), context.damageSource(source), damage);
 				if (isHurt) {
 					target.addEffect(new MobEffectInstance(LcMobEffects.STUN, 50, 2));
 				}

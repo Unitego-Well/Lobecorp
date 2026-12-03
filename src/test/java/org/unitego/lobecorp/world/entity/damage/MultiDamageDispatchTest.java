@@ -5,14 +5,17 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageScaling;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -33,6 +36,7 @@ import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.events.LivingEntityEvents;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
+import org.unitego.lobecorp.world.containment.work.WorkRetaliation;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -143,7 +147,6 @@ public class MultiDamageDispatchTest {
 		var weaponStack = weaponStack();
 		var weapon = (IEgoWeapon) weaponStack.getItem();
 		var definition = mock(WeaponAttackDefinition.class);
-		var sources = mock(DamageSources.class);
 		var hitbox = mock(HitboxInstance.class);
 		var template = new AtomicReference<HitboxTemplate>();
 		var burst = new AtomicReference<WeaponBurstEffect>();
@@ -160,8 +163,11 @@ public class MultiDamageDispatchTest {
 		when(attacker.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(weaponStack);
 		when(attacker.position()).thenReturn(Vec3.ZERO);
 		when(attacker.getRandom()).thenReturn(mock(RandomSource.class));
-		when(attacker.damageSources()).thenReturn(sources);
-		when(sources.mobAttack(attacker)).thenReturn(new DamageSource(type, attacker, attacker, Vec3.ZERO));
+		var registry = registry(level);
+		for (var color : colors) {
+			var key = LcDamageTypes.SKILL.key(color);
+			bind(registry, key, monsterDamage, color);
+		}
 		when(target.isAlive()).thenReturn(true);
 		when(target.level()).thenReturn(level);
 		target.setBoundingBox(new AABB(0, 0, 0, 1, 1, 1));
@@ -348,7 +354,7 @@ public class MultiDamageDispatchTest {
 		when(compensationType.value()).thenReturn(new DamageType("compensation_test", 0));
 		when(level.registryAccess()).thenReturn(registryAccess);
 		when(registryAccess.lookupOrThrow(Registries.DAMAGE_TYPE)).thenReturn(registry);
-		when(registry.getOrThrow(LcDamageTypes.MAGIC_STAR)).thenReturn(starType);
+		when(registry.getOrThrow(LcDamageTypes.WEAPON_STAR.key(LcDamageType.THE_SOUL))).thenReturn(starType);
 		when(registry.getOrThrow(LcDamageTypes.SOUL_COMPENSATION)).thenReturn(compensationType);
 		when(compensationType.is(LcDamageTypes.SOUL_COMPENSATION)).thenReturn(true);
 		var hit = new AtomicReference<DamageSource>();
@@ -375,6 +381,100 @@ public class MultiDamageDispatchTest {
 			EgoWeaponEffectUtil.killed(player, target, child);
 			verify(kill, times(2)).killed(player, target);
 		}
+	}
+
+	@Test
+	public void registeredFactoryKeepsRegistryColorsAndHolderIdentityAcrossSegments() {
+		var level = mock(ServerLevel.class);
+		var target = target(level);
+		var owner = target(level);
+		var direct = mock(Entity.class);
+		var registry = registry(level);
+		var firstKey = LcDamageTypes.WEAPON_STAR.key(LcDamageType.PHYSICS);
+		var secondKey = LcDamageTypes.WEAPON_STAR.key(LcDamageType.SPIRIT);
+		var first = bind(registry, firstKey, new DamageType("magic", 0), LcDamageType.THE_SOUL);
+		var second = bind(registry, secondKey, new DamageType("magic", 0), LcDamageType.EROSION);
+		var hits = new ArrayList<DamageSource>();
+		var contact = new Vec3(1, 2, 3);
+		when(target.hurtServer(same(level), any(DamageSource.class), anyFloat())).thenAnswer(call -> {
+			var source = call.getArgument(1, DamageSource.class);
+			hits.add(source);
+			assertSame(owner, source.getEntity());
+			assertSame(direct, source.getDirectEntity());
+			assertEquals(contact, source.sourcePositionRaw());
+			assertTrue(source.lobecorp$getHitboxMelee());
+			post(target, source, 4);
+			return true;
+		});
+
+		assertTrue(MultiDamageUtil.dispatchRegistered(level, target,
+				color -> LcDamageTypes.source(level, LcDamageTypes.WEAPON_STAR.key(color), direct, owner)
+						.lobecorp$forHitbox(contact, true),
+				MultiDamageUtil.parts(List.of(LcDamageType.PHYSICS, LcDamageType.SPIRIT), 4), false));
+		assertEquals(List.of(first, second), hits.stream().map(DamageSource::typeHolder).toList());
+		assertEquals(List.of(LcDamageType.THE_SOUL, LcDamageType.EROSION), hits.stream().map(LcDamageType::resolveExplicit).toList());
+		assertTrue(hits.getLast().is(DamageTypeTags.BYPASSES_COOLDOWN));
+	}
+
+	@Test
+	public void externalContinuousSpecKeepsItsKeyAndUsesLegacyExplicitColors() {
+		var level = mock(ServerLevel.class);
+		var target = target(level);
+		target.setBoundingBox(new AABB(0, 0, 0, 1, 1, 1));
+		var owner = target(level);
+		var registry = registry(level);
+		var externalKey = ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("example", "legacy"));
+		var external = bind(registry, externalKey, new DamageType("generic", 0), LcDamageType.PHYSICS);
+		var colors = new ArrayList<LcDamageType>();
+		when(target.hurtServer(same(level), any(DamageSource.class), anyFloat())).thenAnswer(call -> {
+			var source = call.getArgument(1, DamageSource.class);
+			assertSame(external, source.typeHolder());
+			assertSame(owner, source.getEntity());
+			assertTrue(ContinuousDamageUtil.isContinuous(source));
+			colors.add(LcDamageType.resolveExplicit(source));
+			post(target, source, 3);
+			return true;
+		});
+		var legacy = new DamageSourceSpec(externalKey, List.of(LcDamageType.EROSION, LcDamageType.SPIRIT, LcDamageType.EROSION),
+				Optional.empty(), false);
+		assertTrue(ContinuousDamageUtil.dispatchDamage(level, target, legacy, owner, 3));
+		assertEquals(List.of(LcDamageType.EROSION, LcDamageType.SPIRIT), colors);
+		colors.clear();
+		assertTrue(ContinuousDamageUtil.dispatchDamage(level, target,
+				new DamageSourceSpec(externalKey, List.of(), Optional.empty(), false), owner, 3));
+		assertEquals(1, colors.size());
+		assertNull(colors.getFirst());
+	}
+
+	@Test
+	public void workRetaliationKeepsSpecimenScalingAndUnownedAttribution() {
+		var level = mock(ServerLevel.class);
+		var worker = mock(ServerPlayer.class);
+		var specimen = target(level);
+		when(level.getDifficulty()).thenReturn(Difficulty.HARD);
+		when(worker.level()).thenReturn(level);
+		when(worker.isAlive()).thenReturn(true);
+		worker.setBoundingBox(new AABB(0, 0, 0, 1, 1, 1));
+		var registry = registry(level);
+		var owned = bind(registry, LcDamageTypes.WORK_RETALIATION.key(LcDamageType.PHYSICS),
+				new DamageType("mob", 0.1F), LcDamageType.PHYSICS);
+		var unowned = bind(registry, LcDamageTypes.UNOWNED_WORK_RETALIATION.key(LcDamageType.PHYSICS),
+				new DamageType("generic", 0), LcDamageType.PHYSICS);
+		var results = new ArrayList<Float>();
+		when(worker.hurtServer(same(level), any(DamageSource.class), anyFloat())).thenAnswer(call -> {
+			var source = call.getArgument(1, DamageSource.class);
+			var isOwned = results.isEmpty();
+			assertSame(isOwned ? owned : unowned, source.typeHolder());
+			assertSame(isOwned ? specimen : null, source.getEntity());
+			assertFalse(source.is(DamageTypeTags.BYPASSES_ARMOR));
+			results.add(source.type().scaling().getScalingFunction()
+					.scaleDamage(source, worker, call.getArgument(2, Float.class), Difficulty.HARD));
+			return true;
+		});
+		var damage = Map.of(LcDamageType.PHYSICS, 10F);
+		WorkRetaliation.apply(worker, specimen, damage);
+		WorkRetaliation.apply(worker, null, damage);
+		assertEquals(List.of(15F, 10F), results);
 	}
 
 	@Test
@@ -427,6 +527,24 @@ public class MultiDamageDispatchTest {
 		when(target.level()).thenReturn(level);
 		when(target.isAlive()).thenReturn(true);
 		return target;
+	}
+
+	private static Registry<DamageType> registry(ServerLevel level) {
+		var access = mock(RegistryAccess.class);
+		Registry<DamageType> registry = mock();
+		when(level.registryAccess()).thenReturn(access);
+		when(access.lookupOrThrow(Registries.DAMAGE_TYPE)).thenReturn(registry);
+		return registry;
+	}
+
+	private static Holder.Reference<DamageType> bind(Registry<DamageType> registry, ResourceKey<DamageType> key,
+	                                                DamageType type, LcDamageType color) {
+		Holder.Reference<DamageType> holder = mock();
+		when(holder.value()).thenReturn(type);
+		when(holder.is(key)).thenReturn(true);
+		when(holder.is(color.getTag())).thenReturn(true);
+		when(registry.getOrThrow(key)).thenReturn(holder);
+		return holder;
 	}
 
 	private static DamageSource source() {

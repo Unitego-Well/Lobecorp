@@ -166,9 +166,7 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 				recover(target);
 				continue;
 			}
-			var damageSource = new DamageSource(level.registryAccess()
-					.lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LcDamageTypes.MAGIC_STAR), owner, owner);
-			damageSource.lobecorp$setLcDamageType(weaponChannel);
+			var damageSource = LcDamageTypes.source(level, LcDamageTypes.WEAPON_STAR.key(weaponChannel), owner, owner);
 			damageSource.lobecorp$setWeaponAttribution(weaponStack);
 			damageSource.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
 			DamageParticles.hurtAt(level, target, damageSource.lobecorp$forHitbox(hitPoint, false),

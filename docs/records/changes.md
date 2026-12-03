@@ -3887,3 +3887,10 @@ LcItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT直接使用DeferredItem<WarpAnchorItem>
 - **已实现** 实体点分标签采用独立引用计数，憎恶皇后致死拦截按嵌套伤害帧恢复。四色按单色逐段派发，保留跨刻连击和盾牌批次耐久。星弹冻结发射颜色与武器归属，旧持续伤害实例保留兼容读取。
 - **结算边界** NeoForge 26.1.2.130 在 `onLivingDamagePre` 返回后检查实体存活，因此扣魂与独立灵魂代偿移到父命中 `Post` 尾部。父子容器分别记录资源、生命上限截顶与代偿扣血。原生跨刻连击按段金额来源决定是否沿用玩家难度缩放，复制入站金额和独立抽取金额各自只缩放一次。 [四色伤害与生物资源](../systems/entities/four-color-damage.md)
 - **验证结果** IDEA 错误检查通过。Java 25 `compileJava runData` 退出 `0`，生成或更新 9 份伤害 JSON，无陈旧文件删除。末轮定向回归 25 项通过，`BUILD SUCCESSFUL in 40s`。实机战斗和联机待验收，网络协议仍为 `64`。
+
+## 2026-12-03 阶段 2 命中上下文、稳定编号与注册伤害
+
+- **显式命中上下文** 服务端命中框拆分采样、查询与效果消费，伤害来源携带接触位置和近战标志。多伤按段建源时复制这两项，清道夫近战只消费直接来源和目标均匹配的接触。装备技能通过独立接口发现。
+- **稳定编号** 冻结协议 `64` 和旧存档的整数映射，保留字段顺序与编码。伤害粒子只接收无色哨兵 `-1` 与四色 `0…3`，非法编号在解码时拒绝。
+- **注册伤害** 自有伤害采用静态颜色和独立护盾策略。持续伤害与无标本工作反噬的专用类型直接加入 `BYPASSES_SHIELD`，物理伤害保留原版护甲叠算。星弹、持续伤害、无主反噬和灵魂代偿使用专属双语死亡消息，覆盖基础、命名物品和玩家归属分支。
+- **验证结果** 末轮返修的 6 份 Java 文件通过 IDEA 错误检查。Java 25 `compileJava runData` 退出 `0`，写入 19 份生成数据，清理陈旧文件 0 份。`LegacyWireIdTest`、`SingleColorDamageTest`、`MultiDamageDispatchTest` 和 `BasicLangGeneratorTest` 通过，`BUILD SUCCESSFUL in 30s`。`git diff --check` 退出 `0`。

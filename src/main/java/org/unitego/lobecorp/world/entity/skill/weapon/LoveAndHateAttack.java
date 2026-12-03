@@ -20,7 +20,7 @@ import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
-import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -135,13 +135,11 @@ public class LoveAndHateAttack {
 						return false;
 					}
 
-					var damage = player.damageSources().playerAttack(player);
-					damage.lobecorp$setLcDamageType(LcDamageType.PHYSICS);
-					damage.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-					damage.addBypassesCooldow();
+					var damage = LcDamageTypes.source(level, LcDamageTypes.PLAYER_SKILL_PHYSICS, player, player);
+					damage.lobecorp$setWeaponAttribution(source.stack());
 					float amount = EgoWeaponUtil.modifiedDamage(player, source.weapon(), source.stack(),
 							HandAttackAttributeUtil.damage(player, source.hand()));
-					return DamageParticles.hurtAt(level, target, damage.lobecorp$forHitbox(context.position(), true),
+					return DamageParticles.hurtAt(level, target, context.damageSource(damage),
 							amount, context.position(), true);
 				}, HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, player.position(), remainingTicks(motion.hitEnd, 0, rate) + 2, runtime);

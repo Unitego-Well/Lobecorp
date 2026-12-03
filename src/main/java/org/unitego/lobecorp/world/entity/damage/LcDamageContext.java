@@ -15,6 +15,7 @@ import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
+import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
@@ -33,6 +34,7 @@ public class LcDamageContext {
 	private static final double SOUL_OVERFLOW_HEALTH_RATIO = 1.0;
 	private final LcDamageType color;
 	private final boolean implicitPhysics;
+	private final boolean untypedShield;
 	private boolean resourceOnly;
 	private boolean recoveringResource;
 	private float resourceAmount;
@@ -44,22 +46,23 @@ public class LcDamageContext {
 	private boolean prepared;
 	private boolean accepted;
 
-	private LcDamageContext(LcDamageType color, boolean implicitPhysics) {
+	private LcDamageContext(LcDamageType color, boolean implicitPhysics, boolean untypedShield) {
 		this.color = color;
 		this.implicitPhysics = implicitPhysics;
+		this.untypedShield = untypedShield;
 	}
 
 	@Nullable
 	public static LcDamageContext create(DamageSource source) {
 		if (source.is(LcDamageTypes.SOUL_COMPENSATION)) {
-			return new LcDamageContext(LcDamageType.THE_SOUL, false);
+			return new LcDamageContext(LcDamageType.THE_SOUL, false, false);
 		}
 
 		var color = LcDamageType.resolveExplicit(source);
 		if (color != null) {
-			return new LcDamageContext(color, false);
+			return new LcDamageContext(color, false, source.is(LcDamageTypeTags.UNTYPED_SHIELD));
 		}
-		return LcDamageType.defaultsToPhysics(source) ? new LcDamageContext(LcDamageType.PHYSICS, true) : null;
+		return LcDamageType.defaultsToPhysics(source) ? new LcDamageContext(LcDamageType.PHYSICS, true, true) : null;
 	}
 
 	private static float finiteDamage(double amount) {
@@ -227,12 +230,11 @@ public class LcDamageContext {
 		double afterRecovery = (double) damage - healthRecovery;
 		pendingHealing = finiteDamage(Math.max(0.0, -afterRecovery));
 		float positive = finiteDamage(Math.max(0.0, afterRecovery));
-		if (implicitPhysics) {
-			return LcShieldUtil.absorbUntyped(entity, positive);
+		float remaining = untypedShield ? LcShieldUtil.absorbUntyped(entity, positive)
+				: LcShieldUtil.absorb(entity, color, positive);
+		if (!untypedShield) {
+			entity.lobecorp$setShieldBlocked(positive > 0 && remaining <= 0);
 		}
-
-		float remaining = LcShieldUtil.absorb(entity, color, positive);
-		entity.lobecorp$setShieldBlocked(positive > 0 && remaining <= 0);
 		if (!resourceOnly) {
 			return remaining;
 		}
@@ -282,7 +284,7 @@ public class LcDamageContext {
 		DamageParticles.soulHit(entity, source, healthLoss, result.change(),
 				!recoveringResource && result.requested() >= 0 && !paysCompensation);
 		if (result.consumed() || healthLoss > 0) {
-			PlayerDamageFilterPayload.send(entity, 1 << color.ordinal());
+			PlayerDamageFilterPayload.send(entity, color.filterMask());
 		}
 		if (paysCompensation) {
 			LcDamageUtil.applySoulCompensation(level, entity, source, compensation);
@@ -307,7 +309,7 @@ public class LcDamageContext {
 		if (resourceOnly && color == LcDamageType.SPIRIT) {
 			var result = LcDamageUtil.applySpiritDamage(entity, source, resourceAmount);
 			if (result.consumed()) {
-				PlayerDamageFilterPayload.send(entity, 1 << color.ordinal());
+				PlayerDamageFilterPayload.send(entity, color.filterMask());
 			}
 		}
 	}

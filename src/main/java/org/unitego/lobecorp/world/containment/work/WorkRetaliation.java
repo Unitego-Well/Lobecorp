@@ -1,12 +1,10 @@
 package org.unitego.lobecorp.world.containment.work;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 
 import java.util.Map;
@@ -18,9 +16,9 @@ public class WorkRetaliation {
 			return;
 		}
 
-		var source = specimen == null ? new DamageSource(worker.level().registryAccess()
-				.lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.GENERIC))
-				: specimen.damageSources().mobAttack(specimen);
-		MultiDamageUtil.dispatch(worker.level(), worker, source, parts);
+		var level = worker.level();
+		var family = specimen == null ? LcDamageTypes.UNOWNED_WORK_RETALIATION : LcDamageTypes.WORK_RETALIATION;
+		MultiDamageUtil.dispatchRegistered(level, worker,
+				color -> LcDamageTypes.source(level, family.key(color), specimen, specimen), parts, false);
 	}
 }

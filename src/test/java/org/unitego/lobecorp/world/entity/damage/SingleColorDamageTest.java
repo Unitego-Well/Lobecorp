@@ -1,10 +1,13 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.neoforged.neoforge.common.Tags;
@@ -20,10 +23,18 @@ import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
+import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -89,6 +100,61 @@ public class SingleColorDamageTest {
 	}
 
 	@Test
+	public void registeredGenericReplacementsKeepShieldBypassWithoutRedArmorBypass() throws IOException {
+		var target = mock(LivingEntity.class);
+		var shieldBypass = generatedTag("bypasses_shield");
+		var armorBypass = generatedTag("bypasses_armor");
+		assertTrue(shieldBypass.contains(LcDamageTypes.CONTINUOUS_DAMAGE.identifier().toString()));
+		assertFalse(armorBypass.contains(LcDamageTypes.CONTINUOUS_DAMAGE.identifier().toString()));
+
+		for (var color : LcDamageType.values()) {
+			var oldSource = taggedSource(DamageTypes.GENERIC, color);
+			oldSource.lobecorp$add(DamageTypeTags.BYPASSES_SHIELD);
+			for (var family : List.of(LcDamageTypes.CONTINUOUS, LcDamageTypes.UNOWNED_WORK_RETALIATION)) {
+				var key = family.key(color);
+				var id = key.identifier().toString();
+				var registered = taggedSource(key, color);
+				if (shieldBypass.contains(id)) {
+					registered.lobecorp$add(DamageTypeTags.BYPASSES_SHIELD);
+				}
+				if (armorBypass.contains(id)) {
+					registered.lobecorp$add(DamageTypeTags.BYPASSES_ARMOR);
+				}
+
+				assertTrue(registered.is(DamageTypeTags.BYPASSES_SHIELD), id);
+				assertEquals(block(target, oldSource), block(target, registered), id);
+				assertEquals(color != LcDamageType.PHYSICS, registered.is(DamageTypeTags.BYPASSES_ARMOR), id);
+				if (color == LcDamageType.PHYSICS) {
+					assertFalse(armorBypass.contains(id), id);
+				}
+			}
+		}
+	}
+
+	private static DamageSource taggedSource(ResourceKey<DamageType> key, LcDamageType color) {
+		var holder = mock(Holder.Reference.class);
+		when(holder.value()).thenReturn(new DamageType("single_color_test", 0));
+		when(holder.is(key)).thenReturn(true);
+		@SuppressWarnings("unchecked")
+		Holder<DamageType> typedHolder = holder;
+		var source = new DamageSource(typedHolder);
+		source.lobecorp$addLcDamageType(color);
+		return source;
+	}
+
+	private static Set<String> generatedTag(String tag) throws IOException {
+		var path = "/data/minecraft/tags/damage_type/" + tag + ".json";
+		var values = new HashSet<String>();
+		var stream = Objects.requireNonNull(SingleColorDamageTest.class.getResourceAsStream(path), path);
+		try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+			for (var value : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("values")) {
+				values.add(value.getAsString());
+			}
+		}
+		return values;
+	}
+
+	@Test
 	public void untypedShieldSpendsTheFinalPreAmount() {
 		var target = mock(LivingEntity.class);
 		when(target.level()).thenReturn(mock(ServerLevel.class));
@@ -106,6 +172,31 @@ public class SingleColorDamageTest {
 		verify(target).setData(LcAttachmentTypes.LC_SHIELDS,
 				initial.with(LcDamageType.PHYSICS, new LcShieldState.Pool(7, 10)));
 		verify(target).lobecorp$setShieldBlocked(true);
+	}
+
+	@Test
+	public void registeredRedWithUntypedShieldPolicyUsesOtherColorPools() {
+		var target = mock(LivingEntity.class);
+		var level = mock(ServerLevel.class);
+		when(target.level()).thenReturn(level);
+		when(target.hasEffect(LcShieldUtil.effect(LcDamageType.SPIRIT))).thenReturn(true);
+		var initial = LcShieldState.EMPTY.with(LcDamageType.SPIRIT, new LcShieldState.Pool(10, 10));
+		when(target.getData(LcAttachmentTypes.LC_SHIELDS)).thenReturn(initial);
+		var source = source();
+		source.lobecorp$addLcDamageType(LcDamageType.PHYSICS);
+		source.lobecorp$add(LcDamageTypeTags.UNTYPED_SHIELD);
+		var container = new DamageContainer(source, 3);
+		LcDamageUtil.incoming(new LivingIncomingDamageEvent(target, container));
+		var context = LcDamageUtil.context(container);
+		assertEquals(LcDamageType.PHYSICS, context.color());
+		assertFalse(context.implicitPhysics());
+		try (var armor = mockStatic(EgoArmorSuitUtil.class, withSettings().mockMaker(MockMakers.INLINE))) {
+			context.prepare(target, source, 0);
+		}
+
+		assertEquals(0, LcDamageUtil.afterDamagePre(target, container, 3));
+		verify(target).setData(LcAttachmentTypes.LC_SHIELDS,
+				initial.with(LcDamageType.SPIRIT, new LcShieldState.Pool(7, 10)));
 	}
 
 	@Test
@@ -138,7 +229,7 @@ public class SingleColorDamageTest {
 	private static boolean block(LivingEntity target, DamageSource source) {
 		var container = new DamageContainer(source, 5);
 		LcDamageUtil.incoming(new LivingIncomingDamageEvent(target, container));
-		var block = new LivingShieldBlockEvent(target, container, 5, true);
+		var block = new LivingShieldBlockEvent(target, container, 5, !source.is(DamageTypeTags.BYPASSES_SHIELD));
 		LcDamageUtil.shieldBlock(block);
 		return block.getBlocked();
 	}

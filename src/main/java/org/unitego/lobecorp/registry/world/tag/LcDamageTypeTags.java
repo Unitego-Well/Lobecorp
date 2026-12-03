@@ -11,6 +11,7 @@ public interface LcDamageTypeTags {
 	TagKey<DamageType> EROSION = create("erosion", "Erosion Damage", "侵蚀伤害");
 	TagKey<DamageType> THE_SOUL = create("the_soul", "Soul Damage", "灵魂伤害");
 	TagKey<DamageType> CAN_HURT_ALLIES = TagKey.create(Registries.DAMAGE_TYPE, Lobecorp.id("can_hurt_allies"));
+	TagKey<DamageType> UNTYPED_SHIELD = TagKey.create(Registries.DAMAGE_TYPE, Lobecorp.id("untyped_shield"));
 
 	static void init() {
 	}

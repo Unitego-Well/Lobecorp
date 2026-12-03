@@ -15,7 +15,6 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
-import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachmentAnchors;
@@ -24,7 +23,7 @@ import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
-import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
@@ -235,11 +234,8 @@ public class ComprehensionBack extends StaticVirtualEntity {
 						if (attribute == null || attribute.getValue() <= 0) {
 							return false;
 						}
-						var source = owner.damageSources().playerAttack(owner);
-						source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-						source.addBypassesCooldow();
-						source.lobecorp$setLcDamageType(LcDamageType.EROSION);
-						return selected.hurtServer(level, source,
+						var source = LcDamageTypes.source(level, LcDamageTypes.PLAYER_SKILL_EROSION, owner, owner);
+						return selected.hurtServer(level, context.damageSource(source),
 								(float) (attribute.getValue() * DAMAGE_MULTIPLIER));
 					}, HitboxPurpose.MELEE);
 			var hitbox = HitboxManager.create(template, level, position(),

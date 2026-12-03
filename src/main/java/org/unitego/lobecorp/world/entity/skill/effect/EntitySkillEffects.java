@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
@@ -19,7 +20,7 @@ public interface EntitySkillEffects {
 		if (!(runtime.owner().level() instanceof ServerLevel level) || !(fact.target() instanceof LivingEntity target)) {
 			return false;
 		}
-		return hurt(runtime, target, level, (float) (attackDamage(runtime) * amount));
+		return hurt(runtime, fact, target, level, (float) (attackDamage(runtime) * amount));
 	}
 
 	static boolean melee(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
@@ -44,7 +45,7 @@ public interface EntitySkillEffects {
 			return true;
 		}
 		var damage = runtime.getData(SNAPSHOT_DAMAGE);
-		return damage != null && fact.target() instanceof LivingEntity target && hurt(runtime, target, level, damage);
+		return damage != null && fact.target() instanceof LivingEntity target && hurt(runtime, fact, target, level, damage);
 	}
 
 	static boolean sweeperAttack(EntitySkillRuntime<?> runtime, SkillFact fact, double finalMultiplier) {
@@ -52,7 +53,7 @@ public interface EntitySkillEffects {
 				|| !(fact.target() instanceof LivingEntity target)) {
 			return false;
 		}
-		boolean applied = owner.doHurtTarget(level, target, runtime.sequenceStage() >= 2 ? (float) finalMultiplier : 1);
+		boolean applied = owner.doHurtTarget(level, target, runtime.sequenceStage() >= 2 ? (float) finalMultiplier : 1, fact.contact());
 		if (applied) {
 			runtime.markSuccessful();
 		}
@@ -61,7 +62,7 @@ public interface EntitySkillEffects {
 
 	static boolean sweeperLanding(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
 		if (!(runtime.owner() instanceof Sweeper owner) || !(owner.level() instanceof ServerLevel level)
-				|| !(fact.target() instanceof LivingEntity target) || !owner.doHurtTarget(level, target, (float) amount)) {
+				|| !(fact.target() instanceof LivingEntity target) || !owner.doHurtTarget(level, target, (float) amount, fact.contact())) {
 			return false;
 		}
 		target.knockback(1, owner.getX() - target.getX(), owner.getZ() - target.getZ());
@@ -75,8 +76,10 @@ public interface EntitySkillEffects {
 				: HandAttackAttributeUtil.damage(runtime.owner(), source.hand());
 	}
 
-	private static boolean hurt(EntitySkillRuntime<?> runtime, LivingEntity target, ServerLevel level, float damage) {
-		boolean applied = target.hurtServer(level, runtime.owner().damageSources().mobAttack(runtime.owner()), damage);
+	private static boolean hurt(EntitySkillRuntime<?> runtime, SkillFact fact, LivingEntity target, ServerLevel level, float damage) {
+		var owner = runtime.owner();
+		var source = LcDamageTypes.source(level, LcDamageTypes.IMPLICIT_RED_SKILL, owner, owner);
+		boolean applied = target.hurtServer(level, fact.damageSource(source), damage);
 		if (applied) {
 			runtime.markSuccessful();
 		}

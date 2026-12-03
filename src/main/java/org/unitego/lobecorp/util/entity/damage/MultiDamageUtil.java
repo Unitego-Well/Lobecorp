@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class MultiDamageUtil {
 	private static final List<LcDamageType> COLOR_ORDER = List.of(
@@ -52,13 +53,24 @@ public class MultiDamageUtil {
 
 	public static boolean dispatch(ServerLevel level, LivingEntity target, DamageSource source, List<Part> parts,
 	                               boolean alreadyDifficultyScaled) {
+		return dispatch(level, target, source, null, parts, alreadyDifficultyScaled);
+	}
+
+	public static boolean dispatchRegistered(ServerLevel level, LivingEntity target, SourceFactory factory,
+	                                         List<Part> parts, boolean alreadyDifficultyScaled) {
+		return dispatch(level, target, null, factory, parts, alreadyDifficultyScaled);
+	}
+
+	private static boolean dispatch(ServerLevel level, LivingEntity target, @Nullable DamageSource template,
+	                                @Nullable SourceFactory factory, List<Part> parts, boolean alreadyDifficultyScaled) {
 		if (parts.isEmpty() || !canHit(level, target)) {
 			return false;
 		}
 
-		var batch = new Batch(level, parts.subList(1, parts.size()), alreadyDifficultyScaled, alreadyDifficultyScaled);
-		boolean primary = hurt(level, target, source, DamageParticleHitContext.resolve(target, source),
-				parts.getFirst(), batch, false);
+		var batch = new Batch(level, parts.subList(1, parts.size()), alreadyDifficultyScaled, alreadyDifficultyScaled, factory);
+		var source = batch.createSource(template, parts.getFirst().color());
+		var hit = DamageParticleHitContext.resolve(target, template == null ? source : template);
+		boolean primary = hurt(level, target, source, hit, parts.getFirst().amount(), batch, false);
 		return primary || batch.hasFollowUpSucceeded();
 	}
 
@@ -79,7 +91,8 @@ public class MultiDamageUtil {
 				break;
 			}
 
-			batch.followUpSucceeded |= hurt(batch.level, target, source, hit, part, batch, true);
+			var additional = batch.createSource(source, part.color());
+			batch.followUpSucceeded |= hurt(batch.level, target, additional, hit, part.amount(), batch, true);
 		}
 	}
 
@@ -99,21 +112,24 @@ public class MultiDamageUtil {
 	}
 
 	private static boolean hurt(ServerLevel level, LivingEntity target, DamageSource source,
-	                            DamageParticleHitContext.Hit hit, Part part, Batch batch, boolean additional) {
-		var copy = source.lobecorp$copyDamageSource();
-		color(copy, part.color());
-		copy.lobecorp$setDamageBatch(batch, additional);
+	                            DamageParticleHitContext.Hit hit, float amount, Batch batch, boolean additional) {
+		source.lobecorp$setDamageBatch(batch, additional);
 		if (additional) {
-			copy.lobecorp$add(DamageTypeTags.BYPASSES_COOLDOWN);
-			copy.lobecorp$add(DamageTypeTags.NO_KNOCKBACK);
-			copy.lobecorp$add(DamageTypeTags.AVOIDS_GUARDIAN_THORNS);
+			source.lobecorp$add(DamageTypeTags.BYPASSES_COOLDOWN);
+			source.lobecorp$add(DamageTypeTags.NO_KNOCKBACK);
+			source.lobecorp$add(DamageTypeTags.AVOIDS_GUARDIAN_THORNS);
 		}
 
-		try (var ignored = DamageParticleHitContext.at(target, copy, hit.position(), hit.melee())) {
-			return target.hurtServer(level, copy, part.amount());
+		try (var ignored = DamageParticleHitContext.at(target, source, hit.position(), hit.melee())) {
+			return target.hurtServer(level, source, amount);
 		} finally {
-			copy.lobecorp$setDamageBatch(null, false);
+			source.lobecorp$setDamageBatch(null, false);
 		}
+	}
+
+	@FunctionalInterface
+	public interface SourceFactory {
+		DamageSource create(@Nullable LcDamageType color);
 	}
 
 	public static final class Part {
@@ -138,6 +154,7 @@ public class MultiDamageUtil {
 		private final ServerLevel level;
 		private final boolean alreadyDifficultyScaled;
 		private final boolean primaryDifficultyScaled;
+		private final @Nullable SourceFactory factory;
 		private List<Part> remaining;
 		private boolean shieldWorn;
 		private boolean followUpSucceeded;
@@ -147,14 +164,25 @@ public class MultiDamageUtil {
 		}
 
 		public Batch(ServerLevel level, List<Part> remaining, boolean alreadyDifficultyScaled) {
-			this(level, remaining, alreadyDifficultyScaled, false);
+			this(level, remaining, alreadyDifficultyScaled, false, null);
 		}
 
-		private Batch(ServerLevel level, List<Part> remaining, boolean alreadyDifficultyScaled, boolean primaryDifficultyScaled) {
+		private Batch(ServerLevel level, List<Part> remaining, boolean alreadyDifficultyScaled,
+		              boolean primaryDifficultyScaled, @Nullable SourceFactory factory) {
 			this.level = level;
 			this.remaining = List.copyOf(remaining);
 			this.alreadyDifficultyScaled = alreadyDifficultyScaled;
 			this.primaryDifficultyScaled = primaryDifficultyScaled;
+			this.factory = factory;
+		}
+
+		private DamageSource createSource(@Nullable DamageSource template, @Nullable LcDamageType damageColor) {
+			if (factory != null) {
+				return factory.create(damageColor);
+			}
+			var source = Objects.requireNonNull(template).lobecorp$copyDamageSource();
+			color(source, damageColor);
+			return source;
 		}
 
 		public boolean hasFollowUpSucceeded() {

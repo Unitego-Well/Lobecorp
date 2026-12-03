@@ -15,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.WaypointTransmitter;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
@@ -37,6 +39,7 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.containment.room.ContainmentSight;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags.Lease;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
@@ -45,6 +48,11 @@ import java.util.Stack;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements Attackable, WaypointTransmitter, ILivingEntityExtension, ILivingEntityExpand {
+	@WrapOperation(method = "hasLineOfSight(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"))
+	private BlockHitResult lobecorp$containmentSight(Level level, ClipContext context, Operation<BlockHitResult> original) {
+		return ContainmentSight.clip(level, context);
+	}
 	@Shadow
 	public float zza;
 	@Shadow

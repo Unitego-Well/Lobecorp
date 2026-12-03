@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.registry.world.block;
 
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -16,6 +15,11 @@ import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentAlarmLampBlock;
 import org.unitego.lobecorp.world.containment.room.FacilityStationBlock;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
+import org.unitego.lobecorp.world.containment.room.ContainmentGateBlock;
+import org.unitego.lobecorp.world.containment.room.ContainmentGatePartBlock;
+import org.unitego.lobecorp.world.containment.room.CustomDoorNodeBlock;
+import org.unitego.lobecorp.world.containment.room.ObservationWindowBlock;
+import org.unitego.lobecorp.world.containment.room.QliphothSuppressorBlock;
 
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -36,30 +40,33 @@ public interface LcBlocks {
 			properties -> properties.strength(4, 12).noOcclusion()
 					.lightLevel(state -> state.getValue(AirtightDoorBlock.HALF) == DoubleBlockHalf.UPPER
 							? state.getValue(AirtightDoorBlock.LAMP).lightLevel() : 0));
-	DeferredBlock<AirtightDoorBlock> HEAVY_BLAST_DOOR = registerDoor("heavy_blast_door", "Heavy Hydraulic Blast Door",
+	DeferredBlock<ContainmentGateBlock> HEAVY_BLAST_DOOR = registerGate("heavy_blast_door", "Heavy Hydraulic Blast Door",
 			"重型液压防爆门", DangerLevel.WAW, 8, 16);
-	DeferredBlock<AirtightDoorBlock> QLIPHOTH_ENERGY_GATE = registerDoor("qliphoth_energy_gate", "Qliphoth Energy Gate",
+	DeferredBlock<ContainmentGateBlock> QLIPHOTH_ENERGY_GATE = registerGate("qliphoth_energy_gate", "Qliphoth Energy Gate",
 			"逆卡巴拉能量闸门", DangerLevel.ALEPH, 12, 24);
-	DeferredBlock<AirtightDoorBlock> CUSTOM_DOOR_NODE = registerDoor("custom_door_node", "Custom Door Node",
-			"自定义门控节点", DangerLevel.HE, 5, 12);
-	DeferredBlock<Block> QLIPHOTH_SUPPRESSOR = register(REGISTER, "qliphoth_suppressor", "Qliphoth Suppressor",
-			"逆卡巴拉抑止器", Block::new, properties -> properties.strength(5, 12));
-	DeferredBlock<TransparentBlock> BLAST_OBSERVATION_WINDOW = register(REGISTER, "blast_observation_window",
-			"One-Way Blast Observation Window", "单向防爆观测窗", TransparentBlock::new,
+	DeferredBlock<ContainmentGatePartBlock> CONTAINMENT_GATE_PART = register(REGISTER, "containment_gate_part",
+			"Containment Gate Part", "收容门组件", ContainmentGatePartBlock::new,
+			properties -> properties.strength(8, 16).noOcclusion().dynamicShape().noLootTable());
+	DeferredBlock<CustomDoorNodeBlock> CUSTOM_DOOR_NODE = register(REGISTER, "custom_door_node", "Custom Door Node",
+			"自定义门控节点", CustomDoorNodeBlock::new, properties -> properties.strength(5, 12).noOcclusion());
+	DeferredBlock<QliphothSuppressorBlock> QLIPHOTH_SUPPRESSOR = register(REGISTER, "qliphoth_suppressor", "Qliphoth Suppressor",
+			"逆卡巴拉抑止器", QliphothSuppressorBlock::new, properties -> properties.strength(5, 12));
+	DeferredBlock<ObservationWindowBlock> BLAST_OBSERVATION_WINDOW = register(REGISTER, "blast_observation_window",
+			"One-Way Blast Observation Window", "单向防爆观测窗", ObservationWindowBlock::new,
 			properties -> properties.strength(5, 12).noOcclusion());
 	DeferredBlock<ContainmentAlarmLampBlock> CONTAINMENT_ALARM_LAMP = register(REGISTER, "containment_alarm_lamp",
 			"Containment Alarm Lamp", "收容警报灯", ContainmentAlarmLampBlock::new,
 			properties -> properties.strength(3, 8).lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 15 : 0));
-	DeferredBlock<Block> SPECIAL_ARCHIVE_TERMINAL = register(REGISTER, "special_archive_terminal",
-			"Special Archive Terminal", "特殊档案终端", Block::new, properties -> properties.strength(3, 8));
+	DeferredBlock<FacilityStationBlock> SPECIAL_ARCHIVE_TERMINAL = registerStation("special_archive_terminal",
+			"Special Archive Terminal", "特殊档案终端", FacilityStations.Kind.SPECIAL_ARCHIVE);
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
 	}
 
-	private static DeferredBlock<AirtightDoorBlock> registerDoor(String name, String english, String chinese,
+	private static DeferredBlock<ContainmentGateBlock> registerGate(String name, String english, String chinese,
 	                                                             DangerLevel rating, float hardness, float resistance) {
-		return register(REGISTER, name, english, chinese, properties -> new AirtightDoorBlock(properties, rating),
+		return register(REGISTER, name, english, chinese, properties -> new ContainmentGateBlock(properties, rating),
 				properties -> properties.strength(hardness, resistance).noOcclusion());
 	}
 

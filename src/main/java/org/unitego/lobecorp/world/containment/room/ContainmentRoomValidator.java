@@ -36,8 +36,11 @@ public class ContainmentRoomValidator {
 		private final int nodeBudget = Math.min(MAX_SAMPLED_BLOCKS, 8 * volumeBudget + 1);
 		private final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
 		private final Set<BlockPos> sampled = new HashSet<>();
+		private final Set<BlockPos> dependencies = new HashSet<>();
 		private final Set<BlockPos> interior = new HashSet<>();
 		private final Map<BlockPos, Direction> doors = new HashMap<>();
+		private final Set<BlockPos> suppressors = new HashSet<>();
+		private boolean uncertainBoundary;
 		private double stability = 1;
 		private AABB bounds;
 
@@ -60,6 +63,9 @@ public class ContainmentRoomValidator {
 
 				var state = level.getBlockState(position);
 				if (!position.equals(interiorSeed) && acceptBoundary(position, state)) {
+					if (uncertainBoundary) {
+						return snapshot(ContainmentRoomStatus.PENDING_VERIFICATION);
+					}
 					continue;
 				}
 				if (position.equals(interiorSeed) && (state.getBlock() instanceof IContainmentDoorBlock
@@ -94,17 +100,34 @@ public class ContainmentRoomValidator {
 
 		private boolean acceptBoundary(BlockPos position, BlockState state) {
 			if (state.getBlock() instanceof IContainmentDoorBlock door) {
-				if (!door.formsClosedBoundary(state) || door.isOpen(state)) {
+				var controller = door.resolveControllerPos(level, position, state);
+				if (!level.isLoaded(controller)) {
+					dependencies.add(controller);
+					uncertainBoundary = true;
+					return true;
+				}
+				var parts = door.sampledParts(level, position, state);
+				dependencies.addAll(parts);
+				if (parts.stream().anyMatch(part -> !level.isLoaded(part))
+						|| state.getBlock() instanceof CustomDoorNodeBlock && state.getValue(CustomDoorNodeBlock.NODE)
+						&& (!(level.getBlockEntity(position) instanceof CustomDoorNodeBlockEntity node) || node.frame().isEmpty())) {
+					uncertainBoundary = true;
+					return true;
+				}
+				if (!door.formsClosedBoundary(level, position, state) || door.isOpen(level, position, state)) {
 					return false;
 				}
 
-				doors.put(position, door.outsideFacing(state));
-				stability = Math.min(stability, (double) door.securityRating(state).getLevelValue() / requiredRating);
+				doors.put(position, door.outsideFacing(level, position, state));
+				stability = Math.min(stability, (double) door.securityRating(level, position, state).getLevelValue() / requiredRating);
 				return true;
 			}
 
 			if (!state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, position)) {
 				return false;
+			}
+			if (state.getBlock() instanceof QliphothSuppressorBlock) {
+				suppressors.add(position);
 			}
 
 			double hardness = state.getDestroySpeed(EmptyBlockGetter.INSTANCE, position);
@@ -173,8 +196,9 @@ public class ContainmentRoomValidator {
 				case SEALED_STABLE, SEALED_UNSTABLE -> stability;
 				default -> 0;
 			};
+			sampled.addAll(dependencies);
 			return new ContainmentRoomSnapshot(status, Optional.ofNullable(bounds), interior.size(),
-					score, doors.keySet(), interior, sampled, level.getGameTime());
+					score, doors.keySet(), interior, sampled, level.getGameTime(), suppressors);
 		}
 	}
 }

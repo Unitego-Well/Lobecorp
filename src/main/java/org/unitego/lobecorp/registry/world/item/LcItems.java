@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.registry.world.item;
 
+import org.unitego.lobecorp.world.item.tool.BorrowedAbnormalityToolItem;
+import org.unitego.lobecorp.world.item.block.ContainmentGateBlockItem;
+
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
 import net.neoforged.bus.api.IEventBus;
@@ -25,8 +28,10 @@ public interface LcItems {
 	DeferredItem<BlockItem> WORK_TERMINAL = REGISTER.registerSimpleBlockItem(LcBlocks.WORK_TERMINAL);
 	DeferredItem<BlockItem> FACILITY_CONSOLE = REGISTER.registerSimpleBlockItem(LcBlocks.FACILITY_CONSOLE);
 	DeferredItem<BlockItem> EGO_RESEARCH_BENCH = REGISTER.registerSimpleBlockItem(LcBlocks.EGO_RESEARCH_BENCH);
-	DeferredItem<BlockItem> HEAVY_BLAST_DOOR = REGISTER.registerSimpleBlockItem(LcBlocks.HEAVY_BLAST_DOOR);
-	DeferredItem<BlockItem> QLIPHOTH_ENERGY_GATE = REGISTER.registerSimpleBlockItem(LcBlocks.QLIPHOTH_ENERGY_GATE);
+	DeferredItem<ContainmentGateBlockItem> HEAVY_BLAST_DOOR = REGISTER.registerItem("heavy_blast_door",
+			properties -> new ContainmentGateBlockItem(LcBlocks.HEAVY_BLAST_DOOR.get(), properties.useBlockDescriptionPrefix()));
+	DeferredItem<ContainmentGateBlockItem> QLIPHOTH_ENERGY_GATE = REGISTER.registerItem("qliphoth_energy_gate",
+			properties -> new ContainmentGateBlockItem(LcBlocks.QLIPHOTH_ENERGY_GATE.get(), properties.useBlockDescriptionPrefix()));
 	DeferredItem<BlockItem> CUSTOM_DOOR_NODE = REGISTER.registerSimpleBlockItem(LcBlocks.CUSTOM_DOOR_NODE);
 	DeferredItem<BlockItem> QLIPHOTH_SUPPRESSOR = REGISTER.registerSimpleBlockItem(LcBlocks.QLIPHOTH_SUPPRESSOR);
 	DeferredItem<BlockItem> BLAST_OBSERVATION_WINDOW = REGISTER.registerSimpleBlockItem(LcBlocks.BLAST_OBSERVATION_WINDOW);
@@ -36,8 +41,11 @@ public interface LcItems {
 			"Repression Suppressor", "压迫抑止具", Item::new, properties -> properties.stacksTo(1));
 	DeferredItem<Item> ANOMALY_TRACE_CARRIER = register(REGISTER, "anomaly_trace_carrier",
 			"Anomaly Trace Carrier", "异常痕迹载体", Item::new);
+	DeferredItem<Item> ECHO_SHARD = register(REGISTER, "echo_shard", "Echo Fragment", "回响碎片", Item::new);
 	DeferredItem<DormantEggItem> DORMANT_EGG = register(REGISTER, "dormant_egg",
 			"Dormant Egg", "休眠卵", DormantEggItem::new);
+	DeferredItem<BorrowedAbnormalityToolItem> BORROWED_ABNORMALITY_TOOL = register(REGISTER, "borrowed_abnormality_tool",
+			"Borrowed Abnormality Tool", "借用异想体工具", BorrowedAbnormalityToolItem::new);
 	DeferredItem<ContainmentEncapsulatorItem> CONTAINMENT_ENCAPSULATOR = register(REGISTER, "containment_encapsulator",
 			"Containment Encapsulator", "收容封装具", ContainmentEncapsulatorItem::new);
 	DeferredItem<RelocationSealerItem> RELOCATION_SEALER = register(REGISTER, "relocation_sealer",

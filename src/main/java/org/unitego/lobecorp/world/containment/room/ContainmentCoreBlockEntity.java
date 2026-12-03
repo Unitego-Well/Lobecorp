@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.world.containment.room;
 
+import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
@@ -98,13 +101,14 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 	}
 
 	public boolean linkDoor(ServerLevel level, BlockPos position, BlockState state) {
-		if (!(state.getBlock() instanceof AirtightDoorBlock door) || position.distSqr(getBlockPos()) > MAX_DOOR_DISTANCE_SQUARED) {
+		if (!(state.getBlock() instanceof IContainmentDoorBlock door) || position.distSqr(getBlockPos()) > MAX_DOOR_DISTANCE_SQUARED) {
 			return false;
 		}
 
-		var lower = door.lowerPosition(position, state).immutable();
+		var lower = door.resolveControllerPos(level, position, state).immutable();
 		var ledger = FacilitySavedData.get(level.getServer());
-		if (!ledger.claimDoor(unitId, GlobalPos.of(level.dimension(), lower))) {
+		if (!level.isLoaded(lower) || !(level.getBlockState(lower).getBlock() instanceof IContainmentDoorBlock)
+				|| !ledger.claimDoor(unitId, GlobalPos.of(level.dimension(), lower))) {
 			return false;
 		}
 		if (doors.add(lower)) {
@@ -182,6 +186,9 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 		Entity spawned = null;
 		if (definition.entityType().isPresent()) {
 			spawned = definition.entityType().get().get().create(level, EntitySpawnReason.LOAD);
+			if (spawned instanceof StandInAbnormalityEntity standIn) {
+				standIn.bindDefinition(specimen.definition(), definition);
+			}
 			if (spawned == null || !placeInside(level, spawned) || !level.addFreshEntity(spawned)) {
 				return false;
 			}
@@ -329,7 +336,7 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 				return false;
 			}
 			var state = level.getBlockState(position);
-			return state.getBlock() instanceof AirtightDoorBlock door && FacilitySavedData.get(level.getServer())
+			return state.getBlock() instanceof IContainmentDoorBlock door && FacilitySavedData.get(level.getServer())
 					.isDoorBroken(GlobalPos.of(level.dimension(), position), door.maxDurability());
 		});
 		FacilitySavedData.get(level.getServer()).alarms(unitId).forEach(position -> {
@@ -358,25 +365,46 @@ public class ContainmentCoreBlockEntity extends BlockEntity {
 		}
 
 		var state = level.getBlockState(position);
-		if (!(state.getBlock() instanceof AirtightDoorBlock door)) {
+		if (!(state.getBlock() instanceof IContainmentDoorBlock door)) {
 			FacilitySavedData.get(level.getServer()).releaseDoor(GlobalPos.of(level.dimension(), position));
 			return true;
 		}
-		if (hit && !door.isOpen(state)) {
+		if (hit && !door.isOpen(level, position, state)) {
 			ledger.damageDoor(level, key, 20);
 		}
 		boolean broken = breached && ledger.isDoorBroken(key, door.maxDurability());
 		boolean lock = locked && !broken;
-		if (state.getValue(AirtightDoorBlock.LAMP) != lamp || door.isLocked(state) != lock) {
+		if (door.lamp(state) != lamp || door.isLocked(state) != lock) {
 			door.updateAccess(level, position, state, lock, lamp);
 		}
 		if (broken) {
 			var updated = level.getBlockState(position);
-			if (updated.is(door) && !door.isOpen(updated)) {
+			if (updated.getBlock() == door && !door.isOpen(level, position, updated)) {
 				door.setOpen(null, level, updated, position, true);
 			}
 		}
 		return false;
+	}
+
+	public boolean hasPoweredSuppressor(ServerLevel level) {
+		var room = refreshRoom(level);
+		return sealed(room) && room.suppressors().stream().anyMatch(position -> QliphothSuppressorBlock.enabled(level, position));
+	}
+
+	public boolean isolates(ServerLevel level, BlockPos origin, ResourceKey<Level> destinationDimension, BlockPos destination) {
+		var room = refreshRoom(level);
+		if (!sealed(room) || !room.interiorPositions().contains(origin)
+				|| level.dimension().equals(destinationDimension) && room.interiorPositions().contains(destination)) {
+			return false;
+		}
+		return room.boundaryDoors().stream().filter(level::isLoaded).map(position -> {
+			var state = level.getBlockState(position);
+			return state.getBlock() instanceof IContainmentDoorBlock door
+					? door.resolveControllerPos(level, position, state) : position;
+		}).distinct().filter(level::isLoaded).anyMatch(position -> {
+			var state = level.getBlockState(position);
+			return state.getBlock() instanceof ContainmentGateBlock gate && gate.energyField(level, position, state);
+		});
 	}
 
 	private static boolean sealed(ContainmentRoomSnapshot room) {

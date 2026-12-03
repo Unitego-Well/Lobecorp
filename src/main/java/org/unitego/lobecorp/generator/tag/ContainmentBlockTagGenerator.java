@@ -23,6 +23,7 @@ public class ContainmentBlockTagGenerator extends TagsProvider<Block> {
 	protected void addTags(HolderLookup.Provider registries) {
 		tag(BlockTags.MINEABLE_WITH_PICKAXE).add(LcBlocks.CONTAINMENT_CORE.getKey(), LcBlocks.AIRTIGHT_DOOR.getKey(),
 				LcBlocks.HEAVY_BLAST_DOOR.getKey(), LcBlocks.QLIPHOTH_ENERGY_GATE.getKey(), LcBlocks.CUSTOM_DOOR_NODE.getKey(),
+				LcBlocks.CONTAINMENT_GATE_PART.getKey(),
 				LcBlocks.QLIPHOTH_SUPPRESSOR.getKey(), LcBlocks.BLAST_OBSERVATION_WINDOW.getKey(),
 				LcBlocks.CONTAINMENT_ALARM_LAMP.getKey(), LcBlocks.SPECIAL_ARCHIVE_TERMINAL.getKey());
 		tag(BlockTags.DOORS).add(LcBlocks.AIRTIGHT_DOOR.getKey(), LcBlocks.HEAVY_BLAST_DOOR.getKey(),

@@ -5,6 +5,7 @@ import net.minecraft.client.data.models.ItemModelOutput;
 import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.data.models.blockstates.BlockModelDefinitionGenerator;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
+import net.minecraft.client.data.models.blockstates.PropertyDispatch;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
+import org.unitego.lobecorp.world.containment.room.ContainmentGatePartBlock;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,11 +32,20 @@ public class ContainmentModelGenerator {
 		station(blocks, items, LcBlocks.EGO_RESEARCH_BENCH.get(), "smithing_table");
 		station(blocks, items, LcBlocks.SPECIAL_ARCHIVE_TERMINAL.get(), "chiseled_bookshelf");
 		station(blocks, items, LcBlocks.QLIPHOTH_SUPPRESSOR.get(), "lodestone");
-		station(blocks, items, LcBlocks.BLAST_OBSERVATION_WINDOW.get(), "glass");
+		var window = LcBlocks.BLAST_OBSERVATION_WINDOW.get();
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(window,
+				BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/glass")))
+				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
+		items.accept(window.asItem(), ItemModelUtils.plainModel(Identifier.withDefaultNamespace("block/glass")));
 		alarm(blocks, items);
-		standardDoor(blocks, items, LcBlocks.HEAVY_BLAST_DOOR.get(), "iron_door");
-		standardDoor(blocks, items, LcBlocks.QLIPHOTH_ENERGY_GATE.get(), "iron_door");
-		standardDoor(blocks, items, LcBlocks.CUSTOM_DOOR_NODE.get(), "iron_door");
+		standardDoor(blocks, items, LcBlocks.HEAVY_BLAST_DOOR.get(), "large", "iron_block");
+		standardDoor(blocks, items, LcBlocks.QLIPHOTH_ENERGY_GATE.get(), "large", "iron_block");
+		standardDoor(blocks, items, LcBlocks.CUSTOM_DOOR_NODE.get(), "node", "observer");
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(LcBlocks.CONTAINMENT_GATE_PART.get())
+				.with(PropertyDispatch.initial(ContainmentGatePartBlock.OPEN)
+						.select(false, BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/iron_block")))
+						.select(true, door("iron_door", "_bottom_left_open")))
+				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
 		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
 			@Override
 			public Block block() {
@@ -66,6 +77,7 @@ public class ContainmentModelGenerator {
 
 		item(items, LcItems.AIRTIGHT_DOOR.get(), "iron_door");
 		item(items, LcItems.DORMANT_EGG.get(), "egg");
+		item(items, LcItems.BORROWED_ABNORMALITY_TOOL.get(), "paper");
 		item(items, LcItems.CONTAINMENT_ENCAPSULATOR.get(), "shears");
 		item(items, LcItems.RELOCATION_SEALER.get(), "brush");
 		item(items, LcItems.FACILITY_LINKER.get(), "compass_00");
@@ -76,15 +88,34 @@ public class ContainmentModelGenerator {
 		item(items, LcItems.ALEPH_CATALYST.get(), "nether_star");
 		item(items, LcItems.REPRESSION_SUPPRESSOR.get(), "blaze_rod");
 		item(items, LcItems.ANOMALY_TRACE_CARRIER.get(), "paper");
+		item(items, LcItems.ECHO_SHARD.get(), "echo_shard");
 	}
 
-	private static void standardDoor(BlockModelGenerators blocks, ItemModelOutput items, Block block, String model) {
-		blocks.blockStateOutput.accept(BlockModelGenerators.createDoor(block,
-				door(model, "_bottom_left"), door(model, "_bottom_left_open"),
-				door(model, "_bottom_right"), door(model, "_bottom_right_open"),
-				door(model, "_top_left"), door(model, "_top_left_open"),
-				door(model, "_top_right"), door(model, "_top_right_open")));
-		item(items, block.asItem(), model);
+	private static void standardDoor(BlockModelGenerators blocks, ItemModelOutput items, Block block, String flag, String modern) {
+		var legacy = BlockModelGenerators.createDoor(block,
+				door("iron_door", "_bottom_left"), door("iron_door", "_bottom_left_open"),
+				door("iron_door", "_bottom_right"), door("iron_door", "_bottom_right_open"),
+				door("iron_door", "_top_left"), door("iron_door", "_top_left_open"),
+				door("iron_door", "_top_right"), door("iron_door", "_top_right_open"));
+		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
+			@Override
+			public Block block() {
+				return block;
+			}
+
+			@Override
+			public BlockStateModelDispatcher create() {
+				var variants = new LinkedHashMap<String, BlockStateModel.Unbaked>();
+				legacy.create().simpleModels().orElseThrow().models().forEach((variant, model) -> {
+					variants.put(variant + "," + flag + "=false", model);
+					variants.put(variant + "," + flag + "=true", variant.contains("open=true") ? model
+							: BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/" + modern)).toUnbaked());
+				});
+				return new BlockStateModelDispatcher(Optional.of(new BlockStateModelDispatcher.SimpleModelSelectors(variants)),
+						Optional.empty());
+			}
+		});
+		item(items, block.asItem(), "iron_door");
 	}
 
 	private static void alarm(BlockModelGenerators blocks, ItemModelOutput items) {

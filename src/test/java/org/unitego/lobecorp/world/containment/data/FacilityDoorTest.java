@@ -4,21 +4,72 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class FacilityDoorTest {
 	private static final GlobalPos FIRST = pos(1);
 	private static final GlobalPos SECOND = pos(2);
 	private static final GlobalPos ALARM = pos(3);
+
+	@Test
+	void restoredPowerOnlyCancelsTheStalePowerLossClose() {
+		var world = mock(ServerLevel.class);
+		var door = LcBlocks.AIRTIGHT_DOOR.get();
+		var position = BlockPos.ZERO;
+		var powered = door.defaultBlockState().setValue(AirtightDoorBlock.OPEN, true).setValue(AirtightDoorBlock.POWERED, true);
+		var unpowered = powered.setValue(AirtightDoorBlock.POWERED, false);
+		when(world.getRandom()).thenReturn(RandomSource.create(0));
+		when(world.isLoaded(position)).thenReturn(true);
+		when(world.getBlockState(position)).thenReturn(powered, unpowered);
+		when(world.getEntitiesOfClass(eq(Player.class), any(AABB.class), any())).thenReturn(List.of(mock(Player.class)));
+
+		powered.handleNeighborChanged(world, position, Blocks.STONE, null, false);
+		verify(world).scheduleTick(position, door, 20);
+		when(world.getBlockState(position)).thenReturn(unpowered);
+		when(world.hasNeighborSignal(position)).thenReturn(true);
+		unpowered.handleNeighborChanged(world, position, Blocks.STONE, null, false);
+		verify(world).setBlock(position, powered, Block.UPDATE_CLIENTS);
+
+		when(world.getEntitiesOfClass(eq(Player.class), any(AABB.class), any())).thenReturn(List.of());
+		clearInvocations(world);
+		powered.tick(world, position, RandomSource.create(0));
+		verify(world, never()).setBlock(eq(position), any(), eq(Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE));
+
+		var locked = powered.setValue(AirtightDoorBlock.LOCKED, true);
+		when(world.getBlockState(position)).thenReturn(locked);
+		locked.tick(world, position, RandomSource.create(0));
+		verify(world).setBlock(position, locked.setValue(AirtightDoorBlock.OPEN, false), Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+
+		var passage = powered.setValue(AirtightDoorBlock.PASSAGE_CLOSE_PENDING, true);
+		when(world.getBlockState(position)).thenReturn(passage);
+		passage.tick(world, position, RandomSource.create(0));
+		verify(world).setBlock(position, powered.setValue(AirtightDoorBlock.OPEN, false), Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+	}
 
 	@Test
 	public void legacyLinkerPositionDecodesAsCoreSelection() {

@@ -28,10 +28,19 @@ import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.Util;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.debugchart.LocalSampleLogger;
 import net.minecraft.util.debugchart.SampleLogger;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
+import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
+import top.theillusivec4.curios.api.CuriosApi;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.GameType;
@@ -259,6 +268,42 @@ public final class HeadlessTestServer extends MinecraftServer {
 		var player = new FakePlayer(overworld(), new GameProfile(UUID.randomUUID(), name));
 		testPlayers.put(player.getUUID(), player);
 		return player;
+	}
+
+	public FakePlayer createPlayer(String name, RandomSource controlledRandom) {
+		var player = new FakePlayer(overworld(), new GameProfile(UUID.randomUUID(), name)) {
+			@Override
+			public RandomSource getRandom() {
+				return controlledRandom;
+			}
+		};
+		testPlayers.put(player.getUUID(), player);
+		return player;
+	}
+
+	public FakePlayer createDamageablePlayer(String name) {
+		var player = new FakePlayer(overworld(), new GameProfile(UUID.randomUUID(), name)) {
+			@Override
+			public void die(DamageSource source) {
+				CommonHooks.onLivingDeath(this, source);
+			}
+		};
+		testPlayers.put(player.getUUID(), player);
+		player.setGameMode(GameType.SURVIVAL);
+		player.setInvulnerable(false);
+		player.connection.markClientLoaded();
+		return player;
+	}
+
+	public static void equipCurio(ServerPlayer player, EgoCurioItem item, boolean equipped) {
+		var slot = EgoCurioSlots.identifier(item.slot().equals(EgoCurioSlots.BACK) ? EgoCurioSlots.LEFT_BACK : item.slot());
+		var inventory = CuriosApi.getCuriosInventory(player).orElseThrow(() -> new IllegalStateException("Missing Curios inventory"));
+		if (inventory.getStacksHandler(slot).isEmpty()) {
+			inventory.loadDatapacks();
+		}
+		inventory.getStacksHandler(slot).orElseThrow(() -> new IllegalStateException("Missing Curios slot " + slot))
+				.getStacks().setStackInSlot(0, equipped ? new ItemStack(item) : ItemStack.EMPTY);
+		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(player));
 	}
 
 	public void tick(int ticks) {

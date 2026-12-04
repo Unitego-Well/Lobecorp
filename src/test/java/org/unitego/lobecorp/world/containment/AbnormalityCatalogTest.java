@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.junit.jupiter.api.Test;
@@ -132,6 +134,61 @@ class AbnormalityCatalogTest {
 	}
 
 	@Test
+	void catalogResearchCoversEveryEntryAndOnlySingleEquipmentPieces() {
+		var allBlueprints = new HashSet<Identifier>();
+		int tools = 0;
+		for (var entry : AbnormalityCatalog.builtIn().entries()) {
+			var definition = entry.definition();
+			var stages = definition.researchStages();
+			var blueprints = definition.blueprints();
+			assertEquals(entry.id() + "/identity", stages.getFirst().id().getPath());
+			if (entry.toolMode().isPresent()) {
+				tools++;
+				assertTrue(entry.healing() > 0 || entry.toolEffect().isPresent(), entry.id());
+				assertEquals(List.of(0L, 1L, 1L), stages.stream().map(AbnormalityDefinition.ResearchStage::requiredPoints).toList());
+				assertTrue(blueprints.isEmpty());
+			} else {
+				assertEquals(4, stages.size());
+				if (entry.id().equals("dont_touch_me")) {
+					assertTrue(stages.stream().allMatch(stage -> stage.requiredPoints() == 0));
+				} else {
+					assertEquals((definition.boxCount() + 1L) / 2, stages.get(1).requiredPoints());
+					assertEquals(definition.boxCount(), stages.get(2).requiredPoints());
+					assertEquals(definition.boxCount() * 2L, stages.get(3).requiredPoints());
+				}
+				assertEquals(Set.copyOf(entry.equipment().armorPieces()), stages.get(2).blueprints());
+				assertEquals(Set.copyOf(entry.equipment().weapons()), stages.get(3).blueprints());
+			}
+			assertEquals(blueprints.keySet(), stages.stream().flatMap(stage -> stage.blueprints().stream()).collect(Collectors.toSet()));
+			blueprints.forEach((id, blueprint) -> {
+				assertTrue(allBlueprints.add(id));
+				assertEquals(id, BuiltInRegistries.ITEM.getKey(blueprint.output()));
+				assertFalse(entry.equipment().curios().contains(id));
+				assertFalse(entry.equipment().armorSuits().contains(id));
+				boolean weapon = entry.equipment().weapons().contains(id);
+				var ingredient = blueprint.ingredients().getFirst();
+				switch (definition.dangerLevel()) {
+					case ZAYIN -> assertPrice(blueprint, ingredient, weapon, 4, 12, Items.IRON_INGOT, 1);
+					case TETH -> assertPrice(blueprint, ingredient, weapon, 8, 24, Items.IRON_INGOT, 2);
+					case HE -> assertPrice(blueprint, ingredient, weapon, 16, 48, Items.COPPER_INGOT, 4);
+					case WAW -> assertPrice(blueprint, ingredient, weapon, 27, 80, Items.GOLD_INGOT, 3);
+					case ALEPH -> assertPrice(blueprint, ingredient, weapon, 40, 120, Items.DIAMOND, 1);
+				}
+			});
+		}
+		assertEquals(17, tools);
+		assertEquals(255, allBlueprints.size());
+	}
+
+	private static void assertPrice(AbnormalityDefinition.Blueprint blueprint, AbnormalityDefinition.Ingredient ingredient,
+	                                boolean weapon, int armorPrice, int weaponPrice, Item material, int count) {
+		assertEquals(weapon ? weaponPrice : armorPrice, blueprint.energyCost());
+		assertEquals(1, blueprint.ingredients().size());
+		assertSame(material, ingredient.item());
+		assertEquals(weapon ? count * 2 : count, ingredient.count());
+	}
+
+	@Test
 	void generatedLanguagesContainTheExactCatalogNames() throws IOException {
 		for (var language : List.of("en_us", "zh_cn")) {
 			var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/lobecorp/lang/" + language + ".json"));
@@ -140,6 +197,10 @@ class AbnormalityCatalogTest {
 				for (var entry : AbnormalityCatalog.builtIn().entries()) {
 					assertEquals(language.equals("en_us") ? entry.english() : entry.chinese(),
 							generated.get(entry.key("name")).getAsString());
+					for (var stage : entry.definition().researchStages()) {
+						stage.archiveEntries().values().stream().flatMap(List::stream)
+								.forEach(key -> assertTrue(generated.has(key) && !generated.get(key).getAsString().isBlank(), key));
+					}
 				}
 			}
 		}

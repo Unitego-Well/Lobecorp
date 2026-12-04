@@ -7,14 +7,25 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockMakers;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
+import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
@@ -23,7 +34,9 @@ import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomSnapshot;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomStatus;
 import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
+import org.unitego.lobecorp.world.containment.work.WorkSnapshot.Phase;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +51,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -80,6 +94,57 @@ class EmployeeWorkTest {
 		var settled = data.specimen(facility, specimenId).orElseThrow();
 		assertEquals(0, settled.qliphoth());
 		assertEquals(SpecimenState.CONTAINED, settled.state());
+		assertFalse(WorkSessions.settle(mock(MinecraftServer.class), data, session, worker, 1, false));
+	}
+
+	@Test
+	void giftsRequireSuccessfulCompleteWorkAndAtLeastHalfPositiveBoxes() {
+		var definition = LcRegistries.ABNORMALITY.getValue(Lobecorp.id("training_rabbits"));
+		int half = (definition.boxCount() + 1) / 2;
+		var random = mock(RandomSource.class);
+		assertTrue(WorkSessions.selectCurioGift(Phase.LEFT, true, half, definition, random).isEmpty());
+		assertTrue(WorkSessions.selectCurioGift(Phase.CANCELLED, false, half, definition, random).isEmpty());
+		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, false, half, definition, random).isEmpty());
+		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half - 1, definition, random).isEmpty());
+		verifyNoInteractions(random);
+
+		when(random.nextDouble()).thenReturn(0.05, 0.049);
+		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).isEmpty());
+		assertFalse(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).isEmpty());
+	}
+
+	@Test
+	void giftDeliveryUsesWorkerOrSupervisorInventoryAndProtectsFallbackDrops(@TempDir Path world) throws Exception {
+		try (var server = HeadlessTestServer.start(world)) {
+			var level = server.overworld();
+			var position = new BlockPos(8, -59, 8);
+			server.loadTickingChunk(position);
+			var player = server.createPlayer("Worker");
+			player.setPos(8.5, -59, 8.5);
+			var supervisor = server.createPlayer("Supervisor");
+			supervisor.setPos(10.5, -59, 8.5);
+			var employee = LcEntityTypes.FACILITY_EMPLOYEE.get().create(level, EntitySpawnReason.COMMAND);
+			employee.setPos(12.5, -59, 8.5);
+			var definition = LcRegistries.ABNORMALITY.getValue(Lobecorp.id("training_rabbits"));
+			var random = mock(RandomSource.class);
+			var gift = WorkSessions.selectCurioGift(Phase.COMPLETED, true, definition.boxCount(), definition, random);
+			assertTrue(WorkSessions.deliverCurioGift(level, player, player, player.getUUID(), gift.copy()));
+			assertTrue(ItemStack.isSameItem(gift, player.getInventory().getItem(0)));
+			assertTrue(WorkSessions.deliverCurioGift(level, employee, supervisor, supervisor.getUUID(), gift.copy()));
+			assertTrue(ItemStack.isSameItem(gift, supervisor.getInventory().getItem(0)));
+
+			for (int slot = 0; slot < 36; slot++) {
+				supervisor.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+			}
+			assertTrue(WorkSessions.deliverCurioGift(level, employee, supervisor, supervisor.getUUID(), gift.copy()));
+			assertTrue(WorkSessions.deliverCurioGift(level, employee, null, supervisor.getUUID(), gift.copy()));
+			var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(employee.blockPosition()).inflate(1));
+			assertEquals(2, drops.size());
+			for (var drop : drops) {
+				assertEquals(supervisor.getUUID(), drop.getTarget());
+				assertTrue(ItemStack.isSameItem(gift, drop.getItem()));
+			}
+		}
 	}
 
 	@Test

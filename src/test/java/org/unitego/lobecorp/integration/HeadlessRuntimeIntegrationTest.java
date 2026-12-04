@@ -6,13 +6,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ClipContext;
@@ -30,22 +37,32 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
+import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
+import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.containment.ToolBehavior;
+import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenData;
@@ -57,6 +74,7 @@ import org.unitego.lobecorp.world.containment.room.FacilityStationBlockEntity;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 import org.unitego.lobecorp.world.containment.room.ObservationWindowBlock;
 import org.unitego.lobecorp.world.containment.room.QliphothSuppressorBlock;
+import org.unitego.lobecorp.world.containment.work.PlayerWorkerProfile;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
 import org.unitego.lobecorp.world.entity.damage.SoulType;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
@@ -71,14 +89,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import java.util.function.DoubleSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class HeadlessRuntimeIntegrationTest {
 	private static HeadlessTestServer server;
@@ -287,10 +310,13 @@ class HeadlessRuntimeIntegrationTest {
 	}
 
 	private static UUID awaken(ContainmentCoreBlockEntity core, String name, DangerLevel danger) {
+		return awaken(core, name, danger, UUID.randomUUID());
+	}
+
+	private static UUID awaken(ContainmentCoreBlockEntity core, String name, DangerLevel danger, UUID id) {
 		var level = server.overworld();
 		var ledger = FacilitySavedData.get(server);
 		var key = ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(name));
-		var id = UUID.randomUUID();
 		var unit = GlobalPos.of(level.dimension(), core.getBlockPos());
 		assertTrue(ledger.addSpecimen(core.facilityId(), id, new SpecimenData(key, SpecimenState.DORMANT_EGG, 0, 1,
 				Optional.of(unit), Optional.empty(), Optional.empty(), 0, 0, 0, 0).withUnitId(core.unitId())));
@@ -311,7 +337,7 @@ class HeadlessRuntimeIntegrationTest {
 		}
 	}
 
-	private static ContainmentCoreBlockEntity prepareAdditionalRoom(ServerPlayer player, ContainmentCoreBlockEntity source,
+	private static ContainmentCoreBlockEntity prepareAdditionalRoom(ServerPlayer player, @Nullable ContainmentCoreBlockEntity source,
 	                                                             BlockPos base) {
 		var level = server.overworld();
 		server.loadTickingChunk(base);
@@ -326,7 +352,9 @@ class HeadlessRuntimeIntegrationTest {
 				LcBlocks.CONTAINMENT_CORE.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
 		var core = assertInstanceOf(ContainmentCoreBlockEntity.class, level.getBlockEntity(corePos));
 		core.assignSupervisor(level, player.getUUID());
-		assertTrue(core.joinFacility(level, source));
+		if (source != null) {
+			assertTrue(core.joinFacility(level, source));
+		}
 		var terminal = corePos.east(2);
 		level.setBlockAndUpdate(terminal, LcBlocks.WORK_TERMINAL.get().defaultBlockState());
 		assertInstanceOf(FacilityStationBlockEntity.class, level.getBlockEntity(terminal)).bind(core.unitId());
@@ -359,6 +387,7 @@ class HeadlessRuntimeIntegrationTest {
 
 	private static void toolsSettleAndReturnTokens(ServerPlayer player, ContainmentCoreBlockEntity source, BlockPos base) {
 		var ledger = FacilitySavedData.get(server);
+		long energyBefore = ledger.facility(source.facilityId()).orElseThrow().pendingShiftEnergy();
 		var instantCore = prepareAdditionalRoom(player, source, base.offset(-16, 0, 0));
 		var instant = awaken(instantCore, "giant_tree_sap", DangerLevel.HE);
 		var instantTerminal = instantCore.getBlockPos().east(2);
@@ -367,6 +396,17 @@ class HeadlessRuntimeIntegrationTest {
 		assertTrue(FacilityStations.useTool(player, instantTerminal, instant));
 		assertEquals(14, player.getHealth());
 		assertFalse(FacilityStations.useTool(player, instantTerminal, instant));
+		var instantSpecimen = ledger.specimen(instantCore.facilityId(), instant).orElseThrow();
+		var instantDefinition = ledger.definition(instantSpecimen).orElseThrow();
+		var stages = instantDefinition.researchStages();
+		assertFalse(FacilityStations.unlock(player, instantTerminal, instantSpecimen.definition(), stages.get(1).id()));
+		assertTrue(FacilityStations.unlock(player, instantTerminal, instantSpecimen.definition(), stages.getFirst().id()));
+		assertTrue(FacilityStations.unlock(player, instantTerminal, instantSpecimen.definition(), stages.get(1).id()));
+		assertFalse(FacilityStations.unlock(player, instantTerminal, instantSpecimen.definition(), stages.get(2).id()));
+		server.tick(1);
+		assertTrue(FacilityStations.useTool(player, instantTerminal, instant));
+		assertTrue(FacilityStations.unlock(player, instantTerminal, instantSpecimen.definition(), stages.get(2).id()));
+		player.setHealth(14);
 
 		var channelCore = prepareAdditionalRoom(player, source, base.offset(0, 0, 16));
 		var channelled = awaken(channelCore, "theresia", DangerLevel.TETH);
@@ -396,6 +436,421 @@ class HeadlessRuntimeIntegrationTest {
 		assertTrue(ledger.specimen(borrowedCore.facilityId(), borrowed).orElseThrow().behavior().holder().isEmpty());
 		assertFalse(EntityStateTags.has(player, borrowedTag));
 		assertFalse(hasBorrowedToken(player));
+		assertEquals(energyBefore, ledger.facility(source.facilityId()).orElseThrow().pendingShiftEnergy());
+		var channelSpecimen = ledger.specimen(channelCore.facilityId(), channelled).orElseThrow();
+		assertEquals(1, ledger.facility(source.facilityId()).orElseThrow().research(channelSpecimen.definition()).points());
+	}
+
+	@Test
+	void researchGiftAndPortraitWorkThroughTheFacilityStations() {
+		var level = server.overworld();
+		var random = mock(RandomSource.class);
+		var failedWorkRolls = new AtomicInteger();
+		var rolls = new AtomicReference<DoubleSupplier>(() -> {
+			failedWorkRolls.incrementAndGet();
+			return 0.99;
+		});
+		when(random.nextDouble()).thenAnswer(call -> rolls.get().getAsDouble());
+		var player = server.createPlayer("P4Researcher", random);
+		var scorchBase = new BlockPos(72, -59, 8);
+		var scorchCore = prepareAdditionalRoom(player, null, scorchBase);
+		var scorch = awaken(scorchCore, "scorched_girl", DangerLevel.TETH);
+		var ledger = FacilitySavedData.get(server);
+		var facility = scorchCore.facilityId();
+		var console = scorchBase.offset(1, 0, -2);
+		level.setBlockAndUpdate(console, LcBlocks.FACILITY_CONSOLE.get().defaultBlockState());
+		assertInstanceOf(FacilityStationBlockEntity.class, level.getBlockEntity(console)).bind(facility);
+		placeOutside(player, scorchBase);
+		assertTrue(FacilityStations.beginShift(player, console, 100));
+
+		portraitRedirectsFirstFailedBox(player, scorchBase, scorchCore, failedWorkRolls);
+		var teddyBase = scorchBase.offset(16, 0, 0);
+		var teddyCore = prepareAdditionalRoom(player, scorchCore, teddyBase);
+		var teddy = awaken(teddyCore, "happy_teddy_bear", DangerLevel.HE);
+		freezeSpecimen(ledger, facility, teddy);
+		var teddyData = ledger.specimen(facility, teddy).orElseThrow();
+		var definition = ledger.definition(teddyData).orElseThrow();
+		HeadlessTestServer.equipCurio(player, EgoCuriosItems.BEAR_PAWS.get(), true);
+		HeadlessTestServer.equipCurio(player, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
+		assertEquals(1, player.getAttributeValue(LcAttributes.WORK_SUCCESS_RATE), 0.001);
+		assertEquals(2, player.getAttributeValue(LcAttributes.WORK_SPEED), 0.001);
+		var profile = new PlayerWorkerProfile(player);
+		assertEquals(0.81, profile.chance(WorkType.ATTACHMENT, teddyData.definition(), definition), 0.001);
+		rolls.set(() -> 0.805);
+		workAt(player, teddyBase, teddyCore, WorkType.ATTACHMENT);
+		server.tick(274);
+		assertEquals(0, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+		rolls.set(() -> 0.04);
+		server.tick(1);
+		assertEquals(definition.boxCount(), ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+		assertTrue(player.getInventory().contains(new ItemStack(EgoCuriosItems.BEAR_PAWS.get())));
+
+		rolls.set(() -> 0.0);
+		for (int shiftWork = 0; shiftWork < 2; shiftWork++) {
+			workAt(player, teddyBase, teddyCore, WorkType.ATTACHMENT);
+			server.tick(280);
+		}
+		craftFacilityBlueprint(player, ledger, teddyCore, teddyData.definition());
+		assertEquals(0, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+		rewindFacilityMeltdown(player, scorchCore, scorch, console, scorchBase);
+	}
+
+	private static void portraitRedirectsFirstFailedBox(ServerPlayer player, BlockPos base, ContainmentCoreBlockEntity core,
+	                                                   AtomicInteger workRolls) {
+		var level = server.overworld();
+		var ledger = FacilitySavedData.get(server);
+		freezeSpecimen(ledger, core.facilityId(), core.specimenId());
+		var portraitCore = prepareAdditionalRoom(player, core, base.offset(-16, 0, 0));
+		var portrait = awaken(portraitCore, "portrait_of_another_world", DangerLevel.HE);
+		var employee = LcEntityTypes.FACILITY_EMPLOYEE.get().create(level, EntitySpawnReason.COMMAND);
+		employee.hire(core.facilityId(), player.getUUID());
+		employee.setNoAi(true);
+		employee.setPos(base.getX() + 0.5, base.getY(), base.getZ() - 3.5);
+		assertTrue(level.addFreshEntity(employee));
+		try {
+			var portraitTerminal = portraitCore.getBlockPos().east(2);
+			moveNearToolTerminal(player, portraitTerminal);
+			assertTrue(FacilityStations.useTool(player, portraitTerminal, portrait));
+			assertTrue(player.getData(LcAttachmentTypes.PORTRAIT_BOND).isPresent());
+			float employeeHealth = employee.getHealth();
+			float playerHealth = player.getHealth();
+			workAt(player, base, core, WorkType.REPRESSION);
+			for (int tick = 0; tick < 40 && employee.getHealth() == employeeHealth; tick++) {
+				server.tick(1);
+			}
+			assertTrue(employee.getHealth() < employeeHealth, () -> "rolls=" + workRolls.get()
+					+ ", bondPresent=" + player.getData(LcAttachmentTypes.PORTRAIT_BOND).isPresent()
+					+ ", employeeHealth=" + employee.getHealth() + ", playerHealth=" + player.getHealth()
+					+ ", room=" + core.refreshRoom(level).status());
+			assertEquals(playerHealth, player.getHealth());
+			assertTrue(player.getData(LcAttachmentTypes.PORTRAIT_BOND).isEmpty());
+			placeOutside(player, base);
+			server.tick(1);
+		} finally {
+			employee.discard();
+		}
+	}
+
+	private static void craftFacilityBlueprint(ServerPlayer player, FacilitySavedData ledger, ContainmentCoreBlockEntity core,
+	                                           ResourceKey<AbnormalityDefinition> species) {
+		var level = server.overworld();
+		var terminal = core.getBlockPos().east(2);
+		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
+		for (var stage : definition.researchStages().subList(0, 3)) {
+			assertTrue(FacilityStations.unlock(player, terminal, species, stage.id()));
+		}
+		var blueprintId = definition.researchStages().get(2).blueprints().stream().sorted().findFirst().orElseThrow();
+		var blueprint = definition.blueprints().get(blueprintId);
+		var bench = terminal.south(3);
+		level.setBlockAndUpdate(bench, LcBlocks.EGO_RESEARCH_BENCH.get().defaultBlockState());
+		assertInstanceOf(FacilityStationBlockEntity.class, level.getBlockEntity(bench)).bind(core.facilityId());
+		var material = blueprint.ingredients().getFirst();
+		player.getInventory().setItem(8, new ItemStack(material.item(), material.count() + 1));
+		long earned = ledger.settleShift(core.facilityId());
+		assertEquals(definition.boxCount() * 3L, earned);
+		assertTrue(FacilityStations.research(player, bench, species, blueprintId));
+		assertEquals(1, player.getInventory().getItem(8).getCount());
+		assertTrue(player.getInventory().contains(new ItemStack(blueprint.output())));
+		assertEquals(earned - blueprint.energyCost(), ledger.facility(core.facilityId()).orElseThrow().settledEnergy());
+	}
+
+	private static void rewindFacilityMeltdown(ServerPlayer player, ContainmentCoreBlockEntity core, UUID specimen,
+	                                           BlockPos console, BlockPos base) {
+		var ledger = FacilitySavedData.get(server);
+		var clockCore = prepareAdditionalRoom(player, core, base.offset(0, 0, 16));
+		var clock = awaken(clockCore, "backward_clock", DangerLevel.WAW);
+		placeOutside(player, base);
+		assertTrue(FacilityStations.beginShift(player, console, 100));
+		var terminal = clockCore.getBlockPos().east(2);
+		moveNearToolTerminal(player, terminal);
+		for (int charge = 0; charge < 3; charge++) {
+			assertTrue(FacilityStations.useTool(player, terminal, clock));
+			server.tick(200);
+		}
+		var current = ledger.specimen(core.facilityId(), specimen).orElseThrow();
+		assertTrue(ledger.tryTransitionSpecimen(core.facilityId(), specimen, current.state(), current.claimVersion(),
+				current.withMeltdown(server.overworld().getGameTime() + 100)));
+		assertTrue(FacilityStations.useTool(player, terminal, clock));
+		assertEquals(0, ledger.specimen(core.facilityId(), specimen).orElseThrow().meltdownExpireGameTime());
+		assertEquals(0, ledger.specimen(core.facilityId(), clock).orElseThrow().behavior().charge());
+	}
+
+	private static void freezeSpecimen(FacilitySavedData ledger, UUID facility, UUID specimen) {
+		var data = ledger.specimen(facility, specimen).orElseThrow();
+		var entity = server.overworld().getEntity(data.entity().orElseThrow());
+		assertInstanceOf(StandInAbnormalityEntity.class, entity).setNoAi(true);
+	}
+
+	private static void workAt(ServerPlayer player, BlockPos base, ContainmentCoreBlockEntity core, WorkType type) {
+		placeOutside(player, base);
+		assertTrue(FacilityStations.queue(player, core.getBlockPos().east(2), type));
+		player.setPos(base.getX() + 3.5, base.getY(), base.getZ() + 3.5);
+	}
+
+	private static void placeOutside(ServerPlayer player, BlockPos base) {
+		player.setPos(base.getX() + 3.5, base.getY(), base.getZ() - 1.5);
+	}
+
+	@Test
+	void powerConversionPaysOnlyForDamageTheWorkerSurvives() {
+		var player = server.createDamageablePlayer("PowerWorker");
+		var core = beginPowerConversion(player, new BlockPos(152, -59, 8), UUID.randomUUID());
+		var facility = core.facilityId();
+		var ledger = FacilitySavedData.get(server);
+		player.setHealth(20);
+		server.tick(40);
+		assertEquals(18, player.getHealth());
+		assertEquals(4, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+
+		player.invulnerableTime = 0;
+		player.getAttribute(LcAttributes.PHYSICS_DEFENSE).setBaseValue(100);
+		server.tick(40);
+		assertEquals(18, player.getHealth());
+		assertEquals(4, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+
+		player.invulnerableTime = 0;
+		player.getAttribute(LcAttributes.PHYSICS_DEFENSE).setBaseValue(0);
+		player.setHealth(1);
+		server.tick(40);
+		assertFalse(player.isAlive());
+		assertEquals(4, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+	}
+
+	@Test
+	void powerConversionPaysForAbsorptionWithoutHealthLoss() {
+		var player = server.createDamageablePlayer("AbsorptionWorker");
+		var core = beginPowerConversion(player, new BlockPos(248, -59, 8), UUID.randomUUID());
+		player.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(4);
+		player.setAbsorptionAmount(4);
+		float health = player.getHealth();
+		server.tick(40);
+		assertEquals(health, player.getHealth());
+		assertEquals(2, player.getAbsorptionAmount());
+		assertEquals(4, FacilitySavedData.get(server).facility(core.facilityId()).orElseThrow().pendingShiftEnergy());
+	}
+
+	@Test
+	void powerConversionPaysWhenTheTotemPreventsDeath() {
+		var player = server.createDamageablePlayer("TotemWorker");
+		var core = beginPowerConversion(player, new BlockPos(264, -59, 8), UUID.randomUUID());
+		player.setHealth(1);
+		player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+		server.tick(40);
+		assertTrue(player.isAlive());
+		assertEquals(1, player.getHealth());
+		assertTrue(player.getOffhandItem().isEmpty());
+		assertEquals(4, FacilitySavedData.get(server).facility(core.facilityId()).orElseThrow().pendingShiftEnergy());
+	}
+
+	@Test
+	void lethalConversionClearsBothLeasesWithoutInterruptingTheServerTick() {
+		var level = server.overworld();
+		var player = server.createDamageablePlayer("TwoLeasesWorker");
+		var base = new BlockPos(280, -59, 8);
+		var conversion = new UUID(0, 1);
+		var borrowed = new UUID(0, 14);
+		var core = prepareAdditionalRoom(player, null, base);
+		awaken(core, "we_can_change_anything", DangerLevel.ZAYIN, conversion);
+		var borrowCore = prepareAdditionalRoom(player, core, base.offset(0, 0, 16));
+		awaken(borrowCore, "luminous_bracelet", DangerLevel.TETH, borrowed);
+		var ledger = FacilitySavedData.get(server);
+		assertTrue(ledger.beginShift(core.facilityId(), 20, level.getGameTime(), 2400));
+		var borrowTerminal = borrowCore.getBlockPos().east(2);
+		moveNearToolTerminal(player, borrowTerminal);
+		assertTrue(FacilityStations.useTool(player, borrowTerminal, borrowed));
+		var conversionTerminal = core.getBlockPos().east(2);
+		moveNearToolTerminal(player, conversionTerminal);
+		assertTrue(FacilityStations.useTool(player, conversionTerminal, conversion));
+		var held = ledger.heldTools();
+		assertTrue(held.contains(conversion) && held.contains(borrowed) && held.indexOf(conversion) < held.indexOf(borrowed));
+		player.setHealth(1);
+		long before = level.getGameTime();
+		server.tick(41);
+		assertEquals(before + 41, level.getGameTime());
+		assertFalse(player.isAlive());
+		assertTrue(ledger.specimen(core.facilityId(), conversion).orElseThrow().behavior().holder().isEmpty());
+		assertTrue(ledger.specimen(core.facilityId(), borrowed).orElseThrow().behavior().holder().isEmpty());
+		assertFalse(hasBorrowedToken(player));
+		assertEquals(0, ledger.facility(core.facilityId()).orElseThrow().pendingShiftEnergy());
+	}
+
+	private static ContainmentCoreBlockEntity beginPowerConversion(ServerPlayer player, BlockPos base, UUID tool) {
+		var core = prepareAdditionalRoom(player, null, base);
+		awaken(core, "we_can_change_anything", DangerLevel.ZAYIN, tool);
+		var ledger = FacilitySavedData.get(server);
+		assertTrue(ledger.beginShift(core.facilityId(), 20, server.overworld().getGameTime(), 2400));
+		var terminal = core.getBlockPos().east(2);
+		moveNearToolTerminal(player, terminal);
+		assertTrue(FacilityStations.useTool(player, terminal, tool));
+		return core;
+	}
+
+	@Test
+	void droppingResearchNotesRecomputesRemainingWorkWithoutLosingProgress() {
+		var level = server.overworld();
+		var random = mock(RandomSource.class);
+		when(random.nextDouble()).thenReturn(0D);
+		var player = server.createPlayer("NotesWorker", random);
+		var base = new BlockPos(184, -59, 8);
+		var workingCore = prepareAdditionalRoom(player, null, base);
+		var bear = awaken(workingCore, "happy_teddy_bear", DangerLevel.HE);
+		var facility = workingCore.facilityId();
+		var ledger = FacilitySavedData.get(server);
+		freezeSpecimen(ledger, facility, bear);
+
+		var notesCore = prepareAdditionalRoom(player, workingCore, base.offset(0, 0, 16));
+		var notes = awaken(notesCore, "notes_from_a_crazed_researcher", DangerLevel.HE);
+		assertTrue(ledger.beginShift(facility, 20, level.getGameTime(), 2400));
+		var terminal = notesCore.getBlockPos().east(2);
+		moveNearToolTerminal(player, terminal);
+		assertTrue(FacilityStations.useTool(player, terminal, notes));
+		var profile = new PlayerWorkerProfile(player);
+		assertEquals(252, profile.duration());
+		workAt(player, base, workingCore, WorkType.ATTACHMENT);
+		server.tick(11);
+		removeBorrowedToken(player, notes);
+		server.tick(242);
+		assertEquals(280, profile.duration());
+		assertEquals(0, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+		server.tick(26);
+		assertEquals(0, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+		server.tick(1);
+		assertEquals(15, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
+	}
+
+	@Test
+	void behaviorAdjustmentEndsImmediatelyOnlyAfterTheLastValidLease() {
+		var level = server.overworld();
+		var player = server.createPlayer("AdjustmentWorker");
+		var base = new BlockPos(216, -59, 8);
+		var firstCore = prepareAdditionalRoom(player, null, base);
+		var secondCore = prepareAdditionalRoom(player, firstCore, base.offset(0, 0, 16));
+		var first = awaken(firstCore, "behavior_adjustment", DangerLevel.TETH);
+		var second = awaken(secondCore, "behavior_adjustment", DangerLevel.TETH);
+		var ledger = FacilitySavedData.get(server);
+		assertTrue(ledger.beginShift(firstCore.facilityId(), 20, level.getGameTime(), 2400));
+		var firstTerminal = firstCore.getBlockPos().east(2);
+		var secondTerminal = secondCore.getBlockPos().east(2);
+		double movement = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		double attackSpeed = player.getAttributeValue(Attributes.ATTACK_SPEED);
+
+		moveNearToolTerminal(player, firstTerminal);
+		assertTrue(FacilityStations.useTool(player, firstTerminal, first));
+		moveNearToolTerminal(player, secondTerminal);
+		assertTrue(FacilityStations.useTool(player, secondTerminal, second));
+		server.tick(1);
+		moveNearToolTerminal(player, firstTerminal);
+		assertTrue(FacilityStations.useTool(player, firstTerminal, first));
+		assertTrue(player.hasEffect(LcMobEffects.BEHAVIOR_ADJUSTMENT));
+		assertEquals(movement * 1.15, player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.001);
+		assertEquals(attackSpeed * 1.15, player.getAttributeValue(Attributes.ATTACK_SPEED), 0.001);
+		removeBorrowedToken(player, second);
+		ToolBehavior.tick(server, null);
+		assertFalse(player.hasEffect(LcMobEffects.BEHAVIOR_ADJUSTMENT));
+		assertEquals(movement, player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.001);
+		assertEquals(attackSpeed, player.getAttributeValue(Attributes.ATTACK_SPEED), 0.001);
+
+		assertTrue(FacilityStations.useTool(player, firstTerminal, first));
+		server.tick(1);
+		assertTrue(FacilityStations.useTool(player, firstTerminal, first));
+		assertFalse(player.hasEffect(LcMobEffects.BEHAVIOR_ADJUSTMENT));
+	}
+
+	private static void removeBorrowedToken(ServerPlayer player, UUID specimen) {
+		var inventory = player.getInventory();
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			var token = inventory.getItem(slot).get(LcDataComponents.BORROWED_ABNORMALITY_TOOL.get());
+			if (token != null && token.specimen().equals(specimen)) {
+				inventory.removeItemNoUpdate(slot);
+				return;
+			}
+		}
+		throw new AssertionError("Borrowed specimen token is missing");
+	}
+
+	@Test
+	void reinforcementIncreasesActualMeleeAndCrossbowHitDamage() {
+		var level = server.overworld();
+		var random = mock(RandomSource.class);
+		when(random.nextDouble()).thenReturn(0D);
+		var player = server.createPlayer("Reinforcer", random);
+		var base = new BlockPos(120, -59, 8);
+		var core = prepareAdditionalRoom(player, null, base);
+		var faith = awaken(core, "old_faith_and_promise", DangerLevel.ZAYIN);
+		var ledger = FacilitySavedData.get(server);
+		assertTrue(ledger.beginShift(core.facilityId(), 20, level.getGameTime(), 2400));
+		var terminal = core.getBlockPos().east(2);
+		moveNearToolTerminal(player, terminal);
+		var field = base.offset(0, 0, 16);
+		server.loadTickingChunk(field);
+		var shooter = LcEntityTypes.FACILITY_EMPLOYEE.get().create(level, EntitySpawnReason.COMMAND);
+		shooter.setNoAi(true);
+		shooter.setPos(field.getX() + 0.5, field.getY(), field.getZ() + 0.5);
+		assertTrue(level.addFreshEntity(shooter));
+		try {
+			var melee = new ItemStack(EgoWeaponItems.STANDARD_TRAINING_EGO.get());
+			shooter.setItemSlot(EquipmentSlot.MAINHAND, melee.copy());
+			server.tick(1);
+			var plainMelee = meleeDamage(shooter, field);
+			player.setItemSlot(EquipmentSlot.MAINHAND, melee);
+			assertTrue(FacilityStations.useTool(player, terminal, faith));
+			assertEquals(1, melee.get(LcDataComponents.EGO_REINFORCEMENT.get()));
+			shooter.setItemSlot(EquipmentSlot.MAINHAND, melee.copy());
+			server.tick(1);
+			assertTrue(meleeDamage(shooter, field) > plainMelee);
+
+			var crossbow = new ItemStack(EgoWeaponItems.SCREAMING_WEDGE.get());
+			var plainArrow = arrowDamage(shooter, field, crossbow.copy());
+			player.setItemSlot(EquipmentSlot.MAINHAND, crossbow);
+			assertTrue(FacilityStations.useTool(player, terminal, faith));
+			assertEquals(1, crossbow.get(LcDataComponents.EGO_REINFORCEMENT.get()));
+			assertTrue(arrowDamage(shooter, field, crossbow.copy()) > plainArrow);
+		} finally {
+			shooter.discard();
+		}
+	}
+
+	private static float meleeDamage(LivingEntity attacker, BlockPos field) {
+		var target = damageTarget(field.south(2));
+		try {
+			var weapon = EgoWeaponItems.STANDARD_TRAINING_EGO.get();
+			float rationality = LcDamageUtil.getRationality(target);
+			assertTrue(EgoWeaponUtil.damage(attacker, target, weapon,
+					HandAttackAttributeUtil.damage(attacker, InteractionHand.MAIN_HAND), false));
+			return rationality - LcDamageUtil.getRationality(target);
+		} finally {
+			target.discard();
+		}
+	}
+
+	private static float arrowDamage(LivingEntity attacker, BlockPos field, ItemStack stack) {
+		var level = server.overworld();
+		var target = damageTarget(field.south(5));
+		try {
+			attacker.setItemSlot(EquipmentSlot.MAINHAND, stack);
+			server.tick(1);
+			stack.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW))));
+			var crossbow = assertInstanceOf(EgoCrossbowItem.class, stack.getItem());
+			crossbow.performShooting(level, attacker, InteractionHand.MAIN_HAND, stack, 3.15F, 0, target);
+			for (int tick = 0; tick < 8 && target.getHealth() == target.getMaxHealth(); tick++) {
+				server.tick(1);
+			}
+			assertTrue(target.getHealth() < target.getMaxHealth());
+			return target.getMaxHealth() - target.getHealth();
+		} finally {
+			target.discard();
+		}
+	}
+
+	private static LivingEntity damageTarget(BlockPos position) {
+		var level = server.overworld();
+		var target = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+		target.setNoAi(true);
+		target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+		target.setHealth(100);
+		target.setPos(position.getX() + 0.5, position.getY(), position.getZ() + 0.5);
+		assertTrue(level.addFreshEntity(target));
+		return target;
 	}
 
 	private static void moveNearToolTerminal(ServerPlayer player, BlockPos terminal) {

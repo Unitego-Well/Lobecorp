@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.registry.translation;
 
+import java.math.BigDecimal;
+
 public interface CurioPendingTranslationKeys {
 	String HARMONY_SPEED = TranslationRegistry.register(
 			"item.lobecorp.harmony_curios.pending.speed",
@@ -11,8 +13,8 @@ public interface CurioPendingTranslationKeys {
 			"缺定义：定时恢复生命的恢复量与间隔未定义，暂不启用恢复。");
 	String COMPREHENSION_EYE = TranslationRegistry.register(
 			"item.lobecorp.comprehension_eye_curios.pending.effect",
-			"Pending: the eye accessory's special effect and final values are undefined; its model is missing.",
-			"缺定义：理解眼饰的专属效果、最终数值未定义，模型仍缺失。");
+			"Pending: the eye accessory's special effect is undefined; its model is missing.",
+			"缺定义：理解眼饰的专属效果未定义，模型仍缺失。");
 	String COMPREHENSION_BACK_VERSION = TranslationRegistry.register(
 			"item.lobecorp.comprehension_back_curios.pending.version",
 			"Pending: ALEPH version differences are undefined.",
@@ -22,15 +24,16 @@ public interface CurioPendingTranslationKeys {
 			"Pending: employee panic rules are unavailable; current immunity only checks non-depleting health or resource damage.",
 			"缺依赖：员工恐慌系统未接入；当前免伤仅判定生命或对应资源不会耗尽。");
 
-	static String registerWorkAttributes(String key) {
+	String BEAR_PAWS_WORK = TranslationRegistry.register("item.lobecorp.bear_paws_curios.description.0",
+			"Happy Teddy Bear work success rate +10 percentage points.", "对快乐泰迪工作时，成功率 +10 个百分点。");
+
+	static String registerWorkAttributes(String key, double success, double speed) {
 		return TranslationRegistry.register(key,
-				"Modifiers to containment work success rate and work speed are not yet implemented.",
-				"待接入：收容工作成功率／速度属性");
+				"Work success rate " + signed(success) + " percentage points · Work speed " + signed(speed) + " points.",
+				"工作成功率 " + signed(success) + " 个百分点 · 工作速度 " + signed(speed) + " 点。");
 	}
 
-	static String registerWorkSystemDependency(String key) {
-		return TranslationRegistry.register(key,
-				"This effect requires the Abnormality containment work system, which is not yet implemented.",
-				"待接入：依赖尚未实现的异想体收容工作系统");
+	private static String signed(double points) {
+		return (points > 0 ? "+" : "") + BigDecimal.valueOf(points).stripTrailingZeros().toPlainString();
 	}
 }

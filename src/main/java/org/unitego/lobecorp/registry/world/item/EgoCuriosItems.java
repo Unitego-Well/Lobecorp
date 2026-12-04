@@ -49,9 +49,10 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(3)
 					.temperance(3, 3)
+					.work(1.5, 3)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.lamp_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.lamp_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORNET = LcItems.register(REGISTER, "hornet_curios", "Hornet", "黄蜂",
@@ -75,8 +76,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(4)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.heaven_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.heaven_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DIFFRACTION = LcItems.register(REGISTER, "diffraction_curios", "Diffraction", "虚无衍射体",
@@ -130,9 +132,10 @@ public interface EgoCuriosItems {
 					.fortitude(5)
 					.prudence(10)
 					.temperance(-5, -5)
+					.work(-2.5, -5)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.adoration_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.adoration_curios.description.0", -2.5, -5))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> STANDARD_TRAINING_EGO = LcItems.register(REGISTER, "standard_training_ego_curios", "Standard Training Ego", "教学用E.G.O",
@@ -160,9 +163,10 @@ public interface EgoCuriosItems {
 					.slot("head")
 					.enderMask(false)
 					.temperance(2, 2)
+					.work(1, 2)
 					.justice(4, 4, 4)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -172,7 +176,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(4)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkSystemDependency("item.lobecorp.bear_paws_curios.description.0"))
+						CurioPendingTranslationKeys.BEAR_PAWS_WORK)
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORN = LcItems.register(REGISTER, "horn_curios", "Horn", "犄角",
@@ -197,8 +201,9 @@ public interface EgoCuriosItems {
 					.slot("head")
 					.enderMask(false)
 					.temperance(0, 2)
+					.work(0, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.faint_aroma_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.faint_aroma_curios.description.0", 0, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SHEEP_IS_CLOTHING = LcItems.register(REGISTER, "sheep_is_clothing_curios", "Sheep Is Clothing", "羊皮",
@@ -262,8 +267,9 @@ public interface EgoCuriosItems {
 					.fortitude(-4)
 					.prudence(-4)
 					.temperance(10, 10)
+					.work(5, 10)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.black_swan_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.black_swan_curios.description.0", 5, 10))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ENGULFING_DREAM = LcItems.register(REGISTER, "engulfing_dream_curios", "Engulfing Dream", "迷魂梦境",
@@ -295,8 +301,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(4)
 					.temperance(-2, -2)
+					.work(-1, -2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.so_cute_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.so_cute_curios.description.0", -1, -2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BENEDICTION = LcItems.register(REGISTER, "benediction_curios", "Benediction", "祝福",
@@ -306,9 +313,10 @@ public interface EgoCuriosItems {
 					.fortitude(6)
 					.prudence(6)
 					.temperance(6, 6)
+					.work(3, 6)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.benediction_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.benediction_curios.description.0", 3, 6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> COMPREHENSION_EYE = LcItems.register(REGISTER, "comprehension_eye_curios", "Comprehension Eye", "理解",
@@ -318,9 +326,11 @@ public interface EgoCuriosItems {
 					.fortitude(2)
 					.prudence(2)
 					.temperance(2, 2)
+					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.comprehension_eye_curios.description.0", "Pending: the special eye accessory effect is undefined.", "待定义：理解眼饰专属效果。"))
+						TranslationRegistry.register("item.lobecorp.comprehension_eye_curios.description.0", "Pending: the special eye accessory effect is undefined.", "待定义：理解眼饰专属效果。"),
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_eye_curios.description.1", 1, 2))
 					.pending(CurioPendingTranslationKeys.COMPREHENSION_EYE)
 					.factory(EgoCurioItem::new));
 
@@ -329,8 +339,9 @@ public interface EgoCuriosItems {
 					.slot("eye")
 					.enderMask(false)
 					.temperance(3, 3)
+					.work(1.5, 3)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solitude_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solitude_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DA_CAPO = LcItems.register(REGISTER, "da_capo_curios", "Da Capo", "Da Capo",
@@ -338,12 +349,13 @@ public interface EgoCuriosItems {
 					.slot("eye")
 					.enderMask(false)
 					.temperance(4, 4)
+					.work(2, 4)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.0",
 								"While wearing the Silent Orchestra's full E.G.O armor set, absorb all Spirit Damage and recover that much Rationality instead.",
 								"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.da_capo_curios.description.2"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.da_capo_curios.description.2", 2, 4))
 					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
 					.factory(EgoCurioItem::new));
 
@@ -353,10 +365,11 @@ public interface EgoCuriosItems {
 					.slot("eye")
 					.enderMask(false)
 					.temperance(4, 4)
+					.work(2, 4)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
 								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2", 2, 4))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RED_EYES = LcItems.register(REGISTER, "red_eyes_curios", "Red Eyes", "赤瞳",
@@ -364,8 +377,9 @@ public interface EgoCuriosItems {
 					.slot("eye")
 					.enderMask(false)
 					.temperance(3, 3)
+					.work(1.5, 3)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.red_eyes_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.red_eyes_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -400,8 +414,9 @@ public interface EgoCuriosItems {
 					.enderMask(true)
 					.prudence(-2)
 					.temperance(4, 4)
+					.work(2, 4)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.today_is_expression_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.today_is_expression_curios.description.0", 2, 4))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOUND_OF_A_STAR = LcItems.register(REGISTER, "sound_of_a_star_curios", "Sound Of A Star", "新星之声",
@@ -549,10 +564,11 @@ public interface EgoCuriosItems {
 					.slot("neck")
 					.enderMask(false)
 					.temperance(3, 3)
+					.work(1.5, 3)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0",
 								"Periodically restores a small amount of the wearer's health.", "每隔一段时间为佩戴者恢复少量生命值。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.our_galaxy_curios.description.1"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.our_galaxy_curios.description.1", 1.5, 3))
 					.pending(CurioPendingTranslationKeys.OUR_GALAXY_RECOVERY)
 					.factory(EgoCurioItem::new));
 
@@ -576,8 +592,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(10)
 					.temperance(-6, -6)
+					.work(-3, -6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.pleasure_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.pleasure_curios.description.0", -3, -6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> NOISE = LcItems.register(REGISTER, "noise_curios", "Noise", "噪音",
@@ -602,8 +619,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(2)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.logging_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.logging_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> GREEN_STEM = LcItems.register(REGISTER, "green_stem_curios", "Green Stem", "绿色枝干",
@@ -624,8 +642,9 @@ public interface EgoCuriosItems {
 					.slot("brooch")
 					.enderMask(false)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.fragments_from_somewhere_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.fragments_from_somewhere_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> MOONLIGHT = LcItems.register(REGISTER, "moonlight_curios", "Moonlight", "月光",
@@ -635,9 +654,10 @@ public interface EgoCuriosItems {
 					.fortitude(1)
 					.prudence(1)
 					.temperance(1, 1)
+					.work(0.5, 1)
 					.justice(1, 1, 1)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.moonlight_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.moonlight_curios.description.0", 0.5, 1))
 					.factory(EgoCurioItem::new));
 
 	// TODO 依赖尚未实现的异想体收容工作系统。
@@ -664,8 +684,9 @@ public interface EgoCuriosItems {
 					.slot("glove")
 					.enderMask(false)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wrist_cutter_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wrist_cutter_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SPORE = LcItems.register(REGISTER, "spore_curios", "Spore", "荧光菌孢",
@@ -674,8 +695,9 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(5)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.spore_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.spore_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> EXUVIAE = LcItems.register(REGISTER, "exuviae_curios", "Exuviae", "脱落之皮",
@@ -698,8 +720,9 @@ public interface EgoCuriosItems {
 					.slot("glove")
 					.enderMask(false)
 					.temperance(2, 2)
+					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wingbeat_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wingbeat_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<ComprehensionBackCurioItem> COMPREHENSION_BACK = LcItems.register(REGISTER, "comprehension_back_curios", "Comprehension Back", "理解",
@@ -710,10 +733,11 @@ public interface EgoCuriosItems {
 					.fortitude(2)
 					.prudence(2)
 					.temperance(2, 2)
+					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0", "Tentacles automatically attack nearby enemies using the wearer's attack damage.", "触手自动攻击附近敌人，伤害使用佩戴者的攻击属性。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_back_curios.description.1"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_back_curios.description.1", 1, 2))
 					.pending(CurioPendingTranslationKeys.COMPREHENSION_BACK_VERSION)
 					.factory(ComprehensionBackCurioItem::new));
 
@@ -725,9 +749,10 @@ public interface EgoCuriosItems {
 					.fortitude(2)
 					.prudence(2)
 					.temperance(2, 2)
+					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solemn_lament_curios.description.0"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solemn_lament_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> THROUGH_THE_DARK_TWILIGHT = LcItems.register(REGISTER, "through_the_dark_twilight_curios", "Through The Dark Twilight", "破晓",
@@ -738,6 +763,7 @@ public interface EgoCuriosItems {
 					.fortitude(7)
 					.prudence(7)
 					.temperance(7, 7)
+					.work(3.5, 7)
 					.justice(7, 7, 7)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.0",
@@ -745,7 +771,7 @@ public interface EgoCuriosItems {
 								"人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。"),
 						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.1",
 								"Does birdsong still echo through that shadowy forest?", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.through_the_dark_twilight_curios.description.2"))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.through_the_dark_twilight_curios.description.2", 3.5, 7))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> PARADISE_LOST = LcItems.register(REGISTER, "paradise_lost_curios", "Paradise Lost", "失乐园",
@@ -768,28 +794,6 @@ public interface EgoCuriosItems {
 		         List<ICurioComponent> components);
 	}
 
-	record Bonus(double health, double rationality, double breakSpeed, double knockback,
-	                    double movementSpeed, double swimSpeed, double attackSpeed) {
-		public CurioAttributeModifiers modifiers() {
-			var builder = CurioAttributeModifiers.builder();
-			add(builder, Attributes.MAX_HEALTH, health, 1);
-			add(builder, LcAttributes.MAX_RATIONALITY, rationality, 1);
-			add(builder, Attributes.BLOCK_BREAK_SPEED, breakSpeed, 0.02);
-			add(builder, Attributes.ATTACK_KNOCKBACK, knockback, 0.015);
-			add(builder, Attributes.MOVEMENT_SPEED, movementSpeed, 0.001);
-			add(builder, NeoForgeMod.SWIM_SPEED, swimSpeed, 0.01);
-			add(builder, Attributes.ATTACK_SPEED, attackSpeed, 0.01);
-			return builder.build();
-		}
-
-		private static void add(CurioAttributeModifiers.Builder builder, Holder<Attribute> attribute, double value, double scale) {
-			if (value != 0) {
-				builder.addModifier(attribute, new AttributeModifier(Lobecorp.id("ego_curio"), value * scale,
-						AttributeModifier.Operation.ADD_VALUE));
-			}
-		}
-	}
-
 	class CurioBuilder {
 		private String slot;
 		private Boolean enderMask;
@@ -800,6 +804,8 @@ public interface EgoCuriosItems {
 		private double movementSpeed;
 		private double swimSpeed;
 		private double attackSpeed;
+		private double workSuccess;
+		private double workSpeed;
 		private UnaryOperator<Item.Properties> tooltip = UnaryOperator.identity();
 		private final List<ICurioComponent> components = new ArrayList<>();
 
@@ -828,6 +834,12 @@ public interface EgoCuriosItems {
 		public CurioBuilder temperance(double mining, double knockback) {
 			breakSpeed = mining;
 			this.knockback = knockback;
+			return this;
+		}
+
+		public CurioBuilder work(double successPoints, double speedPoints) {
+			workSuccess = successPoints;
+			workSpeed = speedPoints;
 			return this;
 		}
 
@@ -868,13 +880,33 @@ public interface EgoCuriosItems {
 			if (slot == null || enderMask == null) {
 				throw new IllegalStateException("E.G.O curio must declare slot and enderMask");
 			}
-			var modifiers = new Bonus(fortitude, prudence, breakSpeed, knockback, movementSpeed, swimSpeed, attackSpeed)
-					.modifiers();
+			var modifiers = modifiers();
 			var configure = tooltip;
 			var capturedSlot = slot;
 			var capturedComponents = List.copyOf(components);
 			boolean capturedMask = enderMask;
 			return properties -> constructor.create(configure.apply(properties), capturedSlot, modifiers, capturedMask, capturedComponents);
+		}
+
+		private CurioAttributeModifiers modifiers() {
+			var builder = CurioAttributeModifiers.builder();
+			add(builder, Attributes.MAX_HEALTH, fortitude);
+			add(builder, LcAttributes.MAX_RATIONALITY, prudence);
+			add(builder, Attributes.BLOCK_BREAK_SPEED, breakSpeed * 0.02);
+			add(builder, Attributes.ATTACK_KNOCKBACK, knockback * 0.015);
+			add(builder, Attributes.MOVEMENT_SPEED, movementSpeed * 0.001);
+			add(builder, NeoForgeMod.SWIM_SPEED, swimSpeed * 0.01);
+			add(builder, Attributes.ATTACK_SPEED, attackSpeed * 0.01);
+			add(builder, LcAttributes.WORK_SUCCESS_RATE, workSuccess);
+			add(builder, LcAttributes.WORK_SPEED, workSpeed);
+			return builder.build();
+		}
+
+		private static void add(CurioAttributeModifiers.Builder builder, Holder<Attribute> attribute, double points) {
+			if (points != 0) {
+				builder.addModifier(attribute, new AttributeModifier(Lobecorp.id("ego_curio"), points,
+						AttributeModifier.Operation.ADD_VALUE));
+			}
 		}
 	}
 }

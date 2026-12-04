@@ -1,5 +1,11 @@
 # 资源、翻译与数据生成
 
+## 强制 DataGen 边界与手写白名单
+
+目录、语言、标签、配方、战利品、维度、伤害类型、Curios 和常规物品定义等结构化运行 JSON，以 Java 强类型声明为真源，由 `runData` 生成到 `src/generated/resources`。`ResourceDataGenPolicyTest` 检查 `src/main/resources`，禁止新增手写结构化运行 JSON。根目录 `lang/` 是语言生成输入。
+
+模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据可以继续保留为源码资源。后处理着色器声明位于 `assets/lobecorp/post_effect/`，`assets/minecraft/atlases/particles.json` 是客户端图集拼接声明。痕迹载体的无序配方由 `LcRecipeGenerator` 生成，沿用原有材料、产出和配方解锁行为。
+
 ## 玩家骨架与贴图归位（2026-11-15）
 
 公共玩家骨架统一为 `data/lobecorp/geckolib/models/entity/player/player.geo.json`；庄严哀悼、爱与恨、魔弹等玩家动画各自独立位于 `data/lobecorp/geckolib/animations/entity/player/`，不再从 `equipment/player_animator_proxy`、决死之心或脑啡肽私有模型读取公共骨架。模型中的 `lobecorp:player` 保存客户端映射和服务端逻辑挂点，完整说明见[玩家动画](../animation/player-animation.md)。
@@ -59,6 +65,8 @@ PhotonModelOutputConfig 的 14 个 Configurable 标签由 TranslationKeys.PHOTON
 | [ModGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ModGenerator.java)                                                                                                           | GatherData统一添加语言、声音、粒子、物品模型、伤害类型及实体/伤害/技能标签Provider |
 | [TranslationRegistry](../../../src/main/java/org/unitego/lobecorp/registry/translation/TranslationRegistry.java)、[LangHandler](../../../src/main/java/org/unitego/lobecorp/registry/translation/LangHandler.java) | 翻译键与分语言登记表 |
 | [BasicLangGenerator](../../../src/main/java/org/unitego/lobecorp/generator/lang/BasicLangGenerator.java)                                                                                          | 手动条目合并与 LangSet 输出                                          |
+| `AbnormalityCatalogGenerator` | 输出 `data/lobecorp/catalog/abnormalities.json` |
+| `LcRecipeGenerator` | 输出 `data/lobecorp/recipe/anomaly_trace_carrier.json` |
 | [ParticleGenerator](../../../src/main/java/org/unitego/lobecorp/generator/ParticleGenerator.java)、[ItemModelProvider](../../../src/main/java/org/unitego/lobecorp/generator/model/ItemModelProvider.java) | 粒子描述与物品模型生成 |
 
 装备名称与专属说明在所属物品或套装的注册声明中提供。共享的普通攻击和瞄准说明由 `ItemTooltipTranslationKeys` 各登记一次，技能引用对应常量。
@@ -141,7 +149,7 @@ foreach ($category in 'weapon', 'armor', 'curio') {
 
 2026-10-23 将本工作区 `run/client/ldlib2/assets/lobecorp` 的正式 Photon 资源迁入 `src/main/resources/assets/lobecorp`：新增 81 个 `.fx`、`.fxproj`、着色图与材质 NBT；37 个既有贴图／着色器内容完全相同，直接复用。资源 ID 与文件字节保持不变，编辑工程与运行定义一并保留。测试命名空间、`g1_resource_acceptance_20261021` 输入输出和 LDLib2 共享元数据不迁入。
 
-迁移前 118 个文件与 SHA256 清单备份于 `C:/Users/wang_/.codex/visualizations/2026/10/23/01a1669e-b2f3-7ca3-831c-69205680df6c/photon-resource-migration-20261023`；模组目标 118 项哈希全部一致。此项是文件迁移核对，游戏资源加载、视觉及性能验收仍待执行。
+迁移前后 118 项文件核对一致。游戏资源加载、视觉及性能验收仍待执行。
 
 ## 手动语言合并的实际路径
 

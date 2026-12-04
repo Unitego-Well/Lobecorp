@@ -9,6 +9,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +38,12 @@ public class HordeLegacyMembershipTest {
 	private final UUID memberId = UUID.randomUUID();
 	private final Map<UUID, Entity> visible = new HashMap<>();
 	private final ServerLevel level = mock(ServerLevel.class);
-	private final MinecraftServer server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
+	private final MinecraftServer server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE)
+			.defaultAnswer(call -> switch (call.getMethod().getName()) {
+				case "overworld" -> level;
+				case "getAllLevels" -> List.of(level);
+				default -> RETURNS_DEFAULTS.answer(call);
+			}));
 	private HordeRuntime runtime;
 	private HordeSavedData data;
 	private CombatData combat;
@@ -47,8 +54,6 @@ public class HordeLegacyMembershipTest {
 
 	@BeforeEach
 	public void setUp(@TempDir Path directory) {
-		when(server.overworld()).thenReturn(level);
-		when(server.getAllLevels()).thenReturn(List.of(level));
 		when(level.getServer()).thenReturn(server);
 		when(level.dimension()).thenReturn(Level.OVERWORLD);
 		when(level.getDataStorage()).thenReturn(new SavedDataStorage(level, directory, null, null));
@@ -63,14 +68,14 @@ public class HordeLegacyMembershipTest {
 		data.events().put(event.id(), event);
 		allocation = allocation(HordeTargetAssignment.domainKey(Level.OVERWORLD, profile));
 		combat.putFaction(profile.faction(), Set.of());
-		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
+		var target = mock(LivingEntity.class);
 		when(target.level()).thenReturn(level);
 		when(target.getUUID()).thenReturn(targetId);
 		when(target.position()).thenReturn(Vec3.ZERO);
 		when(target.isAlive()).thenReturn(true);
 		when(target.isAttackable()).thenReturn(true);
 		when(target.attackable()).thenReturn(true);
-		when(target.getMaxHealth()).thenReturn(80F);
+		when(target.getAttributeValue(Attributes.MAX_HEALTH)).thenReturn(80D);
 		visible.put(targetId, target);
 		member = member(memberId);
 	}
@@ -82,7 +87,7 @@ public class HordeLegacyMembershipTest {
 	}
 
 	private Mob member(UUID id) {
-		var mob = mock(Mob.class, withSettings().mockMaker(MockMakers.INLINE));
+		var mob = mock(Zombie.class, withSettings().mockMaker(MockMakers.INLINE));
 		when(mob.getUUID()).thenReturn(id);
 		when(mob.level()).thenReturn(level);
 		when(mob.isAlive()).thenReturn(true);

@@ -4,7 +4,7 @@ import org.unitego.lobecorp.world.containment.AbnormalityCatalog;
 
 public final class AbnormalityCatalogTranslationKeys {
 	static {
-		AbnormalityCatalog.builtIn().entries().forEach(AbnormalityCatalogTranslationKeys::register);
+		AbnormalityCatalog.defined().entries().forEach(AbnormalityCatalogTranslationKeys::register);
 	}
 
 	private AbnormalityCatalogTranslationKeys() {}

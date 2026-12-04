@@ -29,6 +29,8 @@ public class ModGenerator {
 
 	private static void server(GatherDataEvent.Client event, CompletableFuture<HolderLookup.Provider> lookupProvider, DataGenerator generator, PackOutput packOutput) {
 		build(event, new CityDimensionGenerator(packOutput));
+		build(event, new AbnormalityCatalogGenerator(packOutput));
+		build(event, new LcRecipeGenerator.Runner(packOutput, lookupProvider));
 		build(event, new CuriosGenerator(packOutput, lookupProvider));
 		var damageTypes = new DamageTypeGenerator(packOutput, lookupProvider);
 		generator.addProvider(true, damageTypes);

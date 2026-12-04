@@ -8,11 +8,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.data.loading.DatagenModLoader;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.world.containment.ToolBehavior.Mode;
 
@@ -47,11 +49,14 @@ public final class AbnormalityCatalog {
 	}
 
 	public static AbnormalityCatalog builtIn() {
-		return BuiltIn.CATALOG;
+		return DatagenModLoader.isRunningDataGen() ? defined() : BuiltIn.CATALOG;
 	}
 
 	private static AbnormalityCatalog load() {
-		var stream = Objects.requireNonNull(AbnormalityCatalog.class.getResourceAsStream(RESOURCE), RESOURCE);
+		var stream = AbnormalityCatalog.class.getResourceAsStream(RESOURCE);
+		if (stream == null) {
+			throw new IllegalStateException("Missing abnormality catalog " + RESOURCE);
+		}
 		try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
 			return read(reader);
 		} catch (IOException exception) {
@@ -59,8 +64,15 @@ public final class AbnormalityCatalog {
 		}
 	}
 
+	public static AbnormalityCatalog defined() {
+		return read(AbnormalityCatalogEntries.createJson());
+	}
+
 	public static AbnormalityCatalog read(Reader reader) {
-		var root = JsonParser.parseReader(reader).getAsJsonObject();
+		return read(JsonParser.parseReader(reader).getAsJsonObject());
+	}
+
+	public static AbnormalityCatalog read(JsonObject root) {
 		if (integer(root, "schema_version", 1) != 1) {
 			throw new IllegalArgumentException("Unsupported abnormality catalog schema");
 		}

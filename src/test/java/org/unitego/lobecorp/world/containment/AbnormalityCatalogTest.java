@@ -2,17 +2,30 @@ package org.unitego.lobecorp.world.containment;
 
 import com.google.gson.JsonParser;
 import com.google.gson.JsonObject;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.generator.SourceTree;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
+import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.lobecorp.registry.world.item.TestItems;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,29 +41,94 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbnormalityCatalogTest {
 	@Test
-	void builtInContentsMatchIndependentRosterAndNativeRegistry() throws IOException {
-		var stream = Objects.requireNonNull(getClass().getResourceAsStream("/containment/expected-abnormalities.json"));
-		try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-			var expected = JsonParser.parseReader(reader).getAsJsonObject();
-			var catalog = AbnormalityCatalog.builtIn();
-			assertRoster(catalog, expected);
-			assertEquals(expected.keySet(), LcAbnormalities.definitionKeys().stream()
-					.map(key -> key.identifier().getPath()).collect(Collectors.toSet()));
-			for (var entry : catalog.entries()) {
-				if (!Set.of("training_rabbits", "the_queen_of_hatred").contains(entry.id())) {
-					continue;
+	void generatedCatalogMatchesJavaDefinitions() throws IOException {
+		var path = SourceTree.resolve(Path.of("src/generated/resources/data/lobecorp/catalog/abnormalities.json"));
+		assertTrue(Files.isRegularFile(path), "Run DataGen to generate " + path);
+		try (var reader = Files.newBufferedReader(path)) {
+			var generated = JsonParser.parseReader(reader).getAsJsonObject();
+			var defined = JsonParser.parseString(AbnormalityCatalogEntries.createJson().toString()).getAsJsonObject();
+			assertEquals(defined, generated);
+			for (var element : generated.getAsJsonArray("entries")) {
+				var entry = element.getAsJsonObject();
+				if ("TOOL".equals(entry.get("kind").getAsString())) {
+					assertEquals(0, entry.getAsJsonObject("work").get("reveal_points").getAsLong(), entry.get("id").getAsString());
 				}
-				assertEquals(1, entry.equipment().weapons().size());
-				assertEquals(3, entry.equipment().armorPieces().size());
-				assertEquals(0, entry.equipment().armorSuits().size());
-				assertEquals(1, entry.equipment().curios().size());
 			}
+		}
+	}
+
+	@Test
+	void builtInContentsMatchDefinitionsAndNativeRegistry() {
+		var catalog = AbnormalityCatalog.builtIn();
+		var ids = AbnormalityCatalog.defined().entries().stream().map(AbnormalityCatalog.Entry::id).collect(Collectors.toSet());
+		assertEquals(85, catalog.entries().size());
+		var validation = catalog.validate(ids);
+		assertTrue(validation.valid(), validation::toString);
+		assertEquals(ids, LcAbnormalities.definitionKeys().stream()
+				.map(key -> key.identifier().getPath()).collect(Collectors.toSet()));
+		assertEquals(2, validation.nativeIndex().size());
+		for (var entry : catalog.entries()) {
+			entry.definition().appearance().ifPresent(id ->
+					assertTrue("minecraft".equals(id.getNamespace()) && BuiltInRegistries.ENTITY_TYPE.getOptional(id)
+							.filter(type -> type.getCategory() != MobCategory.MISC).isPresent(), () -> entry.id() + ": " + id));
 		}
 		assertEquals("training_rabbits", LcAbnormalities.findByEntityType(AbnormalitieEntityTypes.TRAINING_RABBITS.get())
 				.orElseThrow().identifier().getPath());
 		assertEquals("the_queen_of_hatred", LcAbnormalities.findByEntityType(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get())
 				.orElseThrow().identifier().getPath());
 		assertTrue(LcAbnormalities.findByEntityType(EntityType.PIG).isEmpty());
+	}
+
+	@Test
+	void nativeDefinitionsKeepTheirExactEquipment() {
+		var entries = AbnormalityCatalog.builtIn().entries().stream()
+				.collect(Collectors.toMap(AbnormalityCatalog.Entry::id, AbnormalityCatalog.Entry::equipment));
+		var rabbits = entries.get("training_rabbits");
+		assertEquals(List.of(EgoWeaponItems.STANDARD_TRAINING_EGO.getId()), rabbits.weapons());
+		assertEquals(List.of(EgoArmorItems.STANDARD_TRAINING_EGO_CHESTPLATE.getId(),
+				EgoArmorItems.STANDARD_TRAINING_EGO_LEGGINGS.getId(), EgoArmorItems.STANDARD_TRAINING_EGO_BOOTS.getId()), rabbits.armorPieces());
+		assertEquals(List.of(EgoCuriosItems.STANDARD_TRAINING_EGO.getId()), rabbits.curios());
+		assertTrue(rabbits.armorSuits().isEmpty());
+
+		var queen = entries.get("the_queen_of_hatred");
+		assertEquals(List.of(EgoWeaponItems.IN_THE_NAME_OF_LOVE_AND_HATE.getId()), queen.weapons());
+		assertEquals(List.of(EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_CHESTPLATE.getId(),
+				EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_LEGGINGS.getId(), EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_BOOTS.getId()), queen.armorPieces());
+		assertEquals(List.of(EgoCuriosItems.IN_THE_NAME_OF_LOVE_AND_HATE.getId()), queen.curios());
+		assertTrue(queen.armorSuits().isEmpty());
+	}
+
+	@Test
+	void builtInEquipmentCoversRegisteredAbnormalityEquipmentExactlyOnce() {
+		var weapons = new HashSet<Identifier>();
+		var armor = new HashSet<Identifier>();
+		var curios = new HashSet<Identifier>();
+		for (var entry : AbnormalityCatalog.builtIn().entries()) {
+			var equipment = entry.equipment();
+			addUnique(weapons, equipment.weapons());
+			addUnique(armor, equipment.armorPieces());
+			addUnique(curios, equipment.curios());
+			assertTrue(equipment.armorSuits().isEmpty(), entry.id());
+		}
+		assertEquals(66, weapons.size());
+		assertEquals(189, armor.size());
+		assertEquals(70, curios.size());
+		assertEquals(registeredExcept(EgoWeaponItems.REGISTER, Set.of(
+				"detonating_baton_weapon", "comprehension_teth_weapon", "comprehension_he_weapon")), weapons);
+		assertEquals(registeredExcept(EgoArmorItems.REGISTER, Set.of()), armor);
+		assertEquals(registeredExcept(EgoCuriosItems.REGISTER, Set.of("comprehension_eye_curios", "comprehension_back_curios")), curios);
+		assertFalse(weapons.contains(TestItems.SUSPENDED_BELL.getId()));
+	}
+
+	private static Set<Identifier> registeredExcept(DeferredRegister.Items items, Set<String> excluded) {
+		return items.getEntries().stream().map(DeferredHolder::getId)
+				.filter(id -> !excluded.contains(id.getPath())).collect(Collectors.toSet());
+	}
+
+	private static void addUnique(Set<Identifier> registered, List<Identifier> equipment) {
+		for (var id : equipment) {
+			assertTrue(registered.add(id), () -> "Duplicate equipment association: " + id);
+		}
 	}
 
 	@Test

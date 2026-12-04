@@ -203,7 +203,7 @@ public class WorkSession {
 			return false;
 		}
 
-		clock.advance(true);
+		clock.advance(true, profile.duration());
 		var position = targetPosition(opportunity(), target).orElse(null);
 		if (player instanceof ServerPlayer serverPlayer && type == WorkType.REPRESSION && position != null) {
 			var focus = target == null ? position.getCenter() : target.getEyePosition();
@@ -228,7 +228,7 @@ public class WorkSession {
 			} else {
 				negative++;
 				if (!assisted) {
-					WorkRetaliation.apply(player, target, definition.retaliationDamage());
+					WorkRetaliation.apply(player, target, definition.retaliationDamage(), facility);
 				}
 			}
 

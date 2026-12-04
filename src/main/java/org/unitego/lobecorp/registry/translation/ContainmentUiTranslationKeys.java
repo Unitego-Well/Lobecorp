@@ -56,6 +56,8 @@ public interface ContainmentUiTranslationKeys {
 	String EMPLOYEE_HIRE = register("screen.lobecorp.containment.employee_hire", "Hire employee (8 emeralds)", "招募员工（8 颗绿宝石）");
 	String EMPLOYEE_ASSIGN = register("screen.lobecorp.containment.employee_assign", "Assign %s · %s", "分配 %s · %s");
 	String EMPLOYEE_LOG = register("screen.lobecorp.containment.employee_log", "%s · %s · %s positive boxes · %s", "%s · %s · %s 个正能量盒 · %s");
+	String WORK_CURIO_GIFT = register("screen.lobecorp.containment.work_curio_gift",
+			"%s granted you %s.", "%s 赐予了你 %s。");
 	String NO_SPECIMEN = register("screen.lobecorp.containment.no_specimen", "No specimen", "无标本");
 	String MONITOR = register("screen.lobecorp.containment.monitor", "%s · %s", "%s · %s");
 	String CONTAINED = register("screen.lobecorp.containment.contained", "Contained", "已收容");

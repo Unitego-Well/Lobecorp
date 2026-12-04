@@ -13,17 +13,27 @@ public final class SpecimenBehaviorState {
 	public static final Codec<SpecimenBehaviorState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			UUIDUtil.CODEC.optionalFieldOf("holder").forGetter(SpecimenBehaviorState::holder),
 			NON_NEGATIVE_LONG.optionalFieldOf("version", 0L).forGetter(SpecimenBehaviorState::version),
-			NON_NEGATIVE_LONG.optionalFieldOf("started", 0L).forGetter(SpecimenBehaviorState::started)
+			NON_NEGATIVE_LONG.optionalFieldOf("started", 0L).forGetter(SpecimenBehaviorState::started),
+			Codec.intRange(0, 3).optionalFieldOf("charge", 0).forGetter(SpecimenBehaviorState::charge),
+			NON_NEGATIVE_LONG.optionalFieldOf("cooldown_until", 0L).forGetter(SpecimenBehaviorState::cooldownUntil)
 	).apply(instance, SpecimenBehaviorState::new));
 
 	private final Optional<UUID> holder;
 	private final long version;
 	private final long started;
+	private final int charge;
+	private final long cooldownUntil;
 
 	public SpecimenBehaviorState(Optional<UUID> holder, long version, long started) {
+		this(holder, version, started, 0, 0);
+	}
+
+	public SpecimenBehaviorState(Optional<UUID> holder, long version, long started, int charge, long cooldownUntil) {
 		this.holder = holder;
 		this.version = version;
 		this.started = started;
+		this.charge = charge;
+		this.cooldownUntil = cooldownUntil;
 	}
 
 	public static SpecimenBehaviorState empty() {
@@ -42,7 +52,15 @@ public final class SpecimenBehaviorState {
 		return started;
 	}
 
+	public int charge() {
+		return charge;
+	}
+
+	public long cooldownUntil() {
+		return cooldownUntil;
+	}
+
 	public SpecimenBehaviorState clearHolder() {
-		return new SpecimenBehaviorState(Optional.empty(), version, 0);
+		return new SpecimenBehaviorState(Optional.empty(), version, 0, charge, cooldownUntil);
 	}
 }

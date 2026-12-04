@@ -553,6 +553,61 @@ public class FacilitySavedData extends SavedData {
 		changed();
 	}
 
+	public boolean recordToolEnergy(UUID facilityId, long energy) {
+		var facility = facilities.get(facilityId);
+		if (facility == null || !facility.shiftActive || energy <= 0 || facility.pendingShiftEnergy > Long.MAX_VALUE - energy) {
+			return false;
+		}
+		facility.pendingShiftEnergy += energy;
+		changed();
+		return true;
+	}
+
+	public boolean hasActiveMeltdowns(UUID facilityId, long now) {
+		var facility = facilities.get(facilityId);
+		return facility != null && facility.specimens.values().stream().anyMatch(specimen -> activeMeltdown(specimen, now));
+	}
+
+	public boolean tryRewindMeltdowns(UUID facilityId, UUID clockId, SpecimenData expected, SpecimenData replacement, long now) {
+		var facility = facilities.get(facilityId);
+		var clock = facility == null ? null : facility.specimens.get(clockId);
+		if (clock == null || !facility.shiftActive || clock.state() != SpecimenState.CONTAINED
+				|| clock.claimVersion() != expected.claimVersion() || !clock.definition().equals(replacement.definition())
+				|| !hasActiveMeltdowns(facilityId, now)) {
+			return false;
+		}
+		facility.specimens.put(clockId, replacement.withClaimVersion(revision + 1));
+		facility.specimens.replaceAll((id, specimen) -> activeMeltdown(specimen, now) ? specimen.withMeltdown(0) : specimen);
+		changed();
+		return true;
+	}
+
+	private static boolean activeMeltdown(SpecimenData specimen, long now) {
+		return specimen.state() == SpecimenState.CONTAINED && specimen.meltdownExpireGameTime() > now;
+	}
+
+	public boolean recordToolObservation(UUID facilityId, ResourceKey<AbnormalityDefinition> species, long maxPoints) {
+		var facility = facilities.get(facilityId);
+		var definition = definitions.apply(species);
+		if (facility == null || !facility.shiftActive || definition == null || definition.toolBehavior().isEmpty() || maxPoints <= 0) {
+			return false;
+		}
+
+		var research = facility.research(species);
+		long remaining = maxPoints;
+		for (var stage : definition.researchStages()) {
+			if (research.archiveStages().contains(stage.id())) {
+				remaining -= Math.min(remaining, stage.requiredPoints());
+			}
+		}
+		if (research.points() >= remaining) {
+			return false;
+		}
+		facility.research.put(species, research.award(1));
+		changed();
+		return true;
+	}
+
 	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
 	                             int positiveBoxes, int qliphothDelta) {
 		return trySettleWork(facilityId, unitId, specimenId, expectedClaimVersion, positiveBoxes, qliphothDelta, 0, false);

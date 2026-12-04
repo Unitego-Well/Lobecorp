@@ -7,6 +7,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -23,6 +24,8 @@ public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
 	DeferredHolder<DataComponentType<?>, DataComponentType<BorrowedToolData>> BORROWED_ABNORMALITY_TOOL = register(
 			"borrowed_abnormality_tool", BorrowedToolData.CODEC, BorrowedToolData.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> EGO_REINFORCEMENT = register(
+			"ego_reinforcement", Codec.intRange(0, 3), ByteBufCodecs.VAR_INT);
 	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = register(

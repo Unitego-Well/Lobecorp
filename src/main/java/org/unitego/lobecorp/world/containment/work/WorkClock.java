@@ -3,8 +3,10 @@ package org.unitego.lobecorp.world.containment.work;
 import java.util.function.BooleanSupplier;
 
 public class WorkClock {
-	private final int duration;
-	private int elapsed;
+	private static final double ROUNDING_TOLERANCE = 1.0e-9;
+	private int duration;
+	private int ticksAtCurrentSpeed;
+	private double previousProgress;
 	private boolean paused;
 
 	public WorkClock(int duration) {
@@ -12,14 +14,26 @@ public class WorkClock {
 	}
 
 	public void advance(boolean valid) {
+		advance(valid, duration);
+	}
+
+	public void advance(boolean valid, int currentDuration) {
 		paused = !valid;
-		if (valid && elapsed < duration) {
-			elapsed++;
+		if (!valid) {
+			return;
+		}
+		if (currentDuration != duration) {
+			previousProgress = progress();
+			ticksAtCurrentSpeed = 0;
+			duration = currentDuration;
+		}
+		if (progress() < 1 - ROUNDING_TOLERANCE) {
+			ticksAtCurrentSpeed++;
 		}
 	}
 
 	public int elapsed() {
-		return elapsed;
+		return Math.min(duration, (int) Math.floor(previousProgress * duration + ROUNDING_TOLERANCE) + ticksAtCurrentSpeed);
 	}
 
 	public int duration() {
@@ -31,7 +45,14 @@ public class WorkClock {
 	}
 
 	public int boxesDue(int total) {
-		return (int) ((long) elapsed * total / duration);
+		if (previousProgress == 0) {
+			return (int) ((long) ticksAtCurrentSpeed * total / duration);
+		}
+		return Math.min(total, (int) Math.floor(progress() * total + ROUNDING_TOLERANCE));
+	}
+
+	private double progress() {
+		return previousProgress + (double) ticksAtCurrentSpeed / duration;
 	}
 
 	public int center(int index, int count) {
@@ -40,6 +61,7 @@ public class WorkClock {
 
 	public boolean inWindow(int index, int count, int ticksBefore, int ticksAfter) {
 		int center = center(index, count);
+		int elapsed = elapsed();
 		return !paused && elapsed >= center - ticksBefore && elapsed < center + ticksAfter;
 	}
 

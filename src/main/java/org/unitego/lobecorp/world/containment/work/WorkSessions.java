@@ -2,11 +2,15 @@ package org.unitego.lobecorp.world.containment.work;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
 import org.unitego.lobecorp.events.ContainmentEvents;
@@ -17,6 +21,7 @@ import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.containment.AbnormalityTrait;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
@@ -36,6 +41,7 @@ import java.util.UUID;
 public class WorkSessions {
 	private static final double QUEUE_RANGE_SQUARED = 36;
 	private static final int HUD_SYNC_INTERVAL = 5;
+	private static final double CURIO_GIFT_CHANCE = 0.05;
 	private static final Map<MinecraftServer, Map<UUID, WorkSession>> SERVERS = new HashMap<>();
 
 	public static boolean queue(ServerPlayer player, UUID unitId, WorkType workType) {
@@ -289,8 +295,22 @@ public class WorkSessions {
 			var data = FacilitySavedData.get(server);
 			var level = server.getLevel(session.core.dimension());
 			var core = level == null ? null : coreAt(level, session.core, session.unit);
-			if (!settle(server, data, session, player, server.overworld().getGameTime(),
-					core != null && core.hasPoweredSuppressor(level))) {
+			boolean settled = settle(server, data, session, player, server.overworld().getGameTime(),
+					core != null && core.hasPoweredSuppressor(level));
+			if (player != null && level != null) {
+				var gift = selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom());
+				if (!gift.isEmpty()) {
+					var recipient = player instanceof ServerPlayer worker ? worker : server.getPlayerList().getPlayer(session.supervisor);
+					var species = session.expected.definition().identifier();
+					var message = Component.translatable(ContainmentUiTranslationKeys.WORK_CURIO_GIFT,
+							Component.translatable("abnormality." + species.getNamespace() + "." + species.getPath() + ".name"),
+							gift.getHoverName());
+					if (deliverCurioGift(level, player, recipient, session.supervisor, gift) && recipient != null) {
+						recipient.sendSystemMessage(message);
+					}
+				}
+			}
+			if (!settled) {
 				phase = Phase.CANCELLED;
 			}
 		}
@@ -307,6 +327,31 @@ public class WorkSessions {
 						Component.translatable(ContainmentUiTranslationKeys.employeePhase(phase))));
 			}
 		}
+	}
+
+	static ItemStack selectCurioGift(Phase phase, boolean settled, int positiveBoxes,
+	                                AbnormalityDefinition definition, RandomSource random) {
+		var curios = definition.equipment().curios();
+		if (phase != Phase.COMPLETED || !settled || positiveBoxes * 2L < definition.boxCount()
+				|| curios.isEmpty() || random.nextDouble() >= CURIO_GIFT_CHANCE) {
+			return ItemStack.EMPTY;
+		}
+		return BuiltInRegistries.ITEM.getOptional(curios.get(random.nextInt(curios.size())))
+				.map(ItemStack::new).orElse(ItemStack.EMPTY);
+	}
+
+	static boolean deliverCurioGift(ServerLevel level, LivingEntity worker, @Nullable ServerPlayer recipient,
+	                               UUID supervisorId, ItemStack gift) {
+		if (recipient != null) {
+			var inventory = recipient.getInventory();
+			if ((inventory.getFreeSlot() >= 0 || inventory.getSlotWithRemainingSpace(gift) >= 0) && inventory.add(gift)) {
+				return true;
+			}
+		}
+		var drop = new ItemEntity(level, worker.getX(), worker.getY(), worker.getZ(), gift);
+		drop.setDefaultPickUpDelay();
+		drop.setTarget(supervisorId);
+		return level.addFreshEntity(drop);
 	}
 
 	static boolean settle(MinecraftServer server, FacilitySavedData data, WorkSession session,

@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry.world.containment;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
@@ -18,6 +19,8 @@ import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog.Kind;
+import org.unitego.lobecorp.world.containment.CatalogResearch;
+import org.unitego.lobecorp.world.containment.ToolBehavior.Effect;
 import org.unitego.lobecorp.world.containment.ToolBehavior.Mode;
 
 import java.util.ArrayList;
@@ -421,7 +424,7 @@ public final class AbnormalityCatalogEntries {
 				.standIn(EntityType.VEX, 0.9F)
 				.work(0, 15, 0)
 				.retaliation(LcDamageType.PHYSICS, 8.0F)
-				.tool(Mode.BORROWED, 2400, "state.notes_from_a_crazed_researcher", 0.0F));
+				.tool(Mode.BORROWED, 2400, "state.notes_from_a_crazed_researcher", Effect.RESEARCH_NOTES));
 		builders.add(entry("flesh_idol", "T-09-79", "wiki_catalog", "Flesh Idol", "血肉偶像", DangerLevel.WAW, Kind.TOOL)
 				.standIn(EntityType.HUSK, 1.0F)
 				.work(0, 20, 0)
@@ -434,7 +437,7 @@ public final class AbnormalityCatalogEntries {
 		builders.add(entry("mirror_of_adjustment", "O-09-81", "wiki_catalog", "Mirror of Adjustment", "转性魔镜", DangerLevel.ZAYIN, Kind.TOOL)
 				.standIn(EntityType.ALLAY, 0.95F)
 				.work(0, 8, 0)
-				.tool(Mode.INSTANT, 0, null, 0.0F));
+				.tool(Mode.INSTANT, 0, null, Effect.MIRROR_OF_ADJUSTMENT));
 		builders.add(entry("shelter_from_the_27th_of_march", "T-09-82", "wiki_catalog", "Shelter from the 27th of March", "3月27日的避难所", DangerLevel.HE, Kind.TOOL)
 				.standIn(EntityType.SHULKER, 1.0F)
 				.work(0, 15, 0)
@@ -458,7 +461,7 @@ public final class AbnormalityCatalogEntries {
 				.standIn(EntityType.SHULKER, 1.0F)
 				.work(0, 8, 0)
 				.retaliation(LcDamageType.PHYSICS, 10.0F)
-				.tool(Mode.CHANNELLED, 600, "state.we_can_change_anything", 0.0F));
+				.tool(Mode.CHANNELLED, 600, "state.we_can_change_anything", Effect.WE_CAN_CHANGE_ANYTHING));
 		builders.add(entry("express_train_to_hell", "T-09-86", "wiki_catalog", "Express Train to Hell", "黄泉列车", DangerLevel.WAW, Kind.TOOL)
 				.standIn(EntityType.RAVAGER, 0.85F)
 				.work(0, 20, 0)
@@ -489,11 +492,11 @@ public final class AbnormalityCatalogEntries {
 		builders.add(entry("skin_prophecy", "T-09-90", "wiki_catalog", "Skin Prophecy", "人皮启示录", DangerLevel.TETH, Kind.TOOL)
 				.standIn(EntityType.SHEEP, 0.85F)
 				.work(0, 10, 0)
-				.tool(Mode.INSTANT, 0, null, 0.0F));
+				.tool(Mode.INSTANT, 0, null, Effect.SKIN_PROPHECY));
 		builders.add(entry("portrait_of_another_world", "O-09-91", "wiki_catalog", "Portrait of Another World", "异世的肖像", DangerLevel.HE, Kind.TOOL)
 				.standIn(EntityType.ZOMBIE_VILLAGER, 0.95F)
 				.work(0, 15, 0)
-				.tool(Mode.INSTANT, 0, null, 0.0F));
+				.tool(Mode.INSTANT, 0, null, Effect.PORTRAIT_OF_ANOTHER_WORLD));
 		builders.add(entry("todays_shy_look", "O-01-92", "wiki_catalog", "Today's Shy Look", "今天也很害羞", DangerLevel.TETH, Kind.MANAGEMENT)
 				.standIn(EntityType.BOGGED, 0.95F)
 				.preferences(0.5, 0.5, 0.55, 0.5)
@@ -511,7 +514,7 @@ public final class AbnormalityCatalogEntries {
 				.standIn(EntityType.ARMADILLO, 1.0F)
 				.work(0, 8, 0)
 				.retaliation(LcDamageType.PHYSICS, 6.0F)
-				.tool(Mode.CHANNELLED, 400, "state.you_must_be_happy", 0.0F));
+				.tool(Mode.CHANNELLED, 400, "state.you_must_be_happy", Effect.YOU_MUST_BE_HAPPY));
 		builders.add(entry("luminous_bracelet", "O-09-95", "wiki_catalog", "Luminous Bracelet", "荧光手镯", DangerLevel.TETH, Kind.TOOL)
 				.standIn(EntityType.GLOW_SQUID, 0.8F)
 				.work(0, 10, 0)
@@ -521,11 +524,11 @@ public final class AbnormalityCatalogEntries {
 				.standIn(EntityType.VEX, 0.85F)
 				.work(0, 10, 0)
 				.retaliation(LcDamageType.SPIRIT, 4.0F)
-				.tool(Mode.BORROWED, 2400, "state.behavior_adjustment", 0.0F));
+				.tool(Mode.BORROWED, 2400, "state.behavior_adjustment", Effect.BEHAVIOR_ADJUSTMENT));
 		builders.add(entry("old_faith_and_promise", "T-09-97", "wiki_catalog", "Old Faith and Promise", "古老的信念与承诺", DangerLevel.ZAYIN, Kind.TOOL)
 				.standIn(EntityType.FROG, 1.1F)
 				.work(0, 8, 0)
-				.tool(Mode.INSTANT, 0, null, 0.0F));
+				.tool(Mode.INSTANT, 0, null, Effect.OLD_FAITH_AND_PROMISE));
 		builders.add(entry("porccubus", "O-02-98", "wiki_catalog", "Porccubus", "棘刺公交", DangerLevel.HE, Kind.MANAGEMENT)
 				.standIn(EntityType.SNIFFER, 0.85F)
 				.escapable(true)
@@ -571,7 +574,7 @@ public final class AbnormalityCatalogEntries {
 		builders.add(entry("backward_clock", "D-09-104", "wiki_backer", "Backward Clock", "回溯之钟", DangerLevel.WAW, Kind.TOOL)
 				.standIn(EntityType.STRIDER, 0.9F)
 				.work(0, 20, 0)
-				.tool(Mode.INSTANT, 0, null, 0.0F));
+				.tool(Mode.INSTANT, 0, null, Effect.BACKWARD_CLOCK));
 		builders.add(entry("il_pianto_della_luna", "D-01-105", "wiki_backer", "Il Pianto della Luna", "月光女神", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.SKELETON_HORSE, 0.95F)
 				.escapable(true)
@@ -653,6 +656,7 @@ public final class AbnormalityCatalogEntries {
 		private long durationTicks;
 		private @Nullable String stateTagPath;
 		private float toolHeal;
+		private Effect toolEffect = Effect.NONE;
 		private boolean hasEquipment;
 		private final List<DeferredItem<? extends Item>> weapons = new ArrayList<>();
 		private @Nullable Suit armorSuit;
@@ -743,6 +747,11 @@ public final class AbnormalityCatalogEntries {
 			this.stateTagPath = stateTagPath;
 			this.toolHeal = heal;
 			return this;
+		}
+
+		private EntryBuilder tool(Mode mode, long durationTicks, @Nullable String stateTagPath, Effect effect) {
+			this.toolEffect = Objects.requireNonNull(effect);
+			return tool(mode, durationTicks, stateTagPath, 0.0F);
 		}
 
 		@SafeVarargs
@@ -852,6 +861,9 @@ public final class AbnormalityCatalogEntries {
 				if (toolHeal > 0.0F) {
 					addAmount(tool, "heal", toolHeal);
 				}
+				if (toolEffect != Effect.NONE) {
+					tool.addProperty("effect", toolEffect.name());
+				}
 				entry.add("tool", tool);
 			}
 			if (hasEquipment) {
@@ -877,6 +889,10 @@ public final class AbnormalityCatalogEntries {
 				equipment.add("curios", curiosJson);
 				entry.add("equipment", equipment);
 			}
+			List<Identifier> armor = armorSuit == null ? List.of()
+					: List.of(armorSuit.chestplate().getId(), armorSuit.leggings().getId(), armorSuit.boots().getId());
+			CatalogResearch.write(entry, id, kind, dangerLevel, boxes, revealPoints == null ? 1 : revealPoints,
+					armor, weapons.stream().map(DeferredItem::getId).toList());
 			return entry;
 		}
 

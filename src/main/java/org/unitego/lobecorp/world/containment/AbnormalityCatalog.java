@@ -8,6 +8,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.data.loading.DatagenModLoader;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
@@ -17,6 +19,11 @@ import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.world.containment.ToolBehavior.Mode;
+import org.unitego.lobecorp.world.containment.ToolBehavior.Effect;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition.ArchiveSection;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Blueprint;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Ingredient;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition.ResearchStage;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -139,6 +146,7 @@ public final class AbnormalityCatalog {
 			if (entry.kind == null || entry.source.isBlank() || entry.traitIds.stream().anyMatch(id -> !id.equals("heal_worker"))) {
 				definitions.add(entry.id);
 			}
+			entry.validateResearch(checkRegistries, definitions);
 			entry.nativeEntity.ifPresent(id -> {
 				boolean first = nativeEntities.add(id);
 				if (!first) {
@@ -274,10 +282,14 @@ public final class AbnormalityCatalog {
 		private final List<String> linkedIds;
 		private final boolean hasTool;
 		private final @Nullable Mode mode;
+		private final @Nullable Effect effect;
 		private final long duration;
 		private final @Nullable Identifier stateTag;
 		private final float healing;
 		private final AbnormalityEquipment equipment;
+		private final List<ResearchStage> researchStages;
+		private final Map<Identifier, Blueprint> blueprints;
+		private final Set<Identifier> blueprintItems;
 
 		private Entry(JsonObject value) {
 			id = Lobecorp.id(value.get("id").getAsString()).getPath();
@@ -326,12 +338,17 @@ public final class AbnormalityCatalog {
 			hasTool = value.has("tool") && !value.get("tool").isJsonNull();
 			var tool = object(value, "tool");
 			mode = enumValue(Mode.class, text(tool, "mode", ""));
+			effect = enumValue(Effect.class, text(tool, "effect", Effect.NONE.name()));
 			duration = longInteger(tool, "duration_ticks", 0);
 			stateTag = optionalText(tool, "state_tag").map(Identifier::parse).orElse(null);
 			healing = number(tool, "heal", 0).floatValue();
 			var loot = object(value, "equipment");
 			equipment = new AbnormalityEquipment(ids(loot, "weapons"), ids(loot, "armor_pieces"),
 					ids(loot, "armor_suits"), ids(loot, "curios"));
+			researchStages = readResearch(value);
+			var items = new LinkedHashSet<Identifier>();
+			blueprints = readBlueprints(value, items);
+			blueprintItems = Set.copyOf(items);
 			if (!Float.isFinite(scale) || scale <= 0 || boxes <= 0 || counter < 0 || revealPoints < 0) {
 				throw new IllegalArgumentException("Invalid abnormality values for " + id);
 			}
@@ -348,9 +365,16 @@ public final class AbnormalityCatalog {
 		public Optional<String> disguiseEnglish() { return disguiseEnglish; }
 		public Optional<String> disguiseChinese() { return disguiseChinese; }
 		public Optional<Mode> toolMode() { return Optional.ofNullable(mode); }
+		public Optional<Effect> toolEffect() { return Optional.ofNullable(effect).filter(value -> value != Effect.NONE); }
 		public Optional<Identifier> nativeEntity() { return nativeEntity; }
 		public AbnormalityEquipment equipment() { return equipment; }
 		public List<String> linkedIds() { return linkedIds; }
+		public double preference(WorkType type) { return preferences.baseChance(type); }
+		public int counter() { return counter; }
+		public Map<LcDamageType, Float> retaliation() { return retaliation; }
+		public boolean escapable() { return escapable; }
+		public long duration() { return duration; }
+		public float healing() { return healing; }
 
 		public String key(String field) {
 			return "abnormality.lobecorp." + id + "." + field;
@@ -360,7 +384,7 @@ public final class AbnormalityCatalog {
 			if (kind != Kind.TOOL) {
 				return !hasTool;
 			}
-			return hasTool && !escapable && !wildEligible && mode != null
+			return hasTool && !escapable && !wildEligible && mode != null && effect != null && effect.supports(mode)
 					&& (mode == Mode.INSTANT ? duration == 0 : duration > 0)
 					&& Float.isFinite(healing) && healing >= 0;
 		}
@@ -369,19 +393,84 @@ public final class AbnormalityCatalog {
 			Supplier<? extends EntityType<?>> type = nativeEntity
 					.<Supplier<? extends EntityType<?>>>map(entity -> () -> BuiltInRegistries.ENTITY_TYPE.getOptional(entity).orElseThrow())
 					.orElse(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY);
-			var reveal = new AbnormalityDefinition.ResearchStage(Lobecorp.id(id + "/identity"), revealPoints, Set.of(),
-					Map.of(AbnormalityDefinition.ArchiveSection.NAME, List.of(key("name"))));
 			var traits = traitIds.stream().map(trait -> {
 				if (!trait.equals("heal_worker")) {
 					throw new IllegalArgumentException("Unknown abnormality trait " + trait);
 				}
 				return healingTrait(1);
 			}).toList();
-			var tool = hasTool ? Optional.of(new ToolBehavior(Objects.requireNonNull(mode), duration, stateTag, healingTrait(healing)))
+			var tool = hasTool ? Optional.of(new ToolBehavior(Objects.requireNonNull(mode), duration, stateTag, healingTrait(healing),
+					Objects.requireNonNull(effect)))
 					: Optional.<ToolBehavior>empty();
 			return new AbnormalityDefinition(Optional.of(type), danger, preferences, boxes, counter, retaliation,
-					List.of(reveal), wildEligible, Map.of(), appearance, scale, escapable, traits, tool, equipment);
+					researchStages, wildEligible, blueprints, appearance, scale, escapable, traits, tool, equipment);
 		}
+
+		private List<ResearchStage> readResearch(JsonObject entry) {
+			if (!entry.has("research_stages")) {
+				return List.of(new ResearchStage(Lobecorp.id(id + "/identity"), revealPoints, Set.of(),
+						Map.of(ArchiveSection.NAME, List.of(key("name")))));
+			}
+			var stages = new ArrayList<ResearchStage>();
+			for (var element : entry.getAsJsonArray("research_stages")) {
+				var stage = element.getAsJsonObject();
+				var sections = new EnumMap<ArchiveSection, List<String>>(ArchiveSection.class);
+				var contents = object(stage, "sections");
+				for (var section : ArchiveSection.values()) {
+					if (contents.has(section.name())) {
+						sections.put(section, strings(contents, section.name()));
+					}
+				}
+				stages.add(new ResearchStage(Identifier.parse(stage.get("id").getAsString()),
+						longInteger(stage, "points", -1), Set.copyOf(ids(stage, "blueprints")), sections));
+			}
+			return List.copyOf(stages);
+		}
+
+		private Map<Identifier, Blueprint> readBlueprints(JsonObject entry, Set<Identifier> items) {
+			var result = new LinkedHashMap<Identifier, Blueprint>();
+			if (!entry.has("blueprints")) {
+				return Map.of();
+			}
+			for (var element : entry.getAsJsonArray("blueprints")) {
+				var recipe = element.getAsJsonObject();
+				var blueprintId = Identifier.parse(recipe.get("id").getAsString());
+				var output = Identifier.parse(recipe.get("output").getAsString());
+				var ingredients = new ArrayList<Ingredient>();
+				items.add(output);
+				for (var materialElement : recipe.getAsJsonArray("ingredients")) {
+					var material = materialElement.getAsJsonObject();
+					var ingredient = Identifier.parse(material.get("item").getAsString());
+					items.add(ingredient);
+					ingredients.add(new Ingredient(() -> blueprintItem(ingredient), integer(material, "count", 0)));
+				}
+				if (result.putIfAbsent(blueprintId, new Blueprint(longInteger(recipe, "energy", 0), ingredients,
+						() -> blueprintItem(output))) != null) {
+					throw new IllegalArgumentException("Duplicate blueprint for " + id + ": " + blueprintId);
+				}
+			}
+			return Map.copyOf(result);
+		}
+
+		private void validateResearch(boolean checkRegistries, Set<String> invalid) {
+			var stages = new LinkedHashSet<Identifier>();
+			researchStages.forEach(stage -> {
+				if (!stages.add(stage.id()) || !blueprints.keySet().containsAll(stage.blueprints())) {
+					invalid.add(id + "/research_stages/" + stage.id());
+				}
+			});
+			if (researchStages.isEmpty() || !researchStages.getFirst().id().equals(Lobecorp.id(id + "/identity"))) {
+				invalid.add(id + "/identity");
+			}
+			if (checkRegistries) {
+				blueprintItems.stream().filter(item -> BuiltInRegistries.ITEM.getOptional(item).filter(value -> value != Items.AIR).isEmpty())
+						.forEach(item -> invalid.add(id + "/blueprints/" + item));
+			}
+		}
+	}
+
+	private static Item blueprintItem(Identifier id) {
+		return BuiltInRegistries.ITEM.getOptional(id).filter(item -> item != Items.AIR).orElseThrow();
 	}
 
 	private static AbnormalityTrait healingTrait(float amount) {

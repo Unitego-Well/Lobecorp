@@ -1,0 +1,12 @@
+{
+  "vertex": "lobecorp:spacetime_rift_pixel",
+  "fragment": "lobecorp:spacetime_rift_pixel",
+  "samplers": [],
+  "uniforms": [
+    { "name": "RiftClockBase", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "RiftColorDither", "type": "float", "count": 1, "values": [0.30] },
+    { "name": "RiftColorLevels", "type": "float", "count": 1, "values": [5.0] },
+    { "name": "RiftOpeningRate", "type": "float", "count": 1, "values": [1.0] },
+    { "name": "RiftPixelDensity", "type": "float", "count": 1, "values": [240.0] }
+  ]
+}

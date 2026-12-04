@@ -8,11 +8,15 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.unitego.lobecorp.config.server.ContainmentConfig;
+import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,20 +62,30 @@ public class StationRowsTest {
 	}
 
 	@Test
-	public void emptyExtractionTabRoundTripsWithUnavailableDefinitionsNotice() {
-		var data = new FacilitySavedData();
-		var facility = UUID.randomUUID();
-		data.createFacility(facility, UUID.randomUUID());
-		var view = mock(FacilityStations.View.class);
-		when(view.kind()).thenReturn(FacilityStations.Kind.CONTROL_CONSOLE);
-		when(view.facility()).thenReturn(data.facility(facility).orElseThrow());
-		var tab = ContainmentStationPayload.Tab.EXTRACTION;
-		var rows = StationRows.create(mock(ServerPlayer.class), BlockPos.ZERO, view, null, tab, 0, false);
-		var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, view.kind(), tab, rows.rows(0)));
-		assertEquals(tab, snapshot.tab());
-		assertTrue(snapshot.rows().stream().map(row -> row.text().getContents())
-				.anyMatch(contents -> contents instanceof TranslatableContents text
-						&& text.getKey().equals(ContainmentUiTranslationKeys.EXTRACTION_EMPTY)));
+	public void emptyExtractionTabOffersConfiguredExtraction(@TempDir Path world) throws Exception {
+		try (var server = HeadlessTestServer.start(world)) {
+			int originalCost = ContainmentConfig.EXTRACTION_COST.get();
+			try {
+				ContainmentConfig.EXTRACTION_COST.set(47);
+				var data = FacilitySavedData.get(server);
+				var facility = UUID.randomUUID();
+				data.createFacility(facility, UUID.randomUUID());
+				var view = mock(FacilityStations.View.class);
+				when(view.kind()).thenReturn(FacilityStations.Kind.CONTROL_CONSOLE);
+				when(view.facility()).thenReturn(data.facility(facility).orElseThrow());
+				var tab = ContainmentStationPayload.Tab.EXTRACTION;
+				var rows = StationRows.create(mock(ServerPlayer.class), BlockPos.ZERO, view, null, tab, 0, false);
+				var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, view.kind(), tab, rows.rows(0)));
+				assertEquals(tab, snapshot.tab());
+				var text = snapshot.rows().stream().map(row -> row.text().getContents())
+						.filter(TranslatableContents.class::isInstance).map(TranslatableContents.class::cast)
+						.filter(contents -> contents.getKey().equals(ContainmentUiTranslationKeys.EXTRACTION_START))
+						.findFirst().orElseThrow();
+				assertEquals(47, text.getArgs()[0]);
+			} finally {
+				ContainmentConfig.EXTRACTION_COST.set(originalCost);
+			}
+		}
 	}
 
 	private static ContainmentStationPayload roundTrip(ContainmentStationPayload payload) {

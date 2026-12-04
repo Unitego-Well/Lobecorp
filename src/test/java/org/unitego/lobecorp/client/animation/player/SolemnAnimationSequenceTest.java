@@ -2,15 +2,20 @@ package org.unitego.lobecorp.client.animation.player;
 
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.pose.LcAnimationClip;
+import org.unitego.lobecorp.attachment.LcTransform;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class SolemnAnimationSequenceTest {
+	private static final Set<String> BONES = Set.of("body", "head", "right_arm", "left_arm", "right_item",
+			"left_item", "right_leg", "left_leg");
+
 	@Test
 	public void heldClipsAdvanceAndShotReturnsToAimInBothStances() throws IOException {
 		String resource = "/data/lobecorp/geckolib/animations/entity/player/solemn_lament.animation.json";
@@ -30,10 +35,46 @@ public class SolemnAnimationSequenceTest {
 				var lower = clips.get(stance + "_fire_3");
 				assertTrue(shot.holdsLastFrame());
 				assertEquals(stance.equals("single") ? .5 : .625, shot.durationSeconds(), .00001);
-				var aimed = aim.sample(aim.durationSeconds(), _ -> 0).rotationAngles("right_arm");
-				assertEquals(0, aimed.distanceTo(shot.sample(shot.durationSeconds(), _ -> 0).rotationAngles("right_arm")), .001);
-				assertEquals(0, aimed.distanceTo(lower.sample(0, _ -> 0).rotationAngles("right_arm")), .001);
+				var aimed = aim.sample(aim.durationSeconds(), _ -> 0);
+				var shotEnd = shot.sample(shot.durationSeconds(), _ -> 0);
+				var lowerStart = lower.sample(0, _ -> 0);
+				assertEquals(BONES, lowerStart.bones().keySet(), stance);
+				assertEquals(BONES, shotEnd.bones().keySet(), stance);
+				for (var bone : BONES) {
+					var label = stance + " " + bone;
+					assertPose(aimed.get(bone), shotEnd.get(bone), label + " aim→shot");
+					assertPose(shotEnd.get(bone), lowerStart.get(bone), label + " shot→lower");
+				}
+				assertLowerMovesSmoothly(lower, stance);
 			}
 		}
+	}
+
+	private static void assertPose(LcTransform expected, LcTransform actual, String label) {
+		assertEquals(0, expected.position().distanceTo(actual.position()), 0.0001, label + " position");
+		assertEquals(0, rotationDegrees(expected, actual), 0.15, label + " rotation");
+	}
+
+	private static void assertLowerMovesSmoothly(LcAnimationClip lower, String stance) {
+		var prior = lower.sample(0, _ -> 0);
+		for (int frame = 1; frame <= 6; frame++) {
+			var next = lower.sample(frame / 24.0, _ -> 0);
+			for (var bone : BONES) {
+				var label = stance + " " + bone + " frame " + frame;
+				var before = prior.get(bone);
+				var after = next.get(bone);
+				assertTrue(before.position().distanceTo(after.position()) < 0.13, label + " position");
+				assertTrue(rotationDegrees(before, after) < 45, label + " rotation");
+				if (frame == 1 && bone.equals("right_arm")) {
+					assertTrue(rotationDegrees(before, after) < 15, label + " first arm step");
+				}
+			}
+			prior = next;
+		}
+	}
+
+	private static double rotationDegrees(LcTransform first, LcTransform second) {
+		var dot = Math.abs(first.rotation().dot(second.rotation()));
+		return Math.toDegrees(2 * Math.acos(Math.min(1, dot)));
 	}
 }

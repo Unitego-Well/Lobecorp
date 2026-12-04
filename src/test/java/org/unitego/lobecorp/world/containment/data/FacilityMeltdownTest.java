@@ -11,6 +11,7 @@ import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -67,6 +68,28 @@ public class FacilityMeltdownTest {
 		assertEquals(SpecimenState.CONTAINED, fixture.specimen().state());
 		assertEquals(0, fixture.specimen().qliphoth());
 		assertTrue(fixture.specimen().entity().isEmpty());
+		assertEquals(5, fixture.facility().pendingShiftEnergy());
+	}
+
+	@Test
+	public void zeroCounterExpiryChargesOnceWithoutBreachOrSuppressorCooldown() {
+		var fixture = new Fixture(true, 0);
+		var counterZero = new ArrayList<UUID>();
+		fixture.tick(SCHEDULED);
+
+		assertTrue(fixture.ledger.tickMeltdowns(EXPIRES, INTERVAL, DURATION, PENALTY,
+				counterZero::add, ignored -> true).isEmpty());
+		assertTrue(counterZero.isEmpty());
+		assertEquals(0, fixture.ledger.suppressorCooldown(fixture.unitId));
+		assertEquals(SpecimenState.CONTAINED, fixture.specimen().state());
+		assertEquals(0, fixture.specimen().qliphoth());
+		assertEquals(0, fixture.specimen().meltdownExpireGameTime());
+		assertEquals(5, fixture.facility().pendingShiftEnergy());
+		assertTrue(fixture.tick(EXPIRES + 1).isEmpty());
+		assertEquals(5, fixture.facility().pendingShiftEnergy());
+
+		assertTrue(fixture.ledger.triggerBreach(fixture.specimenId, EXPIRES + 1));
+		assertEquals(SpecimenState.BREACHED, fixture.specimen().state());
 		assertEquals(5, fixture.facility().pendingShiftEnergy());
 	}
 
@@ -151,8 +174,12 @@ public class FacilityMeltdownTest {
 		private final FacilitySavedData ledger;
 
 		private Fixture(boolean physical) {
+			this(physical, 1);
+		}
+
+		private Fixture(boolean physical, int counter) {
 			var definition = new AbnormalityDefinition(physical ? Optional.of(() -> EntityType.ZOMBIE) : Optional.empty(),
-					DangerLevel.ZAYIN, new AbnormalityDefinition.WorkPreferences(0, 0, 0, 0), 20, 1,
+					DangerLevel.ZAYIN, new AbnormalityDefinition.WorkPreferences(0, 0, 0, 0), 20, counter,
 					Map.of(), List.of(), false);
 			ledger = new FacilitySavedData(key -> SPECIES.equals(key) ? definition : null);
 			ledger.createFacility(facilityId, UUID.randomUUID());
@@ -160,7 +187,7 @@ public class FacilityMeltdownTest {
 			ledger.beginShift(facilityId, 20, 0, INTERVAL);
 			ledger.recordPositiveBoxes(facilityId, SPECIES, 20);
 			ledger.settleShift(facilityId);
-			ledger.addSpecimen(facilityId, specimenId, new SpecimenData(SPECIES, SpecimenState.CONTAINED, 1, 1,
+			ledger.addSpecimen(facilityId, specimenId, new SpecimenData(SPECIES, SpecimenState.CONTAINED, counter, 1,
 					Optional.of(position), physical ? Optional.of(entityId) : Optional.empty(), Optional.empty(), 0, 0, 0, 0)
 					.withUnitId(unitId));
 			ledger.beginShift(facilityId, 20, START, INTERVAL);

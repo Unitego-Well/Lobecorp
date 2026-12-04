@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -738,9 +739,9 @@ public class FacilitySavedData extends SavedData {
 				entry.setValue(specimen.withMeltdown(0).withWorkResult(counter, revision + 1));
 				if (specimen.qliphoth() > 0 && counter == 0) {
 					counterZero.add(entry.getKey());
-				}
-				if (counter == 0 && breach(facility, entry, 0)) {
-					breached.add(entry.getKey());
+					if (breach(facility, entry, () -> 0)) {
+						breached.add(entry.getKey());
+					}
 				}
 				changed();
 			}
@@ -952,7 +953,7 @@ public class FacilitySavedData extends SavedData {
 		}
 		for (var entry : facility.specimens.entrySet()) {
 			if (entry.getKey().equals(specimenId) && entry.getValue().state() == SpecimenState.CONTAINED) {
-				boolean breached = breach(facility, entry, ContainmentConfig.MELTDOWN_ENERGY_PENALTY.get());
+				boolean breached = breach(facility, entry, ContainmentConfig.MELTDOWN_ENERGY_PENALTY::get);
 				changed();
 				return breached;
 			}
@@ -960,12 +961,12 @@ public class FacilitySavedData extends SavedData {
 		return false;
 	}
 
-	private boolean breach(Facility facility, Map.Entry<UUID, SpecimenData> entry, long penalty) {
+	private boolean breach(Facility facility, Map.Entry<UUID, SpecimenData> entry, LongSupplier penalty) {
 		var specimen = entry.getValue();
 		var definition = definitions.apply(specimen.definition());
 		boolean physical = definition != null && definition.canBreach();
 		if (!physical) {
-			facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty);
+			facility.pendingShiftEnergy -= Math.min(facility.pendingShiftEnergy, penalty.getAsLong());
 		}
 		entry.setValue(specimen.withState(physical ? SpecimenState.BREACHED : SpecimenState.CONTAINED,
 				specimen.unit(), specimen.entity(), specimen.lastPosition(), 0, specimen.migrationExpireGameTime(), 0,

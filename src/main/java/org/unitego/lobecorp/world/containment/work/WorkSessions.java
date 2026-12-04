@@ -289,22 +289,8 @@ public class WorkSessions {
 			var data = FacilitySavedData.get(server);
 			var level = server.getLevel(session.core.dimension());
 			var core = level == null ? null : coreAt(level, session.core, session.unit);
-			if (data.trySettleWork(session.facility, session.unit, session.specimen, session.expected.claimVersion(),
-					session.positive(), session.counterDelta(), server.overworld().getGameTime(),
+			if (!settle(server, data, session, player, server.overworld().getGameTime(),
 					core != null && core.hasPoweredSuppressor(level))) {
-				session.grow();
-				data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
-					var context = new AbnormalityTrait.Context(server, session.facility, session.specimen, specimen, player);
-					session.definition.traits().forEach(trait -> trait.onWorkComplete(context));
-					if (specimen.qliphoth() == 0 && session.expected.qliphoth() > 0) {
-						session.definition.traits().forEach(trait -> trait.onCounterZero(context));
-					}
-				});
-				if (data.specimen(session.facility, session.specimen).filter(specimen -> specimen.qliphoth() == 0).isPresent()
-						&& data.triggerBreach(session.specimen, server.overworld().getGameTime())) {
-					ContainmentEvents.onBreach(server, session.specimen);
-				}
-			} else {
 				phase = Phase.CANCELLED;
 			}
 		}
@@ -321,6 +307,29 @@ public class WorkSessions {
 						Component.translatable(ContainmentUiTranslationKeys.employeePhase(phase))));
 			}
 		}
+	}
+
+	static boolean settle(MinecraftServer server, FacilitySavedData data, WorkSession session,
+	                      @Nullable LivingEntity worker, long gameTime, boolean poweredSuppressor) {
+		var before = data.specimen(session.facility, session.specimen);
+		if (!data.trySettleWork(session.facility, session.unit, session.specimen, session.expected.claimVersion(),
+				session.positive(), session.counterDelta(), gameTime, poweredSuppressor)) {
+			return false;
+		}
+
+		session.grow();
+		data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
+			var context = new AbnormalityTrait.Context(server, session.facility, session.specimen, specimen, worker);
+			session.definition.traits().forEach(trait -> trait.onWorkComplete(context));
+			if (specimen.qliphoth() == 0 && before.filter(previous -> previous.qliphoth() > 0).isPresent()) {
+				session.definition.traits().forEach(trait -> trait.onCounterZero(context));
+				if (data.specimen(session.facility, session.specimen).filter(current -> current.qliphoth() == 0).isPresent()
+						&& data.triggerBreach(session.specimen, gameTime)) {
+					ContainmentEvents.onBreach(server, session.specimen);
+				}
+			}
+		});
+		return true;
 	}
 
 	private static @Nullable LivingEntity resolveWorker(MinecraftServer server, WorkSession session) {

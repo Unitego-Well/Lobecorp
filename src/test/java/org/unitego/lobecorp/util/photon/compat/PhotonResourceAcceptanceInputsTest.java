@@ -6,8 +6,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.nbt.NbtIo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
+import org.unitego.lobecorp.generator.SourceTree;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -28,19 +30,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /// 只准备隔离验收副本与逐项来源清单；本测试通过不代表原生制作或独立运行已通过。
 public class PhotonResourceAcceptanceInputsTest {
-	private static final Path PROJECT = Path.of("").toAbsolutePath().normalize();
-	private static final Path GAME = PROJECT.resolve("run/g1_resource_acceptance_20261021");
-	private static final Path INPUTS = GAME.resolve("ldlib2/assets/g1_inputs");
-	private static final Path ARCHIVE = PROJECT.resolve("backups/photon-full-resources-20261021/source-af77096.zip");
 	private static final String COMMIT = "af77096";
+	private static final Path BASELINE = Path.of("docs/systems/photon-resource-baseline-20261019.json");
+	@TempDir
+	private Path game;
 
 	@Test
 	public void prepareHashVerifiedInputsAndManifest() throws Exception {
-		var baseline = JsonParser.parseString(Files.readString(PROJECT.resolve("docs/systems/photon-resource-baseline-20261019.json"))).getAsJsonObject();
+		var baseline = JsonParser.parseString(Files.readString(SourceTree.resolve(BASELINE))).getAsJsonObject();
 		var rows = new JsonArray();
 		var packByHash = new HashMap<String, String>();
-		System.out.println("acceptance-inputs pid=" + ProcessHandle.current().pid() + " start=" + ProcessHandle.current().info().startInstant().orElse(null));
-		try (var archive = new ZipFile(ARCHIVE.toFile())) {
+		try (var archive = new ZipFile(archiveSource().toFile())) {
 			for (var entry : archive.stream().filter(value -> value.getName().endsWith(".fxpack") || value.getName().endsWith(".mfxpack")).toList()) {
 				packByHash.put(hash(read(archive, entry.getName())), entry.getName());
 			}
@@ -52,27 +52,44 @@ public class PhotonResourceAcceptanceInputsTest {
 		var manifest = new JsonObject();
 		manifest.addProperty("version", 1);
 		manifest.addProperty("snapshotCommit", COMMIT);
-		manifest.addProperty("gameDirectory", GAME.toString());
+		manifest.addProperty("gameDirectory", game.toString());
 		manifest.addProperty("recordCount", rows.size());
 		manifest.addProperty("nativeRoundTripValidated", false);
 		manifest.addProperty("independentRuntimeValidated", false);
 		manifest.add("rows", rows);
 		var report = new GsonBuilder().setPrettyPrinting().create().toJson(manifest);
-		write(INPUTS.resolve("manifest.json"), report.getBytes(StandardCharsets.UTF_8));
-		copyWorld();
+		write(inputs().resolve("manifest.json"), report.getBytes(StandardCharsets.UTF_8));
 		assertEquals(501, rows.size());
 		assertTrue(rows.asList().stream().filter(value -> !value.getAsJsonObject().get("root").getAsString().equals("editor_state"))
 				.allMatch(value -> value.getAsJsonObject().get("staging").getAsString().equals("hash_verified")));
-		System.out.println("acceptance-inputs manifest=" + INPUTS.resolve("manifest.json"));
 	}
 
+	private Path archiveSource() throws IOException, InterruptedException {
+		var archive = game.resolve("source-" + COMMIT + ".zip");
+		var process = new ProcessBuilder("git", "archive", "--format=zip", "--output=" + archive, COMMIT,
+				"src/main/resources/assets", "src/main/resources/fxpacks")
+				.directory(SourceTree.resolve(Path.of(".")).toFile()).redirectErrorStream(true).start();
+		try {
+			var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			assertEquals(0, process.waitFor(), () -> "无法读取冻结的 Photon 资源提交：" + output);
+		} finally {
+			if (process.isAlive()) {
+				process.destroyForcibly();
+			}
+		}
+		return archive;
+	}
+
+	private Path inputs() {
+		return game.resolve("ldlib2/assets/g1_inputs");
+	}
 
 	@Test
 	public void roundTripEveryStagedResource() throws Exception {
 		prepareHashVerifiedInputsAndManifest();
-		var manifest = JsonParser.parseString(Files.readString(INPUTS.resolve("manifest.json"))).getAsJsonObject();
+		var manifest = JsonParser.parseString(Files.readString(inputs().resolve("manifest.json"))).getAsJsonObject();
 		var results = new JsonArray();
-		var destination = GAME.resolve("g1_reports/raw_" + System.currentTimeMillis());
+		var destination = game.resolve("g1_reports/raw");
 		Files.createDirectories(destination);
 		int failures = 0;
 		int checked = 0;
@@ -113,7 +130,8 @@ public class PhotonResourceAcceptanceInputsTest {
 		}
 		Files.writeString(destination.resolve("raw_round_trips.json"), new GsonBuilder().setPrettyPrinting().create().toJson(results), StandardOpenOption.CREATE_NEW);
 		System.out.println("raw-round-trips checked=" + checked + " failures=" + failures + " report=" + destination.resolve("raw_round_trips.json"));
-		assertEquals(0, failures);
+		assertEquals(496, checked);
+		assertEquals(0, failures, results.toString());
 	}
 
 	private static Map<String, String> entryHashes(PhotonResourceDocument document) {
@@ -149,7 +167,7 @@ public class PhotonResourceAcceptanceInputsTest {
 		}
 	}
 
-	private static void prepareRoot(ZipFile archive, JsonObject root, Map<String, String> packs, JsonArray rows) throws Exception {
+	private void prepareRoot(ZipFile archive, JsonObject root, Map<String, String> packs, JsonArray rows) throws Exception {
 		var rootName = root.get("root").getAsString();
 		var headers = new HashMap<String, String>();
 		for (var value : root.getAsJsonArray("entries")) {
@@ -182,11 +200,11 @@ public class PhotonResourceAcceptanceInputsTest {
 			var exact = recordedBytes(raw, expected);
 			var relative = rootName.equals("source_assets") ? "assets/" + source
 					: rootName + "/" + source + (member.isEmpty() ? "" : ".entries/" + member);
-			var target = INPUTS.resolve(relative).normalize();
-			assertTrue(target.startsWith(INPUTS));
+			var target = inputs().resolve(relative).normalize();
+			assertTrue(target.startsWith(inputs()));
 			write(target, exact);
 			if (rootName.equals("source_packs") || rootName.equals("pack_cache")) {
-				var runtimePack = GAME.resolve("photon/fxpacks/" + rootName + "_" + Path.of(source).getFileName());
+				var runtimePack = game.resolve("photon/fxpacks/" + rootName + "_" + Path.of(source).getFileName());
 				row.addProperty("runtimePackPath", runtimePack.toString());
 				if (member.isEmpty()) {
 					write(runtimePack, exact);
@@ -200,10 +218,10 @@ public class PhotonResourceAcceptanceInputsTest {
 		}
 	}
 
-	private static void writeSourcePack(ZipFile archive, JsonObject root) throws Exception {
+	private void writeSourcePack(ZipFile archive, JsonObject root) throws Exception {
 		var metadataPack = archive.stream().filter(value -> value.getName().endsWith(".fxpack")).findFirst().orElseThrow();
 		var metadata = member(read(archive, metadataPack.getName()), "pack.mcmeta");
-		var target = GAME.resolve("photon/fxpacks/g1_source_baseline.fxpack");
+		var target = game.resolve("photon/fxpacks/g1_source_baseline.fxpack");
 		Files.createDirectories(target.getParent());
 		if (Files.exists(target)) {
 			try (var existing = new ZipFile(target.toFile())) {
@@ -225,32 +243,8 @@ public class PhotonResourceAcceptanceInputsTest {
 				var entry = value.getAsJsonObject();
 				var name = entry.get("source").getAsString();
 				output.putNextEntry(new ZipEntry("assets/" + name));
-				output.write(Files.readAllBytes(INPUTS.resolve("assets/" + name)));
+				output.write(Files.readAllBytes(inputs().resolve("assets/" + name)));
 				output.closeEntry();
-			}
-		}
-	}
-
-	private static void copyWorld() throws IOException {
-		var source = PROJECT.resolve("run/client/saves/g1_validation_20261021");
-		var target = GAME.resolve("saves/g1_validation_20261021");
-		if (Files.exists(target)) {
-			return;
-		}
-		try (var paths = Files.walk(source)) {
-			for (var path : paths.toList()) {
-				if (Files.isSymbolicLink(path)) {
-					throw new IOException("验收存档不能含符号链接：" + path);
-				}
-				var destination = target.resolve(source.relativize(path)).normalize();
-				if (!destination.startsWith(target)) {
-					throw new IOException("验收存档路径越界。");
-				}
-				if (Files.isDirectory(path)) {
-					Files.createDirectories(destination);
-				} else {
-					Files.copy(path, destination);
-				}
 			}
 		}
 	}

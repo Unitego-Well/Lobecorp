@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.util.photon.performance;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -14,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class PhotonMaterialMixinSelectionTest {
 	private static final String PROPERTY = "lobecorp.photon.diag.material";
 	private static final List<String> MIXINS = List.of("MaterialSettingMixin", "MaterialRenderTypesMixin",
-			"ShaderGraphMaterialMixin", "ShaderGraphRuntimeMixin", "RenderTypeFactoryMixin",
+			"ShaderGraphMaterialMixin", "KilaMaterialMixin", "KilaPipelinesMixin", "ShaderGraphRuntimeMixin", "RenderTypeFactoryMixin",
 			"PhotonPipelinesMixin", "GlDeviceMixin", "GlProgramMixin");
 
 	@Test
@@ -54,16 +57,33 @@ public class PhotonMaterialMixinSelectionTest {
 
 	@Test
 	public void allMaterialHooksAreRegisteredInClientManifest() throws IOException {
-		try (var input = PhotonMaterialMixinSelectionTest.class.getResourceAsStream("/META-INF/lobecorp.mixins.json")) {
+		for (var mixin : MIXINS) {
+			var config = switch (mixin) {
+				case "RenderTypeFactoryMixin" -> "lobecorp.kilagraph.mixins.json";
+				case "GlDeviceMixin", "GlProgramMixin" -> "lobecorp.mixins.json";
+				default -> "lobecorp.photon.mixins.json";
+			};
+			assertClientMixin(config, mixin);
+		}
+	}
+
+	private static void assertClientMixin(String config, String mixin) throws IOException {
+		try (var input = PhotonMaterialMixinSelectionTest.class.getResourceAsStream("/META-INF/" + config)) {
 			if (input == null) {
-				throw new IOException("缺少生产 Mixin 清单");
+				throw new IOException("缺少生产 Mixin 清单：" + config);
 			}
 
-			var text = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-			for (var mixin : MIXINS) {
-				assertTrue(text.contains("\"photon.performance.client." + mixin + "\""), mixin);
-			}
+			var manifest = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
+			var name = "photon.performance.client." + mixin;
+			assertTrue(hasMixin(manifest, "client", name), config + " client: " + name);
+			assertFalse(hasMixin(manifest, "mixins", name), config + " mixins: " + name);
+			assertFalse(hasMixin(manifest, "server", name), config + " server: " + name);
 		}
+	}
+
+	private static boolean hasMixin(JsonObject manifest, String section, String name) {
+		var mixins = manifest.getAsJsonArray(section);
+		return mixins != null && mixins.asList().stream().anyMatch(entry -> name.equals(entry.getAsString()));
 	}
 
 	private static String fullName(String mixin) {

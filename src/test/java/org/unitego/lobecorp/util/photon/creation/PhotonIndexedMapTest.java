@@ -44,12 +44,12 @@ public class PhotonIndexedMapTest {
 			actual.put(key, key.toString());
 			equivalent(expected, actual);
 		}
-		var a = actual.entrySet().iterator();
-		var e = expected.entrySet().iterator();
+		var actualIterator = actual.entrySet().iterator();
+		var expectedIterator = expected.entrySet().iterator();
 		for (int index = 0; index < 30; index++) {
-			assertEquals(e.next(), a.next());
-			e.remove();
-			a.remove();
+			assertEquals(expectedIterator.next(), actualIterator.next());
+			expectedIterator.remove();
+			actualIterator.remove();
 		}
 		equivalent(expected, actual);
 		assertEquals(0, actual.materializationCount());
@@ -374,7 +374,7 @@ public class PhotonIndexedMapTest {
 				}
 			}
 
-			assertTrue(actual.isMaterialized());
+			assertEquals(operation != 4, actual.isMaterialized());
 			ai.remove();
 			ei.remove();
 			while (ei.hasNext()) {
@@ -413,7 +413,7 @@ public class PhotonIndexedMapTest {
 		assertEquals(nativeHeld, held);
 		ai.remove();
 		ei.remove();
-		assertEquals(expected.remove(keys.getFirst()), actualKeys.remove(keys.getFirst()));
+		assertEquals(expected.keySet().remove(keys.getFirst()), actualKeys.remove(keys.getFirst()));
 		assertEquals(expected.entrySet().remove(new AbstractMap.SimpleEntry<UUID, String>(keys.get(1), null)),
 				actualEntries.remove(new AbstractMap.SimpleEntry<UUID, String>(keys.get(1), null)));
 		assertEquals(new ArrayList<>(expected.values()), new ArrayList<>(actualValues));

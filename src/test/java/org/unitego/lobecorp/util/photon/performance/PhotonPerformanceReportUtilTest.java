@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPrewarmReport;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Mode;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Node;
@@ -41,12 +42,16 @@ public class PhotonPerformanceReportUtilTest {
 		var frames = new Frames(summary, 1, capture.view().startedNs(), new long[]{0}, new long[]{-1},
 				new long[]{5000}, new long[]{4000}, new long[]{-1}, new long[]{0}, new int[]{2560}, new int[]{1494},
 				new int[]{1}, new int[]{0}, new int[]{0}, new int[]{260}, new String[]{"NONE"});
-		var output = PhotonPerformanceReportUtil.write(directory.resolve("capture"), capture, frames, new JsonObject(), List.of());
+		var prewarm = new JsonObject();
+		prewarm.addProperty("owned_ns", 1_234_000);
+		var output = PhotonPerformanceReportUtil.write(directory.resolve("capture"), capture, frames, new JsonObject(), List.of(), prewarm);
 		for (var name : List.of("session.json", "frames.csv", "objects.csv", "operations.jsonl", "trace.json", "gpu.jsonl", "report.md", "outliers.trace.json")) {
 			assertTrue(Files.isRegularFile(output.resolve(name)), name);
 		}
 		var session = JsonParser.parseString(Files.readString(output.resolve("session.json"))).getAsJsonObject();
 		assertEquals(PhotonPerformanceReportUtil.SCHEMA, session.get("schema").getAsString());
+		assertEquals(prewarm, session.getAsJsonObject("prewarm"));
+		assertEquals(summary, session.getAsJsonObject("frame_summary"));
 		var maximum = session.getAsJsonArray("aggregates").get(0).getAsJsonObject().getAsJsonObject("maximumEvent");
 		assertTrue(maximum.get("local_time_ticks").isJsonNull());
 		var gpu = JsonParser.parseString(Files.readAllLines(output.resolve("gpu.jsonl")).getFirst()).getAsJsonObject();
@@ -58,6 +63,33 @@ public class PhotonPerformanceReportUtilTest {
 				value.getAsJsonObject().has("dur") && value.getAsJsonObject().get("dur").getAsDouble() >= 0));
 		assertFalse(Files.readString(output.resolve("session.json")).contains("NaN"));
 		assertFalse(Files.readString(output.resolve("operations.jsonl")).contains("NaN"));
+	}
+
+	@Test
+	public void rawExportRetainsBothIntervalsWhileWindowQuantilesExcludePrewarm() throws Exception {
+		PhotonPerformanceTraceUtil.start("prewarm_overlap", Mode.DETAIL);
+		var capture = PhotonPerformanceTraceUtil.finish("complete");
+		assertNotNull(capture);
+		long slow = 180_000_000;
+		long steady = 12_000_000;
+		var frames = new Frames(new JsonObject(), 3, capture.view().startedNs(), new long[]{0, slow, slow + steady},
+				new long[]{-1, slow, steady}, new long[]{-1, slow, steady}, new long[]{slow, steady, -1},
+				new long[]{slow, steady, -1}, new long[]{-1, slow, steady}, new int[3], new int[3],
+				new int[]{0, PhotonPrewarmReport.FRAME_OVERLAP, 0}, new int[3], new int[3], new int[3],
+				new String[]{"NONE", "NONE", "NONE"});
+		var output = PhotonPerformanceReportUtil.write(directory.resolve("raw_prewarm"), capture, frames, new JsonObject(), List.of());
+		var rows = Files.readAllLines(output.resolve("frames.csv"));
+		assertEquals(4, rows.size());
+		assertTrue(rows.get(2).contains("\"" + slow + "\""));
+		assertTrue(rows.get(3).contains("\"" + steady + "\""));
+		var metrics = PhotonPerformanceWindowUtil.frameMetrics(frames, 1, 2);
+		assertEquals(1, metrics.prewarmExcluded());
+		for (var distribution : List.of(metrics.intervals(), metrics.cpu(), metrics.gpu(), metrics.allocations())) {
+			assertEquals(1, distribution.samples());
+			assertEquals(0, distribution.missing());
+			assertEquals(steady, distribution.p95());
+			assertEquals(steady, distribution.p99());
+		}
 	}
 
 	@Test

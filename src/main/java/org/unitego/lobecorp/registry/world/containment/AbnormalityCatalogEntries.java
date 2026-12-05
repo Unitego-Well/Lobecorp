@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
@@ -13,12 +14,14 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog.Kind;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.CatalogResearch;
 import org.unitego.lobecorp.world.containment.ToolBehavior.Effect;
 import org.unitego.lobecorp.world.containment.ToolBehavior.Mode;
@@ -32,6 +35,11 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class AbnormalityCatalogEntries {
+	public static final ResourceKey<AbnormalityDefinition> ONE_SIN =
+			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("one_sin_and_hundreds_of_good_deeds"));
+	public static final ResourceKey<AbnormalityDefinition> HAPPY_TEDDY_BEAR =
+			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("happy_teddy_bear"));
+
 	private AbnormalityCatalogEntries() {
 	}
 
@@ -69,7 +77,7 @@ public final class AbnormalityCatalogEntries {
 				.work(2, 12, 12)
 				.retaliation(LcDamageType.PHYSICS, 3.0F)
 				.gear(EgoWeaponItems.FOURTH_MATCH_FLAME, EgoArmorItems.FOURTH_MATCH_FLAME_SUIT, EgoCuriosItems.FOURTH_MATCH_FLAME));
-		builders.add(entry("one_sin_and_hundreds_of_good_deeds", "O-03-03", "wiki_catalog", "One Sin and Hundreds of Good Deeds", "一罪与百善", DangerLevel.ZAYIN, Kind.MANAGEMENT)
+		builders.add(entry(ONE_SIN.identifier().getPath(), "O-03-03", "wiki_catalog", "One Sin and Hundreds of Good Deeds", "一罪与百善", DangerLevel.ZAYIN, Kind.MANAGEMENT)
 				.standIn(EntityType.SKELETON, 1.0F)
 				.preferences(0.5, 0.7, 0.85, 0.5)
 				.work(0, 10, 8)
@@ -85,7 +93,7 @@ public final class AbnormalityCatalogEntries {
 				.retaliation(LcDamageType.EROSION, 3.0F)
 				.linkedIds("the_king_of_greed", "the_knight_of_despair")
 				.gear(EgoWeaponItems.IN_THE_NAME_OF_LOVE_AND_HATE, EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_SUIT, EgoCuriosItems.IN_THE_NAME_OF_LOVE_AND_HATE));
-		builders.add(entry("happy_teddy_bear", "T-04-06", "wiki_catalog", "Happy Teddy Bear", "快乐泰迪", DangerLevel.HE, Kind.MANAGEMENT)
+		builders.add(entry(HAPPY_TEDDY_BEAR.identifier().getPath(), "T-04-06", "wiki_catalog", "Happy Teddy Bear", "快乐泰迪", DangerLevel.HE, Kind.MANAGEMENT)
 				.standIn(EntityType.PANDA, 1.0F)
 				.preferences(0.4, 0.55, 0.7, 0.35)
 				.work(0, 15, 15)
@@ -214,7 +222,7 @@ public final class AbnormalityCatalogEntries {
 				.preferences(0.3, 0.5, 0.55, 0.25)
 				.work(3, 35, 35)
 				.retaliation(LcDamageType.THE_SOUL, 8.0F)
-				.linkedIds("one_sin_and_hundreds_of_good_deeds")
+				.linkedIds(ONE_SIN.identifier().getPath())
 				.gear(EgoWeaponItems.PARADISE_LOST, EgoArmorItems.PARADISE_LOST_SUIT, EgoCuriosItems.PARADISE_LOST));
 		builders.add(entry("dont_touch_me", "O-05-47", "wiki_catalog", "Don't Touch Me", "别碰我", DangerLevel.ZAYIN, Kind.SPECIAL)
 				.standIn(EntityType.CREEPER, 0.85F)

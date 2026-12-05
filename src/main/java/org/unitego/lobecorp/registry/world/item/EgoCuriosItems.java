@@ -15,7 +15,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.CurioPendingTranslationKeys;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.item.component.curio.*;
 import org.unitego.lobecorp.world.item.curio.ComprehensionBackCurioItem;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -156,6 +158,7 @@ public interface EgoCuriosItems {
 						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0",
 								"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
 								"对异想体“一罪与百善”进行工作的成功率提高10%"))
+					.component(WorkEffectComponent.forSpecies(AbnormalityCatalogEntries.ONE_SIN, 10))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> IN_THE_NAME_OF_LOVE_AND_HATE = LcItems.register(REGISTER, "in_the_name_of_love_and_hate_curios", "In The Name Of Love And Hate", "以爱与恨之名",
@@ -177,6 +180,7 @@ public interface EgoCuriosItems {
 					.prudence(4)
 					.descriptions(
 						CurioPendingTranslationKeys.BEAR_PAWS_WORK)
+					.component(WorkEffectComponent.forSpecies(AbnormalityCatalogEntries.HAPPY_TEDDY_BEAR, 10))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORN = LcItems.register(REGISTER, "horn_curios", "Horn", "犄角",
@@ -370,6 +374,7 @@ public interface EgoCuriosItems {
 						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
 								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2", 2, 4))
+					.component(WorkEffectComponent.forWorkType(WorkType.INSIGHT, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> RED_EYES = LcItems.register(REGISTER, "red_eyes_curios", "Red Eyes", "赤瞳",
@@ -391,6 +396,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0",
 								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"))
+					.component(WorkEffectComponent.forWorkType(WorkType.REPRESSION, 6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SMILE = LcItems.register(REGISTER, "smile_curios", "Smile", "笑靥",
@@ -519,6 +525,8 @@ public interface EgoCuriosItems {
 						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0",
 								"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
 								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"))
+					.component(WorkEffectComponent.forEquipment(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
+							-10, -10))
 					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
 					.factory(EgoCurioItem::new));
@@ -669,6 +677,7 @@ public interface EgoCuriosItems {
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0",
 								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"))
+					.component(WorkEffectComponent.forWorkType(WorkType.INSTINCT, 6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> AMITA = LcItems.register(REGISTER, "amita_curios", "Amita", "无量",

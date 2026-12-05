@@ -110,8 +110,7 @@ public final class HitboxManager {
 				continue;
 			}
 
-			instance.updateFollowTransform();
-			boolean active = instance.isActive() && !instance.isExhausted() && !instance.reachedTotalMaximum();
+			boolean active = instance.prepareWindow();
 			boolean changed = instance.updatePublishedActive(active);
 			if (instance.isActive() && !instance.isExhausted()) {
 				processHits(instance);
@@ -141,29 +140,16 @@ public final class HitboxManager {
 
 	static void processHits(HitboxInstance instance) {
 		if (instance.reachedTotalMaximum()) {
-			handleExhausted(instance);
+			instance.finishHits();
 			return;
 		}
 
 		var query = new HitboxQuery(instance);
 		for (Entity target : query.candidates()) {
 			var contact = query.contact(target);
-			if (contact == null || !contact.apply()) {
-				continue;
-			}
-
-			instance.recordSuccess(target, instance.level().getGameTime());
-			if (instance.reachedTotalMaximum()) {
-				handleExhausted(instance);
+			if (contact != null && instance.applyContactAndFinishIfExhausted(contact)) {
 				return;
 			}
-		}
-	}
-
-	private static void handleExhausted(HitboxInstance instance) {
-		instance.exhaust();
-		if (instance.source() == null) {
-			instance.setRemainingTicks(1);
 		}
 	}
 

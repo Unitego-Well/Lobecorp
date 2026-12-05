@@ -99,9 +99,8 @@ public interface EgoCuriosItems {
 					.justice(20, 20, 20)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.discord_curios.description.0",
-								"Each hit that would cause neither death nor panic has an 8% chance to deal no damage.",
-								"每受到一次不会导致死亡或恐慌的伤害，都有8%的概率免疫此次伤害。"))
-					.pending(CurioPendingTranslationKeys.DISCORD_PANIC)
+								"Eligible damage portions have an 8% chance to be negated if they wouldn't kill, trigger panic, or deplete Soul.",
+								"不会致死、触发恐慌或耗尽灵魂的对应伤害段，有 8% 概率被免除。"))
 					.component(new NonlethalImmunityComponent(0.08F))
 					.factory(EgoCurioItem::new));
 
@@ -333,9 +332,14 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.comprehension_eye_curios.description.0", "Pending: the special eye accessory effect is undefined.", "待定义：理解眼饰专属效果。"),
+						TranslationRegistry.register("item.lobecorp.comprehension_eye_curios.description.0",
+								"Hits with a main-hand Comprehension weapon deal 5% more damage.",
+								"主手使用理解武器时，命中伤害提高 5%。"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_eye_curios.description.1", 1, 2))
-					.pending(CurioPendingTranslationKeys.COMPREHENSION_EYE)
+					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.COMPREHENSION_TETH, null),
+							0, 1.05F, true))
+					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.COMPREHENSION_HE, null),
+							0, 1.05F, true))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOLITUDE = LcItems.register(REGISTER, "solitude_curios", "Solitude", "孤独",
@@ -465,8 +469,10 @@ public interface EgoCuriosItems {
 					.fortitude(8)
 					.prudence(-4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.harmony_curios.description.0", "Restores 20% of spirit lost from damage.", "受到精神伤害时，返还实际精神损失的20%。"))
-					.pending(CurioPendingTranslationKeys.HARMONY_SPEED)
+						TranslationRegistry.register("item.lobecorp.harmony_curios.description.0", "Restores 20% of spirit lost from damage.", "受到精神伤害时，返还实际精神损失的20%。"),
+						TranslationRegistry.register("item.lobecorp.harmony_curios.description.1",
+								"After taking Spirit damage, gain 0.10 attack speed for 3 seconds.",
+								"精神受创后，攻击速度提高 0.10，持续 3 秒。"))
 					.component(new SpiritLossRefundComponent(0.2F))
 					.factory(EgoCurioItem::new));
 
@@ -575,9 +581,9 @@ public interface EgoCuriosItems {
 					.work(1.5, 3)
 					.descriptions(
 						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0",
-								"Periodically restores a small amount of the wearer's health.", "每隔一段时间为佩戴者恢复少量生命值。"),
+								"Restores 1 health every 5 seconds while worn.", "连续佩戴时，每 5 秒恢复 1 点生命值。"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.our_galaxy_curios.description.1", 1.5, 3))
-					.pending(CurioPendingTranslationKeys.OUR_GALAXY_RECOVERY)
+					.component(new PeriodicHealingComponent())
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BEAK = LcItems.register(REGISTER, "beak_curios", "Beak", "小喙",
@@ -745,9 +751,10 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0", "Tentacles automatically attack nearby enemies using the wearer's attack damage.", "触手自动攻击附近敌人，伤害使用佩戴者的攻击属性。"),
+						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0",
+								"Attacking can trigger one tentacle for 25% of attack damage as Erosion.",
+								"攻击时可驱动一条触手，造成攻击属性 25% 的侵蚀伤害。"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_back_curios.description.1", 1, 2))
-					.pending(CurioPendingTranslationKeys.COMPREHENSION_BACK_VERSION)
 					.factory(ComprehensionBackCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOLEMN_LAMENT = LcItems.register(REGISTER, "solemn_lament_curios", "Solemn Lament", "圣宣",
@@ -877,11 +884,6 @@ public interface EgoCuriosItems {
 
 		public CurioBuilder component(ICurioComponent value) {
 			components.add(value);
-			return this;
-		}
-
-		public CurioBuilder pending(String translationKey) {
-			components.add(new PendingCurioComponent(translationKey));
 			return this;
 		}
 

@@ -173,7 +173,11 @@ public class ResourceBreakUtil {
 			return false;
 		}
 
-		return wasBroken || maximum > 0 && current <= -maximum;
+		return wasBroken || willTriggerPanic(false, current, maximum);
+	}
+
+	public static boolean willTriggerPanic(boolean wasBroken, float resultingRationality, float maximum) {
+		return !wasBroken && maximum > 0 && resultingRationality <= -maximum;
 	}
 
 	private static void applySoul(LivingEntity entity, ResourceBreakState state, @Nullable LcDamageContext context) {

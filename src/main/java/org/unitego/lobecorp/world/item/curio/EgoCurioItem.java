@@ -80,14 +80,14 @@ public class EgoCurioItem extends Item implements ICurioItem, GeoItem {
 	@Override
 	public void curioTick(SlotContext context, ItemStack stack) {
 		if (!context.entity().level().isClientSide()) {
-			components.forEach(component -> component.tick(context.entity()));
+			components.forEach(component -> component.tick(context, stack));
 		}
 	}
 
 	@Override
 	public void onUnequip(SlotContext context, ItemStack next, ItemStack stack) {
 		if (!context.entity().level().isClientSide()) {
-			components.forEach(component -> component.unequip(context.entity()));
+			components.forEach(component -> component.unequip(context, stack));
 		}
 		EgoEquipmentSynergyUtil.markDirty(context.entity());
 	}

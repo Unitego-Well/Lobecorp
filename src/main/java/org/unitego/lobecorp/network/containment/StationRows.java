@@ -155,6 +155,7 @@ class StationRows {
 
 	private void control(ServerPlayer player, BlockPos position, FacilitySavedData.Facility facility, long gameTime) {
 		text(ContainmentUiTranslationKeys.ENERGY, facility.settledEnergy());
+		facility.threeBirds().ifPresent(event -> text(ContainmentUiTranslationKeys.THREE_BIRDS_ACTIVE, event.remaining()));
 		button(ContainmentUiTranslationKeys.EMPLOYEE_HIRE, false, (actor, ignored) -> FacilityStations.hireEmployee(actor, position));
 		button(ContainmentUiTranslationKeys.EXCHANGE_EMERALDS, false, (actor, ignored) -> FacilityStations.exchange(actor, position, false));
 		button(ContainmentUiTranslationKeys.EXCHANGE_TRACE, false, (actor, ignored) -> FacilityStations.exchange(actor, position, true));

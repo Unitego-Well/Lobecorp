@@ -119,6 +119,12 @@ public class SpecimenData {
 		return lastPosition;
 	}
 
+	SpecimenData withLastPosition(GlobalPos position) {
+		return new SpecimenData(definition, state, qliphoth, stability, unit, entity, Optional.of(position),
+				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, claimVersion, unitId,
+				pendingShellSpawn, pendingRecoveryDrop, meltdownExpireGameTime, Optional.of(behavior));
+	}
+
 	public long reviveExpireGameTime() {
 		return reviveExpireGameTime;
 	}
@@ -167,6 +173,12 @@ public class SpecimenData {
 		return new SpecimenData(definition, state, counter, stability, unit, entity, lastPosition,
 				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, version, unitId,
 				pendingShellSpawn, pendingRecoveryDrop, meltdownExpireGameTime, Optional.of(behavior));
+	}
+
+	SpecimenData withConvertedDefinition(ResourceKey<AbnormalityDefinition> species, int counter) {
+		return new SpecimenData(species, state, counter, stability, unit, entity, lastPosition,
+				reviveExpireGameTime, migrationExpireGameTime, wildShellExpireGameTime, claimVersion, unitId,
+				pendingShellSpawn, pendingRecoveryDrop, 0, Optional.of(behavior));
 	}
 
 	public SpecimenData withState(SpecimenState nextState, Optional<GlobalPos> nextUnit, Optional<UUID> nextEntity,

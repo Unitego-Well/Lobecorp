@@ -35,7 +35,9 @@ import org.unitego.lobecorp.world.containment.AbnormalityTrait;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.containment.AbnormalityEggShellEntity;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
+import org.unitego.lobecorp.world.containment.data.SpecimenData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
+import org.unitego.lobecorp.world.containment.FacilitySpecialEvents.ThreeBirds;
 import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
 import org.unitego.lobecorp.world.containment.room.IContainmentDoorBlock;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
@@ -116,28 +118,65 @@ public class ContainmentEvents {
 		}
 
 		var entity = event.getEntity();
-		if (entity instanceof StandInAbnormalityEntity standIn && standIn.definitionKey() != null) {
-			var definition = LcRegistries.ABNORMALITY.getValue(standIn.definitionKey().identifier());
-			if (definition != null) {
-				standIn.bindDefinition(standIn.definitionKey(), definition);
-			}
-		}
 		var binding = entity.getPersistentData().read(LIVE_SPECIMEN, UUIDUtil.CODEC);
 		if (binding.isEmpty() && LcAbnormalities.findByEntityType(entity.getType()).isEmpty()) {
+			if (entity instanceof StandInAbnormalityEntity standIn && standIn.definitionKey() != null) {
+				bindStandIn(standIn, standIn.definitionKey());
+			}
 			return;
 		}
 
 		var ledger = FacilitySavedData.get(level.getServer());
 		boolean retired = ledger.consumeRetiredEntity(entity.getUUID());
-		boolean invalid = binding.filter(id -> ledger.findSpecimenFacility(id)
+		var specimen = binding.flatMap(id -> ledger.findSpecimenFacility(id)
 				.flatMap(facilityId -> ledger.specimen(facilityId, id))
-				.filter(specimen -> specimen.entity().filter(entity.getUUID()::equals).isPresent())
-				.filter(specimen -> specimen.state() == SpecimenState.CONTAINED || specimen.state() == SpecimenState.BREACHED
-						|| specimen.state() == SpecimenState.WILD_ACTIVE).isEmpty()).isPresent();
-		if (retired || invalid) {
+				.filter(current -> current.entity().filter(entity.getUUID()::equals).isPresent())
+				.filter(current -> current.state() == SpecimenState.CONTAINED || current.state() == SpecimenState.BREACHED
+						|| current.state() == SpecimenState.WILD_ACTIVE));
+		if (retired || binding.isPresent() && specimen.isEmpty()) {
 			event.setCanceled(true);
 			entity.discard();
+		} else if (entity instanceof StandInAbnormalityEntity standIn) {
+			specimen.ifPresent(current -> bindStandIn(standIn, current.definition()));
 		}
+	}
+
+	private static void bindStandIn(StandInAbnormalityEntity entity, ResourceKey<AbnormalityDefinition> key) {
+		var definition = LcRegistries.ABNORMALITY.getValue(key.identifier());
+		if (definition != null) {
+			entity.bindDefinition(key, definition);
+		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void onBreachedSpecimenArrival(EntityJoinLevelEvent event) {
+		if (!(event.getLevel() instanceof ServerLevel level) || event.isCanceled()) {
+			return;
+		}
+
+		var entity = event.getEntity();
+		var server = level.getServer();
+		boundSpecimen(entity).ifPresent(specimenId -> {
+			var ledger = FacilitySavedData.get(server);
+			var position = GlobalPos.of(level.dimension(), entity.blockPosition());
+			ledger.updateBreachedPosition(specimenId, entity.getUUID(), position).flatMap(ledger::facility)
+					.ifPresent(facility -> facility.threeBirds()
+							.ifPresent(progress -> notifyThreeBirds(server, facility, progress.remaining())));
+		});
+	}
+
+	public static void rebindConvertedSpecimen(MinecraftServer server, UUID facilityId, SpecimenData specimen) {
+		var level = specimen.unit().map(position -> server.getLevel(position.dimension())).orElse(null);
+		if (level == null || !(specimen.entity().map(level::getEntity).orElse(null) instanceof StandInAbnormalityEntity standIn)) {
+			return;
+		}
+		bindStandIn(standIn, specimen.definition());
+		FacilitySavedData.get(server).facility(facilityId).ifPresent(facility -> {
+			var supervisor = server.getPlayerList().getPlayer(facility.supervisor());
+			if (supervisor != null && supervisor.level() == level) {
+				sendArchiveName(supervisor, standIn);
+			}
+		});
 	}
 
 	@SubscribeEvent
@@ -253,7 +292,11 @@ public class ContainmentEvents {
 
 	public static void onBreach(MinecraftServer server, UUID specimenId) {
 		var ledger = FacilitySavedData.get(server);
-		var specimen = ledger.findSpecimenFacility(specimenId).flatMap(facilityId -> ledger.specimen(facilityId, specimenId));
+		var facilityId = ledger.findSpecimenFacility(specimenId);
+		facilityId.flatMap(ledger::facility).ifPresent(facility -> facility.threeBirds()
+				.filter(event -> event.starter().equals(specimenId))
+				.ifPresent(event -> notifyThreeBirds(server, facility, event.remaining())));
+		var specimen = facilityId.flatMap(id -> ledger.specimen(id, specimenId));
 		specimen.flatMap(value -> value.unitId()).ifPresent(unitId -> {
 			WorkSessions.cancelUnit(server, unitId);
 			ledger.unitPosition(unitId).ifPresent(position -> {
@@ -268,6 +311,10 @@ public class ContainmentEvents {
 
 	public static void bindLiving(Entity entity, UUID specimenId) {
 		entity.getPersistentData().store(LIVE_SPECIMEN, UUIDUtil.CODEC, specimenId);
+	}
+
+	public static Optional<UUID> boundSpecimen(Entity entity) {
+		return entity.getPersistentData().read(LIVE_SPECIMEN, UUIDUtil.CODEC);
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
@@ -302,6 +349,8 @@ public class ContainmentEvents {
 		var facilityId = ledger.findSpecimenFacility(specimenId).orElse(null);
 		var location = GlobalPos.of(level.dimension(), entity.blockPosition());
 		var specimen = ledger.specimen(facilityId, specimenId).orElse(null);
+		var facility = ledger.facility(facilityId).orElse(null);
+		int birdsBefore = facility == null ? 0 : facility.threeBirds().map(ThreeBirds::remaining).orElse(0);
 		if (specimen != null) {
 			var definition = LcRegistries.ABNORMALITY.getValue(specimen.definition().identifier());
 			if (definition != null) {
@@ -312,6 +361,7 @@ public class ContainmentEvents {
 		long now = level.getServer().overworld().getGameTime();
 		if (ContainmentConfig.AUTO_RECONTAIN.get() && specimen != null
 				&& ledger.recallBreachedSpecimen(facilityId, specimenId, entity.getUUID(), specimen.claimVersion(), location, now)) {
+			notifyBirdProgress(level, facility, birdsBefore);
 			dropRecoveryEgg(level.getServer(), ledger, specimenId);
 			entity.spawnAtLocation(level, new ItemStack(LcItems.ECHO_SHARD.get()));
 			return true;
@@ -320,9 +370,27 @@ public class ContainmentEvents {
 			return false;
 		}
 
+		notifyBirdProgress(level, facility, birdsBefore);
 		spawnPendingShell(level.getServer(), ledger, specimenId);
 		entity.spawnAtLocation(level, new ItemStack(LcItems.ECHO_SHARD.get()));
 		return true;
+	}
+
+	private static void notifyBirdProgress(ServerLevel level, FacilitySavedData.Facility facility, int before) {
+		if (before > 0) {
+			int remaining = facility.threeBirds().map(ThreeBirds::remaining).orElse(0);
+			if (remaining < before) {
+				notifyThreeBirds(level.getServer(), facility, remaining);
+			}
+		}
+	}
+
+	private static void notifyThreeBirds(MinecraftServer server, FacilitySavedData.Facility facility, int remaining) {
+		var supervisor = server.getPlayerList().getPlayer(facility.supervisor());
+		if (supervisor != null) {
+			supervisor.sendSystemMessage(remaining == 0 ? Component.translatable(ContainmentUiTranslationKeys.THREE_BIRDS_SETTLED)
+					: Component.translatable(ContainmentUiTranslationKeys.THREE_BIRDS_ACTIVE, remaining));
+		}
 	}
 
 	public static void maintain(MinecraftServer server) {

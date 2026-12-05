@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -31,6 +33,7 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,11 +44,13 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.events.ContainmentEvents;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
@@ -314,9 +319,12 @@ class HeadlessRuntimeIntegrationTest {
 	}
 
 	private static UUID awaken(ContainmentCoreBlockEntity core, String name, DangerLevel danger, UUID id) {
+		return awaken(core, ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(name)), danger, id);
+	}
+
+	private static UUID awaken(ContainmentCoreBlockEntity core, ResourceKey<AbnormalityDefinition> key, DangerLevel danger, UUID id) {
 		var level = server.overworld();
 		var ledger = FacilitySavedData.get(server);
-		var key = ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(name));
 		var unit = GlobalPos.of(level.dimension(), core.getBlockPos());
 		assertTrue(ledger.addSpecimen(core.facilityId(), id, new SpecimenData(key, SpecimenState.DORMANT_EGG, 0, 1,
 				Optional.of(unit), Optional.empty(), Optional.empty(), 0, 0, 0, 0).withUnitId(core.unitId())));
@@ -934,8 +942,114 @@ class HeadlessRuntimeIntegrationTest {
 	}
 
 	private static StandInAbnormalityEntity standIn(String id, int offset) {
-		var level = server.overworld();
 		var key = ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(id));
+		return standIn(key, offset);
+	}
+
+	@Test
+	void containmentSpecialEventsResolveActualBreachesAndRebindCompletedWork() {
+		var level = server.overworld();
+		var ledger = FacilitySavedData.get(server);
+		var worker = server.createDamageablePlayer("SpecialEventsWorker");
+		var base = new BlockPos(280, -59, 0);
+		var core = prepareAdditionalRoom(worker, null, base);
+		var facilityId = core.facilityId();
+		var facility = ledger.facility(facilityId).orElseThrow();
+		var birds = new ArrayList<StandInAbnormalityEntity>();
+		int offset = 288;
+		server.loadTickingChunk(new BlockPos(offset, -59, 0));
+		for (var species : List.of(AbnormalityCatalogEntries.PUNISHING_BIRD, AbnormalityCatalogEntries.BIG_BIRD,
+				AbnormalityCatalogEntries.JUDGEMENT_BIRD)) {
+			var bird = standIn(species, offset++);
+			birds.add(bird);
+			bindBreachedSpecimen(ledger, facilityId, species, bird);
+		}
+		assertEquals(3, facility.threeBirds().orElseThrow().remaining());
+		for (var bird : birds) {
+			assertTrue(bird.hurtServer(level, level.damageSources().playerAttack(worker), 1_000));
+		}
+		server.tick(21);
+		assertTrue(facility.threeBirds().isEmpty());
+		assertEquals(30, facility.research(AbnormalityCatalogEntries.APOCALYPSE_BIRD).points());
+		assertEquals(0, facility.pendingShiftEnergy());
+		assertEquals(0, facility.settledEnergy());
+
+		checkSwanRetaliation(ledger, facilityId, worker, level.damageSources().playerAttack(worker), offset);
+		var maceAttacker = server.createDamageablePlayer("SwanMaceAttacker");
+		checkSwanRetaliation(ledger, facilityId, maceAttacker, level.damageSources().mace(maceAttacker), offset);
+		var stingAttacker = server.createDamageablePlayer("SwanStingAttacker");
+		checkSwanRetaliation(ledger, facilityId, stingAttacker, level.damageSources().sting(stingAttacker), offset);
+		var spearAttacker = server.createDamageablePlayer("SwanSpearAttacker");
+		checkSwanRetaliation(ledger, facilityId, spearAttacker,
+				LcDamageTypes.source(level, DamageTypes.SPEAR, spearAttacker, spearAttacker), offset);
+		var ramAttacker = server.createDamageablePlayer("SwanRamAttacker");
+		checkSwanRetaliation(ledger, facilityId, ramAttacker, level.damageSources().noAggroMobAttack(ramAttacker), offset);
+
+		var doctor = awaken(core, AbnormalityCatalogEntries.PLAGUE_DOCTOR, DangerLevel.ZAYIN, UUID.randomUUID());
+		freezeSpecimen(ledger, facilityId, doctor);
+		var original = ledger.specimen(facilityId, doctor).orElseThrow();
+		var live = assertInstanceOf(StandInAbnormalityEntity.class, level.getEntity(original.entity().orElseThrow()));
+		assertTrue(ledger.beginShift(facilityId, 100, level.getGameTime(), 2_400));
+		for (int workerIndex = 0; workerIndex < 11; workerIndex++) {
+			var claimVersion = ledger.specimen(facilityId, doctor).orElseThrow().claimVersion();
+			assertTrue(ledger.trySettleWork(facilityId, core.unitId(), doctor, claimVersion, 0, 0,
+					level.getGameTime(), false, UUID.randomUUID()));
+		}
+		worker.getAttribute(LcAttributes.WORK_SUCCESS_RATE).setBaseValue(100);
+		worker.getAttribute(LcAttributes.WORK_SPEED).setBaseValue(100);
+		workAt(worker, base, core, WorkType.ATTACHMENT);
+		server.tick(201);
+		var converted = ledger.specimen(facilityId, doctor).orElseThrow();
+		assertEquals(AbnormalityCatalogEntries.WHITENIGHT, converted.definition());
+		assertEquals(SpecimenState.CONTAINED, converted.state());
+		assertEquals(original.entity(), converted.entity());
+		assertEquals(Optional.of(core.unitId()), converted.unitId());
+		assertEquals(3, converted.qliphoth());
+		assertEquals(12, converted.behavior().blessedWorkers().size());
+		assertEquals(AbnormalityCatalogEntries.WHITENIGHT, live.definitionKey());
+		var whiteNight = ledger.definition(converted).orElseThrow();
+		assertEquals(whiteNight.appearance().orElseThrow(), live.appearance());
+		assertEquals(whiteNight.appearanceScale(), live.appearanceScale());
+		live.bindDefinition(AbnormalityCatalogEntries.PLAGUE_DOCTOR, ledger.definition(original).orElseThrow());
+		var reload = new EntityJoinLevelEvent(live, level, true);
+		ContainmentEvents.onEntityJoin(reload);
+		assertFalse(reload.isCanceled());
+		assertEquals(AbnormalityCatalogEntries.WHITENIGHT, live.definitionKey());
+	}
+
+	private static void checkSwanRetaliation(FacilitySavedData ledger, UUID facilityId, ServerPlayer worker,
+	                                         DamageSource source, int offset) {
+		var level = server.overworld();
+		var swan = standIn(AbnormalityCatalogEntries.DREAM_OF_A_BLACK_SWAN, offset);
+		var swanId = bindBreachedSpecimen(ledger, facilityId, AbnormalityCatalogEntries.DREAM_OF_A_BLACK_SWAN, swan);
+		var claim = ledger.specimen(facilityId, swanId).orElseThrow().claimVersion();
+		float rationality = LcDamageUtil.getRationality(worker);
+		assertTrue(swan.hurtServer(level, source, 2));
+		assertEquals(rationality - 3, LcDamageUtil.getRationality(worker), 0.001);
+		assertEquals(claim, ledger.specimen(facilityId, swanId).orElseThrow().claimVersion());
+		var deadline = ledger.specimen(facilityId, swanId).orElseThrow().behavior().swanCooldownUntil();
+		assertEquals(level.getGameTime() + 40, deadline);
+		assertTrue(swan.hurtServer(level, level.damageSources().playerAttack(worker), 1_000));
+		assertEquals(rationality - 3, LcDamageUtil.getRationality(worker), 0.001);
+		server.tick(21);
+		assertFalse(ledger.specimen(facilityId, swanId).orElseThrow().state() == SpecimenState.BREACHED);
+	}
+
+	private static UUID bindBreachedSpecimen(FacilitySavedData ledger, UUID facility,
+	                                          ResourceKey<AbnormalityDefinition> species, StandInAbnormalityEntity standIn) {
+		var id = UUID.randomUUID();
+		var level = server.overworld();
+		var position = GlobalPos.of(level.dimension(), standIn.blockPosition());
+		assertTrue(ledger.addSpecimen(facility, id, new SpecimenData(species, SpecimenState.CONTAINED, 1, 1,
+				Optional.empty(), Optional.of(standIn.getUUID()), Optional.of(position), 0, 0, 0, 0)));
+		ContainmentEvents.bindLiving(standIn, id);
+		assertTrue(ledger.triggerBreach(id, level.getGameTime()));
+		ContainmentEvents.onBreach(server, id);
+		return id;
+	}
+
+	private static StandInAbnormalityEntity standIn(ResourceKey<AbnormalityDefinition> key, int offset) {
+		var level = server.overworld();
 		var entry = AbnormalitieEntityTypes.STAND_IN_ABNORMALITY.get().create(level, EntitySpawnReason.COMMAND);
 		entry.bindDefinition(key, LcRegistries.ABNORMALITY.getValue(key.identifier()));
 		entry.setNoAi(true);

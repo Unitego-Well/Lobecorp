@@ -25,6 +25,7 @@ import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
+import org.unitego.lobecorp.world.containment.FacilitySpecialEvents;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
@@ -227,6 +228,7 @@ public class LivingEntityEvents {
 			var color = context == null ? LcDamageType.PHYSICS : context.color();
 			PlayerDamageFilterPayload.send(event.getEntity(), color.filterMask());
 		}
+		FacilitySpecialEvents.retaliate(event);
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)

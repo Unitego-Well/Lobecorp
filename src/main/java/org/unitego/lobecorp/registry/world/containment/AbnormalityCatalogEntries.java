@@ -39,8 +39,19 @@ public final class AbnormalityCatalogEntries {
 			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("one_sin_and_hundreds_of_good_deeds"));
 	public static final ResourceKey<AbnormalityDefinition> HAPPY_TEDDY_BEAR =
 			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("happy_teddy_bear"));
+	public static final ResourceKey<AbnormalityDefinition> PUNISHING_BIRD = key("punishing_bird");
+	public static final ResourceKey<AbnormalityDefinition> BIG_BIRD = key("big_bird");
+	public static final ResourceKey<AbnormalityDefinition> JUDGEMENT_BIRD = key("judgement_bird");
+	public static final ResourceKey<AbnormalityDefinition> APOCALYPSE_BIRD = key("apocalypse_bird");
+	public static final ResourceKey<AbnormalityDefinition> DREAM_OF_A_BLACK_SWAN = key("dream_of_a_black_swan");
+	public static final ResourceKey<AbnormalityDefinition> PLAGUE_DOCTOR = key("plague_doctor");
+	public static final ResourceKey<AbnormalityDefinition> WHITENIGHT = key("whitenight");
 
 	private AbnormalityCatalogEntries() {
+	}
+
+	private static ResourceKey<AbnormalityDefinition> key(String path) {
+		return ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(path));
 	}
 
 	public static JsonObject createJson() {
@@ -83,7 +94,7 @@ public final class AbnormalityCatalogEntries {
 				.work(0, 10, 8)
 				.retaliation(LcDamageType.SPIRIT, 2.0F)
 				.healWorker()
-				.linkedIds("whitenight")
+				.linkedIds(WHITENIGHT.identifier().getPath())
 				.gear(EgoWeaponItems.PENITENCE, EgoArmorItems.PENITENCE_SUIT, EgoCuriosItems.PENITENCE));
 		builders.add(entry("the_queen_of_hatred", "O-01-04", "in_repo_native", "The Queen Of Hatred", "憎恶皇后", DangerLevel.WAW, Kind.MANAGEMENT)
 				.nativeEntity(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED)
@@ -171,13 +182,13 @@ public final class AbnormalityCatalogEntries {
 				.work(0, 18, 16)
 				.retaliation(LcDamageType.SPIRIT, 5.0F)
 				.gear(EgoWeaponItems.FROST_SPLINTER, EgoArmorItems.FROST_SPLINTER_SUIT, EgoCuriosItems.THOSE_WHO_KNOW_THE_CRUELTY_OF_WINTER_AND_THE_AROMA_OF_ROSES));
-		builders.add(entry("big_bird", "O-02-40", "wiki_catalog", "Big Bird", "大鸟", DangerLevel.WAW, Kind.MANAGEMENT)
+		builders.add(entry(BIG_BIRD.identifier().getPath(), "O-02-40", "wiki_catalog", "Big Bird", "大鸟", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.CHICKEN, 2.2F)
 				.escapable(true)
 				.preferences(0.6, 0.45, 0.65, 0.3)
 				.work(5, 20, 20)
 				.retaliation(LcDamageType.EROSION, 4.0F)
-				.linkedIds("punishing_bird", "judgement_bird", "apocalypse_bird")
+				.linkedIds(PUNISHING_BIRD.identifier().getPath(), JUDGEMENT_BIRD.identifier().getPath(), APOCALYPSE_BIRD.identifier().getPath())
 				.gear(EgoWeaponItems.LAMP, EgoArmorItems.LAMP_SUIT, EgoCuriosItems.LAMP));
 		builders.add(entry("all_around_helper", "T-05-41", "wiki_catalog", "All-Around Helper", "小帮手", DangerLevel.HE, Kind.MANAGEMENT)
 				.standIn(EntityType.CAVE_SPIDER, 1.0F)
@@ -207,16 +218,16 @@ public final class AbnormalityCatalogEntries {
 				.work(0, 12, 12)
 				.retaliation(LcDamageType.SPIRIT, 3.0F)
 				.gear(EgoWeaponItems.HORN, EgoArmorItems.HORN_SUIT, EgoCuriosItems.HORN));
-		builders.add(entry("plague_doctor", "O-01-45", "wiki_catalog", "Plague Doctor", "疫医", DangerLevel.ZAYIN, Kind.MANAGEMENT)
+		builders.add(entry(PLAGUE_DOCTOR.identifier().getPath(), "O-01-45", "wiki_catalog", "Plague Doctor", "疫医", DangerLevel.ZAYIN, Kind.MANAGEMENT)
 				.standIn(EntityType.PHANTOM, 1.0F)
 				.preferences(0.45, 0.65, 0.75, 0.35)
 				.work(1, 10, 10)
 				.retaliation(LcDamageType.SPIRIT, 2.0F)
 				.healWorker()
-				.linkedIds("whitenight")
+				.linkedIds(WHITENIGHT.identifier().getPath())
 				.curios(EgoCuriosItems.BENEDICTION));
-		builders.add(entry("whitenight", "T-03-46", "wiki_catalog", "WhiteNight", "白夜", DangerLevel.ALEPH, Kind.BOSS)
-				.parentId("plague_doctor")
+		builders.add(entry(WHITENIGHT.identifier().getPath(), "T-03-46", "wiki_catalog", "WhiteNight", "白夜", DangerLevel.ALEPH, Kind.BOSS)
+				.parentId(PLAGUE_DOCTOR.identifier().getPath())
 				.standIn(EntityType.WITHER, 1.1F)
 				.escapable(true)
 				.preferences(0.3, 0.5, 0.55, 0.25)
@@ -276,13 +287,13 @@ public final class AbnormalityCatalogEntries {
 				.retaliation(LcDamageType.EROSION, 2.5F)
 				.healWorker()
 				.gear(EgoWeaponItems.OUR_GALAXY, EgoArmorItems.OUR_GALAXY_SUIT, EgoCuriosItems.OUR_GALAXY));
-		builders.add(entry("punishing_bird", "O-02-56", "wiki_catalog", "Punishing Bird", "惩戒鸟", DangerLevel.TETH, Kind.MANAGEMENT)
+		builders.add(entry(PUNISHING_BIRD.identifier().getPath(), "O-02-56", "wiki_catalog", "Punishing Bird", "惩戒鸟", DangerLevel.TETH, Kind.MANAGEMENT)
 				.standIn(EntityType.PARROT, 1.1F)
 				.escapable(true)
 				.preferences(0.55, 0.65, 0.5, 0.3)
 				.work(4, 12, 12)
 				.retaliation(LcDamageType.PHYSICS, 3.0F)
-				.linkedIds("big_bird", "judgement_bird", "apocalypse_bird")
+				.linkedIds(BIG_BIRD.identifier().getPath(), JUDGEMENT_BIRD.identifier().getPath(), APOCALYPSE_BIRD.identifier().getPath())
 				.gear(EgoWeaponItems.BEAK, EgoArmorItems.BEAK_SUIT, EgoCuriosItems.BEAK));
 		builders.add(entry("little_red_riding_hooded_mercenary", "F-01-57", "wiki_catalog", "Little Red Riding Hooded Mercenary", "小红帽雇佣兵", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.PILLAGER, 1.0F)
@@ -321,20 +332,20 @@ public final class AbnormalityCatalogEntries {
 						EgoCuriosItems.RECKLESS_FOOLISHNESS_BLUE,
 						EgoCuriosItems.RECKLESS_FOOLISHNESS_ORANGE,
 						EgoCuriosItems.RECKLESS_FOOLISHNESS_RED));
-		builders.add(entry("judgement_bird", "O-02-62", "wiki_catalog", "Judgement Bird", "审判鸟", DangerLevel.WAW, Kind.MANAGEMENT)
+		builders.add(entry(JUDGEMENT_BIRD.identifier().getPath(), "O-02-62", "wiki_catalog", "Judgement Bird", "审判鸟", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.PHANTOM, 1.3F)
 				.escapable(true)
 				.preferences(0.45, 0.55, 0.45, 0.55)
 				.work(2, 24, 22)
 				.retaliation(LcDamageType.THE_SOUL, 6.0F)
-				.linkedIds("big_bird", "punishing_bird", "apocalypse_bird")
+				.linkedIds(BIG_BIRD.identifier().getPath(), PUNISHING_BIRD.identifier().getPath(), APOCALYPSE_BIRD.identifier().getPath())
 				.gear(EgoWeaponItems.JUSTITIA, EgoArmorItems.JUSTITIA_SUIT, EgoCuriosItems.JUSTITIA));
-		builders.add(entry("apocalypse_bird", "O-02-63", "wiki_catalog", "Apocalypse Bird", "终末鸟", DangerLevel.ALEPH, Kind.BOSS)
+		builders.add(entry(APOCALYPSE_BIRD.identifier().getPath(), "O-02-63", "wiki_catalog", "Apocalypse Bird", "终末鸟", DangerLevel.ALEPH, Kind.BOSS)
 				.standIn(EntityType.WARDEN, 1.25F)
 				.preferences(0.35, 0.35, 0.35, 0.35)
 				.work(0, 12, 35)
 				.retaliation(LcDamageType.EROSION, 2.0F)
-				.linkedIds("big_bird", "punishing_bird", "judgement_bird")
+				.linkedIds(BIG_BIRD.identifier().getPath(), PUNISHING_BIRD.identifier().getPath(), JUDGEMENT_BIRD.identifier().getPath())
 				.gear(EgoWeaponItems.TWILIGHT, EgoArmorItems.TWILIGHT_SUIT, EgoCuriosItems.THROUGH_THE_DARK_TWILIGHT));
 		builders.add(entry("the_king_of_greed", "O-01-64", "wiki_catalog", "The King of Greed", "贪婪女王", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.PIGLIN_BRUTE, 1.1F)
@@ -374,7 +385,7 @@ public final class AbnormalityCatalogEntries {
 	}
 
 	private static void addSecondBatch(List<EntryBuilder> builders) {
-		builders.add(entry("dream_of_a_black_swan", "F-02-70", "wiki_catalog", "Dream of a Black Swan", "黑天鹅之梦", DangerLevel.WAW, Kind.MANAGEMENT)
+		builders.add(entry(DREAM_OF_A_BLACK_SWAN.identifier().getPath(), "F-02-70", "wiki_catalog", "Dream of a Black Swan", "黑天鹅之梦", DangerLevel.WAW, Kind.MANAGEMENT)
 				.standIn(EntityType.CHICKEN, 1.4F)
 				.escapable(true)
 				.preferences(0.4, 0.55, 0.55, 0.45)

@@ -17,11 +17,15 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.containment.FacilitySpecialEvents;
+import org.unitego.lobecorp.world.containment.FacilitySpecialEvents.ThreeBirds;
 import org.unitego.lobecorp.world.containment.room.IContainmentDoorBlock;
 import org.unitego.lobecorp.world.containment.room.QliphothSuppressorBlock;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
@@ -362,6 +366,7 @@ public class FacilitySavedData extends SavedData {
 	public void unregisterUnit(UUID unitId) {
 		var unit = units.remove(unitId);
 		if (unit != null) {
+			facility(unit.facilityId).ifPresent(facility -> facility.threeBirds = Optional.empty());
 			doorsToReset.addAll(unit.doors);
 			doorsToReset.addAll(unit.alarms);
 			changed();
@@ -381,7 +386,11 @@ public class FacilitySavedData extends SavedData {
 				validCore ? specimen.unit() : Optional.empty(), Optional.empty(), Optional.of(deathPosition),
 				validCore ? gameTime + EMERGENCY_REVIVAL_TICKS : 0, specimen.migrationExpireGameTime(), 0, specimen.stability())
 				.withRecoveryDrop(!validCore);
-		return tryTransitionSpecimen(facilityId, specimenId, SpecimenState.BREACHED, expectedVersion, recovered);
+		if (!tryTransitionSpecimen(facilityId, specimenId, SpecimenState.BREACHED, expectedVersion, recovered)) {
+			return false;
+		}
+		recordBirdSuppression(requireFacility(facilityId), specimenId);
+		return true;
 	}
 
 	public void retireEntity(UUID entityId) {
@@ -402,6 +411,22 @@ public class FacilitySavedData extends SavedData {
 	public Optional<UUID> findSpecimenFacility(UUID specimenId) {
 		return facilities.entrySet().stream().filter(entry -> entry.getValue().specimens.containsKey(specimenId))
 				.map(Map.Entry::getKey).findFirst();
+	}
+
+	public Optional<UUID> updateBreachedPosition(UUID specimenId, UUID entityId, GlobalPos position) {
+		var facilityId = findSpecimenFacility(specimenId).orElse(null);
+		var facility = facilities.get(facilityId);
+		var specimen = facility == null ? null : facility.specimens.get(specimenId);
+		if (specimen == null || specimen.state() != SpecimenState.BREACHED
+				|| specimen.entity().filter(entityId::equals).isEmpty()
+				|| specimen.lastPosition().filter(position::equals).isPresent()) {
+			return Optional.empty();
+		}
+
+		facility.specimens.put(specimenId, specimen.withLastPosition(position));
+		boolean started = startThreeBirds(facility, specimenId);
+		changed();
+		return started ? Optional.of(facilityId) : Optional.empty();
 	}
 
 	public Optional<SpecimenData> specimen(UUID facilityId, UUID specimenId) {
@@ -454,6 +479,9 @@ public class FacilitySavedData extends SavedData {
 
 		long expiry = wild ? Math.addExact(gameTime, ContainmentConfig.WILD_SHELL_TIMEOUT.get()) : 0;
 		facility.specimens.put(specimenId, specimen.pendingShellAt(position, expiry).withClaimVersion(revision + 1));
+		if (specimen.state() == SpecimenState.BREACHED) {
+			recordBirdSuppression(facility, specimenId);
+		}
 		if (wild) {
 			findWildSlot(specimenId).ifPresent(slot -> wildSlots.put(slot.region,
 					new WildSlot(slot.region, specimenId, revision + 1, Optional.of(expiry))));
@@ -497,7 +525,7 @@ public class FacilitySavedData extends SavedData {
 		}
 
 		facilities.put(Objects.requireNonNull(facilityId), new Facility(supervisor, Map.of(), Map.of(), 0, 0, false, 0, 0,
-				List.of(), 0, 0, 0, false, Optional.empty(), Optional.empty()));
+				List.of(), 0, 0, 0, false, Optional.empty(), Optional.empty(), Optional.empty()));
 		changed();
 		return true;
 	}
@@ -615,6 +643,13 @@ public class FacilitySavedData extends SavedData {
 
 	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
 	                             int positiveBoxes, int qliphothDelta, long now, boolean poweredSuppressor) {
+		return trySettleWork(facilityId, unitId, specimenId, expectedClaimVersion, positiveBoxes, qliphothDelta, now,
+				poweredSuppressor, null);
+	}
+
+	public boolean trySettleWork(UUID facilityId, UUID unitId, UUID specimenId, long expectedClaimVersion,
+	                             int positiveBoxes, int qliphothDelta, long now, boolean poweredSuppressor,
+	                             @Nullable UUID completedWorker) {
 		var facility = facilities.get(facilityId);
 		var unit = units.get(unitId);
 		var specimen = facility == null ? null : facility.specimens.get(specimenId);
@@ -635,6 +670,9 @@ public class FacilitySavedData extends SavedData {
 		int delta = suppressCounterDecrease(unit, specimen.qliphoth(), qliphothDelta, now, poweredSuppressor);
 		int counter = (int) Math.clamp((long) specimen.qliphoth() + delta, 0L, (long) definition.qliphothLimit());
 		var nextSpecimen = specimen.withWorkResult(counter, revision + 1);
+		if (completedWorker != null && specimen.definition().equals(AbnormalityCatalogEntries.PLAGUE_DOCTOR)) {
+			nextSpecimen = blessPlagueDoctor(nextSpecimen, completedWorker);
+		}
 		if (positiveBoxes > 0) {
 			facility.research.put(specimen.definition(), research.award(positiveBoxes));
 			facility.pendingShiftEnergy += positiveBoxes;
@@ -642,6 +680,45 @@ public class FacilitySavedData extends SavedData {
 		facility.specimens.put(specimenId, nextSpecimen);
 		changed();
 		return true;
+	}
+
+	private SpecimenData blessPlagueDoctor(SpecimenData specimen, UUID worker) {
+		var blessed = specimen.behavior().bless(worker);
+		var updated = specimen.withBehavior(blessed);
+		if (blessed.blessedWorkers().size() < FacilitySpecialEvents.BLESSING_LIMIT) {
+			return updated;
+		}
+		var whiteNight = definitions.apply(AbnormalityCatalogEntries.WHITENIGHT);
+		return whiteNight == null ? updated
+				: updated.withConvertedDefinition(AbnormalityCatalogEntries.WHITENIGHT, whiteNight.qliphothLimit());
+	}
+
+	public boolean tryStartSwanRetaliation(UUID specimenId, UUID entityId, long gameTime, int cooldownTicks) {
+		var facility = findSpecimenFacility(specimenId).map(facilities::get).orElse(null);
+		var specimen = facility == null ? null : facility.specimens.get(specimenId);
+		if (specimen == null || specimen.state() != SpecimenState.BREACHED
+				|| !specimen.definition().equals(AbnormalityCatalogEntries.DREAM_OF_A_BLACK_SWAN)
+				|| specimen.entity().filter(entityId::equals).isEmpty()
+				|| gameTime < specimen.behavior().swanCooldownUntil()) {
+			return false;
+		}
+		long deadline = gameTime + Math.min(cooldownTicks, Long.MAX_VALUE - gameTime);
+		facility.specimens.put(specimenId, specimen.withBehavior(specimen.behavior().withSwanCooldown(deadline)));
+		setDirty();
+		return true;
+	}
+
+	private static void recordBirdSuppression(Facility facility, UUID specimenId) {
+		facility.threeBirds = facility.threeBirds.map(event -> event.suppress(specimenId)).filter(event -> {
+			if (event.remaining() > 0) {
+				return true;
+			}
+			var key = AbnormalityCatalogEntries.APOCALYPSE_BIRD;
+			var research = facility.research(key);
+			facility.research.put(key, research.award(Math.min(FacilitySpecialEvents.APOCALYPSE_RESEARCH,
+					Long.MAX_VALUE - research.points())));
+			return false;
+		});
 	}
 
 	private static int suppressCounterDecrease(Unit unit, int counter, int delta, long now, boolean powered) {
@@ -720,12 +797,17 @@ public class FacilitySavedData extends SavedData {
 	protected List<UUID> terminateShift(UUID facilityId, long gameTime, long balancePenalty) {
 		var facility = requireFacility(facilityId);
 		if (!facility.shiftActive) {
+			if (facility.threeBirds.isPresent()) {
+				facility.threeBirds = Optional.empty();
+				changed();
+			}
 			return List.of();
 		}
 
 		facility.settledEnergy -= Math.min(facility.settledEnergy, balancePenalty);
 		facility.pendingShiftEnergy = 0;
 		facility.shiftActive = false;
+		facility.threeBirds = Optional.empty();
 		clearFacilityMeltdowns(facility);
 		var retired = new ArrayList<UUID>();
 		for (var entry : facility.specimens.entrySet()) {
@@ -1026,7 +1108,18 @@ public class FacilitySavedData extends SavedData {
 		entry.setValue(specimen.withState(physical ? SpecimenState.BREACHED : SpecimenState.CONTAINED,
 				specimen.unit(), specimen.entity(), specimen.lastPosition(), 0, specimen.migrationExpireGameTime(), 0,
 				specimen.stability()).withClaimVersion(revision + 1));
+		if (physical) {
+			startThreeBirds(facility, entry.getKey());
+		}
 		return physical;
+	}
+
+	private static boolean startThreeBirds(Facility facility, UUID specimenId) {
+		if (facility.threeBirds.isPresent()) {
+			return false;
+		}
+		facility.threeBirds = FacilitySpecialEvents.startThreeBirds(facility.specimens, specimenId);
+		return facility.threeBirds.isPresent();
 	}
 
 	public boolean trySpendSettledEnergy(UUID facilityId, long amount) {
@@ -1171,7 +1264,8 @@ public class FacilitySavedData extends SavedData {
 				Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("meltdown_level", 0).forGetter(Facility::meltdownLevel),
 				Codec.BOOL.optionalFieldOf("ordeal_triggered", false).forGetter(Facility::ordealTriggeredInShift),
 				UUIDUtil.CODEC.optionalFieldOf("active_ordeal").forGetter(Facility::activeOrdealId),
-				FacilityIntakeState.CODEC.optionalFieldOf("intake").forGetter(facility -> Optional.of(facility.intake))
+				FacilityIntakeState.CODEC.optionalFieldOf("intake").forGetter(facility -> Optional.of(facility.intake)),
+				ThreeBirds.CODEC.optionalFieldOf("three_birds").forGetter(Facility::threeBirds)
 		).apply(instance, Facility::new));
 
 		private final UUID supervisor;
@@ -1189,13 +1283,14 @@ public class FacilitySavedData extends SavedData {
 		private boolean ordealTriggeredInShift;
 		private Optional<UUID> activeOrdealId;
 		private FacilityIntakeState intake;
+		private Optional<ThreeBirds> threeBirds;
 
 		private Facility(UUID supervisor, Map<ResourceKey<AbnormalityDefinition>, FacilityResearch> research,
 		                 Map<UUID, SpecimenData> specimens, long pendingShiftEnergy, long settledEnergy,
 		                 boolean shiftActive, long energyTarget, long nextMeltdownGameTime,
 		                 List<ResourceKey<AbnormalityDefinition>> extractionChoices, long extractionRevision, long extractionPaidCost,
 		                 int meltdownLevel, boolean ordealTriggeredInShift, Optional<UUID> activeOrdealId,
-		                 Optional<FacilityIntakeState> intake) {
+		                 Optional<FacilityIntakeState> intake, Optional<ThreeBirds> threeBirds) {
 			this.supervisor = Objects.requireNonNull(supervisor);
 			this.research = new HashMap<>(research);
 			this.specimens = new HashMap<>(specimens);
@@ -1211,10 +1306,15 @@ public class FacilitySavedData extends SavedData {
 			this.ordealTriggeredInShift = ordealTriggeredInShift;
 			this.activeOrdealId = activeOrdealId;
 			this.intake = intake.orElseGet(FacilityIntakeState::empty);
+			this.threeBirds = threeBirds;
 		}
 
 		public FacilityIntakeState intake() {
 			return intake;
+		}
+
+		public Optional<ThreeBirds> threeBirds() {
+			return threeBirds;
 		}
 
 		public List<ResourceKey<AbnormalityDefinition>> extractionChoices() { return extractionChoices; }

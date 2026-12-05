@@ -15,6 +15,10 @@ public interface ContainmentUiTranslationKeys {
 			"Claim specimen %s · %s", "领取候选 %s · %s");
 	String ORDEAL_LEVEL = register("containment.lobecorp.ordeal.level", "Meltdowns: %s / %s", "融毁等级：%s / %s");
 	String ORDEAL_ACTIVE = register("containment.lobecorp.ordeal.active", "Ordeal active", "考验进行中");
+	String THREE_BIRDS_ACTIVE = register("containment.lobecorp.three_birds.active",
+			"Apocalypse Bird event · %s birds left to suppress", "终末鸟合体事件 · 剩余 %s 只鸟待镇压");
+	String THREE_BIRDS_SETTLED = register("containment.lobecorp.three_birds.settled",
+			"Apocalypse Bird event settled. Apocalypse Bird research +30.", "终末鸟事件已结算，终末鸟研究点 +30。");
 	String ORDEAL_ENDED = register("containment.lobecorp.ordeal.ended", "Ordeal ended this shift", "本班考验已结束");
 	String PROFILE_KEY = register("key.lobecorp.containment.profile", "Supervisor profile", "主管档案");
 	String WORK_KEY = register("key.lobecorp.containment.work", "Work interaction", "工作互动");

@@ -296,7 +296,7 @@ public class WorkSessions {
 			var level = server.getLevel(session.core.dimension());
 			var core = level == null ? null : coreAt(level, session.core, session.unit);
 			boolean settled = settle(server, data, session, player, server.overworld().getGameTime(),
-					core != null && core.hasPoweredSuppressor(level));
+					core != null && core.hasPoweredSuppressor(level), phase);
 			if (player != null && level != null) {
 				var gift = selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom());
 				if (!gift.isEmpty()) {
@@ -356,14 +356,23 @@ public class WorkSessions {
 
 	static boolean settle(MinecraftServer server, FacilitySavedData data, WorkSession session,
 	                      @Nullable LivingEntity worker, long gameTime, boolean poweredSuppressor) {
+		return settle(server, data, session, worker, gameTime, poweredSuppressor, Phase.COMPLETED);
+	}
+
+	private static boolean settle(MinecraftServer server, FacilitySavedData data, WorkSession session,
+	                              @Nullable LivingEntity worker, long gameTime, boolean poweredSuppressor, Phase phase) {
 		var before = data.specimen(session.facility, session.specimen);
 		if (!data.trySettleWork(session.facility, session.unit, session.specimen, session.expected.claimVersion(),
-				session.positive(), session.counterDelta(), gameTime, poweredSuppressor)) {
+				session.positive(), session.counterDelta(), gameTime, poweredSuppressor,
+				phase == Phase.COMPLETED ? session.worker : null)) {
 			return false;
 		}
 
 		session.grow();
 		data.specimen(session.facility, session.specimen).ifPresent(specimen -> {
+			if (!specimen.definition().equals(session.expected.definition())) {
+				ContainmentEvents.rebindConvertedSpecimen(server, session.facility, specimen);
+			}
 			var context = new AbnormalityTrait.Context(server, session.facility, session.specimen, specimen, worker);
 			session.definition.traits().forEach(trait -> trait.onWorkComplete(context));
 			if (specimen.qliphoth() == 0 && before.filter(previous -> previous.qliphoth() > 0).isPresent()) {

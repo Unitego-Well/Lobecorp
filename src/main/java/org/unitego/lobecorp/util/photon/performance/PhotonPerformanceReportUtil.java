@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.ZoneId;
 import java.util.*;
+import org.unitego.lobecorp.client.photon.performance.PhotonPrewarmReport;
 
 /// 冻结数据的本地导出；不在渲染线程序列化工程，不将环形保留窗口的分位称为全会话分位。
 public class PhotonPerformanceReportUtil {
@@ -74,6 +75,11 @@ public class PhotonPerformanceReportUtil {
 
 	public static Path write(Path directory, Capture capture, Frames frames, JsonObject environment,
 	                         List<JsonObject> gpuSamples) throws IOException {
+		return write(directory, capture, frames, environment, gpuSamples, new JsonObject());
+	}
+
+	public static Path write(Path directory, Capture capture, Frames frames, JsonObject environment,
+	                         List<JsonObject> gpuSamples, JsonObject prewarm) throws IOException {
 		Files.createDirectories(directory);
 		var view = capture.view();
 		var session = new JsonObject();
@@ -102,6 +108,8 @@ public class PhotonPerformanceReportUtil {
 		session.addProperty("gpu_scope", "pass/batch device queries or GameRenderer.render; excludes extract/present/swap/limiter");
 		session.add("environment", environment);
 		session.add("frame_summary", frames.summary());
+		session.add("prewarm", prewarm);
+		session.addProperty("prewarm_overlap_flag", PhotonPrewarmReport.FRAME_OVERLAP);
 		try (var writer = new JsonWriter(writer(directory.resolve("session.json")))) {
 			writer.beginObject();
 			for (var entry : session.entrySet()) {
@@ -128,7 +136,7 @@ public class PhotonPerformanceReportUtil {
 		writeTrace(directory.resolve("trace.json"), capture);
 		writeGpu(directory.resolve("gpu.jsonl"), frames, gpuSamples);
 		writeOutliers(directory.resolve("outliers.trace.json"), capture);
-		writeReport(directory.resolve("report.md"), capture, frames);
+		writeReport(directory.resolve("report.md"), capture, frames, prewarm);
 		return directory;
 	}
 
@@ -165,7 +173,7 @@ public class PhotonPerformanceReportUtil {
 		value.addProperty("gpu_scope", "retained whole GPU queries whose CPU submission envelope is fully contained; device clock uncalibrated; never clip duration or sum nested passes");
 		value.addProperty("quality_scope", "drops/overwrites/incomplete are whole capture; retention envelopes are not proof of full window coverage");
 		value.addProperty("peak_hint_scope", "independently retained whole-capture maxima intersecting the window; separate evidence, not additional window calls");
-		value.addProperty("frame_scope", "interval[i] and allocation[i] span HEAD[i-1] to HEAD[i]; render CPU/GPU use i-1; quantiles nearest rank over measured selected samples");
+		value.addProperty("frame_scope", "interval[i] and allocation[i] span HEAD[i-1] to HEAD[i]; render CPU/GPU use i-1; quantiles exclude intervals flagged as overlapping prewarm work");
 		value.addProperty("detailed_cpu", result.detailedCpu());
 		value.addProperty("global_dropped", result.globalDropped());
 		value.addProperty("global_overwritten", result.globalOverwritten());
@@ -372,7 +380,7 @@ public class PhotonPerformanceReportUtil {
 		}
 	}
 
-	private static void writeReport(Path path, Capture capture, Frames frames) throws IOException {
+	private static void writeReport(Path path, Capture capture, Frames frames, JsonObject prewarm) throws IOException {
 		var ordered = new ArrayList<>(capture.view().aggregates());
 		ordered.sort(Comparator.comparingLong(Aggregate::selfNs).reversed());
 		try (var writer = writer(path)) {
@@ -401,6 +409,9 @@ public class PhotonPerformanceReportUtil {
 			writer.write("\n完整原始数据见 session.json、frames.csv、objects.csv、operations.jsonl、trace.json、gpu.jsonl；outliers.trace.json 保留每项最大调用，避免首次卡顿被滚动事件覆盖。"
 					+ "没有对象运行不等于零成本；未采到、未归属、查询未回收、模式限制和容量限制需结合原始字段判断。"
 					+ "本报告不自动推定根因或宣称达到稳定帧率。\n");
+			writer.write("\n## 预热\n\n");
+			writer.write(prewarm.size() == 0 ? "无已结束的预热尝试。\n"
+					: "最近一次预热详见 `session.json` 的 `prewarm`。上游解码、上传与驱动编译耗时不可测。\n");
 		}
 	}
 
@@ -444,11 +455,82 @@ public class PhotonPerformanceReportUtil {
 		writer.newLine();
 	}
 
-	public record Frames(JsonObject summary, int count, long originNs, long[] heads, long[] intervals,
-	                     long[] minecraft, long[] cpu, long[] gpu, long[] allocations, int[] widths, int[] heights,
-	                     int[] flags, int[] phases, int[] intervalPhases, int[] limits, String[] throttleReasons) {
+	public static final class Frames {
+		private final JsonObject summary;
+		private final int count;
+		private final long originNs;
+		private final long[] heads;
+		private final long[] intervals;
+		private final long[] minecraft;
+		private final long[] cpu;
+		private final long[] gpu;
+		private final long[] allocations;
+		private final int[] widths;
+		private final int[] heights;
+		private final int[] flags;
+		private final int[] phases;
+		private final int[] intervalPhases;
+		private final int[] limits;
+		private final String[] throttleReasons;
+
+		public Frames(JsonObject summary, int count, long originNs, long[] heads, long[] intervals, long[] minecraft,
+		              long[] cpu, long[] gpu, long[] allocations, int[] widths, int[] heights, int[] flags,
+		              int[] phases, int[] intervalPhases, int[] limits, String[] throttleReasons) {
+			this.summary = summary;
+			this.count = count;
+			this.originNs = originNs;
+			this.heads = heads;
+			this.intervals = intervals;
+			this.minecraft = minecraft;
+			this.cpu = cpu;
+			this.gpu = gpu;
+			this.allocations = allocations;
+			this.widths = widths;
+			this.heights = heights;
+			this.flags = flags;
+			this.phases = phases;
+			this.intervalPhases = intervalPhases;
+			this.limits = limits;
+			this.throttleReasons = throttleReasons;
+		}
+
+		public JsonObject summary() { return summary; }
+		public int count() { return count; }
+		public long originNs() { return originNs; }
+		public long[] heads() { return heads; }
+		public long[] intervals() { return intervals; }
+		public long[] minecraft() { return minecraft; }
+		public long[] cpu() { return cpu; }
+		public long[] gpu() { return gpu; }
+		public long[] allocations() { return allocations; }
+		public int[] widths() { return widths; }
+		public int[] heights() { return heights; }
+		public int[] flags() { return flags; }
+		public int[] phases() { return phases; }
+		public int[] intervalPhases() { return intervalPhases; }
+		public int[] limits() { return limits; }
+		public String[] throttleReasons() { return throttleReasons; }
 	}
 
-	private record Key(long thread, int node, Stage stage) {
+	private static final class Key {
+		private final long thread;
+		private final int node;
+		private final Stage stage;
+
+		private Key(long thread, int node, Stage stage) {
+			this.thread = thread;
+			this.node = node;
+			this.stage = stage;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Key key && thread == key.thread && node == key.node && stage == key.stage;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(thread, node, stage);
+		}
 	}
 }

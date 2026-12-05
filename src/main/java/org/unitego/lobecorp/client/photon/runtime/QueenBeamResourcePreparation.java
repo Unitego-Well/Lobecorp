@@ -5,244 +5,300 @@ import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.gameobject.FXInstanceObject;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.photon.performance.PhotonPrewarmReport;
+import org.unitego.lobecorp.client.photon.performance.PhotonPrewarmReport.State;
+import org.unitego.lobecorp.client.photon.performance.PhotonRenderPrewarm.WorkQueue;
+import org.unitego.lobecorp.client.photon.playback.SpacetimeRiftPlayback;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
-import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
-import java.util.HashSet;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
-/// 只预热本模组声明的旧技能资源，不在女皇出现时创建持有世界的整棵运行树。
-public class QueenBeamResourcePreparation {
+public final class QueenBeamResourcePreparation {
+	static final long TICK_BUDGET = 1_000_000L;
 	private static final boolean ENABLED = !"false".equals(System.getProperty("lobecorp.photon.prewarmBeam", "true"));
-	// 失败后最多每秒重试一次，避免维护入口每帧重复加载和刷日志。
-	private static final long RETRY_DELAY_NANOS = 1_000_000_000L;
-	private static final PreparationGate GATE = new PreparationGate();
-	private static String failure = "";
-	private enum Outcome { SUCCESS, MISSING, FAILED }
-	private static final Map<Identifier, Outcome> outcomes = new LinkedHashMap<>();
+	private static final Scope SCOPE = new Scope();
 	private static Set<Identifier> dependencies = Set.of();
-	private static List<Identifier> cachedEffects = List.of();
-	private static long cachedEffectsRevision = Long.MIN_VALUE;
-	private static PhotonRuntimeFactory.Mode cachedEffectsMode;
-	private static PreparationStamp cachedPreparationStamp;
+	private static long nextAttempt;
+	private static long queuedAt;
+	private static long readyRevision = -1;
+	private static String readyDevice = "";
 
-	private static List<Identifier> effects() {
-		long revision = PhotonOwnedEffectResources.resourceRevision();
-		var mode = PhotonRuntimeFactory.mode();
-		if (revision == cachedEffectsRevision && mode == cachedEffectsMode) {
-			return cachedEffects;
+	private QueenBeamResourcePreparation() {
+	}
+
+	static List<Identifier> beams() {
+		return List.of(TheQueenOfHatredAnimationDefinitions.LASER, TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO,
+						TheQueenOfHatredAnimationDefinitions.STAR_BEAM, TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO)
+				.stream().map(LcAnimationDefinitions::resolve).filter(definition -> definition != null)
+				.map(definition -> definition.effectId()).filter(id -> id != null).distinct().toList();
+	}
+
+	static boolean invalidate(Set<Identifier> changed) {
+		var roots = new HashSet<>(ENABLED ? beams() : List.<Identifier>of());
+		roots.add(SpacetimeRiftPlayback.resource());
+		roots.addAll(dependencies);
+		return SCOPE.invalidated(changed, roots, FXHelper.generation());
+	}
+
+	static void queued(long now, boolean fullReload) {
+		SCOPE.cancel();
+		if (fullReload) {
+			dependencies = Set.of();
 		}
-		var candidates = List.of(TheQueenOfHatredAnimationDefinitions.LASER,
-						TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO,
-						TheQueenOfHatredAnimationDefinitions.STAR_BEAM,
-						TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO);
-		var effectIds = new LinkedHashSet<Identifier>();
-		boolean complete = true;
-		for (var id : candidates) {
-			var definition = LcAnimationDefinitions.resolve(id);
-			var effectId = definition == null ? null : definition.effectId();
-			if (effectId == null) {
-				complete = false;
-				continue;
+		readyRevision = -1;
+		queuedAt = now;
+	}
+
+	static void cancel() {
+		SCOPE.cancel();
+	}
+
+	static void start(PhotonOwnedPreparationScheduler.Task task, BooleanSupplier current,
+	                  Consumer<Runnable> publish, Runnable retry) {
+		var roots = ENABLED ? beams() : List.<Identifier>of();
+		var nativeRoots = new LinkedHashSet<>(roots);
+		nativeRoots.add(SpacetimeRiftPlayback.resource());
+		nativeRoots.addAll(dependencies);
+		var device = PhotonOwnedEffectAssets.deviceIdentity();
+		var run = new Attempt(System::nanoTime, task.revision(), FXHelper.generation(), device, ++nextAttempt, queuedAt);
+		run.currentWhen(current);
+		if (!SCOPE.claim(run)) {
+			PhotonOwnedPreparationScheduler.cancel(task.id());
+			return;
+		}
+		run.expectBeams(ENABLED, roots);
+		run.completion = state -> {
+			var known = new HashSet<Identifier>(state == State.COMPLETED ? Set.of() : dependencies);
+			known.addAll(run.discovered);
+			dependencies = Set.copyOf(known);
+			if (run.beamsReady() && state != State.CANCELLED) {
+				readyRevision = PhotonOwnedEffectResources.resourceRevision();
+				readyDevice = run.device;
 			}
-			effectIds.add(effectId);
-		}
-		var next = List.copyOf(effectIds);
-		if (complete) {
-			cachedEffects = next;
-			cachedEffectsRevision = revision;
-			cachedEffectsMode = mode;
-		}
-		return next;
+			if (state == State.COMPLETED || run.missingBeamRoots && run.failures == 0 && state == State.PARTIAL) {
+				PhotonOwnedPreparationScheduler.commit(task);
+			} else if (state != State.CANCELLED) {
+				queuedAt = System.nanoTime();
+				retry.run();
+			}
+		};
+		run.nativeBatch(() -> FXHelper.preload(nativeRoots), publish, () -> {
+			if (!current.getAsBoolean()) {
+				run.finish(State.CANCELLED);
+				return;
+			}
+			if (run.nativeGeneration != FXHelper.generation() || !device.equals(PhotonOwnedEffectAssets.deviceIdentity())) {
+				run.finish(State.CANCELLED);
+				queuedAt = System.nanoTime();
+				retry.run();
+				return;
+			}
+			PhotonOwnedPreparationScheduler.ready(task);
+			roots.forEach(id -> prepareCached(run, id, definition -> {
+				if (PhotonRuntimeFactory.mode() != PhotonRuntimeFactory.Mode.NATIVE) {
+					PhotonRuntimeFactory.prepare(definition);
+				}
+			}));
+			run.enqueue(() -> {
+				if (!SpacetimeRiftPlayback.prepareFirstPlayback()) {
+					throw new IllegalStateException("时空裂隙资源未就绪");
+				}
+			}, false);
+		});
 	}
 
-	public static void register() {
-		if (ENABLED) {
-			FXHelper.keepPreloaded(effects());
-		}
+	static void prepareCached(Attempt run, Identifier id, Consumer<FX> publish) {
+		prepare(run, id, FXHelper::getCachedFX, publish);
 	}
 
-	public static CompletableFuture<Void> preload() {
-		return ENABLED ? FXHelper.preload(effects()) : CompletableFuture.completedFuture(null);
-	}
-
-	static boolean claim() {
-		return ENABLED && GATE.claim();
-	}
-
-	static void reset() {
-		GATE.reset();
-		outcomes.clear();
-		failure = "";
-	}
-
-	public static void prepare() {
-		if (!ENABLED) {
-			return;
-		}
-		var resources = effects();
-		var stamp = preparationStamp(resources);
-		long now = System.nanoTime();
-		if (!GATE.begin(stamp, now)) {
-			return;
-		}
-		failure = "";
-		var visited = new HashSet<Identifier>();
-		try {
-			for (var id : resources) {
-				try {
-					prepare(id, visited);
-				} catch (RuntimeException invalid) {
-					failure = invalid.toString();
-					Lobecorp.LOGGER.warn("技能静态资源准备失败：{}", id, invalid);
+	static void prepare(Attempt run, Identifier id, Function<Identifier, FX> load, Consumer<FX> publish) {
+		run.enqueueBeam(id, () -> {
+			var definition = load.apply(id);
+			if (definition == null) {
+				throw new IllegalStateException("技能资源不可用：" + id);
+			}
+			for (var object : definition.getFxData().objects()) {
+				if (object instanceof PhotonChildSpawner child && child.config.source == PhotonSpawnConfig.Source.FX
+						&& child.config.fxLocation != null) {
+					prepare(run, child.config.fxLocation, load, publish);
+				} else if (object instanceof FXInstanceObject instance && instance.getFx() != null) {
+					prepare(run, instance.getFx(), load, publish);
 				}
 			}
-			if (failure.isEmpty() && outcomes.values().stream().allMatch(outcome -> outcome == Outcome.SUCCESS)) {
-				GATE.complete(stamp);
-			}
-		} catch (RuntimeException invalid) {
-			failure = invalid.toString();
-			if (invalid instanceof UnsupportedEffect) {
-				throw invalid;
-			}
-			GATE.fail(stamp, now + RETRY_DELAY_NANOS);
-			Lobecorp.LOGGER.warn("技能静态资源准备失败，未建立预热运行树", invalid);
-		} finally {
-			dependencies = Set.copyOf(visited);
-		}
+			publish.accept(definition);
+		});
 	}
 
-	public static boolean invalidate(Set<Identifier> changed) {
-		if (!ENABLED || Collections.disjoint(changed, dependencies) && Collections.disjoint(changed, effects())) {
+	static boolean tick() {
+		var run = SCOPE.active;
+		if (run != null && !run.finished && (run.nativeGeneration != FXHelper.generation()
+				|| !run.device.equals(PhotonOwnedEffectAssets.deviceIdentity()))) {
 			return false;
 		}
-		GATE.fail(preparationStamp(effects()), System.nanoTime());
+		SCOPE.drain();
 		return true;
 	}
 
-	/// 只读判断是否存在已到期或待重试的技能资源；无失败时返回 false。
-	public static boolean retryDue(long now) {
-		return ENABLED && GATE.retryDue(now);
-	}
-
-	private static void prepare(Identifier id, Set<Identifier> visited) {
-		if (!visited.add(id) || outcomes.containsKey(id)) {
-			return;
-		}
-		try {
-		FX fx = FXHelper.getFX(id);
-		if (fx == null) {
-			outcomes.put(id, Outcome.MISSING);
-			failure = "技能资源不可用：" + id;
-			return;
-		}
-		for (var object : fx.getFxData().objects()) {
-			if (object instanceof PhotonChildSpawner child && child.config.source == PhotonSpawnConfig.Source.FX
-					&& child.config.fxLocation != null) {
-				prepare(child.config.fxLocation, visited);
-			} else if (object instanceof FXInstanceObject instance && instance.getFx() != null) {
-				prepare(instance.getFx(), visited);
-			}
-		}
-		if (PhotonRuntimeFactory.mode() != PhotonRuntimeFactory.Mode.NATIVE) {
-			PhotonRuntimeFactory.prepare(fx);
-		}
-		outcomes.put(id, Outcome.SUCCESS);
-		} catch (RuntimeException invalid) {
-			outcomes.put(id, Outcome.FAILED);
-			failure = invalid.toString();
-			Lobecorp.LOGGER.warn("技能静态资源准备失败：{}", id, invalid);
-		}
-	}
-
-	private static String preparationStamp(List<Identifier> resources) {
-		long revision = PhotonOwnedEffectResources.resourceRevision();
-		var mode = PhotonRuntimeFactory.mode();
-		var device = PhotonOwnedEffectAssets.deviceIdentity();
-		var cached = cachedPreparationStamp;
-		if (cached != null && cached.revision() == revision && cached.mode() == mode
-				&& cached.device().equals(device) && cached.resources().equals(resources)) {
-			return cached.value();
-		}
-		var value = device + ":" + revision + ":" + mode + ":" + resources;
-		cachedPreparationStamp = new PreparationStamp(revision, mode, device, List.copyOf(resources), value);
-		return value;
-	}
-
 	public static boolean ready() {
-		return !ENABLED || failure.isEmpty() && GATE.ready(preparationStamp(effects()));
+		return !ENABLED || readyRevision == PhotonOwnedEffectResources.resourceRevision()
+				&& readyDevice.equals(PhotonOwnedEffectAssets.deviceIdentity());
 	}
 
-	public static String failure() {
-		return failure;
-	}
+	static final class Scope {
+		private Attempt active;
 
-	public static class PreparationGate {
-		private boolean claimed;
-		private String attempted = "";
-		private String completed = "";
-		private long lastAttempt;
-
-		boolean claim() {
-			if (claimed) {
-				return false;
+		boolean claim(Attempt attempt) {
+			if (active != null && !active.finished) {
+				if (active.current.getAsBoolean()) {
+					return false;
+				}
+				cancel();
 			}
-			claimed = true;
+			active = attempt;
 			return true;
 		}
 
-		void reset() {
-			claimed = false;
-			attempted = "";
-			completed = "";
-		}
-
-		public boolean begin(String stamp, long now) {
-			if (completed.equals(stamp) || attempted.equals(stamp) && now - lastAttempt < RETRY_DELAY_NANOS) {
-				return false;
+		void cancel() {
+			if (active != null) {
+				active.finish(State.CANCELLED);
+				active = null;
 			}
-			attempted = stamp;
-			lastAttempt = now;
-			completed = "";
-			return true;
 		}
 
-		public void complete(String stamp) {
-			completed = stamp;
+		void drain() {
+			if (active != null) {
+				active.drain();
+			}
 		}
 
-		public boolean ready(String stamp) {
-			return completed.equals(stamp);
-		}
-
-		public void fail(String stamp, long dueAt) {
-			attempted = stamp;
-			lastAttempt = dueAt - RETRY_DELAY_NANOS;
-			completed = "";
-		}
-
-		public boolean retryDue(long now) {
-			return completed.isEmpty() && !attempted.isEmpty() && now >= lastAttempt + RETRY_DELAY_NANOS;
+		boolean invalidated(Set<Identifier> changed, Set<Identifier> known, int nativeGeneration) {
+			var dependencies = new HashSet<>(known);
+			if (active != null) {
+				dependencies.addAll(active.discovered);
+			}
+			return !Collections.disjoint(changed, dependencies)
+					|| dependencies.stream().anyMatch(id -> changed.contains(FXHelper.fileLocation(id)))
+					|| active != null && !active.finished && active.nativeGeneration != nativeGeneration;
 		}
 	}
 
-	private record PreparationStamp(long revision, PhotonRuntimeFactory.Mode mode, String device,
-	                                List<Identifier> resources, String value) {
-	}
+	static final class Attempt {
+		private final int nativeGeneration;
+		private final String device;
+		private final PhotonPrewarmReport report;
+		private final WorkQueue<Boolean> queue;
+		private final Set<Identifier> discovered = new HashSet<>();
+		private Consumer<State> completion = ignored -> {};
+		private BooleanSupplier current = () -> true;
+		private boolean missingBeamRoots;
+		private boolean nativeReady;
+		private boolean finished;
+		private int successes;
+		private int failures;
+		private int failedBeams;
 
-	static final class UnsupportedEffect extends IllegalArgumentException {
-		UnsupportedEffect(String source) {
-			super("技能特效含有运行时不支持的数据：" + source);
+		Attempt(LongSupplier clock, long generation, int nativeGeneration, String device, long attempt, long queuedAt) {
+			this.nativeGeneration = nativeGeneration;
+			this.device = device;
+			report = new PhotonPrewarmReport(clock, "queen_beam_and_registered_rift", generation, device, attempt, queuedAt);
+			queue = new WorkQueue<>(clock, failure -> Lobecorp.LOGGER.warn("特效预热任务失败", failure));
+		}
+
+		void nativeBatch(Supplier<CompletableFuture<Void>> preload, Consumer<Runnable> publish, Runnable ready) {
+			report.nativeStarted();
+			PhotonPrewarmReport.beginActivity();
+			CompletableFuture.supplyAsync(() -> {
+				preload.get().join();
+				return true;
+			}).whenComplete((ignored, failure) -> publish.accept(() -> {
+				PhotonPrewarmReport.endActivity();
+				if (!ensureCurrent()) {
+					return;
+				}
+				report.nativeFinished(failure == null ? "completed" : "failed");
+				if (failure != null) {
+					finish(State.FAILED);
+					return;
+				}
+				nativeReady = true;
+				ready.run();
+			}));
+		}
+
+		void expectBeams(boolean enabled, List<Identifier> roots) {
+			missingBeamRoots = enabled && roots.isEmpty();
+			if (missingBeamRoots) {
+				report.reason("queen_beam_release_root_unbound");
+			}
+		}
+
+		boolean beamsReady() {
+			return finished && nativeReady && !missingBeamRoots && failedBeams == 0;
+		}
+
+		void currentWhen(BooleanSupplier predicate) {
+			current = predicate;
+		}
+
+		void enqueue(Runnable action, boolean beam) {
+			queue.addLast(beam, this::ensureCurrent, () -> report.ownedWork(TICK_BUDGET, () -> {
+				try {
+					action.run();
+					successes++;
+				} catch (RuntimeException failure) {
+					failures++;
+					if (beam) {
+						failedBeams++;
+					}
+					throw failure;
+				}
+			}));
+		}
+
+		void enqueueBeam(Identifier id, Runnable action) {
+			if (discovered.add(id)) {
+				enqueue(action, true);
+			}
+		}
+
+		void drain() {
+			if (!ensureCurrent() || !nativeReady) {
+				return;
+			}
+			queue.drain(TICK_BUDGET);
+			if (ensureCurrent() && queue.isEmpty()) {
+				finish(failures == 0 && !missingBeamRoots ? State.COMPLETED : successes == 0 ? State.FAILED : State.PARTIAL);
+			}
+		}
+
+		private boolean ensureCurrent() {
+			if (!finished && !current.getAsBoolean()) {
+				finish(State.CANCELLED);
+			}
+			return !finished;
+		}
+
+		void finish(State state) {
+			if (!finished) {
+				finished = true;
+				queue.clear();
+				report.finish(state);
+				completion.accept(state);
+			}
 		}
 	}
 }

@@ -61,6 +61,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 	private static volatile boolean preparing;
 	private static volatile String reloadFailure = "";
 	private static volatile long generation;
+	private static long prewarmGeneration;
 	private static int nativeFXGeneration = -1;
 	// 绑定准备发布时的设备凭据；首帧无基线时只等待发布，不据此重复准备。
 	private static @Nullable String observedDeviceIdentity;
@@ -245,7 +246,10 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			for (var prepared : exportedDefinitions.values()) {
 				queueDevice(prepared.source());
 			}
-			PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, ++authoringRevision);
+			queuePrewarm(false);
+		}
+		if (!QueenBeamResourcePreparation.tick()) {
+			queuePrewarm(false);
 		}
 		dispatchReady(System.nanoTime());
 	}
@@ -313,15 +317,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 						}
 						commit.accept(value);
 						PhotonOwnedPreparationScheduler.commit(task);
-					} catch (QueenBeamResourcePreparation.UnsupportedEffect invalid) {
-						PhotonOwnedPreparationScheduler.cancel(task.id());
-						Lobecorp.LOGGER.warn("{}；停止本次预热，资源重载后重新检查", invalid.getMessage());
 					} catch (RuntimeException invalid) {
-						if (task.kind() == PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM) {
-							PhotonOwnedPreparationScheduler.cancel(task.id());
-							Lobecorp.LOGGER.warn("本周期女皇预热失败", invalid);
-							return;
-						}
 						if (pending != null && invalid instanceof InvalidSnapshotException) {
 							failSnapshot(task, pending, invalid);
 							return;
@@ -353,18 +349,17 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 	}
 
 	private static void startQueen(PhotonOwnedPreparationScheduler.Task task) {
-		if (!QueenBeamResourcePreparation.claim()) {
-			PhotonOwnedPreparationScheduler.cancel(task.id());
-			return;
-		}
-		// Photon 的异步预载负责文件读取；设备准备只在客户端提交。
-		var resources = QueenBeamResourcePreparation.preload();
-		dispatch(task, () -> {
-			resources.join();
-			return true;
-		}, _ -> {
-			QueenBeamResourcePreparation.prepare();
-		});
+		long epoch = DISPATCH_GENERATION.get();
+		var client = Minecraft.getInstance();
+		QueenBeamResourcePreparation.start(task, () -> epoch == DISPATCH_GENERATION.get()
+						&& PhotonOwnedPreparationScheduler.current(task, task.revision()), client::schedule,
+				() -> PhotonOwnedPreparationScheduler.fail(task, System.nanoTime() + DEVICE_RETRY_DELAY_NANOS,
+				"首轮特效预热未全部完成"));
+	}
+
+	private static void queuePrewarm(boolean fullReload) {
+		QueenBeamResourcePreparation.queued(System.nanoTime(), fullReload);
+		PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, ++prewarmGeneration);
 	}
 
 	private static void startChangedExport(PhotonOwnedPreparationScheduler.Task task) {
@@ -584,7 +579,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			});
 			AUTHORING.keySet().stream().filter(source -> dependsOn(source, changed)).forEach(PhotonOwnedEffectResources::queueDevice);
 			if (QueenBeamResourcePreparation.invalidate(changed)) {
-				PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, ++authoringRevision);
+				queuePrewarm(false);
 			}
 		});
 	}
@@ -619,6 +614,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		dispatchInFlight = false;
 		observedDeviceIdentity = null;
 		PhotonOwnedPreparationScheduler.close();
+		QueenBeamResourcePreparation.cancel();
 		var pending = List.copyOf(PENDING_SNAPSHOTS.values());
 		PENDING_SNAPSHOTS.clear();
 		pending.forEach(snapshot -> snapshot.completion().cancel(false));
@@ -723,8 +719,7 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 			}
 		}
 		preparing = false;
-		QueenBeamResourcePreparation.reset();
-		PhotonOwnedPreparationScheduler.enqueue(PhotonOwnedPreparationScheduler.Kind.QUEEN_BEAM, null, generation);
+		queuePrewarm(true);
 	}
 
 	private static synchronized long beginReload() {
@@ -786,17 +781,57 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		}
 	}
 
-	private record PendingSnapshot(Prepared prepared, CompletableFuture<SourceKey> completion, Consumer<String> onRetry) {
+	private static final class PendingSnapshot {
+		private final Prepared prepared;
+		private final CompletableFuture<SourceKey> completion;
+		private final Consumer<String> onRetry;
+
+		private PendingSnapshot(Prepared prepared, CompletableFuture<SourceKey> completion, Consumer<String> onRetry) {
+			this.prepared = prepared;
+			this.completion = completion;
+			this.onRetry = onRetry;
+		}
+
+		private Prepared prepared() { return prepared; }
+		private CompletableFuture<SourceKey> completion() { return completion; }
+		private Consumer<String> onRetry() { return onRetry; }
 	}
 
-	public record SourceKey(Identifier effectId, SourceKind kind, long revision, @Nullable UUID workspace) {
+	public static final class SourceKey {
+		private final Identifier effectId;
+		private final SourceKind kind;
+		private final long revision;
+		private final @Nullable UUID workspace;
+
 		public SourceKey(Identifier effectId, SourceKind kind, long revision) {
 			this(effectId, kind, revision, null);
 		}
 
-		public SourceKey {
-			Objects.requireNonNull(effectId);
-			Objects.requireNonNull(kind);
+		public SourceKey(Identifier effectId, SourceKind kind, long revision, @Nullable UUID workspace) {
+			this.effectId = Objects.requireNonNull(effectId);
+			this.kind = Objects.requireNonNull(kind);
+			this.revision = revision;
+			this.workspace = workspace;
+		}
+
+		public Identifier effectId() { return effectId; }
+		public SourceKind kind() { return kind; }
+		public long revision() { return revision; }
+		public @Nullable UUID workspace() { return workspace; }
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof SourceKey key && sameOwner(key) && revision == key.revision;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(effectId, kind, revision, workspace);
+		}
+
+		@Override
+		public String toString() {
+			return "SourceKey[effectId=" + effectId + ", kind=" + kind + ", revision=" + revision + ", workspace=" + workspace + "]";
 		}
 
 		public boolean sameOwner(SourceKey other) {
@@ -833,20 +868,35 @@ public class PhotonOwnedEffectResources extends ContextAwareReloadListener imple
 		}
 	}
 
-	public record Prepared(SourceKey source, Map<String, Component> components) {
-		public Prepared {
-			Objects.requireNonNull(source);
-			components = Map.copyOf(components);
+	public static final class Prepared {
+		private final SourceKey source;
+		private final Map<String, Component> components;
+
+		public Prepared(SourceKey source, Map<String, Component> components) {
+			this.source = Objects.requireNonNull(source);
+			this.components = Map.copyOf(components);
 		}
+
+		public SourceKey source() { return source; }
+		public Map<String, Component> components() { return components; }
 	}
 
-	public record Result(Readiness readiness, @Nullable Prepared prepared, String failure) {
-		public Result {
-			Objects.requireNonNull(readiness);
-			Objects.requireNonNull(failure);
+	public static final class Result {
+		private final Readiness readiness;
+		private final @Nullable Prepared prepared;
+		private final String failure;
+
+		public Result(Readiness readiness, @Nullable Prepared prepared, String failure) {
+			this.readiness = Objects.requireNonNull(readiness);
+			this.failure = Objects.requireNonNull(failure);
 			if ((readiness == Readiness.READY) == (prepared == null)) {
 				throw new IllegalArgumentException("仅数据就绪状态允许且必须提供准备成果");
 			}
+			this.prepared = prepared;
 		}
+
+		public Readiness readiness() { return readiness; }
+		public @Nullable Prepared prepared() { return prepared; }
+		public String failure() { return failure; }
 	}
 }

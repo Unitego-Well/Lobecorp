@@ -46,12 +46,14 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 		setAllowMulti(true);
 	}
 
-	public static void registerPreload() {
-		FXHelper.keepPreloaded(RESOURCE);
+	public static Identifier resource() {
+		return RESOURCE;
 	}
 
-	public static void prepareFirstPlayback() {
-		SpacetimeRiftEffect.prepare(FXHelper.getCachedFX(RESOURCE));
+	public static boolean prepareFirstPlayback() {
+		var definition = FXHelper.getCachedFX(RESOURCE);
+		SpacetimeRiftEffect.prepare(definition);
+		return definition != null;
 	}
 
 	public static void play(Level level, SpacetimeRiftPayload timing) {

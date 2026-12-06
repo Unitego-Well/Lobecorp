@@ -20,15 +20,16 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 
+import org.unitego.lobecorp.world.containment.StandInAppearance;
 import java.util.List;
 
 public final class StandInAbnormalityEntity extends Mob {
-	private static final EntityDataAccessor<String> APPEARANCE =
-			SynchedEntityData.defineId(StandInAbnormalityEntity.class, EntityDataSerializers.STRING);
-	private static final EntityDataAccessor<Float> SCALE =
-			SynchedEntityData.defineId(StandInAbnormalityEntity.class, EntityDataSerializers.FLOAT);
+	private static final Identifier DEFAULT_APPEARANCE = StandInAppearance.GENERIC.key();
+	private static final EntityDataAccessor<Identifier> APPEARANCE =
+			SynchedEntityData.defineId(StandInAbnormalityEntity.class, LcEntityDataSerializers.IDENTIFIER.get());
 	private static final EntityDataAccessor<Component> ARCHIVE_NAME =
 			SynchedEntityData.defineId(StandInAbnormalityEntity.class, EntityDataSerializers.COMPONENT);
 	private @Nullable ResourceKey<AbnormalityDefinition> definitionKey;
@@ -40,15 +41,13 @@ public final class StandInAbnormalityEntity extends Mob {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
-		builder.define(APPEARANCE, "minecraft:pig");
-		builder.define(SCALE, 1F);
+		builder.define(APPEARANCE, DEFAULT_APPEARANCE);
 		builder.define(ARCHIVE_NAME, Component.translatable(ContainmentUiTranslationKeys.UNKNOWN));
 	}
 
 	public void bindDefinition(ResourceKey<AbnormalityDefinition> key, AbnormalityDefinition definition) {
 		definitionKey = key;
-		entityData.set(APPEARANCE, definition.appearance().orElse(Identifier.withDefaultNamespace("pig")).toString());
-		entityData.set(SCALE, definition.appearanceScale());
+		entityData.set(APPEARANCE, definition.publicAppearance().key());
 		setInvulnerable(!definition.canBreach());
 	}
 
@@ -56,12 +55,8 @@ public final class StandInAbnormalityEntity extends Mob {
 		return definitionKey;
 	}
 
-	public Identifier appearance() {
-		return Identifier.parse(entityData.get(APPEARANCE));
-	}
-
-	public float appearanceScale() {
-		return entityData.get(SCALE);
+	public Identifier appearanceKey() {
+		return entityData.get(APPEARANCE);
 	}
 
 	public void sendArchiveName(ServerPlayer viewer, Component name) {

@@ -95,6 +95,10 @@ public class AbnormalityDefinition {
 		return appearance;
 	}
 
+	public StandInAppearance publicAppearance() {
+		return appearance.map(StandInAppearance::fromLegacyAppearance).orElse(StandInAppearance.GENERIC);
+	}
+
 	public float appearanceScale() {
 		return appearanceScale;
 	}

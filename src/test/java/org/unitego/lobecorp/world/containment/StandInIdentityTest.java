@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StandInIdentityTest {
 	@Test
 	void theSameStandInSupportsIndependentAppearancesWithoutBecomingAWildSpecies() {
-		var enderman = definition("enderman", true, Optional.empty());
-		var slime = definition("slime", false, Optional.of(new ToolBehavior(ToolBehavior.Mode.INSTANT, 0, null,
+		var enderman = definition("enderman", 1, true, Optional.empty());
+		var slime = definition("slime", 1, false, Optional.of(new ToolBehavior(ToolBehavior.Mode.INSTANT, 0, null,
 				new AbnormalityTrait() {})));
 		assertEquals(enderman.entityType().orElseThrow().get(), slime.entityType().orElseThrow().get());
 		assertEquals(Mob.class, StandInAbnormalityEntity.class.getSuperclass());
@@ -30,14 +30,27 @@ class StandInIdentityTest {
 		assertTrue(LcAbnormalities.findByEntityType(EntityType.SLIME).isEmpty());
 		assertEquals(Identifier.withDefaultNamespace("enderman"), enderman.appearance().orElseThrow());
 		assertEquals(Identifier.withDefaultNamespace("slime"), slime.appearance().orElseThrow());
+		assertEquals(StandInAppearance.TALL_WALKER, enderman.publicAppearance());
+		assertEquals(StandInAppearance.GEL_CUBE, slime.publicAppearance());
 		assertTrue(enderman.canBreach());
 		assertFalse(slime.canBreach());
 		assertFalse(slime.wildEligible());
 	}
 
-	private static AbnormalityDefinition definition(String appearance, boolean breach, Optional<ToolBehavior> tool) {
+	@Test
+	void publicAppearanceDoesNotEncodeTheCatalogScale() {
+		var small = definition("slime", .8F, true, Optional.empty());
+		var large = definition("slime", 1.3F, true, Optional.empty());
+		assertEquals(StandInAppearance.GEL_CUBE.key(), small.publicAppearance().key());
+		assertEquals(small.publicAppearance().key(), large.publicAppearance().key());
+		assertEquals(StandInAppearance.GENERIC,
+				StandInAppearance.fromPublicKey(Identifier.withDefaultNamespace("slime")));
+	}
+
+	private static AbnormalityDefinition definition(String appearance, float scale, boolean breach,
+	                                               Optional<ToolBehavior> tool) {
 		return new AbnormalityDefinition(Optional.of(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY), DangerLevel.TETH,
 				new AbnormalityDefinition.WorkPreferences(0, 0, 0, 0), 10, 1, Map.of(), List.of(), false, Map.of(),
-				Optional.of(Identifier.withDefaultNamespace(appearance)), 1, breach, List.of(), tool);
+				Optional.of(Identifier.withDefaultNamespace(appearance)), scale, breach, List.of(), tool);
 	}
 }

@@ -6,12 +6,10 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
+import org.unitego.lobecorp.world.containment.StandInAppearance;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
 
 import java.util.Map;
@@ -39,17 +37,15 @@ public final class StandInAbnormalityRenderer extends EntityRenderer<StandInAbno
 		super.extractRenderState(entity, state, partialTick);
 		state.delegate = null;
 		state.visual = null;
-		var id = entity.appearance();
+		var id = entity.appearanceKey();
 		var appearance = appearances.get(entity);
 		if (appearance == null || !appearance.id.equals(id)) {
-			var type = BuiltInRegistries.ENTITY_TYPE.getOptional(id)
-					.filter(value -> id.getNamespace().equals("minecraft") && value.getCategory() != MobCategory.MISC)
-					.orElse(EntityType.PIG);
-			var proxy = type.create(entity.level(), EntitySpawnReason.LOAD);
+			var profile = StandInAppearanceProfiles.get(StandInAppearance.fromPublicKey(id));
+			var proxy = profile.proxyType().create(entity.level(), EntitySpawnReason.LOAD);
 			if (proxy == null) {
 				return;
 			}
-			appearance = new Appearance(id, proxy);
+			appearance = new Appearance(id, proxy, profile.scale());
 			appearances.put(entity, appearance);
 		}
 		var proxy = appearance.proxy;
@@ -61,16 +57,18 @@ public final class StandInAbnormalityRenderer extends EntityRenderer<StandInAbno
 		state.delegate = (EntityRenderer<Entity, EntityRenderState>) entityRenderDispatcher.getRenderer(proxy);
 		state.visual = state.delegate.createRenderState(proxy, partialTick);
 		state.visual.nameTag = null;
-		state.scale = entity.appearanceScale();
+		state.scale = appearance.scale;
 	}
 
 	private static final class Appearance {
 		private final Identifier id;
 		private final Entity proxy;
+		private final float scale;
 
-		private Appearance(Identifier id, Entity proxy) {
+		private Appearance(Identifier id, Entity proxy, float scale) {
 			this.id = id;
 			this.proxy = proxy;
+			this.scale = scale;
 		}
 	}
 

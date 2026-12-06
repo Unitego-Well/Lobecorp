@@ -66,6 +66,7 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.containment.StandInAppearance;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.containment.WorkType;
@@ -1007,14 +1008,14 @@ class HeadlessRuntimeIntegrationTest {
 		assertEquals(3, converted.qliphoth());
 		assertEquals(12, converted.behavior().blessedWorkers().size());
 		assertEquals(AbnormalityCatalogEntries.WHITENIGHT, live.definitionKey());
-		var whiteNight = ledger.definition(converted).orElseThrow();
-		assertEquals(whiteNight.appearance().orElseThrow(), live.appearance());
-		assertEquals(whiteNight.appearanceScale(), live.appearanceScale());
+		assertEquals(StandInAppearance.THREE_HEADED_GHOST.key(), live.appearanceKey());
 		live.bindDefinition(AbnormalityCatalogEntries.PLAGUE_DOCTOR, ledger.definition(original).orElseThrow());
+		assertEquals(StandInAppearance.NIGHT_FLIER.key(), live.appearanceKey());
 		var reload = new EntityJoinLevelEvent(live, level, true);
 		ContainmentEvents.onEntityJoin(reload);
 		assertFalse(reload.isCanceled());
 		assertEquals(AbnormalityCatalogEntries.WHITENIGHT, live.definitionKey());
+		assertEquals(StandInAppearance.THREE_HEADED_GHOST.key(), live.appearanceKey());
 	}
 
 	private static void checkSwanRetaliation(FacilitySavedData ledger, UUID facilityId, ServerPlayer worker,

@@ -42,13 +42,13 @@ public class DevelopmentWindowPolicy {
 		} catch (RuntimeException | LinkageError failure) {
 			callback.free();
 			released = true;
-			LOGGER.warn("开发窗口消息链安装失败，跳过窗口辅助", failure);
+			LOGGER.warn("Failed to install the development window message hook; skipping window assistance", failure);
 			return;
 		}
 		if (replaced == 0) {
 			callback.free();
 			released = true;
-			LOGGER.warn("无法安装开发窗口消息链，跳过窗口辅助");
+			LOGGER.warn("Could not install the development window message hook; skipping window assistance");
 			return;
 		}
 
@@ -63,7 +63,7 @@ public class DevelopmentWindowPolicy {
 				try (var stack = MemoryStack.stackPush()) {
 					var info = MONITORINFOEX.calloc(stack).cbSize(MONITORINFOEX.SIZEOF);
 					if (!User32.GetMonitorInfo(User32.MonitorFromWindow(hwnd, User32.MONITOR_DEFAULTTONEAREST), info)) {
-						LOGGER.warn("无法读取开发窗口工作区，跳过铺满");
+						LOGGER.warn("Could not read the development window work area; skipping resize to fill");
 						return;
 					}
 
@@ -72,13 +72,13 @@ public class DevelopmentWindowPolicy {
 					if (!User32.SetWindowPos(null, hwnd, 0, work.left(), work.top(),
 							work.right() - work.left(), work.bottom() - work.top(),
 							User32.SWP_NOACTIVATE | User32.SWP_NOZORDER | User32.SWP_FRAMECHANGED)) {
-						LOGGER.warn("开发窗口工作区铺满失败；不重试、不激活窗口");
+						LOGGER.warn("Failed to resize the development window to fill the work area; no retry or window activation");
 					}
 				}
 			}
 		} catch (RuntimeException | LinkageError failure) {
 			// 已安装的回调继续由 Window 生命周期持有，到窗口销毁后统一释放。
-			LOGGER.warn("开发窗口辅助初始化未完成，跳过剩余窗口操作", failure);
+			LOGGER.warn("Development window assistance did not finish initializing; skipping remaining window operations", failure);
 		}
 	}
 
@@ -90,7 +90,7 @@ public class DevelopmentWindowPolicy {
 		try {
 			return new DevelopmentWindowPolicy(handle, fullscreen);
 		} catch (RuntimeException | LinkageError failure) {
-			LOGGER.warn("开发窗口辅助不可用，跳过窗口操作", failure);
+			LOGGER.warn("Development window assistance is unavailable; skipping window operations", failure);
 			return null;
 		}
 	}

@@ -77,7 +77,7 @@ public class HordeMeshReduction {
 			} catch (IOException | RuntimeException failure) {
 				// 纹理不可证明不透明时只移除零面积面，不猜测镂空材质。
 				filter(source.vertices(), cubes, visible, null);
-				Lobecorp.LOGGER.warn("群体隐藏面未取得不透明证明，保留可见面：{}", texture, failure);
+				Lobecorp.LOGGER.warn("Could not verify opacity for horde hidden-face removal; retaining visible faces: {}", texture, failure);
 			}
 		}
 		var indices = new IntArrayList();

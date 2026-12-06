@@ -63,7 +63,7 @@ public class LcAnimationDefinitions {
 					LcGeckoResources.serverAnimation(content, mirrored.animationName());
 					LcGeckoResources.publishAnimation(content.animationId(), LcGeckoResources.serverAnimations(content));
 				} catch (RuntimeException exception) {
-					Lobecorp.LOGGER.error("镜像动画准备失败：{}", reference.id(), exception);
+					Lobecorp.LOGGER.error("Failed to prepare mirrored animation: {}", reference.id(), exception);
 				}
 			}
 		}

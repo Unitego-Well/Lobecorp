@@ -508,7 +508,7 @@ for (side in listOf("server", "client")) {
         val ids = selection.ids.joinToString(", ")
         doLast {
             check(problem == null) { problem.orEmpty() }
-            logger.lifecycle("Bench $side：$ids")
+            logger.lifecycle("Bench $side: $ids")
         }
     }
     tasks.named("cleanBench${name}Results") { dependsOn(validate) }

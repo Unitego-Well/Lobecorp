@@ -149,7 +149,7 @@ public class PhotonGeoEffect implements IEffectExecutor, AutoCloseable {
 		try {
 			lease.close(true);
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("特效租约释放失败：租约={}", lease.id(), failure);
+			Lobecorp.LOGGER.warn("Failed to release effect lease: lease={}", lease.id(), failure);
 		}
 	}
 }

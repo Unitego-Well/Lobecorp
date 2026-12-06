@@ -93,7 +93,7 @@ public class LcItemAnimationSession implements ILcTransformTarget {
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("物品动画启动失败，已关闭该次会话", failure);
+			Lobecorp.LOGGER.warn("Failed to start item animation; session closed", failure);
 			return session;
 		}
 	}

@@ -59,7 +59,7 @@ public abstract class DevelopmentWindowMixin {
 	private void lobecorp$traceWindowCall(String method) {
 		if (Boolean.getBoolean("lobecorp.developmentWindowTrace")) {
 			LogUtils.getLogger().info("event=window-call method={} actual={}x{} position={},{}", method,
-					width, height, x, y, new Throwable("测试窗口调用来源"));
+					width, height, x, y, new Throwable("Development window call origin"));
 		}
 	}
 

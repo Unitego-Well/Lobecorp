@@ -67,7 +67,7 @@ public class HordeCloudRim {
 		} catch (IOException | RuntimeException exception) {
 			clear();
 			failed = true;
-			Lobecorp.LOGGER.error("停止本代际事件云缘，保留原云和天空", exception);
+			Lobecorp.LOGGER.error("Disabling the event cloud rim for this generation; keeping regular clouds and sky", exception);
 		}
 	}
 

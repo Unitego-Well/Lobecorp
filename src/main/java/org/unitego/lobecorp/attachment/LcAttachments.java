@@ -83,7 +83,7 @@ public class LcAttachments {
 				binding.update();
 			} catch (RuntimeException exception) {
 				binding.release();
-				Lobecorp.LOGGER.warn("空间绑定更新失败，已释放失败绑定", exception);
+				Lobecorp.LOGGER.warn("Spatial attachment update failed; attachment released", exception);
 			} catch (Error error) {
 				binding.release();
 				throw error;

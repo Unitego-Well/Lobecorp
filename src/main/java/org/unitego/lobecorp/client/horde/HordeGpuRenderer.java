@@ -267,10 +267,10 @@ public class HordeGpuRenderer {
 				default -> throw new IllegalStateException("群体管线预热步骤无效");
 			};
 			if (!valid) {
-				Lobecorp.LOGGER.error("群体预热管线 {} 无效", index);
+				Lobecorp.LOGGER.error("Horde prewarm pipeline {} is invalid", index);
 			}
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.error("群体管线 {} 预热失败", index, failure);
+			Lobecorp.LOGGER.error("Failed to prewarm horde pipeline {}", index, failure);
 		}
 	}
 
@@ -349,7 +349,7 @@ public class HordeGpuRenderer {
 				}
 			} catch (RuntimeException | OutOfMemoryError failure) {
 				FAILED_VISUALS.add(key);
-				Lobecorp.LOGGER.error("群体资源 {} 档位 {} 准备失败，资源或渲染路径更新后重新准备", visual.model(), key.tier(), failure);
+				Lobecorp.LOGGER.error("Failed to prepare horde resource {} at tier {}; will retry after a resource or rendering path update", visual.model(), key.tier(), failure);
 			}
 
 			iterator.remove();
@@ -362,7 +362,7 @@ public class HordeGpuRenderer {
 		} catch (RuntimeException exception) {
 			if (!drawFailureLogged) {
 				drawFailureLogged = true;
-				Lobecorp.LOGGER.error("群体 GPU 绘制失败", exception);
+				Lobecorp.LOGGER.error("Horde GPU rendering failed", exception);
 			}
 		}
 	}
@@ -1470,11 +1470,11 @@ public class HordeGpuRenderer {
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
 			if (budgetWords > MIN_WORDS) {
 				budgetWords = Math.max(MIN_WORDS, budgetWords / 2);
-				Lobecorp.LOGGER.warn("Iris 群体工作集缩小到 {} MiWords", budgetWords / (1024 * 1024), failure);
+				Lobecorp.LOGGER.warn("Iris horde working set reduced to {} MiWords", budgetWords / (1024 * 1024), failure);
 				return true;
 			}
 			temporarilyDisabled = true;
-			Lobecorp.LOGGER.warn("Iris群体工作集暂不可用，回退实例化并延后恢复", failure);
+			Lobecorp.LOGGER.warn("Iris horde working set is temporarily unavailable; falling back to instanced rendering and deferring recovery", failure);
 			return false;
 		}
 
@@ -1482,7 +1482,7 @@ public class HordeGpuRenderer {
 			dropSlots();
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
 			temporarilyDisabled = true;
-			Lobecorp.LOGGER.warn("Iris群体帧资源暂不可用，保留模型并回退实例化", failure);
+			Lobecorp.LOGGER.warn("Iris horde frame resources are temporarily unavailable; retaining models and falling back to instanced rendering", failure);
 		}
 
 		private int slotCount() {

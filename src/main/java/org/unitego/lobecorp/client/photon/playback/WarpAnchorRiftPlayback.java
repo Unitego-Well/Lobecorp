@@ -85,7 +85,7 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 			rift.start();
 			EFFECTS.bind(event.owner(), rift.sections);
 		} else {
-			Lobecorp.LOGGER.warn("迁跃锚缺少时空裂缝资源 {}", RESOURCE);
+			Lobecorp.LOGGER.warn("Warp Anchor is missing spacetime rift resource {}", RESOURCE);
 		}
 	}
 

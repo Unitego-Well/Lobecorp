@@ -229,12 +229,12 @@ public class PhotonLogicRegression {
 		try {
 			Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(report),
 					StandardOpenOption.CREATE_NEW);
-			Lobecorp.LOGGER.info("Photon逻辑检查结果：{}", output.toAbsolutePath());
+			Lobecorp.LOGGER.info("Photon logic check results: {}", output.toAbsolutePath());
 		} catch (Exception writeFailure) {
-			Lobecorp.LOGGER.error("Photon逻辑检查报告写入失败：{}", output, writeFailure);
+			Lobecorp.LOGGER.error("Failed to write Photon logic check report: {}", output, writeFailure);
 		}
 		if (failure != null) {
-			Lobecorp.LOGGER.error("Photon逻辑检查未完成", failure);
+			Lobecorp.LOGGER.error("Photon logic check did not complete", failure);
 		}
 	}
 }

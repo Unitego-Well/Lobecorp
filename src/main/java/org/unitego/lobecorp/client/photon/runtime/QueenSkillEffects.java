@@ -309,7 +309,7 @@ public class QueenSkillEffects {
 		try {
 			effect = new PhotonGeoEffect(definition, level);
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("创建女皇 Photon 特效失败：{}", fxId, failure);
+			Lobecorp.LOGGER.warn("Failed to create Queen Photon effect: {}", fxId, failure);
 			return null;
 		}
 		var active = new ActiveEffect(effect, owner, fallbackPos, fallbackYaw, forwardOffset, yOffset, matchPitch, scale);

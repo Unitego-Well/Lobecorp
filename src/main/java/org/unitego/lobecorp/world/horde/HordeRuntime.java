@@ -280,7 +280,7 @@ public class HordeRuntime {
 			if (level == null || profile == null) {
 				stop(event, HordeStopMode.CLEAR);
 				data.events().remove(event.id());
-				Lobecorp.LOGGER.warn("群体事件 {} 的维度或定义已失效", event.id());
+				Lobecorp.LOGGER.warn("The dimension or definition for horde event {} is no longer valid", event.id());
 				continue;
 			}
 			event.advance();
@@ -636,7 +636,7 @@ public class HordeRuntime {
 				mob = profile.createParticipant(level,
 						new HordeSpawnContext(event.id(), target, request.fallback));
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("停止无法创建战斗实体的群体事件 {}", event.id(), exception);
+				Lobecorp.LOGGER.warn("Stopping horde event {} because a combat entity could not be created", event.id(), exception);
 				stop(event, HordeStopMode.CLEAR);
 				data.events().remove(event.id());
 				continue;

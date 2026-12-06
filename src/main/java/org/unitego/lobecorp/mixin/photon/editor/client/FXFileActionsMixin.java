@@ -31,7 +31,7 @@ public abstract class FXFileActionsMixin {
 		try {
 			PhotonEffectFileUtil.refreshExportedDefinition(target.toPath());
 		} catch (IOException | RuntimeException failure) {
-			Lobecorp.LOGGER.warn("特效文件已导出，刷新资源失败。文件={}", target, failure);
+			Lobecorp.LOGGER.warn("Effect file exported, but resource refresh failed: file={}", target, failure);
 			Dialog.showNotification("文件已导出，刷新资源失败。" + failure.getMessage(), PhotonEditorNotificationUtil.SUCCESS_DURATION_SECONDS).show(editor);
 			return 0;
 		}

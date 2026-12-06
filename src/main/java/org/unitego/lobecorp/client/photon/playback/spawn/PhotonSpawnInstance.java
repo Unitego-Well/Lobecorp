@@ -213,7 +213,7 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		float rate = owner.paused() || !owner.isActive() ? 0 : speed * owner.timeScale();
 
 		if (!Float.isFinite(rate)) {
-			Lobecorp.LOGGER.warn("子特效继承倍率无效，已终止实例：实例={}，来源={}", id, owner.id());
+			Lobecorp.LOGGER.warn("Child effect has an invalid inherited multiplier; instance stopped: instance={}, source={}", id, owner.id());
 			stop(true);
 			return;
 		}

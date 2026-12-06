@@ -249,7 +249,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数更新失败，已保留原参数：{}", name, exception);
+			Lobecorp.LOGGER.warn("Failed to update animation parameter; previous value retained: {}", name, exception);
 		}
 	}
 
@@ -275,7 +275,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数删除失败，已保留原参数：{}", name, exception);
+			Lobecorp.LOGGER.warn("Failed to remove animation parameter; previous value retained: {}", name, exception);
 		}
 	}
 
@@ -319,7 +319,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数批量更新失败，已保留原参数", exception);
+			Lobecorp.LOGGER.warn("Failed to update animation parameters in bulk; previous values retained", exception);
 		}
 	}
 
@@ -392,7 +392,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画跳转失败，已保留原播放位置", exception);
+			Lobecorp.LOGGER.warn("Failed to seek animation; previous playback position retained", exception);
 		}
 	}
 
@@ -428,7 +428,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画内容修改失败，已保留原内容", exception);
+			Lobecorp.LOGGER.warn("Failed to change animation content; previous content retained", exception);
 		}
 	}
 
@@ -512,7 +512,7 @@ public class LcAnimationInstance {
 			advanceInternal();
 		} catch (RuntimeException failure) {
 			stop(LcAnimationTermination.UNAVAILABLE);
-			Lobecorp.LOGGER.warn("动画更新失败，已终止该次播放：{}", id, failure);
+			Lobecorp.LOGGER.warn("Animation update failed; playback stopped: {}", id, failure);
 		}
 	}
 
@@ -635,7 +635,7 @@ public class LcAnimationInstance {
 			try {
 				action.accept(this);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画终止回调失败：{}", id, exception);
+				Lobecorp.LOGGER.warn("Animation stop callback failed: {}", id, exception);
 			}
 		}
 
@@ -645,7 +645,7 @@ public class LcAnimationInstance {
 			try {
 				behavior.onStop(this);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画行为终止失败：{}", id, exception);
+				Lobecorp.LOGGER.warn("Failed to stop animation behavior: {}", id, exception);
 			}
 		}
 	}

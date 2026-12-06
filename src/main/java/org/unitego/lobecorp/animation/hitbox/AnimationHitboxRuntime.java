@@ -77,7 +77,7 @@ public class AnimationHitboxRuntime {
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画命中框绑定失败，已取消本次绑定：播放={}，命中框={}，骨骼={}，定位点={}",
+			Lobecorp.LOGGER.warn("Animation hitbox binding failed and was canceled: playback={}, hitbox={}, bone={}, locator={}",
 					animation.id(), hitbox.id(), bone, locator, failure);
 			return AnimationHitboxBinding.inactive(animation, hitbox);
 		}
@@ -96,7 +96,7 @@ public class AnimationHitboxRuntime {
 				binding.update(sampledPoses);
 			} catch (RuntimeException failure) {
 				binding.close();
-				Lobecorp.LOGGER.warn("动画命中框更新失败，已释放绑定", failure);
+				Lobecorp.LOGGER.warn("Animation hitbox update failed; binding released", failure);
 			}
 		}
 		bindings.removeIf(AnimationHitboxBinding::isClosed);

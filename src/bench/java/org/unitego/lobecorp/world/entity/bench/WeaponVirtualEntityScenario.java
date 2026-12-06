@@ -211,7 +211,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		if (!owned.getFirst().isRemoved()) {
 			throw new AssertionError("Virtual entity did not expire");
 		}
-		Lobecorp.LOGGER.info("武器虚拟实体场景完成，登记 {} 件、技能入口 {} 个、原版入口 {} 个", index, skillEntries, nativeEntries);
+		Lobecorp.LOGGER.info("Weapon virtual entity scenario complete: {} registered weapons, {} skill entries, {} vanilla entries", index, skillEntries, nativeEntries);
 	}
 
 	@Override

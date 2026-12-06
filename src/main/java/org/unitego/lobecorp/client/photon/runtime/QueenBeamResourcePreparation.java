@@ -215,7 +215,7 @@ public final class QueenBeamResourcePreparation {
 			this.nativeGeneration = nativeGeneration;
 			this.device = device;
 			report = new PhotonPrewarmReport(clock, "queen_beam_and_registered_rift", generation, device, attempt, queuedAt);
-			queue = new WorkQueue<>(clock, failure -> Lobecorp.LOGGER.warn("特效预热任务失败", failure));
+			queue = new WorkQueue<>(clock, failure -> Lobecorp.LOGGER.warn("Effect prewarm task failed", failure));
 		}
 
 		void nativeBatch(Supplier<CompletableFuture<Void>> preload, Consumer<Runnable> publish, Runnable ready) {

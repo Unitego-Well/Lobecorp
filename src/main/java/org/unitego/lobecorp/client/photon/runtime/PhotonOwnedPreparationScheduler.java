@@ -81,7 +81,7 @@ public final class PhotonOwnedPreparationScheduler {
 			return task.with(closed ? State.CLOSED : State.CANCELLED);
 		}
 		if (!stamp.equals(current.failure())) {
-			Lobecorp.LOGGER.warn("特效资源准备失败，已安排重试：类型={}，来源={}，修订={}，原因={}",
+			Lobecorp.LOGGER.warn("Effect resource preparation failed; retry scheduled: type={}, source={}, revision={}, reason={}",
 					current.kind(), current.source(), current.revision(), stamp, failure);
 		}
 		var next = new Task(current.id(), current.kind(), current.source(), current.revision(),

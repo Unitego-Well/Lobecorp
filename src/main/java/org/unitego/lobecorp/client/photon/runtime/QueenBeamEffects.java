@@ -138,7 +138,7 @@ public class QueenBeamEffects {
 			} catch (RuntimeException invalid) {
 				finishAndClose(id);
 				RETIRED.put(id, snapshot.playbackRevision());
-				Lobecorp.LOGGER.warn("无法接入女皇特效实例 {} / {}", id, snapshot.definitionId(), invalid);
+				Lobecorp.LOGGER.warn("Failed to attach Queen effect instance {} / {}", id, snapshot.definitionId(), invalid);
 			}
 		}
 		for (var id : List.copyOf(PLAYING.keySet())) {
@@ -223,7 +223,7 @@ public class QueenBeamEffects {
 							spawner.prepareNext();
 							((PhotonNamedAccess) runtime).lobecorp$prepareNamedRuntime();
 						} catch (RuntimeException invalid) {
-							Lobecorp.LOGGER.warn("壳预热失败：{}", effectId, invalid);
+							Lobecorp.LOGGER.warn("Failed to prewarm effect shell: {}", effectId, invalid);
 						}
 					}, PREWARM_DEPTH);
 				}
@@ -235,7 +235,7 @@ public class QueenBeamEffects {
 			shells.clear();
 			prewarmQueue = queue;
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("光束 FX 预热失败，首次施放将回退原加载路径", failure);
+			Lobecorp.LOGGER.warn("Beam FX prewarm failed; the first cast will use the original loading path", failure);
 		} finally {
 			shells.values().forEach(PhotonGeoEffect::close);
 		}
@@ -464,7 +464,7 @@ public class QueenBeamEffects {
 					} catch (RuntimeException invalid) {
 						finishAndClose(instanceId);
 						RETIRED.put(instanceId, revision);
-						Lobecorp.LOGGER.warn("女皇特效帧更新失败 {}", instanceId, invalid);
+						Lobecorp.LOGGER.warn("Queen effect frame update failed: {}", instanceId, invalid);
 					}
 					if (previousFrame != null) {
 						previousFrame.accept(partial);

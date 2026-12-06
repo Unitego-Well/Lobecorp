@@ -62,7 +62,7 @@ public class LobecorpClientEvents {
 			Objects.requireNonNull(GeckoLibClientServices.EVENTS);
 			Objects.requireNonNull(GeckoLibClientServices.ITEM_RENDERING);
 			if (diagnostic) {
-				Lobecorp.LOGGER.info("客户端动画服务初始化完成，耗时 {} ns", System.nanoTime() - startedNs);
+				Lobecorp.LOGGER.info("Client animation service initialized in {} ns", System.nanoTime() - startedNs);
 			}
 		});
 	}

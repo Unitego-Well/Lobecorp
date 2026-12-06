@@ -59,7 +59,7 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 	public static void play(Level level, SpacetimeRiftPayload timing) {
 		var definition = FXHelper.getFX(RESOURCE);
 		if (definition == null) {
-			Lobecorp.LOGGER.warn("缺少时空裂缝资源 {}", RESOURCE);
+			Lobecorp.LOGGER.warn("Missing spacetime rift resource {}", RESOURCE);
 			return;
 		}
 		new SpacetimeRiftPlayback(definition, level, timing, level.getGameTime()).start();
@@ -77,7 +77,7 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 			}
 		}
 		if (plane == null) {
-			Lobecorp.LOGGER.warn("时空裂缝资源 {} 缺少裂面发射器", RESOURCE);
+			Lobecorp.LOGGER.warn("Spacetime rift resource {} is missing its rift surface emitter", RESOURCE);
 			return;
 		}
 		super.start();

@@ -173,7 +173,7 @@ public class LcClientAnimationResources {
 				return LcAnimationContent.of(content.modelId(), content.animationId(), content.copyModelDefinition(),
 						source.mirror().derive(JsonParser.parseString(local).getAsJsonObject(), source.clip(), source.animation()));
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("本地镜像动画覆盖无法准备，使用服务端基础资源：{}", source.animation(), exception);
+				Lobecorp.LOGGER.warn("Failed to prepare local mirrored animation override; using base server resource: {}", source.animation(), exception);
 				return content;
 			}
 		});
@@ -188,7 +188,7 @@ public class LcClientAnimationResources {
 			try {
 				return LcClientAnimationResourceIndex.prepareContent(content);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.error("服务器动画内容准备入口失败，保留 lazy 语义：{}", content.version(), exception);
+				Lobecorp.LOGGER.error("Failed to prepare server animation content eagerly; lazy loading remains available: {}", content.version(), exception);
 				return LcClientAnimationResourceIndex.ContentPreparation.empty(content.version());
 			}
 		});
@@ -229,7 +229,7 @@ public class LcClientAnimationResources {
 				var geometry = Geometry.GSON.fromJson(definition, Geometry.class);
 				return Optional.of(LcSkeleton.fromGeometry(geometry, definition, baked));
 			} catch (RuntimeException invalid) {
-				Lobecorp.LOGGER.warn("忽略无法准备骨架的本地模型：{}", modelId, invalid);
+				Lobecorp.LOGGER.warn("Ignoring local model whose skeleton could not be prepared: {}", modelId, invalid);
 				return Optional.empty();
 			}
 		}).orElse(null);
@@ -290,7 +290,7 @@ public class LcClientAnimationResources {
 			var batch = new LcClientAnimationResourceIndex.LocalClipBatch(parsed.clips(), parsed.failures(), key);
 			LOCAL_CLIP_BATCHES.put(key, batch);
 			if (!parsed.failures().isEmpty()) {
-				Lobecorp.LOGGER.warn("本地动画 clip 解析失败，回退快照姿态：{}", parsed.failures());
+				Lobecorp.LOGGER.warn("Failed to parse local animation clips; falling back to the snapshot pose: {}", parsed.failures());
 			}
 
 			return batch;
@@ -298,7 +298,7 @@ public class LcClientAnimationResources {
 			var batch = new LcClientAnimationResourceIndex.LocalClipBatch(Map.of(),
 					Map.of("*", exception.getClass().getSimpleName() + ": " + exception.getMessage()), key);
 			LOCAL_CLIP_BATCHES.put(key, batch);
-			Lobecorp.LOGGER.warn("本地动画文件解析失败，回退快照姿态：{}", content.animationId(), exception);
+			Lobecorp.LOGGER.warn("Failed to parse local animation file; falling back to the snapshot pose: {}", content.animationId(), exception);
 			return batch;
 		}
 	}

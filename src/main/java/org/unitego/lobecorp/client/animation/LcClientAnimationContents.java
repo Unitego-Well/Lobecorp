@@ -53,7 +53,7 @@ public class LcClientAnimationContents {
 			LcClientAnimations.contentReady(content.version());
 		} catch (RuntimeException invalid) {
 			if (PENDING.warned.add(payload.version())) {
-				Lobecorp.LOGGER.warn("忽略无法读取的服务器动画内容：版本={}，模型={}，动画={}",
+				Lobecorp.LOGGER.warn("Ignoring unreadable server animation content: version={}, model={}, animation={}",
 						payload.version(), payload.modelId(), payload.animationId(), invalid);
 			}
 		}
@@ -111,7 +111,7 @@ public class LcClientAnimationContents {
 
 		private void warn(String version, String reason) {
 			if (warned.add(version)) {
-				Lobecorp.LOGGER.warn("已丢弃异常服务器动画内容：版本={}，原因={}", version, reason);
+				Lobecorp.LOGGER.warn("Discarded invalid server animation content: version={}, reason={}", version, reason);
 			}
 		}
 

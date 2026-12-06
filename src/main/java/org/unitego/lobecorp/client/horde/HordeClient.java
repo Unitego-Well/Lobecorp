@@ -50,7 +50,7 @@ public class HordeClient {
 		try {
 			id = UUID.fromString(packet.getStringOr("id", ""));
 		} catch (IllegalArgumentException exception) {
-			Lobecorp.LOGGER.warn("忽略无效群体事件标识", exception);
+			Lobecorp.LOGGER.warn("Ignoring invalid horde event ID", exception);
 			return;
 		}
 		try {
@@ -88,7 +88,7 @@ public class HordeClient {
 			event.sequence = sequence;
 		} catch (IllegalArgumentException exception) {
 			requestSnapshot(id);
-			Lobecorp.LOGGER.warn("忽略无效群体事件快照 {}", id, exception);
+			Lobecorp.LOGGER.warn("Ignoring invalid horde event snapshot {}", id, exception);
 		}
 	}
 

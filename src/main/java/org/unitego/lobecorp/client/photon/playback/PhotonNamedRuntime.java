@@ -962,12 +962,12 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		try {
 			entry.children.close();
 		} catch (RuntimeException failure) {
-			Photon.LOGGER.warn("命名播放子窗口清理失败：{}", entry.handle.definition().name(), failure);
+			Photon.LOGGER.warn("Failed to clean up child playback windows for named effect: {}", entry.handle.definition().name(), failure);
 		}
 		try {
 			entry.nativeTracks.close();
 		} catch (RuntimeException failure) {
-			Photon.LOGGER.warn("命名播放原生轨道清理失败：{}", entry.handle.definition().name(), failure);
+			Photon.LOGGER.warn("Failed to clean up native playback tracks for named effect: {}", entry.handle.definition().name(), failure);
 		} finally {
 			entry.handle.dispose();
 		}
@@ -978,16 +978,16 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			return;
 		}
 		failure = invalid.getMessage() == null ? invalid.getClass().getSimpleName() : invalid.getMessage();
-		Photon.LOGGER.error("命名特效播放失败：{}", controller.getName(), invalid);
+		Photon.LOGGER.error("Named effect playback failed: {}", controller.getName(), invalid);
 		try {
 			close();
 		} catch (RuntimeException cleanup) {
-			Photon.LOGGER.warn("命名特效关闭失败：{}", controller.getName(), cleanup);
+			Photon.LOGGER.warn("Failed to close named effect: {}", controller.getName(), cleanup);
 		}
 		try {
 			runtime.destroy(true);
 		} catch (RuntimeException cleanup) {
-			Photon.LOGGER.warn("命名特效销毁失败：{}", controller.getName(), cleanup);
+			Photon.LOGGER.warn("Failed to destroy named effect: {}", controller.getName(), cleanup);
 		}
 	}
 
@@ -1034,7 +1034,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			try {
 				release(entry);
 			} catch (RuntimeException failure) {
-				Photon.LOGGER.warn("命名特效播放清理失败", failure);
+				Photon.LOGGER.warn("Named effect playback cleanup failed", failure);
 			}
 		}
 		playing.clear();

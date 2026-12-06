@@ -305,7 +305,7 @@ public class LcServerAnimations {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画启动回调失败，已终止该次播放：{}", instance.id(), exception);
+			Lobecorp.LOGGER.warn("Animation start callback failed; playback stopped: {}", instance.id(), exception);
 		}
 	}
 
@@ -315,7 +315,7 @@ public class LcServerAnimations {
 			try {
 				cleanup.accept(value);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画清理回调失败", exception);
+				Lobecorp.LOGGER.warn("Animation cleanup callback failed", exception);
 			}
 		}
 	}
@@ -340,7 +340,7 @@ public class LcServerAnimations {
 				failure.addSuppressed(cleanup);
 			}
 
-			Lobecorp.LOGGER.warn("动画快照生成失败，已移除该次播放：{}", instance.id(), failure);
+			Lobecorp.LOGGER.warn("Failed to create animation snapshot; playback removed: {}", instance.id(), failure);
 			return null;
 		}
 	}

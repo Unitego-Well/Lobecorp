@@ -44,7 +44,16 @@ public class ContainmentSync {
 
 	public static synchronized void action(ServerPlayer player, ContainmentStationActionPayload request) {
 		var session = STATIONS.get(player);
-		if (session == null || !session.token.equals(request.session()) || request.revision() != session.revision) {
+		if (session == null || !session.token.equals(request.session())) {
+			return;
+		}
+
+		if (request.action() == ContainmentStationActionPayload.CLOSE) {
+			STATIONS.remove(player);
+			return;
+		}
+
+		if (request.revision() != session.revision) {
 			return;
 		}
 
@@ -59,20 +68,35 @@ public class ContainmentSync {
 			return;
 		}
 
+		if (request.action() == ContainmentStationActionPayload.SELECT_PAGE) {
+			session.pageActions = request.pageActions().stream()
+					.filter(id -> session.rows.containsAction(session.offset, id)).distinct().toList();
+			++session.revision;
+			return;
+		}
+
+		if (request.action() == ContainmentStationActionPayload.FETCH) {
+			if (session.rows.acceptsOffset(request.argument())) {
+				session.offset = (int) request.argument();
+				++session.revision;
+				send(player, view, session, false, false);
+			}
+			return;
+		}
+
 		boolean denied = false;
 		++session.revision;
 		switch (request.action()) {
-			case StationRows.PREVIOUS -> session.page = session.rows.page(session.page - 1);
-			case StationRows.NEXT -> session.page = session.rows.page(session.page + 1);
 			case StationRows.REFRESH -> {}
 			case ContainmentStationActionPayload.OVERVIEW, ContainmentStationActionPayload.EXTRACTION -> {
 				if (view.kind() == FacilityStations.Kind.CONTROL_CONSOLE) {
 					session.tab = request.action() == ContainmentStationActionPayload.EXTRACTION ? Tab.EXTRACTION : Tab.OVERVIEW;
-					session.page = 0;
+					session.offset = 0;
 				}
 			}
 			default -> {
-				var operation = session.rows.action(session.page, request.action());
+				var current = rows(player, view, session);
+				var operation = session.rows.action(session.offset, session.pageActions, request.action(), current);
 				denied = operation == null || !operation.test(player, request.argument());
 			}
 		}
@@ -114,16 +138,28 @@ public class ContainmentSync {
 
 	private static void send(ServerPlayer player, FacilityStations.View view, StationSession session,
 	                         boolean open, boolean denied) {
+		session.rows = rows(player, view, session);
+		session.pageActions = List.of();
+		if (!session.rows.acceptsOffset(session.offset)) {
+			session.offset = 0;
+		}
+		sendWindow(player, session, open, denied);
+	}
+
+	private static StationRows rows(ServerPlayer player, FacilityStations.View view, StationSession session) {
 		long gameTime = player.level().getServer().overworld().getGameTime();
-		session.rows = StationRows.create(player, session.position.pos(), view, session.specimen, session.tab, gameTime, denied);
-		session.page = session.rows.page(session.page);
+		return StationRows.create(player, session.position.pos(), view, session.specimen, session.tab, gameTime);
+	}
+
+	private static void sendWindow(ServerPlayer player, StationSession session, boolean open, boolean denied) {
 		PacketDistributor.sendToPlayer(player, new ContainmentStationPayload(session.token, session.revision,
-				open, true, view.kind(), session.tab, session.rows.rows(session.page)));
+				open, true, session.kind, session.tab, denied, session.offset, session.rows.hasMore(session.offset),
+				session.rows.entries(session.offset)));
 	}
 
 	private static void unavailable(ServerPlayer player, StationSession session) {
 		PacketDistributor.sendToPlayer(player, new ContainmentStationPayload(session.token, ++session.revision,
-				false, false, session.kind, session.tab, List.of()));
+				false, false, session.kind, session.tab, false, 0, false, List.of()));
 	}
 
 	private static class StationSession {
@@ -134,9 +170,10 @@ public class ContainmentSync {
 		private final @Nullable UUID unit;
 		private final @Nullable UUID specimen;
 		private int revision;
-		private int page;
+		private int offset;
 		private Tab tab = Tab.OVERVIEW;
 		private StationRows rows;
+		private List<Integer> pageActions = List.of();
 
 		private StationSession(GlobalPos position, FacilityStations.View view, @Nullable UUID specimen) {
 			this.position = position;

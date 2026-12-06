@@ -63,7 +63,8 @@ public class ContainmentWorkHud {
 		var position = state.target().orElse(null);
 		timing.setDisplay(active && state.durationTicks() > 0);
 		if (active && state.durationTicks() > 0) {
-			int percentage = (int) Math.clamp(100L * state.elapsedTicks() / state.durationTicks(), 0, 100);
+			long elapsed = ContainmentClient.workElapsedTicks(state, player.tickCount);
+			int percentage = (int) Math.clamp(100L * elapsed / state.durationTicks(), 0, 100);
 			timing.setText(Component.translatable(state.paused() ? ContainmentUiTranslationKeys.WORK_PAUSED
 					: ContainmentUiTranslationKeys.WORK_TIMING, percentage));
 		}

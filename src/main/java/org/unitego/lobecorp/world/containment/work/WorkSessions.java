@@ -40,7 +40,6 @@ import java.util.UUID;
 
 public class WorkSessions {
 	private static final double QUEUE_RANGE_SQUARED = 36;
-	private static final int HUD_SYNC_INTERVAL = 5;
 	private static final double CURIO_GIFT_CHANCE = 0.05;
 	private static final Map<MinecraftServer, Map<UUID, WorkSession>> SERVERS = new HashMap<>();
 
@@ -264,21 +263,13 @@ public class WorkSessions {
 	private static void advance(MinecraftServer server, LivingEntity player, WorkSession session,
 	                            ContainmentRoomSnapshot room, @Nullable LivingEntity target) {
 		session.acceptRoom(room);
-		var before = session.snapshot(Phase.ACTIVE, target);
 		boolean complete = session.tick(player, target);
 		if (!player.isAlive()) {
 			finish(server, session, Phase.DIED);
 		} else if (complete) {
 			finish(server, session, Phase.COMPLETED);
 		} else {
-			var after = session.snapshot(Phase.ACTIVE, target);
-			if (before.paused() || before.opportunity() != after.opportunity()
-					|| before.positiveBoxes() != after.positiveBoxes() || before.negativeBoxes() != after.negativeBoxes()
-					|| after.elapsedTicks() % HUD_SYNC_INTERVAL == 0) {
-				if (player instanceof ServerPlayer worker) {
-					ContainmentSync.work(worker, after);
-				}
-			}
+			send(player, session, Phase.ACTIVE, target);
 		}
 	}
 
@@ -396,7 +387,10 @@ public class WorkSessions {
 
 	private static void send(LivingEntity player, WorkSession session, Phase phase, @Nullable LivingEntity target) {
 		if (player instanceof ServerPlayer worker) {
-			ContainmentSync.work(worker, session.snapshot(phase, target));
+			var snapshot = session.snapshot(phase, target);
+			if (session.confirmHudSnapshot(snapshot)) {
+				ContainmentSync.work(worker, snapshot);
+			}
 		}
 	}
 

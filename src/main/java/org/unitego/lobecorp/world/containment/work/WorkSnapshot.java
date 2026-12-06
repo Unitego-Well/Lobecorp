@@ -58,6 +58,20 @@ public class WorkSnapshot {
 	public int durationTicks() { return durationTicks; }
 	public boolean paused() { return paused; }
 
+	boolean sameHudState(WorkSnapshot other) {
+		return phase == other.phase && positiveBoxes == other.positiveBoxes && negativeBoxes == other.negativeBoxes
+				&& totalBoxes == other.totalBoxes && opportunity == other.opportunity && target.equals(other.target)
+				&& durationTicks == other.durationTicks && paused == other.paused;
+	}
+
+	public long displayElapsedTicks(long ticksSinceConfirmation) {
+		if (phase != Phase.ACTIVE || paused) {
+			return elapsedTicks;
+		}
+
+		return Math.min(durationTicks, elapsedTicks + Math.max(0L, ticksSinceConfirmation));
+	}
+
 	public Optional<Grade> grade() {
 		long processed = (long) positiveBoxes + negativeBoxes;
 		if (processed == 0 || phase != Phase.COMPLETED && phase != Phase.LEFT) {

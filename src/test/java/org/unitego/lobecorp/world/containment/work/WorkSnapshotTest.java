@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.containment.work;
 
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.work.WorkSnapshot.Grade;
@@ -26,6 +27,25 @@ public class WorkSnapshotTest {
 		assertEquals(Optional.of(Grade.GOOD), snapshot(Phase.LEFT, 3, 1).grade());
 		assertEquals(Optional.of(Grade.NORMAL), snapshot(Phase.LEFT, 2, 2).grade());
 		assertEquals(Optional.of(Grade.BAD), snapshot(Phase.LEFT, 1, 3).grade());
+	}
+
+	@Test
+	public void hudPredictsElapsedTimeFromTheLatestUnpausedConfirmation() {
+		var active = hudSnapshot(40, 100, false, BlockPos.ZERO);
+		assertEquals(40L, active.displayElapsedTicks(0));
+		assertEquals(48L, active.displayElapsedTicks(8));
+		assertEquals(100L, active.displayElapsedTicks(99));
+		assertEquals(40L, hudSnapshot(40, 100, true, BlockPos.ZERO).displayElapsedTicks(8));
+		assertEquals(62L, hudSnapshot(62, 150, false, BlockPos.ZERO).displayElapsedTicks(0));
+	}
+
+	@Test
+	public void hudUpdatesIgnoreElapsedOnlyAndObserveChangesSinceLastConfirmation() {
+		var confirmed = hudSnapshot(40, 100, false, BlockPos.ZERO);
+		assertTrue(confirmed.sameHudState(hudSnapshot(45, 100, false, BlockPos.ZERO)));
+		assertFalse(confirmed.sameHudState(hudSnapshot(60, 150, false, BlockPos.ZERO)));
+		assertFalse(confirmed.sameHudState(hudSnapshot(45, 100, false, BlockPos.ZERO.above())));
+		assertFalse(confirmed.sameHudState(hudSnapshot(40, 100, true, BlockPos.ZERO)));
 	}
 
 	@Test
@@ -89,5 +109,10 @@ public class WorkSnapshotTest {
 	private static WorkSnapshot snapshot(Phase phase, int positive, int negative) {
 		return new WorkSnapshot(UUID.randomUUID(), UUID.randomUUID(), WorkType.INSTINCT, phase,
 				positive, negative, 8, -1, Optional.empty(), 0, 0, false);
+	}
+
+	private static WorkSnapshot hudSnapshot(int elapsed, int duration, boolean paused, BlockPos target) {
+		return new WorkSnapshot(UUID.randomUUID(), UUID.randomUUID(), WorkType.INSIGHT, Phase.ACTIVE,
+				1, 0, 8, 0, Optional.of(target), elapsed, duration, paused);
 	}
 }

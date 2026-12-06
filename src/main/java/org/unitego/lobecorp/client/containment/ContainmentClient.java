@@ -18,13 +18,19 @@ import org.unitego.lobecorp.world.containment.room.FacilityStations;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.work.WorkSnapshot;
 
+import java.util.List;
+
 public class ContainmentClient {
 	private static final int WORK_RETRY_TICKS = 2;
 	private static final int STATION_CHECK_TICKS = 20;
 	private static final int WORK_RESULT_TICKS = 100;
+	private static final int STATION_PAGE_SIZE = 32;
 	private static @Nullable ContainmentPanel stationPanel;
 	private static @Nullable ContainmentStationPayload station;
+	private static int stationPage;
+	private static int stationRevision;
 	private static @Nullable WorkSnapshot work;
+	private static long workConfirmedTick;
 	private static boolean waiting;
 	private static int retryDelay;
 	private static int stationCheckDelay;
@@ -51,14 +57,34 @@ public class ContainmentClient {
 			return;
 		}
 
+		var pages = stationPages(snapshot);
+		if (snapshot.open() || station == null || station.tab() != snapshot.tab()) {
+			stationPage = 0;
+		} else if (snapshot.offset() != station.offset()) {
+			stationPage = snapshot.offset() < station.offset() && !snapshot.denied() ? pages.size() - 1 : 0;
+		}
 		station = snapshot;
+		stationRevision = snapshot.revision();
 		waiting = false;
 		if (stationPanel != null) {
-			renderStation(stationPanel, snapshot);
+			stationPage = Math.min(stationPage, pages.size() - 1);
+			selectStationPage(snapshot, pages.get(stationPage));
+			renderStation(stationPanel, snapshot, pages);
 		}
 	}
 
-	private static void renderStation(ContainmentPanel panel, ContainmentStationPayload snapshot) {
+	private static List<List<ContainmentStationPayload.Entry>> stationPages(ContainmentStationPayload snapshot) {
+		return ContainmentStationPayload.batches(ContainmentStationPresentation.ordered(snapshot.entries()), STATION_PAGE_SIZE);
+	}
+
+	private static void selectStationPage(ContainmentStationPayload snapshot, List<ContainmentStationPayload.Entry> entries) {
+		var actions = entries.stream().map(ContainmentStationPayload.Entry::action).filter(id -> id > 0).toList();
+		ClientPacketDistributor.sendToServer(new ContainmentStationActionPayload(snapshot.session(), stationRevision++,
+				ContainmentStationActionPayload.SELECT_PAGE, 0, actions));
+	}
+
+	private static void renderStation(ContainmentPanel panel, ContainmentStationPayload snapshot,
+	                                  List<List<ContainmentStationPayload.Entry>> pages) {
 		panel.replaceContent(content -> {
 			if (snapshot.kind() == FacilityStations.Kind.CONTROL_CONSOLE) {
 				boolean extraction = snapshot.tab() == ContainmentStationPayload.Tab.EXTRACTION;
@@ -69,21 +95,34 @@ public class ContainmentClient {
 				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentTranslationKeys.VISITOR_APPROVAL),
 						() -> placeholder(panel, snapshot, ContainmentTranslationKeys.VISITOR_APPROVAL_PLACEHOLDER)));
 			}
-			for (var row : snapshot.rows()) {
-				if (row.action() == 0) {
-					content.addChild(ContainmentPanel.label(row.text()));
+			if (snapshot.denied()) {
+				content.addChild(ContainmentPanel.label(Component.translatable(ContainmentUiTranslationKeys.DENIED)));
+			}
+			int lastPage = pages.size() - 1;
+			if (stationPage > 0 || snapshot.offset() > 0) {
+				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.PREVIOUS),
+						() -> stepStation(panel, snapshot, -1, pages)));
+			}
+			if (stationPage < lastPage || snapshot.more()) {
+				content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.NEXT),
+						() -> stepStation(panel, snapshot, 1, pages)));
+			}
+			for (var entry : pages.get(stationPage)) {
+				var text = ContainmentStationPresentation.text(entry);
+				if (entry.action() == 0) {
+					content.addChild(ContainmentPanel.label(text));
 					continue;
 				}
-				if (row.input()) {
+				if (entry.fact() == ContainmentStationPayload.Fact.START_SHIFT) {
 					var field = new TextField();
 					field.addClass(SlateTechStyle.WELL);
 					field.setAnyString();
 					field.layout(layout -> layout.height(20).widthPercent(100).flexShrink(0));
 					field.textFieldStyle(style -> style.placeholder(Component.translatable(ContainmentUiTranslationKeys.ENERGY_TARGET)));
 					content.addChild(field);
-					content.addChild(ContainmentPanel.button(row.text(), () -> sendStationInput(snapshot, row.action(), field)));
+					content.addChild(ContainmentPanel.button(text, () -> sendStationInput(snapshot, entry.action(), field)));
 				} else {
-					content.addChild(ContainmentPanel.button(row.text(), () -> sendStation(snapshot, row.action(), 0)));
+					content.addChild(ContainmentPanel.button(text, () -> sendStation(snapshot, entry.action(), 0)));
 				}
 			}
 			content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.REFRESH),
@@ -91,11 +130,27 @@ public class ContainmentClient {
 		});
 	}
 
+	private static void stepStation(ContainmentPanel panel, ContainmentStationPayload snapshot, int step,
+	                                List<List<ContainmentStationPayload.Entry>> pages) {
+		if (waiting || station != snapshot) {
+			return;
+		}
+
+		int page = stationPage + step;
+		if (page >= 0 && page < pages.size()) {
+			stationPage = page;
+			selectStationPage(snapshot, pages.get(page));
+			renderStation(panel, snapshot, pages);
+		} else {
+			sendStation(snapshot, ContainmentStationActionPayload.FETCH, snapshot.offset() + (long) step);
+		}
+	}
+
 	private static void placeholder(ContainmentPanel panel, ContainmentStationPayload snapshot, String description) {
 		panel.replaceContent(content -> {
 			content.addChild(ContainmentPanel.label(Component.translatable(description)));
 			content.addChild(ContainmentPanel.button(Component.translatable(ContainmentUiTranslationKeys.CONTROL),
-					() -> renderStation(panel, snapshot)));
+					() -> renderStation(panel, snapshot, stationPages(snapshot))));
 		});
 	}
 
@@ -120,7 +175,7 @@ public class ContainmentClient {
 		if (!waiting && station == snapshot) {
 			waiting = true;
 			ClientPacketDistributor.sendToServer(new ContainmentStationActionPayload(
-					snapshot.session(), snapshot.revision(), action, argument));
+					snapshot.session(), stationRevision, action, argument));
 		}
 	}
 
@@ -137,6 +192,7 @@ public class ContainmentClient {
 				resultTicks = 0;
 				if (station != null && station.kind() == FacilityStations.Kind.TERMINAL
 						&& minecraft.screen == stationPanel) {
+					notifyStationClosed(minecraft);
 					closeStation();
 				}
 			}
@@ -151,6 +207,9 @@ public class ContainmentClient {
 				}
 			}
 		}
+		if (work == snapshot) {
+			workConfirmedTick = player.tickCount;
+		}
 	}
 
 	private static boolean accepts(Minecraft minecraft, @Nullable Connection connection, Player player) {
@@ -161,6 +220,10 @@ public class ContainmentClient {
 
 	public static @Nullable WorkSnapshot work() {
 		return work;
+	}
+
+	public static long workElapsedTicks(WorkSnapshot snapshot, long playerTick) {
+		return snapshot.displayElapsedTicks(playerTick - workConfirmedTick);
 	}
 
 	public static void tick() {
@@ -174,15 +237,16 @@ public class ContainmentClient {
 		}
 
 		if (minecraft.screen != stationPanel) {
+			notifyStationClosed(minecraft);
 			stationPanel = null;
 			station = null;
 			waiting = false;
 		}
 
-		if (station != null && --stationCheckDelay <= 0) {
+		if (station != null && !waiting && --stationCheckDelay <= 0) {
 			stationCheckDelay = STATION_CHECK_TICKS;
 			ClientPacketDistributor.sendToServer(new ContainmentStationActionPayload(
-					station.session(), station.revision(), ContainmentStationActionPayload.CHECK, 0));
+					station.session(), stationRevision, ContainmentStationActionPayload.CHECK, 0));
 		}
 
 		if (minecraft.player == null || minecraft.screen != null) {
@@ -206,6 +270,13 @@ public class ContainmentClient {
 		}
 	}
 
+	private static void notifyStationClosed(Minecraft minecraft) {
+		if (station != null && minecraft.getConnection() != null) {
+			ClientPacketDistributor.sendToServer(new ContainmentStationActionPayload(
+					station.session(), stationRevision, ContainmentStationActionPayload.CLOSE, 0));
+		}
+	}
+
 	private static void closeStation() {
 		var minecraft = Minecraft.getInstance();
 		if (stationPanel != null && minecraft.screen == stationPanel) {
@@ -220,6 +291,7 @@ public class ContainmentClient {
 	public static void clear() {
 		closeStation();
 		work = null;
+		workConfirmedTick = 0;
 		retryDelay = 0;
 		resultTicks = 0;
 		workWasHeld = false;

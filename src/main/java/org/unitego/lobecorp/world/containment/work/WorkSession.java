@@ -2,11 +2,8 @@ package org.unitego.lobecorp.world.containment.work;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
@@ -14,6 +11,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.world.containment.WorkType;
@@ -48,6 +47,7 @@ public class WorkSession {
 	final Set<BlockPos> entranceDoors;
 	private final WorkerProfile profile;
 	private @Nullable WorkClock clock;
+	private @Nullable WorkSnapshot lastHudSnapshot;
 	private int positive;
 	private int negative;
 	private int lastOpportunity = -1;
@@ -266,17 +266,7 @@ public class WorkSession {
 		}
 
 		var focus = type == WorkType.INSIGHT || target == null ? position.getCenter() : target.getEyePosition();
-		var particle = switch (type) {
-			case INSTINCT -> ParticleTypes.CRIT;
-			case INSIGHT -> ParticleTypes.END_ROD;
-			case ATTACHMENT -> ParticleTypes.NOTE;
-			case REPRESSION -> ParticleTypes.ELECTRIC_SPARK;
-		};
-
-		player.level().sendParticles(particle, focus.x, focus.y, focus.z, 8, 0.2, 0.2, 0.2, 0.02);
-		if (type == WorkType.ATTACHMENT) {
-			player.level().playSound(null, position, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.7F, 1F);
-		}
+		CombatPresentationPayload.send(player.level(), Kind.WORK_CUE, focus, position.getCenter().subtract(focus), type.ordinal());
 	}
 
 	int positive() {
@@ -297,5 +287,14 @@ public class WorkSession {
 		return new WorkSnapshot(id, unit, type, phase, positive, negative, definition.boxCount(), index,
 				targetPosition(index, target), clock == null ? 0 : clock.elapsed(), clock == null ? 0 : clock.duration(),
 				phase == WorkSnapshot.Phase.ACTIVE && clock != null && clock.paused());
+	}
+
+	boolean confirmHudSnapshot(WorkSnapshot snapshot) {
+		if (lastHudSnapshot != null && snapshot.sameHudState(lastHudSnapshot)) {
+			return false;
+		}
+
+		lastHudSnapshot = snapshot;
+		return true;
 	}
 }

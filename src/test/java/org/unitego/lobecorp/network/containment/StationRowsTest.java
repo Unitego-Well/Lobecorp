@@ -5,24 +5,26 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
-import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
+import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Entry;
+import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Fact;
+import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Value;
+import org.unitego.lobecorp.network.ts.containment.ContainmentStationActionPayload;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.room.FacilityStations;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +33,7 @@ import static org.mockito.Mockito.when;
 
 public class StationRowsTest {
 	@Test
-	public void emptyFacilityStationViewsRoundTripWithRealRows() {
+	public void emptyFacilityStationViewsRoundTripWithTypedFacts() {
 		var facilityId = UUID.randomUUID();
 		var unitId = UUID.randomUUID();
 		var ledger = new FacilitySavedData();
@@ -43,20 +45,20 @@ public class StationRowsTest {
 			when(view.facility()).thenReturn(ledger.facility(facilityId).orElseThrow());
 			when(view.unitId()).thenReturn(kind == FacilityStations.Kind.TERMINAL ? unitId : null);
 			var tab = ContainmentStationPayload.Tab.OVERVIEW;
-			var rows = StationRows.create(player, BlockPos.ZERO, view, null, tab, 0, false);
-			var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, kind, tab, rows.rows(0)));
+			var rows = StationRows.create(player, BlockPos.ZERO, view, null, tab, 0);
+			var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, kind, tab,
+					false, 0, false, rows.entries(0)));
 			assertEquals(tab, snapshot.tab());
 			assertEquals(kind, snapshot.kind());
-			var contents = snapshot.rows().stream()
-					.map(row -> assertInstanceOf(TranslatableContents.class, row.text().getContents())).toList();
-			var keys = contents.stream().map(TranslatableContents::getKey).toList();
+			var facts = snapshot.entries().stream().map(ContainmentStationPayload.Entry::fact).toList();
 			switch (kind) {
 				case TERMINAL -> {
-					assertEquals(List.of(ContainmentUiTranslationKeys.UNIT_NUMBER, ContainmentUiTranslationKeys.NO_SPECIMEN), keys);
-					assertEquals(unitId.toString(), contents.getFirst().getArgs()[0]);
+					assertEquals(List.of(Fact.UNIT_NUMBER, Fact.NO_SPECIMEN), facts);
+					assertEquals(List.of(new Value.Unit(unitId)), snapshot.entries().getFirst().values());
 				}
-				case CONTROL_CONSOLE -> assertTrue(keys.contains(ContainmentUiTranslationKeys.START_SHIFT));
-				case RESEARCH_BENCH -> assertTrue(keys.contains(ContainmentUiTranslationKeys.NO_BLUEPRINTS));
+				case CONTROL_CONSOLE -> assertTrue(facts.contains(Fact.START_SHIFT));
+				case RESEARCH_BENCH -> assertTrue(facts.contains(Fact.NO_BLUEPRINTS));
+				case SPECIAL_ARCHIVE -> assertTrue(facts.contains(Fact.ARCHIVE_TRACE));
 			}
 		}
 	}
@@ -74,14 +76,14 @@ public class StationRowsTest {
 				when(view.kind()).thenReturn(FacilityStations.Kind.CONTROL_CONSOLE);
 				when(view.facility()).thenReturn(data.facility(facility).orElseThrow());
 				var tab = ContainmentStationPayload.Tab.EXTRACTION;
-				var rows = StationRows.create(mock(ServerPlayer.class), BlockPos.ZERO, view, null, tab, 0, false);
-				var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, view.kind(), tab, rows.rows(0)));
+				var rows = StationRows.create(mock(ServerPlayer.class), BlockPos.ZERO, view, null, tab, 0);
+				var snapshot = roundTrip(new ContainmentStationPayload(UUID.randomUUID(), 0, true, true, view.kind(),
+						tab, false, 0, false, rows.entries(0)));
 				assertEquals(tab, snapshot.tab());
-				var text = snapshot.rows().stream().map(row -> row.text().getContents())
-						.filter(TranslatableContents.class::isInstance).map(TranslatableContents.class::cast)
-						.filter(contents -> contents.getKey().equals(ContainmentUiTranslationKeys.EXTRACTION_START))
+				var offer = snapshot.entries().stream().filter(entry -> entry.fact() == Fact.EXTRACTION_START)
 						.findFirst().orElseThrow();
-				assertEquals(47, text.getArgs()[0]);
+				assertEquals(List.of(new Value.Amount(47)), offer.values());
+				assertNotNull(rows.action(0, List.of(offer.action()), offer.action(), rows));
 			} finally {
 				ContainmentConfig.EXTRACTION_COST.set(originalCost);
 			}
@@ -102,27 +104,97 @@ public class StationRowsTest {
 	}
 
 	@Test
-	public void emptyRowsKeepTheFirstPageAvailable() {
+	public void emptyFactsKeepTheFirstWindowAvailable() {
 		var rows = new StationRows();
 
-		assertEquals(0, rows.page(10));
-		assertTrue(rows.rows(0).isEmpty());
+		assertTrue(rows.acceptsOffset(0));
+		assertFalse(rows.acceptsOffset(ContainmentStationPayload.MAX_ENTRIES));
+		assertTrue(rows.entries(0).isEmpty());
 	}
 
 	@Test
-	public void laterActionsAreReachableOnlyFromTheirPage() {
+	public void laterActionsAreReachableOnlyFromTheirPublishedWindow() {
 		var rows = new StationRows();
-		int lastAction = ContainmentStationPayload.MAX_ROWS + 1;
-		for (int action = 0; action < lastAction; action++) {
-			rows.button("test.containment.action", false, (player, argument) -> true);
+		int limit = ContainmentStationPayload.MAX_ENTRIES;
+		int lastAction = limit + 1;
+		for (int action = 1; action <= lastAction; action++) {
+			rows.offerFor(Fact.VISIT_APPROVE, action, (player, argument) -> true);
 		}
 
-		int lastPage = rows.page(Integer.MAX_VALUE);
-		assertTrue(lastPage > 0);
-		assertTrue(rows.rows(0).size() <= ContainmentStationPayload.MAX_ROWS);
-		assertTrue(rows.rows(lastPage).size() <= ContainmentStationPayload.MAX_ROWS);
-		assertNull(rows.action(0, lastAction));
-		assertNotNull(rows.action(lastPage, lastAction));
-		assertNull(rows.action(lastPage, 1));
+		assertTrue(rows.hasMore(0));
+		assertFalse(rows.hasMore(1));
+		assertFalse(rows.acceptsOffset(2));
+		assertTrue(rows.acceptsOffset(1));
+		assertEquals(limit, rows.entries(0).size());
+		assertEquals(lastAction, rows.entries(1).getFirst().action());
+		assertNull(rows.action(0, List.of(lastAction), lastAction, rows));
+		assertNotNull(rows.action(1, List.of(lastAction), lastAction, rows));
+		assertNull(rows.action(1, List.of(1), 1, rows));
+	}
+
+	@Test
+	public void recipeAndArchiveGroupsStayTogetherAtPageBoundaries() {
+		assertGroupBoundary(ContainmentStationPayload.MAX_ENTRIES,
+				new Entry(Fact.RECIPE, 1, 1, List.of()), new Entry(Fact.MATERIAL, 1, 0, List.of()));
+		assertGroupBoundary(32, new Entry(Fact.SPECIES, 1, 0, List.of()),
+				new Entry(Fact.ARCHIVE_ENTRY, 1, 0, List.of()), new Entry(Fact.UNLOCK, 1, 1, List.of()));
+	}
+
+	private static void assertGroupBoundary(int limit, Entry heading, Entry... details) {
+		var entries = new ArrayList<Entry>();
+		for (int index = 0; index < limit - 1; index++) {
+			entries.add(new Entry(Fact.ENERGY, 0, 0, List.of()));
+		}
+		entries.add(heading);
+		entries.addAll(List.of(details));
+
+		var batches = ContainmentStationPayload.batches(entries, limit);
+		assertEquals(2, batches.size());
+		assertEquals(limit - 1, batches.getFirst().size());
+		assertEquals(entries.subList(limit - 1, entries.size()), batches.getLast());
+	}
+
+	@Test
+	public void oversizedRecipeRepeatsItsHeadingWithoutRepeatingItsAction() {
+		var heading = new Entry(Fact.RECIPE, 1, 1, List.of(new Value.Amount(7)));
+		var material = new Entry(Fact.MATERIAL, 1, 0, List.of());
+		var batches = ContainmentStationPayload.batches(List.of(heading, material, material, material), 3);
+
+		assertEquals(List.of(heading, material, material), batches.getFirst());
+		assertEquals(List.of(new Entry(Fact.RECIPE, 1, 0, heading.values()), material), batches.getLast());
+	}
+
+	@Test
+	public void pageSelectionAndCurrentBusinessTargetBothGateExecution() {
+		var published = new StationRows();
+		var current = new StationRows();
+		var player = mock(ServerPlayer.class);
+		var oldVisit = UUID.randomUUID();
+		var newVisit = UUID.randomUUID();
+		for (int index = 1; index <= 32; index++) {
+			published.offerFor(Fact.RECIPE, index, (actor, argument) -> false);
+		}
+		published.offerFor(Fact.VISIT_APPROVE, oldVisit, (actor, argument) -> false);
+		current.offerFor(Fact.VISIT_APPROVE, newVisit, (actor, argument) -> false);
+		current.offerFor(Fact.RECIPE, 1, (actor, argument) -> true);
+
+		assertTrue(published.action(0, List.of(1), 1, current).test(player, 0L));
+		assertNull(published.action(0, List.of(33), 1, current));
+		assertNull(published.action(0, List.of(33), 33, current));
+	}
+
+	@Test
+	public void pageSelectionPayloadCarriesItsRevisionAndActionSubset() {
+		var request = new ContainmentStationActionPayload(UUID.randomUUID(), 4,
+				ContainmentStationActionPayload.SELECT_PAGE, 0, List.of(33, 37));
+		var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+		var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+		try {
+			ContainmentStationActionPayload.STREAM_CODEC.encode(buffer, request);
+			assertEquals(request, ContainmentStationActionPayload.STREAM_CODEC.decode(buffer));
+			assertFalse(buffer.isReadable());
+		} finally {
+			buffer.release();
+		}
 	}
 }

@@ -222,11 +222,11 @@ public class LivingEntityEvents {
 		DamageParticles.onDamage(event);
 		if (compensation) {
 			if (healthDamage > 0) {
-				PlayerDamageFilterPayload.send(event.getEntity(), LcDamageType.THE_SOUL.filterMask());
+				PlayerDamageFilterPayload.send(event.getEntity(), LcDamageType.THE_SOUL);
 			}
 		} else if ((context == null || !context.resourceOnly()) && DamageParticles.healthAndAbsorption(event) > 0) {
 			var color = context == null ? LcDamageType.PHYSICS : context.color();
-			PlayerDamageFilterPayload.send(event.getEntity(), color.filterMask());
+			PlayerDamageFilterPayload.send(event.getEntity(), color);
 		}
 		FacilitySpecialEvents.retaliate(event);
 	}

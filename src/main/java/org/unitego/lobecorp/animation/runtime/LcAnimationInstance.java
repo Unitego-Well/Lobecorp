@@ -21,6 +21,7 @@ import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.*;
+import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil.Event;
 
@@ -663,7 +664,8 @@ public class LcAnimationInstance {
 				definition.animationName(), timeSeconds, speed, clockPaused(), stopped, pose, context().snapshotParameters(),
 				ownerTarget.transform(), root == null ? null : root.bone(),
 				root == null ? Set.of() : root.axes(), playerPolicy, level.getGameTime(), playbackRevision,
-				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, itemTracks);
+				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, itemTracks,
+				sourceEntity != null && ownerTarget.getClass() == EntityAnimationTarget.class && ownerTarget.identity() == sourceEntity);
 	}
 
 	private void installContent(LcAnimationContent next) {

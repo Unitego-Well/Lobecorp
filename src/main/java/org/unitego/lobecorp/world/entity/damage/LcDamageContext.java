@@ -283,7 +283,7 @@ public class LcDamageContext {
 		DamageParticles.soulHit(entity, source, healthLoss, result.change(),
 				!recoveringResource && result.requested() >= 0 && !paysCompensation);
 		if (result.consumed() || healthLoss > 0) {
-			PlayerDamageFilterPayload.send(entity, color.filterMask());
+			PlayerDamageFilterPayload.send(entity, color);
 		}
 		if (paysCompensation) {
 			LcDamageUtil.applySoulCompensation(level, entity, source, compensation);
@@ -308,7 +308,7 @@ public class LcDamageContext {
 		if (resourceOnly && color == LcDamageType.SPIRIT) {
 			var result = LcDamageUtil.applySpiritDamage(entity, source, resourceAmount);
 			if (result.consumed()) {
-				PlayerDamageFilterPayload.send(entity, color.filterMask());
+				PlayerDamageFilterPayload.send(entity, color);
 			}
 		}
 	}

@@ -1,12 +1,10 @@
 package org.unitego.lobecorp.client.animation;
 
 import com.google.gson.JsonParser;
-import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationContentPayload;
-import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -18,15 +16,6 @@ public class LcClientAnimationContents {
 	private static final Reassembly PENDING = new Reassembly();
 
 	public static @Nullable LcAnimationContent get(String version) {
-		var connection = Minecraft.getInstance().getConnection();
-		if (connection != null && connection.getConnection().isMemoryConnection()
-				&& Minecraft.getInstance().getSingleplayerServer() != null) {
-			var handedOff = LcAnimationSync.takeLocalContent(version);
-			if (handedOff != null) {
-				CONTENT.putIfAbsent(version, handedOff);
-			}
-		}
-
 		return CONTENT.get(version);
 	}
 
@@ -46,10 +35,11 @@ public class LcClientAnimationContents {
 			var content = LcAnimationContent.of(payload.modelId(), payload.animationId(),
 					json.getAsJsonObject("model"), json.getAsJsonObject("animation"));
 			if (!content.version().equals(payload.version())) {
-				PENDING.warn(payload.version(), "内容版本校验失败，实际版本为 " + content.version());
+				PENDING.warn(payload.version(), "Content version check failed; actual version is " + content.version());
 				return;
 			}
 			CONTENT.put(content.version(), content);
+			PENDING.requestedUntil.remove(content.version());
 			LcClientAnimations.contentReady(content.version());
 		} catch (RuntimeException invalid) {
 			if (PENDING.warned.add(payload.version())) {
@@ -64,13 +54,14 @@ public class LcClientAnimationContents {
 		PENDING.clear();
 	}
 
-	public static boolean shouldRetry(String version) {
-		return PENDING.stalled(version, System.nanoTime());
+	public static boolean claimRequest(String version) {
+		return PENDING.claimRequest(version, System.nanoTime());
 	}
 
 	/// 只接管调用方独占的分块；完整之前不分配拼接缓冲区。
 	protected static class Reassembly {
 		private final Map<String, PendingAssembly> pending = new HashMap<>();
+		private final Map<String, Long> requestedUntil = new HashMap<>();
 		private final Set<String> warned = new HashSet<>();
 
 		protected byte @Nullable [] receive(String version, int index, int count, byte[] bytes) {
@@ -82,24 +73,34 @@ public class LcClientAnimationContents {
 			return assembly == null || now - assembly.lastProgress >= TimeUnit.SECONDS.toNanos(3);
 		}
 
+		protected boolean claimRequest(String version, long now) {
+			requestedUntil.values().removeIf(deadline -> now - deadline >= 0);
+			if (requestedUntil.containsKey(version) || !stalled(version, now)) {
+				return false;
+			}
+
+			requestedUntil.put(version, now + TimeUnit.SECONDS.toNanos(3));
+			return true;
+		}
+
 		protected byte @Nullable [] receive(String version, int index, int count, byte[] bytes, long now) {
 			if (count <= 0 || index < 0 || index >= count) {
 				pending.remove(version);
-				warn(version, "分块索引或数量无效：index=" + index + "，count=" + count);
+				warn(version, "Invalid chunk index or count: index=" + index + ", count=" + count);
 				return null;
 			}
 
 			var assembly = pending.computeIfAbsent(version, _ -> new PendingAssembly(count));
 			if (assembly.count != count) {
 				pending.remove(version);
-				warn(version, "分块数量不一致：expected=" + assembly.count + "，actual=" + count);
+				warn(version, "Chunk count mismatch: expected=" + assembly.count + ", actual=" + count);
 				return null;
 			}
 
 			if (assembly.totalBytes - (assembly.chunks.containsKey(index) ? assembly.chunks.get(index).length : 0)
 					+ bytes.length > Integer.MAX_VALUE) {
 				pending.remove(version);
-				warn(version, "内容总长度超出可拼接范围");
+				warn(version, "Total content length exceeds the assembly limit");
 				return null;
 			}
 
@@ -121,6 +122,7 @@ public class LcClientAnimationContents {
 
 		protected void clear() {
 			pending.clear();
+			requestedUntil.clear();
 			warned.clear();
 		}
 	}

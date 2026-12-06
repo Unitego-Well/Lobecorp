@@ -1,14 +1,9 @@
 package org.unitego.lobecorp.world.hitbox;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.network.tc.HitboxCreatePayload;
-import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
-import org.unitego.lobecorp.network.tc.HitboxUpdatePayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
@@ -19,8 +14,6 @@ import java.util.List;
 public final class HitboxManager {
 	/// 单次当前 tick 生命周期。
 	public static final int CURRENT_TICK_DURATION = 1;
-	/// 无来源固定判断框的客户端同步半径。
-	private static final double FIXED_HITBOX_SYNC_RANGE = 64.0;
 
 	private HitboxManager() {
 	}
@@ -68,7 +61,7 @@ public final class HitboxManager {
 		return level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).get(id);
 	}
 
-	/// 立即移除实例并向当前观察者发送移除载荷。
+	/// 立即移除服务端实例。
 	///
 	/// @param level 所在服务端维度
 	/// @param id    Level 内实例编号
@@ -80,16 +73,6 @@ public final class HitboxManager {
 		}
 
 		instance.markRemoved();
-		if (instance.isPublished()) {
-			var removal = new HitboxRemovePayload(level.dimension(), id);
-			var source = instance.source();
-			if (source != null && (source.level() != level || source.isRemoved())) {
-				PacketDistributor.sendToPlayersInDimension(level, removal);
-			} else {
-				send(instance, removal);
-			}
-		}
-
 		return true;
 	}
 
@@ -111,7 +94,7 @@ public final class HitboxManager {
 			}
 
 			boolean active = instance.prepareWindow();
-			boolean changed = instance.updatePublishedActive(active);
+			instance.updatePublishedActive(active);
 			if (instance.isActive() && !instance.isExhausted()) {
 				processHits(instance);
 			}
@@ -121,21 +104,11 @@ public final class HitboxManager {
 				continue;
 			}
 
-			var binding = instance.clientBinding();
-			if (!instance.isPublished()) {
-				var create = new HitboxCreatePayload(level.dimension(), HitboxSnapshot.of(instance, active));
-				if (binding == null) {
-					send(instance, create);
-				} else {
-					send(instance, create, binding);
-				}
-
-				instance.markPublished();
-			} else if (binding == null || changed) {
-				send(instance, new HitboxUpdatePayload(level.dimension(), HitboxSnapshot.of(instance, active)));
-			}
+			instance.markPublished();
 			instance.advanceLifetime();
 		}
+
+		HitboxDebugSync.tick(level);
 	}
 
 	static void processHits(HitboxInstance instance) {
@@ -153,19 +126,4 @@ public final class HitboxManager {
 		}
 	}
 
-	public static void send(HitboxInstance instance,
-	                        CustomPacketPayload payload, CustomPacketPayload... additional) {
-		Entity source = instance.source();
-		if (source != null) {
-			if (source.level() == instance.level()) {
-				PacketDistributor.sendToPlayersTrackingEntityAndSelf(source, payload, additional);
-			}
-
-			return;
-		}
-
-		Vec3 position = instance.position();
-		PacketDistributor.sendToPlayersNear(instance.level(), null, position.x, position.y, position.z,
-				FIXED_HITBOX_SYNC_RANGE, payload, additional);
-	}
 }

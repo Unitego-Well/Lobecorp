@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -9,6 +8,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.*;
@@ -51,8 +52,6 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 
 	@Override
 	protected void tickEffect() {
-		// TODO：来源只有几何，缺少尖刺纹理与动画；粒子仅是临时表现，尚未视觉验收。
-		serverLevel().sendParticles(ParticleTypes.END_ROD, position().x, position().y + .1, position().z, 4, .7, .05, .7, .01);
 		if (ageTicks() != 8) {
 			return;
 		}
@@ -76,7 +75,7 @@ public class ParadiseSpikeEffect extends SkillVirtualEntity {
 		hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 		hitbox.setHitPolicy(new HitboxHitPolicy(HitboxHitMode.ONCE, 0, 1, 1));
 		hitbox.activate();
-		serverLevel().sendParticles(ParticleTypes.END_ROD, position().x, position().y + 1.25, position().z, 32, .7, 1.2, .7, .05);
+		CombatPresentationPayload.send(serverLevel(), Kind.PARADISE_STRIKE, position());
 	}
 
 	@Override

@@ -49,6 +49,7 @@ import org.unitego.lobecorp.world.containment.room.FacilityArchives;
 import org.unitego.lobecorp.world.containment.room.FacilityOrdeals;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
+import org.unitego.lobecorp.world.hitbox.HitboxDebugSync;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 import org.unitego.lobecorp.world.item.tool.DormantEggItem;
 import net.minecraft.world.item.ItemStack;
@@ -195,6 +196,7 @@ public class ContainmentEvents {
 
 	@SubscribeEvent
 	public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
+			HitboxDebugSync.clear(player);
 		if (event.getEntity() instanceof ServerPlayer player) {
 			ToolBehavior.tick(player.level().getServer(), player.getUUID());
 		}

@@ -6,6 +6,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.jspecify.annotations.NonNull;
+import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.network.IToPayload;
 import org.unitego.lobecorp.network.tc.*;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationContentPayload;
@@ -19,6 +20,7 @@ import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.network.tc.weapon.MagicBulletCutPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
@@ -37,7 +39,7 @@ import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 
 public interface LcPayloads {
 	/// 当前客户端载荷协议版本。
-	String NETWORK_VERSION = "65";
+	String NETWORK_VERSION = "67";
 
 	public static void register(RegisterPayloadHandlersEvent event) {
 		PayloadRegistrar registrar = event.registrar(NETWORK_VERSION);
@@ -86,15 +88,17 @@ public interface LcPayloads {
 		playToClient(registrar, MagicBulletCutPayload.TYPE, MagicBulletCutPayload.STREAM_CODEC);
 		playToClient(registrar, MimicryEffectPayload.TYPE, MimicryEffectPayload.STREAM_CODEC);
 		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
+		playToClient(registrar, CombatPresentationPayload.TYPE, CombatPresentationPayload.STREAM_CODEC);
 		playToClient(registrar, QueenSkillEffectPayload.TYPE, QueenSkillEffectPayload.STREAM_CODEC);
+		playToClient(registrar, QueenCalloutPayload.TYPE, QueenCalloutPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
 		playToClient(registrar, WarpAnchorRiftPayload.TYPE, WarpAnchorRiftPayload.STREAM_CODEC);
 		playToClient(registrar, ContainmentStationPayload.TYPE, ContainmentStationPayload.STREAM_CODEC);
-		playToClient(registrar, QueenCalloutPayload.TYPE, QueenCalloutPayload.STREAM_CODEC);
 		playToClient(registrar, ContainmentWorkStatePayload.TYPE, ContainmentWorkStatePayload.STREAM_CODEC);
 	}
 
 	private static void clientAndServer(PayloadRegistrar registrar) {
+		playBidirectional(registrar, HitboxDebugSubscriptionPayload.TYPE, HitboxDebugSubscriptionPayload.STREAM_CODEC);
 	}
 
 	private static <T extends IToPayload> @NonNull PayloadRegistrar playToServer(

@@ -14,7 +14,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -37,6 +36,7 @@ import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAtmo
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCinematic;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupMusic;
 import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
+import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
 import org.unitego.lobecorp.client.horde.HordeGroundCache;
@@ -54,7 +54,10 @@ import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
 import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.render.pit.PitTerrainMask;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
+import org.unitego.lobecorp.client.particle.weapon.CombatPresentation;
+import org.unitego.lobecorp.client.item.CannedEnkephalinSounds;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
+import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
@@ -67,7 +70,6 @@ import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.event.client.ClientLeftClickAttackEvent;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
@@ -108,20 +110,16 @@ public class ClientRuntimeEvents {
 		}
 	}
 
-	@SubscribeEvent
-	public static void onSweeperLandingSound(PlaySoundEvent event) {
-		var sound = event.getSound();
+	public static void onSweeperLanding(ClientLevel level, Vec3 position) {
 		var minecraft = Minecraft.getInstance();
-		if (sound == null || MidnightCleanupAmbient.ambientSound(sound) || minecraft.level == null
-				|| !HordeVisualConfig.LANDING_SHAKE.get()
-				|| !sound.getIdentifier().equals(SweeperSoundEvents.SWEEPER_LAND.get().location())) {
+		if (minecraft.level != level || !HordeVisualConfig.LANDING_SHAKE.get()) {
 			return;
 		}
 		var camera = minecraft.gameRenderer.getMainCamera();
 		if (!camera.isInitialized()) {
 			return;
 		}
-		double distance = camera.position().distanceTo(new Vec3(sound.getX(), sound.getY(), sound.getZ()));
+		double distance = camera.position().distanceTo(position);
 		float power = (float) Math.clamp(1 - distance / HordeVisualConfig.LANDING_SHAKE_RANGE.get(), 0, 1);
 		if (power <= 0) {
 			return;
@@ -167,10 +165,12 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onClientLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+		ClientHitboxDebugSubscription.clear();
 		HordeClient.clear();
 		clearHud();
 		ScreenParticles.clear();
 		TextParticleClient.clear();
+		QueenCalloutPlayback.clear();
 		LcAttachments.clearClientWorlds();
 		LcAttachedItems.clearClientWorlds();
 		LcClientAttachments.clear();
@@ -185,6 +185,7 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+		ClientHitboxDebugSubscription.clear();
 		landingAt = Double.NEGATIVE_INFINITY;
 		landingPower = 0;
 		landingDimension = null;
@@ -192,6 +193,7 @@ public class ClientRuntimeEvents {
 		clearHud();
 		ScreenParticles.clear();
 		TextParticleClient.clear();
+		QueenCalloutPlayback.clear();
 		LcAttachments.clearClientWorlds();
 		LcAttachedItems.clearClientWorlds();
 		LcClientAttachments.clear();
@@ -210,7 +212,10 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onClientLevelUnload(LevelEvent.Unload event) {
-		if (event.getLevel() instanceof ClientLevel) {
+		if (event.getLevel() instanceof ClientLevel level) {
+			CannedEnkephalinSounds.clear();
+			CombatPresentation.clearShotHistory();
+			ClientHitboxDebugSubscription.unload(level);
 			EntityForegroundParticles.clear();
 			HordeClient.clear();
 		}
@@ -226,6 +231,7 @@ public class ClientRuntimeEvents {
 			MagicBulletTrail.clear();
 			ScreenParticles.clear();
 			TextParticleClient.clear();
+			QueenCalloutPlayback.clear();
 			LcClientAnimations.clearWorld();
 			MimicryWeaponTrail.clear();
 		MimicryCombatEffects.clear();
@@ -265,6 +271,7 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onClientTick(ClientTickEvent.Post event) {
+		ClientHitboxDebugSubscription.tick(Minecraft.getInstance());
 		ContainmentClient.tick();
 		LcClientAnimations.retryPendingContent();
 		DamageActionReports.digging();
@@ -278,6 +285,8 @@ public class ClientRuntimeEvents {
 				VirtualEntities.tick(level);
 				VirtualEntities.updateAttachments(level);
 				VirtualEntities.finishTick(level);
+				CombatPresentation.tick(level);
+				CannedEnkephalinSounds.tick(level);
 			}
 		}
 
@@ -294,6 +303,7 @@ public class ClientRuntimeEvents {
 		MimicryCombatEffects.tick();
 		QueenBeamEffects.tick();
 		QueenSkillEffects.tick();
+		QueenCalloutPlayback.tick();
 		MidnightCleanupCinematic.tick();
 		HordeClient.tick();
 		EncounterClient.tick();

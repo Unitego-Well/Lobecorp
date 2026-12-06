@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
@@ -41,6 +41,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 	private final List<Set<UUID>> struck = new ArrayList<>();
 	private double remaining;
 	private final ItemStack sourceStack;
+	private @Nullable Vec3 finalSegmentStart;
 
 	public WeaponShotEffect(VirtualEntityType<?> type, Level level) {
 		super(type, level);
@@ -78,6 +79,22 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 	}
 
 	@Override
+	protected void onAdded() {
+		if (level() instanceof ServerLevel level) {
+			finalSegmentStart = position();
+			CombatPresentationPayload.sendShotBoundary(level, id(), position(), position(), false);
+		}
+	}
+
+	@Override
+	protected void onRemoved() {
+		var start = finalSegmentStart;
+		if (start != null && level() instanceof ServerLevel level) {
+			CombatPresentationPayload.sendShotBoundary(level, id(), start, position(), true);
+		}
+	}
+
+	@Override
 	public void tick() {
 		var level = level();
 		var owner = source() instanceof LivingEntity living ? living : null;
@@ -86,6 +103,9 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			return;
 		}
 		Vec3 from = position();
+		if (level instanceof ServerLevel) {
+			finalSegmentStart = from;
+		}
 		double step = Math.min(velocity().length(), remaining);
 		Vec3 to = from.add(velocity().normalize().scale(step));
 		if (!throughBlocks) {
@@ -112,9 +132,6 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 				}
 			}
 			any |= !finished[index];
-		}
-		if (level instanceof ServerLevel server) {
-			server.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 1, 0, 0, 0, 0);
 		}
 		boolean blocked = from.distanceTo(to) < step - 0.0001;
 		remaining -= step;

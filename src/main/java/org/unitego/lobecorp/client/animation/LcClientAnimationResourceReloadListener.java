@@ -51,13 +51,17 @@ public class LcClientAnimationResourceReloadListener implements PreparableReload
 
 		var mirrored = new LinkedHashMap<Identifier, BakedAnimations>();
 		for (var reference : LcAnimationDefinitions.mirrored()) {
-			var content = LcClientAnimationResources.localContent(reference);
-			if (content == null) {
-				continue;
-			}
-			var animations = LcClientAnimationResources.prepareContent(content).animations();
-			if (animations != null) {
-				mirrored.put(content.animationId(), animations);
+			try {
+				var content = LcClientAnimationResources.localContent(reference);
+				if (content == null) {
+					continue;
+				}
+				var animations = LcClientAnimationResources.prepareContent(content).animations();
+				if (animations != null) {
+					mirrored.put(content.animationId(), animations);
+				}
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("Failed to install local mirrored animation {}", reference.id(), exception);
 			}
 		}
 		LcGeckoResources.installAnimations(mirrored);

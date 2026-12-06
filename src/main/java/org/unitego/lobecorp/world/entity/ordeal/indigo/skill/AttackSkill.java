@@ -1,13 +1,13 @@
 package org.unitego.lobecorp.world.entity.ordeal.indigo.skill;
 
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.EntityUtil;
@@ -57,10 +57,8 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 				}
 
 				runtime.markSuccessful();
-				SimpleParticleType strikeParticle = getStrikeParticle(runtime.sequenceStage());
 				EntityUtil.getHitPosOnAABB(entity, target).ifPresent(hitPos ->
-						context.level().sendParticles(strikeParticle, hitPos.x, hitPos.y, hitPos.z,
-								1, 0, 0, 0, 0));
+						CombatPresentationPayload.send(context.level(), Kind.SWEEPER_STRIKE, hitPos, runtime.sequenceStage()));
 				return true;
 			}, HitboxPurpose.MELEE
 	);
@@ -84,15 +82,6 @@ public class AttackSkill extends MultiStageBasicSkill<Sweeper> {
 	@Override
 	public boolean usesMeleeControls() {
 		return true;
-	}
-
-	private static SimpleParticleType getStrikeParticle(int combo) {
-		return switch (combo) {
-			case 0 -> LcParticleTypes.SIMPLE_SHORT_SLASH.get();
-			case 1 -> LcParticleTypes.SIMPLE_LONG_SLASH.get();
-			case 2 -> LcParticleTypes.SIMPLE_DOUBLE_SLASH.get();
-			default -> LcParticleTypes.SIMPLE_SHORT_SLASH.get();
-		};
 	}
 
 	/// 按双方脚部的三维距离判断普攻范围，AI 与飞扑共用该边界。

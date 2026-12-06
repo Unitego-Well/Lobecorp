@@ -26,7 +26,8 @@ import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.animation.ILcCustomAnimatable;
 import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
 import org.unitego.lobecorp.animation.LcMovementAnimationController;
-import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.VioletOrdealSkills;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -99,8 +100,12 @@ public class FruitOfUnderstanding extends PathfinderMob implements IVioletOrdeal
 	public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource source, float amount) {
 		float previousHealth = getHealth();
 		boolean accepted = super.hurtServer(level, source, amount);
-		if (accepted && isAlive() && source.getEntity() instanceof LivingEntity) {
-			FruitSelfDestructSkill.recordDamage(this, Math.max(0, previousHealth - getHealth()));
+		if (accepted) {
+			if (isAlive() && source.getEntity() instanceof LivingEntity) {
+				FruitSelfDestructSkill.recordDamage(this, Math.max(0, previousHealth - getHealth()));
+			} else if (previousHealth > 0 && isDeadOrDying() && !isSilent()) {
+				CombatPresentationPayload.send(level, Kind.FRUIT_DEATH, position());
+			}
 		}
 
 		return accepted;
@@ -109,14 +114,16 @@ public class FruitOfUnderstanding extends PathfinderMob implements IVioletOrdeal
 	@Override
 	protected void playStepSound(@NonNull BlockPos position, @NonNull BlockState block) {
 		if (level() instanceof ServerLevel level && level.getGameTime() >= nextWalkSound) {
-			playSound(VioletOrdealSoundEvents.FRUIT_WALK.get(), 0.5F, 1.0F);
+			if (!isSilent()) {
+				CombatPresentationPayload.send(level, Kind.FRUIT_STEP, position());
+			}
 			nextWalkSound = level.getGameTime() + 60;
 		}
 	}
 
 	@Override
 	protected SoundEvent getDeathSound() {
-		return VioletOrdealSoundEvents.FRUIT_DEATH.get();
+		return null;
 	}
 
 	@Override

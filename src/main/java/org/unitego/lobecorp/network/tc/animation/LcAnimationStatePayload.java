@@ -31,6 +31,7 @@ import java.util.*;
 
 /// 数值帧只引用已分块传输的内容版本，不重复携带模型与动画文本。
 public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEntityId, @Nullable Identifier definitionId,
+                                      @Nullable Identifier modelId, @Nullable Identifier animationId, boolean entityTransform,
                                       String contentVersion, String animationName, double timeSeconds,
                                       double speed, boolean paused, boolean stopped,
                                       Map<String, Double> parameters, LcTransform worldTransform,
@@ -64,6 +65,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 	public static @Nullable LcAnimationStatePayload delta(LcAnimationSnapshot snapshot, LcAnimationSnapshot previous) {
 		int fields = 0;
 		if (snapshot.ownerEntityId() != previous.ownerEntityId() || !snapshot.definitionId().equals(previous.definitionId())
+				|| snapshot.entityTransform() != previous.entityTransform()
 				|| !snapshot.content().version().equals(previous.content().version())) {
 			return of(snapshot);
 		}
@@ -74,7 +76,8 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 				|| snapshot.stoppedTick() != previous.stoppedTick() || snapshot.termination() != previous.termination()) {
 			fields |= CLOCK;
 		}
-		if (!snapshot.worldTransform().equals(previous.worldTransform())) {
+		if ((!snapshot.entityTransform() || snapshot.stopped()) && (!snapshot.worldTransform().equals(previous.worldTransform())
+				|| snapshot.stopped() && !previous.stopped())) {
 			fields |= WORLD;
 		}
 		if (!Objects.equals(snapshot.rootBone(), previous.rootBone()) || !snapshot.rootAxes().equals(previous.rootAxes())) {
@@ -113,6 +116,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 	private static LcAnimationStatePayload of(LcAnimationSnapshot snapshot, int fields,
 	                                          Map<String, Double> parameters, Set<String> removed) {
 		return new LcAnimationStatePayload(snapshot.instanceId(), fields, snapshot.ownerEntityId(), snapshot.definitionId(),
+				snapshot.content().modelId(), snapshot.content().animationId(), snapshot.entityTransform(),
 				snapshot.content().version(), snapshot.animationName(), snapshot.timeSeconds(), snapshot.speed(),
 				snapshot.paused(), snapshot.stopped(), parameters,
 				snapshot.worldTransform(), snapshot.rootBone(), snapshot.rootAxes(),
@@ -128,6 +132,9 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		if (payload.has(IDENTITY)) {
 			buffer.writeVarInt(payload.ownerEntityId());
 			Identifier.STREAM_CODEC.encode(buffer, Objects.requireNonNull(payload.definitionId()));
+			Identifier.STREAM_CODEC.encode(buffer, Objects.requireNonNull(payload.modelId()));
+			Identifier.STREAM_CODEC.encode(buffer, Objects.requireNonNull(payload.animationId()));
+			buffer.writeBoolean(payload.entityTransform());
 			buffer.writeUtf(payload.contentVersion());
 		}
 		if (payload.has(CLOCK)) {
@@ -189,6 +196,9 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		boolean clock = (fields & CLOCK) != 0;
 		var owner = identity ? buffer.readVarInt() : 0;
 		var definition = identity ? Identifier.STREAM_CODEC.decode(buffer) : null;
+		var model = identity ? Identifier.STREAM_CODEC.decode(buffer) : null;
+		var animationId = identity ? Identifier.STREAM_CODEC.decode(buffer) : null;
+		boolean entityTransform = identity && buffer.readBoolean();
 		var version = identity ? buffer.readUtf() : "";
 		var animation = clock ? buffer.readUtf() : "";
 		var time = clock ? buffer.readDouble() : 0;
@@ -228,7 +238,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 			}
 		}
 		var overrides = (fields & OVERRIDES) != 0 ? readOverrides(buffer) : LcSkeletalPose.empty();
-		return new LcAnimationStatePayload(id, fields, owner, definition, version, animation, time, speed, paused,
+		return new LcAnimationStatePayload(id, fields, owner, definition, model, animationId, entityTransform, version, animation, time, speed, paused,
 				stopped, parameters, world, rootBone, axes, policy, serverTick, revision,
 				startedTick, stoppedTick, termination, visualRetirement, visualRetirementTick, tracks, overrides, removed);
 	}
@@ -375,6 +385,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		boolean root = has(ROOT);
 		boolean retirement = has(RETIREMENT);
 		return new LcAnimationStatePayload(instanceId, FULL, previous.ownerEntityId, previous.definitionId,
+				previous.modelId, previous.animationId, previous.entityTransform,
 				previous.contentVersion, clock ? animationName : previous.animationName,
 				clock ? timeSeconds : previous.timeAt(serverTick), clock ? speed : previous.speed,
 				clock ? paused : previous.paused, clock ? stopped : previous.stopped, merged,
@@ -400,7 +411,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 		return new LcAnimationSnapshot(instanceId, ownerEntityId, Objects.requireNonNull(definitionId), content, animationName,
 				timeAt(tick), speed, paused, stopped, LcSkeletalPose.empty(), parameters, worldTransform, rootBone, rootAxes,
 				playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides,
-				visualRetirement, visualRetirementTick, itemTracks);
+				visualRetirement, visualRetirementTick, itemTracks, entityTransform);
 	}
 
 	@Override

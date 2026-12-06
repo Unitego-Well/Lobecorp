@@ -223,6 +223,6 @@ public class VirtualEntityLevelData {
 		pending.clear();
 	}
 
-	public record Observation(long revision, long stateRevision) {
+	public record Observation(long revision, long stateRevision, long appearanceRevision) {
 	}
 }

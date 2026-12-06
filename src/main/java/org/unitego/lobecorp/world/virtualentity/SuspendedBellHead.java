@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.world.virtualentity;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -85,7 +84,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		if (level() instanceof ServerLevel level) {
 			animation = LcServerAnimations.play(level, this, EgoWeaponAnimationDefinitions.SUSPENDED_BELL_HEAD);
 			if (animation != null) {
-				setModel(animation.id(), Identifier.withDefaultNamespace("textures/block/gold_block.png"));
+				setModel(animation.id(), null);
 			}
 		}
 	}

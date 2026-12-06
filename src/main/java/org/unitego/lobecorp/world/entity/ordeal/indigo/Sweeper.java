@@ -39,7 +39,8 @@ import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.*;
 import org.unitego.lobecorp.conductor.control.ConductorWork;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
@@ -120,8 +121,8 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	@Override
 	protected void playStepSound(BlockPos position, BlockState state) {
-		if (level() instanceof ServerLevel) {
-			playSound(SweeperSoundEvents.SWEEPER_MOVE.get(), 0.65F, 1);
+		if (level() instanceof ServerLevel level && !isSilent()) {
+			CombatPresentationPayload.send(level, Kind.SWEEPER_STEP, position());
 		}
 	}
 

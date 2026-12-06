@@ -191,7 +191,7 @@ public final class LcClientHeldWeaponAnimations {
 					policy.withLayer(PlayerAnimationLayers.REGULAR).withTransitions(settings),
 					(long) tick, playbackRevision, (long) startTick, (long) retireTick,
 					stopped ? LcAnimationTermination.STOPPED : LcAnimationTermination.NONE,
-					LcSkeletalPose.empty(), stopped, (long) retireTick, tracks);
+					LcSkeletalPose.empty(), stopped, (long) retireTick, tracks, false);
 			double fadeIn = transitionProgress((stopped ? retireTick : now) - startTick);
 			double fadeOut = stopped ? transitionProgress(now - retireTick) : 0;
 			return new PlayerFrame(snapshot, animationTime, fadeIn, fadeOut);

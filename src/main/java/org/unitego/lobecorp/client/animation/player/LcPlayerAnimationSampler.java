@@ -27,6 +27,7 @@ import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 
@@ -58,10 +59,8 @@ public class LcPlayerAnimationSampler {
 		var queries = queries(animation, snapshot, player, renderState, controller, time, partialTick);
 		var sampled = LcGeckoPoseEvaluator.sample(point, queries, partialTick);
 		var pose = LcAnimationDefinitions.find(snapshot.definitionId())
-				.map(definition -> definition.samplePose(queries, sampled, timeSeconds, snapshot.parameters(), name -> {
-					var visual = LcGeckoResources.visualClip(snapshot.content(), name);
-					return visual == null ? LcGeckoResources.contentClip(snapshot.content(), name) : visual;
-				})).orElse(sampled);
+				.map(definition -> definition.samplePose(queries, sampled, timeSeconds, snapshot.parameters(),
+						name -> LcClientAnimations.auxiliaryClip(snapshot, name))).orElse(sampled);
 		return finish(snapshot, pose.overlay(snapshot.poseOverrides()));
 	}
 

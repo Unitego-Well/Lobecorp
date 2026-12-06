@@ -22,7 +22,8 @@ public record LcAnimationSnapshot(UUID instanceId, int ownerEntityId, Identifier
                                   @Nullable LcPlayerAnimationPolicy playerPolicy, long serverTick,
                                   long playbackRevision, long startedTick, long stoppedTick,
                                   LcAnimationTermination termination, LcSkeletalPose poseOverrides,
-                                  boolean visualRetirement, long visualRetirementTick, Set<LcHeldItemTrack> itemTracks) {
+                                  boolean visualRetirement, long visualRetirementTick, Set<LcHeldItemTrack> itemTracks,
+                                  boolean entityTransform) {
 	public LcAnimationSnapshot {
 		parameters = Map.copyOf(parameters);
 		rootAxes = Set.copyOf(rootAxes);
@@ -34,7 +35,7 @@ public record LcAnimationSnapshot(UUID instanceId, int ownerEntityId, Identifier
 		return new LcAnimationSnapshot(instanceId, ownerEntityId, definitionId, content, animationName,
 				timeSeconds, speed, paused, stopped, pose, parameters, worldTransform, rootBone,
 				rootAxes, playerPolicy, tick, playbackRevision, startedTick, stoppedTick, termination, poseOverrides,
-				visualRetirement, visualRetirementTick, itemTracks);
+				visualRetirement, visualRetirementTick, itemTracks, entityTransform);
 	}
 
 	public LcAnimationSnapshot withPoseOverrides(LcSkeletalPose overrides) {
@@ -44,7 +45,7 @@ public record LcAnimationSnapshot(UUID instanceId, int ownerEntityId, Identifier
 		return new LcAnimationSnapshot(instanceId, ownerEntityId, definitionId, content, animationName, timeSeconds,
 				speed, paused, stopped, pose, parameters, worldTransform, rootBone, rootAxes, playerPolicy, serverTick,
 				playbackRevision, startedTick, stoppedTick, termination, overrides, visualRetirement, visualRetirementTick,
-				itemTracks);
+				itemTracks, entityTransform);
 	}
 
 }

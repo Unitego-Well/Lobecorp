@@ -70,9 +70,17 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 	}
 
 	public static HitboxSnapshot of(HitboxInstance instance, boolean active) {
+		return of(instance, active, instance.remainingTicks());
+	}
+
+	protected static HitboxSnapshot published(HitboxInstance instance) {
+		return of(instance, instance.publishedActive(), instance.publishedRemainingTicks());
+	}
+
+	private static HitboxSnapshot of(HitboxInstance instance, boolean active, int remainingTicks) {
 		return new HitboxSnapshot(instance.id(), instance.size(), instance.position(), instance.rotation(),
 				instance.template().purpose(),
-				active, instance.remainingTicks(), instance.entitySkillEffectDebugInfo());
+				active, remainingTicks, instance.entitySkillEffectDebugInfo());
 	}
 
 	public static IHitboxSize decodeSize(RegistryFriendlyByteBuf buffer, HitboxShapeType type) {

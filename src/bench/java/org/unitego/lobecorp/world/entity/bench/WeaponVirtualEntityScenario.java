@@ -114,7 +114,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 			}
 
 			VirtualEntities.add(spike);
-			spike.applySnapshot(spike.transform(), level.getGameTime() - 7, 10, null, null);
+			spike.applySnapshot(spike.transform(), level.getGameTime() - 7, 10);
 			var changed = new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED);
 			original.set(LcDataComponents.WEAPON_DAMAGE_TYPES, changed);
 			var replacement = weapon.getDefaultInstance();

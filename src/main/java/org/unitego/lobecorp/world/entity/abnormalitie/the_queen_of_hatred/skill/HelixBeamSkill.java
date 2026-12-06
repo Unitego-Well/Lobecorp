@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
@@ -33,8 +32,7 @@ public class HelixBeamSkill extends EntitySkill<TheQueenOfHatred> {
 
 	@Override
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		var target = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
-		queen.emitCallout(CalloutEvent.PHASE_TWO_SWEEP_BURST, target, true);
+		queen.emitCallout(CalloutEvent.PHASE_TWO_SWEEP_BURST, true);
 	}
 
 	@Override

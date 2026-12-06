@@ -240,8 +240,8 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 		hoverWantedVelocity = velocity;
 	}
 
-	public void emitCallout(TheQueenOfHatredCallouts.CalloutEvent event, LivingEntity target, boolean force) {
-		ai.callouts().emit(this, event, target, force);
+	public void emitCallout(TheQueenOfHatredCallouts.CalloutEvent event, boolean force) {
+		ai.callouts().emit(this, event, force);
 	}
 
 	public boolean isInPhaseTransitionInvulnerability() {
@@ -447,18 +447,6 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 			getMoveControl().setWait();
 			ai.applySittingEdgeFacing(this);
 		}
-	}
-
-	@Override
-	public void die(DamageSource damageSource) {
-		ai.onRemoved(this);
-		super.die(damageSource);
-	}
-
-	@Override
-	public void remove(RemovalReason reason) {
-		ai.onRemoved(this);
-		super.remove(reason);
 	}
 
 	@Override

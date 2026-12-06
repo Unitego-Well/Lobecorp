@@ -111,7 +111,7 @@ public class CataclysmBeamSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		queen.playActionAnimation(TheQueenOfHatredAnim.SNAKE_LASER);
-		queen.emitCallout(CalloutEvent.PHASE_THREE_WHISPER, runtime.target(LivingEntity.class), true);
+		queen.emitCallout(CalloutEvent.PHASE_THREE_WHISPER, true);
 		if (!(queen.level() instanceof ServerLevel level)) {
 			return;
 		}

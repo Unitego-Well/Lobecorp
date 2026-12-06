@@ -14,6 +14,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
+import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
@@ -135,6 +136,7 @@ public class LobecorpClientEvents {
 	}
 
 	@SubscribeEvent
+		QueenCalloutPlayback.registerReload(event);
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
 		ConductorKeyMappings.register(event);
 		ItemTooltipKeyMappings.register(event);

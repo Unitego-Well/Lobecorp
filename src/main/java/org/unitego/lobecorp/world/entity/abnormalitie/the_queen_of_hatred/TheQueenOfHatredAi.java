@@ -241,7 +241,7 @@ public final class TheQueenOfHatredAi {
 
 			PhaseProfile profile = profileFor(queen);
 			if (!ai.inCombat) {
-				ai.onEnterCombat(queen, attackTarget, gameTime);
+				ai.onEnterCombat(queen, gameTime);
 			}
 
 			if (ai.pendingPhaseTwoEntryBurst && queen.getPhase() == TheQueenOfHatred.PHASE_TWO) {
@@ -286,7 +286,7 @@ public final class TheQueenOfHatredAi {
 					case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_WHISPER_INTERVAL_TICKS;
 					default -> PHASE_ONE_MONOLOGUE_INTERVAL_TICKS;
 				};
-				ai.callouts.emit(queen, monologue, attackTarget, false);
+				ai.callouts.emit(queen, monologue, false);
 				ai.nextCombatMonologueGameTime = gameTime + interval;
 			}
 
@@ -303,13 +303,13 @@ public final class TheQueenOfHatredAi {
 		}));
 	}
 
-	private void onEnterCombat(TheQueenOfHatred queen, LivingEntity target, long gameTime) {
+	private void onEnterCombat(TheQueenOfHatred queen, long gameTime) {
 		inCombat = true;
 		combatStartGameTime = gameTime;
 		nextSkillDecisionGameTime = gameTime + 6L;
 		phaseTwoBurstCount = 0;
 		if (queen.getPhase() == TheQueenOfHatred.PHASE_ONE) {
-			callouts.emit(queen, CalloutEvent.ENGAGE, target, true);
+			callouts.emit(queen, CalloutEvent.ENGAGE, true);
 		}
 	}
 
@@ -460,7 +460,7 @@ public final class TheQueenOfHatredAi {
 			boolean started = EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
 					TheQueenOfHatredSkills.MARK.get(), target, null)).started();
 			if (started) {
-				callouts.emit(queen, CalloutEvent.MARK_VILLAIN, target, true);
+				callouts.emit(queen, CalloutEvent.MARK_VILLAIN, true);
 			}
 			return started;
 		}
@@ -489,7 +489,7 @@ public final class TheQueenOfHatredAi {
 					TheQueenOfHatredSkills.LASER.get(), target, null)).started();
 			if (started) {
 				callouts.emit(queen, phase == TheQueenOfHatred.PHASE_ONE
-						? CalloutEvent.PHASE_ONE_LASER : CalloutEvent.PHASE_TWO_LASER, target, true);
+						? CalloutEvent.PHASE_ONE_LASER : CalloutEvent.PHASE_TWO_LASER, true);
 				onOffensiveSkillCast(queen, profile, gameTime);
 			}
 			return started;
@@ -683,7 +683,7 @@ public final class TheQueenOfHatredAi {
 				boolean started = candidate.action.get();
 				if (started) {
 					if (candidate.callout != null && queen.getRandom().nextFloat() < 0.85F) {
-						callouts.emit(queen, candidate.callout, target, false);
+						callouts.emit(queen, candidate.callout, false);
 					}
 					onOffensiveSkillCast(queen, profile, gameTime);
 				}
@@ -702,8 +702,7 @@ public final class TheQueenOfHatredAi {
 			phaseTwoBurstCount = 0;
 			breatherEndGameTime = gameTime + profile.breatherTicks;
 			queen.playServerActionAnimation(TheQueenOfHatredAnim.REST);
-			LivingEntity target = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
-			callouts.emit(queen, CalloutEvent.PHASE_TWO_BREATHER, target, false);
+			callouts.emit(queen, CalloutEvent.PHASE_TWO_BREATHER, false);
 		}
 	}
 
@@ -825,21 +824,16 @@ public final class TheQueenOfHatredAi {
 		phaseTwoBurstCount = 0;
 		combatStartGameTime = level.getGameTime();
 		nextSkillDecisionGameTime = level.getGameTime() + 10L;
-		LivingEntity target = queen.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
 
 		if (newPhase == TheQueenOfHatred.PHASE_TWO) {
 			pendingPhaseTwoEntryBurst = true;
-			callouts.emit(queen, CalloutEvent.PHASE_TWO_TRANSITION, target, true);
+			callouts.emit(queen, CalloutEvent.PHASE_TWO_TRANSITION, true);
 		} else if (newPhase == TheQueenOfHatred.PHASE_THREE) {
 			pendingPhaseTwoEntryBurst = false;
 			hoverAssistEndGameTime = 0L;
 			queen.setHovering(false);
-			callouts.emit(queen, CalloutEvent.PHASE_THREE_TRANSITION, target, true);
+			callouts.emit(queen, CalloutEvent.PHASE_THREE_TRANSITION, true);
 		}
-	}
-
-	void onRemoved(TheQueenOfHatred queen) {
-		callouts.clear();
 	}
 
 	public TheQueenOfHatredCallouts callouts() {
@@ -1187,7 +1181,6 @@ public final class TheQueenOfHatredAi {
 	}
 
 	void tick(TheQueenOfHatred queen) {
-		callouts.tick(queen);
 		long gameTime = queen.level().getGameTime();
 		if (EntitySkillUtil.hasActiveSkills(queen)) {
 			cancelSitting(queen);

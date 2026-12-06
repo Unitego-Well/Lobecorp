@@ -334,16 +334,16 @@ public class FacilityStations {
 	public static boolean research(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,
 	                               Identifier blueprintId) {
 		var view = matching(player, station, Kind.RESEARCH_BENCH);
-		if (view == null || !view.facility.research(species).blueprints().contains(blueprintId)) {
+		if (view == null) {
 			return false;
 		}
 
 		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
-		var blueprint = definition == null ? null : definition.blueprints().get(blueprintId);
-		if (blueprint == null) {
+		if (definition == null || !view.facility.research(species).canManufacture(definition, blueprintId)) {
 			return false;
 		}
 
+		var blueprint = definition.blueprints().get(blueprintId);
 		var inventory = player.getInventory();
 		var materialSlots = allocateIngredients(inventory, blueprint);
 		if (materialSlots == null) {

@@ -7,7 +7,6 @@ import org.unitego.lobecorp.api.creative.CreativeTabLayout;
 import org.unitego.lobecorp.registry.translation.CreativeTabTranslationKeys;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 
 import java.util.Arrays;
 import java.util.List;
@@ -22,9 +21,7 @@ public interface EgoCreativeTabLayouts {
 						Component.literal(level.name()), stack -> DangerLevelUtil.get(stack).orElse(null) == level))
 				.toList();
 		CreativeTabLayout.register(LcCreativeModeTabs.EGO_WEAPONS, equipment(levels, EgoCreativeTabLayouts::weaponGroup));
-		CreativeTabLayout.register(LcCreativeModeTabs.EGO_ARMOR, equipment(levels, stack ->
-				stack.getItem() instanceof EgoArmorItem armor
-						? Optional.of(new CreativeTabLayout.Group(armor.suit(), armor.suitName())) : Optional.empty()));
+		CreativeTabLayout.register(LcCreativeModeTabs.EGO_ARMOR, equipment(levels, _ -> Optional.empty()));
 		CreativeTabLayout.register(LcCreativeModeTabs.EGO_CURIOS, equipment(List.of(), stack ->
 				stack.getItem() instanceof EgoCurioItem curio
 						? Optional.of(new CreativeTabLayout.Group(curio.slot(), curioSlotName(curio.slot()))) : Optional.empty()));

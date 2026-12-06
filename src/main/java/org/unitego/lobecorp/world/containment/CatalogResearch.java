@@ -12,6 +12,7 @@ import java.util.List;
 
 public final class CatalogResearch {
 	public static final long TOOL_OBSERVATION_LIMIT = 2;
+	private static final int LEGACY_ARMOR_PIECE_COUNT = 3;
 
 	private CatalogResearch() {}
 
@@ -58,7 +59,8 @@ public final class CatalogResearch {
 			case ALEPH -> 40;
 		};
 		int weaponCost = danger == DangerLevel.WAW ? 80 : armorCost * 3;
-		armor.forEach(item -> blueprints.add(blueprint(item, armorCost, material, count)));
+		armor.forEach(item -> blueprints.add(blueprint(item, armorCost * LEGACY_ARMOR_PIECE_COUNT,
+				material, count * LEGACY_ARMOR_PIECE_COUNT)));
 		weapons.forEach(item -> blueprints.add(blueprint(item, weaponCost, material, count * 2)));
 		entry.add("research_stages", stages);
 		entry.add("blueprints", blueprints);

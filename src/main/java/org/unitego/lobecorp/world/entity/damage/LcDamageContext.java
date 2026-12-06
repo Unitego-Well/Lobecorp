@@ -157,12 +157,11 @@ public class LcDamageContext {
 
 	private static ArmorResistance armorResistance(LivingEntity entity) {
 		var equipment = EgoArmorSuitUtil.equipped(entity);
-		var suppressed = equipment.isPresent() ? EgoArmorSuitUtil.legacyResistanceModifiers(entity) : Set.<Identifier>of();
 		var equippedStack = equipment.map(result -> result.stack()).orElse(ItemStack.EMPTY);
 		if (equippedStack.getItem() instanceof EgoArmorSuitItem item && item.isActive(entity, equippedStack)) {
-			return new ArmorResistance(equippedStack, item.spec(), suppressed);
+			return new ArmorResistance(equippedStack, item.spec(), EgoArmorSuitUtil.legacyResistanceModifiers(entity));
 		}
-		return new ArmorResistance(ItemStack.EMPTY, null, suppressed);
+		return new ArmorResistance(ItemStack.EMPTY, null, Set.of());
 	}
 
 	private static class ArmorResistance {

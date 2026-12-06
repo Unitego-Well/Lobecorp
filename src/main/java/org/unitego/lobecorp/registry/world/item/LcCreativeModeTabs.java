@@ -58,8 +58,8 @@ public interface LcCreativeModeTabs {
 			b -> b.withSearchBar().icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoWeaponItems.REGISTER, output));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
-			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_CHESTPLATE.get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(EgoArmorItems.REGISTER, output));
+			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_SUIT.item().get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(EgoArmorItems.SUITS, output));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);

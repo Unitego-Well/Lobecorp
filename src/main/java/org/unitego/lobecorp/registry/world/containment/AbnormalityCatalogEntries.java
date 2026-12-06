@@ -891,25 +891,21 @@ public final class AbnormalityCatalogEntries {
 				for (var weapon : weapons) {
 					weaponsJson.add(weapon.getId().toString());
 				}
-				var armorPiecesJson = new JsonArray();
-				if (armorSuit != null) {
-					armorPiecesJson.add(armorSuit.chestplate().getId().toString());
-					armorPiecesJson.add(armorSuit.leggings().getId().toString());
-					armorPiecesJson.add(armorSuit.boots().getId().toString());
-				}
 				var armorSuitsJson = new JsonArray();
+				if (armorSuit != null) {
+					armorSuitsJson.add(armorSuit.item().getId().toString());
+				}
 				var curiosJson = new JsonArray();
 				for (var curio : curios) {
 					curiosJson.add(curio.getId().toString());
 				}
 				equipment.add("weapons", weaponsJson);
-				equipment.add("armor_pieces", armorPiecesJson);
 				equipment.add("armor_suits", armorSuitsJson);
 				equipment.add("curios", curiosJson);
 				entry.add("equipment", equipment);
 			}
 			List<Identifier> armor = armorSuit == null ? List.of()
-					: List.of(armorSuit.chestplate().getId(), armorSuit.leggings().getId(), armorSuit.boots().getId());
+					: List.of(armorSuit.item().getId());
 			CatalogResearch.write(entry, id, kind, dangerLevel, boxes, revealPoints == null ? 1 : revealPoints,
 					armor, weapons.stream().map(DeferredItem::getId).toList());
 			return entry;

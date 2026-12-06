@@ -20,6 +20,7 @@ import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.TestItems;
 
+import org.unitego.lobecorp.world.containment.data.FacilityResearch;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.StringReader;
@@ -87,17 +88,13 @@ class AbnormalityCatalogTest {
 				.collect(Collectors.toMap(AbnormalityCatalog.Entry::id, AbnormalityCatalog.Entry::equipment));
 		var rabbits = entries.get("training_rabbits");
 		assertEquals(List.of(EgoWeaponItems.STANDARD_TRAINING_EGO.getId()), rabbits.weapons());
-		assertEquals(List.of(EgoArmorItems.STANDARD_TRAINING_EGO_CHESTPLATE.getId(),
-				EgoArmorItems.STANDARD_TRAINING_EGO_LEGGINGS.getId(), EgoArmorItems.STANDARD_TRAINING_EGO_BOOTS.getId()), rabbits.armorPieces());
+		assertEquals(List.of(EgoArmorItems.STANDARD_TRAINING_EGO_SUIT.item().getId()), rabbits.armorSuits());
 		assertEquals(List.of(EgoCuriosItems.STANDARD_TRAINING_EGO.getId()), rabbits.curios());
-		assertTrue(rabbits.armorSuits().isEmpty());
 
 		var queen = entries.get("the_queen_of_hatred");
 		assertEquals(List.of(EgoWeaponItems.IN_THE_NAME_OF_LOVE_AND_HATE.getId()), queen.weapons());
-		assertEquals(List.of(EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_CHESTPLATE.getId(),
-				EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_LEGGINGS.getId(), EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_BOOTS.getId()), queen.armorPieces());
+		assertEquals(List.of(EgoArmorItems.IN_THE_NAME_OF_LOVE_AND_HATE_SUIT.item().getId()), queen.armorSuits());
 		assertEquals(List.of(EgoCuriosItems.IN_THE_NAME_OF_LOVE_AND_HATE.getId()), queen.curios());
-		assertTrue(queen.armorSuits().isEmpty());
 	}
 
 	@Test
@@ -108,16 +105,17 @@ class AbnormalityCatalogTest {
 		for (var entry : AbnormalityCatalog.builtIn().entries()) {
 			var equipment = entry.equipment();
 			addUnique(weapons, equipment.weapons());
-			addUnique(armor, equipment.armorPieces());
+			addUnique(armor, equipment.armorSuits());
 			addUnique(curios, equipment.curios());
-			assertTrue(equipment.armorSuits().isEmpty(), entry.id());
+			assertTrue(equipment.armorPieces().isEmpty(), entry.id());
 		}
 		assertEquals(66, weapons.size());
-		assertEquals(189, armor.size());
+		assertEquals(63, armor.size());
 		assertEquals(70, curios.size());
 		assertEquals(registeredExcept(EgoWeaponItems.REGISTER, Set.of(
 				"detonating_baton_weapon", "comprehension_teth_weapon", "comprehension_he_weapon")), weapons);
-		assertEquals(registeredExcept(EgoArmorItems.REGISTER, Set.of()), armor);
+		assertEquals(registeredExcept(EgoArmorItems.SUITS, Set.of()), armor);
+		assertEquals(189, EgoArmorItems.REGISTER.getEntries().size());
 		assertEquals(registeredExcept(EgoCuriosItems.REGISTER, Set.of("comprehension_eye_curios", "comprehension_back_curios")), curios);
 		assertFalse(weapons.contains(TestItems.SUSPENDED_BELL.getId()));
 	}
@@ -134,7 +132,7 @@ class AbnormalityCatalogTest {
 	}
 
 	@Test
-	void catalogResearchCoversEveryEntryAndOnlySingleEquipmentPieces() {
+	void catalogResearchCoversEveryEntryAndOnlyWeaponsAndSuits() {
 		var allBlueprints = new HashSet<Identifier>();
 		int tools = 0;
 		for (var entry : AbnormalityCatalog.builtIn().entries()) {
@@ -156,7 +154,7 @@ class AbnormalityCatalogTest {
 					assertEquals(definition.boxCount(), stages.get(2).requiredPoints());
 					assertEquals(definition.boxCount() * 2L, stages.get(3).requiredPoints());
 				}
-				assertEquals(Set.copyOf(entry.equipment().armorPieces()), stages.get(2).blueprints());
+				assertEquals(Set.copyOf(entry.equipment().armorSuits()), stages.get(2).blueprints());
 				assertEquals(Set.copyOf(entry.equipment().weapons()), stages.get(3).blueprints());
 			}
 			assertEquals(blueprints.keySet(), stages.stream().flatMap(stage -> stage.blueprints().stream()).collect(Collectors.toSet()));
@@ -164,7 +162,6 @@ class AbnormalityCatalogTest {
 				assertTrue(allBlueprints.add(id));
 				assertEquals(id, BuiltInRegistries.ITEM.getKey(blueprint.output()));
 				assertFalse(entry.equipment().curios().contains(id));
-				assertFalse(entry.equipment().armorSuits().contains(id));
 				boolean weapon = entry.equipment().weapons().contains(id);
 				var ingredient = blueprint.ingredients().getFirst();
 				switch (definition.dangerLevel()) {
@@ -172,20 +169,37 @@ class AbnormalityCatalogTest {
 					case TETH -> assertPrice(blueprint, ingredient, weapon, 8, 24, Items.IRON_INGOT, 2);
 					case HE -> assertPrice(blueprint, ingredient, weapon, 16, 48, Items.COPPER_INGOT, 4);
 					case WAW -> assertPrice(blueprint, ingredient, weapon, 27, 80, Items.GOLD_INGOT, 3);
+				assertEquals(!weapon, entry.equipment().armorSuits().contains(id));
 					case ALEPH -> assertPrice(blueprint, ingredient, weapon, 40, 120, Items.DIAMOND, 1);
 				}
 			});
 		}
 		assertEquals(17, tools);
-		assertEquals(255, allBlueprints.size());
+		assertEquals(129, allBlueprints.size());
+	}
+
+	@Test
+	void oldArmorBlueprintOrManagementStageUnlocksOneSuit() {
+		var definition = AbnormalityCatalog.builtIn().entries().stream()
+				.filter(entry -> entry.id().equals("training_rabbits")).findFirst().orElseThrow().definition();
+		var management = definition.researchStages().get(2);
+		var armor = EgoArmorItems.STANDARD_TRAINING_EGO_SUIT;
+		var suitId = armor.item().getId();
+		var oldBlueprint = new AbnormalityDefinition.ResearchStage(Identifier.withDefaultNamespace("old_armor_blueprint"),
+				0, Set.of(armor.boots().getId()));
+		var oldManagement = new AbnormalityDefinition.ResearchStage(management.id(), 0, Set.of());
+		assertFalse(FacilityResearch.EMPTY.canManufacture(definition, suitId));
+		assertTrue(FacilityResearch.EMPTY.unlock(oldBlueprint).canManufacture(definition, suitId));
+		assertTrue(FacilityResearch.EMPTY.unlock(oldManagement).canManufacture(definition, suitId));
+		assertFalse(FacilityResearch.EMPTY.unlock(oldBlueprint).canManufacture(definition, armor.boots().getId()));
 	}
 
 	private static void assertPrice(AbnormalityDefinition.Blueprint blueprint, AbnormalityDefinition.Ingredient ingredient,
 	                                boolean weapon, int armorPrice, int weaponPrice, Item material, int count) {
-		assertEquals(weapon ? weaponPrice : armorPrice, blueprint.energyCost());
+		assertEquals(weapon ? weaponPrice : armorPrice * 3, blueprint.energyCost());
 		assertEquals(1, blueprint.ingredients().size());
 		assertSame(material, ingredient.item());
-		assertEquals(weapon ? count * 2 : count, ingredient.count());
+		assertEquals(weapon ? count * 2 : count * 3, ingredient.count());
 	}
 
 	@Test

@@ -10,14 +10,17 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentSynergyUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.CurioAttributeModifiers;
 import top.theillusivec4.curios.api.CuriosDataComponents;
 import top.theillusivec4.curios.api.SlotAttribute;
 import top.theillusivec4.curios.api.SlotContext;
@@ -35,6 +38,12 @@ public class EgoArmorSuitItem extends Item implements ICurioItem {
 
 	public EgoArmorSuitSpec spec() {
 		return spec;
+	}
+
+	@Override
+	public CurioAttributeModifiers getDefaultCurioAttributeModifiers(ItemStack stack) {
+		return spec.synergySuit() instanceof Suit suit
+				? suit.nativeModifiers(spec.dangerLevel(), null) : ICurioItem.super.getDefaultCurioAttributeModifiers(stack);
 	}
 
 	public boolean isActive(LivingEntity wearer, ItemStack stack) {
@@ -93,12 +102,17 @@ public class EgoArmorSuitItem extends Item implements ICurioItem {
 
 	private ImmutableMultimap<Holder<Attribute>, AttributeModifier> nativeModifiers(SlotContext context, ItemStack stack) {
 		var builder = ImmutableMultimap.<Holder<Attribute>, AttributeModifier>builder();
+		resolveNativeModifiers(stack, context.entity()).forEach(context, builder::put);
+		return builder.build();
+	}
+
+	public CurioAttributeModifiers resolveNativeModifiers(ItemStack stack, @Nullable LivingEntity wearer) {
 		var modifiers = CuriosDataComponents.getCurioAttributeModifiersOrEmpty(stack);
 		if (modifiers.modifiers().isEmpty()) {
-			modifiers = getDefaultCurioAttributeModifiers(stack);
+			return spec.synergySuit() instanceof Suit suit
+					? suit.nativeModifiers(spec.dangerLevel(), wearer) : getDefaultCurioAttributeModifiers(stack);
 		}
-		modifiers.forEach(context, builder::put);
-		return builder.build();
+		return modifiers;
 	}
 
 	private static void updateNativeModifiers(LivingEntity wearer, ImmutableMultimap<Holder<Attribute>, AttributeModifier> next) {

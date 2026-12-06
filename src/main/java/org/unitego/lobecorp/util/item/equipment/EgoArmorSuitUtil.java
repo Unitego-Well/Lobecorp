@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
@@ -54,10 +55,16 @@ public class EgoArmorSuitUtil {
 		});
 	}
 
+	public static @Nullable EgoArmorItem legacyArmor(LivingEntity wearer, EquipmentSlot slot) {
+		return wearer.getItemBySlot(slot).getItem() instanceof EgoArmorItem armor && armor.armorType().getSlot() == slot
+				? armor : null;
+	}
+
 	public static Set<Identifier> legacyResistanceModifiers(LivingEntity wearer) {
 		var modifiers = new HashSet<Identifier>();
 		for (var slot : EquipmentSlot.values()) {
-			if (wearer.getItemBySlot(slot).getItem() instanceof EgoArmorItem armor && armor.armorType().getSlot() == slot) {
+			var armor = legacyArmor(wearer, slot);
+			if (armor != null) {
 				modifiers.add(EgoArmorItem.modifierId(armor.armorType()));
 			}
 		}

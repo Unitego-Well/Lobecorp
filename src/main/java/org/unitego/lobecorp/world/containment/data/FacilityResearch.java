@@ -3,7 +3,10 @@ package org.unitego.lobecorp.world.containment.data;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 
 import java.util.HashSet;
 import java.util.List;
@@ -40,6 +43,29 @@ public class FacilityResearch {
 
 	public Set<Identifier> blueprints() {
 		return blueprints;
+	}
+
+	public boolean canManufacture(AbnormalityDefinition definition, Identifier id) {
+		var blueprint = definition.blueprints().get(id);
+		if (blueprint == null || blueprint.output() instanceof EgoArmorItem) {
+			return false;
+		}
+
+		if (blueprints.contains(id)) {
+			return true;
+		}
+
+		if (!(blueprint.output() instanceof EgoArmorSuitItem item) || !definition.equipment().armorSuits().contains(id)) {
+			return false;
+		}
+
+		if (item.spec().synergySuit() instanceof Suit suit
+				&& suit.legacyPieces().stream().anyMatch(piece -> blueprints.contains(piece.getId()))) {
+			return true;
+		}
+
+		return definition.researchStages().stream()
+				.anyMatch(stage -> archiveStages.contains(stage.id()) && stage.blueprints().contains(id));
 	}
 
 	public FacilityResearch award(long amount) {

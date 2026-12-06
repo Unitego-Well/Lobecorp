@@ -8,14 +8,15 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.item.ItemStack;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.item.armor.EgoArmorRenderer;
 import org.unitego.lobecorp.client.item.curio.ComprehensionBackCurioRenderer;
 import org.unitego.lobecorp.client.item.curio.GeoCurioRenderer;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
-import org.unitego.lobecorp.util.resource.BuiltinAssetUtil;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
+import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
 import top.theillusivec4.curios.api.SlotContext;
 
@@ -63,13 +64,19 @@ public interface CurioRenderers {
 	}
 
 	public static void register() {
+		for (var entry : EgoArmorItems.SUITS.getEntries()) {
+			if (entry.get() instanceof EgoArmorSuitItem item && item.spec().synergySuit() instanceof EgoArmorItems.Suit suit) {
+				registerArmorSuit(item, appearance -> new EgoArmorRenderer(suit.chestplate().get().suit()));
+			}
+		}
+
 		var comprehension = EgoCuriosItems.COMPREHENSION_BACK.get();
 		ICurioRenderer.register(comprehension,
 				() -> new ComprehensionBackCurioRenderer(EgoCuriosItems.COMPREHENSION_BACK.getId().getPath()));
 		for (var entry : EgoCuriosItems.REGISTER.getEntries()) {
 			var item = entry.get();
 			var name = entry.getId().getPath();
-			if (item != comprehension && BuiltinAssetUtil.exists(Lobecorp.id("geckolib/models/curio/" + name + ".geo.json"))) {
+			if (item != comprehension && item instanceof EgoCurioItem) {
 				ICurioRenderer.register(item, () -> new GeoCurioRenderer(name));
 			}
 		}

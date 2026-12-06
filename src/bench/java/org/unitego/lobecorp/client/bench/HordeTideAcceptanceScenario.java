@@ -89,7 +89,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	private boolean sparkStarted;
 	private boolean stopped;
 	private boolean complete;
-	private long sequence;
+	private final Map<UUID, Long> sequences = new HashMap<>();
 	private long firstFrame;
 	private long requestTick;
 	private long measureStart;
@@ -408,22 +408,16 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		if (!route.prepareDeferred(rules, point -> new Vec3(point.x, center.y, point.z))) {
 			throw new IllegalStateException("受控路线准备未完成");
 		}
-		var definition = new MidnightCleanupEncounter();
-		var visual = definition.visuals();
 		var header = new CompoundTag();
-		header.putInt("format", 1);
+		header.putInt("format", 2);
 		header.putString("dimension", context.level().dimension().identifier().toString());
+		header.putString("profile", MidnightCleanupEncounter.ID.toString());
 		header.put("rules", rules.save());
 		header.putLong("stop", segment == 4 ? 120 : 6000);
 		header.putDouble("length", route.length());
 		header.putDouble("speed", 0.75);
 		header.putInt("node_count", route.size());
-		header.putString("model", visual.model().toString());
-		header.putString("animation", visual.animation().toString());
-		header.putString("run", visual.runAnimation());
-		header.putString("texture", visual.texture().toString());
-		header.putDouble("light_probe_height", definition.dimensions().eyeHeight());
-		header.putDouble("entity_height", definition.dimensions().height());
+		header.put("overview", route.overview(8));
 		header.putLong("tick", segment == 4 ? 290 : 700);
 		header.putBoolean("reset", true);
 		ownedEvents.add(id);
@@ -456,7 +450,10 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		var packet = new CompoundTag();
 		packet.putString("id", id.toString());
 		packet.putString("kind", kind);
-		packet.putLong("sequence", ++sequence);
+		packet.putLong("sequence", sequences.merge(id, 1L, Long::sum));
+		if (kind.equals("remove")) {
+			sequences.remove(id);
+		}
 		packet.put("body", body.copy());
 		HordeClient.apply(packet);
 	}

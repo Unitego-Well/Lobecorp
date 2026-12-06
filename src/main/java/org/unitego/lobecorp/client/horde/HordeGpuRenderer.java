@@ -286,28 +286,7 @@ public class HordeGpuRenderer {
 		HordeParticleSamples.invalidate();
 		LOD.close();
 		IRIS.close();
-		if (facingView != null) {
-			facingView.close();
-			facingView = null;
-		}
-		if (facing != null) {
-			facing.close();
-			facing = null;
-		}
-		if (motionView != null) {
-			motionView.close();
-			motionView = null;
-		}
-		if (motion != null) {
-			motion.close();
-			motion = null;
-		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
-		motionWidth = 0;
-		motionHeight = 0;
+		clearMotion();
 		resetPipelineWarmup(iris);
 		renderPathDirty = false;
 	}
@@ -1043,7 +1022,8 @@ public class HordeGpuRenderer {
 
 	private static void ensureMotion(int instances) {
 		long pixels = Math.multiplyExact((long) instances, MOTION_VALUES);
-		if (motion != null && (long) motionWidth * motionHeight >= pixels) {
+		if (motion != null && motionView != null && motionOutput != null
+				&& (long) motionWidth * motionHeight >= pixels) {
 			return;
 		}
 		var device = RenderSystem.getDevice();
@@ -1062,34 +1042,50 @@ public class HordeGpuRenderer {
 		var replacement = device.createTexture(() -> "Horde per-instance motion",
 				GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
 				TextureFormat.RGBA8, width, height, 1, 1);
-		GpuTextureView view;
-		try {
+		GpuTextureView view = null;
+		GpuBuffer output;
+		try (var stack = MemoryStack.stackPush()) {
 			view = device.createTextureView(replacement);
-		} catch (RuntimeException exception) {
+			var size = stack.malloc(16).putInt(width).putInt(height).putInt(0).putInt(0).flip();
+			output = device.createBuffer(() -> "Horde motion output size", GpuBuffer.USAGE_UNIFORM, size);
+		} catch (RuntimeException | Error exception) {
+			if (view != null) {
+				view.close();
+			}
 			replacement.close();
 			throw exception;
 		}
-		if (facing != null) {
+		clearMotion();
+		motion = replacement;
+		motionView = view;
+		motionOutput = output;
+		motionWidth = width;
+		motionHeight = height;
+	}
+
+	private static void clearMotion() {
+		if (facingView != null) {
 			facingView.close();
-			facing.close();
 			facingView = null;
+		}
+		if (facing != null) {
+			facing.close();
 			facing = null;
 		}
 		if (motionView != null) {
 			motionView.close();
-			motion.close();
+			motionView = null;
 		}
-		motion = replacement;
-		motionView = view;
-		motionWidth = width;
-		motionHeight = height;
+		if (motion != null) {
+			motion.close();
+			motion = null;
+		}
 		if (motionOutput != null) {
 			motionOutput.close();
+			motionOutput = null;
 		}
-		try (var stack = MemoryStack.stackPush()) {
-			var size = stack.malloc(16).putInt(width).putInt(height).putInt(0).putInt(0).flip();
-			motionOutput = device.createBuffer(() -> "Horde motion output size", GpuBuffer.USAGE_UNIFORM, size);
-		}
+		motionWidth = 0;
+		motionHeight = 0;
 	}
 
 	// EventData由EVENTS缓存拥有，remove/clear统一关闭，此处只借用。
@@ -1272,10 +1268,6 @@ public class HordeGpuRenderer {
 			MemoryUtil.memFree(layerDrawUpload);
 			layerDrawUpload = null;
 		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
 		layerMapActive = false;
 		HordeParticleSamples.invalidate();
 		GEOMETRY.values().forEach(geometry -> {
@@ -1328,23 +1320,8 @@ public class HordeGpuRenderer {
 			MemoryUtil.memFree(layerDrawUpload);
 			layerDrawUpload = null;
 		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
 		layerMapActive = false;
-		if (facing != null) {
-			facingView.close();
-			facing.close();
-			facingView = null;
-			facing = null;
-		}
-		if (motionView != null) {
-			motionView.close();
-			motion.close();
-			motionView = null;
-			motion = null;
-		}
+		clearMotion();
 		if (parameters != null) {
 			parameters.close();
 			parameters = null;

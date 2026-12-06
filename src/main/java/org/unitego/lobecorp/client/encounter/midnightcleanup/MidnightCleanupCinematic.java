@@ -10,6 +10,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.visual.PresentationTimeline;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 import org.unitego.lobecorp.client.visual.camera.CameraControl.Frame;
@@ -51,8 +52,7 @@ public class MidnightCleanupCinematic {
 		}
 
 		var incoming = new Presentation(event, body.getBooleanOr("opening", true),
-				body.getBooleanOr("banner_only", false), body.getFloatOr("target_yaw", 0),
-				body.getFloatOr("target_pitch", 0));
+				body.read("look_target", Vec3.CODEC).filter(Vec3::isFinite).orElse(null));
 		if (active() && opening && !bannerOnly && (!incoming.opening() || incoming.bannerOnly())) {
 			if (!event.equals(eventId)) {
 				// 其它事件的弱横幅不能覆盖正在锁速的完整开幕。
@@ -79,18 +79,24 @@ public class MidnightCleanupCinematic {
 		eventId = presentation.event();
 		opening = presentation.opening();
 		bannerOnly = presentation.bannerOnly();
+		var player = Minecraft.getInstance().player;
+		var lookTarget = presentation.lookTarget();
+		startYaw = player == null ? 0 : player.getYRot();
+		startPitch = player == null ? 0 : player.getXRot();
+		targetYaw = startYaw;
+		targetPitch = startPitch;
+		if (player != null && lookTarget != null) {
+			var toward = lookTarget.subtract(player.getEyePosition());
+			targetYaw = (float) Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90;
+			targetPitch = (float) -Math.toDegrees(Math.atan2(toward.y, toward.horizontalDistance()));
+		}
 		if (opening) {
-			MidnightCleanupAtmosphere.start(presentation.event(), presentation.yaw());
+			MidnightCleanupAtmosphere.start(presentation.event(), targetYaw);
 		}
 		duration = opening && !bannerOnly ? MidnightCleanupEncounter.OPENING_TICKS : MidnightCleanupEncounter.CLOSING_TICKS;
 		timeline.start(world.getGameTime(), duration, MidnightCleanupCinematic::releaseControl);
-		var player = Minecraft.getInstance().player;
 		if (opening && !bannerOnly && player != null) {
 			cameraOwner = player;
-			startYaw = player.getYRot();
-			startPitch = player.getXRot();
-			targetYaw = Float.isFinite(presentation.yaw()) ? presentation.yaw() : startYaw;
-			targetPitch = Float.isFinite(presentation.pitch()) ? presentation.pitch() : startPitch;
 			PlayerInteractionControl.acquire(MidnightCleanupCinematic.class, MidnightCleanupEncounter.CONTROL_PRIORITY, MidnightCleanupCinematic::controlsView,
 					PlayerInteractionControl.Policy.CINEMATIC, MidnightCleanupCinematic::skip);
 			CameraControl.register(MidnightCleanupCinematic.class, MidnightCleanupEncounter.CONTROL_PRIORITY, MidnightCleanupCinematic::controlsView, new ICameraController() {
@@ -292,6 +298,9 @@ public class MidnightCleanupCinematic {
 		pending.clear();
 	}
 
-	private record Presentation(UUID event, boolean opening, boolean bannerOnly, float yaw, float pitch) {
+	private record Presentation(UUID event, boolean opening, @Nullable Vec3 lookTarget) {
+		private boolean bannerOnly() {
+			return lookTarget == null;
+		}
 	}
 }

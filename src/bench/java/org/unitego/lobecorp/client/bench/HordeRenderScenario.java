@@ -217,20 +217,15 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				nodes.add(route.node(index).save());
 			}
 			header = new CompoundTag();
-			header.putInt("format", 1);
+			header.putInt("format", 2);
 			header.putString("dimension", context.level().dimension().identifier().toString());
+			header.putString("profile", MidnightCleanupEncounter.ID.toString());
 			header.put("rules", rules.save());
 			header.putLong("stop", 6000);
 			header.putDouble("length", route.length());
 			header.putDouble("speed", speed);
 			header.putInt("node_count", route.size());
-			var visual = new MidnightCleanupEncounter().visuals();
-			header.putString("model", visual.model().toString());
-			header.putString("animation", visual.animation().toString());
-			header.putString("run", visual.runAnimation());
-			header.putString("texture", visual.texture().toString());
-			header.putDouble("light_probe_height", new MidnightCleanupEncounter().dimensions().eyeHeight());
-			header.putDouble("entity_height", new MidnightCleanupEncounter().dimensions().height());
+			header.put("overview", route.overview(8));
 			baseTick = (long) Math.ceil(route.length() / speed) + 40;
 			header.putLong("tick", baseTick);
 			header.putBoolean("reset", true);

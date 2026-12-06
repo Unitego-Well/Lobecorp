@@ -17,7 +17,7 @@ import org.unitego.lobecorp.conductor.world.ConductorView;
 
 import java.util.List;
 
-/// 镜头范围内的粒子沿用原版载荷，绕过以玩家本体为中心的粒子距离限制。
+/// 按观察区块转发原版粒子包，由客户端依据实际镜头和粒子设置决定是否生成。
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelConductorMixin {
 	@Shadow
@@ -31,13 +31,11 @@ public abstract class ServerLevelConductorMixin {
 		if (!players.contains(player) || ConductorView.position(player) == null
 				|| !(player.getChunkTrackingView() instanceof ConductorChunkTrackingView view)
 				|| !view.camera().contains(ChunkPos.containing(BlockPos.containing(x, y, z)))
-				|| !(packet instanceof ClientboundLevelParticlesPacket particles)) {
+				|| !(packet instanceof ClientboundLevelParticlesPacket)) {
 			return;
 		}
 
-		player.connection.send(new ClientboundLevelParticlesPacket(particles.getParticle(), true, particles.alwaysShow(),
-				particles.getX(), particles.getY(), particles.getZ(), particles.getXDist(), particles.getYDist(),
-				particles.getZDist(), particles.getMaxSpeed(), particles.getCount()));
+		player.connection.send(packet);
 		cir.setReturnValue(true);
 	}
 }

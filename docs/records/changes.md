@@ -2,6 +2,56 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-06 联合返修与集成验证
+
+- **收容** 工作站按业务组分批分页，服务端按当前页、会话修订号和最新业务状态校验动作。作业 HUD 使用客户端计时和服务端确认值。占位异想体同步公开外观 ID，由客户端查表选模型和比例，档案名称按监管者身份和研究进度定向发送。
+- **动画** 修正短动画的并发内容补取和分片重组，补充运行态与客户端内容回归。
+- **虚拟实体** 首次观察发送全量状态，后续按修订发送状态或姿态增量。宿主退出追踪时清除观察基线，重入后补发全量。保留独立投射物和地刺的指挥官观察例外。
+- **尸体** 客户端通过生成数据重建渲染代理，完整原实体 NBT 留在服务端供存档和复活使用。
+- **碰撞调试** 按维度隔离快照、绑定和移除，新订阅等待对应确认。修正双向载荷的客户端启动注册，服务端处理订阅，客户端通过 `RegisterClientPayloadHandlersEvent` 注册确认处理。网络协议为 `67`。
+- **武器声画** 使用客户端表现载荷播放声音与粒子，补充观察范围与弹道终点补绘回归。
+- **饰品** 理解之背使用单一虚拟实体镜像，饰品渲染器直接消费其动画，复用宿主追踪的基线恢复流程。
+- **验证** JBR `25.0.4.1` 使用统一 Gradle 用户目录执行 `compileJava compileTestJava compileBenchJava`，退出码 `0`。首轮定向 `test` 退出码 `1`，`HitboxDimensionPayloadTest` 仍通过服务端入口模拟客户端确认。切换到正式客户端入口后，三套源码与完整定向测试联合复跑退出码 `0`，耗时 1 分 4 秒。`build/test-results/test` 共 14 份 JUnit XML，66 项、0 失败、0 错误、0 跳过，含 2 项无头收容集成及武器声画两类共 4 项。
+- **回环实测** 协议 `67` 的隔离专服与 A、B 两个客户端均成功连接并入服。持久文字创建和移除后，A、B 各收到 1 次新增、3 次非空全量、1 次移除、1 次空全量，移除后观察 60 tick 未见第二次空全量。短寿命碰撞框 `1142` 在 A 开启调试、B 关闭时，A 收到 1 次创建、7 次更新、1 次移除，B 为 0。
+- **作业 HUD 实测** 会话级夹具使用真实玩家和正式发送入口，跳过建房、唤醒及终端排队。暂停／恢复批次 A 共收到 4 包，B 为 0。另一次 A 端用真实收到的快照调用 `ContainmentClient.workElapsedTicks`，运行时客户端 tick `27749 → 27753`，进度 `2 → 6`。暂停时 tick `27771 → 27775`，进度 `1 → 1`。采集后已清理 A 的夹具 HUD。
+- **双端浪潮外观** 18:56:00 至 18:56:02，隔离专服的同一场深夜清扫中，两端使用相同坐标与朝向。A 显示原贴图，B 冷启动加载仅安装在 B 端的资源包后显示白黄贴图，验证同一 profile 可使用客户端本地资源。[A 原贴图](../../build/agent-evidence/protocol67-live/profile-cold-19878.png) · [B 本地贴图](../../build/agent-evidence/protocol67-live/profile-cold-19882.png)
+- **指挥视角粒子** 18:57:51 至 18:57:55，B 在同一场浪潮、同一指挥俯视机位和正午设置下拍摄两档画面。客户端设置已回读为较少 `particles:1` 和全部 `particles:0`。两张截图供定性对照，未统计生成粒子数。[较少](../../build/agent-evidence/protocol67-live/conductor-controlled-decreased.png) · [全部](../../build/agent-evidence/protocol67-live/conductor-controlled-all.png)
+- **浪潮 GPU 热重载异常** B 于 18:49:37 启用测试资源包并触发重载，18:49:43 浪潮绘制记录一次 `NullPointerException`。首个项目栈帧为 `HordeGpuRenderer.drawMotion:1109`，`HordeLineOutput` 绑定时 `motionOutput` 为 `null`。同一启动在 18:25:02 已出现 `HordeNearTerrainParameters` 未受支持及 `HordeHeights` 采样器未使用的警告，重载时再次出现。现有资源代际更新会经 `clearModels()` 释放并清空 `motionOutput`，但保留运动纹理。`ensureMotion()` 在纹理容量足够时提前返回，跳过 uniform 缓冲区重建。测试包切换触发了这条路径，现有证据未指向贴图内容；冷启动的同包对照成功。待修复重载后的运动纹理与 uniform 缓冲区生命周期，并补验活跃浪潮中的资源重载。[B 端运行日志，4215、4810–4826 行](../../build/agent-evidence/protocol67-live/Protocol67B/console-jdwp.out)
+- **浪潮 GPU 热重载补验** 修正运动纹理、视图和 uniform 缓冲的生命周期后，在 `protocol67-motion-reload` 隔离服对同一场运行中的深夜清扫连续启用、停用、重新启用资源包。浪潮在 tick `303`、`503`、`713` 均保持 `RUNNING`，贴图依次切换为浅色、深色、浅色。三轮未复现 `HordeGpuRenderer.drawMotion` 的 `motionOutput` 空引用，客户端仍有 Photon 采样器警告。[启用](../../build/agent-evidence/protocol67-motion-reload/active-01-hot-enabled.png) · [停用](../../build/agent-evidence/protocol67-motion-reload/active-02-hot-disabled.png) · [再启用](../../build/agent-evidence/protocol67-motion-reload/active-03-hot-reenabled.png) · [客户端日志](../../build/agent-evidence/protocol67-motion-reload/client/logs/latest.log)
+- **隔离环境收尾** 原版 `/stop` 正常保存全部维度，客户端 MCP 返回 `control_mode=false` 后正常关闭窗口。复核本轮两个 Java 进程和回环监听 `25565`、`19878` 均已退出。[专服日志](../../build/agent-evidence/protocol67-motion-reload/server/logs/latest.log)
+- **最终定向复测** 确认隔离专服和双客户端均已退出后，使用 JBR `25.0.4.1` 与统一 Gradle 用户目录复跑原 66 项，追加 `HordeRenderFrameTest` 2 项和 `HordeRenderPolicyTest` 6 项。Gradle 退出码 `0`，耗时 1 分 34 秒，`compileJava` 为 `UP-TO-DATE`。`build/test-results/test` 共 16 份 JUnit XML，74 项通过，0 失败、0 错误、0 跳过。新增定向用例验证帧作用域与渲染路径策略。
+- **验收边界** 本批次未执行发行打包、DataGen 或全量测试。上述截图记录实际画面，视觉与听觉验收由用户确认。
+
+## 2026-12-06 收容工作站分页与动作校验
+
+- 96 行传输批次和客户端 32 行页面沿业务组边界切分，超长组跨页重复显示标题，标题副本只作说明。客户端继续按本地语言排序。
+- 本地翻页发送当前页动作子集并推进会话修订号。服务端按会话、当前页和最新业务目标匹配动作，再调用对应业务入口。关闭界面会撤销会话。
+- 补充边界、超长组、失效动作和换页消息编解码回归用例。IDEA 对六个 Java 文件的错误级诊断返回 `{"items":[]}`。构建、测试执行、DataGen 和实机验收待统一验证。
+
+## 2026-12-06 自有代码日志英文统一
+
+- **已实现** 将主代码、基准场景与 Gradle 的自有日志文案及专用诊断改为英文，含开发窗口与基准调试覆盖层的调用栈说明。保留日志级别、参数及触发条件。
+- **阶段验证** 两处调用栈补修及灵魂恢复基准文件经 IDEA 错误检查均为零，全量 IDEA 检查超时。定向搜索覆盖自有日志模板与自有 `Throwable` 文案，外部输入、依赖输出和工具链本地化内容可能仍含中文。本阶段编译与 DataGen 结果见同日联合验证。
+
+## 2026-12-06 憎恶皇后客户端台词与 E.G.O 护甲套件
+
+- **客户端台词** 服务端按 AI 和技能事件、冷却及强制规则向追踪客户端发送实体 ID 与池 ID。客户端从资源包读取池、抽取翻译键并播放本地文字粒子。DataGen 在 `assets/lobecorp/callouts/the_queen_of_hatred.json` 生成 13 个池和 64 个有序键，`en_us`、`zh_cn` 各含对应的 64 条翻译。
+- **E.G.O 护甲套件** 63 套改用 Curios 套件槽位，保留 189 个旧护甲部件 ID。槽位标签、物品模型和双语名称覆盖全部套件。魔弹与以爱与恨之名使用各自胸甲图标，其余 61 套使用原版铁胸甲占位。异想体目录的 63 条 `armor_suits` 均指向套件，对应制造蓝图与研究解锁条目。
+- **IDEA** 客户端台词相关 12 个 Java 文件的错误检查均返回 `errors: []`。护甲由对应代理单独检查，本次收尾未重跑 IDEA。
+- **编译** 三项迁移最终工作区版本使用 JDK 25 执行 `compileJava compileTestJava`，退出码 `0`，`BUILD SUCCESSFUL in 18s`。仅编译测试源码。
+- **DataGen** 同一版本执行 `runData`，退出码 `0`，`BUILD SUCCESSFUL in 20s`。台词提供者耗时 1 ms，全部提供者耗时 975 ms。缓存记录 `total files: 1006, old count: 1006, new count: 1006, removed stale: 0, written: 0`。产物位于 `src/generated/resources`，日志位于 `run/data/logs/latest.log`。
+- **实机** 未启动游戏或专用服务端。资源包覆写、追踪切换、存档兼容与套件交互待验证。
+- **视觉** 台词粒子和护甲显示待验收。未执行单测或打包。
+
+## 2026-12-06 表现同步与调试订阅
+
+- **命中框调试** 实体命中框和技能效果实体开关共享订阅，任一开启即订阅。重新开启时等待本次基线重置，按维度接收快照并丢弃旧绑定。见 `ClientHitboxDebugSubscription`、`HitboxDebugSync`。
+- **浪潮资源** 客户端按配置解析模型、动画和贴图。未知配置先匹配本地同 ID 资源，缺项时回退到深夜清扫默认表现。见 `HordeClient.resolveVisual`。
+- **协议** 网络协议升至 `66`，登记命中框调试订阅与确认的双向载荷。见 `LcPayloads`。
+- **作业 HUD** 以客户端玩家 tick 和最近一次服务端确认推算进度，暂停时使用确认值。见 `ContainmentClient.workElapsedTicks`、`WorkSnapshot.displayElapsedTicks`。
+- **文字粒子** 保留原全量标志、按 UUID 移除及客户端本地粒子路径。每维度从已发布非空状态转为空后只补发一次空全量。见 `TextParticles.tick`、`TextParticleLevelData.beginFullSync`。
+- **验证** JDK 25 的 `compileJava compileTestJava compileBenchJava` 和定向 `test` 均退出 `0`，分别耗时 36 秒和 31 秒。`HitboxDebugSyncTest`、`HitboxDimensionPayloadTest`、`WorkSnapshotTest`、`ConductorObservationTest`、`GlyphBillboardTest` 分别通过 1、2、7、1、6 例，失败、错误及跳过均为 0。未执行实机、联机或视觉验收。
+
 ## 2026-12-03 M5 融毁、出逃与紧急回收
 
 - **已实现** `9748a692` 接入开班融毁、工作解除、超时扣暂存能源与降计数、归零出逃和门禁放行。紧停撤销出逃活体绑定，按原核心有效性复活或交付休眠卵，重载按活体 UUID 与状态对账。 [收容系统](../systems/encounters/containment.md#融毁出逃与紧急回收)

@@ -2,6 +2,45 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-07 Photon 与 KilaGraph
+
+- **依赖** Photon 从 `26.1.2.11` 升至 `26.1.2.12`，KilaGraph 从 `26.1.0.17` 升至 `26.1.0.18`。四个版本的 NeoForge 主包和源码包均可读取，模组元数据均覆盖 Minecraft `26.1.2`。Photon 将 LDLib2 和 KilaGraph 最低版本分别从 `26.1.2.43` 和 `26.1.0.16` 提高至 `26.1.2.49` 和 `26.1.0.18`，内嵌 KilaGraph 从 `26.1.0.16.a` 升至 `26.1.0.18`。KilaGraph 的 LDLib2 最低版本仍为 `26.1.2.41`。[Photon](https://modrinth.com/mod/photon/version/XF9nsjgZ) · [KilaGraph](https://modrinth.com/mod/kilagraph/version/ffRSMV69)
+- **依赖接线** 项目现用 LDLib2 `26.1.2.49` 满足新版要求。直接依赖、关闭传递解析的内测依赖和模组模板共用版本目录。内测包显式收录的 KilaGraph 与 Photon 内嵌版本一致。
+- **五域判定** ① 原生普通 ribbon 处理常规条带，项目刀光按骨骼位置采样。② 原生父粒子派生和常规解包覆盖普通生成与加载，项目子 FX 租约还管理实例的归属、释放与复用。③ 项目命名动画保留独立播放、子动画编排与混合规则。④ 系统剪贴板仍按粘贴目标重映射对象引用，曲线迁移处理序列化格式。⑤ 午夜清扫按遭遇状态合成后处理参数，再交给 Photon 渲染。
+- **必要适配** 更新渲染提交、深度排序、遮挡和噪声预览，以及粒子发射和生命周期取值的新版签名。编辑器保留剪贴板渐变 `mode`，迁移旧系统剪贴板和工程预览轨道曲线。同步更新 profile、Bench 提交与随机缓存检查，以及 `readTag` 诊断入口。
+- **静态参考** 对照仓库中的 `spacetime_rift.fxproj`／`spacetime_rift.fx`、`lobecorp.photon-06-migration-laser3`、`PhotonCreationNativeCheck` 的租约用例及 `lobecorp.midnight-cleanup-comparison`。本轮核对包内元数据、项目源码和合并差异，未执行 Gradle、编译、Bench、游戏或实机视觉验收。
+
+## 2026-12-07 MixinSquared 与 Mockito
+
+- **MixinSquared** 从 `0.3.7-beta.3` 升至 `0.3.9`。保留 NeoForge 制品坐标及 `jarJar`／`implementation` 声明。官方制品保留 Mixin `0.8` 门槛和自引导插件，内嵌核心范围升至 `[0.3.9,)`。源码差异集中在注解调整器的单值／数组处理和 `@WrapMethod` 描述符修复。项目未发现需迁移的直接 API 调用。[官方制品](https://maven.bawnorton.com/releases/com/github/bawnorton/mixinsquared/mixinsquared-neoforge/0.3.9/)
+- **Mockito** 从 `5.20.0` 升至 `5.25.0`。`mockito-subclass` 仍依赖同版本 `mockito-core` 并选用 subclass MockMaker，测试中显式选择 inline 和调用 `mockStatic(Class, MockSettings)` 的 API 仍可用。Byte Buddy 与 agent 从 `1.17.7` 升至 `1.18.17`，Mockito 移除 Objenesis `3.3` 传递依赖，默认实例化改用 `Unsafe.allocateInstance`。Java 25 的静态对照未发现必改测试项，inline 仍依赖 JVM instrumentation。[官方源码对照](https://github.com/mockito/mockito/compare/v5.20.0...v5.25.0) · [Maven 制品元数据](https://repo.maven.apache.org/maven2/org/mockito/mockito-core/5.25.0/mockito-core-5.25.0.pom)
+- **验证范围** 核对官方制品、源码及项目依赖引用和测试用法。未执行 Gradle、编译、测试、游戏或 IDE 同步，实际依赖解析、inline agent 附着及嵌套 JAR 加载待运行验证。
+
+## 2026-12-06 JEI、Jade、IMBlocker 与 spark
+
+- **依赖** JEI 本体与 API 同步至 `29.54.0.123`，Jade 升至 `26.1.12+neoforge`。内部测试包的依赖配置关闭了传递解析，显式收录普通 Maven 制品 `net.mezzdev.config:mezz_config-26.1.2-neoforge:0.7.1`。
+- **本地制品与静态验证** `lib/` 替换为 IMBlocker `7.3.4` 和 spark `1.10.187`，保留 IMBlocker 的中文前缀。核对作者下载文件的 NeoForge 元数据、活动模组 ID 唯一性及内测包收集声明。Sodium 的 `LIBRARY` 外壳以其内嵌模组计数。未运行 Gradle 或游戏。[IMBlocker](https://github.com/reserveword/IMBlocker/releases/tag/v7.3.4) · [spark](https://modrinth.com/mod/spark/version/HwHxykP9)
+
+## 2026-12-06 GeckoLib 5.5.3
+
+- **依赖** Minecraft 26.1.2 NeoForge 的 GeckoLib 从 `5.5.2` 升至 `5.5.3`。运行依赖、接口注入和内部测试共用版本目录别名，双端必需依赖最低版本随模板更新至 `[5.5.3,)`。
+- **静态验证** 官方制品的加载器门槛与依赖声明一致，现有 Mixin 目标未发现必须适配的签名变更。新版调整了加法动画过渡、Molang 别名与时间求值，以及薄片法线。运行表现未验证。[上游发布记录](https://api.modrinth.com/v2/version/1MNDO4Vd)
+
+## 2026-12-06 Curios 15.0.0
+
+- **依赖与编译** Curios 从 `15.0.0-beta.2+26.1.2` 升至 `15.0.0+26.1.2`。Wrapper `9.9.3`、JBR 25 执行 `:compileJava --console=plain`，退出码 `0`，`BUILD SUCCESSFUL in 44s`，编译任务实际执行。
+- **隔离存档** Beta 与正式版日志各自确认加载版本。魔弹套件与理解背饰从 Beta 存档继承，护甲 `17.0`、盔甲韧性 `6.0`。正式版首次进档与保存重进后，三件套件修饰符分别为护甲 `8.0 / 6.0 / 3.0`、韧性 `2.0 / 2.0 / 2.0`。清空两槽后两项属性均为 `0.0`，代表性修饰符已不存在，固定视角的背饰画面在卸下后清除。
+- **员工与提示** 潜行交互装卸员工套件，服务端槽位和属性回读确认生效及归零，单客户端 Jade 提示同步变化。员工模型画面未观察到套件外观，未验证跨客户端外观同步。正式版日志确认属性提示 Mixin 已应用，游戏 MCP 未成功悬停出物品属性提示，提示去重与背饰服务端对象销毁尚未独立验证。截图及日志见 `run/curios-compare-20261206/`。
+- **提示补验** 在正式版隔离旧档按窗口客户区与游戏截图的尺寸比例换算悬停坐标，临时将详情键绑定为 F8，完成后恢复左 Shift。魔弹套件展开画面仅显示一次物品标题、护甲 `+17`、韧性 `+6`、击退抗性 `+7.5%`，四类伤害倍率各一条。理解背饰提示仅见物品标题和模组名。截图见 `release/followup-tooltip-expanded-suit.png` 和 `release/followup-tooltip-expanded-back.png`。员工渲染器固定使用村民模型和贴图，未提供套件外观层，已有装卸截图与源码一致。未开第二端，未找到可量化背饰服务端虚拟实体的现成调试入口。
+- **正常启动入口** `prepareClientRun` 成功回读时，文本 classpath 仍为 Beta。由 `createClientLaunchScript` 重新生成后，`build/moddev/clientRunClasspath.txt` 与隔离启动参数均解析到 `curios-neoforge-15.0.0+26.1.2.jar`。生成过程排除了 Java 编译，未启动正常客户端。
+
+## 2026-12-06 LDLib2 26.1.2.49
+
+- **依赖与编译** 版本目录将 LDLib2 从 `26.1.2.47` 升至 `26.1.2.49`。Wrapper `9.9.3` 与 JBR `25.0.4.1` 执行 `:compileJava --console=plain`，退出码 `0`，输出 `BUILD SUCCESSFUL in 1m 43s`，编译任务实际执行。
+- **客户端与特效** 隔离客户端日志确认分别加载 `.47` 和 `.49`。新版日志记录 `ResourceProviderContainerMixin` 和 `AssetBrowserMixin` 注入，打开同一旧工程 `spacetime_rift.fxproj`。Photon 截图对照使用种子 `0`、暂停在第 `20` tick、透视、偏航 `35°`、俯仰 `20°`、缩放 `5`。截图和运行日志保存在 `run/ldlib2-compare-20261206/`。
+- **隔离实机补验** 在 `run/ldlib2-compare-20261206/upgraded` 的原存档 `New World` 重启 `.49` 客户端，核对 PID、目录和专用端口 `19946` 后才发送输入。定向窗口键 `K` 打开指挥家 HUD，再以 `Tab`、`Enter` 打开技能面板。创造模式下用正常放置流程创建核心与总控台，经设施连接器绑定后空手打开 `ContainmentPanel`，画面显示 `Facility control`。证据为该目录的 `followup-conductor-enter.png`、`followup-containment-panel.png`。
+- **Photon 补验与待验证** `effect_open` 成功打开隔离目录内的旧工程 `spacetime_rift.fxproj`，回读 `dirty=false`，资源页可见。结构化 Screen 点击返回 `accepted=true`，定向窗口左右键消息也已投递，但截图未显示资源树展开或右键菜单。资源选择、单项与批量复制仍待实机验证。证据为 `followup-photon-project.png`、`followup-photon-native-context.png`。已释放输入并确认退出 MCP 接管。
+
 ## 2026-12-06 联合返修与集成验证
 
 - **收容** 工作站按业务组分批分页，服务端按当前页、会话修订号和最新业务状态校验动作。作业 HUD 使用客户端计时和服务端确认值。占位异想体同步公开外观 ID，由客户端查表选模型和比例，档案名称按监管者身份和研究进度定向发送。
@@ -27,6 +66,14 @@
 - 96 行传输批次和客户端 32 行页面沿业务组边界切分，超长组跨页重复显示标题，标题副本只作说明。客户端继续按本地语言排序。
 - 本地翻页发送当前页动作子集并推进会话修订号。服务端按会话、当前页和最新业务目标匹配动作，再调用对应业务入口。关闭界面会撤销会话。
 - 补充边界、超长组、失效动作和换页消息编解码回归用例。IDEA 对六个 Java 文件的错误级诊断返回 `{"items":[]}`。构建、测试执行、DataGen 和实机验收待统一验证。
+
+## 2026-12-06 Gradle 与反编译工具升级
+
+- **接续编译** 使用项目 Wrapper `9.9.3`、JBR `25.0.4.1` 和指定共享 Gradle 用户目录执行 `:compileJava --console=plain`。沙盒首次因 Wrapper 锁文件访问被拒退出，授权重试后实际执行 `:compileJava`，退出码 `0`，输出 `BUILD SUCCESSFUL in 35s`、`2 actionable tasks: 2 executed`。历史 `@Nullable`、收容站接口和 `onSweeperLanding` 错误均未复现，本轮无需修改 Java。编译器提示过时 API 和未经检查的操作。未运行 IDEA 诊断、DataGen、测试和游戏。
+- **构建配置** 用 Gradle `9.9.3` 的 `wrapper` 任务重新生成双平台脚本、Wrapper JAR 和配置，任务退出码 `0`。版本目录将 ModDevGradle 升至 `2.0.149`、MixinMCP Decompile 升至 `1.7.1`。基线为 Minecraft `26.1.2`、NeoForge `26.1.2.130` 和 Java `25`。
+- **编译** 使用 Gradle `9.9.3`、JBR `25.0.4.1` 和指定共享 Gradle 用户目录，在升级 MixinMCP 前执行两次 `compileJava`。两次 `:createMinecraftArtifacts UP-TO-DATE`、`:compileJava FAILED`，退出码均为 `1`。首次报 13 个业务源码错误并输出 `Configuration cache entry stored.`，第二次报 5 个并输出 `Configuration cache entry reused.`。仍出现的错误涉及动画 `@Nullable` 类型注解、收容站接口和战斗表现调用。
+- **IDEA 同步** IDEA MCP 核对了 Lobecorp 链接根。先前自动解析占用时，手动 MCP 同步请求未排队。升级后的自动同步经 IDEA MCP 确认 `Last sync outcome: SUCCESS`，反编译清单记录 `pluginVersion: 1.7.1`、112 项。
+- **源码导航** IDEA MCP 读到 Minecraft `Item.getDefaultInstance()` 的工具链合并 JAR 源码，以及本地 `minecraft-mcp-0.3.0.jar` 的 `ControlModeHelper` 反编译源码。
 
 ## 2026-12-06 自有代码日志英文统一
 

@@ -819,9 +819,7 @@ public final class AbnormalityCatalogEntries {
 			entry.add("names", names);
 			entry.addProperty("danger_level", dangerLevel.name());
 			entry.addProperty("kind", kind.name());
-			if (nativeEntity != null) {
-				entry.addProperty("native_entity", nativeEntity.getId().toString());
-			}
+			entry.addProperty("native_entity", nativeEntity != null ? nativeEntity.getId().toString() : Lobecorp.id(id).toString());
 			if (standInType != null) {
 				var standIn = new JsonObject();
 				standIn.addProperty("entity_type", BuiltInRegistries.ENTITY_TYPE.getKey(standInType).toString());

@@ -22,6 +22,9 @@ import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
 public interface EntityRenderers {
 	public static void onRegister(EntityRenderersEvent.RegisterRenderers event) {
 		event.registerEntityRenderer(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY.get(), StandInAbnormalityRenderer::new);
+		for (var holder : AbnormalitieEntityTypes.CATALOG_STAND_INS.values()) {
+			event.registerEntityRenderer(holder.get(), StandInAbnormalityRenderer::new);
+		}
 		event.registerEntityRenderer(LcEntityTypes.FACILITY_EMPLOYEE.get(), FacilityEmployeeRenderer::new);
 		event.registerEntityRenderer(AbnormalitieEntityTypes.TRAINING_RABBITS.get(),
 				context -> new GeoEntityRenderer<>(context, new EntityGeoModel<>(Lobecorp.id("entity/training_rabbits"))));

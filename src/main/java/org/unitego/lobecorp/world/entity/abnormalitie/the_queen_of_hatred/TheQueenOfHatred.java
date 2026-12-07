@@ -43,6 +43,7 @@ import org.unitego.lobecorp.util.animation.LcAnimationControllerUtil;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.world.entity.abnormalitie.IAbnormalitie;
 import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
 import org.unitego.lobecorp.world.entity.combat.ICombatant;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillHolder;
@@ -52,7 +53,7 @@ import org.unitego.lobecorp.world.entity.state.IEntityStateHolder;
 import java.util.List;
 
 /// 憎恶皇后实体，持有三管血条阶段、双模移动与同步状态，并将行为决策委托给 Brain 与技能系统。
-public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCustomAnimatable, IEntityStateHolder, IEntitySkillHolder, ICombatant {
+public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCustomAnimatable, IEntityStateHolder, IEntitySkillHolder, ICombatant, IAbnormalitie {
 	/// 坐姿退出动画的淡出时长，单位为 tick。
 	public static final int SITTING_FADE_OUT_TICKS = 23;
 	public static final int PHASE_ONE = 1;

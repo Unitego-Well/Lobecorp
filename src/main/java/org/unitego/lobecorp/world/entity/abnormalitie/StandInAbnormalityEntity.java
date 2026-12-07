@@ -17,16 +17,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
-import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
+import org.unitego.lobecorp.world.containment.StandInAppearance;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 
-import org.unitego.lobecorp.world.containment.StandInAppearance;
 import java.util.List;
 
-public final class StandInAbnormalityEntity extends Mob {
+public final class StandInAbnormalityEntity extends Mob implements IAbnormalitie {
 	private static final Identifier DEFAULT_APPEARANCE = StandInAppearance.GENERIC.key();
 	private static final EntityDataAccessor<Identifier> APPEARANCE =
 			SynchedEntityData.defineId(StandInAbnormalityEntity.class, LcEntityDataSerializers.IDENTIFIER.get());
@@ -36,6 +38,21 @@ public final class StandInAbnormalityEntity extends Mob {
 
 	public StandInAbnormalityEntity(EntityType<? extends StandInAbnormalityEntity> type, Level level) {
 		super(type, level);
+		if (!level.isClientSide()) {
+			bindFromType();
+		}
+	}
+
+	public void bindFromType() {
+		if (definitionKey != null) {
+			return;
+		}
+		LcAbnormalities.findByEntityType(getType()).ifPresent(key -> {
+			var definition = LcRegistries.ABNORMALITY.getValue(key.identifier());
+			if (definition != null) {
+				bindDefinition(key, definition);
+			}
+		});
 	}
 
 	@Override
@@ -97,5 +114,8 @@ public final class StandInAbnormalityEntity extends Mob {
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		definitionKey = input.read("definition", ResourceKey.codec(LcRegistrieKeys.ABNORMALITY)).orElse(null);
+		if (definitionKey == null && !level().isClientSide()) {
+			bindFromType();
+		}
 	}
 }

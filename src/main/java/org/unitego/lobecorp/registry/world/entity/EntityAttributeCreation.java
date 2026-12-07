@@ -24,6 +24,9 @@ public interface EntityAttributeCreation {
 		event.put(LcEntityTypes.FACILITY_EMPLOYEE.get(), FacilityEmployee.createMobAttributes()
 				.add(Attributes.MOVEMENT_SPEED, 0.29).build());
 		event.put(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY.get(), Mob.createMobAttributes().build());
+		for (var holder : AbnormalitieEntityTypes.CATALOG_STAND_INS.values()) {
+			event.put(holder.get(), Mob.createMobAttributes().build());
+		}
 		register(event, LcEntityTypes.ENTITY_CORPSE.get(), EntityCorpse.class, EntityCorpse.createAttributes());
 		register(event, AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get(), TheQueenOfHatred.class, TheQueenOfHatred.createAttributes());
 		register(event, OrdealEntityTypes.SWEEPER.get(), Sweeper.class, Sweeper.createAttributes());

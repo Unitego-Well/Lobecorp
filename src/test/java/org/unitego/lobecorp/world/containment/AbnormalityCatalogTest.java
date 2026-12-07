@@ -18,9 +18,10 @@ import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.lobecorp.registry.world.item.SpawnEggItems;
 import org.unitego.lobecorp.registry.world.item.TestItems;
-
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
+
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.StringReader;
@@ -69,9 +70,14 @@ class AbnormalityCatalogTest {
 		assertTrue(validation.valid(), validation::toString);
 		assertEquals(ids, LcAbnormalities.definitionKeys().stream()
 				.map(key -> key.identifier().getPath()).collect(Collectors.toSet()));
-		assertEquals(2, validation.nativeIndex().size());
+		assertEquals(85, validation.nativeIndex().size());
+		assertEquals(83, AbnormalitieEntityTypes.CATALOG_STAND_INS.size());
+		assertEquals(83, SpawnEggItems.CATALOG_ABNORMALITIES.size());
 		for (var entry : catalog.entries()) {
-			entry.definition().appearance().ifPresent(id ->
+			var definition = entry.definition();
+			assertEquals(entry.id(), LcAbnormalities.findByEntityType(definition.entityType().orElseThrow().get())
+					.orElseThrow().identifier().getPath());
+			definition.appearance().ifPresent(id ->
 					assertTrue("minecraft".equals(id.getNamespace()) && BuiltInRegistries.ENTITY_TYPE.getOptional(id)
 							.filter(type -> type.getCategory() != MobCategory.MISC).isPresent(), () -> entry.id() + ": " + id));
 		}
@@ -163,13 +169,13 @@ class AbnormalityCatalogTest {
 				assertEquals(id, BuiltInRegistries.ITEM.getKey(blueprint.output()));
 				assertFalse(entry.equipment().curios().contains(id));
 				boolean weapon = entry.equipment().weapons().contains(id);
+				assertEquals(!weapon, entry.equipment().armorSuits().contains(id));
 				var ingredient = blueprint.ingredients().getFirst();
 				switch (definition.dangerLevel()) {
 					case ZAYIN -> assertPrice(blueprint, ingredient, weapon, 4, 12, Items.IRON_INGOT, 1);
 					case TETH -> assertPrice(blueprint, ingredient, weapon, 8, 24, Items.IRON_INGOT, 2);
 					case HE -> assertPrice(blueprint, ingredient, weapon, 16, 48, Items.COPPER_INGOT, 4);
 					case WAW -> assertPrice(blueprint, ingredient, weapon, 27, 80, Items.GOLD_INGOT, 3);
-				assertEquals(!weapon, entry.equipment().armorSuits().contains(id));
 					case ALEPH -> assertPrice(blueprint, ingredient, weapon, 40, 120, Items.DIAMOND, 1);
 				}
 			});

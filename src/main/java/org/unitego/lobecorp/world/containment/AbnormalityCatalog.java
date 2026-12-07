@@ -364,6 +364,8 @@ public final class AbnormalityCatalog {
 		public Optional<String> toolChinese() { return toolChinese; }
 		public Optional<String> disguiseEnglish() { return disguiseEnglish; }
 		public Optional<String> disguiseChinese() { return disguiseChinese; }
+		public DangerLevel dangerLevel() { return danger; }
+		public @Nullable Kind kind() { return kind; }
 		public Optional<Mode> toolMode() { return Optional.ofNullable(mode); }
 		public Optional<Effect> toolEffect() { return Optional.ofNullable(effect).filter(value -> value != Effect.NONE); }
 		public Optional<Identifier> nativeEntity() { return nativeEntity; }

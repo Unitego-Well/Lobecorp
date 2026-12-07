@@ -138,7 +138,13 @@ public class ContainmentEvents {
 			event.setCanceled(true);
 			entity.discard();
 		} else if (entity instanceof StandInAbnormalityEntity standIn) {
-			specimen.ifPresent(current -> bindStandIn(standIn, current.definition()));
+			if (specimen.isPresent()) {
+				bindStandIn(standIn, specimen.get().definition());
+			} else if (standIn.definitionKey() != null) {
+				bindStandIn(standIn, standIn.definitionKey());
+			} else {
+				standIn.bindFromType();
+			}
 		}
 	}
 
@@ -190,13 +196,13 @@ public class ContainmentEvents {
 	@SubscribeEvent
 	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
 		if (event.getEntity() instanceof ServerPlayer player) {
+			HitboxDebugSync.clear(player);
 			ToolBehavior.tick(player.level().getServer(), player.getUUID());
 		}
 	}
 
 	@SubscribeEvent
 	public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
-			HitboxDebugSync.clear(player);
 		if (event.getEntity() instanceof ServerPlayer player) {
 			ToolBehavior.tick(player.level().getServer(), player.getUUID());
 		}

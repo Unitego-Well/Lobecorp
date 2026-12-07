@@ -2,6 +2,13 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-07 异想体实体/刷怪蛋补齐、开发栏与单用途调试命令清理
+
+- **异想体实体与刷怪蛋** 将目录全部 85 个异想体补齐为独立注册实体类型与对应刷怪蛋（含实体属性、渲染器、刷怪蛋模型、实体标签与危险等级映射），并统一 `TheQueenOfHatred` 与 `StandInAbnormalityEntity` 实现 `IAbnormalitie`；同步更新收容事件、目录条目与目录单元测试。
+- **开发创造栏** 新增 `DevCreativeGroup` 与按类型分组的开发创造模式物品栏，将测试与调试物品从常规 E.G.O 物品栏移出并补齐对应翻译键。
+- **调试命令清理** 移除单用途调试命令 `SpacetimeRiftCommand` 并清理 `CommandEvents` 中的对应注册接线。
+- **验证证据** 以 `GRADLE_USER_HOME=E:/xm/.gradle` 执行 `.\gradlew.bat runData`（退出码 `0`，`BUILD SUCCESSFUL in 1m 47s`，`HashCache` 总计 `1172` 文件、`removed stale: 0`）与 `.\gradlew.bat test --tests "org.unitego.lobecorp.world.containment.AbnormalityCatalogTest" --tests "org.unitego.lobecorp.world.containment.StandInIdentityTest"`（退出码 `0`，`BUILD SUCCESSFUL in 1m 5s`）。未执行客户端实机启动与游戏内视觉验收。
+
 ## 2026-12-07 Photon 与 KilaGraph
 
 - **依赖** Photon 从 `26.1.2.11` 升至 `26.1.2.12`，KilaGraph 从 `26.1.0.17` 升至 `26.1.0.18`。四个版本的 NeoForge 主包和源码包均可读取，模组元数据均覆盖 Minecraft `26.1.2`。Photon 将 LDLib2 和 KilaGraph 最低版本分别从 `26.1.2.43` 和 `26.1.0.16` 提高至 `26.1.2.49` 和 `26.1.0.18`，内嵌 KilaGraph 从 `26.1.0.16.a` 升至 `26.1.0.18`。KilaGraph 的 LDLib2 最低版本仍为 `26.1.2.41`。[Photon](https://modrinth.com/mod/photon/version/XF9nsjgZ) · [KilaGraph](https://modrinth.com/mod/kilagraph/version/ffRSMV69)

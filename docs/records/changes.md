@@ -2,6 +2,12 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-07 过期饰品 TODO 清理与训练兔兔受击动画接线
+
+- **饰品 TODO 与文档核对** 移除 `EgoCuriosItems` 中 `PENITENCE`、`BEAR_PAWS`、`GRINDER_MK4`、`JUSTITIA`、`GOLD_RUSH` 5 处已落地收容工作效果的过期 `// TODO 依赖尚未实现的异想体收容工作系统。` 注释；同步更新 `docs/systems/core/resources-datagen.md` 中对应 29 条饰品说明的接入现状描述。
+- **训练兔兔受击动画** 在 `TrainingRabbits` 中使用 `LcAnimationControllerBuilder` 注册 `main` 控制器（默认 `PlayState.STOP`，挂接 `triggerableAnim("hit", RawAnimation.begin().thenPlay("animation.training_rabbits.new"))`），并覆写 `hurtServer` 在受击成功时调用 `triggerAnim(CONTROLLER_MAIN, ANIM_HIT)`。
+- **验证证据** 静态核对 `EgoCuriosItems.java` 与 `TrainingRabbits.java` 均为 `0` 处正文 FQCN；以 `GRADLE_USER_HOME=E:/xm/.gradle` 执行 `.\gradlew.bat compileJava compileTestJava --console=plain` 通过（退出码 `0`，`BUILD SUCCESSFUL in 36s`）；执行 `.\gradlew.bat test --tests "org.unitego.lobecorp.world.containment.work.WorkCuriosTest" --console=plain`（退出码 `1`，3 项测试中 `conditionalWorkBonusesFollowTheEquippedCurioAndWorkTarget` 覆盖上述 5 件饰品且通过；另 2 项关于 `FAINT_AROMA` `WORK_SPEED` 属性叠加的既有测试在 `WorkCuriosTest.java:128` 失败，`expected: <12.0>/<2.0>`、`actual: <10.0>/<0.0>`，属未改动范围外的存量问题）。未执行客户端实机启动与游戏内视觉验收。
+
 ## 2026-12-07 异想体实体/刷怪蛋补齐、开发栏与单用途调试命令清理
 
 - **异想体实体与刷怪蛋** 将目录全部 85 个异想体补齐为独立注册实体类型与对应刷怪蛋（含实体属性、渲染器、刷怪蛋模型、实体标签与危险等级映射），并统一 `TheQueenOfHatred` 与 `StandInAbnormalityEntity` 实现 `IAbnormalitie`；同步更新收容事件、目录条目与目录单元测试。

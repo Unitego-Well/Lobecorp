@@ -19,7 +19,7 @@ import java.util.Collection;
 @Mixin(FXHelper.class)
 public abstract class FXHelperMixin {
 	/// 在原生解码丢弃未知对象前检查整份文件，运行态复制复用已读定义。
-	@ModifyExpressionValue(method = "readTag", at = @At(value = "INVOKE",
+	@ModifyExpressionValue(method = "readTag(Lnet/minecraft/resources/Identifier;Z)Lnet/minecraft/nbt/CompoundTag;", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/fx/FXHelper;applyVersionFixes(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;"))
 	private static CompoundTag lobecorp$checkResource(CompoundTag tag) {
 		PhotonEditorProjectGuardUtil.requireSupported(tag);

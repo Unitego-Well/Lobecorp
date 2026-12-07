@@ -39,6 +39,9 @@ public class PhotonOcclusionUtil {
 
 		for (int index = start; index < jobs.size(); index++) {
 			DrawJob original = jobs.get(index);
+			if (original.portal() != null) {
+				continue;
+			}
 			DrawJob replacement = original;
 			RenderPipeline pipeline = null;
 
@@ -51,7 +54,7 @@ public class PhotonOcclusionUtil {
 
 				pipeline = info.programs().main();
 				replacement = new Job(wrapper(job.renderType(), info), job.mesh(), job.buffer(),
-						job.stage(), job.orderInLayer(), job.distanceSq(), job.mask(), job.backFacesFirst(), job.records());
+						job.stage(), job.order(), job.mask(), job.backFacesFirst(), job.records(), job.portal());
 			} else if (original instanceof InstancedJob job) {
 				if (!supports(job)) {
 					continue;
@@ -59,8 +62,8 @@ public class PhotonOcclusionUtil {
 
 				pipeline = job.programs().main();
 				replacement = new InstancedJob(new PhotonDrawInfo.Programs(PhotonOcclusionPipelineUtil.color(pipeline)),
-						job.geometry(), job.bindings(), job.positionOffset(), job.blendEquation(),
-						job.stage(), job.orderInLayer(), job.distanceSq(), job.variant(), job.mask(), job.backFacesFirst());
+						job.material(), job.geometry(), job.bindings(), job.positionOffset(),
+						job.stage(), job.order(), job.variant(), job.mask(), job.backFacesFirst(), job.portal());
 			}
 
 			if (pipeline == null) {

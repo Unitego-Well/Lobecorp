@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.photon.render;
 import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.render.PhotonCameraUtils;
+import com.lowdragmc.photon.client.render.PhotonDrawOrder;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
 import net.minecraft.client.Camera;
 import org.joml.Vector3f;
@@ -40,7 +41,7 @@ public class PhotonViewDepthSortUtil {
 		while (start < jobs.size()) {
 			int end = start + 1;
 
-			while (end < jobs.size() && jobs.get(end).orderInLayer() == jobs.get(start).orderInLayer()) {
+			while (end < jobs.size() && sameOrder(jobs.get(start).order(), jobs.get(end).order())) {
 				end++;
 			}
 
@@ -64,6 +65,21 @@ public class PhotonViewDepthSortUtil {
 
 			start = end;
 		}
+	}
+
+	private static boolean sameOrder(PhotonDrawOrder first, PhotonDrawOrder second) {
+		if (first.sortingLayer() != second.sortingLayer() || first.orderInLayer() != second.orderInLayer()
+				|| first.groups().size() != second.groups().size()) {
+			return false;
+		}
+
+		for (int index = 0; index < first.groups().size(); index++) {
+			if (first.groups().get(index) != second.groups().get(index)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private static double depth(DrawJob job) {

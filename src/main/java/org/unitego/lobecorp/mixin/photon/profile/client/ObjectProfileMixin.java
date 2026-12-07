@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.lowdragmc.photon.client.gameobject.FXObject;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
+import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceOwnerUtil;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
@@ -27,16 +28,16 @@ public abstract class ObjectProfileMixin {
 		}
 	}
 
-	@WrapMethod(method = "extractFrame")
-	private void lobecorp$captureFrame(float partialTicks, Operation<Void> original) {
+	@WrapMethod(method = "extractFrame(Lnet/minecraft/client/Camera;F)V")
+	private void lobecorp$captureFrame(Camera camera, float partialTicks, Operation<Void> original) {
 		if (!PhotonPerformanceTraceUtil.enabled(Stage.OBJECT_FRAME)) {
-			original.call(partialTicks);
+			original.call(camera, partialTicks);
 			return;
 		}
 		long scope = PhotonPerformanceTraceUtil.begin(Stage.OBJECT_FRAME, PhotonPerformanceOwnerUtil.object((FXObject) (Object) this));
 		boolean completed = false;
 		try {
-			original.call(partialTicks);
+			original.call(camera, partialTicks);
 			completed = true;
 		} finally {
 			PhotonPerformanceTraceUtil.end(scope, completed);

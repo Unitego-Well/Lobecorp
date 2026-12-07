@@ -1,9 +1,14 @@
 package org.unitego.lobecorp.client.photon.editor;
 
+import com.lowdragmc.photon.client.gameobject.emitter.data.fixer.LegacyCurves;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.Dynamic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
+import org.unitego.lobecorp.util.photon.clipboard.PhotonObjectClipboardUtil;
+import org.unitego.lobecorp.util.photon.clipboard.PhotonSubClipboardUtil;
 
 public class PhotonSystemClipboardUtil {
 	/// 一次操作允许的最大条目数。
@@ -21,6 +26,9 @@ public class PhotonSystemClipboardUtil {
 	public static void write(String kind, CompoundTag data) {
 		var envelope = new CompoundTag();
 		envelope.putString("kind", kind);
+		if (containsNativeCurves(kind)) {
+			envelope.putInt(LegacyCurves.FORMAT_KEY, LegacyCurves.FORMAT);
+		}
 		envelope.put("data", data.copy());
 		String text = PREFIX + envelope;
 
@@ -62,9 +70,23 @@ public class PhotonSystemClipboardUtil {
 
 		try {
 			cachedEnvelope = TagParser.parseCompoundFully(text.substring(PREFIX.length()));
+			if (containsNativeCurves(cachedEnvelope.getStringOr("kind", ""))
+					&& cachedEnvelope.getIntOr(LegacyCurves.FORMAT_KEY, 0) < LegacyCurves.FORMAT
+					&& cachedEnvelope.get("data") instanceof CompoundTag data) {
+				var curves = LegacyCurves.normalizeTree(new Dynamic<>(NbtOps.INSTANCE, data));
+				cachedEnvelope.put("data", LegacyCurves.stampEnvelope(curves).cast(NbtOps.INSTANCE));
+			}
 		} catch (CommandSyntaxException | RuntimeException _) {
+			cachedEnvelope = null;
 		}
 
 		return cachedEnvelope;
+	}
+
+	private static boolean containsNativeCurves(String kind) {
+		return switch (kind) {
+			case TRACKS, CLIPS, PhotonObjectClipboardUtil.OBJECTS, PhotonSubClipboardUtil.KIND -> true;
+			default -> false;
+		};
 	}
 }

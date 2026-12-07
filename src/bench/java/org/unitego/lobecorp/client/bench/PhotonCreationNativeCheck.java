@@ -508,7 +508,11 @@ public class PhotonCreationNativeCheck {
 			}
 			if (a instanceof Emitter x && b instanceof Emitter y) {
 				require(x.rendererRuntime() != y.rendererRuntime(), "renderer runtime shared");
-				equal(x.getMemRandom(), y.getMemRandom());
+				var expectedRandom = x.getMemRandom();
+				var actualRandom = y.getMemRandom();
+				require(expectedRandom != actualRandom, "emitter random cache shared");
+				equal(expectedRandom.size(), actualRandom.size());
+				equal(expectedRandom.get("creation_dirty"), actualRandom.get("creation_dirty"));
 				equal(x.getAge(), y.getAge());
 			}
 			if (a instanceof ParticleEmitter x && b instanceof ParticleEmitter y) {
@@ -577,7 +581,7 @@ public class PhotonCreationNativeCheck {
 				});
 			}
 			if (object instanceof Emitter emitter) {
-				emitter.getMemRandom().put("creation_dirty", 0.75f);
+				equal(0.75f, emitter.getMemRandom().computeIfAbsent("creation_dirty", key -> 0.75f));
 				emitter.setAge(31);
 			}
 			if (object instanceof ParticleEmitter emitter) {

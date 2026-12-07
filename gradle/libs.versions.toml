@@ -10,8 +10,9 @@ anvilcraftlib = "2.0.0+snapshot.485"
 
 geckolib = "5.5.3"
 curios = "15.0.0+26.1.2"
-jei = "29.34.0.90"
-jade = "26.1.8+neoforge"
+jei = "29.54.0.123"
+mezzconfig = "0.7.1"
+jade = "26.1.12+neoforge"
 reretrodamageindicators = "ldSJzzoV"
 photon = "26.1.2.12"
 # photon 依赖
@@ -32,6 +33,7 @@ geckolib = { module = "com.geckolib:geckolib-neoforge-26.1.2", version.ref = "ge
 curios = { module = "top.theillusivec4.curios:curios-neoforge", version.ref = "curios" }
 jeiapi = { module = "mezz.jei:jei-26.1.2-neoforge-api", version.ref = "jei" }
 jei = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
+mezzconfig = { module = "net.mezzdev.config:mezz_config-26.1.2-neoforge", version.ref = "mezzconfig" }
 jade = { module = "maven.modrinth:jade", version.ref = "jade" }
 # 伤害血量显示
 reretrodamageindicators = { module = "maven.modrinth:re-retro-damage-indicators", version.ref = "reretrodamageindicators" }

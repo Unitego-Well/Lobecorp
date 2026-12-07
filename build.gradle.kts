@@ -207,6 +207,7 @@ dependencies {
     internalTestMods(libs.geckolib)
     internalTestMods(libs.curios)
     internalTestMods(libs.jei)
+    internalTestMods(libs.mezzconfig)
     internalTestMods(libs.jade)
     internalTestMods(libs.ldlib2)
     internalTestMods(libs.kilagraph)

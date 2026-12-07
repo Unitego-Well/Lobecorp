@@ -10,6 +10,20 @@
 - **必要适配** 更新渲染提交、深度排序、遮挡和噪声预览，以及粒子发射和生命周期取值的新版签名。编辑器保留剪贴板渐变 `mode`，迁移旧系统剪贴板和工程预览轨道曲线。同步更新 profile、Bench 提交与随机缓存检查，以及 `readTag` 诊断入口。
 - **静态参考** 对照仓库中的 `spacetime_rift.fxproj`／`spacetime_rift.fx`、`lobecorp.photon-06-migration-laser3`、`PhotonCreationNativeCheck` 的租约用例及 `lobecorp.midnight-cleanup-comparison`。本轮核对包内元数据、项目源码和合并差异，未执行 Gradle、编译、Bench、游戏或实机视觉验收。
 
+## 2026-12-07 Minecraft MCP 正式分发
+
+- **来源与核对** 从洁净源码提交 `9a8f9d80b0a37845cfd2c51e293fc72c4beba69b` 同步同一次重跑生成的 NeoForge JAR（1,102,182 字节）和 Bridge（20 个文件）。按实物生成 21 项 SHA256 清单，核对 Bridge 相对模块引用及旧 chunk 移除。游戏运行与视觉表现未验收。
+
+## 2026-12-07 Minecraft MCP 探针就绪 Bridge
+
+- **分发** 使用 JBR `25.0.4.1` 和 Gradle `9.6.1` 从独立仓库 `0cbda8903efe0c11647e72ec26b3cf1f144c11d2` 的有修改工作树执行 `buildBridge packageConsumerBridge`。任务图仅含 `installBridge`、`buildBridge` 和 `packageConsumerBridge`。构建退出码 `0`，两项执行，一项复用。更新三个探针脚本及 `lib/minecraft-mcp/artifacts.json`。
+- **静态验收** 三个入口内联就绪逻辑，包含世界 `45s` 与预览 `12s` 时限、PNG 解码及按调用方要求过滤透明帧、实例变更后停止。核对 20 个 Bridge 文件与原游戏 JAR 的 SHA256，17 个 JS 文件的 28 项相对引用全部存在。旧版库入口 `dist/index.js` 仍依赖 SDK 和 Zod，旧版共享 chunk 保留可选的 `undici` 导入。未运行游戏、Bridge、探针或测试。
+
+## 2026-12-07 Minecraft MCP 实例绑定制品
+
+- **构建与来源** 从独立 `minecraft-mcp` 仓库 HEAD `0cbda8903efe0c11647e72ec26b3cf1f144c11d2` 的有修改工作树，用 JBR `25.0.4.1` 和项目 Gradle `9.6.1` 执行 `jar buildBridge packageConsumerBridge --console=plain`，退出码 `0`。成对更新 `lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge/`，清单记录 `sourceWorkingTreeModified: true`。
+- **静态验收** 消费端 JAR 的字节码确认游戏端在分发前校验实例 ID。bridge 的两个入口均保留 20 项 Photon 工具，并包含显式选实例和受保护请求路径。核对 21 项制品 SHA256、4 个诊断脚本和普通客户端、Photon Bench 的现有引用。未启动或重启游戏、bridge，未运行探针或验证端口切换。
+
 ## 2026-12-07 MixinSquared 与 Mockito
 
 - **MixinSquared** 从 `0.3.7-beta.3` 升至 `0.3.9`。保留 NeoForge 制品坐标及 `jarJar`／`implementation` 声明。官方制品保留 Mixin `0.8` 门槛和自引导插件，内嵌核心范围升至 `[0.3.9,)`。源码差异集中在注解调整器的单值／数组处理和 `@WrapMethod` 描述符修复。项目未发现需迁移的直接 API 调用。[官方制品](https://maven.bawnorton.com/releases/com/github/bawnorton/mixinsquared/mixinsquared-neoforge/0.3.9/)

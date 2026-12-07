@@ -25,6 +25,15 @@ public interface EgoCreativeTabLayouts {
 		CreativeTabLayout.register(LcCreativeModeTabs.EGO_CURIOS, equipment(List.of(), stack ->
 				stack.getItem() instanceof EgoCurioItem curio
 						? Optional.of(new CreativeTabLayout.Group(curio.slot(), curioSlotName(curio.slot()))) : Optional.empty()));
+		var devFilters = Arrays.stream(DevCreativeGroup.values())
+				.map(group -> new CreativeTabLayout.Filter(group.shortLabel(), group.title(), group::matches))
+				.toList();
+		CreativeTabLayout.register(LcCreativeModeTabs.DEV, equipment(devFilters, EgoCreativeTabLayouts::devGroup));
+	}
+
+	private static Optional<CreativeTabLayout.Group> devGroup(ItemStack stack) {
+		var group = DevCreativeGroup.classify(stack);
+		return Optional.of(new CreativeTabLayout.Group(group, group.title()));
 	}
 
 	private static Component curioSlotName(String slot) {

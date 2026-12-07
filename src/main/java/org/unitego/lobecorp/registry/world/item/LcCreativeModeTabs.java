@@ -18,7 +18,6 @@ public interface LcCreativeModeTabs {
 			b -> b.icon(() -> WarpItems.WARP_ANCHOR.get().getDefaultInstance()), (_, output) -> {
 				output.accept(WarpItems.WARP_ANCHOR.get());
 				output.accept(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get());
-				output.accept(TestItems.SUSPENDED_BELL.get());
 				output.accept(LcItems.WORK_TERMINAL.get());
 				output.accept(LcItems.FACILITY_CONSOLE.get());
 				output.accept(LcItems.EGO_RESEARCH_BENCH.get());
@@ -60,6 +59,9 @@ public interface LcCreativeModeTabs {
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
 			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_SUIT.item().get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoArmorItems.SUITS, output));
+	DeferredHolder<CreativeModeTab, CreativeModeTab> DEV = register(REGISTER, "dev", "Lobecorp Dev", "脑叶公司·开发",
+			b -> b.withSearchBar().icon(() -> TestItems.SUSPENDED_BELL.get().getDefaultInstance()),
+			(_, output) -> addGroupedRegistryItems(TestItems.REGISTER, output));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
@@ -84,5 +86,12 @@ public interface LcCreativeModeTabs {
 
 	static void addRegistryItem(DeferredRegister.Items registry, CreativeModeTab.Output output) {
 		registry.getEntries().forEach(entry -> output.accept(entry.get()));
+	}
+
+	static void addGroupedRegistryItems(DeferredRegister.Items registry, CreativeModeTab.Output output) {
+		var stacks = registry.getEntries().stream().map(entry -> entry.get().getDefaultInstance()).toList();
+		for (var group : DevCreativeGroup.values()) {
+			stacks.stream().filter(group::matches).forEach(output::accept);
+		}
 	}
 }

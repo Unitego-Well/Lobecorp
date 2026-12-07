@@ -1,6 +1,6 @@
 [versions]
-moddev = "2.0.148"
-mixinmcpdecompile = "1.5.0"
+moddev = "2.0.149"
+mixinmcpdecompile = "1.7.1"
 benchmod = "0.1.5-beta"
 minecraft = "26.1.2"
 neoforge = "26.1.2.130"

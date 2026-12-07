@@ -147,7 +147,6 @@ public interface EgoCuriosItems {
 					.prudence(2)
 					.factory(EgoCurioItem::new));
 
-	// TODO 依赖尚未实现的异想体收容工作系统。
 	DeferredItem<EgoCurioItem> PENITENCE = LcItems.register(REGISTER, "penitence_curios", "Penitence", "忏悔",
 			new CurioBuilder()
 					.slot("head")
@@ -171,7 +170,6 @@ public interface EgoCuriosItems {
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
-	// TODO 依赖尚未实现的异想体收容工作系统。
 	DeferredItem<EgoCurioItem> BEAR_PAWS = LcItems.register(REGISTER, "bear_paws_curios", "Bear Paws", "熊熊抱",
 			new CurioBuilder()
 					.slot("head")
@@ -367,7 +365,6 @@ public interface EgoCuriosItems {
 					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
 					.factory(EgoCurioItem::new));
 
-	// TODO 依赖尚未实现的异想体收容工作系统。
 	DeferredItem<EgoCurioItem> GRINDER_MK4 = LcItems.register(REGISTER, "grinder_mk4_curios", "Grinder Mk4", "粉碎机Mk4",
 			new CurioBuilder()
 					.slot("eye")
@@ -391,7 +388,6 @@ public interface EgoCuriosItems {
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.red_eyes_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
-	// TODO 依赖尚未实现的异想体收容工作系统。
 	DeferredItem<EgoCurioItem> JUSTITIA = LcItems.register(REGISTER, "justitia_curios", "Justitia", "正义裁决者",
 			new CurioBuilder()
 					.slot("eye")
@@ -674,7 +670,6 @@ public interface EgoCuriosItems {
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.moonlight_curios.description.0", 0.5, 1))
 					.factory(EgoCurioItem::new));
 
-	// TODO 依赖尚未实现的异想体收容工作系统。
 	DeferredItem<EgoCurioItem> GOLD_RUSH = LcItems.register(REGISTER, "gold_rush_curios", "Gold Rush", "闪金冲锋",
 			new CurioBuilder()
 					.slot("hand")

@@ -77,7 +77,7 @@ API 也接受普通 `Supplier`。登记阶段使用传入键的相等语义，�
 
 原有 66 条武器说明、63 条套装说明和 23 条饰品说明在 `TranslationRegistry.register(key, english, chinese)` 的两个语言参数中传入了同一段中文。修订直接补译英文参数。逐键对照原登记确认 152 个键及中文原文一致，英译保留全部 14 处数字和百分比。这批文案没有格式占位符。手写翻译的占位符、换行和无效条目处理由[语言生成回归测试](../../../src/test/java/org/unitego/lobecorp/generator/lang/BasicLangGeneratorTest.java)覆盖。
 
-另有 29 条饰品说明原本已有英文，却把收容工作缺口笼统写成武器、护甲或系统不可用。依中文原义逐键修订后，24 条说明尚待接入的收容工作成功率与速度属性，5 条说明其效果依赖尚未实现的异想体收容工作系统。每条沿用原物品的翻译键、说明序号和中文；这两组共有的中英文由 `CurioPendingTranslationKeys` 登记。这批与上述 152 条分别核算。
+另有 29 条饰品说明原本已有英文，却把收容工作缺口笼统写成武器、护甲或系统不可用。依中文原义逐键修订后，24 条对应已接入的收容工作成功率与速度属性（由 `CurioPendingTranslationKeys.registerWorkAttributes` 登记），5 条对应已通过 `WorkEffectComponent` 接入收容工作系统的工作成功率加成（其中 `BEAR_PAWS` 由 `CurioPendingTranslationKeys.BEAR_PAWS_WORK` 登记，其余 4 条内联登记）。每条沿用原物品的翻译键、说明序号和中文；这批与上述 152 条分别核算。
 
 粒子生成源覆盖 Slash、Blood、短烟及五种女皇精灵描述。`HORDE_CLEANUP` 使用特殊 Provider，不依赖精灵描述 JSON。
 

@@ -387,7 +387,7 @@ public final class HeadlessTestServer extends MinecraftServer {
 
 	@Override
 	public boolean isDedicatedServer() {
-		return false;
+		return true;
 	}
 
 	@Override

@@ -2,6 +2,12 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-07 修复无头测试服 Curios 15.0.0 饰品属性未生效问题
+
+- **根因定位** Curios `15.0.0+26.1.2`（较 `15.0.0-beta.2+26.1.2`）在 `CuriosCommonEvents.tick(EntityTickEvent.Post)` 中新增集成服守卫：当 `server != null && !server.isDedicatedServer()` 且 `CuriosSlotResources.CLIENT.getSlots().isEmpty()` 时直接返回，跳过饰品槽位变化检测与 `CurioAttributeModifiers` 应用。`HeadlessTestServer` 本身以无客户端专用模式运行（已使用 `Commands.CommandSelection.DEDICATED` 与 `LoggingLevelLoadListener.forDedicatedServer()`），但 `isDedicatedServer()` 误返回 `false`，导致 `HeadlessTestServer.equipCurio` 触发 `EntityTickEvent.Post` 后被 Curios 15.0.0 直接短路，`FAINT_AROMA` 等饰品的 `WORK_SPEED` / `WORK_SUCCESS_RATE` 属性修饰符未挂载。
+- **修复内容** 将 `src/test/java/org/unitego/lobecorp/integration/HeadlessTestServer.java` 中 `isDedicatedServer()` 返回值改为 `true`（未改动生产代码与测试断言）。
+- **验证证据** 静态核对 `HeadlessTestServer.java` 正文 FQCN 为 `0` 处；以 `GRADLE_USER_HOME=E:/xm/.gradle` 执行 `.\gradlew.bat compileJava compileTestJava --console=plain`（退出码 `0`，`BUILD SUCCESSFUL in 19s`）、`.\gradlew.bat test --tests "org.unitego.lobecorp.world.containment.work.WorkCuriosTest" --console=plain`（退出码 `0`，`BUILD SUCCESSFUL in 48s`，3 项全通过）与 `.\gradlew.bat test --tests "org.unitego.lobecorp.world.item.curio.CurioSpecialEffectsTest" --console=plain`（退出码 `0`，`BUILD SUCCESSFUL in 1m 6s`，5 项全通过）。未执行客户端实机启动与游戏内视觉验收。
+
 ## 2026-12-07 过期饰品 TODO 清理与训练兔兔受击动画接线
 
 - **饰品 TODO 与文档核对** 移除 `EgoCuriosItems` 中 `PENITENCE`、`BEAR_PAWS`、`GRINDER_MK4`、`JUSTITIA`、`GOLD_RUSH` 5 处已落地收容工作效果的过期 `// TODO 依赖尚未实现的异想体收容工作系统。` 注释；同步更新 `docs/systems/core/resources-datagen.md` 中对应 29 条饰品说明的接入现状描述。

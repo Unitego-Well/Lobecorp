@@ -6,5 +6,5 @@
 |---|---|
 | 开发与领域 | [Java、包、Encounter 和实体契约](development/README.md) |
 | 项目流程 | [工具边界、场景保护和收尾](workflow/README.md) |
-| 专项协作 | [DS 调用与执行](collaboration/README.md) |
+| 协作与派单 | 当前宿主全局协议、`strict-execution-workflow` 与[项目接续资料](collaboration/README.md) |
 | 文档治理 | [归属、生命周期和提交边界](documentation/README.md) |

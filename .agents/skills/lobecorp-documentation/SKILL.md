@@ -5,7 +5,7 @@ description: Lobecorp 文档、技能与索引的编写、合并、迁移及引�
 
 # Lobecorp 文档维护
 
-必读[文档归属与维护](../../../docs/standards/documentation/agent-docs.md)。编辑技能时另读项目入口所指的共享技能编写规范。先以用户目标、当前状态与证据确认材料类型，优先更新已有正文。
+必读[文档归属与维护](../../../docs/standards/documentation/agent-docs.md)。创建或修改技能时使用 Magpie 的 `skill-creator`。先以用户目标、当前状态与证据确认材料类型，优先更新已有正文。
 
 | 当前任务 | 入口 |
 |---|---|

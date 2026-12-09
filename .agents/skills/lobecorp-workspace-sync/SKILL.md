@@ -5,6 +5,8 @@ description: 将原始 Lobecorp dev 的已提交工具、规范与业务代码�
 
 # 工作区共同地基同步
 
+工作树准备及大范围修改按[工作区与备份](../../../docs/standards/workflow/tools-and-workspaces.md#大范围修改的工作区与备份)执行。验证、提交及用户验收交接查阅[阶段验证与提交](../../../docs/standards/workflow/validation-and-delivery.md#阶段验证与提交)。工作区分工见[工作区地图](../../../docs/tooling/workspaces/workspace-layout.md)。公共规则通过 Git 同步，保留分支专属材料及补充。涉及协作时按当前宿主全局协议及 `strict-execution-workflow`。
+
 先读 [同步方案](../../../docs/tooling/workspaces/workspace-sync.md) 和 dev-standards。原始 dev 是成果汇合处和地基，仅同步已提交内容；任务成果须审查后合入
 dev，不自动提交任务 WIP 或反向合并所有分支。
 

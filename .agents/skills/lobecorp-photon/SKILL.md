@@ -22,7 +22,7 @@ description: Lobecorp Photon 特效制作、编辑器与资源事务、命名动
 |---|---|
 | 特效设计、分层、武器刀光与战斗反馈、复刻参考或渲染问题 | [制作经验](../../../docs/reference/effects/effect-authoring-lessons.md)（含[武器刀光与战斗反馈](../../../docs/reference/effects/effect-authoring-lessons.md#武器刀光与战斗反馈2026-11-28)）、[具体特效契约](../../../docs/systems/effects/README.md) |
 | 原生和扩展编辑器、发射器、命名动画、运行实例 | [Photon 系统契约](../../../docs/systems/photon/README.md)、[光子编辑器](../../../docs/systems/photon/photon-editor.md) |
-| 普通 FX 分段、释放段与速度曲线 | 先暂停并读取工程版本，通过编辑事务保存时间轴，再播放并回读实际切段位置。参数见[分段与速度曲线](../../../docs/tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)，改动验证见[Photon 专项回归](../../../docs/standards/validation-and-testing.md#photon-专项回归)。 |
+| 普通 FX 分段、释放段与速度曲线 | 先暂停并读取工程版本，通过编辑事务保存时间轴，再播放并回读实际切段位置。参数见[分段与速度曲线](../../../docs/tooling/photon/photon-effect-mcp-api.md#分段与速度曲线)，验证按下方验收规则和[项目验证与测试](../../../docs/standards/validation-and-testing.md)执行。 |
 | 工程事务、资源路径、保存导出与 MCP 调试 | [Photon 工具手册](../../../docs/tooling/photon/README.md)，写入按实际能力、工程身份和 revision 执行 |
 | 视觉对照及性能证据 | [性能工具](../../../docs/tooling/photon/photon-performance-tool.md)、[采集与离线分析脚本](../../../tools/photon/performance/README.md) |
 | 规划或追溯 | [Photon 设计](../../../docs/design/photon/README.md)、[Photon 历史与证据](../../../docs/records/photon/README.md) |
@@ -32,6 +32,9 @@ description: Lobecorp Photon 特效制作、编辑器与资源事务、命名动
 制作与视觉对照使用透视视角，核对比例、方向、阶段与实际运行对象。静态诊断、编译（不打包）、DataGen、纯 JVM 测试、保存/导出与实机视觉表现分别验收，互不替代。游戏启动、采集、编辑和写入须在本轮授权内。遇到缺失能力、未知参数或未约定变更，按[停问规则](../../../docs/standards/workflow-and-workspace.md#开始任务前)暂停相关操作。
 
 ## 制作标准与前置约束（持续生效）
+
+- 一次只推进一个特效。动工前从多个渠道查找参考（含二创和 B 站），提供贴近游戏内表现的视觉预览，经用户确认后制作。像素风特效保留像素间混合过渡。
+- Photon 刀光使用无贴图特效，兼顾原生着色器与移动实体平滑跟随。研究固化成框架或技能前，先完成轻量实机预览。调校优先复用 Photon 可视化工作台和 MCP，使用已获授权的客户端与截图能力提供实机证据供用户验收。
 
 - **先摸透再动手**：修改或新建 Photon 特效前，须先掌握 Photon 原生机制与本项目扩展（重点核对 `laser_spell` 的分层与持续做法、非动画进度的周期动画扩展，以及防止多次循环后粒子消失或重置的处理方式），禁止盲目硬写。
 - **纹理复用优先**：优先盘点并直接复用项目现有纹理资产（如 `assets/lobecorp/textures/particle/` 下已有素材），能复用/组合则不另造新贴图；动工前必须先提供视觉预览经用户确认。

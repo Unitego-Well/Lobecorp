@@ -1,22 +1,17 @@
-# Lobecorp 项目规则入口
+# Lobecorp 项目入口
 
-通用规则见全局 `~/.agents/AGENTS.md`。本入口适用于 Lobecorp，嵌套仓库另按各自的 `AGENTS.md` 执行。
+本入口适用于当前 Lobecorp 工作树。通用规则使用 Magpie 为当前宿主加载的全局工作协议。开发、编写技能和协作分别按需使用 `dev-standards`、`skill-creator` 和 `strict-execution-workflow`，以当前宿主全局工作协议为准。
 
-## 核心红线
-- **每阶段自动提交**：AI 每个有改动的阶段完成验证后，须单独提交 Git（优先走 IDEA Git/MCP 接口），并通知用户查看或提供人工测试方法。
-- **验证分层**：默认验证限于静态检查与无需启动游戏的代码测试（编译只跑编译不打包）；启动游戏或无头游戏验证须用户明确要求；视觉效果由用户本人验收。
-- **禁止本机绝对路径**：提交的文档、脚本与配置一律使用相对路径或 `~/.agents/`，排除隐私内容。
-- **Java 检查**：统一通过 IntelliJ IDEA 专属 MCP（`get_file_problems` / `ide_read_file_snapshot`）检查代码。
-- **强制 DataGen**：目录、语言、标签、配方、战利品、维度、伤害类型、Curios 和常规物品定义等结构化 JSON，须以 Java 强类型声明为真源，由 `runData` 输出至 `src/generated/resources`。自动化单测拦截 `src/main/resources` 中手写的结构化 JSON，模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据按资源规范豁免。
+## 项目约束
 
-## 项目规范（1 跳直达）
-- [规范总表](docs/standards/README.md)
-- [Java 与架构规范](docs/standards/java-and-architecture.md) · [代码示例](docs/standards/code-examples.md)
-- [领域契约](docs/standards/domain-contracts.md)
-- [流程与工作区](docs/standards/workflow-and-workspace.md)
-- [验证与测试](docs/standards/validation-and-testing.md)
-- [项目文档规范](docs/standards/documentation.md)
+- 有改动的阶段完成最小相关验证后，单独提交 Git，优先使用 IDEA Git/MCP。提交内容使用相对链接或技能名，避免本机绝对路径和隐私内容。
+- 默认验证限于静态检查及无需启动游戏的测试。需要编译时只编译，游戏或无头游戏验证须获授权，视觉效果由用户验收。
+- 项目 Java 诊断使用 IntelliJ IDEA。修改源码前使用下方开发规则技能。
+- 目录、语言、标签、配方、战利品、维度、伤害类型、Curios 和常规物品定义等结构化 JSON 以 Java 强类型声明为真源，由 `runData` 生成至 `src/generated/resources`。模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据按资源规范豁免。
 
-## 项目技能与系统入口
-- [项目技能索引](.agents/README.md)
-- [系统文档索引](docs/systems/README.md) · [问题清单](docs/issues.md) · [变更记录](docs/records/changes.md)
+## 按任务进入
+
+- [开发规则](.agents/skills/lobecorp-development-rules/SKILL.md)用于 Java、注册、资源及领域约定。
+- [文档维护](.agents/skills/lobecorp-documentation/SKILL.md)用于项目资料、变更记录及代理材料。
+- [工作区同步](.agents/skills/lobecorp-workspace-sync/SKILL.md)用于工作树准备、接续和同步。
+- [技能索引](.agents/README.md)选择游戏、Photon 等专项流程。[系统索引](docs/systems/README.md)定位当前契约，[问题清单](docs/issues.md)和[变更记录](docs/records/changes.md)用于追溯。

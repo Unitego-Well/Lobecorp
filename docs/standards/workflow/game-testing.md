@@ -37,7 +37,7 @@
 
 ## 测试窗口原生最大化
 
-窗口边界遵循共享原生最大化规则（「测试窗口的原生最大化」，`~/.agents/standards/runtime-cleanup.md`）。本节只维护Lobecorp启动契约。
+窗口接管与原生最大化遵循 Magpie 的 `dev-standards` 中「环境与桌面」一节。本节维护 Lobecorp 启动契约。
 
 常规 Client 不自动放大窗口或限制最小化，也不启用 `lobecorp.developmentWindowTestPolicy`；Gradle bench 入口显式启用测试策略。Photon 常规测试默认使用嵌入编辑器；测试独立窗口时，分别核对游戏主窗口与目标工程所在的窗口。
 

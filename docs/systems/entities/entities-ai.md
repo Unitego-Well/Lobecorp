@@ -1,5 +1,9 @@
 # 实体与 AI
 
+## 独立快照实体
+
+光之种在独立模式按 `lobecorp:entity_corpse` 读取旧 `OwnerEntity`、`HordeCleanupAt`。新快照由 `Remains.capture` 显式生成。显示代理不加入世界，公开渲染字段走出生数据包，不传输原始服务端 NBT。旧宿主的全局死亡处理、复活和 Horde 批量渲染仍由旧工程提供。无头世界可检查快照重进与发包回读，不能代替客户端画面验收。
+
 > 初次核对：2026-10-05。基线按 IDEA 读取的迁移前源码说明；2026-10-10 飞扑更新见对应段落，均不代表游戏运行验收。
 > 包迁移按[已批准方案](../../records/java-package-organization-plan.md)完成，链接已按实际源码路径核对；结果见[修改记录](../../records/changes.md)。
 

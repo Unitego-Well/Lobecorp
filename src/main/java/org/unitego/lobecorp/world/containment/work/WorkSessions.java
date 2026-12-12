@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
 import org.unitego.lobecorp.events.ContainmentEvents;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
 import org.unitego.lobecorp.world.entity.employee.EmployeeAi;
@@ -39,6 +40,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class WorkSessions {
 	private static final double QUEUE_RANGE_SQUARED = 36;
@@ -290,18 +292,24 @@ public class WorkSessions {
 			var core = level == null ? null : coreAt(level, session.core, session.unit);
 			boolean settled = settle(server, data, session, player, server.overworld().getGameTime(),
 					core != null && core.hasPoweredSuppressor(level), phase);
-			if (player != null && level != null) {
-				var gift = selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom())
-						.map(ItemStack::new).orElse(ItemStack.EMPTY);
-				if (!gift.isEmpty()) {
-					var recipient = player instanceof ServerPlayer worker ? worker : server.getPlayerList().getPlayer(session.supervisor);
-					var species = session.expected.definition().identifier();
+			if (player != null && level != null && settled && phase == Phase.COMPLETED) {
+				var recipient = player instanceof ServerPlayer worker ? worker : server.getPlayerList().getPlayer(session.supervisor);
+				var species = session.expected.definition().identifier();
+				Consumer<ItemStack> deliver = gift -> {
 					var message = Component.translatable(ContainmentUiTranslationKeys.WORK_CURIO_GIFT,
 							Component.translatable("abnormality." + species.getNamespace() + "." + species.getPath() + ".name"),
 							gift.getHoverName());
 					if (deliverCurioGift(level, player, recipient, session.supervisor, gift) && recipient != null) {
 						recipient.sendSystemMessage(message);
 					}
+				};
+				var mods = ModContributions.active();
+				if (mods != null) {
+					mods.reward(level, player, session.supervisor, species, session.type, session.positive(),
+							session.definition.boxCount(), deliver);
+				} else {
+					selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom())
+							.map(ItemStack::new).ifPresent(deliver);
 				}
 			}
 			if (!settled) {

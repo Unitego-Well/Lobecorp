@@ -53,7 +53,7 @@ class StationRows {
 					result.control(player, position, view.facility(), gameTime);
 				}
 			}
-			case RESEARCH_BENCH -> result.bench(position, view.facility());
+			case RESEARCH_BENCH -> result.bench(player, position, view.facility());
 			case SPECIAL_ARCHIVE -> result.specialArchive(position, view.facility());
 		}
 		return result;
@@ -252,19 +252,13 @@ class StationRows {
 		}
 	}
 
-	private void bench(BlockPos position, FacilitySavedData.Facility facility) {
+	private void bench(ServerPlayer player, BlockPos position, FacilitySavedData.Facility facility) {
 		fact(Fact.ENERGY, amount(facility.settledEnergy()));
 		for (var entry : facility.researchEntries().entrySet()) {
 			var species = entry.getKey();
-			var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
-			if (definition == null) {
-				continue;
-			}
-			for (var id : definition.blueprints().keySet()) {
-				if (!entry.getValue().canManufacture(definition, id)) {
-					continue;
-				}
-				var blueprint = definition.blueprints().get(id);
+			for (var recipe : FacilityStations.availableBlueprints(player.level(), species, entry.getValue()).entrySet()) {
+				var id = recipe.getKey();
+				var blueprint = recipe.getValue();
 				group++;
 				offerFor(Fact.RECIPE, List.of(species, id), (actor, _) ->
 								FacilityStations.research(actor, position, species, id),

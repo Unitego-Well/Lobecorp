@@ -32,15 +32,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.debugchart.LocalSampleLogger;
 import net.minecraft.util.debugchart.SampleLogger;
+import net.minecraft.util.worldupdate.UpgradeProgress;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
-import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
-import top.theillusivec4.curios.api.CuriosApi;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.GameType;
@@ -109,6 +104,8 @@ public final class HeadlessTestServer extends MinecraftServer {
 		TestPackRepository packs = null;
 		WorldStem stem = null;
 		try {
+			var saved = storage.hasWorldData() ? DataFixers.getFileFixer().fix(storage,
+					storage.getUnfixedDataTagWithFallback(), new UpgradeProgress()) : null;
 			packs = new TestPackRepository(storage);
 			packs.reload();
 			var enabled = new ArrayList<>(packs.getAvailableIds());
@@ -118,7 +115,12 @@ public final class HeadlessTestServer extends MinecraftServer {
 			var packConfig = new WorldLoader.PackConfig(packs, settings, false, true);
 			var init = new WorldLoader.InitConfig(packConfig, Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.OWNER);
 			var loading = Util.<WorldStem>blockUntilDone(executor ->
-					WorldLoader.load(init, context -> {
+				WorldLoader.load(init, context -> {
+					if (saved != null) {
+						var data = LevelStorageSource.getLevelDataAndDimensions(storage, saved, context.dataConfiguration(),
+								context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM), context.datapackWorldgen());
+						return new WorldLoader.DataLoadOutput<>(data.worldDataAndGenSettings(), data.dimensions().dimensionsRegistryAccess());
+					}
 					var dimensions = context.datapackWorldgen().lookupOrThrow(Registries.WORLD_PRESET)
 							.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
 					var complete = dimensions.bake(new MappedRegistry<LevelStem>(Registries.LEVEL_STEM, Lifecycle.stable()).freeze());
@@ -269,7 +271,11 @@ public final class HeadlessTestServer extends MinecraftServer {
 	}
 
 	public FakePlayer createPlayer(String name) {
-		var player = new FakePlayer(overworld(), new GameProfile(UUID.randomUUID(), name));
+		return createPlayer(new GameProfile(UUID.randomUUID(), name));
+	}
+
+	public FakePlayer createPlayer(GameProfile profile) {
+		var player = new FakePlayer(overworld(), profile);
 		testPlayers.put(player.getUUID(), player);
 		return player;
 	}
@@ -297,17 +303,6 @@ public final class HeadlessTestServer extends MinecraftServer {
 		player.setInvulnerable(false);
 		player.connection.markClientLoaded();
 		return player;
-	}
-
-	public static void equipCurio(ServerPlayer player, EgoCurioItem item, boolean equipped) {
-		var slot = EgoCurioSlots.identifier(item.slot().equals(EgoCurioSlots.BACK) ? EgoCurioSlots.LEFT_BACK : item.slot());
-		var inventory = CuriosApi.getCuriosInventory(player).orElseThrow(() -> new IllegalStateException("Missing Curios inventory"));
-		if (inventory.getStacksHandler(slot).isEmpty()) {
-			inventory.loadDatapacks();
-		}
-		inventory.getStacksHandler(slot).orElseThrow(() -> new IllegalStateException("Missing Curios slot " + slot))
-				.getStacks().setStackInSlot(0, equipped ? new ItemStack(item) : ItemStack.EMPTY);
-		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(player));
 	}
 
 	public void tick(int ticks) {

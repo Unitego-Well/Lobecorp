@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -12,6 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
@@ -59,6 +61,7 @@ class IndependentModsTest {
 
 	@Test
 	void legacyHostRemainsTheOnlyFacilityOwner() {
+		assertSame(LcBlocks.CONTAINMENT_CORE.get(), BuiltInRegistries.BLOCK.getOptional(Lobecorp.id("containment_core")).orElseThrow());
 		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
 		doReturn(true).when(server).isSameThread();
 		assertTrue(FacilityService.find(server).isEmpty());

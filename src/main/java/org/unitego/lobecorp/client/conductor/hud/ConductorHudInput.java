@@ -6,7 +6,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -115,18 +114,6 @@ public class ConductorHudInput {
 		return false;
 	}
 
-	private static Component memberName(UUID member) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-
-		if (entity != null) {
-			return entity.getDisplayName();
-		}
-
-		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
-		return Component.literal(info == null || info.name().isBlank() ? member.toString() : info.name());
-	}
-
 	public boolean contains(Minecraft minecraft) {
 		return containsStatic(layout, minecraft, model, renderer);
 	}
@@ -190,7 +177,7 @@ public class ConductorHudInput {
 		if (member == null) {
 			member = cards.rosterIds().get(id);
 		}
-		model.setClickedMember(member != null && ConductorControls.selected().contains(member) ? member : null);
+		model.setClickedMember(member != null && ConductorControls.isSelected(member) ? member : null);
 		model.setClickPosition(minecraft.mouseHandler.xpos(), minecraft.mouseHandler.ypos());
 		return handled;
 	}
@@ -249,10 +236,11 @@ public class ConductorHudInput {
 
 		renderer.press(id);
 
-		if (activateMemberButton(id, minecraft)) {
-			return true;
-		}
+		return activateMemberButton(id, minecraft) || activatePanelButton(id, minecraft)
+				|| activateCommandButton(id, minecraft) || activateSkillButton(id);
+	}
 
+	private boolean activatePanelButton(String id, Minecraft minecraft) {
 		if (ConductorHudLayout.MANAGE.equals(id)) {
 			ConductorControls.openPanel();
 			return true;
@@ -326,20 +314,16 @@ public class ConductorHudInput {
 			return true;
 		}
 
-		if (ConductorHudLayout.MOVE.equals(id)) {
-			if (hasRemoteSelection(minecraft)) {
-				ConductorControls.openPanel(ConductorLdlibScreen.Tab.REMOTE);
-			} else {
-				ConductorControls.setPending(ConductorCommandPayload.Action.MOVE);
-			}
-			return true;
-		}
+		return false;
+	}
 
-		if (ConductorHudLayout.ATTACK.equals(id)) {
+	private boolean activateCommandButton(String id, Minecraft minecraft) {
+		if (ConductorHudLayout.MOVE.equals(id) || ConductorHudLayout.ATTACK.equals(id)) {
 			if (hasRemoteSelection(minecraft)) {
 				ConductorControls.openPanel(ConductorLdlibScreen.Tab.REMOTE);
 			} else {
-				ConductorControls.setPending(ConductorCommandPayload.Action.ATTACK);
+				ConductorControls.setPending(ConductorHudLayout.MOVE.equals(id)
+						? ConductorCommandPayload.Action.MOVE : ConductorCommandPayload.Action.ATTACK);
 			}
 			return true;
 		}
@@ -349,7 +333,8 @@ public class ConductorHudInput {
 			return true;
 		}
 
-		if (ConductorHudLayout.ATTACK_MODE.equals(id)) {
+		if (ConductorHudLayout.ATTACK_MODE.equals(id) || ConductorHudLayout.BEHAVIOR_MODE.equals(id)
+				|| ConductorHudLayout.ACTIVITY_MODE.equals(id)) {
 			openModeDropdown(id);
 			return true;
 		}
@@ -360,15 +345,10 @@ public class ConductorHudInput {
 			return true;
 		}
 
-		if (ConductorHudLayout.BEHAVIOR_MODE.equals(id) || ConductorHudLayout.ACTIVITY_MODE.equals(id)) {
-			openModeDropdown(id);
-			return true;
-		}
-
 		if (ConductorHudLayout.TEAM_SELECT.equals(id)) {
-			model.setTeamDropdown(!model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet()).isEmpty());
-			model.setTeamCursor(Math.max(0, model.teams(ConductorClient.revision(),
-					() -> ConductorClient.snapshot().teams().keySet()).indexOf(model.teamSelection())));
+			var teams = model.teams(ConductorClient.revision(), () -> ConductorClient.snapshot().teams().keySet());
+			model.setTeamDropdown(!teams.isEmpty());
+			model.setTeamCursor(Math.max(0, teams.indexOf(model.teamSelection())));
 			model.setTeamScroll(Math.max(0, model.teamCursor() - TEAM_DROPDOWN_ROWS + 1));
 			return true;
 		}
@@ -379,8 +359,11 @@ public class ConductorHudInput {
 			return true;
 		}
 
-		String skill = cards.skillIds().get(id);
+		return false;
+	}
 
+	private boolean activateSkillButton(String id) {
+		String skill = cards.skillIds().get(id);
 		if (skill != null) {
 			selectSkill(skill, true);
 			if (!model.skillsPinned()) {
@@ -482,7 +465,7 @@ public class ConductorHudInput {
 			}
 			model.setSelectionAnchor(member);
 
-			if (ConductorControls.selected().contains(member)) {
+			if (ConductorControls.isSelected(member)) {
 				model.setFocused(member);
 			}
 			return true;
@@ -539,7 +522,7 @@ public class ConductorHudInput {
 			UUID member = cards.selectedIds().get(element.getId());
 
 			if (member != null) {
-				renderer.addRemovedCard(member, (Button) element, memberName(member));
+				renderer.addRemovedCard(member, (Button) element, ConductorHudTooltip.memberName(member));
 				ConductorControls.removeMember(member);
 				return true;
 			}

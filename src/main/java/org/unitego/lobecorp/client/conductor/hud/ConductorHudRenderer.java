@@ -6,18 +6,15 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.client.conductor.ConductorControls;
-import org.unitego.lobecorp.client.conductor.render.ConductorCamera;
 import org.unitego.lobecorp.client.conductor.render.ConductorPortraitCache;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorAbility;
@@ -30,6 +27,11 @@ import java.util.*;
 
 import static net.minecraft.SharedConstants.TICKS_PER_SECOND;
 import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme.*;
+import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip.attributes;
+import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip.memberDimension;
+import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip.memberDistance;
+import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip.memberName;
+import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTooltip.memberType;
 
 /// 指挥家 HUD 的当帧状态派生与只读绘制。
 public class ConductorHudRenderer {
@@ -95,18 +97,7 @@ public class ConductorHudRenderer {
 	}
 
 	public static void textFit(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
-		if (width <= 0) {
-			return;
-		}
-
-		var font = Minecraft.getInstance().font;
-		String value = text.getString();
-
-		if (font.width(value) > width) {
-			value = font.plainSubstrByWidth(value, Math.max(0, width - font.width(ELLIPSIS))) + ELLIPSIS;
-		}
-
-		graphics.text(font, Component.literal(value), x, y, color, false);
+		ConductorHudTooltip.drawTextFit(graphics, text, x, y, width, color);
 	}
 
 	public static void drawGlyph(GuiGraphicsExtractor graphics, String glyph, int x, int y, int scale, int color) {
@@ -125,47 +116,6 @@ public class ConductorHudRenderer {
 			int py = y + pixel / ICON_GRID * scale;
 			graphics.fill(px, py, px + scale, py + scale, color);
 		}
-	}
-
-	private static Component memberDistance(UUID member) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_DISTANCE, entity == null ? UNKNOWN_MARK
-				: String.format(Locale.ROOT, DECIMAL_FORMAT, entity.position().distanceTo(ConductorCamera.center())));
-	}
-
-	private static Component memberDimension(UUID member) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-		ConductorData.Unit unit = ConductorClient.unit(member);
-		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_DIMENSION, entity != null ? entity.level().dimension().identifier().toString()
-				: unit == null ? UNKNOWN_MARK : unit.dimension());
-	}
-
-	private static Component memberType(UUID member) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
-		return Component.literal(entity != null ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
-				: info == null ? UNKNOWN_MARK : info.type());
-	}
-
-	private static Component attributes(LivingEntity living) {
-		String attack = living.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
-				? String.format(Locale.ROOT, DECIMAL_FORMAT, living.getAttributeValue(Attributes.ATTACK_DAMAGE)) : UNKNOWN_MARK;
-		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTRIBUTES, attack, living.getArmorValue());
-	}
-
-	private static Component memberName(UUID member) {
-		Minecraft minecraft = Minecraft.getInstance();
-		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-
-		if (entity != null) {
-			return entity.getDisplayName();
-		}
-
-		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
-		return Component.literal(info == null || info.name().isBlank() ? member.toString() : info.name());
 	}
 
 	public String pressedId() {
@@ -221,7 +171,8 @@ public class ConductorHudRenderer {
 		updatePanelDrag(minecraft);
 		layout.updateLayout();
 		layout.button(CANCEL_MODE).setDisplay(ConductorControls.pendingAction() != null || ConductorControls.following());
-		if (ConductorControls.selected().size() <= 1 && model.squadOpen()) {
+		List<UUID> selected = ConductorControls.selected();
+		if (selected.size() <= 1 && model.squadOpen()) {
 			model.setSquadOpen(false);
 		}
 		long now = System.currentTimeMillis();
@@ -232,9 +183,7 @@ public class ConductorHudRenderer {
 			model.setAppliedSkillSearch(model.skillSearch());
 		}
 
-		List<UUID> selected = ConductorControls.selected();
-
-		if (model.focused() == null || !selected.contains(model.focused())) {
+		if (model.focused() == null || !ConductorControls.isSelected(model.focused())) {
 			model.setFocused(selected.isEmpty() ? null : selected.getLast());
 		}
 
@@ -292,7 +241,7 @@ public class ConductorHudRenderer {
 		layout.button(ConductorHudLayout.SKILL_CLEAR).setDisplay(!model.skillSearch().isEmpty());
 
 		if (!selected.equals(model.previousSelection())) {
-			model.setPreviousSelection(List.copyOf(selected));
+			model.setPreviousSelection(selected);
 			cards.rebuildSelection();
 		}
 
@@ -329,7 +278,7 @@ public class ConductorHudRenderer {
 	private void sampleAnimations(long now) {
 		animation.tickRemovals(now);
 		animation.pruneHealth(member -> AVERAGE_HEALTH_ID.equals(member)
-				|| ConductorClient.unit(member) != null || ConductorControls.selected().contains(member));
+				|| ConductorClient.unit(member) != null || ConductorControls.isSelected(member));
 	}
 
 	private void sampleMemberHealth(Minecraft minecraft, String listId, Map<String, UUID> ids, long now) {
@@ -1393,22 +1342,7 @@ public class ConductorHudRenderer {
 	}
 
 	public boolean isDisabled(String id) {
-		if (ConductorHudLayout.ASSIGN.equals(id)) {
-			return ConductorControls.selected().isEmpty();
-		}
-
-		if (List.of(ConductorHudLayout.MOVE, ConductorHudLayout.ATTACK, ConductorHudLayout.STOP, ConductorHudLayout.RELEASE).contains(id)) {
-			return ConductorControls.controlledSelection().isEmpty();
-		}
-
-		if (ConductorHudLayout.ATTACK_MODE.equals(id) || ConductorHudLayout.BEHAVIOR_MODE.equals(id)
-				|| ConductorHudLayout.ACTIVITY_MODE.equals(id)) {
-			return ConductorControls.controlledSelection().isEmpty();
-		}
-
-		String skill = cards.skillIds().get(id);
-		return skill != null && ConductorControls.skillUnits(model.focused()).stream().noneMatch(member ->
-				ConductorClient.hasAbility(member, Identifier.parse(skill)));
+		return cards.isDisabled(id);
 	}
 
 	public UIElement elementAtCurrentUI(Minecraft minecraft) {

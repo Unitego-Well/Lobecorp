@@ -87,6 +87,11 @@ public class ConductorData extends SavedData {
 		return Map.copyOf(units);
 	}
 
+	public boolean forceLoadsChunks(String team) {
+		var settings = teams.get(team);
+		return settings != null && settings.forceLoad();
+	}
+
 	public Team team(String name) {
 		TeamSettings settings = teams.get(name);
 		if (settings == null) {

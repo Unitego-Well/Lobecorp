@@ -192,7 +192,7 @@ public class AnimationAlignmentScenario implements BenchServerScenario {
 	public void verify(BenchServerContext context) throws Exception {
 		GeckoEvaluationFixtures.save("alignment.json", Map.of("checks", checks, "maximumMatrixError", maximumMatrixError,
 				"maximumDecompositionError", maximumDecompositionError));
-		Lobecorp.LOGGER.info("动画坐标对齐检查通过：{}，原生矩阵最大差值 {}", checks, maximumMatrixError);
+		Lobecorp.LOGGER.info("Animation coordinate alignment checks passed: {}, maximum native matrix difference {}", checks, maximumMatrixError);
 	}
 
 	@Override

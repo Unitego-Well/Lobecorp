@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.virtualentity;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.Level;
@@ -18,7 +19,7 @@ public sealed interface IVirtualEntityHostReference {
 	}
 
 	static IVirtualEntityHostReference read(RegistryFriendlyByteBuf buffer) {
-		return switch (buffer.readEnum(Kind.class)) {
+		return switch (LcWireEnums.VIRTUAL_HOST.read(buffer)) {
 			case LEVEL -> new World();
 			case CHUNK -> new Chunk();
 			case BLOCK -> new Block(buffer.readBlockPos());
@@ -31,19 +32,19 @@ public sealed interface IVirtualEntityHostReference {
 
 	default void write(RegistryFriendlyByteBuf buffer) {
 		switch (this) {
-			case World _ -> buffer.writeEnum(Kind.LEVEL);
-			case Chunk _ -> buffer.writeEnum(Kind.CHUNK);
+			case World _ -> LcWireEnums.VIRTUAL_HOST.write(buffer, Kind.LEVEL);
+			case Chunk _ -> LcWireEnums.VIRTUAL_HOST.write(buffer, Kind.CHUNK);
 			case Block(var position) -> {
-				buffer.writeEnum(Kind.BLOCK);
+				LcWireEnums.VIRTUAL_HOST.write(buffer, Kind.BLOCK);
 				buffer.writeBlockPos(position);
 			}
 			case Entity(int id, var uuid) -> {
-				buffer.writeEnum(Kind.ENTITY);
+				LcWireEnums.VIRTUAL_HOST.write(buffer, Kind.ENTITY);
 				buffer.writeVarInt(id);
 				buffer.writeUUID(uuid);
 			}
 			case Parent(long id) -> {
-				buffer.writeEnum(Kind.PARENT);
+				LcWireEnums.VIRTUAL_HOST.write(buffer, Kind.PARENT);
 				buffer.writeVarLong(id);
 			}
 		}

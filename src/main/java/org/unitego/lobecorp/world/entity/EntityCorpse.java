@@ -2,9 +2,8 @@ package org.unitego.lobecorp.world.entity;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.ProblemReporter;
@@ -23,12 +22,12 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.unitego.lobecorp.registry.translation.EntityTranslationKeys;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
@@ -41,7 +40,7 @@ import java.util.List;
 import static net.minecraft.SharedConstants.TICKS_PER_SECOND;
 
 /// 保存并展示原实体快照的尸体实体，负责腐烂移除与尺寸缓存。
-public class EntityCorpse<T extends Entity> extends LivingEntity {
+public class EntityCorpse<T extends Entity> extends LivingEntity implements IEntityWithComplexSpawn {
 	/// 尸体显示名称翻译键。
 	/// 尸体自动腐烂前的最大存续 tick。
 	public static final int MAX_ROT_REMOVED_TICK = 120 * TICKS_PER_SECOND;
@@ -62,10 +61,9 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 	/// 尸体在岩浆中的水平速度保留倍率。
 	private static final double LAVA_HORIZONTAL_DAMPING = 0.95;
 	private static final Logger LOGGER = LogUtils.getLogger();
-	/// 原实体序列化数据的同步字段。
-	private static final EntityDataAccessor<CompoundTag> DATA_OWNER_ENTITY_TAG = SynchedEntityData.defineId(
-			EntityCorpse.class, LcEntityDataSerializers.COMPOUND_TAG.get());
-	/// 由同步数据重建的原实体缓存。
+	private CompoundTag ownerEntityTag = new CompoundTag();
+	private @Nullable CorpseAppearance appearance;
+	/// 原实体或用于客户端渲染的代理。
 	@Nullable
 	private T ownerEntity;
 	/// 事件相关尸体的绝对世界期限，-1表示沿用普通腐烂规则。
@@ -89,6 +87,7 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 		}
 		clearTemporaryState(entity);
 		entityCorpse.setOwnerEntityTag(entityCorpse.getEntityCompoundTag(entity));
+		entityCorpse.appearance = CorpseAppearance.capture(entity);
 		entityCorpse.absSnapTo(entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
 		return entityCorpse;
 	}
@@ -175,6 +174,9 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 		eventCleanupAt = input.getLongOr("HordeCleanupAt", -1);
 		CompoundTag compoundTag = input.read("OwnerEntity", CompoundTag.CODEC).orElseGet(CompoundTag::new);
 		setOwnerEntityTag(compoundTag);
+		if (ownerEntity != null) {
+			appearance = CorpseAppearance.capture(ownerEntity);
+		}
 	}
 
 	@Override
@@ -182,12 +184,6 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 		super.addAdditionalSaveData(output);
 		output.store("OwnerEntity", CompoundTag.CODEC, getOwnerEntityTag());
 		output.putLong("HordeCleanupAt", eventCleanupAt);
-	}
-
-	@Override
-	protected void defineSynchedData(SynchedEntityData.Builder entityData) {
-		super.defineSynchedData(entityData);
-		entityData.define(DATA_OWNER_ENTITY_TAG, new CompoundTag());
 	}
 
 	public long eventCleanupAt() {
@@ -314,10 +310,19 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 	}
 
 	@Override
-	public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
-		super.onSyncedDataUpdated(accessor);
-		if (accessor == DATA_OWNER_ENTITY_TAG) {
-			updateOwnerEntity(createOwnerEntity(getOwnerEntityTag()));
+	public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
+		var snapshot = appearance;
+		buffer.writeBoolean(snapshot != null);
+		if (snapshot != null) {
+			snapshot.write(buffer);
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void readSpawnData(RegistryFriendlyByteBuf buffer) {
+		if (buffer.readBoolean()) {
+			updateOwnerEntity((T) CorpseAppearance.read(buffer).create(level(), position(), getYRot(), getXRot()));
 		}
 	}
 
@@ -333,11 +338,11 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 		if (newOwnerEntity instanceof LivingEntity livingEntity) {
 			livingEntity.yBodyRotO = livingEntity.yBodyRot;
 			livingEntity.yHeadRotO = livingEntity.yHeadRot;
-			float health = (float) (livingEntity.getAttributeValue(Attributes.MAX_HEALTH));
-			getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
-			setHealth(health);
-		} else {
-			float health = (float) (Attributes.MAX_HEALTH.value().getDefaultValue());
+		}
+
+		if (!level().isClientSide()) {
+			float health = (float) (newOwnerEntity instanceof LivingEntity living
+					? living.getAttributeValue(Attributes.MAX_HEALTH) : Attributes.MAX_HEALTH.value().getDefaultValue());
 			getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
 			setHealth(health);
 		}
@@ -383,7 +388,8 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 	protected void reset() {
 		ownerEntity = null;
 		cachedDimensions = null;
-		setOwnerEntityTag(new CompoundTag());
+		ownerEntityTag = new CompoundTag();
+		appearance = null;
 		float health = (float) (Attributes.MAX_HEALTH.value().getDefaultValue());
 		getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
 		setHealth(health);
@@ -397,17 +403,16 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 	}
 
 	protected CompoundTag getOwnerEntityTag() {
-		return entityData.get(DATA_OWNER_ENTITY_TAG);
+		return ownerEntityTag;
 	}
 
 	protected void setOwnerEntityTag(CompoundTag tag) {
-		if (getOwnerEntityTag().equals(tag)) {
-			if (!tag.isEmpty()) {
-				updateOwnerEntity(createOwnerEntity(tag));
-			}
+		if (level().isClientSide()) {
 			return;
 		}
-		entityData.set(DATA_OWNER_ENTITY_TAG, tag);
+
+		ownerEntityTag = tag;
+		updateOwnerEntity(createOwnerEntity(tag));
 	}
 
 	@Nullable
@@ -417,7 +422,7 @@ public class EntityCorpse<T extends Entity> extends LivingEntity {
 
 	@Nullable
 	public T createRevivedOwnerEntity() {
-		if (HordeParticipant.isEvent(this)) {
+		if (level().isClientSide() || HordeParticipant.isEvent(this)) {
 			return null;
 		}
 		T ownerEntity = createOwnerEntity(getOwnerEntityTag());

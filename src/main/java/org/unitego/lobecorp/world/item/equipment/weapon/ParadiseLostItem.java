@@ -2,8 +2,10 @@ package org.unitego.lobecorp.world.item.equipment.weapon;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.util.world.GroundUtil;
@@ -15,8 +17,8 @@ import java.util.List;
 
 /// 失乐园普通尖刺攻击入口；不授予缺少白夜资格系统的强攻能力。
 public class ParadiseLostItem extends EgoWeaponItem {
-	public static final IWeaponShot SHOT = (level, owner, weapon, hand, plan) ->
-			((ParadiseLostItem) weapon).normalAttack(level, owner, weapon);
+	public static final IWeaponShot SHOT = (IWeaponShot.WithSource) (level, owner, weapon, _, stack, plan) ->
+			((ParadiseLostItem) weapon).normalAttack(level, owner, weapon, stack, plan.channels());
 
 	public ParadiseLostItem(Properties properties, List<IWeaponComponent> components) {
 		super(properties, components);
@@ -24,6 +26,11 @@ public class ParadiseLostItem extends EgoWeaponItem {
 
 	/// 沿视线每 0.2 格寻找附近两格的目标，在目标脚下生成固定地面尖刺。
 	public void normalAttack(ServerLevel level, LivingEntity owner, IEgoWeapon weapon) {
+		var stack = weapon.heldStack(owner);
+		normalAttack(level, owner, weapon, stack, EgoWeaponUtil.channels(owner, stack));
+	}
+
+	private void normalAttack(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack stack, List<LcDamageType> channels) {
 		if (!owner.isAlive() || owner.level() != level) {
 			return;
 		}
@@ -44,7 +51,7 @@ public class ParadiseLostItem extends EgoWeaponItem {
 		Vec3 ground = GroundUtil.findLoadedGround(level, anchor, owner);
 		if (ground != null) {
 			// 原普通攻击只创建一个尖刺，targetNumber 固定为 1。
-			SkillVirtualEntities.add(new ParadiseSpikeEffect(level, owner, weapon, ground, 1));
+			SkillVirtualEntities.add(new ParadiseSpikeEffect(level, owner, weapon, ground, 1, stack, channels));
 		}
 	}
 
@@ -57,10 +64,12 @@ public class ParadiseLostItem extends EgoWeaponItem {
 		var targets = level.getEntitiesOfClass(LivingEntity.class,
 				new AABB(origin.x - 8, origin.y - 3, origin.z - 8, origin.x + 8, origin.y + 3, origin.z + 8),
 				target -> EgoWeaponUtil.accepts(owner, target, weapon));
+		var stack = weapon.heldStack(owner);
+		var channels = EgoWeaponUtil.channels(owner, stack);
 		for (var target : targets) {
 			var ground = GroundUtil.findLoadedGround(level, target.position(), owner);
 			if (ground != null) {
-				SkillVirtualEntities.add(new ParadiseSpikeEffect(level, owner, weapon, ground, targets.size()));
+				SkillVirtualEntities.add(new ParadiseSpikeEffect(level, owner, weapon, ground, targets.size(), stack, channels));
 			}
 		}
 	}

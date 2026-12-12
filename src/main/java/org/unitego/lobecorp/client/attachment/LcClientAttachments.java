@@ -25,6 +25,7 @@ public class LcClientAttachments {
 	private static final Set<UUID> LOCAL_ITEMS = new HashSet<>();
 	private static final Map<AnchorKey, Matrix4f> RENDER_ANCHORS = new HashMap<>();
 	private static final Map<ContinuityKey, Correction> CORRECTIONS = new HashMap<>();
+	private static final Map<UUID, Correction> RELATIVE_ANCHORS = new HashMap<>();
 	private static long lastServerTick = Long.MIN_VALUE;
 	private static long receivedServerTick;
 	private static Map<UUID, Frame> extractedFrames = Map.of();
@@ -52,6 +53,13 @@ public class LcClientAttachments {
 		items.forEach(item -> descriptions.put(item.bindingId(), item));
 		for (var snapshot : updates) {
 			SERVER.put(snapshot.id(), sample(SERVER.get(snapshot.id()), snapshot, gameTime()));
+			if (snapshot.anchor().kind() == LcAnchorReference.Kind.ANIMATION && snapshot.anchor().sourceId() != null
+					&& relativeAnchor(snapshot) == null) {
+				var root = LcClientAnimations.attachmentRoot(snapshot.anchor().sourceId(), 1);
+				if (root != null) {
+					rememberRelative(snapshot, root, new Matrix4f(snapshot.worldTransform().matrix()));
+				}
+			}
 			var item = descriptions.get(snapshot.id());
 			if (item == null) {
 				if (SERVER_ITEMS.remove(snapshot.id()) != null) {
@@ -87,8 +95,8 @@ public class LcClientAttachments {
 		LOCAL_ITEMS.clear();
 		LOCAL_ITEMS.addAll(itemIds);
 		var result = new LinkedHashMap<UUID, Frame>();
-		LOCAL.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick)));
-		SERVER.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick)));
+		LOCAL.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick, false)));
+		SERVER.forEach((id, sample) -> result.put(id, frame(level, sample, partialTick, true)));
 		CORRECTIONS.keySet().removeIf(key -> !result.containsKey(key.id()));
 		extractedFrames = Map.copyOf(result);
 		return extractedFrames;
@@ -197,19 +205,19 @@ public class LcClientAttachments {
 		return !previous.anchor().equals(current.anchor()) || !Objects.equals(previous.renderAnchor(), current.renderAnchor());
 	}
 
-	private static Frame frame(Level level, Sample sample, float partialTick) {
+	private static Frame frame(Level level, Sample sample, float partialTick, boolean server) {
 		double weight = Math.clamp(level.getGameTime() - sample.receivedTick() + partialTick, 0, 1);
 		var fallback = sample.previous().revision() == sample.current().revision()
 				? sample.previous().worldTransform().interpolate(sample.current().worldTransform(), weight)
 				: sample.current().worldTransform();
-		var world = resolveWorld(level, sample.current(), partialTick, new Matrix4f(fallback.matrix()));
+		var world = resolveWorld(level, sample.current(), partialTick, new Matrix4f(fallback.matrix()), server);
 		var previous = sample.previousRoute();
 		var previousWorld = previous == null ? null
-				: resolveWorld(level, previous, partialTick, new Matrix4f(previous.worldTransform().matrix()));
+				: resolveWorld(level, previous, partialTick, new Matrix4f(previous.worldTransform().matrix()), false);
 		return new Frame(sample.current(), previous, world, previousWorld);
 	}
 
-	private static Matrix4f resolveWorld(Level level, LcAttachmentSnapshot snapshot, float partialTick, Matrix4f fallback) {
+	private static Matrix4f resolveWorld(Level level, LcAttachmentSnapshot snapshot, float partialTick, Matrix4f fallback, boolean server) {
 		var reference = snapshot.anchor();
 		if (reference.kind() == LcAnchorReference.Kind.ENTITY) {
 			var entity = level.getEntity(reference.entityId());
@@ -230,28 +238,61 @@ public class LcClientAttachments {
 			return fallback;
 		}
 
-		var animation = LcClientAnimations.snapshot(reference.sourceId());
-		var pose = LcClientAnimations.visualPose(reference.sourceId(), partialTick);
-		var root = LcClientAnimations.worldTransform(reference.sourceId(), partialTick);
-		if (animation == null || pose == null || root == null) {
+		var animationId = reference.sourceId();
+		var root = LcClientAnimations.attachmentRoot(animationId, partialTick);
+		if (root == null) {
+			if (server) {
+				LcClientAnimations.requestAttachmentCoordinates(animationId, snapshot.id());
+			}
 			return fallback;
 		}
 
 		var anchor = root.matrix();
 		if (reference.bone() != null) {
-			var skeleton = LcGeckoResources.skeleton(animation.content());
-			var bone = skeleton.bones().get(reference.bone());
-			if (bone == null || reference.locator() != null && !bone.locators().containsKey(reference.locator())) {
+			var animation = LcClientAnimations.snapshot(animationId);
+			var pose = LcClientAnimations.visualPose(animationId, partialTick);
+			var skeleton = animation == null ? null : LcGeckoResources.skeleton(animation.content());
+			var bone = skeleton == null ? null : skeleton.bones().get(reference.bone());
+			if (skeleton != null && pose != null && bone != null
+					&& (reference.locator() == null || bone.locators().containsKey(reference.locator()))) {
+				anchor = skeleton.anchorMatrix(pose, reference.bone(), reference.locator(), root);
+			} else if (server) {
+				anchor = LcClientAnimations.fallbackBoneAnchor(animationId, reference.bone(), reference.locator(), root, partialTick);
+				if (anchor == null) {
+					var relative = relativeAnchor(snapshot);
+					if (relative != null) {
+						return new Matrix4f(root.matrix()).mul(relative);
+					}
+					LcClientAnimations.requestAttachmentCoordinates(animationId, snapshot.id());
+					return fallback;
+				}
+			} else {
 				return fallback;
 			}
-			anchor = skeleton.anchorMatrix(pose, reference.bone(), reference.locator(), root);
 		}
 
-		return new Matrix4f(anchor.mul(snapshot.offset().matrix()));
+		var world = new Matrix4f(anchor.mul(snapshot.offset().matrix()));
+		if (server) {
+			rememberRelative(snapshot, root, world);
+		}
+		return world;
+	}
+
+	private static @Nullable Matrix4f relativeAnchor(LcAttachmentSnapshot snapshot) {
+		var cached = RELATIVE_ANCHORS.get(snapshot.id());
+		return cached != null && cached.revision() == snapshot.revision() ? cached.matrix() : null;
+	}
+
+	private static void rememberRelative(LcAttachmentSnapshot snapshot, LcTransform root, Matrix4f world) {
+		var basis = new Matrix4f(root.matrix());
+		if (!singular(basis)) {
+			RELATIVE_ANCHORS.put(snapshot.id(), new Correction(snapshot.revision(), basis.invert().mul(world)));
+		}
 	}
 
 	private static void removeServer(UUID id) {
 		SERVER.remove(id);
+		RELATIVE_ANCHORS.remove(id);
 		CORRECTIONS.keySet().removeIf(key -> key.id().equals(id));
 		if (SERVER_ITEMS.remove(id) != null) {
 			LcAnimationDisplays.remove(id);
@@ -268,6 +309,7 @@ public class LcClientAttachments {
 		LcAttachedItems.clearClientWorlds();
 		RENDER_ANCHORS.clear();
 		CORRECTIONS.clear();
+		RELATIVE_ANCHORS.clear();
 		lastServerTick = Long.MIN_VALUE;
 		receivedServerTick = 0;
 		LcAttachments.clearClientWorlds();

@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-public record VirtualEntityStatePayload(Identifier dimension, long serverTick, List<State> updates, List<Long> removed)
+public record VirtualEntityStatePayload(Identifier dimension, long serverTick, List<Update> updates, List<Long> removed)
 		implements IToClientPayload {
 	public static final Type<VirtualEntityStatePayload> TYPE = new Type<>(Lobecorp.id("virtual_entity_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, VirtualEntityStatePayload> STREAM_CODEC =
@@ -39,22 +39,32 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 		Identifier.STREAM_CODEC.encode(buffer, payload.dimension);
 		buffer.writeLong(payload.serverTick);
 		buffer.writeVarInt(payload.updates.size());
-		for (var state : payload.updates) {
-			buffer.writeVarLong(state.id);
+		for (var update : payload.updates) {
+			buffer.writeVarLong(update.id());
+			buffer.writeBoolean(update instanceof State);
+			writeTransform(buffer, update.transform());
+			if (update instanceof PoseUpdate pose) {
+				buffer.writeBoolean(pose.velocity() != null);
+				if (pose.velocity() != null) {
+					writeVector(buffer, pose.velocity());
+				}
+				continue;
+			}
+
+			var state = (State) update;
 			Identifier.STREAM_CODEC.encode(buffer, state.type);
-			writeVector(buffer, state.transform.position());
-			var rotation = state.transform.rotation();
-			buffer.writeFloat(rotation.x);
-			buffer.writeFloat(rotation.y);
-			buffer.writeFloat(rotation.z);
-			buffer.writeFloat(rotation.w);
-			writeVector(buffer, state.transform.scale());
 			buffer.writeLong(state.createdAt);
 			buffer.writeVarInt(state.lifetime);
-			buffer.writeBoolean(state.animation != null && state.texture != null);
-			if (state.animation != null && state.texture != null) {
-				buffer.writeUUID(state.animation);
-				Identifier.STREAM_CODEC.encode(buffer, state.texture);
+			buffer.writeBoolean(state.appearance != null);
+			if (state.appearance != null) {
+				buffer.writeBoolean(state.appearance.animation != null);
+				if (state.appearance.animation != null) {
+					buffer.writeUUID(state.appearance.animation);
+				}
+				buffer.writeBoolean(state.appearance.texture != null);
+				if (state.appearance.texture != null) {
+					Identifier.STREAM_CODEC.encode(buffer, state.appearance.texture);
+				}
 			}
 			writeVector(buffer, state.velocity);
 			buffer.writeVarInt(state.sourceId);
@@ -79,20 +89,24 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 		var dimension = Identifier.STREAM_CODEC.decode(buffer);
 		long tick = buffer.readLong();
 		int count = bounded(buffer.readVarInt());
-		var updates = new ArrayList<State>(count);
+		var updates = new ArrayList<Update>(count);
 		for (int index = 0; index < count; index++) {
 			long id = buffer.readVarLong();
+			boolean full = buffer.readBoolean();
+			var transform = readTransform(buffer);
+			if (!full) {
+				updates.add(new PoseUpdate(id, transform, buffer.readBoolean() ? readVector(buffer) : null));
+				continue;
+			}
+
 			var type = Identifier.STREAM_CODEC.decode(buffer);
-			var position = readVector(buffer);
-			var rotation = new Quaternionf(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
-			var scale = readVector(buffer);
 			long created = buffer.readLong();
 			int lifetime = buffer.readVarInt();
-			UUID animation = null;
-			Identifier texture = null;
+			Appearance appearance = null;
 			if (buffer.readBoolean()) {
-				animation = buffer.readUUID();
-				texture = Identifier.STREAM_CODEC.decode(buffer);
+				var animation = buffer.readBoolean() ? buffer.readUUID() : null;
+				var texture = buffer.readBoolean() ? Identifier.STREAM_CODEC.decode(buffer) : null;
+				appearance = new Appearance(animation, texture);
 			}
 			var velocity = readVector(buffer);
 			int sourceId = buffer.readVarInt();
@@ -102,7 +116,7 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 			var localTransform = buffer.readBoolean() ? readTransform(buffer) : null;
 			UUID modelTarget = buffer.readBoolean() ? buffer.readUUID() : null;
 			var additional = buffer.readByteArray(1048576);
-			updates.add(new State(id, type, new LcTransform(position, rotation, scale), created, lifetime, animation, texture,
+			updates.add(new State(id, type, transform, created, lifetime, appearance,
 						velocity, sourceId, relocation, host, worldRendered, localTransform, modelTarget, additional));
 		}
 		int removals = bounded(buffer.readVarInt());
@@ -166,7 +180,21 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 				entity.remove();
 			}
 		}
-		for (var state : updates) {
+		for (var update : updates) {
+			if (update instanceof PoseUpdate pose) {
+				var entity = data.mirrors().get(pose.id());
+				if (entity != null && !entity.isRemoved()) {
+					data.unindex(entity);
+					entity.applyPoseSnapshot(pose.transform());
+					if (entity instanceof DynamicVirtualEntity moving && pose.velocity() != null) {
+						moving.reconcileMotion(serverTick, pose.velocity());
+					}
+					data.index(entity);
+				}
+				continue;
+			}
+
+			var state = (State) update;
 			var type = LcRegistries.VIRTUAL_ENTITY_TYPE.getValue(state.type);
 			if (type == null) {
 				continue;
@@ -184,7 +212,10 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 				data.unindex(entity);
 			}
 			long createdAt = data.localTime(state.createdAt);
-			entity.applySnapshot(state.transform, createdAt, state.lifetime, state.animation, state.texture);
+			entity.applySnapshot(state.transform, createdAt, state.lifetime);
+			if (state.appearance != null) {
+				entity.setModel(state.appearance.animation, state.appearance.texture);
+			}
 			entity.applyMountSnapshot(state.host.resolve(player.level()), state.localTransform);
 			entity.applySourceId(state.sourceId);
 			entity.setWorldRendered(state.worldRendered);
@@ -209,10 +240,25 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 		}
 	}
 
+	public sealed interface Update permits State, PoseUpdate {
+		long id();
+		LcTransform transform();
+	}
+
+	public record PoseUpdate(long id, LcTransform transform, @Nullable Vec3 velocity) implements Update {
+		public static PoseUpdate of(VirtualEntity entity) {
+			return new PoseUpdate(entity.id(), entity.transform(),
+					entity instanceof DynamicVirtualEntity moving ? moving.velocity() : null);
+		}
+	}
+
+	public record Appearance(@Nullable UUID animation, @Nullable Identifier texture) {
+	}
+
 	public record State(long id, Identifier type, LcTransform transform, long createdAt, int lifetime,
-	                    @Nullable UUID animation, @Nullable Identifier texture, Vec3 velocity, int sourceId, long relocation,
+	                    @Nullable Appearance appearance, Vec3 velocity, int sourceId, long relocation,
 	                    IVirtualEntityHostReference host, boolean worldRendered, @Nullable LcTransform localTransform,
-	                    @Nullable UUID modelTarget, byte[] additionalState) {
+	                    @Nullable UUID modelTarget, byte[] additionalState) implements Update {
 		public State {
 			additionalState = additionalState.clone();
 		}
@@ -222,10 +268,11 @@ public record VirtualEntityStatePayload(Identifier dimension, long serverTick, L
 			return additionalState.clone();
 		}
 
-		public static State of(VirtualEntity entity) {
+		public static State of(VirtualEntity entity, boolean sendAppearance) {
 			var source = entity.source();
 			return new State(entity.id(), Objects.requireNonNull(LcRegistries.VIRTUAL_ENTITY_TYPE.getKey(entity.type())),
-					entity.transform(), entity.createdGameTime(), entity.lifetimeTicks(), entity.animation(), entity.texture(),
+					entity.transform(), entity.createdGameTime(), entity.lifetimeTicks(),
+					sendAppearance ? new Appearance(entity.animation(), entity.texture()) : null,
 					entity instanceof DynamicVirtualEntity moving ? moving.velocity() : Vec3.ZERO,
 					source == null ? -1 : source.getId(),
 					entity.relocation(),

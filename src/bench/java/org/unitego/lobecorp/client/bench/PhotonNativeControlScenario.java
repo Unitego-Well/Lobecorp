@@ -25,7 +25,7 @@ import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostic
 import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.util.photon.compat.PhotonInactiveLegacyFieldUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;

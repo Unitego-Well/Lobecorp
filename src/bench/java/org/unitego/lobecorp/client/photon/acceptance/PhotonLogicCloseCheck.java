@@ -11,7 +11,7 @@ import com.lowdragmc.photon.gui.editor.FXEditor;
 import com.lowdragmc.photon.gui.editor.FXProject;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

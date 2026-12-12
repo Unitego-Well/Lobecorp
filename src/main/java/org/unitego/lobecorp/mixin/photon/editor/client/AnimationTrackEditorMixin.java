@@ -33,9 +33,9 @@ import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 import org.unitego.lobecorp.client.photon.editor.PhotonTimelinePanAccess;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonKeyClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSubClipboardUtil;
-import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
+import org.unitego.lobecorp.client.photon.editor.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonTimelineClipboardUtil;
-import org.unitego.lobecorp.util.photon.editor.PhotonCurveEasingUtil;
+import org.unitego.lobecorp.client.photon.editor.PhotonCurveEasingUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonCurveEditUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonScaleCurveUtil;
 

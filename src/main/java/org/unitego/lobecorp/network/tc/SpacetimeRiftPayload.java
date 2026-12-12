@@ -29,10 +29,19 @@ public record SpacetimeRiftPayload(ResourceKey<Level> dimension, BlockPos pos, i
 			ByteBufCodecs.VAR_INT, SpacetimeRiftPayload::closeTicks, SpacetimeRiftPayload::new);
 
 	public SpacetimeRiftPayload {
-		if (openTicks < 0 || holdTicks < -1 || closeTicks < 0) {
+		if (!(openTicks == -1 && holdTicks == -1 && closeTicks == -1)
+				&& (openTicks < 0 || holdTicks < -1 || closeTicks < 0)) {
 			throw new IllegalArgumentException("无效的时空裂缝开合时长");
 		}
 		pos = pos.immutable();
+	}
+
+	public boolean usesAssetTiming() {
+		return openTicks == -1;
+	}
+
+	public static void play(ServerLevel level, BlockPos pos) {
+		play(level, pos, -1, -1, -1);
 	}
 
 	public static void play(ServerLevel level, BlockPos pos, int openTicks, int holdTicks, int closeTicks) {

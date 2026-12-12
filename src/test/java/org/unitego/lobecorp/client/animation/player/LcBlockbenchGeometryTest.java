@@ -1,23 +1,24 @@
 package org.unitego.lobecorp.client.animation.player;
 
-import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.loading.definition.geometry.Geometry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4d;
+import org.joml.Vector2d;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LcBlockbenchGeometryTest {
@@ -69,9 +70,9 @@ public class LcBlockbenchGeometryTest {
 
 	@Test
 	public void mimicryUsesBakedPivotAndFaceUvsUnderHandTransform() throws IOException {
-		var source = resource("/assets/lobecorp/geckolib/models/equipment/item/weapon/mimicry.geo.json");
+		var source = resource("/assets/lobecorp/geckolib/models/weapon/mimicry_weapon.geo.json");
 		var model = Geometry.GSON.fromJson(source, Geometry.class)
-				.bake(Identifier.fromNamespaceAndPath("lobecorp", "equipment/item/weapon/mimicry"));
+				.bake(Identifier.fromNamespaceAndPath("lobecorp", "weapon/mimicry_weapon"));
 		var placement = LcBlockbenchGeometry.renderToPlayer(new Vector3d(5, 22, 0));
 		assertEquals(new Vector3d(4, 20, -3), placement.transformPosition(new Vector3d(1, 2, -3).div(16)));
 		var outliner = new JsonArray();
@@ -79,20 +80,31 @@ public class LcBlockbenchGeometryTest {
 		LcBlockbenchGeometry.appendGeo(model, "right_", placement, 1, 48, 48, elements, outliner);
 		assertEquals(18, elements.size());
 		assertArrayEquals(new double[]{5, 8, 0}, values(outliner.get(0).getAsJsonObject().getAsJsonArray("origin")));
-		var modelBone = (CuboidGeoBone) model.topLevelBones()[0];
-		var quad = modelBone.cubes[0].quads()[0];
-		assertNotNull(quad);
-		var faceName = quad.direction().getName();
-		var face = elements.get(0).getAsJsonObject().getAsJsonObject("faces").getAsJsonObject(faceName);
+		var cube = elements.get(0).getAsJsonObject();
+		assertEquals("cube", cube.get("type").getAsString());
+		var face = cube.getAsJsonObject("faces").getAsJsonObject("east");
 		assertEquals(1, face.get("texture").getAsInt());
-		var vertex = quad.vertices()[1];
-		assertArrayEquals(new double[]{vertex.texU() * 48.0, vertex.texV() * 48.0},
-				values(face.getAsJsonObject("uv").getAsJsonArray(faceName + 1)));
+		assertEquals(4, face.getAsJsonArray("uv").size());
 		var mirrored = new JsonArray();
 		LcBlockbenchGeometry.appendGeo(model, "left_", new Matrix4d(placement).scale(-1, 1, 1), 1, 48, 48,
 				mirrored, new JsonArray());
-		assertEquals(faceName + 3, mirrored.get(0).getAsJsonObject().getAsJsonObject("faces")
-				.getAsJsonObject(faceName).getAsJsonArray("vertices").get(0).getAsString());
+		assertEquals(1, mirrored.get(0).getAsJsonObject().getAsJsonObject("faces")
+				.getAsJsonObject("west").get("texture").getAsInt());
+	}
+
+	@Test
+	public void bakedFacePreservesRectangularUvAndRejectsSlantedGeometry() {
+		var positions = new Vector3d[]{new Vector3d(0, 2, 0), new Vector3d(1, 2, 0),
+				new Vector3d(0, 0, 0), new Vector3d(1, 0, 0)};
+		var uv = new Vector2d[]{new Vector2d(2, 3), new Vector2d(6, 3), new Vector2d(2, 9), new Vector2d(6, 9)};
+		var face = new LcBlockbenchGeometry.CubeFace("south", positions, uv, 2);
+		var cube = LcBlockbenchGeometry.editableCube("item", new Matrix4d(), new Vector3d(), List.of(face));
+		assertEquals("cube", cube.get("type").getAsString());
+		assertArrayEquals(new double[]{2, 3, 6, 9}, values(cube.getAsJsonObject("faces")
+				.getAsJsonObject("south").getAsJsonArray("uv")));
+		positions[3].z = 0.5;
+		assertThrows(IllegalArgumentException.class,
+				() -> LcBlockbenchGeometry.editableCube("item", new Matrix4d(), new Vector3d(), List.of(face)));
 	}
 
 	private static JsonObject resource(String name) throws IOException {

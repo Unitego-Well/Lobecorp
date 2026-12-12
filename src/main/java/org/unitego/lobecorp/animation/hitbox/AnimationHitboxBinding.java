@@ -12,7 +12,6 @@ import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
-import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
@@ -37,18 +36,9 @@ public class AnimationHitboxBinding implements AutoCloseable {
 	private boolean closed;
 	private double previousTime;
 	private int samples;
-	private @Nullable HitboxBindingPayload clientBinding;
 
 	protected HitboxInstance hitbox() {
 		return hitbox;
-	}
-
-	protected @Nullable HitboxBindingPayload clientBinding() {
-		return clientBinding;
-	}
-
-	protected void setClientBinding(HitboxBindingPayload payload) {
-		clientBinding = payload;
 	}
 
 	public AnimationHitboxBinding(LcAnimationInstance animation, HitboxInstance hitbox,

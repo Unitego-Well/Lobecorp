@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarBeamSkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
@@ -26,7 +26,7 @@ public class TheQueenOfHatredBeamAnimation {
 
 		stop(runtime);
 		queen.cancelConductorSitting();
-		queen.stopActionAnimation();
+		queen.stopServerActionAnimation();
 		boolean star = runtime.skill() instanceof StarBeamSkill;
 		var definition = star
 				? queen.isPhaseTwo() ? TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO
@@ -47,7 +47,7 @@ public class TheQueenOfHatredBeamAnimation {
 		animation.setParameter(RECOVERY_TICKS, Math.max(0, runtime.skill().recoveryTicks()));
 		animation.setParameter(PHASE_STARTED_AGE, queen.tickCount);
 		animation.setParameter(PHASE_STARTED_TICK, animation.level().getGameTime());
-		animation.setParameter(PHASE, Phase.CHARGE.ordinal());
+		animation.setParameter(PHASE, Phase.CHARGE.wireId());
 	}
 
 	public static void activate(EntitySkillRuntime<?> runtime) {
@@ -65,7 +65,7 @@ public class TheQueenOfHatredBeamAnimation {
 			var owner = animation.sourceEntity();
 			animation.setParameter(PHASE_STARTED_AGE, owner == null ? 0 : owner.tickCount);
 			animation.setParameter(PHASE_STARTED_TICK, animation.level().getGameTime());
-			animation.setParameter(PHASE, phase.ordinal());
+			animation.setParameter(PHASE, phase.wireId());
 		}
 	}
 
@@ -78,6 +78,16 @@ public class TheQueenOfHatredBeamAnimation {
 	}
 
 	public enum Phase {
-		CHARGE, OUTPUT, RECOVERY
+		CHARGE(0), OUTPUT(1), RECOVERY(2);
+
+		private final int wireId;
+
+		Phase(int wireId) {
+			this.wireId = wireId;
+		}
+
+		public int wireId() {
+			return wireId;
+		}
 	}
 }

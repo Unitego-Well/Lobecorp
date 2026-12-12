@@ -8,7 +8,7 @@
 
 - 可编辑工程：[laser_spell.fxproj](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fxproj)。
 - 运行定义：[laser_spell.fx](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fx)。
-- 独立依赖包：[laser_spell.fxpack](../../../src/main/resources/fxpacks/laser_spell.fxpack)。
+- 独立依赖包样本见 [laser_spell.fxpack](../../../src/test/resources/fxpacks/laser_spell.fxpack)。
 - 运行 ID：`lobecorp:the_queen_of_hatred/laser_spell`；默认命名动画：`charge_start`，沿用原组合动画 UUID `1c6a9034-45e8-4066-acdf-12c97dd035aa`。laser_spell 现在是工程／定义名。
 - 激光子定义：`lobecorp:the_queen_of_hatred/laser`；调用 laser_start（f16ba3c5-e41d-4df7-ab17-5264908c4e08）和 laser_end（a79046cb-458b-4a3a-8e14-d7bac360bf54）。该定义现在只含光束部分，没有完整 200t 动画。
 - 光球子定义：`lobecorp:the_queen_of_hatred/light_ball`；三个阶段的稳定 ID 见[光球](light-ball.md)。原 accumulate_light_ball 工程与定义未删除或覆盖。

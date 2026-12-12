@@ -50,7 +50,7 @@ public class FrozenCorpseMeshProvider {
 				sweeperMesh = HordeMeshCache.freeze(SWEEPER);
 			} catch (RuntimeException failure) {
 				failed = true;
-				Lobecorp.LOGGER.warn("清道夫尸体冻结模型不可用，保留原渲染路径", failure);
+				Lobecorp.LOGGER.warn("Frozen Sweeper corpse model is unavailable; keeping the original rendering path", failure);
 			}
 		}
 		return sweeperMesh;

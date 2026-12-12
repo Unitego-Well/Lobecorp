@@ -12,6 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// 仅验证纯分块重组，不初始化客户端或代替内容 ready 集成验收。
 public class LcClientAnimationContentsTest {
 	@Test
+	public void requestsDifferentVersionsImmediatelyAndDeduplicatesEachVersion() {
+		var pending = new LcClientAnimationContents.Reassembly();
+		assertTrue(pending.claimRequest("first", 0));
+		assertTrue(pending.claimRequest("second", 0));
+		assertFalse(pending.claimRequest("first", 1));
+		assertFalse(pending.claimRequest("second", 1));
+		assertTrue(pending.claimRequest("first", 3_000_000_000L));
+	}
+
+	@Test
 	public void slowAndStalledTransfersRetainVerifiedSlots() {
 		var pending = new LcClientAnimationContents.Reassembly();
 		pending.receive("slow", 0, 3, bytes("a"), 0);

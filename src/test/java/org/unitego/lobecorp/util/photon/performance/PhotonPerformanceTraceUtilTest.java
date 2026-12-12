@@ -2,10 +2,11 @@ package org.unitego.lobecorp.util.photon.performance;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Capture;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Event;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Capture;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Event;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Mode;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,8 +56,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalObjectsRemainDifferentRuntimeIdentities() {
 		PhotonPerformanceTraceUtil.start("identities", Mode.DETAIL);
-		var first = "same";
-		var second = "same";
+		var first = new StringBuilder("same").toString();
+		var second = new StringBuilder("same").toString();
 		int firstId = PhotonPerformanceTraceUtil.node(first);
 		int secondId = PhotonPerformanceTraceUtil.node(second);
 		assertNotEquals(firstId, secondId);
@@ -371,8 +372,8 @@ public class PhotonPerformanceTraceUtilTest {
 	@Test
 	public void equalScopedDefinitionsStillUseObjectIdentity() {
 		PhotonPerformanceTraceUtil.start("scoped_identity", Mode.DETAIL);
-		var first = "equal";
-		var second = "equal";
+		var first = new StringBuilder("equal").toString();
+		var second = new StringBuilder("equal").toString();
 		var description = new PhotonPerformanceTraceUtil.Node(0, 0, "track", "track", "", "");
 		int firstId = PhotonPerformanceTraceUtil.node(first, description, 0);
 		int secondId = PhotonPerformanceTraceUtil.node(second, description, 0);

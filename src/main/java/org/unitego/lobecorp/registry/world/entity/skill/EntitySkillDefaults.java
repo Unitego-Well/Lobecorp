@@ -39,6 +39,8 @@ public class EntitySkillDefaults {
 				TheQueenOfHatredSkills.DASH.get(), TheQueenOfHatredSkills.REFRACTION.get(), TheQueenOfHatredSkills.CONVERGENT.get(),
 				TheQueenOfHatredSkills.STAR_BEAM.get(), TheQueenOfHatredSkills.DAMAGE_REDUCTION.get(), TheQueenOfHatredSkills.PURIFICATION.get(),
 				TheQueenOfHatredSkills.SLOWNESS.get(), TheQueenOfHatredSkills.MARK.get(), TheQueenOfHatredSkills.STARFALL.get(),
-				TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get()));
+				TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get(), TheQueenOfHatredSkills.HELIX_BEAM.get(),
+				TheQueenOfHatredSkills.MONSTER_BITE.get(), TheQueenOfHatredSkills.TAIL_WHIP.get(),
+				TheQueenOfHatredSkills.HATRED_CHARGE.get(), TheQueenOfHatredSkills.CATACLYSM_BEAM.get()));
 	}
 }

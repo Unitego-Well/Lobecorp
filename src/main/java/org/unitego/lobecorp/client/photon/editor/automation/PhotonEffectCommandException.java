@@ -31,7 +31,8 @@ public class PhotonEffectCommandException extends RuntimeException {
 		PATH_FORBIDDEN("目标必须位于允许的特效资源目录内。"),
 		FILE_EXISTS("目标文件已存在，请明确指定 overwrite。"),
 		FILE_NOT_FOUND("资源路径不是现有的普通文件。"),
-		FILE_LOCKED("目标包正在被资源管理器使用，请释放后重试。"),
+		FILE_CHANGED("目标包在导出准备后已改变，请重新导出。"),
+		FILE_LOCKED("目标文件正在使用，暂时无法替换。"),
 		CLIENT_TIMEOUT("客户端未及时执行，排队命令已取消。"),
 		CONTROL_REQUIRED("写入操作需要保持 MCP 接管模式。"),
 		INTERNAL_ERROR("特效命令执行失败。");

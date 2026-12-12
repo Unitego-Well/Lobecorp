@@ -8,6 +8,7 @@ import com.lowdragmc.photon.client.gameobject.emitter.data.number.curve.ECBCurve
 import com.lowdragmc.photon.gui.editor.view.FXTimelineView;
 import com.lowdragmc.photon.gui.editor.view.timeline.AnimationTrackEditor.AnimationTrackUIState;
 import org.joml.Vector2f;
+import org.unitego.lobecorp.client.photon.editor.PhotonCurveEasingUtil;
 import org.unitego.lobecorp.client.photon.editor.PhotonCurveViewAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonTimelineEditAccess;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;

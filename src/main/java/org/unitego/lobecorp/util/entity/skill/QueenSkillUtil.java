@@ -13,8 +13,8 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import java.util.function.ToDoubleFunction;
 
 /// 女皇技能共用的法杖起点、目标选择和施法姿态，不保存实体运行状态。
 public class QueenSkillUtil {
@@ -99,16 +99,38 @@ public class QueenSkillUtil {
 		if (primary == null) {
 			return List.of();
 		}
-		List<LivingEntity> targets = new ArrayList<>();
-		targets.add(primary);
-
-		if (queen.isPhaseTwo() && queen.level() instanceof ServerLevel level) {
-			level.getEntitiesOfClass(LivingEntity.class, queen.getBoundingBox().inflate(range),
-							candidate -> candidate != primary && validTarget(queen, candidate, range)).stream()
-					.sorted(Comparator.comparingDouble(queen::distanceToSqr))
-					.limit(PHASE_TWO_TARGET_COUNT - targets.size()).forEach(targets::add);
+		if (!queen.isPhaseTwo() || !(queen.level() instanceof ServerLevel level)) {
+			return List.of(primary);
 		}
 
+		var candidates = level.getEntitiesOfClass(LivingEntity.class, queen.getBoundingBox().inflate(range),
+				candidate -> candidate != primary && validTarget(queen, candidate, range));
+		return withNearestTargets(primary, candidates, queen::distanceToSqr);
+	}
+
+	static <T> List<T> withNearestTargets(T primary, List<T> candidates, ToDoubleFunction<T> distanceSquared) {
+		var targets = new ArrayList<T>(PHASE_TWO_TARGET_COUNT);
+		var distances = new double[PHASE_TWO_TARGET_COUNT];
+		targets.add(primary);
+		for (var candidate : candidates) {
+			double distance = distanceSquared.applyAsDouble(candidate);
+			int index = targets.size();
+			while (index > 1 && Double.compare(distance, distances[index - 1]) < 0) {
+				index--;
+			}
+			if (index == PHASE_TWO_TARGET_COUNT) {
+				continue;
+			}
+
+			if (targets.size() == PHASE_TWO_TARGET_COUNT) {
+				targets.removeLast();
+			}
+			for (int shift = targets.size(); shift > index; shift--) {
+				distances[shift] = distances[shift - 1];
+			}
+			distances[index] = distance;
+			targets.add(index, candidate);
+		}
 		return List.copyOf(targets);
 	}
 

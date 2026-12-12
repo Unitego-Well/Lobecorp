@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
@@ -34,6 +35,9 @@ import org.joml.Quaternionf;
 
 /// 复用GeckoLib护甲骨骼适配与Curios渲染回调，使用提交阶段的父模型姿态。
 public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRenderState> implements ICurioRenderer {
+	private final Identifier modelFile;
+	private final Identifier textureFile;
+
 	public GeoCurioRenderer(String path) {
 		super(new GeoModel<>() {
 			@Override
@@ -51,6 +55,8 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 				return Lobecorp.id("curio/" + path);
 			}
 		});
+		modelFile = Lobecorp.id("geckolib/models/curio/" + path + ".geo.json");
+		textureFile = Lobecorp.id("geckolib/textures/curio/" + path + ".png");
 	}
 
 	@Override
@@ -81,11 +87,20 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 	protected void addCurioRenderData(SlotContext context, HumanoidRenderState state) {
 	}
 
+	protected boolean hasResources(ResourceManager resources) {
+		return resources.getResource(modelFile).isPresent() && resources.getResource(textureFile).isPresent();
+	}
+
 	@Override
 	public <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void render(
 			ItemStack stack, SlotContext context, PoseStack poses, SubmitNodeCollector collector, int light,
 			S state, RenderLayerParent<S, M> parent, EntityRendererProvider.Context rendererContext, float yaw, float pitch) {
 		if (!(parent.getModel() instanceof HumanoidModel<?> model) || !(stack.getItem() instanceof EgoCurioItem item)) {
+			return;
+		}
+
+		var resources = Minecraft.getInstance().getResourceManager();
+		if (!hasResources(resources)) {
 			return;
 		}
 

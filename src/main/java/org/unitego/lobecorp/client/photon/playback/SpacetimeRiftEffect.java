@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.client.photon.playback;
 
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.Nullable;
 
 /// 裂缝的播放定义。重载时准备首个未绑定世界的实例，后续播放按需创建。
-final class SpacetimeRiftEffect extends FX {
+public class SpacetimeRiftEffect extends FX {
 	private static @Nullable SpacetimeRiftEffect first;
 	private final FX source;
 	private @Nullable FXRuntime pending;
@@ -17,16 +16,19 @@ final class SpacetimeRiftEffect extends FX {
 		this.source = source;
 		setFxLocation(source.getFxLocation());
 		getFxData().objects().addAll(source.getFxData().objects());
+		var timeline = source.getFxData().timeline().copy();
+		getFxData().timeline().tracks().addAll(timeline.tracks());
+		getFxData().timeline().markers().addAll(timeline.markers());
+		getFxData().timeline().sections().addAll(timeline.sections());
+		getFxData().timeline().releaseSection(timeline.releaseSection()).releaseNow(timeline.releaseNow());
 	}
 
-	static void prepare(@Nullable FX source) {
+	public static void prepare(@Nullable FX source) {
 		first = null;
 		if (source != null) {
 			var effect = new SpacetimeRiftEffect(source);
-			var objects = effect.getFxData().copy(false).objects();
-			// 开合与释放段在认领时写入这份私有时间线；原生播放器在 emit 时读取它。
-			effect.pending = new FXRuntime(new FXData(objects, effect.getFxData().timeline()));
-			for (var object : objects) {
+			effect.pending = effect.createRuntime();
+			for (var object : effect.pending.fxData.objects()) {
 				if (object instanceof ParticleEmitter emitter) {
 					emitter.runtime();
 				}
@@ -35,7 +37,7 @@ final class SpacetimeRiftEffect extends FX {
 		}
 	}
 
-	static SpacetimeRiftEffect acquire(FX source) {
+	public static SpacetimeRiftEffect acquire(FX source) {
 		var effect = first;
 		first = null;
 		return effect != null && effect.source == source ? effect : new SpacetimeRiftEffect(source);
@@ -48,6 +50,16 @@ final class SpacetimeRiftEffect extends FX {
 			return super.createRuntime();
 		}
 		pending = null;
+		// 预热实例的时长覆盖必须在原生播放器开始之前写入。
+		var timeline = runtime.fxData.timeline();
+		var authored = getFxData().timeline().copy();
+		timeline.sections().clear();
+		timeline.sections().addAll(authored.sections());
+		timeline.tracks().clear();
+		timeline.tracks().addAll(authored.tracks());
+		timeline.markers().clear();
+		timeline.markers().addAll(authored.markers());
+		timeline.releaseSection(authored.releaseSection()).releaseNow(authored.releaseNow());
 		return runtime;
 	}
 }

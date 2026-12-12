@@ -99,7 +99,7 @@ public final class HudLayerManager {
 		} catch (RuntimeException failure) {
 			entry.clear();
 			entry.temporarilyHidden = true;
-			Lobecorp.LOGGER.warn("HUD 更新失败，已暂时停用：{}", id, failure);
+			Lobecorp.LOGGER.warn("HUD update failed; layer temporarily disabled: {}", id, failure);
 		}
 	}
 
@@ -187,7 +187,7 @@ public final class HudLayerManager {
 		}
 
 		if (failure != null) {
-			Lobecorp.LOGGER.warn("部分 HUD 清理失败", failure);
+			Lobecorp.LOGGER.warn("Failed to clean up some HUD layers", failure);
 		}
 	}
 
@@ -226,7 +226,7 @@ public final class HudLayerManager {
 			}
 
 			if (failure != null) {
-				Lobecorp.LOGGER.warn("HUD 宿主清理失败", failure);
+				Lobecorp.LOGGER.warn("HUD host cleanup failed", failure);
 			}
 		}
 

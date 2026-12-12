@@ -96,7 +96,7 @@ public class EncounterHudStateTest {
 	}
 
 	@Test
-	public void sameUuidAndTypeIsIdempotentButUuidTypeConflictIsRejected() {
+	public void sameUuidReusesItsFirstComponentButAnUnregisteredNewInstanceIsRejected() {
 		var instanceId = UUID.randomUUID();
 
 		var first = state.show(DIRECT, instanceId);
@@ -104,7 +104,10 @@ public class EncounterHudStateTest {
 
 		assertEquals(first, second);
 		assertEquals(1, state.activeInOrder(null).size());
-		assertThrows(IllegalArgumentException.class, () -> state.show(LEFT_EVENT, instanceId));
+		assertEquals(first, state.show(LEFT_EVENT, instanceId));
+		assertEquals(1, state.activeInOrder(null).size());
+		var unknown = Identifier.fromNamespaceAndPath("lobecorp", "unregistered_event");
+		assertThrows(IllegalArgumentException.class, () -> state.show(unknown, UUID.randomUUID()));
 	}
 
 	@Test

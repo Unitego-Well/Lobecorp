@@ -6,7 +6,7 @@
 |---|---|
 | 基础设施 | [配置、注册、资源、事件和网络](core/README.md) |
 | 实体与战斗 | [AI、技能、抓取、伤害和命中框](entities/README.md) |
-| Encounter 与玩法 | [Horde、深夜清扫和指挥家](encounters/README.md) |
+| Encounter 与玩法 | [Horde、深夜清扫、指挥家和收容设施](encounters/README.md) |
 | 动画与演出 | [实体、玩家、附着和演出控制](animation/README.md) |
 | 客户端 | [HUD、粒子和视觉提交](client/README.md) |
 | Photon | [编辑器、模型和运行实例](photon/README.md) |

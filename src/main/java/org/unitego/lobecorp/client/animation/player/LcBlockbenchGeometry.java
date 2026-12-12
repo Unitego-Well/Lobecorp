@@ -9,8 +9,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import org.joml.Matrix4d;
+import org.joml.Vector2d;
 import org.joml.Vector3d;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,7 @@ import java.util.UUID;
 
 public class LcBlockbenchGeometry {
 	private static final double UNITS_PER_BLOCK = 16;
+	private static final double EPSILON = 0.0001;
 	private static final List<String> FACES = List.of("north", "east", "south", "west", "up", "down");
 
 	public static Map<String, JsonObject> appendPlayer(JsonObject model, int texture, JsonArray elements, JsonArray outliner) {
@@ -146,54 +150,154 @@ public class LcBlockbenchGeometry {
 		siblings.add(group);
 		if (bone instanceof CuboidGeoBone cuboid) {
 			for (var cube : cuboid.cubes) {
-				var mesh = geoMesh(cube, matrix, origin, texture, uvWidth, uvHeight);
-				if (!mesh.getAsJsonObject("faces").isEmpty()) {
-					elements.add(mesh);
-					children.add(mesh.get("uuid"));
+				var element = geoCube(cube, matrix, texture, uvWidth, uvHeight);
+				if (element != null) {
+					elements.add(element);
+					children.add(element.get("uuid"));
 				}
 			}
+		} else if (bone.getClass() != GeoBone.class) {
+			throw new IllegalArgumentException("骨骼包含非方块几何：" + bone.name());
 		}
 		for (var child : bone.children()) {
 			appendGeoBone(child, prefix, matrix, texture, uvWidth, uvHeight, elements, children);
 		}
 	}
 
-	private static JsonObject geoMesh(GeoCube cube, Matrix4d bone, Vector3d origin, int texture,
+	private static JsonObject geoCube(GeoCube cube, Matrix4d bone, int texture,
 	                                  double uvWidth, double uvHeight) {
 		var cubePivot = new Vector3d(cube.pivot().x, cube.pivot().y, cube.pivot().z).div(UNITS_PER_BLOCK);
 		var rotation = cube.rotation();
 		var matrix = new Matrix4d(bone).translate(cubePivot)
 				.rotateZYX(rotation.z, rotation.y, rotation.x).translate(cubePivot.negate());
-		var mesh = node("cube", origin);
-		mesh.addProperty("type", "mesh");
-		var vertices = new JsonObject();
-		var faces = new JsonObject();
-		boolean reverse = matrix.determinant3x3() < 0;
+		var faces = new ArrayList<CubeFace>();
 		for (var quad : cube.quads()) {
 			if (quad == null) {
 				continue;
 			}
-			var face = new JsonObject();
-			var order = new JsonArray();
-			var uv = new JsonObject();
 			var points = quad.vertices();
-			String faceName = quad.direction().getName();
+			var positions = new Vector3d[points.length];
+			var uv = new Vector2d[points.length];
 			for (int index = 0; index < points.length; index++) {
 				var vertex = points[index];
-				String key = faceName + index;
-				var point = new Vector3d(vertex.posX(), vertex.posY(), vertex.posZ());
-				vertices.add(key, coordinates(matrix.transformPosition(point).sub(origin)));
-				uv.add(key, decimalArray(vertex.texU() * uvWidth, vertex.texV() * uvHeight));
-				order.add(faceName + (reverse ? points.length - 1 - index : index));
+				positions[index] = new Vector3d(vertex.posX(), vertex.posY(), vertex.posZ());
+				uv[index] = new Vector2d(vertex.texU() * uvWidth, vertex.texV() * uvHeight);
 			}
-			face.add("vertices", order);
-			face.add("uv", uv);
-			face.addProperty("texture", texture);
-			faces.add(faceName, face);
+			faces.add(new CubeFace(quad.direction().getName(), positions, uv, texture));
 		}
-		mesh.add("vertices", vertices);
-		mesh.add("faces", faces);
-		return mesh;
+		return faces.isEmpty() ? null : editableCube("cube", matrix, cubePivot.negate(), faces);
+	}
+
+	static JsonObject editableCube(String name, Matrix4d matrix, Vector3d pivot, List<CubeFace> faces) {
+		var scale = matrix.getScale(new Vector3d());
+		boolean reflected = matrix.determinant3x3() < 0;
+		if (reflected) {
+			scale.x = -scale.x;
+		}
+		var rotation = new Matrix4d(matrix).scale(1 / scale.x, 1 / scale.y, 1 / scale.z);
+		var axisX = rotation.transformDirection(new Vector3d(1, 0, 0));
+		var axisY = rotation.transformDirection(new Vector3d(0, 1, 0));
+		var axisZ = rotation.transformDirection(new Vector3d(0, 0, 1));
+		if (!scale.isFinite() || !axisX.isFinite() || !axisY.isFinite() || !axisZ.isFinite()
+				|| Math.abs(axisX.cross(axisY).dot(axisZ) - 1) > EPSILON) {
+			throw new IllegalArgumentException("模型变换无法表示为方块旋转与缩放。");
+		}
+		var origin = matrix.transformPosition(new Vector3d(pivot));
+		var from = new Vector3d(Double.POSITIVE_INFINITY);
+		var to = new Vector3d(Double.NEGATIVE_INFINITY);
+		for (var face : faces) {
+			for (var point : face.positions) {
+				var local = new Vector3d(point).sub(pivot).mul(scale).add(origin);
+				from.min(local);
+				to.max(local);
+			}
+		}
+		var result = node(name, origin);
+		result.addProperty("type", "cube");
+		result.addProperty("box_uv", false);
+		result.addProperty("autouv", 0);
+		result.add("from", coordinates(from));
+		result.add("to", coordinates(to));
+		result.add("rotation", coordinates(rotation.getEulerAnglesZYX(new Vector3d()).mul(180 / Math.PI)));
+		var mapped = new JsonObject();
+		for (var direction : FACES) {
+			var empty = new JsonObject();
+			empty.add("uv", decimalArray(0, 0, 0, 0));
+			empty.add("texture", JsonNull.INSTANCE);
+			mapped.add(direction, empty);
+		}
+		for (var face : faces) {
+			String direction = switch (face.direction) {
+				case "east" -> reflected ? "west" : "east";
+				case "west" -> reflected ? "east" : "west";
+				default -> face.direction;
+			};
+			if (!mapped.getAsJsonObject(direction).get("texture").isJsonNull()) {
+				throw new IllegalArgumentException("同一个方块面包含多层几何。");
+			}
+			mapped.add(direction, faceUv(face, direction, pivot, origin, scale, from, to));
+		}
+		result.add("faces", mapped);
+		return result;
+	}
+
+	private static JsonObject faceUv(CubeFace source, String direction, Vector3d pivot, Vector3d origin,
+	                                 Vector3d scale, Vector3d from, Vector3d to) {
+		var ordered = new Vector2d[4];
+		for (int index = 0; index < source.positions.length; index++) {
+			var point = new Vector3d(source.positions[index]).sub(pivot).mul(scale).add(origin);
+			for (int corner = 0; corner < ordered.length; corner++) {
+				if (ordered[corner] == null && point.distance(faceCorner(direction, from, to, corner)) <= EPSILON) {
+					ordered[corner] = source.uv[index];
+					break;
+				}
+			}
+		}
+		if (Arrays.asList(ordered).contains(null)) {
+			throw new IllegalArgumentException("模型面无法表示为方块矩形面。");
+		}
+		for (int turns = 0; turns < 4; turns++) {
+			var first = ordered[0];
+			var last = ordered[3];
+			if (ordered[1].distance(last.x, first.y) <= EPSILON && ordered[2].distance(first.x, last.y) <= EPSILON) {
+				var result = new JsonObject();
+				result.add("uv", decimalArray(first.x, first.y, last.x, last.y));
+				result.addProperty("rotation", turns * 90);
+				result.addProperty("texture", source.texture);
+				return result;
+			}
+			ordered = new Vector2d[]{ordered[1], ordered[3], ordered[0], ordered[2]};
+		}
+		throw new IllegalArgumentException("模型贴图无法表示为方块矩形 UV。");
+	}
+
+	private static Vector3d faceCorner(String direction, Vector3d from, Vector3d to, int corner) {
+		boolean right = (corner & 1) != 0;
+		boolean bottom = (corner & 2) != 0;
+		double vertical = bottom ? from.y : to.y;
+		return switch (direction) {
+			case "east" -> new Vector3d(to.x, vertical, right ? from.z : to.z);
+			case "west" -> new Vector3d(from.x, vertical, right ? to.z : from.z);
+			case "up" -> new Vector3d(right ? to.x : from.x, to.y, bottom ? to.z : from.z);
+			case "down" -> new Vector3d(right ? to.x : from.x, from.y, bottom ? from.z : to.z);
+			case "south" -> new Vector3d(right ? to.x : from.x, vertical, to.z);
+			case "north" -> new Vector3d(right ? from.x : to.x, vertical, from.z);
+			default -> throw new IllegalArgumentException("未知方块面：" + direction);
+		};
+	}
+
+	static final class CubeFace {
+		private final String direction;
+		private final Vector3d[] positions;
+		private final Vector2d[] uv;
+		private final int texture;
+
+		CubeFace(String direction, Vector3d[] positions, Vector2d[] uv, int texture) {
+			this.direction = direction;
+			this.positions = positions;
+			this.uv = uv;
+			this.texture = texture;
+		}
 	}
 
 	private static Vector3d bedrockPivot(JsonObject definition) {

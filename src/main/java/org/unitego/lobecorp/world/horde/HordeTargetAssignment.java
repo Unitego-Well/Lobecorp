@@ -1,9 +1,16 @@
 package org.unitego.lobecorp.world.horde;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -14,6 +21,7 @@ import java.util.UUID;
 public class HordeTargetAssignment {
 	public final String key;
 	public final String domain;
+	public final ResourceKey<Level> dimension;
 	public final UUID target;
 	public final HordeRules rules;
 	public final Set<UUID> members = new HashSet<>();
@@ -29,13 +37,32 @@ public class HordeTargetAssignment {
 	public long splitSince = -1;
 
 	public HordeTargetAssignment(String key, String domain, UUID target, Vec3 position, HordeRules rules) {
+		this(key, domain, storedDimension(domain), target, position, rules);
+	}
+
+	public HordeTargetAssignment(String key, String domain, ResourceKey<Level> dimension, UUID target, Vec3 position, HordeRules rules) {
 		this.key = key;
 		this.domain = domain;
+		this.dimension = dimension;
 		this.target = target;
 		this.position = position;
 		this.rules = rules;
 		this.region = regionId(domain, target);
 		this.quota = rules.initialQuota();
+	}
+
+	public static String domainKey(ResourceKey<Level> dimension, IHordeProfile profile) {
+		return dimension.identifier() + "|" + profile.id() + "|" + profile.faction();
+	}
+
+	private static ResourceKey<Level> storedDimension(String domain) {
+		int separator = domain.indexOf('|');
+		var id = Identifier.tryParse(separator < 0 ? domain : domain.substring(0, separator));
+		if (id == null) {
+			throw new IllegalArgumentException("无效的群体参战维度：" + domain);
+		}
+
+		return ResourceKey.create(Registries.DIMENSION, id);
 	}
 
 	public static UUID regionId(String domain, UUID leader) {
@@ -55,6 +82,14 @@ public class HordeTargetAssignment {
 			element.asString().ifPresent(value -> result.members.add(UUID.fromString(value)));
 		}
 		return result;
+	}
+
+	public @Nullable LivingEntity targetIn(ServerLevel level) {
+		if (!dimension.equals(level.dimension())) {
+			return null;
+		}
+
+		return level.getEntity(target) instanceof LivingEntity living && living.isAlive() ? living : null;
 	}
 
 	public int occupied() {

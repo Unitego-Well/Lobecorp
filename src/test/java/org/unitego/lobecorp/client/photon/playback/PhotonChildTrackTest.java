@@ -7,8 +7,8 @@ import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildClip;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -55,14 +55,15 @@ public class PhotonChildTrackTest {
 	public void roundTripsExistingChildTracksWithoutWritingAssets() throws Exception {
 		var root = Path.of("").toAbsolutePath();
 
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		int count = 0;
 
-		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks"}) {
+		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", packFixtures}) {
 			try (var files = Files.walk(root.resolve(folder))) {
 				for (var path : files.filter(Files::isRegularFile).sorted().toList()) {
 					var bytes = Files.readAllBytes(path);

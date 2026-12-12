@@ -92,13 +92,16 @@ public final class ConductorMovement {
 	private static boolean safeApproach(Mob mob, Vec3 origin, Vec3 destination) {
 		Vec3 delta = destination.subtract(origin);
 		int samples = Math.max(1, (int) Math.ceil(delta.length() / ConductorRules.PATH_SAMPLE_DISTANCE));
+		var body = mob.getBoundingBox();
+		var position = mob.position();
+		boolean needsSupport = !flying(mob);
 		for (int index = 1; index <= samples; index++) {
 			Vec3 point = origin.add(delta.scale(index / (double) samples));
-			AABB bounds = mob.getBoundingBox().move(point.subtract(mob.position()));
+			AABB bounds = body.move(point.subtract(position));
 			if (!mob.level().noCollision(mob, bounds)) {
 				return false;
 			}
-			if (!flying(mob) && !supported(mob, bounds)) {
+			if (needsSupport && !supported(mob, bounds)) {
 				return false;
 			}
 		}

@@ -20,6 +20,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.conductor.control.ConductorController;
@@ -42,6 +43,7 @@ import org.unitego.lobecorp.world.horde.HordeRuntime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import static net.minecraft.SharedConstants.TICKS_PER_SECOND;
 
@@ -498,7 +500,7 @@ public final class SweeperAi {
 
 	/// 只调整当前路径的水平局部方向，不替换 WALK_TARGET、路径或运动物理。
 	private Vec3 steerWithFlock(ServerLevel level, Vec3 wanted, Vec3 destination, boolean chasing) {
-		if (isFlockingSuppressed(sweeper) || sweeper.getNavigation().isDone()
+		if (sweeper.getNavigation().isDone() || isFlockingSuppressed(sweeper)
 				|| !sweeper.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)
 				|| Math.abs(wanted.y - sweeper.getY()) > FLOCK_MAX_WANTED_HEIGHT
 				|| chasing && sweeper.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET)
@@ -525,8 +527,9 @@ public final class SweeperAi {
 		}
 
 		Vec3 desired = route.add(flockSteering.scale(Math.min(1.0D, distance / FLOCK_NODE_FADE_DISTANCE)));
-		double forward = Math.max(1.0D, desired.dot(route));
-		Vec3 lateral = desired.subtract(route.scale(desired.dot(route)));
+		double projection = desired.dot(route);
+		double forward = Math.max(1.0D, projection);
+		Vec3 lateral = desired.subtract(route.scale(projection));
 		double lateralLimit = forward * FLOCK_MAX_LATERAL_RATIO;
 		if (lateral.lengthSqr() > lateralLimit * lateralLimit) {
 			lateral = lateral.normalize().scale(lateralLimit);
@@ -555,26 +558,29 @@ public final class SweeperAi {
 		var visible = sweeper.getBrain().getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
 				.orElse(NearestVisibleLivingEntities.empty());
 		for (LivingEntity entity : sweeper.getBrain().getMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES).orElse(List.of())) {
-			if (!(entity instanceof Sweeper neighbor) || neighbor == sweeper || isFlockingSuppressed(neighbor)
-					|| level.getEntity(neighbor.getId()) != neighbor
+			if (neighbors >= FLOCK_MAX_NEIGHBORS) {
+				break;
+			}
+			if (!(entity instanceof Sweeper neighbor) || neighbor == sweeper
 					|| Math.abs(neighbor.getY() - sweeper.getY()) > FLOCK_NEIGHBOR_HEIGHT) {
 				continue;
 			}
 
-			Vec3 offset = sweeper.position().subtract(neighbor.position()).multiply(1.0D, 0.0D, 1.0D);
-			double distance = offset.length();
-			if (distance > FLOCK_NEIGHBOR_RADIUS || !visible.contains(neighbor)) {
+			double deltaX = sweeper.getX() - neighbor.getX();
+			double deltaZ = sweeper.getZ() - neighbor.getZ();
+			double distanceSquared = deltaX * deltaX + deltaZ * deltaZ;
+			if (distanceSquared > FLOCK_NEIGHBOR_RADIUS * FLOCK_NEIGHBOR_RADIUS
+					|| level.getEntity(neighbor.getId()) != neighbor || isFlockingSuppressed(neighbor) || !visible.contains(neighbor)) {
 				continue;
 			}
 
-			if (neighbors++ >= FLOCK_MAX_NEIGHBORS) {
-				break;
-			}
-
+			neighbors++;
+			var offset = new Vec3(deltaX, 0, deltaZ);
+			double distance = Math.sqrt(distanceSquared);
 			double separationDistance = (sweeper.getBbWidth() + neighbor.getBbWidth()) / 2.0D + FLOCK_SEPARATION_MARGIN;
 			if (distance < separationDistance) {
 				// 完全重叠时以实体 ID 选择相反方向，避免零向量令双方始终无法分离。
-				Vec3 away = offset.lengthSqr() <= FLOCK_VECTOR_EPSILON
+				Vec3 away = distanceSquared <= FLOCK_VECTOR_EPSILON
 						? new Vec3(1.0D, 0.0D, 1.0D).normalize().scale(sweeper.getId() < neighbor.getId() ? -1.0D : 1.0D)
 						: offset.scale(1.0D / distance);
 				Vec3 sideways = away.subtract(route.scale(away.dot(route)));
@@ -620,22 +626,38 @@ public final class SweeperAi {
 	}
 
 	private boolean safeFlockStep(ServerLevel level, Vec3 destination) {
-		if (!ConductorMovement.safeApproach(sweeper, destination)) {
-			return false;
-		}
+		return ConductorMovement.safeApproach(sweeper, destination)
+				&& checkFlockTerrain(sweeper.position(), sweeper.getBoundingBox(), destination,
+				pos -> level.getFluidState(pos).isEmpty()
+						&& sweeper.getPathfindingMalus(WalkNodeEvaluator.getPathTypeStatic(sweeper, pos)) == 0.0F);
+	}
 
-		Vec3 delta = destination.subtract(sweeper.position());
+	static boolean checkFlockTerrain(Vec3 origin, AABB body, Vec3 destination, Predicate<BlockPos> allowed) {
+		Vec3 delta = destination.subtract(origin);
 		int samples = Math.max(1, (int) Math.ceil(delta.length() / FLOCK_SAMPLE_DISTANCE));
+		BlockPos previousMin = null;
+		BlockPos previousMax = null;
 		for (int sample = 1; sample <= samples; sample++) {
-			Vec3 point = sweeper.position().add(delta.scale(sample / (double) samples));
-			var bounds = sweeper.getBoundingBox().move(point.subtract(sweeper.position()));
-			for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, point.y, bounds.minZ),
-					BlockPos.containing(bounds.maxX, point.y, bounds.maxZ))) {
-				if (!level.getFluidState(pos).isEmpty()
-						|| sweeper.getPathfindingMalus(WalkNodeEvaluator.getPathTypeStatic(sweeper, pos)) != 0.0F) {
+			Vec3 point = origin.add(delta.scale(sample / (double) samples));
+			var bounds = body.move(point.subtract(origin));
+			var minimum = BlockPos.containing(bounds.minX, point.y, bounds.minZ);
+			var maximum = BlockPos.containing(bounds.maxX, point.y, bounds.maxZ);
+			if (minimum.equals(previousMin) && maximum.equals(previousMax)) {
+				continue;
+			}
+
+			for (var pos : BlockPos.betweenClosed(minimum, maximum)) {
+				if (previousMin != null && pos.getY() == previousMin.getY()
+						&& pos.getX() >= previousMin.getX() && pos.getX() <= previousMax.getX()
+						&& pos.getZ() >= previousMin.getZ() && pos.getZ() <= previousMax.getZ()) {
+					continue;
+				}
+				if (!allowed.test(pos)) {
 					return false;
 				}
 			}
+			previousMin = minimum;
+			previousMax = maximum;
 		}
 
 		return true;

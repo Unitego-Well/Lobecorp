@@ -1,11 +1,17 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Integration', 'Pair', 'Providers')]
+    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds')]
     [string] $Suite = 'All',
+    [string] $LegacyWorldCopy,
     [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
+if ($LegacyWorldCopy) {
+    if ($Suite -ne 'Worlds') { throw 'LegacyWorldCopy requires -Suite Worlds' }
+    $LegacyWorldCopy = (Resolve-Path -LiteralPath $LegacyWorldCopy).Path
+    if (!(Test-Path -LiteralPath (Join-Path $LegacyWorldCopy 'level.dat') -PathType Leaf)) { throw 'Missing level.dat' }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $root
 $versions = @{}
@@ -32,8 +38,37 @@ function Invoke-Checks([string[]] $Tasks) {
 
 Push-Location -LiteralPath $root
 try {
+    $providers = @('EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipment')
+    if ($Suite -eq 'Worlds') {
+        $batch = Join-Path $root "build/independent-worlds/$([guid]::NewGuid())"
+        $build = Join-Path $workspace 'Containment/build'
+        Write-Host "World logs: $batch"
+        foreach ($mode in 'minimal', 'full') {
+            $destination = New-Item -ItemType Directory -Path (Join-Path $batch $mode) -Force
+            $tasks = @('-PheadlessGame=true')
+            if ($mode -eq 'full') {
+                $coordinates = foreach ($name in $providers) { "org.unitego:${name}:$($versions[$name])" }
+                $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
+                if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
+            }
+            $started = [DateTime]::UtcNow
+            try {
+                Invoke-Checks ($tasks + ':Containment:test')
+            } finally {
+                foreach ($path in 'minecraft-junit/logs/latest.log', 'test-results/test/TEST-org.unitego.containment.IndependentWorldTest.xml') {
+                    $file = Get-Item -LiteralPath (Join-Path $build $path) -ErrorAction SilentlyContinue
+                    if ($file -and $file.LastWriteTimeUtc -ge $started) { Copy-Item -LiteralPath $file.FullName -Destination $destination.FullName }
+                }
+            }
+            $report = [xml](Get-Content -Raw -LiteralPath (Join-Path $destination.FullName 'TEST-org.unitego.containment.IndependentWorldTest.xml'))
+            $expected = if ($mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
+            if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) { throw "Incomplete world tests: $mode" }
+            $log = Join-Path $destination.FullName 'latest.log'
+            $issues = Select-String -LiteralPath $log -Pattern 'Skipping Entity with id lobecorp:|attachment lobecorp:|Unknown registry key .*: lobecorp:|Failed to get element lobecorp:|Failed to decode .*lobecorp:'
+            if ($issues) { throw "Unresolved save data in $mode, see $log" }
+        }
+    }
     if ($Suite -in 'All', 'Providers') {
-        $providers = @('EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipment')
         foreach ($omitted in ($providers + 'none')) {
             $coordinates = foreach ($name in $providers) {
                 if ($name -ne $omitted) { "org.unitego:${name}:$($versions[$name])" }

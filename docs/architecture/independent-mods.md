@@ -16,6 +16,7 @@
 - 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.4`。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置的可选客户端适配器仅编译期引用两者；收容独立运行不需要它们。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
+- 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
 
 ## 数据包和 Java API

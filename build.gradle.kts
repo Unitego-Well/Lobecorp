@@ -94,6 +94,7 @@ val mixinExtrasCheckRuntime = sourceSets.main.get().compileClasspath.filter {
     it.name.startsWith("mixinextras-")
 }
 sourceSets.test {
+    java.srcDir("src/headless/java")
     runtimeClasspath += mixinExtrasCheckRuntime
 }
 sourceSets.named("bench") {

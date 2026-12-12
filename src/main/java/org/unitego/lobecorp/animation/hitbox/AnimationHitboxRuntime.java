@@ -2,18 +2,20 @@ package org.unitego.lobecorp.animation.hitbox;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
+import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
-import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /// 显式绑定已有命中框；位置单位为格，激活窗口单位为动画秒，右边界不包含。
 public class AnimationHitboxRuntime {
@@ -22,30 +24,53 @@ public class AnimationHitboxRuntime {
 	public static AnimationHitboxBinding bind(LcAnimationInstance animation, HitboxInstance hitbox, String bone,
 	                                          @Nullable String locator, LcTransform offset,
 	                                          double startSeconds, double endSeconds) {
+		return bind(animation, hitbox, bone, locator, offset, startSeconds, endSeconds, false);
+	}
+
+	public static AnimationHitboxBinding bind(LcAnimationInstance animation, HitboxInstance hitbox, String bone,
+	                                          @Nullable String locator, LcTransform offset,
+	                                          double startSeconds, double endSeconds, boolean scaleWithBone) {
 		if (animation.level() != hitbox.level() || hitbox.isRemoved() || animation.isStopped()
 				|| !Double.isFinite(startSeconds) || startSeconds < 0
 				|| Double.isNaN(endSeconds) || endSeconds <= startSeconds) {
-			throw new IllegalArgumentException("Invalid animation hitbox binding or time window");
+			return AnimationHitboxBinding.inactive(animation, hitbox);
 		}
 
+		var baseSize = hitbox.size();
+		boolean scaled = scaleWithBone && baseSize instanceof BoxSize;
 		var anchor = locator == null ? LcAnimationAnchor.bone(animation, bone, offset)
 				: LcAnimationAnchor.locator(animation, bone, locator, offset);
 		var target = new HitboxAnimationTarget(hitbox, Set.of(HitboxAnimationTarget.Channel.POSITION,
 				HitboxAnimationTarget.Channel.ROTATION));
-		anchor.resolve();
-		var spatial = animation.attach(target, anchor);
+		LcAttachmentBinding spatial = null;
 		try {
+			anchor.resolve();
+			spatial = animation.attach(target, anchor);
+			if (spatial.isReleased()) {
+				return AnimationHitboxBinding.inactive(animation, hitbox);
+			}
 			hitbox.setSwept(true);
 			hitbox.resetSweepHistory();
 			spatial.update();
-			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds);
+			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds, scaled);
 			binding.update();
+			var payload = new HitboxBindingPayload(hitbox.level().dimension(), hitbox.id(), animation.id(),
+					bone, locator, offset, baseSize, hitbox.template().purpose(), startSeconds, endSeconds, scaled);
+			hitbox.setClientBinding(payload);
+
 			LEVELS.computeIfAbsent(animation.level(), _ -> new ArrayList<>()).add(binding);
 			return binding;
 		} catch (RuntimeException | Error failure) {
-			spatial.release();
-			hitbox.setSwept(false);
-			throw failure;
+			if (spatial != null) {
+				spatial.release();
+				hitbox.setSwept(false);
+			}
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("Animation hitbox binding failed and was canceled: playback={}, hitbox={}, bone={}, locator={}",
+					animation.id(), hitbox.id(), bone, locator, failure);
+			return AnimationHitboxBinding.inactive(animation, hitbox);
 		}
 	}
 
@@ -56,7 +81,15 @@ public class AnimationHitboxRuntime {
 			return;
 		}
 
-		List.copyOf(bindings).forEach(AnimationHitboxBinding::update);
+		Map<LcAnimationInstance, Map<Double, LcSkeletalPose>> sampledPoses = new IdentityHashMap<>();
+		for (var binding : List.copyOf(bindings)) {
+			try {
+				binding.update(sampledPoses);
+			} catch (RuntimeException failure) {
+				binding.close();
+				Lobecorp.LOGGER.warn("Animation hitbox update failed; binding released", failure);
+			}
+		}
 		bindings.removeIf(AnimationHitboxBinding::isClosed);
 		if (bindings.isEmpty()) {
 			LEVELS.remove(level);
@@ -71,10 +104,7 @@ public class AnimationHitboxRuntime {
 	}
 
 	public static void prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level))
-				.toList().forEach(AnimationHitboxRuntime::clear);
+		ServerLevelUtil.unloadedLevels(server, LEVELS.keySet()).forEach(AnimationHitboxRuntime::clear);
 	}
 
 	public static void clear(MinecraftServer server) {

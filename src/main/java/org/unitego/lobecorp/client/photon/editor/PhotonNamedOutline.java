@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
 
 /// 复用移除前列表的原生行、拖动条和右键菜单，排序通过现有 UUID 草稿事务提交。
 public class PhotonNamedOutline extends UIElement {

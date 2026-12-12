@@ -11,6 +11,7 @@ $fixture = Join-Path $ReportRoot ('workspace-sync-fixture-' + [guid]::NewGuid().
 $source = Join-Path $fixture 'source'
 $target = Join-Path $fixture 'target'
 $cleanTarget = Join-Path $fixture 'clean-target'
+$detached = Join-Path $fixture 'detached'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $lf = [string][char]10
 function Put
@@ -53,6 +54,7 @@ try
     G $source @('init', '-b', 'dev') | Out-Null
     G $source @('config', 'user.name', 'Workspace Sync Fixture') | Out-Null
     G $source @('config', 'user.email', 'fixture@localhost') | Out-Null
+    Put (Join-Path $source '.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1') ([IO.File]::ReadAllText($sync))
     Put (Join-Path $source '.gitignore') ('.gradle/' + $lf + 'run/' + $lf)
     $config = @'
 [mcp_servers.minecraft]
@@ -112,9 +114,14 @@ approval_mode = "approve"
     Assert-That ((G $target @('status', '--porcelain')) -eq $status) 'Conflict changed status.'
     Assert-That ([IO.File]::ReadAllText((Join-Path $target 'local.txt')) -eq 'task worktree') 'Conflict overwrote worktree.'
     $passed.Add('Conflicting WIP paused before changing HEAD, index or worktree.')
+    $hook = Join-Path $source '.git/hooks/post-commit'
+    $legacy = @('#!/bin/sh', '# lobecorp-workspace-sync',
+        "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'old/sync.ps1' -SourceRoot 'old' -Apply -FromHook >> 'old/hook.log' 2>&1",
+        'exit 0', '') -join $lf
+    Put $hook $legacy
     $result = (& $sync -SourceRoot $source -Apply -InstallHook | Out-String) | ConvertFrom-Json
     Assert-That ($result.Reason.Contains('Existing pause')) 'Pause was retried automatically.'
-    Assert-That (Test-Path -LiteralPath (Join-Path $source '.git/hooks/post-commit')) 'Hook not installed.'
+    Assert-That (-not [IO.File]::ReadAllText($hook).Contains('old/')) 'Stale hook was not upgraded.'
     Put (Join-Path $source 'hook.txt') 'hook trigger'
     G $source @('add', 'hook.txt') | Out-Null
     G $source @('commit', '-m', 'fixture hook') | Out-Null
@@ -137,10 +144,44 @@ approval_mode = "approve"
     Assert-That ($cleanResult.Count -eq 1 -and $cleanResult[0].Status -eq 'Synced') 'Automatic clean sync did not finish.'
     Assert-That ([IO.File]::ReadAllText((Join-Path $cleanTarget '.codex/config.toml')).Contains('19112')) 'Automatic sync changed local port.'
     $passed.Add('Actual commit hook merged a clean secondary branch and preserved its dedicated configuration.')
+    G $source @('rm', '.codex/config.toml') | Out-Null
+    Put (Join-Path $source '.gitignore') ('.gradle/' + $lf + 'run/' + $lf + '/.codex/' + $lf)
+    G $source @('add', '.gitignore') | Out-Null
+    G $source @('commit', '-m', 'fixture local-only configuration') | Out-Null
+    G $source @('worktree', 'add', '--detach', $detached, 'HEAD') | Out-Null
+    Put (Join-Path $detached '.codex/config.toml') 'local only'
+    Put (Join-Path $detached 'staged.txt') 'local edit'
+    Put (Join-Path $source 'shared.txt') 'new source'
+    G $source @('commit', '-am', 'fixture detached preflight') | Out-Null
+    $result = (& $sync -SourceRoot $source -TargetRoots $detached -Apply -Resume -InstallHook | Out-String) | ConvertFrom-Json
+    Assert-That ($result.Status -eq 'Synced') ("Detached synchronization failed: " + $result.Reason)
+    Assert-That ((G $detached @('branch', '--show-current')) -eq '') 'Detached checkout changed branch.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $detached '.codex/config.toml')) -eq 'local only') 'Ignored configuration changed.'
+    Assert-That ((G $detached @('show', 'HEAD:shared.txt')) -eq 'new source') 'Detached checkout did not receive source.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $detached 'staged.txt')) -eq 'local edit') 'Local edit lost without tracked configuration.'
+    $passed.Add('Manual detached sync preserved ignored configuration and detached HEAD.')
+    $before = G $detached @('rev-parse', 'HEAD')
+    Put (Join-Path $detached '.codex/local.txt') 'keep ignored'
+    Put (Join-Path $source '.codex/local.txt') 'incoming'
+    G $source @('add', '-f', '.codex/local.txt') | Out-Null
+    G $source @('commit', '-m', 'fixture ignored collision') | Out-Null
+    $state = Get-Content -LiteralPath (Join-Path $source '.git/workspace-sync/latest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $collision = $state | Where-Object { $_.Target -eq $detached }
+    Assert-That ($collision.Status -eq 'Paused' -and $collision.Reason.Contains('Incoming path already exists')) 'Ignored collision did not pause.'
+    Assert-That ((G $detached @('rev-parse', 'HEAD')) -eq $before) 'Ignored collision moved HEAD.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $detached '.codex/local.txt')) -eq 'keep ignored') 'Ignored file overwritten.'
+    $passed.Add('Incoming ignored-file collision paused before modifying the checkout.')
+    $custom = $legacy + 'echo custom' + $lf
+    Put $hook $custom
+    $rejected = $false
+    try { & $sync -SourceRoot $source -TargetRoots $detached -Apply -InstallHook | Out-Null }
+    catch { $rejected = $_.Exception.Message.Contains('Existing post-commit hook retained') }
+    Assert-That ($rejected -and [IO.File]::ReadAllText($hook) -ceq $custom) 'Custom hook was not protected.'
+    $passed.Add('Custom post-commit retained even with a managed marker.')
 }
 finally
 {
-    foreach ($target in @($target, $cleanTarget))
+    foreach ($target in @($target, $cleanTarget, $detached))
     {
         if (Test-Path -LiteralPath $target)
         {

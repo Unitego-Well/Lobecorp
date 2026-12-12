@@ -110,7 +110,7 @@ RESOURCE 共享是固定加载机制，没有启动开关，也不使用 16 项�
 
 验证：首轮 48 项中 6 项失败均定位为本项目无 UV 输入未填满面角数组，已最小修复，没有放宽 Codec 校验；新增两个缺省／混合缺失回归后，8 类共 50/50 通过（加载器比较 20、资源生命周期 7、其余 23）。24 个资源全部保持复用，重载回调后全部重新读取；四个真实生产 OBJ 原文未删指令，实际检查顶点／面／三角数、部件／材质名和面角映射。IDEA 首次编译通过，修复后一次编译等待超时未作成功证据；随后统一 `benchClasses jar test` 退出码 0，重新编译、打包和测试成功。Data 退出码 0、written=0／removed=0，含缓存的 29 文件 SHA256 全部不变。备份与首轮失败／最终通过 XML 在 `build/agent-backups/20261028-model-resource-lifecycle/`。检查在保留 WIP 的工作副本上执行，未覆盖游戏视觉、性能 A/B 或 W1 全量失败基线。
 
-> 2026-10-23：当前模型由 [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java)、[PhotonModelProject](../../../src/main/java/org/unitego/lobecorp/client/photon/model/project/PhotonModelProject.java) 与原生工作区接线，高级网格／材质／骨骼采样为未完整验收的 WIP，见 [当前能力](../../records/photon/photon-workspace.md#当前能力与源码入口)。下文旧后端、测试路径、模型 LOD 与性能数字属于历史；不能据此调用已删除类。当前测试源码在 src/test/java 的 util/photon/model、util/photon/model/editor 和 client/photon/model，历史通过数不沿用。G1 未通过。
+> 2026-10-23 历史记录：当时模型由 `PhotonModelOutput`、`PhotonModelProject` 与原生工作区接线，高级网格／材质／骨骼采样未完整验收，见[当时能力](../../records/photon/photon-workspace.md#当前能力与源码入口)。这些自建模型类后来已移除，历史测试结果不能作为当前验收依据。G1 当时未通过。
 
 > 2026-10-19 当前状态：本文描述的自建模型特效实现与专用界面已移除，模型资源文件保留；含缺失类型的工程暂时拒绝加载/覆盖。 实际检查与备份见[移除实施记录](../../records/photon/photon-removal-result.md)。下文涉及已移除实现的说明仅保留为历史参考。
 
@@ -118,15 +118,15 @@ RESOURCE 共享是固定加载机制，没有启动开关，也不使用 16 项�
 
 用户选择 A：允许在禁止游戏测试期间编写默认关闭的 WP1 实验路径，G0／G1 运行验收继续挂起。本节记录实现边界；当前问题与关闭条件统一见 唯一问题清单 P11（历史引用：`docs/issues.md#本轮确认的性能问题`；本检出无此章节），不在本页另建待办。
 
-启动前显式添加 VM 参数 `-Dlobecorp.photon.packedSnapshot=true`，才由 PhotonBenchMixinPlugin（历史引用：`src/main/java/org/unitego/lobecorp/mixin/PhotonBenchMixinPlugin.java`；本检出无此文件或目录） 加载 [BufferBuilderMixin](../../../src/main/java/org/unitego/lobecorp/mixin/minecraft/client/BufferBuilderMixin.java)，并启用 [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java) 的实验回放。缺省为 false，不写入模型、特效资源或持久配置；开关属于启动时选择，不支持运行中热切换。
+当时启动前显式添加 VM 参数 `-Dlobecorp.photon.packedSnapshot=true`，才由 `PhotonBenchMixinPlugin` 加载 `BufferBuilderMixin` 并启用 `PhotonModelOutput` 的实验回放；这些实现已移除。开关当时缺省为 false，不写入模型、特效资源或持久配置，也不支持运行中热切换。
 
-实验只在 `stableFrame` 且已有 `GeometrySnapshot` 缓存命中的回放处尝试。动画求值和动态帧原写入不变，仍使用原有帧、世界矩阵、颜色与光照匹配条件。随后获用户 A 授权的稳定 cache miss 修复独立于本实验：录制当次正常提交，超限不创建记录器而直接输出、不缓存，现有缓存命中的开关保持默认关闭。[IPhotonPackedVertexSink](../../../src/main/java/org/unitego/lobecorp/client/photon/model/IPhotonPackedVertexSink.java) 借读已打包数组，不保存它；入口在任何 reserve 之前拒绝以下不支持情况：
+实验只在 `stableFrame` 且已有 `GeometrySnapshot` 缓存命中的回放处尝试。动画求值和动态帧原写入不变，仍使用原有帧、世界矩阵、颜色与光照匹配条件。随后获用户 A 授权的稳定 cache miss 修复独立于本实验：录制当次正常提交，超限不创建记录器而直接输出、不缓存，现有缓存命中的开关保持默认关闭。历史实现 `IPhotonPackedVertexSink` 借读已打包数组，不保存它；入口在任何 reserve 之前拒绝以下不支持情况：
 
 - 实际对象不是精确的原生 `BufferBuilder` 类，或 builder 已结束／已有顶点／仍有未完成属性，未满足 fresh 状态。
 - 实际模式不是 QUADS，格式不是 `PhotonPipelines.PARTICLE_FORMAT` 同一对象，或 mask、32 字节 stride、初始属性 mask 与所有元素偏移不完全匹配。
 - 源顶点含非有限浮点数，顶点数不是正的四倍数、超过 32 Ki 顶点，或 payload 长度与顶点数不符。
 
-[PhotonPackedVertexUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonPackedVertexUtil.java) 按原写入链的 byte 量化编码颜色与法线，按低 short／高 short 和 native endian 编码光照；保留位置、UV、顶点顺序及原三角形的重复末角。通过守卫后一次 reserve 加整块复制，再更新 builder 元数据；原 `Emitter.bakeJob`、build、sortQuads、Job 与 mesh／buffer 生命周期保持。返回 false 仅发生在 reserve 前，可继续旧逐顶点回放；reserve 开始后的异常直接传播，不能在已写入或偏移已改变的 builder 上回退。
+历史实现 `PhotonPackedVertexUtil` 按原写入链的 byte 量化编码颜色与法线，按低 short／高 short 和 native endian 编码光照；保留位置、UV、顶点顺序及原三角形的重复末角。通过守卫后一次 reserve 加整块复制，再更新 builder 元数据；原 `Emitter.bakeJob`、build、sortQuads、Job 与 mesh／buffer 生命周期保持。返回 false 仅发生在 reserve 前，可继续旧逐顶点回放；reserve 开始后的异常直接传播，不能在已写入或偏移已改变的 builder 上回退。
 
 packed 快照为 GC 管理的 byte[]，每组最多 1 MiB，单个输出全部候选合计最多 4 MiB。reset、强制 remove、clearParticles、invalidate 与新 Frame 会解除相应 packed 引用；不长期持有原生 buffer，也不以盲目增加 staging 初始容量替代减少逐顶点 reserve。
 

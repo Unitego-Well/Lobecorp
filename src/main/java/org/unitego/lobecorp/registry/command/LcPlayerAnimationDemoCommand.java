@@ -10,9 +10,9 @@ import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.server.level.ServerPlayer;
 import org.unitego.lobecorp.animation.demo.LcPlayerAnimationDemo;
 
-public class LcPlayerAnimationDemoCommand {
-	private static final String COMMAND_NAME = "player";
-	private static final String PLAY_COMMAND = "play";
+public interface LcPlayerAnimationDemoCommand {
+	String COMMAND_NAME = "player";
+	String PLAY_COMMAND = "play";
 
 	public static LiteralArgumentBuilder<CommandSourceStack> create() {
 		var command = Commands.literal(COMMAND_NAME)

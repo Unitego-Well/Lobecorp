@@ -2,17 +2,14 @@ package org.unitego.lobecorp.client.photon.playback;
 
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Blend;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Completion;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Parameter;
-import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.ParameterType;
+import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.*;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PhotonNamedHandleTest {
 	@Test
@@ -44,7 +41,10 @@ public class PhotonNamedHandleTest {
 		parent.parameters(Map.of("duration", List.of(30f)));
 		child.advance(0);
 		assertEquals(List.of(20f), child.parameter("duration"));
-		assertThrows(IllegalArgumentException.class, () -> child.follow("duration", child, "duration"));
+		child.follow("duration", child, "duration");
+		child.parameters(Map.of("duration", List.of(35f)));
+		child.advance(0);
+		assertEquals(List.of(20f), child.parameter("duration"));
 	}
 
 	@Test
@@ -58,16 +58,18 @@ public class PhotonNamedHandleTest {
 		handle.completeControlled();
 		assertEquals(40, handle.authoredTime(0));
 		handle.dispose();
-		assertThrows(IllegalStateException.class, () -> handle.parameters(Map.of()));
+		handle.parameters(Map.of("duration", List.of(30f)));
+		assertEquals(List.of(99f), handle.parameter("duration"));
 	}
 
 	@Test
-	public void rejectsUnknownParameterWithoutChangingCurrentValues() {
+	public void ignoresUnknownParameterAndInvalidLoopDuration() {
 		var handle = new PhotonNamedHandle(definition(), 40, 1, -1, true, false, Map.of());
 		var original = handle.parameters();
-		assertThrows(IllegalArgumentException.class, () -> handle.parameters(Map.of("missing", List.of(5f))));
+		handle.parameters(Map.of("missing", List.of(5f)));
 		assertEquals(original, handle.parameters());
-		assertThrows(IllegalArgumentException.class, () -> handle.duration(0));
+		handle.duration(0);
+		assertEquals(10, handle.clock().duration());
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.particle;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
@@ -11,16 +12,17 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import net.minecraft.client.renderer.MappableRingBuffer;
-import java.nio.ByteBuffer;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
+import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.feature.ParticleFeatureRenderer;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.render.IrisRenderBridge;
+
+import java.nio.ByteBuffer;
 
 /// 每个四边形携带独立中心与半径，同批粒子共用一次场景深度采样路径。
 public class LocalForegroundParticleState extends QuadParticleRenderState {
@@ -28,13 +30,8 @@ public class LocalForegroundParticleState extends QuadParticleRenderState {
 	private static final float RADIUS = 2.0F;
 	/// 每行容纳256个粒子的四个32位参数，避免逐粒子创建Uniform和Draw。
 	private static final int DATA_WIDTH = 1024;
-	private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
-			.withLocation(Lobecorp.id("pipeline/local_foreground_particle"))
-			.withVertexShader(Lobecorp.id("core/local_foreground_particle"))
-			.withFragmentShader(Lobecorp.id("core/local_foreground_particle"))
-			.withSampler("ForegroundCenters").withSampler("SceneDepth")
-			.withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+	private static final RenderPipeline PIPELINE = createPipeline("local_foreground_particle", false);
+	private static final RenderPipeline PIPELINE_REVERSE = createPipeline("local_foreground_particle_reverse", true);
 	private final FloatArrayList centers = new FloatArrayList();
 	private DynamicTexture data;
 
@@ -46,8 +43,8 @@ public class LocalForegroundParticleState extends QuadParticleRenderState {
 
 	@Override
 	protected void renderRotatedQuad(VertexConsumer builder, float x, float y, float z,
-	                                  float xRot, float yRot, float zRot, float wRot, float scale,
-	                                  float u0, float u1, float v0, float v1, int color, int lightCoords) {
+	                                 float xRot, float yRot, float zRot, float wRot, float scale,
+	                                 float u0, float u1, float v0, float v1, int color, int lightCoords) {
 		this.centers.add(x);
 		this.centers.add(y);
 		this.centers.add(z);
@@ -83,7 +80,7 @@ public class LocalForegroundParticleState extends QuadParticleRenderState {
 		pass.setVertexBuffer(0, buffer.get());
 		pass.setIndexBuffer(indices.getBuffer(prepared.indexCount()), indices.type());
 		pass.setUniform("DynamicTransforms", prepared.dynamicTransforms());
-		pass.setPipeline(PIPELINE);
+		pass.setPipeline(IrisRenderBridge.reverseDepth() ? PIPELINE_REVERSE : PIPELINE);
 		pass.bindTexture("ForegroundCenters", this.data.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 		for (var entry : prepared.layers().entrySet()) {
 			var texture = textures.getTexture(entry.getKey().textureAtlasLocation());
@@ -99,6 +96,18 @@ public class LocalForegroundParticleState extends QuadParticleRenderState {
 			this.data.close();
 			this.data = null;
 		}
+	}
+
+	private static RenderPipeline createPipeline(String name, boolean reverse) {
+		return RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
+				.withLocation(Lobecorp.id("pipeline/" + name))
+				.withVertexShader(Lobecorp.id("core/local_foreground_particle"))
+				.withFragmentShader(Lobecorp.id("core/local_foreground_particle"))
+				.withSampler("ForegroundCenters").withSampler("SceneDepth")
+				.withDepthStencilState(new DepthStencilState(reverse ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.LESS_THAN_OR_EQUAL, false))
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withCull(false)
+				.build();
 	}
 
 	/// 自有环形缓冲允许帧末轮换，避免每帧覆写仍在被GPU读取的顶点存储。

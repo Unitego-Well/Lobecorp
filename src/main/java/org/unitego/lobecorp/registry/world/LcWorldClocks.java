@@ -1,8 +1,8 @@
 package org.unitego.lobecorp.registry.world;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.clock.WorldClock;
 import org.unitego.lobecorp.Lobecorp;
 

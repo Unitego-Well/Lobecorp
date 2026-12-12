@@ -19,16 +19,16 @@
 | 原版粒子      | Lobecorp 注册 ParticleType、客户端 Provider，使用 SingleQuadParticle/QuadParticleRenderState 等渲染 | 粒子引擎推进 tick，粒子自身寿命或绑定条件结束；不承担伤害                           |
 | Photon        | 编辑 .fx 效果、对象层级、发射器、材质、时间轴；FXRuntime 为独立播放实例                             | emit 后由 Photon 引擎驱动；通过实例参数、停止/清理控制                              |
 | ParticleStorm | 资源驱动的粒子和当前 GeckoLib 粒子关键帧处理                                                        | 本项目复用其关键帧入口、locator 及重载流程                                          |
-| Lobecorp 桥接 | PhotonGeoEffects 将带 photon: 前缀的关键帧交给 Photon，并跟随 GeckoLib locator                      | 按 manager/controller/effect/locator 管理独立绑定；非 Photon 标记回原 ParticleStorm |
+| Lobecorp 表现 | [PhotonGeoEffect](../../../src/main/java/org/unitego/lobecorp/client/photon/runtime/PhotonGeoEffect.java) 管理原生 FX 运行实例，具体锚点由调用方更新 | 实例与所属世界、宿主代次及租约绑定，关闭时释放 |
 
 服务端技能、实体状态和命中框决定伤害、施放及结束。客户端粒子只表现同步后的结果，不再遍历目标结算第二份伤害。编辑器扩展见[Photon 编辑器](../photon/photon-editor.md)
 ，不把编辑器临时预览状态当作多人游戏协议。
 
-新增的单模型特效发射器、局部伸长、固定端点和 CPU 形状键／骨骼动画见 [Photon 模型特效](../photon/photon-model-effects.md)。它复用 Photon 材质与生命周期，原粒子发射器及 OBJ／glTF 路径保持。
+项目自建的模型特效发射器和模型动画扩展已移除，范围见[移除记录](../photon/photon-model-effects.md#2026-11-12自有模型扩展已移除)；原生 Photon 模型能力不属于此次移除对象。
 
 ## 实体前景粒子（2026-11-12）
 
-`client.particle.EntityForegroundParticles` 为可复用的半透明四边形粒子渲染入口。粒子覆盖 `extract`，调用 `super.extract(EntityForegroundParticles.state(), camera, partialTick)`，并使用半透明 Layer；不向传入的原版状态重复提交。清道夫的三种刀光共用 `SweeperStrikeParticle`，均已接入，寿命、贴图、尺寸和伤害不变。
+`client.particle.EntityForegroundParticles` 为可复用的半透明四边形粒子渲染入口。粒子覆盖 `extract`，调用 `super.extract(EntityForegroundParticles.state(), camera, partialTick)`，并使用半透明 Layer；不向传入的原版状态重复提交。清道夫的三种命中刀光使用此入口。圣宣黑白两种射击蝴蝶使用原版世界粒子的 `OPAQUE` 层，按场景深度处理遮挡。
 
 工具在 `AfterOpaqueBlocks` 保存地形深度，在 `AfterTranslucentFeatures` 使用该深度向主颜色目标绘制，刀光着色器额外采样正常场景深度：最前方可见表面距每个粒子中心不超过2格时忽略实体遮挡，超过2格时保留遮挡；不透明地形仍逐像素遮挡，半透明地形随后叠加。深度目标不替换主目标深度，也不移动粒子坐标。仅有前景粒子的帧复制深度；空闲帧与客户端世界卸载释放自有目标及顶点缓冲，窗口尺寸变化重建目标。
 
@@ -43,6 +43,16 @@
 `client.render.IrisRenderBridge` 隔离可选依赖。原生离屏方块实体预绘制与刀光绘制期间临时开启 bypass、关闭扩展顶点布局及 `safeToMultiply`，避免被Iris换成光影管线或重定向到光影FBO；正常或异常结束均恢复原状态。阴影阶段不捕获、不绘制或消费刀光状态。没有新增逐粒子Pass、深度目标或GPU回读。
 
 范围：此为最终颜色叠加兼容，不参与光影包Bloom、色调映射、景深及透明折射；透明材质的最终遮挡依赖其深度写入，不能保证与无光影的后续透明叠加外观一致。当前锁定Iris的反向深度API实现固定返回false，未宣称支持未来反向深度版本。仍受上述单层场景深度限制。Java编译与IDE错误检查通过；未启动游戏，尚未验证光影开关、切包、窗口缩放、实际GPU编译及具体光影包画面。
+
+## 紫色旋涡序列粒子（2026-11-16）
+
+`lobecorp:purple_vortex` 是一次性播放的原版精灵粒子，由 [VortexParticleTypes](../../../src/main/java/org/unitego/lobecorp/registry/particle/VortexParticleTypes.java) 和 [PurpleVortexParticle](../../../src/main/java/org/unitego/lobecorp/client/particle/PurpleVortexParticle.java) 接入现有类型注册、客户端 Provider 与 DataGen。调用示例：`/particle lobecorp:purple_vortex ~ ~1 ~ 0 0 0 0 1 force`。
+
+源 GIF 保存于 [purple_vortex.gif](../../../tools/particle-sources/purple_vortex.gif)，包含 25 帧，每帧 100 毫秒。[提取脚本](../../../tools/extract_purple_vortex.ps1) 按原始帧序、透明度与 GIF 帧清理方式合成并导出 `frame_0.png` 至 `frame_24.png`。原画布为 554×512，为保持比例而在上下各补 21 像素透明边，输出为 554×554；原有实心黑色像素与紫色像素保留。
+
+粒子每帧显示 2 tick，播放一轮共 50 tick；在游戏正常运行于 20 TPS 时对应原始 2.5 秒。画面使用相机朝向的半透明四边形、完整亮度与 2 格宽高；初始速度沿用粒子调用参数，不添加重力或碰撞。播放时间按游戏 tick 推进，低 TPS 时实际秒数会相应延长。其 SpriteSet 与数据生成均引用同一帧数声明；帧图不参与伤害或技能判定。
+
+25 张 PNG 的颜色与透明度已逐帧对照独立 GIF 解码结果；该资源检查不等于游戏中的遮挡、光照或画面验收。
 
 ## 原版粒子注册、资源和同步
 
@@ -72,7 +82,7 @@ entityId、runtimeId、startGameTime、durationTicks；[QueenConvergentParticleO
 
 [TextParticles](../../../src/main/java/org/unitego/lobecorp/particle/text/TextParticles.java) 管理服务端 Level 中可修改、非持久化的文本实例，接受 `Component` 和 `MutableComponent`，保存整体三轴旋转、单字字号、逐字顺序及单字旋转／缩放关键帧。创建和修改立即同步，每 20 tick 完整补发同 Level 全部实例；客户端本地推进逐字和动画，不创建单字实体，也不为字符添加位移动画。
 
-一个实例对应一个客户端粒子；专用 `ParticleGroup` 使用自动计算的完整文本包围范围剔除，覆盖固定排版位置、最大缩放及任意三轴旋转。字形局部顶点与一像素八方向描边在排版阶段缓存，运行时只求值单字变换，并按原字体材质提交合批几何；多图集仍需分批，八方向描边仍有额外顶点成本，未进行性能实测。文字、描边、字体资源或本地语言变化时重建相关缓存，资源重载监听经现有客户端唯一入口登记。
+一个实例对应一个客户端粒子；专用 `ParticleGroup` 使用完整文本包围范围剔除，覆盖排版位置、声明的绘制余量、最大缩放及三轴旋转。布局缓存字形与枢轴；客户端提取世界锚点和当前关键帧参数，显卡应用局部变换、淡入和轮廓。多图集、不同材质仍需分批；轮廓消耗片段采样，不再提交八份边缘网格，未进行帧率实测。字体或语言变化时重建布局；显卡材质变体随资源重载失效。
 
 本功能不注册普通 `ParticleType` 或纹理列表，不经过 Photon 编辑器；公共快照、增量／全量协议、客户端清理和已知限制见[文本展示粒子](text-particles.md)。
 
@@ -80,7 +90,7 @@ entityId、runtimeId、startGameTime、durationTicks；[QueenConvergentParticleO
 
 [DamageParticles](../../../src/main/java/org/unitego/lobecorp/particle/damage/DamageParticles.java) 在服务端伤害结算后广播一次通知；客户端以固定世界发生点逐帧投影到 GUI，只有当前客户端玩家自己的近战改用屏幕中心。文本和纹理由同一内容接口包装，寿命、同来源／同目标／同伤害类型的滑动窗口合并与对象池统一由 `ScreenParticles` 管理。
 
-此系统提交 GUI 渲染状态，不创建世界 `Particle` 或展示实体。文本复用已有字形捕获与八方向描边缓存，并按 GUI 材质聚合；动画只变换二维 pose 和透明度。配置、精确命中点来源、投影与遮挡限制以及公开调用示例见[屏幕伤害粒子](screen-damage-particles.md)。
+此系统提交 GUI 渲染状态，不创建世界 `Particle` 或展示实体。世界字幕与屏幕数字均捕获字体系统生成的正文与边缘，不再复制网格追加第二套轮廓。屏幕数字按 GUI 材质聚合，首次出现时只提亮正文。默认样式、覆盖规则和人工验收见[文字特效](text-effects.md#世界字幕与伤害数字)；配置、投影与遮挡限制见[屏幕伤害粒子](screen-damage-particles.md)。
 
 ## 女皇粒子系列
 
@@ -193,7 +203,7 @@ Order/orderInLayer 是绘制顺序配置，不是世界空间距离。先后绘�
 | Alpha                 | 覆盖/混合权重，与 RGB 和光照分开                           |
 | Blend                 | RGB 与 Alpha 分别使用源/目标因子；两组因子作用不同         |
 
-本项目的[PhotonViewDepthSortUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonViewDepthSortUtil.java)
+本项目的[PhotonViewDepthSortUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/render/PhotonViewDepthSortUtil.java)
 登记开启视深排序的发射器绘制作业，普通和实例化提交均接入。在同一 orderInLayer 的连续组内，标记槽位按视深从远到近重排；未标记槽位和不同
 Order 分组保留。
 发射器提交时计算深度，弱键映射避免跨帧强持有绘制作业及 GPU 资源；当前工具没有显式每帧清空方法，也没有按 TRANSLUCENT 层筛选登记。
@@ -234,7 +244,7 @@ Alpha 目标因子不会解决 RGB 的叠色或深度遮挡。关闭深度测试
 
 锁定 Photon 26.1.2.2 的作业在每个 stage 内先按 Order、再按发射器距离排序；不同材质/作业的整个纹理面排序不能正确表达相交几何的逐像素关系。MaterialSetting 默认 depthMask=false，Layer.Opaque 选择阶段也不自动替代材质深度设置。直接开启整张透明纹理的深度写入，会把未达到真正不透明的区域也写入缓冲，从而阻挡后方粒子。这些是源码确认的机制，不声称已定位用户每种特效文件的全部视觉问题。
 
-[PhotonOcclusionUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonOcclusionUtil.java)在发射器烘焙提交后按作业身份登记。CPU 作业使用单独 RenderType，实例化作业使用单独 Programs，防止原合批将开启/关闭配置混在一起；材质 Uniform 读取回到原 RenderType，原纹理、MaskWrite、实例位置偏移、布局和几何缓冲保留。
+[PhotonOcclusionUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/render/PhotonOcclusionUtil.java)在发射器烘焙提交后按作业身份登记。CPU 作业使用单独 RenderType，实例化作业使用单独 Programs，防止原合批将开启/关闭配置混在一起；材质 Uniform 读取回到原 RenderType，原纹理、MaskWrite、实例位置偏移、布局和几何缓冲保留。
 
 [PhotonWorldRenderStateMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/render/client/PhotonWorldRenderStateMixin.java)在原上传和 scene capture 完成后、所有主颜色绘制前调用[PhotonOcclusionDrawUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/render/PhotonOcclusionDrawUtil.java)。同一 drain 的全部标记作业先写深度，再由原顺序绘制颜色，不按 Order 分段预写；否则后绘制的前方加法颜色无法撤销已混入的后方颜色。CPU baseVertex 必须累计所有原 fast jobs，包括未标记项，才能与原 ring-buffer 上传顺序一致。
 

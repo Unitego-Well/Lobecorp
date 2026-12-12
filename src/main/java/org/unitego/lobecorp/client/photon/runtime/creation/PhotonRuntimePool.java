@@ -5,6 +5,7 @@ import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.IParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
+import org.unitego.lobecorp.Lobecorp;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -73,6 +74,7 @@ public class PhotonRuntimePool {
 	private long tick;
 	private long frame;
 	private boolean clearing;
+	private boolean clockWarning;
 
 	public PhotonRuntimePool() {
 		this(object -> object.getClass() == EmptyFXObject.class || object.getClass() == ParticleEmitter.class);
@@ -119,7 +121,7 @@ public class PhotonRuntimePool {
 			throw new IllegalStateException("特效池定义已失效。");
 		}
 
-		var lane = group.lanes.stream().filter(value -> value.statistics().idle() != 0).findFirst()
+		var lane = group.lanes.stream().filter(value -> value.hasIdle(key)).findFirst()
 				.orElseGet(() -> {
 					var value = new PhotonLeasePool<>(lifecycle);
 					group.lanes.add(value);
@@ -133,7 +135,7 @@ public class PhotonRuntimePool {
 
 			return value;
 		}, reset);
-		group.peak = Math.max(group.peak, group.lanes.stream().mapToInt(value -> value.statistics().active()).sum());
+		group.peak = Math.max(group.peak, group.lanes.stream().mapToInt(value -> value.activeCount(key)).sum());
 		return new Lease(this, lane, delegate, ++nextId);
 	}
 
@@ -155,11 +157,20 @@ public class PhotonRuntimePool {
 
 	public void pulse(long hostTick, long completedFrame) {
 		if (hostTick < tick || completedFrame < frame) {
-			throw new IllegalArgumentException("pool clock moved backwards");
+			if (!clockWarning) {
+				clockWarning = true;
+				Lobecorp.LOGGER.warn("Ignoring backward clock update in effect runtime pool: tick={}, frame={}, currentTick={}, currentFrame={}",
+						hostTick, completedFrame, tick, frame);
+			}
+			return;
 		}
 
+		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
+		if (groups.isEmpty()) {
+			return;
+		}
 		for (var entry : new ArrayList<>(groups.entrySet())) {
 			var group = entry.getValue();
 			for (var lane : new ArrayList<>(group.lanes)) {
@@ -173,12 +184,11 @@ public class PhotonRuntimePool {
 	private void trim(Object key, Group group) {
 		int kept = 0;
 		for (var lane : new ArrayList<>(group.lanes)) {
-			var stats = lane.statistics();
-			if (stats.active() != 0 || stats.quarantine() != 0) {
+			if (lane.inUse()) {
 				continue;
 			}
 
-			if (stats.idle() != 0 && !group.invalid && kept++ < group.peak) {
+			if (lane.hasIdle(key) && !group.invalid && kept++ < group.peak) {
 				continue;
 			}
 
@@ -216,6 +226,9 @@ public class PhotonRuntimePool {
 					} catch (RuntimeException | Error problem) {
 						if (failure == null) {
 							failure = problem;
+						} else if (problem instanceof Error && !(failure instanceof Error)) {
+							problem.addSuppressed(failure);
+							failure = problem;
 						} else if (failure != problem) {
 							failure.addSuppressed(problem);
 						}
@@ -229,7 +242,7 @@ public class PhotonRuntimePool {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			throw exception;
+			Lobecorp.LOGGER.warn("Effect runtime pool cleanup failed; all groups cleared", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;
@@ -272,6 +285,14 @@ public class PhotonRuntimePool {
 
 		public long id() {
 			return id;
+		}
+
+		public void stopForReuse() {
+			owner.lifecycle.stop(runtime(), true);
+		}
+
+		public void releaseStopped() {
+			pool.releaseStopped(delegate);
 		}
 
 		public boolean current() {

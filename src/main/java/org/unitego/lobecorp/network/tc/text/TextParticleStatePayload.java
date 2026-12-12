@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc.text;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -38,7 +38,7 @@ public record TextParticleStatePayload(boolean full, List<TextParticleSnapshot> 
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		TextParticleClient.apply(full, snapshots, removed);
 	}
 }

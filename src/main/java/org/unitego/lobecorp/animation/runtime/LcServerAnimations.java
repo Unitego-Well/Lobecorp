@@ -3,46 +3,101 @@ package org.unitego.lobecorp.animation.runtime;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
-import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 import java.util.function.Consumer;
 
 /// 世界只持有播放与空间绑定；目标对象仍由自身系统管理，卸载时显式释放世界引用。
 public class LcServerAnimations {
-	private static final String LEVEL_CLEARING = "Animation level is being cleared";
 	private static final Map<ServerLevel, LcServerAnimations> LEVELS = new IdentityHashMap<>();
 	private static final Map<ServerLevel, Boolean> CLEARING_LEVELS = new IdentityHashMap<>();
 	private static final Map<MinecraftServer, Boolean> CLEARING_SERVERS = new IdentityHashMap<>();
 	private final Map<UUID, LcAnimationInstance> instances = new LinkedHashMap<>();
 	private final Map<Entity, Map<UUID, LcAnimationInstance>> entityInstances = new IdentityHashMap<>();
-	private final Map<UUID, LcAnimationSnapshot> terminalSnapshots = new LinkedHashMap<>();
+	private final Map<Entity, Map<UUID, LcAnimationSnapshot>> terminalSnapshots = new IdentityHashMap<>();
 
-	public static LcAnimationInstance play(Entity entity, Identifier definitionId) {
+	public static @Nullable LcAnimationInstance play(Entity entity, Identifier definitionId) {
 		var owner = new EntityAnimationTarget(entity, Set.of(EntityAnimationTarget.Channel.POSITION));
 		return play(entity, owner, definitionId);
 	}
 
-	public static LcAnimationInstance play(Entity entity, ILcTransformTarget owner, Identifier definitionId) {
-		var level = (ServerLevel) entity.level();
-		requirePlayable(level);
+	public static @Nullable LcAnimationInstance play(Entity entity, LcAnimationDefinitionRef definition) {
+		var owner = new EntityAnimationTarget(entity, Set.of(EntityAnimationTarget.Channel.POSITION));
+		return play(entity, owner, definition);
+	}
+
+	public static @Nullable LcAnimationInstance play(Entity entity, ILcTransformTarget owner, LcAnimationDefinitionRef definition) {
+		return play(entity, owner, definition, Set.of());
+	}
+
+	public static @Nullable LcAnimationInstance playHeld(Player player, LcAnimationDefinitionRef definition,
+	                                                     InteractionHand hand, ItemStack source) {
+		return playHeld(player, definition, Set.of(LcHeldItemTrack.capture(LcHeldItemTrack.arm(player, hand), source)));
+	}
+
+	public static @Nullable LcAnimationInstance playHeld(Player player, LcAnimationDefinitionRef definition,
+	                                                     Set<LcHeldItemTrack> tracks) {
+		var owner = new EntityAnimationTarget(player, Set.of(EntityAnimationTarget.Channel.POSITION));
+		return play(player, owner, definition, tracks);
+	}
+
+	private static @Nullable LcAnimationInstance play(Entity entity, ILcTransformTarget owner,
+	                                                  LcAnimationDefinitionRef definition, Set<LcHeldItemTrack> tracks) {
+		if (!(entity.level() instanceof ServerLevel level) || !playable(level)
+				|| owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
+		var resolved = LcAnimationDefinitions.resolve(definition);
+		var content = LcGeckoResources.serverContent(resolved.modelId(), resolved.animationId());
+		var instance = new LcAnimationInstance(level, entity, owner, definition.id(), resolved, content);
+		instance.setItemTracks(tracks);
+		add(level, instance);
+		return instance;
+	}
+
+	public static @Nullable LcAnimationInstance play(Entity entity, ILcTransformTarget owner, Identifier definitionId) {
+		if (!(entity.level() instanceof ServerLevel level) || !playable(level)
+				|| owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
-		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, entity, owner, definitionId, definition, content);
 		add(level, instance);
 		return instance;
 	}
 
-	public static LcAnimationInstance play(ServerLevel level, ILcTransformTarget owner, Identifier definitionId) {
-		requirePlayable(level);
+	public static @Nullable LcAnimationInstance play(ServerLevel level, ILcTransformTarget owner, LcAnimationDefinitionRef reference) {
+		if (!playable(level) || owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
+		var definition = LcAnimationDefinitions.resolve(reference);
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
+		var instance = new LcAnimationInstance(level, null, owner, reference.id(), definition, content);
+		add(level, instance);
+		return instance;
+	}
+
+	public static @Nullable LcAnimationInstance play(ServerLevel level, ILcTransformTarget owner, Identifier definitionId) {
+		if (!playable(level) || owner.level() != level || !owner.isAvailable()) {
+			return null;
+		}
 		var definition = LcAnimationDefinitions.resolve(definitionId);
-		var content = LcAnimationResources.get(level.getServer()).resolve(definition.modelId(), definition.animationId());
+		var content = LcGeckoResources.serverContent(definition.modelId(), definition.animationId());
 		var instance = new LcAnimationInstance(level, null, owner, definitionId, definition, content);
 		add(level, instance);
 		return instance;
@@ -72,22 +127,30 @@ public class LcServerAnimations {
 
 		var current = new ArrayList<>(runtime.instances.values());
 		current.forEach(LcAnimationInstance::advance);
-		current.stream().filter(LcAnimationInstance::isStopped).forEach(instance -> {
-			if (instance.playerPolicy() != null) {
-				var snapshot = instance.snapshot();
-				if (snapshot.termination().allowsFade()) {
-					runtime.terminalSnapshots.putIfAbsent(instance.id(), snapshot);
-				}
+		for (var instance : current) {
+			if (!instance.isFullyStopped() || instance.playerPolicy() == null || !instance.termination().allowsFade()) {
+				continue;
 			}
-		});
+
+			var snapshot = runtime.snapshot(instance);
+
+			if (snapshot != null) {
+				runtime.terminalSnapshots.computeIfAbsent(instance.sourceEntity(), _ -> new LinkedHashMap<>())
+						.putIfAbsent(instance.id(), snapshot);
+			}
+		}
 		runtime.instances.values().removeIf(instance -> {
-			if (!instance.isStopped()) {
+			if (!instance.isFullyStopped()) {
 				return false;
 			}
 			runtime.removeEntityInstance(instance);
 			return true;
 		});
-		runtime.terminalSnapshots.values().removeIf(snapshot -> terminalExpired(snapshot, level.getGameTime()));
+		long tick = level.getGameTime();
+		runtime.terminalSnapshots.values().removeIf(group -> {
+			group.values().removeIf(snapshot -> terminalExpired(snapshot, tick));
+			return group.isEmpty();
+		});
 
 		if (runtime.instances.isEmpty() && runtime.terminalSnapshots.isEmpty()) {
 			LEVELS.remove(level, runtime);
@@ -104,7 +167,21 @@ public class LcServerAnimations {
 			return List.of();
 		}
 
-		return snapshots(level).stream().filter(snapshot -> snapshot.ownerEntityId() == entity.getId()).toList();
+		var runtime = LEVELS.get(level);
+		if (runtime == null) {
+			return List.of();
+		}
+
+		var snapshots = new ArrayList<LcAnimationSnapshot>();
+		var owned = runtime.entityInstances.get(entity);
+		if (owned != null) {
+			runtime.collectActive(owned.values(), snapshots);
+		}
+		var tails = runtime.terminalSnapshots.get(entity);
+		if (tails != null) {
+			collectTails(tails, level.getGameTime(), snapshots);
+		}
+		return List.copyOf(snapshots);
 	}
 
 	public static List<LcAnimationSnapshot> snapshots(ServerLevel level) {
@@ -114,12 +191,29 @@ public class LcServerAnimations {
 		}
 
 		// 帧末结算之后停止的玩家播放也要立即发送终止帧，避免先被当作失效来源硬移除。
-		var snapshots = new ArrayList<>(runtime.instances.values().stream()
-				.filter(instance -> !instance.isStopped() || instance.playerPolicy() != null)
-				.map(LcAnimationInstance::snapshot)
-				.filter(snapshot -> !snapshot.stopped() || snapshot.termination().allowsFade()).toList());
-		runtime.terminalSnapshots.values().forEach(snapshot -> snapshots.add(snapshot.atServerTick(level.getGameTime())));
+		var snapshots = new ArrayList<LcAnimationSnapshot>();
+		runtime.collectActive(runtime.instances.values(), snapshots);
+		long tick = level.getGameTime();
+		runtime.terminalSnapshots.values().forEach(tails -> collectTails(tails, tick, snapshots));
 		return List.copyOf(snapshots);
+	}
+
+	private static void collectTails(Map<UUID, LcAnimationSnapshot> tails, long tick, List<LcAnimationSnapshot> snapshots) {
+		tails.values().forEach(snapshot -> snapshots.add(snapshot.atServerTick(tick)));
+	}
+
+	private void collectActive(Collection<LcAnimationInstance> selected, List<LcAnimationSnapshot> snapshots) {
+		for (var instance : List.copyOf(selected)) {
+			if (instance.isFullyStopped() && (instance.playerPolicy() == null || !instance.termination().allowsFade())) {
+				continue;
+			}
+
+			var snapshot = snapshot(instance);
+
+			if (snapshot != null) {
+				snapshots.add(snapshot);
+			}
+		}
 	}
 
 	public static void clear(Entity entity) {
@@ -130,7 +224,7 @@ public class LcServerAnimations {
 		LcServerAnimations runtime = LEVELS.get(level);
 
 		if (runtime != null) {
-			runtime.terminalSnapshots.values().removeIf(snapshot -> snapshot.ownerEntityId() == entity.getId());
+			runtime.terminalSnapshots.remove(entity);
 			var owned = runtime.entityInstances.get(entity);
 			if (owned != null) {
 				cleanAll(new ArrayList<>(owned.values()), instance -> instance.stop(LcAnimationTermination.UNAVAILABLE));
@@ -156,9 +250,7 @@ public class LcServerAnimations {
 	}
 
 	public static List<ServerLevel> prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		var unloaded = LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level)).toList();
+		var unloaded = ServerLevelUtil.unloadedLevels(server, LEVELS.keySet());
 		cleanAll(unloaded, LcServerAnimations::clear);
 		return unloaded;
 	}
@@ -175,17 +267,15 @@ public class LcServerAnimations {
 		}
 	}
 
-	private static void requirePlayable(ServerLevel level) {
-		if (CLEARING_LEVELS.containsKey(level) || CLEARING_SERVERS.containsKey(level.getServer())) {
-			throw new IllegalStateException(LEVEL_CLEARING);
-		}
+	private static boolean playable(ServerLevel level) {
+		return !CLEARING_LEVELS.containsKey(level) && !CLEARING_SERVERS.containsKey(level.getServer());
 	}
 
 	private static void add(ServerLevel level, LcAnimationInstance instance) {
-		requirePlayable(level);
-
-		if (instance.definition().rootMotion() != null) {
-			LcAttachments.claim(level, instance.ownerTarget().identity(), instance);
+		if (!playable(level) || instance.definition().rootMotion() != null
+				&& !LcAttachments.tryClaim(level, instance.ownerTarget().identity(), instance)) {
+			instance.stop(LcAnimationTermination.UNAVAILABLE);
+			return;
 		}
 
 		var runtime = LEVELS.computeIfAbsent(level, _ -> new LcServerAnimations());
@@ -211,32 +301,46 @@ public class LcServerAnimations {
 				LEVELS.remove(level, runtime);
 			}
 
-			throw exception;
+			if (exception instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("Animation start callback failed; playback stopped: {}", instance.id(), exception);
 		}
 	}
 
-	/// 一个用户回调失败时仍释放其余实例，保留首个异常与后续清理异常。
+	/// 一个运行回调失败时记录诊断，继续释放其余实例。
 	private static <T> void cleanAll(List<T> values, Consumer<T> cleanup) {
-		Throwable failure = null;
-
 		for (T value : values) {
 			try {
 				cleanup.accept(value);
-			} catch (RuntimeException | Error exception) {
-				if (failure == null) {
-					failure = exception;
-				} else {
-					failure.addSuppressed(exception);
-				}
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("Animation cleanup callback failed", exception);
 			}
 		}
+	}
 
-		if (failure instanceof RuntimeException exception) {
-			throw exception;
-		}
+	private @Nullable LcAnimationSnapshot snapshot(LcAnimationInstance instance) {
+		try {
+			return instance.snapshot();
+		} catch (RuntimeException failure) {
+			instances.remove(instance.id());
+			removeEntityInstance(instance);
+			var tails = terminalSnapshots.get(instance.sourceEntity());
+			if (tails != null) {
+				tails.remove(instance.id());
+				if (tails.isEmpty()) {
+					terminalSnapshots.remove(instance.sourceEntity());
+				}
+			}
 
-		if (failure instanceof Error error) {
-			throw error;
+			try {
+				instance.stop(LcAnimationTermination.UNAVAILABLE);
+			} catch (RuntimeException cleanup) {
+				failure.addSuppressed(cleanup);
+			}
+
+			Lobecorp.LOGGER.warn("Failed to create animation snapshot; playback removed: {}", instance.id(), failure);
+			return null;
 		}
 	}
 

@@ -4,77 +4,58 @@ import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
+import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
-import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.LayerHistory;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
+import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.MappedPlayback;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.ModelHistory;
+import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 
 import java.util.*;
 
 /// 原链单次执行并记录明确阶段增量；每层完成自身贡献后，才按优先级叠加和过渡。
 public class LcPlayerPoseBridge {
-	private static final List<String> BODY_PARTS = List.of("head", "body", "right_arm", "left_arm", "right_leg", "left_leg");
 	private static final Set<ArmPose> VANILLA_ARM_POSES = Set.of(ArmPose.EMPTY, ArmPose.ITEM, ArmPose.BLOCK,
 			ArmPose.BOW_AND_ARROW, ArmPose.THROW_TRIDENT, ArmPose.CROSSBOW_CHARGE, ArmPose.CROSSBOW_HOLD,
 			ArmPose.SPYGLASS, ArmPose.TOOT_HORN, ArmPose.BRUSH, ArmPose.SPEAR);
-	// 公共骨架脚底原点转换为原版头顶原点，并抵消渲染器的 Y/Z 翻转。
-	private static final double VANILLA_MODEL_HEIGHT = 24.0 / 16;
 	// 与锁定的 26.1.2 AnimationUtils.bobModelPart 完全一致，不重复调用可能被扩展的原生方法。
 	private static final float BOB_Z_FREQUENCY = 0.09F;
 	private static final float BOB_X_FREQUENCY = 0.067F;
 	private static final float BOB_AMPLITUDE = 0.05F;
-	private static final ThreadLocal<ArrayDeque<Scope>> SCOPES = ThreadLocal.withInitial(ArrayDeque::new);
+	private static final PartPose ITEM_NEUTRAL = LcPlayerModelPose.pose(LcTransform.identity());
 
 	public static Scope open(PlayerModel model, AvatarRenderState state) {
-		var scope = new Scope(model, LcPlayerAnimationRuntime.frame(state));
-		SCOPES.get().push(scope);
-		return scope;
+		return new Scope(model, state, LcPlayerAnimationRuntime.frame(state));
 	}
 
-	public static boolean isOutsideCurrentModel(Object model) {
-		var scope = current();
-		return scope == null || scope.model != model;
+	public static @Nullable Scope current(HumanoidRenderState state, Object model) {
+		var scope = state.getGeckolibData(LcDataTickets.PLAYER_POSE_SCOPE);
+		return scope != null && scope.model == model && scope.active() ? scope : null;
 	}
 
-	public static void resetCompleted() {
-		phase(LcPlayerAnimationSources.VANILLA_LOOK);
-	}
-
-	public static void phase(Identifier source) {
-		var scope = current();
-		if (scope == null || !scope.active()) {
-			return;
-		}
-
+	public static void phase(Scope scope, Identifier source) {
 		scope.endPhase();
 		scope.source = source;
 		scope.before = LcPlayerModelPose.capture(scope.model);
 	}
 
-	public static void endPhase() {
-		var scope = current();
-		if (scope != null) {
-			scope.endPhase();
-		}
-	}
-
-	public static void swimPhase() {
-		phase(LcPlayerAnimationSources.VANILLA_MOVEMENT);
-	}
-
-	public static void operation(Identifier source, Runnable operation) {
-		var scope = current();
-		if (scope == null || !scope.active()) {
+	public static void operation(@Nullable Scope scope, Identifier source, Runnable operation) {
+		if (scope == null) {
 			operation.run();
 			return;
 		}
@@ -92,12 +73,7 @@ public class LcPlayerPoseBridge {
 		return VANILLA_ARM_POSES.contains(pose) ? LcPlayerAnimationSources.VANILLA_ITEM : LcPlayerAnimationSources.NEO_ARM_POSE;
 	}
 
-	public static void idleSource(float ageInTicks) {
-		var scope = current();
-		if (scope == null || !scope.active()) {
-			return;
-		}
-
+	public static void idleSource(Scope scope, float ageInTicks) {
 		scope.endPhase();
 		var reference = LcPlayerModelPose.initial(scope.model);
 		var values = new LinkedHashMap<>(reference.parts());
@@ -115,84 +91,90 @@ public class LcPlayerPoseBridge {
 
 	public static void finish(Scope scope) {
 		scope.endPhase();
-		if (scope.frame == null || scope.history == null) {
+		if (scope.frame == null || scope.history == null || !scope.active()) {
 			return;
 		}
 
 		var history = scope.history;
 		if (history.frame == scope.frame && history.displayed != null) {
-			history.displayed.apply(scope.model);
+			apply(scope, history.displayed);
 			return;
 		}
 
-		var reference = LcPlayerModelPose.initial(scope.model);
-		var result = LcPlayerModelPose.capture(scope.model);
-		var ids = scope.frame.layers().stream().map(layer -> layer.frame().snapshot().instanceId()).toList();
-		history.layers.keySet().retainAll(ids);
+		var reference = withItems(LcPlayerModelPose.initial(scope.model));
+		var lower = withItems(LcPlayerModelPose.capture(scope.model));
+		var inputs = new ArrayList<LcPlayerAnimationMixer.Input>();
+		var changed = new ArrayList<LcPlayerPoseFrame.Layer>();
+		var playbacks = new HashMap<UUID, MappedPlayback>();
 		for (var layer : scope.frame.layers()) {
-			var previous = history.layers.get(layer.frame().snapshot().instanceId());
-			var mapped = mapped(reference, layer, previous);
-			var target = sources(scope, layer.policy(), mapped);
-			var contribution = contribution(layer, previous, target, mapped, result, reference);
-			var evaluated = contribution.displayed().evaluate(result, reference);
-			result = evaluated.pose();
-			contribution = new LayerHistory(contribution.revision(), contribution.stopped(), evaluated.origin(),
-					evaluated.displayed(), contribution.replacement(), contribution.mapped(), contribution.base());
-			var snapshot = layer.frame().snapshot();
+			var playback = layer.frame();
+			var snapshot = playback.snapshot();
+			var previous = history.playbacks.get(snapshot.instanceId());
+			var skeleton = LcGeckoResources.skeleton(snapshot.content());
+			var mapped = mapped(reference, layer, previous, skeleton);
+			var target = sources(scope, layer.policy(), mapped, reference);
+			var parts = new LinkedHashMap<>(target.parts());
+			var channels = new LinkedHashMap<>(layer.channels());
+			addItem(layer, scope.state.rightHandItemStack, HumanoidArm.RIGHT, skeleton, parts, channels);
+			addItem(layer, scope.state.leftHandItemStack, HumanoidArm.LEFT, skeleton, parts, channels);
+			inputs.add(new LcPlayerAnimationMixer.Input(snapshot.instanceId(), snapshot.playbackRevision(), snapshot.stopped(),
+					playback.fadeInProgress(), playback.fadeOutProgress(), new LcPlayerModelPose(parts), layer.policy(),
+					channels, layer.boneWeights()));
+			playbacks.put(snapshot.instanceId(), new MappedPlayback(snapshot.playbackRevision(), snapshot.stopped(), mapped));
 			if (LcAnimationDebugUtil.isEnabled() && (previous == null
 					|| previous.revision() != snapshot.playbackRevision() || previous.stopped() != snapshot.stopped())) {
-				LcAnimationDebugUtil.modelLayer(snapshot, scope.model, layer.frame().timeSeconds(),
-						layer.frame().fadeInProgress(), layer.frame().fadeOutProgress(),
-						result.parts().get("right_arm"), result.parts().get("head"));
+				changed.add(layer);
 			}
-
-			history.layers.put(layer.frame().snapshot().instanceId(), contribution);
 		}
 
+		var result = history.mixer.mix(lower, reference, inputs, scope.frame.renderTick(), history.changedItemBones(scope.state));
+		for (var layer : changed) {
+			boolean stopped = layer.frame().snapshot().stopped();
+			double progress = history.mixer.progress(layer.policy().layer());
+			LcAnimationDebugUtil.modelLayer(layer.frame().snapshot(), scope.model, layer.frame().timeSeconds(),
+					stopped ? 1 : progress, stopped ? progress : 0, result.parts().get("right_arm"), result.parts().get("head"));
+		}
+		history.playbacks.clear();
+		history.playbacks.putAll(playbacks);
 		history.displayed = result;
 		history.frame = scope.frame;
-		result.apply(scope.model);
+		apply(scope, result);
+		if (!scope.frame.active() && !history.mixer.active()) {
+			LcPlayerAnimationRuntime.releaseModel(scope.frame, scope.model);
+		}
 	}
 
-	private static LayerHistory contribution(LcPlayerPoseFrame.Layer layer, @Nullable LayerHistory previous,
-	                                         LcPlayerModelPose target, LcPlayerModelPose mapped,
-	                                         LcPlayerModelPose base, LcPlayerModelPose reference) {
-		var playback = layer.frame();
-		var snapshot = playback.snapshot();
-		var settings = layer.policy().transitions();
-		boolean continuing = previous != null && previous.revision() == snapshot.playbackRevision()
-				&& previous.stopped() == snapshot.stopped();
-		var direct = LcPlayerPoseContribution.of(target, layer.policy(),
-				continuing ? previous.displayed() : null);
-		LcPlayerPoseContribution origin;
-		LcPlayerPoseContribution displayed;
-		boolean replacement = false;
-		if (snapshot.stopped()) {
-			origin = previous == null ? LcPlayerPoseContribution.blend(LcPlayerPoseContribution.identity(), direct,
-					playback.fadeInProgress(), settings.fadeInTransitionMode(), settings.fadeInRotationTransitionMode())
-					: previous.stopped() ? previous.origin() : previous.displayed().freeze(previous.base(), reference);
-			origin = origin.freeze(base, reference);
-			displayed = LcPlayerPoseContribution.blend(origin, LcPlayerPoseContribution.identity(),
-					playback.fadeOutProgress(), settings.fadeOutTransitionMode(), settings.fadeOutRotationTransitionMode(),
-					continuing ? previous.displayed() : null);
-		} else {
-			boolean changed = previous != null && (previous.revision() != snapshot.playbackRevision() || previous.stopped());
-			origin = previous == null ? LcPlayerPoseContribution.identity()
-					: changed ? previous.displayed().freeze(previous.base(), reference) : previous.origin();
-			replacement = changed || previous != null && previous.replacement();
-			displayed = LcPlayerPoseContribution.blend(origin, direct, playback.fadeInProgress(),
-					replacement ? settings.animationTransitionMode() : settings.fadeInTransitionMode(),
-					replacement ? settings.rotationTransitionMode() : settings.fadeInRotationTransitionMode(),
-					continuing ? previous.displayed() : null);
-			if (playback.fadeInProgress() >= 1) {
-				origin = direct;
-			}
+	private static void apply(Scope scope, LcPlayerModelPose pose) {
+		pose.apply(scope.model);
+		scope.state.addGeckolibData(LcDataTickets.PLAYER_COMPOSED_POSE, pose);
+	}
+
+	private static LcPlayerModelPose withItems(LcPlayerModelPose pose) {
+		var parts = new LinkedHashMap<>(pose.parts());
+		parts.put(LcPlayerItemTransform.bone(HumanoidArm.RIGHT), ITEM_NEUTRAL);
+		parts.put(LcPlayerItemTransform.bone(HumanoidArm.LEFT), ITEM_NEUTRAL);
+		return new LcPlayerModelPose(parts);
+	}
+
+	private static void addItem(LcPlayerPoseFrame.Layer layer, ItemStack stack, HumanoidArm arm, LcSkeleton skeleton,
+	                            Map<String, PartPose> parts, Map<String, Set<Channel>> channels) {
+		var bone = LcPlayerItemTransform.bone(arm);
+		if (channels.getOrDefault(bone, Set.of()).isEmpty() || !layer.policy().includesBone(bone)) {
+			return;
 		}
 
-		return new LayerHistory(snapshot.playbackRevision(), snapshot.stopped(), origin, displayed, replacement, mapped, base);
+		if (layer.frame().snapshot().itemTracks().stream().noneMatch(track -> track.matches(arm, stack))) {
+			channels.remove(bone);
+			return;
+		}
+
+		var correction = LcPlayerItemTransform.correction(skeleton, layer.pose(), bone, arm == HumanoidArm.LEFT);
+		parts.put(bone, LcPlayerModelPose.pose(correction));
+		channels.put(bone, Set.of(Channel.values()));
 	}
 
-	private static LcPlayerModelPose sources(Scope scope, LcPlayerAnimationPolicy policy, LcPlayerModelPose mapped) {
+	private static LcPlayerModelPose sources(Scope scope, LcPlayerAnimationPolicy policy, LcPlayerModelPose mapped,
+	                                         LcPlayerModelPose reference) {
 		var result = mapped;
 		for (var stage : scope.stages) {
 			double weight = policy.sourceWeight(stage.source());
@@ -202,13 +184,15 @@ public class LcPlayerPoseBridge {
 			}
 		}
 
-		for (var entry : Objects.requireNonNull(scope.frame).externalSources().entrySet()) {
+		if (scope.frame == null) {
+			return result;
+		}
+		for (var entry : scope.frame.externalSources().entrySet()) {
 			double weight = policy.sourceWeight(entry.getKey());
 			if (weight <= 0) {
 				continue;
 			}
 
-			var reference = LcPlayerModelPose.initial(scope.model);
 			var values = new LinkedHashMap<>(reference.parts());
 			entry.getValue().bones().forEach((name, delta) -> {
 				var part = values.get(name);
@@ -228,28 +212,32 @@ public class LcPlayerPoseBridge {
 	}
 
 	private static LcPlayerModelPose mapped(LcPlayerModelPose initial, LcPlayerPoseFrame.Layer layer,
-	                                        @Nullable LayerHistory previous) {
-		var skeleton = LcClientAnimationResources.skeleton(layer.frame().snapshot().content());
+	                                        @Nullable MappedPlayback previous, LcSkeleton skeleton) {
+		var rig = Objects.requireNonNull(skeleton.playerRig() == null
+				? LcClientAnimationResources.playerRig() : skeleton.playerRig(), "玩家骨架缺少动画映射");
+		var bodyBones = rig.bodyBones();
+		var modelHeight = rig.modelHeight();
 		var values = new LinkedHashMap<>(initial.parts());
 		var rootBind = LcPlayerModelPose.transform(initial.parts().get("root"));
 		var root = skeleton.bones().containsKey("root")
-				? deformation(skeleton.boneTransform(layer.pose(), "root", LcTransform.identity()),
-				skeleton.boneTransform(LcSkeletalPose.empty(), "root", LcTransform.identity())).compose(rootBind)
-				: rootBind;
-		values.put("root", LcPlayerModelPose.pose(root));
+				? deformation(skeleton.boneMatrix(layer.pose(), "root", LcTransform.identity()),
+				skeleton.boneMatrix(LcSkeletalPose.empty(), "root", LcTransform.identity()), modelHeight)
+				.mul(rootBind.matrix())
+				: rootBind.matrix();
+		values.put("root", LcPlayerModelPose.pose(LcTransform.fromMatrix(root)));
 		var effectiveRoot = initial.blend(new LcPlayerModelPose(values),
 				(bone, channel) -> selected(layer.policy(), bone, channel) ? 1.0 : 0.0,
 				layer.policy().transitions().rotationTransitionMode()).parts().get("root");
 		var inverseRoot = LcPlayerModelPose.transform(effectiveRoot).matrix().invert();
-		for (var bone : BODY_PARTS) {
-			if (!skeleton.bones().containsKey(bone)) {
+		for (var bone : bodyBones) {
+			if (!skeleton.bones().containsKey(bone) || !initial.parts().containsKey(bone)) {
 				continue;
 			}
 
 			var bind = LcPlayerModelPose.transform(initial.parts().get(bone));
-			var delta = deformation(skeleton.boneTransform(layer.pose(), bone, LcTransform.identity()),
-					skeleton.boneTransform(LcSkeletalPose.empty(), bone, LcTransform.identity()));
-			var world = delta.matrix().mul(rootBind.matrix()).mul(bind.matrix());
+			var delta = deformation(skeleton.boneMatrix(layer.pose(), bone, LcTransform.identity()),
+					skeleton.boneMatrix(LcSkeletalPose.empty(), bone, LcTransform.identity()), modelHeight);
+			var world = delta.mul(rootBind.matrix()).mul(bind.matrix());
 			values.put(bone, LcPlayerModelPose.pose(LcTransform.fromMatrix(new Matrix4d(inverseRoot).mul(world))));
 		}
 
@@ -260,7 +248,7 @@ public class LcPlayerPoseBridge {
 
 		values = new LinkedHashMap<>(result.parts());
 		for (var bone : skeleton.bones().keySet()) {
-			if ((bone.equals("root") || BODY_PARTS.contains(bone)) && values.containsKey(bone)
+			if ((bone.equals("root") || bodyBones.contains(bone)) && values.containsKey(bone)
 					&& directAngles(skeleton, layer.pose(), bone, layer.policy())) {
 				var part = values.get(bone);
 				var bind = initial.parts().get(bone);
@@ -296,22 +284,14 @@ public class LcPlayerPoseBridge {
 		return true;
 	}
 
-	private static LcTransform deformation(LcTransform animated, LcTransform bind) {
-		var basis = new Matrix4d().translation(0, VANILLA_MODEL_HEIGHT, 0).scale(1, -1, -1);
-		var delta = animated.matrix().mul(bind.matrix().invert());
-		return LcTransform.fromMatrix(new Matrix4d(basis).mul(delta).mul(new Matrix4d(basis).invert()));
+	private static Matrix4d deformation(Matrix4dc animated, Matrix4dc bind, double modelHeight) {
+		var basis = new Matrix4d().translation(0, modelHeight, 0).scale(1, -1, -1);
+		var delta = new Matrix4d(animated).mul(new Matrix4d(bind).invert());
+		return new Matrix4d(basis).mul(delta).mul(new Matrix4d(basis).invert());
 	}
 
 	private static boolean selected(LcPlayerAnimationPolicy policy, String bone, Channel channel) {
 		return policy.includesBone(bone) && policy.includesChannel(channel);
-	}
-
-	private static @Nullable Scope current() {
-		return SCOPES.get().peek();
-	}
-
-	public static void clear() {
-		SCOPES.remove();
 	}
 
 	private record NativeStage(Identifier source, LcPlayerModelPose before, LcPlayerModelPose after) {
@@ -319,40 +299,31 @@ public class LcPlayerPoseBridge {
 
 	public static class Scope {
 		private final PlayerModel model;
+		private final AvatarRenderState state;
 		private final @Nullable LcPlayerPoseFrame frame;
 		private final @Nullable ModelHistory history;
 		private final List<NativeStage> stages = new ArrayList<>();
 		private @Nullable Identifier source;
 		private @Nullable LcPlayerModelPose before;
 
-		private Scope(PlayerModel model, @Nullable LcPlayerPoseFrame frame) {
+		private Scope(PlayerModel model, AvatarRenderState state, @Nullable LcPlayerPoseFrame frame) {
 			this.model = model;
+			this.state = state;
 			this.frame = frame;
-			this.history = frame == null || !frame.active() ? null : LcPlayerAnimationRuntime.modelHistory(frame, model);
+			this.history = frame == null ? null : LcPlayerAnimationRuntime.modelHistory(frame, model);
 		}
 
 		private boolean active() {
-			return frame != null && frame.active();
+			return frame != null && (frame.active() || history != null && history.mixer.active());
 		}
 
-		private void endPhase() {
+		public void endPhase() {
 			if (source != null && before != null && active()) {
 				stages.add(new NativeStage(source, before, LcPlayerModelPose.capture(model)));
 			}
 
 			source = null;
 			before = null;
-		}
-
-		public void close() {
-			var scopes = SCOPES.get();
-			if (scopes.peek() == this) {
-				scopes.pop();
-			}
-
-			if (scopes.isEmpty()) {
-				SCOPES.remove();
-			}
 		}
 	}
 }

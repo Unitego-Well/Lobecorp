@@ -3,6 +3,8 @@ package org.unitego.lobecorp.mixin.photon.editor.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.registry.LDLRegistry;
+import com.lowdragmc.photon.gui.editor.view.timeline.TrackType;
 import com.lowdragmc.photon.client.fx.timeline.Clip;
 import com.lowdragmc.photon.client.fx.timeline.Marker;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
@@ -19,14 +21,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.client.photon.editor.*;
-import org.unitego.lobecorp.util.photon.clipboard.PhotonKeyClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonSubClipboardUtil;
-import org.unitego.lobecorp.util.photon.clipboard.PhotonSystemClipboardUtil;
+import org.unitego.lobecorp.client.photon.editor.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.util.photon.clipboard.PhotonTimelineClipboardUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTimelineUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonTimelineStateUtil;
 
 import java.util.*;
+import java.util.stream.StreamSupport;
 
 
 @Mixin(FXTimelineView.class)
@@ -76,6 +78,13 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 	@Final
 	private ScrollerView rightScroller;
 
+	@WrapOperation(method = "openAddTrackMenu", at = @At(value = "INVOKE", target = "Lcom/lowdragmc/lowdraglib2/registry/LDLRegistry$String;iterator()Ljava/util/Iterator;"))
+	private Iterator<TrackType> lobecorp$mainTrackTypes(LDLRegistry.String<TrackType> registry, Operation<Iterator<TrackType>> original) {
+		Iterable<TrackType> types = () -> original.call(registry);
+		return StreamSupport.stream(types.spliterator(), false).filter(type -> !type.name().equals("lobecorp_child_animation")
+				&& !type.name().equals("lobecorp_animation_call")).iterator();
+	}
+
 	@Inject(method = "copySelection", at = @At("RETURN"))
 	private void lobecorp$isolateClipboard(CallbackInfo ci) {
 		if (!(fxEditor instanceof PhotonEffectEditor)) {
@@ -84,12 +93,10 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 
 		if (clipboardKind == 1) {
 			clipboardTracks.clear();
-			PhotonKeyClipboardUtil.clear(fxEditor);
 		} else if (clipboardKind == 2) {
 			clipboardClips.clear();
-			PhotonKeyClipboardUtil.clear(fxEditor);
 		}
-		if (clipboardKind == 1 && PhotonKeyClipboardUtil.systemEnabled(fxEditor)) {
+		if (clipboardKind == 1) {
 			try {
 				PhotonTimelineClipboardUtil.copyClips((TimelineContext) this);
 			} catch (RuntimeException _) {
@@ -105,19 +112,16 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 		}
 
 		clipboardClips.clear();
-		PhotonKeyClipboardUtil.clear(fxEditor);
-		if (PhotonKeyClipboardUtil.systemEnabled(fxEditor)) {
-			try {
-				PhotonTimelineClipboardUtil.copyTracks((TimelineContext) this, tracks);
-			} catch (RuntimeException _) {
-				PhotonTimelineClipboardUtil.invalid((TimelineContext) this);
-			}
+		try {
+			PhotonTimelineClipboardUtil.copyTracks((TimelineContext) this, tracks);
+		} catch (RuntimeException _) {
+			PhotonTimelineClipboardUtil.invalid((TimelineContext) this);
 		}
 	}
 
 	@Inject(method = "pasteClipboard", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$pasteSystem(CallbackInfo ci) {
-		if (!PhotonKeyClipboardUtil.systemEnabled(fxEditor)) {
+		if (!(fxEditor instanceof PhotonEffectEditor)) {
 			return;
 		}
 
@@ -128,18 +132,23 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 			return;
 		}
 
-		ci.cancel();
 		if (PhotonSystemClipboardUtil.CLIPS.equals(kind) || PhotonSystemClipboardUtil.TRACKS.equals(kind)) {
+			ci.cancel();
 			int index = fxEditor.runtime == null ? 0 : PhotonEditorTimelineUtil.of(view).tracks().size();
 			PhotonTimelineClipboardUtil.paste(view, selectedTrack, index, PhotonSystemClipboardUtil.CLIPS.equals(kind));
 		} else if (PhotonSystemClipboardUtil.hasContent()) {
+			ci.cancel();
 			PhotonTimelineClipboardUtil.invalid(view);
 		}
 	}
 
 	@Inject(method = "pasteTracks", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$pasteSystemTracks(int index, CallbackInfo ci) {
-		if (!PhotonKeyClipboardUtil.systemEnabled(fxEditor)) {
+		if (!(fxEditor instanceof PhotonEffectEditor)) {
+			return;
+		}
+
+		if (!PhotonSystemClipboardUtil.hasContent()) {
 			return;
 		}
 
@@ -149,7 +158,7 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 
 	@WrapOperation(method = {"openAddTrackMenu", "openTrackMenu"}, at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"))
 	private boolean lobecorp$systemPasteMenu(List<?> instance, Operation<Boolean> original) {
-		if (instance == clipboardTracks && PhotonKeyClipboardUtil.systemEnabled(fxEditor)) {
+		if (instance == clipboardTracks && fxEditor instanceof PhotonEffectEditor && PhotonSystemClipboardUtil.hasContent()) {
 			return !PhotonSystemClipboardUtil.TRACKS.equals(PhotonSystemClipboardUtil.kind());
 		}
 

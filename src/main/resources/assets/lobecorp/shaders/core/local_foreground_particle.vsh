@@ -15,6 +15,7 @@ out vec2 texCoord0;
 out vec4 vertexColor;
 flat out vec4 foregroundCenter;
 flat out mat4 inverseProjection;
+flat out float depthSign;
 float centerWord(int index) {
     int width = textureSize(ForegroundCenters, 0).x;
     uvec4 bytes = uvec4(round(texelFetch(ForegroundCenters, ivec2(index % width, index / width), 0) * 255.0));
@@ -29,4 +30,5 @@ void main() {
     int first = (gl_VertexID / 4) * 4;
     foregroundCenter = vec4((ModelViewMat * vec4(centerWord(first), centerWord(first + 1), centerWord(first + 2), 1.0)).xyz, centerWord(first + 3));
     inverseProjection = inverse(ProjMat);
+    depthSign = ProjMat[2][2] > 0.0 ? -1.0 : 1.0;
 }

@@ -5,11 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientPose;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import com.zhongbai233.bench.api.neoforge.client.BenchPoseHold;
+import com.zhongbai233.bench.api.neoforge.client.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
@@ -18,6 +14,8 @@ import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -64,7 +62,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 	public Sweeper30RenderScenario(boolean noAi) {
 		this.noAi = noAi;
 		id = noAi ? LobecorpBenchConfig.SWEEPER30_NOAI_SCENARIO : LobecorpBenchConfig.SWEEPER30_AI_SCENARIO;
-		sparkArtifact = (noAi ? "sweeper30-noai" : "sweeper30-ai") + "-profile.txt";
+		sparkArtifact = (noAi ? "sweeper30-noai" : "sweeper30-ai") + ".sparkprofile";
 	}
 
 	@Override
@@ -96,7 +94,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 			int z = gridOrigin.getZ() + index / columns * GRID_SPACING;
 			int variant = index % SweeperVariant.values().length;
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:sweeper30:" + context.seed() + ":" + noAi + ":" + index)
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					.getBytes(StandardCharsets.UTF_8));
 			specs.add(new BenchServerWorkload.Spec(uuid, x, z, noAi ? 0 : 32, level -> {
 				var sweeper = new Sweeper(OrdealEntityTypes.SWEEPER.get(), level);
 				sweeper.setVariant(SweeperVariant.values()[variant]);
@@ -179,7 +177,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}
@@ -321,7 +319,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 			if (!value.get("cleanup_complete").getAsBoolean()) {
 				throw new IllegalStateException("清道夫30环境探针清理未完成，详见环境制品");
 			}
-		} catch (java.io.IOException exception) {
+		} catch (IOException exception) {
 			throw new IllegalStateException("无法保存清道夫30基准环境", exception);
 		} finally {
 			environment = null;

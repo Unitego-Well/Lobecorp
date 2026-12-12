@@ -3,45 +3,34 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.zhongbai233.bench.api.neoforge.client.BenchCaptureOptions;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientPose;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import com.zhongbai233.bench.api.neoforge.client.BenchPoseHold;
+import com.zhongbai233.bench.api.neoforge.client.*;
+import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.gamerules.GameRules;
-import net.irisshaders.iris.Iris;
-import net.irisshaders.iris.api.v0.IrisApi;
-import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
-import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAmbient;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeLodSelection;
 import org.unitego.lobecorp.client.horde.HordeParticleSamples;
-import org.unitego.lobecorp.client.horde.HordeRenderMetrics;
+import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
+import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
-import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -50,7 +39,7 @@ import java.util.function.Consumer;
 @SuppressWarnings("resource")
 public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	public static final String ID = "lobecorp.horde-tide-acceptance";
-	// 运行器另有 3600 tick 硬限制；此超时包含截图排队和 Spark 上传等待。
+	// 运行器另有 3600 tick 硬限制；此超时包含截图排队和 Spark 本地保存等待。
 	public static final Duration PHASE_TIMEOUT = Duration.ofMinutes(3);
 	private static final int SEGMENT_TICKS = 320;
 	// 截图至少间隔 5 秒，每段仅保留低频画面证据。
@@ -96,12 +85,11 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	private boolean clientNoGravity;
 	private boolean clientInvulnerable;
 	private boolean playerSaved;
-	private boolean stageOwned;
+	private HordeDrawCapture draws;
 	private boolean sparkStarted;
 	private boolean stopped;
 	private boolean complete;
-	private long sequence;
-	private long failureBaseline;
+	private final Map<UUID, Long> sequences = new HashMap<>();
 	private long firstFrame;
 	private long requestTick;
 	private long measureStart;
@@ -156,11 +144,8 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		enabledSaved = true;
 		HordeVisualConfig.ENABLED.set(true);
 		visualSettings = visualSettings();
-		failureBaseline = HordeRenderMetrics.failureSequence();
 		environment = new HordeBenchmarkEnvironment();
-		HordeRenderMetrics.start(context.resultDirectory().resolve("artifacts/tide-acceptance/stages.jsonl"),
-				false, HordeRenderMetrics.GpuMode.FULL_STAGE_SUM);
-		stageOwned = true;
+		draws = HordeDrawCapture.start(null);
 		serverWork = onServer(context, level -> {
 			if (!(level.getPlayerByUUID(context.player().getUUID()) instanceof ServerPlayer player)) {
 				throw new IllegalStateException("找不到集成服务端玩家");
@@ -296,7 +281,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 				failure.addSuppressed(stopFailure);
 			}
 			try {
-				HordeRenderMetrics.phase(HordeRenderMetrics.Phase.TEARDOWN);
 				if (screenshot != null) {
 					screenshot.cancel(false);
 					screenshot = null;
@@ -310,9 +294,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	}
 
 	private BenchClientStepResult waitForFailedSpark(BenchClientContext context) throws Exception {
-		// 此状态不读取或恢复焦点、不再取证；仅保留客户端等待本次异步上传。
+		// 此状态不读取或恢复焦点、不再取证；仅保留客户端等待本次异步保存。
 		try {
-			BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+			BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 		} catch (Throwable failure) {
 			if (!captureFailureAttached) {
 				pendingFailure.addSuppressed(failure);
@@ -323,7 +307,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw pendingException();
 		}
 		if (++failureSparkWait >= SPARK_TIMEOUT) {
-			pendingFailure.addSuppressed(new IllegalStateException("原始验收失败后，Spark 上传在 600 tick 内未返回链接"));
+			pendingFailure.addSuppressed(new IllegalStateException("原始验收失败后，Spark 本地采样在 600 tick 内未完成"));
 			throw pendingException();
 		}
 		return BenchClientStepResult.CONTINUE;
@@ -349,19 +333,15 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw new AssertionError("采集超出保留给运行器的 tick 预算");
 		}
 		finishScreenshot(context);
-		BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+		BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 		if (segment >= SEGMENTS.length) {
 			return waitForSpark();
 		}
 		if (segment < 0) {
 			beginSegment(context, 0);
 		}
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.MEASURE);
 		updateHeaders(context);
 		sample(context);
-		if (HordeRenderMetrics.failureSequence() != failureBaseline) {
-			throw new AssertionError("GPU 绘制失败序号发生变化");
-		}
 		requestScreenshot(context);
 		if (!positionsSynced(context)) {
 			if (++syncWait > SYNC_TIMEOUT) {
@@ -428,22 +408,16 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		if (!route.prepareDeferred(rules, point -> new Vec3(point.x, center.y, point.z))) {
 			throw new IllegalStateException("受控路线准备未完成");
 		}
-		var definition = new MidnightCleanupEncounter();
-		var visual = definition.visuals();
 		var header = new CompoundTag();
-		header.putInt("format", 1);
+		header.putInt("format", 2);
 		header.putString("dimension", context.level().dimension().identifier().toString());
+		header.putString("profile", MidnightCleanupEncounter.ID.toString());
 		header.put("rules", rules.save());
 		header.putLong("stop", segment == 4 ? 120 : 6000);
 		header.putDouble("length", route.length());
 		header.putDouble("speed", 0.75);
 		header.putInt("node_count", route.size());
-		header.putString("model", visual.model().toString());
-		header.putString("animation", visual.animation().toString());
-		header.putString("run", visual.runAnimation());
-		header.putString("texture", visual.texture().toString());
-		header.putDouble("light_probe_height", definition.dimensions().eyeHeight());
-		header.putDouble("entity_height", definition.dimensions().height());
+		header.put("overview", route.overview(8));
 		header.putLong("tick", segment == 4 ? 290 : 700);
 		header.putBoolean("reset", true);
 		ownedEvents.add(id);
@@ -476,7 +450,10 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		var packet = new CompoundTag();
 		packet.putString("id", id.toString());
 		packet.putString("kind", kind);
-		packet.putLong("sequence", ++sequence);
+		packet.putLong("sequence", sequences.merge(id, 1L, Long::sum));
+		if (kind.equals("remove")) {
+			sequences.remove(id);
+		}
 		packet.put("body", body.copy());
 		HordeClient.apply(packet);
 	}
@@ -549,9 +526,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		value.addProperty("frame_sample_count", context.frames().sampleCount());
 		value.addProperty("target_request_tick", requestTick);
 		value.addProperty("targets_synced", positionsSynced(context));
-		value.addProperty("gpu_failure_sequence", HordeRenderMetrics.failureSequence());
-		value.addProperty("selected_particle_areas", MidnightCleanupAmbient.selectedAreas());
-		value.addProperty("emitted_particles_tick", MidnightCleanupAmbient.emittedParticles());
 		value.addProperty("focused", focused(context));
 		value.addProperty("maximized", maximized(context));
 		value.addProperty("iconified", iconified(context));
@@ -589,7 +563,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 				long row = segment == 4 ? 0 : 200;
 				int column = event.columns / 2;
 				var point = event.tide.position(row, column, event.columns, time,
-                        event.rowSpacing(), event.columnSpacing(), event.speed);
+						event.rowSpacing(), event.columnSpacing(), event.speed);
 				item.addProperty("reference_row", row);
 				item.addProperty("reference_column", column);
 				item.add("cpu_reference_position", gson.toJsonTree(point));
@@ -695,7 +669,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw new AssertionError("环境无效或光影/视觉设置改变：" + context.environment().invalidations());
 		}
 		if (!complete || segments.size() != SEGMENTS.length || context.frames().sampleCount() <= firstFrame
-				|| report.has("window_gate_status") || HordeRenderMetrics.failureSequence() != failureBaseline) {
+				|| report.has("window_gate_status") || draws.failures() != 0) {
 			throw new AssertionError("七段采集或环境门禁未完成");
 		}
 	}
@@ -770,9 +744,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		failure = cleanup(failure, () -> {
 			if (sparkStarted) {
 				BenchSpark.stop();
-				BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+				BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 				if (!BenchSpark.saved() && pendingFailure == null) {
-					throw new IllegalStateException("客户端结束前未保存 Spark；需保持本客户端并补收链接");
+					throw new IllegalStateException("客户端结束前未保存 Spark 本地采样");
 				}
 			}
 		});
@@ -832,9 +806,8 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			}
 		});
 		failure = cleanup(failure, () -> {
-			if (stageOwned) {
-				stageOwned = false;
-				context.artifacts().register(HordeRenderMetrics.finish(), "application/x-ndjson");
+			if (draws != null) {
+				draws.close();
 			}
 		});
 		report.addProperty("cleanup_success_before_report", failure == null);
@@ -888,7 +861,6 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		report.add("visual_settings_at_setup", visualSettings);
 		report.addProperty("visible_pixels_on_off", "NOT_RUN");
 		report.addProperty("image_analysis_status", "DEFERRED_OFFLINE");
-		report.addProperty("gpu_stage_timing_enabled", false);
 		report.addProperty("screenshot_minimum_request_interval_ticks", SCREENSHOT_INTERVAL_TICKS);
 		report.addProperty("screenshot_maximum_per_segment", MAX_SEGMENT_IMAGES);
 		report.addProperty("screenshot_count", images.size());
@@ -897,8 +869,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		report.addProperty("window_width", windowWidth);
 		report.addProperty("window_height", windowHeight);
 		report.addProperty("measure_focus_losses", focusLosses);
-		report.addProperty("gpu_failure_baseline", failureBaseline);
-		report.addProperty("gpu_failure_final", HordeRenderMetrics.failureSequence());
+		if (draws != null) {
+			report.addProperty("draw_failures", draws.failures());
+		}
 		report.addProperty("synthetic_terrain", "flat fixed Y client visual route; real target entities; no world blocks changed");
 		report.addProperty("building_occlusion", "NOT_RUN");
 		report.addProperty("first_empty_table_scope", "new event first draw may precede next target collection; spectator local circle remains in later ticks; no permanent empty-table assertion");

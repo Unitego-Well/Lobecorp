@@ -9,6 +9,7 @@
 | 功能 | [系统契约](systems/README.md) |
 | 操作 | [工具与工作区](tooling/README.md) |
 | 任务流程 | [项目技能](../.agents/README.md) |
+| 文档与技能维护 | [文档维护技能](../.agents/skills/lobecorp-documentation/SKILL.md) |
 | 目标与方案 | [设计](design/README.md) |
 | 资料与经验 | [参考](reference/README.md) |
 | 修改与证据 | [记录](records/README.md) |
@@ -18,7 +19,7 @@
 
 规范写必须遵守什么，系统写如何工作，工具写如何操作；技能组合已有入口形成流程，不复制规范正文。设计不是已实现契约，历史记录不是当前进度。每个主题一份正文，每层 README 只维护本层路由或直接所属文档。
 
-新材料先按职责选择目录，再更新直接所属索引；不在总览或系统根目录追加全库清单。布局与生命周期见[文档归属](standards/documentation/agent-docs.md)。
+编写、合并或迁移文档与技能时，从文档维护技能进入，按材料归属更新直接所属索引。
 
 ## 工作入口与保留边界
 

@@ -1,45 +1,34 @@
 package org.unitego.lobecorp.client.bench;
 
-import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import com.google.gson.JsonObject;
+import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.FXHelper;
-import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedMap;
-
-import java.io.IOException;
-import java.util.UUID;
-import java.util.Objects;
-
-import net.minecraft.client.Minecraft;
-
-import java.util.ConcurrentModificationException;
-
+import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXInstanceObject;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
-import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.photon.gui.editor.FXProject;
+import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import org.unitego.lobecorp.client.photon.editor.PhotonCompositionProjectAccess;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaserComposition;
+import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.photon.playback.PhotonProjectPreviewAccess;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
+import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedMap;
+import org.unitego.lobecorp.util.photon.editor.PhotonFxPackExportUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnTemplateUtil;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import org.joml.Vector3f;
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-
+import java.io.IOException;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /// 仅归档后推进，屏障取真实tick与完成帧。
@@ -174,7 +163,7 @@ public class PhotonMigrationNativeCheck implements AutoCloseable {
 
 	private static void verifyInstancePlacement() {
 		var authored = new FX();
-		var instance = new FXInstanceObject(Lobecorp.id("the_queen_of_hatred/owned_laser_v1_circle"));
+		var instance = new FXInstanceObject(Lobecorp.id("the_queen_of_hatred/laser_spell"));
 		authored.getFxData().objects().add(instance);
 		var restored = new FX();
 		restored.deserializeNBT(Platform.getFrozenRegistry(), authored.serializeNBT(Platform.getFrozenRegistry()));
@@ -385,17 +374,16 @@ public class PhotonMigrationNativeCheck implements AutoCloseable {
 	private static void verifyProjectValueIO() {
 		var project = new FXProject();
 		project.addKnownAs(Lobecorp.id("migration_roundtrip"));
-		var composition = new CompoundTag();
-		composition.put("definition", PhotonOwnedLaserComposition.serialize(PhotonOwnedLaserComposition.defaults()));
-		composition.putString("unknown_author_field", "preserved");
-		((PhotonCompositionProjectAccess) project).lobecorp$composition(composition);
+		var preview = PhotonProjectPreviewUtil.create();
+		preview.putString("unknown_author_field", "preserved");
+		((PhotonProjectPreviewAccess) project).lobecorp$projectPreview(preview);
 		var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, Platform.getFrozenRegistry());
 		project.serialize(output);
 		var saved = output.buildResult();
 		saved.getCompoundOrEmpty("data").putString("migration_unknown_project_field", "preserved");
 		var restored = new FXProject();
 		restored.deserialize(TagValueInput.create(ProblemReporter.DISCARDING, Platform.getFrozenRegistry(), saved));
-		require(composition.equals(((PhotonCompositionProjectAccess) restored).lobecorp$composition()), "composition_valueio_lost");
+		require(preview.equals(((PhotonProjectPreviewAccess) restored).lobecorp$projectPreview()), "preview_valueio_lost");
 		require(restored.getKnownAs().equals(project.getKnownAs()), "known_as_lost");
 		var second = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, Platform.getFrozenRegistry());
 		restored.serialize(second);

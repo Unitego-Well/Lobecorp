@@ -1,64 +1,70 @@
 package org.unitego.lobecorp.mixin.minecraft.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ScreenEffectRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.GameRenderState;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.unitego.lobecorp.client.photon.performance.IPhotonPerformanceInstrumentation;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
-import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.visual.camera.CameraControl;
 
 @Mixin(GameRenderer.class)
-public class GameRendererMixin implements IPhotonPerformanceInstrumentation {
-	@WrapMethod(method = "render")
-	private void lobecorp$captureFrame(DeltaTracker deltaTracker, boolean advanceGameTime, Operation<Void> original) {
-		boolean completed = false;
-		PhotonFrameCapture.beginFrame();
-		PhotonSubmissionDiagnostics.beginFrame();
-		long scope = PhotonPerformanceTraceUtil.begin(Stage.RENDER, 0);
+public class GameRendererMixin {
+	@Shadow
+	@Final
+	private GameRenderState gameRenderState;
 
+	@Unique
+	private boolean lobecorp$hideGameplay;
+
+	@Inject(method = "extractOptions", at = @At("TAIL"))
+	private void lobecorp$extractCameraVisibility(CallbackInfo callback) {
+		lobecorp$hideGameplay = CameraControl.hidesGameplay();
+		gameRenderState.optionsRenderState.hideGui |= lobecorp$hideGameplay;
+	}
+
+	@WrapWithCondition(method = "renderLevel", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/ScreenEffectRenderer;renderScreenEffect(ZZFLnet/minecraft/client/renderer/SubmitNodeCollector;Z)V"))
+	private boolean lobecorp$showPlayerScreenEffects(ScreenEffectRenderer renderer, boolean firstPerson, boolean sleeping,
+	                                                float partialTick, SubmitNodeCollector collector, boolean hideGui) {
+		return !lobecorp$hideGameplay;
+	}
+
+	@WrapWithCondition(method = "extractGui", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/Gui;extractDebugOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+	private boolean lobecorp$showDebugHud(Gui gui, GuiGraphicsExtractor graphics) {
+		return !lobecorp$hideGameplay;
+	}
+
+	@Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
+	private void lobecorp$hideBlockOutline(CallbackInfoReturnable<Boolean> callback) {
+		if (lobecorp$hideGameplay) {
+			callback.setReturnValue(false);
+		}
+	}
+
+	@WrapMethod(method = "render")
+	private void lobecorp$renderFrame(DeltaTracker deltaTracker, boolean advanceGameTime, Operation<Void> original) {
+		PhotonFrameCapture.beginFrame();
+		boolean completed = false;
 		try {
 			original.call(deltaTracker, advanceGameTime);
 			completed = true;
 		} finally {
-			PhotonPerformanceTraceUtil.end(scope, completed);
 			PhotonFrameCapture.endFrame(completed);
 		}
 	}
-
-	@WrapMethod(method = "extract")
-	private void lobecorp$captureExtraction(DeltaTracker deltaTracker, boolean advanceGameTime, Operation<Void> original) {
-		if (!PhotonPerformanceTraceUtil.enabled(Stage.EXTRACT)) {
-			original.call(deltaTracker, advanceGameTime);
-			return;
-		}
-		long scope = PhotonPerformanceTraceUtil.begin(Stage.EXTRACT, 0);
-		boolean completed = false;
-		try {
-			original.call(deltaTracker, advanceGameTime);
-			completed = true;
-		} finally {
-			PhotonPerformanceTraceUtil.end(scope, completed);
-		}
-	}
-
-	@WrapMethod(method = "extractGui")
-	private void lobecorp$captureGui(DeltaTracker deltaTracker, boolean renderLevel, boolean resourcesLoaded, Operation<Void> original) {
-		if (!PhotonPerformanceTraceUtil.enabled(Stage.UI_RENDER)) {
-			original.call(deltaTracker, renderLevel, resourcesLoaded);
-			return;
-		}
-		long scope = PhotonPerformanceTraceUtil.begin(Stage.UI_RENDER, 0);
-		boolean completed = false;
-		try {
-			original.call(deltaTracker, renderLevel, resourcesLoaded);
-			completed = true;
-		} finally {
-			PhotonPerformanceTraceUtil.end(scope, completed);
-		}
-	}
-
 }

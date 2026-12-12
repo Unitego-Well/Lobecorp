@@ -1,34 +1,41 @@
 package org.unitego.lobecorp.registry.animation;
 
+import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangContext;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemo;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemoSession;
 import org.unitego.lobecorp.animation.demo.LcPlayerAnimationDemo;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
-public class LcAnimationExampleDefinitions {
-	private static final String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
+public interface LcAnimationExampleDefinitions {
+	LcAnimationDefinitionRef ATTACHMENT_DRAW = register("example/attachment_draw", LcAnimationExampleDefinitions::create);
+	LcAnimationDefinitionRef ITEM_POSE = register("example/item_pose", LcAnimationExampleDefinitions::createItem);
+	LcAnimationDefinitionRef PLAYER_OVERRIDE = register("example/player_override", () -> createPlayer(LcPlayerAnimationDemo.Mode.OVERRIDE));
+	LcAnimationDefinitionRef PLAYER_IDLE = register("example/player_idle", () -> createPlayer(LcPlayerAnimationDemo.Mode.IDLE));
+	LcAnimationDefinitionRef PLAYER_DYNAMIC = register("example/player_dynamic", () -> createPlayer(LcPlayerAnimationDemo.Mode.DYNAMIC));
+	String HEAD_ROTATION = "math.sin(q.anim_time * 90) * q.example_flourish";
 
 	public static void init() {
-		LcAnimationDefinitions.register(LcAnimationDemo.DEFINITION_ID, LcAnimationExampleDefinitions::create);
-		LcAnimationDefinitions.register(LcItemAnimationSession.DEFINITION_ID, LcAnimationExampleDefinitions::createItem);
+		LcMolangContext.registerQuery(LcAnimationDemo.FLOURISH_QUERY, LcAnimationDemo.FLOURISH_PARAMETER);
+	}
 
-		for (var mode : LcPlayerAnimationDemo.Mode.values()) {
-			LcAnimationDefinitions.register(mode.definitionId(), () -> createPlayer(mode));
-		}
+	private static LcAnimationDefinitionRef register(String path, Supplier<LcAnimationDefinition> definition) {
+		return LcAnimationDefinitions.register(Lobecorp.id(path), definition);
 	}
 
 	private static LcAnimationDefinition createPlayer(LcPlayerAnimationDemo.Mode mode) {
 		var policy = mode == LcPlayerAnimationDemo.Mode.IDLE
 				? LcPlayerAnimationDemo.idlePolicy() : LcPlayerAnimationDemo.overridePolicy();
-		var definition = LcAnimationDefinition.wrap(LcPlayerAnimationDemo.RESOURCE_ID,
-						LcPlayerAnimationDemo.RESOURCE_ID, LcPlayerAnimationDemo.ANIMATION_NAME)
+		var definition = LcAnimationDefinition.wrap(LcPlayerAnimationDemo.MODEL_ID,
+						LcPlayerAnimationDemo.ANIMATION_ID, LcPlayerAnimationDemo.ANIMATION_NAME)
 				.playerAnimation(policy).onStop(LcPlayerAnimationDemo::finish);
 
 		if (mode == LcPlayerAnimationDemo.Mode.DYNAMIC) {
@@ -55,7 +62,6 @@ public class LcAnimationExampleDefinitions {
 						LcAnimationDemo.ANIMATION_NAME)
 				.editAnimation(LcAnimationExampleDefinitions::addHeadRotation)
 				.editAnimation(LcAnimationExampleDefinitions::addPlayerDraw)
-				.query(LcAnimationDemo.FLOURISH_QUERY, LcAnimationExampleDefinitions::flourish)
 				.onTick(LcAnimationDemoSession::tick)
 				.at(0, LcAnimationDemoSession::attachBlade)
 				.at(LcAnimationDemo.HAND_TIME, LcAnimationDemoSession::moveToHand)
@@ -64,17 +70,13 @@ public class LcAnimationExampleDefinitions {
 				.build();
 	}
 
-	private static double flourish(LcAnimationContext context) {
-		return context.get(LcAnimationDemo.FLOURISH_PARAMETER);
-	}
-
 	private static void addPlayerDraw(JsonObject animation) {
 		var position = animation.getAsJsonObject("animations").getAsJsonObject(LcAnimationDemo.ANIMATION_NAME)
 				.getAsJsonObject("bones").getAsJsonObject(LcAnimationDemo.DRAW_BONE).getAsJsonObject("position");
 		var end = new JsonArray();
 		end.add(LcAnimationDemo.HAND_X_PARAMETER);
-		end.add((LcAnimationDemo.HAND_HEIGHT - LcAnimationDemo.BACK_OFFSET.position().y) * LcAnimationDemo.MODEL_UNITS);
-		end.add(LcAnimationDemo.BACK_OFFSET.position().z * LcAnimationDemo.MODEL_UNITS);
+		end.add(LcAnimationDemo.HAND_Y_PARAMETER + " - " + LcAnimationDemo.BACK_Y_PARAMETER);
+		end.add(LcAnimationDemo.BACK_Z_PARAMETER);
 		position.add(Double.toString(LcAnimationDemo.HAND_TIME), end);
 		position.add(Double.toString(LcAnimationDemo.DURATION_SECONDS), end.deepCopy());
 	}

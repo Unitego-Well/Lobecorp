@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.photon.runtime;
 
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,13 +18,14 @@ public final class PhotonOwnedPreparationScheduler {
 	private static long nextId;
 	private static long nextGeneration;
 	private static boolean closed;
+
 	private PhotonOwnedPreparationScheduler() {
 	}
 
 	public static synchronized Task enqueue(Kind kind, @Nullable PhotonOwnedEffectResources.SourceKey source,
 	                                        long revision) {
 		if (closed) {
-			throw new IllegalStateException("自有资源准备已关闭");
+			return new Task(++nextId, kind, source, revision, ++nextGeneration, Long.MAX_VALUE, State.CLOSED, "");
 		}
 		TASKS.values().removeIf(task -> task.kind() == kind && sameSource(task.source(), source));
 		var task = new Task(++nextId, kind, source, revision, ++nextGeneration, Long.MAX_VALUE, State.QUEUED, "");
@@ -33,7 +35,10 @@ public final class PhotonOwnedPreparationScheduler {
 	}
 
 	public static synchronized Task begin(Task task) {
-		var current = require(task);
+		var current = findCurrent(task);
+		if (current == null) {
+			return task.with(closed ? State.CLOSED : State.CANCELLED);
+		}
 		var next = current.with(State.PREPARING);
 		TASKS.put(next.id(), next);
 		updateDue();
@@ -41,7 +46,10 @@ public final class PhotonOwnedPreparationScheduler {
 	}
 
 	public static synchronized Task ready(Task task) {
-		var current = require(task);
+		var current = findCurrent(task);
+		if (current == null) {
+			return task.with(closed ? State.CLOSED : State.CANCELLED);
+		}
 		var next = current.with(State.READY_TO_COMMIT);
 		TASKS.put(next.id(), next);
 		updateDue();
@@ -49,7 +57,10 @@ public final class PhotonOwnedPreparationScheduler {
 	}
 
 	public static synchronized Task commit(Task task) {
-		var current = require(task);
+		var current = findCurrent(task);
+		if (current == null) {
+			return task.with(closed ? State.CLOSED : State.CANCELLED);
+		}
 		var next = current.with(State.COMMITTED);
 		TASKS.remove(next.id());
 		updateDue();
@@ -57,7 +68,22 @@ public final class PhotonOwnedPreparationScheduler {
 	}
 
 	public static synchronized Task fail(Task task, long dueAt, String stamp) {
-		var current = require(task);
+		return fail(task, dueAt, stamp, null);
+	}
+
+	public static synchronized Task fail(Task task, long dueAt, RuntimeException failure) {
+		return fail(task, dueAt, failure.toString(), failure);
+	}
+
+	private static Task fail(Task task, long dueAt, String stamp, @Nullable RuntimeException failure) {
+		var current = findCurrent(task);
+		if (current == null) {
+			return task.with(closed ? State.CLOSED : State.CANCELLED);
+		}
+		if (!stamp.equals(current.failure())) {
+			Lobecorp.LOGGER.warn("Effect resource preparation failed; retry scheduled: type={}, source={}, revision={}, reason={}",
+					current.kind(), current.source(), current.revision(), stamp, failure);
+		}
 		var next = new Task(current.id(), current.kind(), current.source(), current.revision(),
 				current.generation(), dueAt, State.FAILED_WAIT, stamp);
 		TASKS.put(next.id(), next);
@@ -102,16 +128,22 @@ public final class PhotonOwnedPreparationScheduler {
 	/// 作者编辑只撤销未发布修订，保留旧快照独立的设备恢复任务。
 	public static synchronized void cancelSnapshot(Identifier effectId,
 	                                               PhotonOwnedEffectResources.SourceKind kind) {
+		cancelSnapshot(new PhotonOwnedEffectResources.SourceKey(effectId, kind, 0));
+	}
+
+	public static synchronized void cancelSnapshot(PhotonOwnedEffectResources.SourceKey source) {
 		TASKS.values().removeIf(task -> (task.kind() == Kind.AUTHORING || task.kind() == Kind.PUBLISHED_PREVIEW)
-				&& task.source() != null && task.source().effectId().equals(effectId)
-				&& task.source().kind() == kind);
+				&& sameSource(task.source(), source));
 		updateDue();
 	}
 
 	public static synchronized void cancelSource(Identifier effectId,
 	                                             PhotonOwnedEffectResources.SourceKind kind) {
-		TASKS.values().removeIf(task -> task.source() != null
-				&& task.source().effectId().equals(effectId) && task.source().kind() == kind);
+		cancelSource(new PhotonOwnedEffectResources.SourceKey(effectId, kind, 0));
+	}
+
+	public static synchronized void cancelSource(PhotonOwnedEffectResources.SourceKey source) {
+		TASKS.values().removeIf(task -> sameSource(task.source(), source));
 		updateDue();
 	}
 
@@ -121,10 +153,20 @@ public final class PhotonOwnedPreparationScheduler {
 		nextDue = Long.MAX_VALUE;
 	}
 
+	public static synchronized void resumeAfterReload(boolean resourcesReplaced) {
+		for (var task : List.copyOf(TASKS.values())) {
+			if (resourcesReplaced && task.kind() != Kind.AUTHORING && task.kind() != Kind.PUBLISHED_PREVIEW) {
+				TASKS.remove(task.id());
+			} else if (resourcesReplaced || task.state() == State.PREPARING || task.state() == State.READY_TO_COMMIT) {
+				enqueue(task.kind(), task.source(), task.revision());
+			}
+		}
+		updateDue();
+	}
+
 	private static boolean sameSource(@Nullable PhotonOwnedEffectResources.SourceKey left,
 	                                  @Nullable PhotonOwnedEffectResources.SourceKey right) {
-		return left == null ? right == null : right != null && left.effectId().equals(right.effectId())
-				&& left.kind() == right.kind();
+		return left == null ? right == null : right != null && left.sameOwner(right);
 	}
 
 	private static void updateDue() {
@@ -144,15 +186,17 @@ public final class PhotonOwnedPreparationScheduler {
 		return closed;
 	}
 
-	private static Task require(Task task) {
+	private static @Nullable Task findCurrent(Task task) {
 		var current = TASKS.get(task.id());
-		if (current == null || current.state() == State.CANCELLED || current.state() == State.CLOSED) {
-			throw new IllegalStateException("准备任务已取消或关闭");
+		if (closed || current == null || current.generation() != task.generation()
+				|| current.revision() != task.revision()
+				|| current.state() == State.CANCELLED || current.state() == State.CLOSED) {
+			return null;
 		}
 		return current;
 	}
 
-	public enum Kind {EXPORTED, AUTHORING, PUBLISHED_PREVIEW, DEVICE, QUEEN_BEAM}
+	public enum Kind {EXPORTED, AUTHORING, PUBLISHED_PREVIEW, DEVICE, QUEEN_BEAM, EXPORTED_SOURCE}
 
 	public enum State {QUEUED, PREPARING, READY_TO_COMMIT, COMMITTED, FAILED_WAIT, CANCELLED, CLOSED}
 

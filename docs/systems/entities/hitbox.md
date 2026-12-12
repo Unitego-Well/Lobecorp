@@ -14,6 +14,7 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 | 职责             | 核对入口                                                                                                                                                                                                                                                                                                   |
 |------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 几何及尺寸类型   | [HitboxGeometry](../../../src/main/java/org/unitego/lobecorp/world/hitbox/geometry/HitboxGeometry.java)、[IHitboxSize](../../../src/main/java/org/unitego/lobecorp/world/hitbox/geometry/IHitboxSize.java)、[HitboxShapeType](../../../src/main/java/org/unitego/lobecorp/world/hitbox/geometry/HitboxShapeType.java) |
+| 扫掠轨迹         | [HitboxSweep](../../../src/main/java/org/unitego/lobecorp/world/hitbox/geometry/HitboxSweep.java) |
 | 共享定义         | [HitboxTemplate](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxTemplate.java)                                                                                                                                                                                                                |
 | 每次运行数据     | [HitboxInstance](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxInstance.java)、[HitboxLevelData](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxLevelData.java)                                                                                                                 |
 | 创建、结算和移除 | [HitboxManager](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxManager.java)                                                                                                                                                                                                                  |
@@ -29,16 +30,15 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 
 ## 创建、推进与清理
 
-`HitboxManager.create` 加入维度管理器并立即发送一个尚未激活的快照。需要结算时显式激活；寿命包括预览时间，必须为正数。命中框没有沿用粒子的“寿命
-0 表示无限”规则。
+`HitboxManager.create` 给实例分配本维度内的编号并加入管理器。调用方随后配置来源、尺寸、朝向、动画绑定和激活窗口。第一次有效推进时，管理器才向对应观察者发送完整创建快照和已有的骨骼绑定。首次推进之前就移除的实例不会发布。寿命包括预览时间，单刻寿命的实例也会参与一次结算。
 
 每个服务端 LevelTick.Post 的处理顺序：
 
 1. 技能效果先更新，再推进服务端动画并写入空间附着，然后命中框入口开始推进；动画快照在命中框处理后同步。
 2. 从当前实例列表的副本遍历，移除寿命到期或来源无效的实例。
-3. 更新跟随位置和朝向。
-4. 对已激活且未耗尽的实例进行目标筛选及精确结算。
-5. 对仍存在的实例发送更新快照，再推进寿命。
+3. `HitboxInstance` 准备本刻窗口姿态，更新实体跟随的位置和朝向。动画绑定负责依据服务端骨骼附件更新姿态、激活状态和窗口采样。
+4. `HitboxQuery` 为本刻窗口准备一次扫掠并按距离排序候选。每次执行前重新核对目标资格和接触，前一个回调改变的目标状态对本刻后续候选生效。`HitboxInstance` 负责执行效果与记录成功次数，固定无来源框耗尽时将剩余寿命设为一刻，再按原顺序同步和推进寿命。
+5. 对仍存在的实例发布本刻的结果，再推进寿命。未发布的实例发送首次完整快照，普通实例随后逐刻更新，已绑定动画的实例在判定状态改变时更新。
 
 寿命为 1 的实例可在一个管理器 tick 中结算，下一次到期检查移除。实例关联的来源、跟随与技能运行绑定分别设置；即使没有启用跟随，存在无效来源也会触发来源清理。来源死亡、移除或离开维度都需要核对。
 
@@ -47,7 +47,7 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 [HitboxAnimationTarget](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxAnimationTarget.java) 显式接收动画／附着的位置与旋转通道；首次实际写入调用 `stopFollowing()`，关闭来源位置、来源旋转与头部朝向跟随，避免管理器随后覆盖外部变换。它保留同一实例的 ID、来源引用、激活状态、寿命和命中记录，缩放不隐式换算成命中尺寸。解除空间绑定不会移除实例或自动恢复跟随，尺寸、跟随和技能结束移除仍由原系统显式控制；接口与同生命周期切锚见[服务端动画、根运动与空间附着](../animation/animation-runtime.md)。
 
 技能结束或取消时通过 `removeForSkillRuntime` 移除绑定到该次运行的实例。手动 `remove`
-从维度容器删除、标记移除并发送移除载荷。无来源实例达到总成功上限时立即移除；有来源实例会标记耗尽，保留到正常寿命结束以支持剩余表现。
+从维度容器删除、标记移除，并为已发布实例发送移除载荷。达到总成功上限即停止继续结算。有来源的框保留到原寿命结束，无来源的框在本刻发布最后一次判定后，在下一次到期检查时移除。
 
 ## 目标筛选与成功策略
 
@@ -65,6 +65,8 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 
 视线可选择不限制、从命中框位置检测或实体到实体检测。一般检测对目标包围盒取样，实体到实体模式也对来源包围盒取样；任意采样连线不被碰撞方块阻挡即满足资格，流体不作为该检测的遮挡。它不是纹理透明度或渲染深度判断。
 
+命中回调收到目标 AABB 上的世界接触点。球体取首次接触位置，定向箱体在首次重叠时裁切相交棱，其他形状在命中区域内细分定位。旋转轨迹的接触点还受下文的旋转容差影响。伤害回调通过 `HitboxEffectContext.damageSource` 显式生成独立来源，携带接触点和 `MELEE` 标记并保留原伤害类型与动态标签。清道夫原版近战仅在目标匹配的首次受伤调用消费该接触。
+
 ## 快照、网络与调试
 
 [HitboxSnapshot](../../../src/main/java/org/unitego/lobecorp/world/hitbox/HitboxSnapshot.java)
@@ -72,13 +74,17 @@ HitboxSnapshot 将几何尺寸类型的通配导入改为显式导入；快照�
 
 - [HitboxCreatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxCreatePayload.java)建立客户端镜像。
 - [HitboxUpdatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxUpdatePayload.java)更新快照和最后更新时间。
-- [HitboxRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxRemovePayload.java)按编号删除镜像。
+- [HitboxBindingPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxBindingPayload.java)传递动画实例与骨骼绑定。
+- [HitboxRemovePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/HitboxRemovePayload.java)按维度和编号删除镜像。
 
-实例编号以 Level 容器为范围。服务端实例和客户端快照容器分开；未及时更新的客户端快照还有过期清理。存在来源时发送给跟踪来源实体的玩家，无来源时发送给固定范围内玩家。该同步是服务端结果的镜像，客户端不能据此结算伤害。
+创建、更新、绑定和移除四种载荷都携带实例所属维度。客户端先核对当前维度，再按编号修改该维度的镜像。来源有效时发送给跟踪它的玩家及其自身，无来源时按框中心选择附近玩家。来源换维度或已移除时，清理包发往框原属维度。普通快照另有过期清理。
+
+动画绑定框使用客户端本帧的骨骼姿态。攻击框的红色表示它在服务端这一刻有资格参与判定。恰在命中后达到成功上限时，该刻仍标红，下一刻停止标红或移除。这样一个仅持续一刻且成功命中的窗口也能在调试画面中显示。检测用途的有效框沿用黄色。
 
 Level 数据由 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/LcAttachmentTypes.java)
-注册，不作为世界存档中的持续命中框数据。改变快照字段需同时修改编解码、三个载荷、客户端存储和调试渲染；不要另建平行 Payload
-分类。
+注册，不作为世界存档中的持续命中框数据。改变快照或绑定信息时，应一起核对四类载荷的编解码、追踪补发、客户端缓存和调试渲染。新旧载荷布局要求服务端和客户端使用一致的协议版本。
+
+[HitboxDimensionPayloadTest](../../../src/test/java/org/unitego/lobecorp/network/tc/HitboxDimensionPayloadTest.java) 在普通 JVM 中往返编解码四类载荷并调用客户端接收入口。用例覆盖本维度的创建、激活、绑定和移除，以及两个维度编号相同时，旧包不会访问当前维度的命中框数据。
 
 ## 女皇星束的已确认约束
 
@@ -123,10 +129,17 @@ Level 数据由 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/
 
 新入口显式开启扫掠，未绑定的旧命中框默认保持静态相交。首次生效、重新激活、切锚、显式seek、内容修订或循环边界丢弃旧扫掠历史，避免把瞬移和不连续动作当成攻击。命中成功仍经过原过滤、视线、效果回调和成功记账，不建立第二套伤害或去重逻辑。调试快照仍显示当前姿态，不传输完整扫掠轨迹。
 
+`AnimationHitboxes.bindScaled` 显式以初始 `BoxSize` 为模型局部尺寸，按完整骨骼与偏移矩阵计算当前箱体；非均匀缩放产生剪切时，尺寸采用该矩阵变换后模型盒在选定方向上的保守包围。`setTrajectorySamples(count, true)` 还会检测真实上一帧与相邻动画采样之间的轨迹；箱体中心与三轴边长在相邻样本间线性插值，旋转按各欧拉轴的最短角插值。普通 `bind` 和单参数采样保留原尺寸及离散采样行为。绑定载荷携带缩放选项和基础尺寸，客户端调试使用服务端内容和相同尺寸规则。
 
-扫掠数学边界：球、箱体、圆柱、圆锥、椭球与0～180度扇形柱在姿态固定时，以形状和运动线段的Minkowski和支持函数进行GJK连续相交；旋转按欧拉各轴最短角分段，表面近似尺度0.025格，极薄的旋转擦边仍可能漏判。两类非凸环形沿用原几何按运动尺度采样，不通过凸包填洞。GJK沿用32次迭代及既有数值容差，不等同于解析精确接触；尺寸变化本帧只检测新姿态。
+开始追踪来源实体时，服务端按框编号补发仍存活的动画绑定和最近发布的激活状态；停止追踪时逐框移除客户端镜像。服务端伤害结算不依赖客户端调试画面。
 
-粗筛采用中心线段包围盒扩张形状外接球，覆盖中间旋转。窄筛旋转分段前将中心运动裁剪到目标扩张包围盒，减少长距离无关采样；非有限运动拒绝检测，无法表示的采样规模显式失败而不截断。端点无法恢复超过180度的真实转动，也不能重建骨骼端点之间未采样的弧线，调用方应合理设置服务端播放速度。
+### 连续扫掠的数值边界
+
+服务端为一次结算准备一条轨迹，各候选实体共用区间包围盒、旋转基和按需展开的子区间。离散采样逐个检测样本，连续采样按顺序连接历史与各样本。普通扫掠遇到尺寸变化时只检测新姿态，显式连续采样的箱体可插值尺寸。
+
+固定方向下，箱体在 15 条分离轴上求共同的接触时间区间，球体按球心到目标 AABB 的距离求首次接触。环柱和箱环柱将目标扫过的体积裁切到环的高度范围，再检查投影是否进入环壁。圆柱、圆锥、椭球与扇形柱继续使用 GJK 检测连续平移，沿用 32 次迭代上限。
+
+旋转时从两端包围盒及表面偏离端点连线的上界构造粗筛。候选进入区间后，以中点方向冻结形状，并按该区间内最大旋转位移向外扩张目标。只有可能接触的区间才继续二分，按时间从早到晚查询。表面旋转位移降到 0.0001 格后，箱体在候选接触时刻复核真实姿态，其他形状通过内缩目标或真实姿态确认命中。外扩目标仅用于排除区间。仍有歧义的擦边继续细分到 0.000001 格，再核对端点；仅在这些姿态之间发生的极短切触仍受这一分辨率限制。需要细分定位时，接触区域最长边的目标为 0.001 格，最多细分 36 次。姿态端点只描述各轴最短转动，骨骼路径的曲率和超过 180 度的真实转动仍依赖调用方提供中间动画样本。
 
 
 调用示例（已有播放实例与命中框）：
@@ -138,4 +151,4 @@ var binding = AnimationHitboxes.bind(animation, hitbox, "right_hand", null,
 binding.close();
 ```
 
-验证：Java25编译通过，9份涉及Java文件IDE错误检查均无错误。没有执行数学回归、游戏命中、多人同步或性能验收，扫掠数值边界以本节说明为准。
+2026-11-12 的动画绑定通过 Java 25 编译和 9 个 Java 文件的 IDEA 错误检查。扫掠重构的几何回归与耗时对比见[系统修改记录](../../records/changes.md#2026-11-18-命中框连续扫掠)。

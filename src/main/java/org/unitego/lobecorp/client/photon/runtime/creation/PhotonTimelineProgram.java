@@ -27,6 +27,9 @@ public class PhotonTimelineProgram {
 	private static final AtomicLong FALLBACK_PROPERTY_DECODES = new AtomicLong();
 	private final List<TrackProgram> tracks;
 	private final List<Bookmark> markers;
+	private final List<TimelineSection> sections;
+	private final @Nullable String releaseSection;
+	private final boolean releaseNow;
 	private final List<String> fallbackReasons;
 	private final int trackCount;
 
@@ -50,6 +53,9 @@ public class PhotonTimelineProgram {
 
 		tracks = List.copyOf(prepared);
 		markers = authored.markers().stream().map(marker -> new Bookmark(marker.tick(), marker.name())).toList();
+		sections = authored.sections().stream().map(TimelineSection::copy).toList();
+		releaseSection = authored.releaseSection();
+		releaseNow = authored.releaseNow();
 		var reasons = new ArrayList<String>();
 
 		for (int i = 0; i < tracks.size(); i++) {
@@ -160,7 +166,10 @@ public class PhotonTimelineProgram {
 			result.markers().add(new Marker(marker.tick(), marker.name()));
 		}
 
-		return result;
+		for (var section : sections) {
+			result.sections().add(section.copy());
+		}
+		return result.releaseSection(releaseSection).releaseNow(releaseNow);
 	}
 
 	public int trackCount() {

@@ -18,13 +18,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectEditUtil;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedAuthoringUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedAuthoringUtil.Document;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
+import org.unitego.lobecorp.util.photon.playback.PhotonStageTagUtil;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
@@ -32,9 +33,9 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.APPLY;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.CLOSE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.APPLY;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.CLOSE;
 
 /// 列表编辑只修改会话草稿；显式应用时一次提交库和工程测试引用。
 public class PhotonNamedLibraryPanel {
@@ -111,11 +112,13 @@ public class PhotonNamedLibraryPanel {
 		status.layout(layout -> layout.widthPercent(100).flexShrink(0));
 		dialog.addContent(list);
 		inspectorPages = new PhotonNamedInspectorPages(session, () -> selected, properties,
-				value -> status.setText(Component.literal(value)), () -> PhotonNamedDefinitionFieldsPanel.openLibrary(editor, session));
+				value -> status.setText(Component.literal(value)));
 		dialog.inspector(INSPECTOR_PANEL, inspectorPages);
 		dialog.addContent(status);
-		dialog.addContent(new Button().setText(TIMELINE_PANEL).setOnClick(_ -> openTracks(false)));
-		dialog.addContent(new Button().setText(PhotonProjectPreviewPanel.TITLE).setOnClick(_ -> openTracks(true)));
+		var tracks = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.ROW).gapAll(3));
+		tracks.addChild(new Button().setText(TIMELINE_PANEL).setOnClick(_ -> openTracks(false)));
+		tracks.addChild(new Button().setText(PROJECT_PREVIEW_TRACK).setOnClick(_ -> openTracks(true)));
+		dialog.addContent(tracks);
 		dialog.addButton(new Button().setText(APPLY).setOnClick(_ -> {
 			try {
 				if (selected != null && !currentDefinition(selected).name().equals(name)) {
@@ -195,13 +198,6 @@ public class PhotonNamedLibraryPanel {
 		var field = new StringConfigurator(NAME, () -> name, value -> name = value, name, false);
 		field.layout(layout -> layout.widthPercent(100).flexShrink(0));
 		properties.addChild(field);
-		properties.addChild(new Button().setText(INSPECTOR_PANEL).setOnClick(_ -> {
-			try {
-				PhotonNamedDefinitionFieldsPanel.open(editor, session, requireSelected(), false);
-			} catch (IllegalArgumentException | IllegalStateException invalid) {
-				status.setText(Component.literal(invalid.getMessage()));
-			}
-		}));
 		if (selected != null) {
 			addDefinitionProperties(requireSelected());
 		}
@@ -228,6 +224,45 @@ public class PhotonNamedLibraryPanel {
 		for (var property : List.of(duration, automatic, loop, priority, completion)) {
 			property.layout(layout -> layout.widthPercent(100).flexShrink(0));
 			properties.addChild(property);
+		}
+		PhotonStageInspectorSection.attach(
+				properties,
+				id,
+				this::library,
+				() -> rawDefinition(id),
+				stage -> writeStage(id, stage),
+				targetId -> new PhotonNamedTrackWorkspace(editor, session, targetId, false).show(),
+				message -> status.setText(message == null || message.isEmpty() ? Component.empty() : Component.literal(message))
+		);
+	}
+
+	private CompoundTag rawDefinition(UUID id) {
+		var target = id.toString();
+		for (var entry : session.document().library().getListOrEmpty("animations")) {
+			if (entry instanceof CompoundTag compound && target.equals(compound.getStringOr("id", ""))) {
+				return compound.copy();
+			}
+		}
+		return new CompoundTag();
+	}
+
+	private void writeStage(UUID id, CompoundTag stage) {
+		try {
+			session.edit(session.revision(), source -> {
+				var library = source.library();
+				var animations = library.getListOrEmpty("animations");
+				var target = id.toString();
+				for (int index = 0; index < animations.size(); index++) {
+					if (animations.get(index) instanceof CompoundTag compound && target.equals(compound.getStringOr("id", ""))) {
+						animations.set(index, PhotonStageTagUtil.edit(compound, stage));
+						break;
+					}
+				}
+				return new Document(library, source.preview());
+			});
+			status.setText(Component.empty());
+		} catch (IllegalArgumentException | IllegalStateException invalid) {
+			status.setText(Component.literal(invalid.getMessage()));
 		}
 	}
 

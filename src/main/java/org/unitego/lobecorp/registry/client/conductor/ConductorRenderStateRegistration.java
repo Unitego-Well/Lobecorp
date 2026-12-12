@@ -8,7 +8,7 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import org.unitego.lobecorp.client.conductor.render.ConductorRendering;
 
 /// 指挥家实体渲染状态修饰器注册入口。
-public class ConductorRenderStateRegistration {
+public interface ConductorRenderStateRegistration {
 	public static void register(RegisterRenderStateModifiersEvent event) {
 		event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
 		}, ConductorRendering::updateEntitySelection);

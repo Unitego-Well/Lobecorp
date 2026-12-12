@@ -13,18 +13,18 @@ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.translation.EncounterTranslationKeys;
 import org.unitego.lobecorp.api.encounter.Encounters;
+import org.unitego.lobecorp.api.horde.Hordes;
+import org.unitego.lobecorp.registry.translation.EncounterTranslationKeys;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeStartRequest;
 import org.unitego.lobecorp.world.horde.HordeStopMode;
-import org.unitego.lobecorp.api.horde.Hordes;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public class EncounterCommand {
+public interface EncounterCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("lobecorp").then(Commands.literal("encounter")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))

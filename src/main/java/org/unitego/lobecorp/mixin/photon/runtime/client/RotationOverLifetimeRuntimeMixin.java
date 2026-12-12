@@ -81,29 +81,29 @@ public abstract class RotationOverLifetimeRuntimeMixin {
 	}
 
 	@WrapOperation(method = "getRotation", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;get(FLjava/util/function/Supplier;)Ljava/lang/Number;", ordinal = 0))
-	private Number lobecorp$sampleYAW(NumberFunction function, float time, Supplier<Float> random, Operation<Number> original,
+			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;getFloat(FLjava/util/function/Supplier;)F", ordinal = 0))
+	private float lobecorp$sampleYAW(NumberFunction function, float time, Supplier<Float> random, Operation<Float> original,
 	                                  IParticle particle, float partialTicks) {
 		return original.call(function, PhotonLifetimeCycleUtil.sampleComponent(time, particle, partialTicks, this.config, isEnable(), Component.YAW), random);
 	}
 
 	@WrapOperation(method = "getRotation", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;get(FLjava/util/function/Supplier;)Ljava/lang/Number;", ordinal = 1))
-	private Number lobecorp$samplePITCH(NumberFunction function, float time, Supplier<Float> random, Operation<Number> original,
+			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;getFloat(FLjava/util/function/Supplier;)F", ordinal = 1))
+	private float lobecorp$samplePITCH(NumberFunction function, float time, Supplier<Float> random, Operation<Float> original,
 	                                    IParticle particle, float partialTicks) {
 		return original.call(function, PhotonLifetimeCycleUtil.sampleComponent(time, particle, partialTicks, this.config, isEnable(), Component.PITCH), random);
 	}
 
 	@WrapOperation(method = "getRotation", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;get(FLjava/util/function/Supplier;)Ljava/lang/Number;", ordinal = 2))
-	private Number lobecorp$sampleROLL(NumberFunction function, float time, Supplier<Float> random, Operation<Number> original,
+			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;getFloat(FLjava/util/function/Supplier;)F", ordinal = 2))
+	private float lobecorp$sampleROLL(NumberFunction function, float time, Supplier<Float> random, Operation<Float> original,
 	                                   IParticle particle, float partialTicks) {
 		return original.call(function, PhotonLifetimeCycleUtil.sampleComponent(time, particle, partialTicks, this.config, isEnable(), Component.ROLL), random);
 	}
 
 	@Unique
 	private float lobecorp$cycleDelta(NumberFunction function, IParticle particle, String randomKey) {
-		return function.get(1, () -> particle.getMemRandom(randomKey)).floatValue()
-				- function.get(0, () -> particle.getMemRandom(randomKey)).floatValue();
+		return function.getFloat(1, () -> particle.getMemRandom(randomKey))
+				- function.getFloat(0, () -> particle.getMemRandom(randomKey));
 	}
 }

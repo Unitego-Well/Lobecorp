@@ -12,29 +12,35 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.LcAnimationControllerRuntime.RotationHistory;
-import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 
 import java.util.*;
 
 /// 采样并混合动画层的骨骼姿态，保留各通道的遮罩范围。
 public class LcAnimationPose {
+	private static final Transform[] TRANSFORMS = Transform.values();
+
 	protected static Pose createPose(RenderPassInfo<?> renderPassInfo, ControllerState sourceState, AnimationController<?> controller,
 	                                 LcControllerBlendType blendType) {
-		AnimationPoint animationPoint = sourceState.animationPoint();
+		return createPose(renderPassInfo, sourceState.animationPoint(), sourceState, controller, blendType);
+	}
+
+	protected static Pose createPose(RenderPassInfo<?> renderPassInfo, AnimationPoint animationPoint, ControllerState sourceState,
+	                                 AnimationController<?> controller, LcControllerBlendType blendType) {
 		var sampleState = new ControllerState(animationPoint, null, -1, 0, false,
 				sourceState.easingOverride(), sourceState.renderState(), sourceState.queryValues());
 		if ((Object) sourceState instanceof LcAnimationLodStateAccess source && (Object) sampleState instanceof LcAnimationLodStateAccess target) {
 			target.lobecorp$setLodRequest(source.lobecorp$lodRequest());
 		}
-		Map<String, BoneSnapshot> bones = new HashMap<>();
-		Set<Channel> channels = new LinkedHashSet<>();
+		var pose = new Pose();
+		var mask = LcAnimationControllerMask.of(controller);
 		BoneAnimation[] boneAnimations = animationPoint.animation().boneAnimations();
 
 		for (BoneAnimation boneAnimation : boneAnimations) {
 			String boneName = boneAnimation.boneName();
-			if (!LcAnimationControllerMask.of(controller).lobecorp$isBoneInfluenced(boneName)) {
+			if (!mask.lobecorp$isBoneInfluenced(boneName)) {
 				continue;
 			}
 
@@ -50,39 +56,17 @@ public class LcAnimationPose {
 				continue;
 			}
 
-			bones.put(boneName, BoneSnapshot.create(bone));
-			if (hasScale) {
-				channels.add(new Channel(boneName, Transform.SCALE));
-			}
-
-			if (hasRotation) {
-				channels.add(new Channel(boneName, Transform.ROTATION));
-			}
-
-			if (hasTranslation) {
-				channels.add(new Channel(boneName, Transform.TRANSLATION));
-			}
+			pose.include(bone, hasScale, hasRotation, hasTranslation);
 		}
 
-		BoneSnapshots isolatedSnapshots = boneName -> Optional.ofNullable(bones.get(boneName));
-		AnimationProcessor.createBoneSnapshots(sampleState, isolatedSnapshots);
+		AnimationProcessor.createBoneSnapshots(sampleState, pose);
 		if (blendType == LcControllerBlendType.OVERRIDE) {
 			for (GeoBone bone : renderPassInfo.model().topLevelBones()) {
-				addOverrideChannels(bone, bones, channels);
+				pose.includeSubtree(bone);
 			}
 		}
 
-		return new Pose(bones, channels);
-	}
-
-	private static void addOverrideChannels(GeoBone bone, Map<String, BoneSnapshot> bones, Set<Channel> channels) {
-		bones.computeIfAbsent(bone.name(), _ -> BoneSnapshot.create(bone));
-		channels.add(new Channel(bone.name(), Transform.SCALE));
-		channels.add(new Channel(bone.name(), Transform.ROTATION));
-		channels.add(new Channel(bone.name(), Transform.TRANSLATION));
-		for (GeoBone child : bone.children()) {
-			addOverrideChannels(child, bones, channels);
-		}
+		return pose;
 	}
 
 	private static boolean hasKeyframes(KeyframeStack keyframes) {
@@ -96,30 +80,46 @@ public class LcAnimationPose {
 			return to;
 		}
 
-		Set<Channel> channels = new LinkedHashSet<>(from.channels);
-		channels.addAll(to.channels);
-		Map<String, BoneSnapshot> bones = new HashMap<>();
-		for (Channel channel : channels) {
-			BoneSnapshot fromBone = from.bones.get(channel.boneName());
-			BoneSnapshot toBone = to.bones.get(channel.boneName());
-			GeoBone bone = toBone != null ? toBone.getBone() : fromBone.getBone();
-			BoneSnapshot result = bones.computeIfAbsent(channel.boneName(), _ -> BoneSnapshot.create(bone));
-			blendTransform(result, fromBone, from.channels.contains(channel), toBone, to.channels.contains(channel),
-					channel.transform(), weight, rotationTransitionMode, rotations, channel.boneName());
+		var result = new Pose();
+		for (var entry : from.bones.entrySet()) {
+			String name = entry.getKey();
+			result.bones.put(name, blendBone(entry.getValue(), to.bones.get(name), weight, rotationTransitionMode, rotations));
 		}
 
-		return new Pose(bones, channels);
+		for (var entry : to.bones.entrySet()) {
+			if (!from.bones.containsKey(entry.getKey())) {
+				result.bones.put(entry.getKey(), blendBone(null, entry.getValue(), weight, rotationTransitionMode, rotations));
+			}
+		}
+		return result;
 	}
 
-	private static void blendTransform(BoneSnapshot result, BoneSnapshot from, boolean fromHasChannel,
-	                                   BoneSnapshot to, boolean toHasChannel, Transform transform, double weight,
+	private static BonePose blendBone(@Nullable BonePose from, @Nullable BonePose to, double weight,
+	                                  LcRotationTransitionMode rotationMode, RotationHistory rotations) {
+		var bone = (to != null ? to : Objects.requireNonNull(from)).snapshot.getBone();
+		var result = new BonePose(bone);
+		for (var transform : TRANSFORMS) {
+			var source = from != null && from.has(transform) ? from.snapshot : null;
+			var target = to != null && to.has(transform) ? to.snapshot : null;
+			if (source == null && target == null) {
+				continue;
+			}
+
+			result.channels |= transform.bit;
+			blendTransform(result.snapshot, source, target, transform, weight, rotationMode, rotations, bone.name());
+		}
+		return result;
+	}
+
+	private static void blendTransform(BoneSnapshot result, @Nullable BoneSnapshot from, @Nullable BoneSnapshot to,
+	                                   Transform transform, double weight,
 	                                   LcRotationTransitionMode rotationTransitionMode, RotationHistory rotations, String bone) {
-		float fromX = fromHasChannel ? getValue(from, transform, 0) : getDefault(transform);
-		float fromY = fromHasChannel ? getValue(from, transform, 1) : getDefault(transform);
-		float fromZ = fromHasChannel ? getValue(from, transform, 2) : getDefault(transform);
-		float toX = toHasChannel ? getValue(to, transform, 0) : getDefault(transform);
-		float toY = toHasChannel ? getValue(to, transform, 1) : getDefault(transform);
-		float toZ = toHasChannel ? getValue(to, transform, 2) : getDefault(transform);
+		float fromX = from != null ? getValue(from, transform, 0) : getDefault(transform);
+		float fromY = from != null ? getValue(from, transform, 1) : getDefault(transform);
+		float fromZ = from != null ? getValue(from, transform, 2) : getDefault(transform);
+		float toX = to != null ? getValue(to, transform, 0) : getDefault(transform);
+		float toY = to != null ? getValue(to, transform, 1) : getDefault(transform);
+		float toZ = to != null ? getValue(to, transform, 2) : getDefault(transform);
 		if (transform == Transform.ROTATION && rotationTransitionMode == LcRotationTransitionMode.SHORTEST_PATH) {
 			var rotation = blendRotation(rotationQuaternion(fromX, fromY, fromZ),
 					rotationQuaternion(toX, toY, toZ), weight, rotations, bone);
@@ -133,21 +133,35 @@ public class LcAnimationPose {
 
 	protected static void applyPose(Pose pose, double weight, boolean additive, LcRotationTransitionMode rotationTransitionMode,
 	                                AnimationController<?> controller, BoneSnapshots snapshots,
-	                                RotationHistory rotations, double renderAge) {
+	                                RotationHistory rotations, double renderAge, Map<String, Double> boneWeights) {
 		rotations.beginFrame(renderAge, rotationTransitionMode, additive);
 		if (pose == null || weight <= 0) {
 			return;
 		}
 
-		for (Channel channel : pose.channels) {
-			if (!LcAnimationControllerMask.of(controller).lobecorp$isBoneInfluenced(channel.boneName())) {
+		var mask = LcAnimationControllerMask.of(controller);
+		for (var entry : pose.bones.entrySet()) {
+			String name = entry.getKey();
+			if (!mask.lobecorp$isBoneInfluenced(name)) {
 				continue;
 			}
 
-			BoneSnapshot layer = pose.bones.get(channel.boneName());
-			snapshots.get(channel.boneName()).ifPresent(target ->
-					mixTransform(target, layer, channel.transform(), weight, additive, rotationTransitionMode, rotations, channel.boneName())
-			);
+			var boneWeight = boneWeights.get(name);
+			double effective = boneWeight == null ? weight : weight * boneWeight;
+			if (effective <= 0) {
+				continue;
+			}
+
+			var target = snapshots.get(name).orElse(null);
+			if (target == null) {
+				continue;
+			}
+			var layer = entry.getValue();
+			for (var transform : TRANSFORMS) {
+				if (layer.has(transform)) {
+					mixTransform(target, layer.snapshot, transform, effective, additive, rotationTransitionMode, rotations, name);
+				}
+			}
 		}
 	}
 
@@ -250,12 +264,48 @@ public class LcAnimationPose {
 	private enum Transform {
 		SCALE,
 		ROTATION,
-		TRANSLATION
+		TRANSLATION;
+
+		private final int bit = 1 << ordinal();
 	}
 
-	private record Channel(String boneName, Transform transform) {
+	private static final class BonePose {
+		private final BoneSnapshot snapshot;
+		private int channels;
+
+		private BonePose(GeoBone bone) {
+			snapshot = BoneSnapshot.create(bone);
+		}
+
+		private boolean has(Transform transform) {
+			return (channels & transform.bit) != 0;
+		}
 	}
 
-	protected record Pose(Map<String, BoneSnapshot> bones, Set<Channel> channels) {
+	protected static final class Pose implements BoneSnapshots {
+		private final Map<String, BonePose> bones = new LinkedHashMap<>();
+
+		void include(GeoBone bone, boolean scale, boolean rotation, boolean translation) {
+			var pose = bones.get(bone.name());
+			if (pose == null) {
+				pose = new BonePose(bone);
+				bones.put(bone.name(), pose);
+			}
+			pose.channels |= (scale ? Transform.SCALE.bit : 0) | (rotation ? Transform.ROTATION.bit : 0)
+					| (translation ? Transform.TRANSLATION.bit : 0);
+		}
+
+		void includeSubtree(GeoBone bone) {
+			include(bone, true, true, true);
+			for (var child : bone.children()) {
+				includeSubtree(child);
+			}
+		}
+
+		@Override
+		public Optional<BoneSnapshot> get(String name) {
+			var pose = bones.get(name);
+			return pose == null ? Optional.empty() : Optional.of(pose.snapshot);
+		}
 	}
 }

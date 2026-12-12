@@ -2,10 +2,7 @@ package org.unitego.lobecorp.util.photon.playback;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /// 只验证生产弱表核心的绑定语义，不构造 runtime、编辑器或游戏对象。
 public class PhotonRuntimePreviewUtilTest {

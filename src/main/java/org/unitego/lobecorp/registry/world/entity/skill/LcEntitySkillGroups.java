@@ -16,6 +16,7 @@ public interface LcEntitySkillGroups {
 
 	/// 默认当前执行组。该组不可从实体移除，初始同时运行上限为一。
 	DeferredHolder<EntitySkillGroup, EntitySkillGroup> CURRENT = register("current", 1);
+	DeferredHolder<EntitySkillGroup, EntitySkillGroup> WEAPON = register("weapon", 2);
 	/// 默认被动组。该组不可从实体移除，使用通用默认上限。
 	DeferredHolder<EntitySkillGroup, EntitySkillGroup> PASSIVE = register("passive");
 

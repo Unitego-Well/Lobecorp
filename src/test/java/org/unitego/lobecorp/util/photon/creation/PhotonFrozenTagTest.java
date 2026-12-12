@@ -3,13 +3,11 @@ package org.unitego.lobecorp.util.photon.creation;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonFrozenTag;
 
 import java.util.Objects;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonFrozenTagTest {
 	@Test

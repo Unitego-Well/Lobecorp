@@ -2,7 +2,11 @@ package org.unitego.lobecorp.animation;
 
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.animation.Animation;
+import com.geckolib.loading.math.value.Variable;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleMap;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +16,7 @@ import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil.State;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /// 保存每个可动画实例的控制器过渡状态。
@@ -87,6 +92,7 @@ public class LcAnimationControllerRuntime {
 	protected static final class ControllerRuntime {
 		protected final RotationHistory animationRotations = new RotationHistory();
 		protected final RotationHistory layerRotations = new RotationHistory();
+		protected final RotationHistory movementRotations = new RotationHistory();
 		protected boolean initialized;
 		/// 控制器停止会重置过渡，但不能重新取得首次呈现资格。
 		protected boolean presented;
@@ -106,6 +112,7 @@ public class LcAnimationControllerRuntime {
 		protected int animationTransitionTicks;
 		protected boolean additive;
 		protected boolean controllerExiting;
+		protected boolean movementExit;
 		protected int animationTriggerRevision;
 		protected double animationWeight = 1;
 		protected double animationWeightFrom = 1;
@@ -117,6 +124,11 @@ public class LcAnimationControllerRuntime {
 		protected Animation pendingAnimation;
 		protected RawAnimation pendingRawAnimation;
 		protected Pose pendingAnimationPose;
+		protected AnimationPoint lastAnimationPoint;
+		protected ControllerState lastControllerState;
+		protected double lastAnimationAge;
+		protected double lastAnimationSpeed = 1;
+		protected List<MovementTrack> movementSources = List.of();
 
 		protected void beginAnimationWeightTransition(double target, double startAge, int durationTicks) {
 			layerRotations.clear();
@@ -133,6 +145,7 @@ public class LcAnimationControllerRuntime {
 		protected void beginWeightTransition(double target, double startAge, int durationTicks, LcAnimationControllerTransitions<?> transitions) {
 			animationRotations.clear();
 			layerRotations.clear();
+			movementRotations.clear();
 			this.weightFrom = this.weight;
 			this.weightTarget = target;
 			this.weightTransitionStart = startAge;
@@ -166,6 +179,7 @@ public class LcAnimationControllerRuntime {
 		protected void reset(LcAnimationControllerTransitions<?> transitions) {
 			animationRotations.clear();
 			layerRotations.clear();
+			movementRotations.clear();
 			this.initialized = false;
 			this.weightTransition = false;
 			this.weight = 0;
@@ -184,10 +198,20 @@ public class LcAnimationControllerRuntime {
 			this.pendingAnimation = null;
 			this.pendingRawAnimation = null;
 			this.pendingAnimationPose = null;
+			this.lastAnimationPoint = null;
+			this.lastControllerState = null;
+			this.lastAnimationAge = 0;
+			this.lastAnimationSpeed = 1;
+			this.movementSources = List.of();
 			this.controllerExiting = false;
+			this.movementExit = false;
 			transitions.lobecorp$setAnimationTransitionPaused(false);
 			transitions.lobecorp$setControllerTransitionPaused(
 					transitions.lobecorp$getFadeInTransitionMode() == LcTransitionMode.SEQUENTIAL);
 		}
+	}
+
+	protected record MovementTrack(@Nullable AnimationPoint point, @Nullable Pose pose, double age, double speed,
+	                               double weight, @Nullable Reference2DoubleMap<Variable> queries) {
 	}
 }

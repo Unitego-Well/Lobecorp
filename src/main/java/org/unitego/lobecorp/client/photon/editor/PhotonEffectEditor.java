@@ -1,12 +1,18 @@
 package org.unitego.lobecorp.client.photon.editor;
 
+import com.lowdragmc.lowdraglib2.editor.settings.AppearanceSettings;
+import com.lowdragmc.lowdraglib2.editor.settings.EditorSettings;
 import com.lowdragmc.lowdraglib2.editor.ui.Editor;
 import com.lowdragmc.lowdraglib2.editor.ui.EditorWindow;
 import com.lowdragmc.photon.gui.editor.FXEditor;
 import com.mojang.logging.annotations.MethodsReturnNonnullByDefault;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformancePanel;
+import org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -15,14 +21,18 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 public class PhotonEffectEditor extends FXEditor {
 	public static final String COMMAND_NAME = "photon_editor";
-	public static final String OPEN_COMMAND = Lobecorp.NAMESPACE + " " + COMMAND_NAME;
 	public static final Identifier WINDOW_ID = Lobecorp.id(COMMAND_NAME);
 
-	private final PhotonCompositionWorkspace compositionWorkspace;
+	private boolean applyingViewScale;
+	private @Nullable String curveCreationPreset;
 
 	public PhotonEffectEditor() {
-		compositionWorkspace = new PhotonCompositionWorkspace(this);
-		bottomWindow.getLeftTop().addView(compositionWorkspace);
+		viewMenu.registerMenuCreator((_, menu) -> {
+			menu.leaf(PhotonNamedLibraryPanel.TITLE, () -> PhotonNamedLibraryPanel.open(this));
+			if (Boolean.getBoolean(PhotonMixinPlugin.PROFILE_PROPERTY)) {
+				menu.leaf(PhotonPerformanceTranslationKeys.key("title"), () -> PhotonPerformancePanel.open(this));
+			}
+		});
 	}
 
 	public static boolean open() {
@@ -40,12 +50,46 @@ public class PhotonEffectEditor extends FXEditor {
 		return true;
 	}
 
-	@Override
-	protected void closeCurrentProject() {
-		if (compositionWorkspace != null) {
-			compositionWorkspace.projectClosed();
+	public void applyViewScale(EditorSettings settings, Runnable apply) {
+		boolean previous = applyingViewScale;
+		applyingViewScale = true;
+		try {
+			apply.run();
+
+			var appearance = settings.getSettings(AppearanceSettings.ID).orElse(null);
+			if (appearance instanceof AppearanceSettings value) {
+				var window = getWindow();
+				var detached = window == null ? null : window.getOsWindow();
+				int requested = value.getScreenScale();
+				if (detached != null && detached.isOpen()) {
+					if (detached.getGuiScale() != requested) {
+						detached.setGuiScale(requested);
+					}
+				} else if (requested >= 0 && Minecraft.getInstance().options.guiScale().get() != requested) {
+					value.onApply(this);
+				}
+			}
+		} finally {
+			applyingViewScale = previous;
 		}
-		super.closeCurrentProject();
+	}
+
+	public boolean isApplyingViewScale() {
+		return applyingViewScale;
+	}
+
+	public void createCurveWithPreset(String preset, Runnable create) {
+		var previous = curveCreationPreset;
+		curveCreationPreset = preset;
+		try {
+			create.run();
+		} finally {
+			curveCreationPreset = previous;
+		}
+	}
+
+	public @Nullable String curveCreationPreset() {
+		return curveCreationPreset;
 	}
 
 	@Override

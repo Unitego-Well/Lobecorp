@@ -35,10 +35,10 @@
 
 - **位置只由进度决定**：单位位置 = 波头站程、行号、列号与事件时钟的纯函数（`HordeTide` / `movingLocation`）。不得重新引入逐单位位置、速度或时间历史；任何「失效后回落锚点」的状态都不允许存在。
 - **分割只做连续让步**：分割只能改变站程与横向偏移，且必须是割圆几何与位置的连续函数。不得引入逐单位左右选择、速度积分或隐藏判定。
-- **不隐藏单位**：不得用 `-1` 或光照缺失把单位从画面剔除。波带裁剪只按块的行范围与解析站程；光照缺失回退露天亮度并计数。
+- **不隐藏单位**：不得用 `-1` 或光照缺失把单位从画面剔除。波带裁剪只按块的行范围与解析站程；光照缺失时回退露天亮度。
 - **割圆表由 CPU 平滑**：`HordeSplitState` 每帧上传 5 字/圆（中心 xz、半径、Y 下界、Y 上界），目标消失后半径连续收缩 40 tick 再回收；圆数量上限 64，超出按半径保留。
 - **参数与管线**：`HordeParameters` 为 15 个 vec4（240 字节），管线 8 条；改动其中任一项必须同步 `horde_motion.glsl` 与 `HordeGpuRenderer.writeParameters`。
-- **调试可见**：`STATISTICS` 开启时叠层显示事件/批次/实例/潮头潮尾/可见行/分割圆/目标变化；`HordeDebugRenderer` 画割圆与潮头潮尾；`Counter.REGIONS` 必须反映当前分割圆数量。
+- 开启统计叠层可读取事件、提交批次、潮头与分割圆摘要。范围调试条目按需绘制分割圆及潮头潮尾。[当前诊断入口](horde-rendering-implementation.md#运行时诊断与-bench-采集)
 
 已验收（2026-10-27）：BenchMod `lobecorp.horde-render` 实机 PASSED，`client.environment.valid=true`、焦点 losses=0、25,643 实例、分割圆 64、粒子 5.45/刻、`visible_pixels` 547,611、draw GPU 5.252 ms、帧 15.318 ms / P99 33.154 ms、failures=0。
 

@@ -1,12 +1,11 @@
 package org.unitego.lobecorp.client.bench;
 
-import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil;
-
 import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import jdk.jfr.FlightRecorder;
 import jdk.jfr.RecordingState;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
+import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil;
 
 import java.time.Duration;
 

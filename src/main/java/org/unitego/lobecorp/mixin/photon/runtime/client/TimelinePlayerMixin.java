@@ -1,8 +1,9 @@
 package org.unitego.lobecorp.mixin.photon.runtime.client;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.fx.timeline.*;
 import com.lowdragmc.photon.client.gameobject.FXObject;
@@ -18,9 +19,6 @@ import org.unitego.lobecorp.client.photon.editor.PhotonAuthoringPose;
 import org.unitego.lobecorp.client.photon.playback.*;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceOwnerUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimePreviewUtil;
 
 import javax.annotation.Nullable;
@@ -33,12 +31,9 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 	private final Map<FXObject, PhotonAuthoringPose[]> lobecorp$authoredPoses = new IdentityHashMap<>();
 	@Shadow
 	@Final
-	private FXRuntime runtime;
+	protected FXRuntime runtime;
 	@Shadow
 	private double lastEvalTime;
-	@Shadow
-	@Final
-	private Timeline timeline;
 	@Shadow
 	private boolean recording;
 	@Shadow
@@ -48,8 +43,6 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 	private @Nullable PhotonChildWindows lobecorp$children;
 	@Unique
 	private @Nullable PhotonNamedGates lobecorp$activation;
-	@Unique
-	private @Nullable List<PhotonChildTrack> lobecorp$childLeaves;
 
 	@Unique
 	private static boolean lobecorp$interval(Track track) {
@@ -84,13 +77,18 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 
 	@WrapOperation(method = "evaluate", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/fx/timeline/Timeline;leafTracks(Z)Ljava/util/List;"))
-	private List<Track> lobecorp$nativeIntervals(Timeline timeline, boolean muted, Operation<List<Track>> original) {
-		var leaves = original.call(timeline, muted);
-		if (leaves.stream().noneMatch(track -> track instanceof ActivatorTrack && !lobecorp$interval(track))) {
-			return leaves;
+	private List<Track> lobecorp$nativeIntervals(Timeline timeline, boolean includeMuted, Operation<List<Track>> original,
+	                                             @Share("sourceLeaves") LocalRef<List<Track>> sourceLeaves) {
+		var leaves = original.call(timeline, includeMuted);
+		sourceLeaves.set(leaves);
+		for (var track : leaves) {
+			if (track instanceof ActivatorTrack && !lobecorp$interval(track)) {
+				var nativeLeaves = new ArrayList<>(leaves);
+				nativeLeaves.removeIf(leaf -> leaf instanceof ActivatorTrack && !lobecorp$interval(leaf));
+				return nativeLeaves;
+			}
 		}
-
-		return leaves.stream().filter(track -> !(track instanceof ActivatorTrack) || lobecorp$interval(track)).toList();
+		return leaves;
 	}
 
 	@Inject(method = "resetSubtree", at = @At("HEAD"), cancellable = true)
@@ -116,19 +114,30 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 			lobecorp$children = null;
 		}
 
-		lobecorp$childLeaves = null;
 	}
 
 
 	@Inject(method = "evaluate(DZ)V", at = @At("RETURN"))
-	private void lobecorp$previewParameters(double time, boolean live, CallbackInfo ci) {
+	private void lobecorp$previewParameters(double time, boolean live, CallbackInfo ci,
+	                                        @Share("sourceLeaves") LocalRef<List<Track>> sourceLeaves) {
 		if (!live) {
 			return;
 		}
 
-		var leaves = timeline.leafTracks(false);
-		boolean extended = !recording && leaves.stream().anyMatch(track -> track instanceof ActivatorTrack && !track.mute()
-				&& !((PhotonActivationTrackAccess) track).lobecorp$activationOptions().equals(PhotonActivationOptions.NATIVE));
+		var leaves = sourceLeaves.get();
+		boolean extended = false;
+		List<PhotonChildTrack> children = null;
+		for (var track : leaves) {
+			if (track instanceof PhotonChildTrack child) {
+				if (children == null) {
+					children = new ArrayList<>();
+				}
+				children.add(child);
+			} else if (!recording && track instanceof ActivatorTrack && !track.mute()
+					&& !((PhotonActivationTrackAccess) track).lobecorp$activationOptions().equals(PhotonActivationOptions.NATIVE)) {
+				extended = true;
+			}
+		}
 
 		if (extended) {
 			if (lobecorp$activation == null) {
@@ -146,15 +155,12 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 			named.captureNativeState(lastControlled, lobecorp$activation);
 		}
 
-		if (lobecorp$children != null || leaves.stream().anyMatch(PhotonChildTrack.class::isInstance)) {
+		if (lobecorp$children != null || children != null) {
 			if (lobecorp$children == null) {
 				lobecorp$children = new PhotonChildWindows(runtime, null);
 			}
 
-			// mutable scene timeline 无可靠 revision，保留每次真实读取后的过滤。
-			lobecorp$childLeaves = leaves.stream().filter(PhotonChildTrack.class::isInstance)
-					.map(PhotonChildTrack.class::cast).toList();
-			lobecorp$children.evaluate(lobecorp$childLeaves, time);
+			lobecorp$children.evaluate(children == null ? List.of() : children, time);
 		}
 
 		PhotonRuntimePreviewUtil.apply(runtime);
@@ -185,7 +191,6 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 			lobecorp$children = null;
 		}
 
-		lobecorp$childLeaves = null;
 	}
 
 	@Unique
@@ -195,40 +200,4 @@ public abstract class TimelinePlayerMixin implements PhotonTimelineStateAccess {
 			lobecorp$activation = null;
 		}
 	}
-
-	@WrapMethod(method = "evaluate(DZ)V")
-	private void lobecorp$captureEvaluation(double time, boolean live, Operation<Void> original) {
-		if (!PhotonPerformanceTraceUtil.enabled(Stage.ANIMATION)) {
-			original.call(time, live);
-			return;
-		}
-		int node = PhotonPerformanceOwnerUtil.player((TimelinePlayer) (Object) this, runtime);
-		long scope = PhotonPerformanceTraceUtil.begin(Stage.ANIMATION, node, time);
-		boolean completed = false;
-		try {
-			original.call(time, live);
-			completed = true;
-		} finally {
-			PhotonPerformanceTraceUtil.end(scope, completed);
-		}
-	}
-
-	@WrapMethod(method = "frame")
-	private void lobecorp$captureFrame(float partialTicks, Operation<Void> original) {
-		if (!PhotonPerformanceTraceUtil.enabled(Stage.ANIMATION_FRAME)) {
-			original.call(partialTicks);
-			return;
-		}
-		double time = lastEvalTime + partialTicks;
-		int node = PhotonPerformanceOwnerUtil.player((TimelinePlayer) (Object) this, runtime);
-		long scope = PhotonPerformanceTraceUtil.begin(Stage.ANIMATION_FRAME, node, time);
-		boolean completed = false;
-		try {
-			original.call(partialTicks);
-			completed = true;
-		} finally {
-			PhotonPerformanceTraceUtil.end(scope, completed);
-		}
-	}
-
 }

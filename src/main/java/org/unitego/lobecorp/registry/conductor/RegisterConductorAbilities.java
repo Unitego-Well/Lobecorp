@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry.conductor;
 import net.minecraft.world.entity.EntityType;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.WardenSonicBoomAbility;
+import org.unitego.lobecorp.conductor.violet.ability.FruitConductorAbility;
 import org.unitego.lobecorp.conductor.the_queen_of_hatred.ability.TheQueenOfHatredRepelAbility;
 import org.unitego.lobecorp.conductor.the_queen_of_hatred.ability.TheQueenOfHatredSweepAbility;
 import org.unitego.lobecorp.event.RegisterConductorAbilitiesEvent;
@@ -10,13 +11,21 @@ import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
+import org.unitego.lobecorp.registry.world.entity.skill.VioletOrdealSkills;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.MarkSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.PillarOfLightSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.SlownessSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.StarfallSkill;
+import org.unitego.lobecorp.world.entity.ordeal.violet.effect.FruitBullet;
 
-public class RegisterConductorAbilities {
+public interface RegisterConductorAbilities {
 	public static void register(RegisterConductorAbilitiesEvent event) {
+		event.register(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(), VioletOrdealSkills.FRUIT_ATTACK.getId(),
+				() -> new FruitConductorAbility(VioletOrdealSkills.FRUIT_ATTACK.get()));
+		event.register(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(), VioletOrdealSkills.FRUIT_BULLETS.getId(),
+				() -> new FruitConductorAbility(VioletOrdealSkills.FRUIT_BULLETS.get(), FruitBullet.DAMAGE));
+		event.register(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(), VioletOrdealSkills.FRUIT_SELF_DESTRUCT.getId(),
+				() -> new FruitConductorAbility(VioletOrdealSkills.FRUIT_SELF_DESTRUCT.get(), VioletOrdealSkills.SELF_DESTRUCT_HIT.amount()));
 		event.register(OrdealEntityTypes.SWEEPER.get(), SweeperSkills.ATTACK.getId(),
 				() -> new EntitySkillConductorAbility(SweeperSkills.ATTACK.get()));
 		event.register(OrdealEntityTypes.SWEEPER.get(), SweeperSkills.LEAP.getId(),

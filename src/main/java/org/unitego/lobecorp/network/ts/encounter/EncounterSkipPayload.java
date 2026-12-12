@@ -8,8 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.NullMarked;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.network.ts.IToServerPayload;
 import org.unitego.lobecorp.api.encounter.Encounters;
+import org.unitego.lobecorp.network.ts.IToServerPayload;
 
 import java.util.UUID;
 

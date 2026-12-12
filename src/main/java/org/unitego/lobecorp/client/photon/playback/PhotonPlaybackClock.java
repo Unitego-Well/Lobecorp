@@ -1,7 +1,5 @@
 package org.unitego.lobecorp.client.photon.playback;
 
-import java.util.Objects;
-
 /// 每个命名句柄独占周期位置；改时长保留归一化位置，暂停不累积待补时间。
 public class PhotonPlaybackClock {
 	private final boolean looping;
@@ -12,22 +10,20 @@ public class PhotonPlaybackClock {
 	private State state = State.PLAYING;
 	private State pausedState = State.PLAYING;
 	private boolean completionDelivered;
+
 	public PhotonPlaybackClock(double duration, boolean looping) {
 		this.looping = looping;
+		this.duration = looping ? 1 : 0;
 		duration(duration);
 	}
 
-	private static void finiteNonnegative(double value) {
-		if (!Double.isFinite(value) || value < 0) {
-			throw new IllegalArgumentException("命名播放时间必须有限且非负。");
-		}
+	private static boolean finiteNonnegative(double value) {
+		return Double.isFinite(value) && value >= 0;
 	}
 
 	public void duration(double value) {
-		finiteNonnegative(value);
-
-		if (looping && value == 0) {
-			throw new IllegalArgumentException("循环命名播放不能使用零时长。");
+		if (!finiteNonnegative(value) || looping && value == 0) {
+			return;
 		}
 
 		duration = value;
@@ -36,10 +32,9 @@ public class PhotonPlaybackClock {
 	}
 
 	public double advance(double ticks) {
-		finiteNonnegative(ticks);
 		double before = position;
 
-		if (state != State.PLAYING) {
+		if (!finiteNonnegative(ticks) || state != State.PLAYING) {
 			return before;
 		}
 
@@ -55,9 +50,7 @@ public class PhotonPlaybackClock {
 	}
 
 	public double position(double partial) {
-		finiteNonnegative(partial);
-
-		if (state != State.PLAYING || duration == 0) {
+		if (!finiteNonnegative(partial) || state != State.PLAYING || duration == 0) {
 			return position;
 		}
 
@@ -76,7 +69,9 @@ public class PhotonPlaybackClock {
 
 	/// 受控片段驱动位置，不派发完成事件；结束策略由父调用显式提交。
 	public void seek(double value) {
-		finiteNonnegative(value);
+		if (!finiteNonnegative(value)) {
+			return;
+		}
 		position = value;
 		anchor = value;
 		elapsed = 0;
@@ -130,15 +125,11 @@ public class PhotonPlaybackClock {
 	}
 
 	public void restore(Snapshot snapshot) {
-		finiteNonnegative(snapshot.duration());
-		finiteNonnegative(snapshot.position());
-		finiteNonnegative(snapshot.anchor());
-		finiteNonnegative(snapshot.elapsed());
-		Objects.requireNonNull(snapshot.state());
-		Objects.requireNonNull(snapshot.pausedState());
-
-		if (snapshot.looping() != looping || looping && snapshot.duration() == 0) {
-			throw new IllegalArgumentException("播放时钟快照不匹配。");
+		if (snapshot == null || !finiteNonnegative(snapshot.duration()) || !finiteNonnegative(snapshot.position())
+				|| !finiteNonnegative(snapshot.anchor()) || !finiteNonnegative(snapshot.elapsed())
+				|| snapshot.state() == null || snapshot.pausedState() == null
+				|| snapshot.looping() != looping || looping && snapshot.duration() == 0) {
+			return;
 		}
 
 		duration = snapshot.duration();

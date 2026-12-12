@@ -1,5 +1,7 @@
 # Horde 交接文档（2026-10-26 第五轮收尾）
 
+以下为原工作区的历史交接，旧目录、焦点门禁和“下一个会话”操作不再作为当前安排；当时测试矩阵及未决项保留。现行入口见[Encounter 系统](../../systems/encounters/README.md)。
+
 > 自包含交接：下一个会话从这里继续。工作区 `E:\xm\mc\mod\Unitego-Well\Lobecorp\.workspace\lobecorp_horde`，分支 `codex/horde`；原始项目 `E:\xm\mc\mod\Unitego-Well\Lobecorp` 的 AGENTS 规则同样适用。
 > 最后更新：2026-10-26 20:0x（矩阵 12/12 PASSED，代码完成；文档与提交状态见 §2.4）。
 

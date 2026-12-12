@@ -11,6 +11,11 @@ public interface ICameraController {
 		return null;
 	}
 
+	/// 演出机位可隐藏常规 HUD、第一人称渲染及机位主体。
+	default boolean hidesGameplay() {
+		return false;
+	}
+
 	default Vec3 position(Vec3 normal, float partial) {
 		return normal;
 	}

@@ -20,8 +20,12 @@ public class MidnightCleanupDisplay implements IEncounterDisplay {
 	private final Set<UUID> visible = new HashSet<>();
 
 	public static List<HordeClient.ClientHorde> instances() {
-		return HordeClient.events().stream().filter(instance -> instance.presentationEnabled
-				&& MidnightCleanupEncounter.ID.equals(instance.profile)).toList();
+		return HordeClient.events().stream().filter(instance -> MidnightCleanupEncounter.ID.equals(instance.encounter)).toList();
+	}
+
+	public static void removeEffects(UUID instance) {
+		MidnightCleanupAtmosphere.remove(instance);
+		MidnightCleanupMusic.remove(instance);
 	}
 
 	@Override
@@ -45,8 +49,8 @@ public class MidnightCleanupDisplay implements IEncounterDisplay {
 		}
 		var active = new HashSet<UUID>();
 		for (var event : HordeClient.events()) {
-			if (!event.ready || event.failed || !event.presentationEnabled || event.tide == null
-					|| !MidnightCleanupEncounter.ID.equals(event.profile) || event.speed <= 0) {
+			if (!event.ready || event.failed || event.tide == null
+					|| !MidnightCleanupEncounter.ID.equals(event.encounter) || event.speed <= 0) {
 				continue;
 			}
 			active.add(event.id);
@@ -70,8 +74,7 @@ public class MidnightCleanupDisplay implements IEncounterDisplay {
 		for (var id : visible) {
 			if (!active.contains(id)) {
 				EncounterHud.INSTANCE.hide(id);
-				MidnightCleanupAtmosphere.remove(id);
-				MidnightCleanupMusic.remove(id);
+				removeEffects(id);
 			}
 		}
 		visible.clear();

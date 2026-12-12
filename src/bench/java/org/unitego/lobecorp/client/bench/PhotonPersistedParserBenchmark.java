@@ -20,12 +20,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import org.jetbrains.annotations.NotNull;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
+import org.objectweb.asm.*;
 import org.unitego.lobecorp.util.photon.performance.PhotonPersistedMetadataUtil;
 
 import java.io.IOException;
@@ -38,12 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /// 真实 parser 的 fixture 往返；独立加载器仅改写指定反射调用点，不加载游戏或 Codec 工厂。
 public class PhotonPersistedParserBenchmark {
@@ -63,7 +53,7 @@ public class PhotonPersistedParserBenchmark {
 	private static int entry;
 	private static volatile long blackhole;
 
-	public static void main(String[] args) throws Exception {
+	static void main(String[] args) throws Exception {
 		if (args.length != 1) {
 			throw new IllegalArgumentException("参数：NEW_OUTPUT_DIRECTORY，目录必须不存在");
 		}

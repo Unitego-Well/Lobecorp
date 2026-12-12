@@ -5,7 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 
 import java.io.File;
 

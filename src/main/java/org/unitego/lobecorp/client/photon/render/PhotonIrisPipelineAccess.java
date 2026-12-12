@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.photon.render;
 import com.lowdragmc.photon.client.compat.iris.IrisCompat;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
+import net.irisshaders.iris.vertices.ImmediateState;
 
 import javax.annotation.Nullable;
 
@@ -77,7 +78,7 @@ public final class PhotonIrisPipelineAccess {
 
 	private static final class Impl implements Bypass {
 		private static Bypass create() {
-			if (!com.lowdragmc.photon.client.compat.iris.IrisCompat.isModInstalled()) {
+			if (!IrisCompat.isModInstalled()) {
 				return new Bypass() {
 					@Override
 					public boolean bypass() {
@@ -94,12 +95,12 @@ public final class PhotonIrisPipelineAccess {
 
 		@Override
 		public boolean bypass() {
-			return net.irisshaders.iris.vertices.ImmediateState.bypass;
+			return ImmediateState.bypass;
 		}
 
 		@Override
 		public void bypass(boolean value) {
-			net.irisshaders.iris.vertices.ImmediateState.bypass = value;
+			ImmediateState.bypass = value;
 		}
 	}
 }

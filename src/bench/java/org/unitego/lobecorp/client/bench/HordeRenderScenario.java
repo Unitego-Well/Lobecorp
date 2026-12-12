@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.bench;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
@@ -9,30 +10,30 @@ import com.zhongbai233.bench.api.neoforge.client.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.warden.Warden;
-import net.minecraft.util.Unit;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.client.horde.HordeClient;
-import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
-import org.unitego.lobecorp.client.horde.HordeRenderMetrics;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
-import org.unitego.lobecorp.api.horde.Hordes;
+import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
 import org.unitego.lobecorp.world.horde.HordeStartRequest;
 import org.unitego.lobecorp.world.horde.HordeStopMode;
-import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -41,47 +42,47 @@ import java.util.concurrent.CompletableFuture;
 
 /// 开幕镜头诊断共用的合成浪潮夹具，不作为独立性能场景注册。
 public abstract class HordeRenderScenario implements BenchClientScenario {
-    private static final UUID EVENT_ID = UUID.fromString("85fb7af6-51fc-4f6e-985f-46409699774d");
+	private static final UUID EVENT_ID = UUID.fromString("85fb7af6-51fc-4f6e-985f-46409699774d");
 	private static final int UNLIMITED_BENCH_COUNT = 10000;
 	private int configuredCount;
 	private int count;
-    private static final int MEASURE_TICKS = 1200;
+	private static final int MEASURE_TICKS = 1200;
 	private static final double COMBAT_HEALTH = 100000.0;
-    private final double speed = LobecorpBenchConfig.hordeSpeed();
-    private static final BenchMetricDescriptor INSTANCES = new BenchMetricDescriptor(
-            "lobecorp.horde_render.instances", "count", MetricDirection.NEUTRAL);
-    private BenchClientPose originalPose;
-    private BenchPoseHold pose;
-    private BenchClientPose naturalPose;
-    private CompletableFuture<Path> screenshot;
-    private Path screenshotPath;
-    private Vec3 origin;
-    private CompoundTag header;
-    private long sequence;
-    private long baseTick;
-    private long firstFrame;
-    private int elapsed;
-    private int phaseTicks;
-    private int poseLockTicks;
-    private String originalGameMode;
+	private final double speed = LobecorpBenchConfig.hordeSpeed();
+	private static final BenchMetricDescriptor INSTANCES = new BenchMetricDescriptor(
+			"lobecorp.horde_render.instances", "count", MetricDirection.NEUTRAL);
+	private BenchClientPose originalPose;
+	private BenchPoseHold pose;
+	private BenchClientPose naturalPose;
+	private CompletableFuture<Path> screenshot;
+	private Path screenshotPath;
+	private Vec3 origin;
+	private CompoundTag header;
+	private long sequence;
+	private long baseTick;
+	private long firstFrame;
+	private int elapsed;
+	private int phaseTicks;
+	private int poseLockTicks;
+	private String originalGameMode;
 	// 监守者轮使用真实 HordeEvent：事件本身生成真实清道夫参与者，与监守者真实战斗。
 	private final boolean realEvent = LobecorpBenchConfig.hordeWardens() > 0;
-	@Nullable private UUID realEventId;
+	@Nullable
+	private UUID realEventId;
 	private boolean realEventFailed;
 	private String realEventFailure = "";
 	private int realEventWaitTicks;
-    private int previousMaximum;
-    private int previousRange;
+	private int previousMaximum;
+	private int previousRange;
 	private int temporaryHeightSamples;
-    private boolean initialized;
-    private boolean previousEnabled;
-	private boolean ownsStageCapture;
+	private boolean initialized;
+	private boolean previousEnabled;
+	private HordeDrawCapture draws;
 	private boolean ownsEvent;
 	private boolean poseSaved;
 	private boolean configurationSaved;
 	private UUID gpuCaptureToken;
 	private HordeBenchmarkEnvironment environment;
-	private long renderFailureBaseline;
 	private static final BenchMetricDescriptor VISIBLE_PIXELS = new BenchMetricDescriptor(
 			"lobecorp.horde_render.visible_pixels", "count", MetricDirection.NEUTRAL);
 	private static final BenchMetricDescriptor WARDEN_COUNT = new BenchMetricDescriptor(
@@ -105,82 +106,66 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 	private boolean measureComplete;
 	private int visiblePixels = -1;
 	private int[] visibleBounds = new int[0];
-	private static final BenchMetricDescriptor[] STAGE_CPU = Arrays.stream(HordeRenderMetrics.Stage.values())
-			.map(stage -> new BenchMetricDescriptor("lobecorp.horde.stage." + stage.name().toLowerCase(Locale.ROOT) + ".cpu", "ns", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-	private static final BenchMetricDescriptor DRAW_GPU = new BenchMetricDescriptor(
-			"lobecorp.horde.draw_gpu_elapsed", "ns", MetricDirection.NEUTRAL);
-	private static final BenchMetricDescriptor[] STAGE_GPU = Arrays.stream(HordeRenderMetrics.Stage.values())
-			.map(stage -> new BenchMetricDescriptor("lobecorp.horde.stage." + stage.name().toLowerCase(Locale.ROOT) + ".gpu_frame_sum", "ns", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-	private static final BenchMetricDescriptor[] COUNTERS = Arrays.stream(HordeRenderMetrics.Counter.values())
-			.map(counter -> new BenchMetricDescriptor("lobecorp.horde." + counter.name().toLowerCase(Locale.ROOT), counter == HordeRenderMetrics.Counter.PENETRATION_MAX ? "microblocks" : counter.name().endsWith("_BYTES") ? "bytes" : "count", MetricDirection.NEUTRAL))
-			.toArray(BenchMetricDescriptor[]::new);
-
-    @Override
-    public void setup(BenchClientContext context) {
-	    renderFailureBaseline = HordeRenderMetrics.failureSequence();
-        originalPose = context.automation().pose();
-	    poseSaved = true;
-        origin = context.player().position();
-        previousMaximum = HordeVisualConfig.MAX_VISIBLE.get();
-	    configuredCount = previousMaximum;
-	    // -1 表示真正的无限：不改写可见上限，实例数在首帧测量时按实际批次统计。
-	    count = configuredCount;
-	    if (count == 0) {
-		    throw new IllegalArgumentException("浪潮基准数量不能为0；-1表示无限");
-	    }
-        previousRange = HordeVisualConfig.DISTANCE.get();
-        previousEnabled = HordeVisualConfig.ENABLED.get();
-	    configurationSaved = true;
-	    if (count > 0) {
-		    HordeVisualConfig.MAX_VISIBLE.set(count);
-	    }
-        HordeVisualConfig.DISTANCE.set(-1);
-        HordeVisualConfig.ENABLED.set(true);
+	@Override
+	public void setup(BenchClientContext context) {
+		originalPose = context.automation().pose();
+		poseSaved = true;
+		origin = context.player().position();
+		previousMaximum = HordeVisualConfig.MAX_VISIBLE.get();
+		configuredCount = previousMaximum;
+		// -1 表示真正的无限：不改写可见上限，实例数在首帧测量时按实际批次统计。
+		count = configuredCount;
+		if (count == 0) {
+			throw new IllegalArgumentException("浪潮基准数量不能为0；-1表示无限");
+		}
+		previousRange = HordeVisualConfig.DISTANCE.get();
+		previousEnabled = HordeVisualConfig.ENABLED.get();
+		configurationSaved = true;
+		if (count > 0) {
+			HordeVisualConfig.MAX_VISIBLE.set(count);
+		}
+		HordeVisualConfig.DISTANCE.set(-1);
+		HordeVisualConfig.ENABLED.set(true);
 		var window = context.minecraft().getWindow().handle();
 		BenchWindow.reset();
 		BenchWindow.ensure(window);
 		BenchSpark.start(context);
 		setNight(context);
-	    HordeRenderMetrics.start(context.resultDirectory().resolve("artifacts/stages/horde-stages.jsonl"),
-			    true, HordeRenderMetrics.GpuMode.FULL_STAGE_SUM);
-	    ownsStageCapture = true;
-    }
+		draws = HordeDrawCapture.start(context.resultDirectory().resolve("artifacts/horde-camera-draws.jsonl"));
+	}
 
-    @Override
-    public BenchClientStepResult stabilize(BenchClientContext context) {
-	    HordeRenderMetrics.phase(HordeRenderMetrics.Phase.STABILIZE);
+	@Override
+	public BenchClientStepResult stabilize(BenchClientContext context) {
+		draws.phase(HordeDrawCapture.Phase.STABILIZE);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
-	    requireGpuProgress();
-        if (!initialized && !initialize(context)) {
-            return BenchClientStepResult.CONTINUE;
-        }
-        if (realEvent) {
-            if (realEventFailed) {
-                throw new AssertionError("真实浪潮事件启动失败：" + realEventFailure);
-            }
-            long syncedInstances = HordeClient.batches().stream().mapToLong(HordeClient.Batch::count).sum();
-            if (realEventId == null || syncedInstances < 1000) {
-                if (++realEventWaitTicks > 600) {
-                    throw new AssertionError("真实浪潮事件 600 tick 内未同步出足够虚影实例：event=" + realEventId
-                            + ", instances=" + syncedInstances);
-                }
-                return BenchClientStepResult.CONTINUE;
-            }
-        }
-        if (wardenWorkload != null) {
-	        wardenWorkload.audit(context);
-	        if (!wardenWorkload.await(context, expectedWorkload(), LobecorpBenchConfig.entitySyncTimeoutTicks(), "浪潮监守者+真实清道夫")) {
-		        return BenchClientStepResult.CONTINUE;
-	        }
-        }
-        advance();
-        return ++phaseTicks >= LobecorpBenchConfig.STABILIZE_TICKS
-                && context.environment().isFrameStable(LobecorpBenchConfig.STABLE_FRAMES)
-                ? completePhase() : BenchClientStepResult.CONTINUE;
-    }
+		if (!initialized && !initialize(context)) {
+			return BenchClientStepResult.CONTINUE;
+		}
+		if (realEvent) {
+			if (realEventFailed) {
+				throw new AssertionError("真实浪潮事件启动失败：" + realEventFailure);
+			}
+			long syncedInstances = HordeClient.batches().stream().mapToLong(HordeClient.Batch::count).sum();
+			if (realEventId == null || syncedInstances < 1000) {
+				if (++realEventWaitTicks > 600) {
+					throw new AssertionError("真实浪潮事件 600 tick 内未同步出足够虚影实例：event=" + realEventId
+							+ ", instances=" + syncedInstances);
+				}
+				return BenchClientStepResult.CONTINUE;
+			}
+		}
+		if (wardenWorkload != null) {
+			wardenWorkload.audit(context);
+			if (!wardenWorkload.await(context, expectedWorkload(), LobecorpBenchConfig.entitySyncTimeoutTicks(), "浪潮监守者+真实清道夫")) {
+				return BenchClientStepResult.CONTINUE;
+			}
+		}
+		advance();
+		return ++phaseTicks >= LobecorpBenchConfig.STABILIZE_TICKS
+				&& context.environment().isFrameStable(LobecorpBenchConfig.STABLE_FRAMES)
+				? completePhase() : BenchClientStepResult.CONTINUE;
+	}
 
 	private boolean initialize(BenchClientContext context) {
 		// 事件和相机必须以实际地面为锚点：玩家位置可能悬空，旧的 origin.y+64 会把相机抬到地面之上约192格，全部进入雾外。
@@ -232,20 +217,15 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				nodes.add(route.node(index).save());
 			}
 			header = new CompoundTag();
-			header.putInt("format", 1);
+			header.putInt("format", 2);
 			header.putString("dimension", context.level().dimension().identifier().toString());
+			header.putString("profile", MidnightCleanupEncounter.ID.toString());
 			header.put("rules", rules.save());
 			header.putLong("stop", 6000);
 			header.putDouble("length", route.length());
 			header.putDouble("speed", speed);
 			header.putInt("node_count", route.size());
-			var visual = new MidnightCleanupEncounter().visuals();
-			header.putString("model", visual.model().toString());
-			header.putString("animation", visual.animation().toString());
-			header.putString("run", visual.runAnimation());
-			header.putString("texture", visual.texture().toString());
-			header.putDouble("light_probe_height", new MidnightCleanupEncounter().dimensions().eyeHeight());
-			header.putDouble("entity_height", new MidnightCleanupEncounter().dimensions().height());
+			header.put("overview", route.overview(8));
 			baseTick = (long) Math.ceil(route.length() / speed) + 40;
 			header.putLong("tick", baseTick);
 			header.putBoolean("reset", true);
@@ -334,7 +314,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				wardenRepicks++;
 			}
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:horde-warden:" + context.seed() + ":" + index)
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					.getBytes(StandardCharsets.UTF_8));
 			int anchorX = x;
 			int anchorZ = z;
 			specs.add(new BenchServerWorkload.Spec(uuid, anchorX, anchorZ, 32, level -> {
@@ -377,98 +357,98 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 	}
 
 	/// 服务端执行命令固定时间：客户端时间由服务端同步，避免直接改 Level 时间不同步。
-    private void setNight(BenchClientContext context) {
-        var server = context.minecraft().getSingleplayerServer();
-        if (server != null) {
-            server.execute(() -> {
-                var source = server.createCommandSourceStack();
-                server.getCommands().performPrefixedCommand(source, "gamerule doDaylightCycle false");
-                server.getCommands().performPrefixedCommand(source, "time set midnight");
-            });
-        }
-    }
+	private void setNight(BenchClientContext context) {
+		var server = context.minecraft().getSingleplayerServer();
+		if (server != null) {
+			server.execute(() -> {
+				var source = server.createCommandSourceStack();
+				server.getCommands().performPrefixedCommand(source, "gamerule doDaylightCycle false");
+				server.getCommands().performPrefixedCommand(source, "time set midnight");
+			});
+		}
+	}
 
-    /// 每tick重新压住玩家位置/视角，防止重力或碰撞让高度在-60/-62之间抖动。
-    private void keepPose(BenchClientContext context) {
-        if (naturalPose != null) {
-            context.automation().holdPose(naturalPose);
-            // AI 实体的推挤/攻击可能让客户端固定姿态漂移：定期在服务端把玩家拉回锚点并清零速度。
-            if (++poseLockTicks % 5 == 0) {
-                lockPlayerOnServer(context);
-            }
-        }
-    }
+	/// 每tick重新压住玩家位置/视角，防止重力或碰撞让高度在-60/-62之间抖动。
+	private void keepPose(BenchClientContext context) {
+		if (naturalPose != null) {
+			context.automation().holdPose(naturalPose);
+			// AI 实体的推挤/攻击可能让客户端固定姿态漂移：定期在服务端把玩家拉回锚点并清零速度。
+			if (++poseLockTicks % 5 == 0) {
+				lockPlayerOnServer(context);
+			}
+		}
+	}
 
-    private void lockPlayerOnServer(BenchClientContext context) {
-        var server = context.minecraft().getSingleplayerServer();
-        if (server == null || naturalPose == null) {
-            return;
-        }
-        var player = context.minecraft().player;
-        var uuid = player.getUUID();
-        double eyeX = naturalPose.x();
-        double eyeY = naturalPose.y();
-        double eyeZ = naturalPose.z();
-        server.execute(() -> {
-            var serverPlayer = server.overworld().getPlayerByUUID(uuid);
-            if (serverPlayer == null) {
-                return;
-            }
-            serverPlayer.setPos(eyeX, eyeY - serverPlayer.getEyeHeight(), eyeZ);
-            serverPlayer.setDeltaMovement(Vec3.ZERO);
-            serverPlayer.setNoGravity(true);
-        });
-    }
+	private void lockPlayerOnServer(BenchClientContext context) {
+		var server = context.minecraft().getSingleplayerServer();
+		if (server == null || naturalPose == null) {
+			return;
+		}
+		var player = context.minecraft().player;
+		var uuid = player.getUUID();
+		double eyeX = naturalPose.x();
+		double eyeY = naturalPose.y();
+		double eyeZ = naturalPose.z();
+		server.execute(() -> {
+			var serverPlayer = server.overworld().getPlayerByUUID(uuid);
+			if (serverPlayer == null) {
+				return;
+			}
+			serverPlayer.setPos(eyeX, eyeY - serverPlayer.getEyeHeight(), eyeZ);
+			serverPlayer.setDeltaMovement(Vec3.ZERO);
+			serverPlayer.setNoGravity(true);
+		});
+	}
 
-    private void switchPlayerGameMode(BenchClientContext context, String mode) {
-        var server = context.minecraft().getSingleplayerServer();
-        if (server == null) {
-            return;
-        }
-        var uuid = context.minecraft().player.getUUID();
-        server.execute(() -> {
-            var serverPlayer = server.overworld().getPlayerByUUID(uuid);
-            if (serverPlayer == null) {
-                return;
-            }
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
-                    "gamemode " + mode + " " + serverPlayer.getName().getString());
-        });
-    }
+	private void switchPlayerGameMode(BenchClientContext context, String mode) {
+		var server = context.minecraft().getSingleplayerServer();
+		if (server == null) {
+			return;
+		}
+		var uuid = context.minecraft().player.getUUID();
+		server.execute(() -> {
+			var serverPlayer = server.overworld().getPlayerByUUID(uuid);
+			if (serverPlayer == null) {
+				return;
+			}
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+					"gamemode " + mode + " " + serverPlayer.getName().getString());
+		});
+	}
 
-    private void send(String kind, CompoundTag body) {        var packet = new CompoundTag();
-        packet.putString("id", EVENT_ID.toString());
-        packet.putString("kind", kind);
-        packet.putLong("sequence", ++sequence);
-        packet.put("body", body.copy());
-        HordeClient.apply(packet);
-    }
+	private void send(String kind, CompoundTag body) {
+		var packet = new CompoundTag();
+		packet.putString("id", EVENT_ID.toString());
+		packet.putString("kind", kind);
+		packet.putLong("sequence", ++sequence);
+		packet.put("body", body.copy());
+		HordeClient.apply(packet);
+	}
 
-    private void advance() {
-        if (realEvent) {
-            return;
-        }
-        elapsed++;
-        if (elapsed % 20 == 0) {
-            header.putLong("tick", baseTick + elapsed);
-            send("header", header);
-        }
-    }
+	private void advance() {
+		if (realEvent) {
+			return;
+		}
+		elapsed++;
+		if (elapsed % 20 == 0) {
+			header.putLong("tick", baseTick + elapsed);
+			send("header", header);
+		}
+	}
 
-    private BenchClientStepResult completePhase() {
-        phaseTicks = 0;
-        return BenchClientStepResult.COMPLETE;
-    }
+	private BenchClientStepResult completePhase() {
+		phaseTicks = 0;
+		return BenchClientStepResult.COMPLETE;
+	}
 
 	@Override
 	public BenchClientStepResult warmup(BenchClientContext context) {
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.WARMUP);
+		draws.phase(HordeDrawCapture.Phase.WARMUP);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
-		requireGpuProgress();
 		advance();
 		if (++phaseTicks < LobecorpBenchConfig.WARMUP_TICKS) {
 			return BenchClientStepResult.CONTINUE;
@@ -500,91 +480,80 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		return completePhase();
 	}
 
-    @Override
-    public BenchClientStepResult measure(BenchClientContext context) {
-	    HordeRenderMetrics.phase(HordeRenderMetrics.Phase.MEASURE);
+	@Override
+	public BenchClientStepResult measure(BenchClientContext context) {
+		draws.phase(HordeDrawCapture.Phase.MEASURE);
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		keepPose(context);
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
-	    BenchSpark.capture(context, "horde-profile.txt");
-	    requireGpuProgress();
-	    drainGpu(context);
-	    if (phaseTicks > 0 && context.frames().sampleCount() > firstFrame) {
-		    for (var stage : HordeRenderMetrics.Stage.values()) {
-			    context.metrics().record(STAGE_CPU[stage.ordinal()], HordeRenderMetrics.cpu(stage));
-		    }
-		    for (var counter : HordeRenderMetrics.Counter.values()) {
-			    long value = HordeRenderMetrics.value(counter);
-			    if (value >= 0) {
-				    context.metrics().record(COUNTERS[counter.ordinal()], value);
-			    }
-		    }
-	    }
-        advance();
-        if (phaseTicks == 0) {
-            firstFrame = context.frames().sampleCount();
-            setNight(context);
+		BenchSpark.capture(context, "horde.sparkprofile");
+		advance();
+		if (phaseTicks == 0) {
+			firstFrame = context.frames().sampleCount();
+			setNight(context);
 			// 只统计MEASURE阶段的失焦/恢复，预热阶段的偶发切换不计入验收窗口。
 			BenchWindow.reset();
-	        if (PhotonFrameCapture.active()) {
-		        throw new IllegalStateException("已有GPU捕获正在进行，不能替换其他捕获");
-	        }
-	        environment = new HordeBenchmarkEnvironment();
-	        gpuCaptureToken = PhotonFrameCapture.start("horde_bench_gpu", 30, HordeRenderMetrics::worldGpuFrame);
-        }
+			if (PhotonFrameCapture.active()) {
+				throw new IllegalStateException("已有GPU捕获正在进行，不能替换其他捕获");
+			}
+			environment = new HordeBenchmarkEnvironment();
+			gpuCaptureToken = PhotonFrameCapture.start("horde_bench_gpu", 30, () -> true);
+		}
 		if (wardenWorkload != null) {
 			context.metrics().record(WARDEN_COUNT, wardenWorkload.synced(context));
 		}
-        long count = HordeClient.batches().stream().mapToLong(HordeClient.Batch::count).sum();
-        // -1 无限模式下事件仍在持续生成，实例数会增长；记录最新值而不是断言工作负载恒定。
-        if (configuredCount < 0) {
-            this.count = (int) Math.min(Integer.MAX_VALUE, count);
-        } else if (count != this.count) {
-            throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeGpuRenderer.statistics());
-        }
-        context.metrics().record(INSTANCES, count);
-	    if (HordeClient.batches().stream().anyMatch(batch -> batch.event().failed)) {
-            throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeGpuRenderer.statistics());
-        }
-        int total = LobecorpBenchConfig.hordeMeasureTicks();
-        // 避让视觉取证：早期/后期各截一张，沿用同一第一人称位姿，供矩阵轮次对比“两侧绕过、不停顿”。
-        if (passAScreenshot == null && phaseTicks == Math.max(1, total / 3)) {
-            passAScreenshot = context.automation().captureScreenshot("horde-render-pass-a");
-        }
-        if (passBScreenshot == null && phaseTicks == Math.max(2, total * 2 / 3)) {
-            passBScreenshot = context.automation().captureScreenshot("horde-render-pass-b");
-        }
-        if (!measureComplete) {
-            phaseTicks++;
-            if (phaseTicks >= total) {
-                measureComplete = true;
-                // 整个浪潮场景结束后才关闭 Spark，让采样覆盖完整测量而不是只采样 30 秒。
-                BenchSpark.stop();
-            }
-        }
-        if (measureComplete) {
-            if (!BenchSpark.saved()) {
-                if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-                    throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
-                }
-                return BenchClientStepResult.CONTINUE;
-            }
-            return BenchClientStepResult.COMPLETE;
-        }
-        return BenchClientStepResult.CONTINUE;
-    }
+		long count = HordeClient.batches().stream().mapToLong(HordeClient.Batch::count).sum();
+		// -1 无限模式下事件仍在持续生成，实例数会增长；记录最新值而不是断言工作负载恒定。
+		if (configuredCount < 0) {
+			this.count = (int) Math.min(Integer.MAX_VALUE, count);
+		} else if (count != this.count) {
+			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeClient.statistics());
+		}
+		context.metrics().record(INSTANCES, count);
+		if (HordeClient.batches().stream().anyMatch(batch -> batch.event().failed)) {
+			throw new AssertionError("GPU horde workload changed: " + count + ", " + HordeClient.statistics());
+		}
+		int total = LobecorpBenchConfig.hordeMeasureTicks();
+		// 避让视觉取证：早期/后期各截一张，沿用同一第一人称位姿，供矩阵轮次对比“两侧绕过、不停顿”。
+		if (passAScreenshot == null && phaseTicks == Math.max(1, total / 3)) {
+			passAScreenshot = context.automation().captureScreenshot("horde-render-pass-a");
+		}
+		if (passBScreenshot == null && phaseTicks == Math.max(2, total * 2 / 3)) {
+			passBScreenshot = context.automation().captureScreenshot("horde-render-pass-b");
+		}
+		if (!measureComplete) {
+			phaseTicks++;
+			if (phaseTicks >= total) {
+				measureComplete = true;
+				// 整个浪潮场景结束后才关闭 Spark，让采样覆盖完整测量而不是只采样 30 秒。
+				BenchSpark.stop();
+			}
+		}
+		if (measureComplete) {
+			if (!BenchSpark.saved()) {
+				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
+					BenchSpark.requireSaved();
+				}
+				return BenchClientStepResult.CONTINUE;
+			}
+			return BenchClientStepResult.COMPLETE;
+		}
+		return BenchClientStepResult.CONTINUE;
+	}
 
 	@Override
 	public void verify(BenchClientContext context) throws Exception {
-		drainGpu(context);
-		HordeRenderMetrics.phase(HordeRenderMetrics.Phase.VERIFY);
-		requireGpuProgress();
+		draws.phase(HordeDrawCapture.Phase.VERIFY);
+		if (draws.failures() != 0) {
+			throw new AssertionError("基准期间浪潮绘制失败：" + HordeClient.statistics());
+		}
+
 		if (!measureComplete || context.frames().sampleCount() <= firstFrame || screenshotPath == null
 				|| baselineScreenshotPath == null
 				|| !Files.isRegularFile(screenshotPath) || !Files.isRegularFile(baselineScreenshotPath)
-				|| !realEvent && !HordeGpuRenderer.statistics().contains("instances=" + count)) {
+				|| !realEvent && draws.instances() != count) {
 			throw new AssertionError("GPU horde did not produce the expected drawing and contrast screenshots");
 		}
 		if (passAScreenshot == null || !passAScreenshot.isDone() || passBScreenshot == null || !passBScreenshot.isDone()) {
@@ -683,12 +652,11 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 
 	@Override
 	public void teardown(BenchClientContext context) throws Exception {
-		Throwable failure = null;
-		if (ownsStageCapture) {
-			failure = cleanup(failure, () -> HordeRenderMetrics.phase(HordeRenderMetrics.Phase.TEARDOWN));
+		if (draws != null) {
+			draws.phase(HordeDrawCapture.Phase.TEARDOWN);
 		}
-		failure = cleanup(failure, () -> saveEnvironment(context));
-		failure = cleanup(failure, () -> saveStages(context));
+		Throwable failure = cleanup(null, () -> saveEnvironment(context));
+		failure = cleanup(failure, () -> saveDraws(context));
 		failure = cleanup(failure, BenchSpark::stop);
 		failure = cleanup(failure, BenchWindow::restore);
 		if (wardenWorkload != null) {
@@ -777,18 +745,12 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		return previous;
 	}
 
-	private void drainGpu(BenchClientContext context) {
-		HordeRenderMetrics.drainGpuSums((stage, nanos) -> context.metrics().record(STAGE_GPU[stage.ordinal()], nanos));
-		HordeRenderMetrics.drainDrawTotals(nanos -> context.metrics().record(DRAW_GPU, nanos));
-	}
-
 	private void saveEnvironment(BenchClientContext context) {
 		if (environment == null) {
 			return;
 		}
 		environment.close();
 		var value = environment.snapshot();
-		value.add("render_resources", HordeGpuRenderer.resourceStatistics());
 		value.addProperty("camera_pose", context.automation().pose().toString());
 		value.addProperty("camera_ground_y", groundY);
 		value.addProperty("camera_eye_height_above_ground", context.automation().pose().y() - groundY);
@@ -833,13 +795,13 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		value.addProperty("horde_player_mode", wardens > 0 ? "spectator" : "fixed");
 		value.addProperty("horde_workload_expected", expectedWorkload());
 		value.addProperty("measure_complete", measureComplete);
-		value.addProperty("spark_artifact", "artifacts/spark/horde-profile.txt");
+		value.addProperty("spark_artifact", "artifacts/spark/horde.sparkprofile");
 		value.addProperty("avoidance_pass_a", passAPath == null ? null : passAPath.toString());
 		value.addProperty("avoidance_pass_b", passBPath == null ? null : passBPath.toString());
 		if (wardenWorkload != null) {
 			var wardenList = new JsonArray();
 			for (var uuid : wardenWorkload.uuids()) {
-				var warden = new com.google.gson.JsonObject();
+				var warden = new JsonObject();
 				warden.addProperty("uuid", uuid.toString());
 				var entity = context.level().getEntity(uuid);
 				warden.addProperty("client_present", entity != null);
@@ -855,9 +817,8 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		}
 		value.addProperty("unlimited_benchmark_fallback", configuredCount == -1);
 		value.addProperty("route", "(160,y,0) -> (-160,y,0), relative to benchmark origin");
-		value.addProperty("stage_capture_mode", "FULL_STAGE_SUM");
-		value.addProperty("gpu_window", "World: 30 seconds; stage sum and Horde draw total: whole capture; three non-nested cohorts share render_frame_id");
-		value.addProperty("metric_sample_scope", "CPU and counters: latest completed Horde draw per client tick after MEASURE begins; GPU: every fully covered MEASURE stage row");
+		value.addProperty("draw_metrics_source", "artifacts/horde-camera-draws.jsonl");
+		value.addProperty("gpu_window", "whole world frames during the 30 second capture");
 		value.addProperty("event_header", header == null ? null : header.toString());
 		var output = context.resultDirectory().resolve("artifacts/stages/horde-environment.json");
 		try {
@@ -874,23 +835,13 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		}
 	}
 
-	private void requireGpuProgress() {
-		if (HordeRenderMetrics.failureSequence() != renderFailureBaseline) {
-			throw new AssertionError("群体GPU绘制曾失败，不能仅以实例计数判定通过：" + HordeGpuRenderer.statistics());
+	private void saveDraws(BenchClientContext context) {
+		if (draws != null) {
+			try {
+				context.artifacts().register(draws.finish(), "application/x-ndjson");
+			} catch (IOException failure) {
+				throw new UncheckedIOException("无法保存浪潮绘制采样", failure);
+			}
 		}
 	}
-
-	private void saveStages(BenchClientContext context) {
-		if (!ownsStageCapture) {
-			return;
-		}
-		ownsStageCapture = false;
-		try {
-			var path = HordeRenderMetrics.finish();
-			drainGpu(context);
-			context.artifacts().register(path, "application/x-ndjson");
-		} catch (IOException exception) {
-			throw new IllegalStateException("群体阶段统计保存失败", exception);
-		}
-    }
 }

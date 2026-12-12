@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IdentifierArgument;
@@ -14,12 +15,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.registry.translation.HordeTranslationKeys;
-import org.unitego.lobecorp.world.horde.*;
+import org.unitego.lobecorp.world.horde.HordeRuntime;
+import org.unitego.lobecorp.world.horde.HordeSavedData;
+import org.unitego.lobecorp.world.horde.HordeStartRequest;
+import org.unitego.lobecorp.world.horde.HordeStopMode;
 
 import java.util.ArrayList;
 import java.util.UUID;
 
-public class HordeCommand {
+public interface HordeCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var start = Commands.literal("start")
 				.then(Commands.argument("profile", IdentifierArgument.id())
@@ -53,7 +57,7 @@ public class HordeCommand {
 				}))));
 	}
 
-	private static int start(CommandContext<CommandSourceStack> context, int depth) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+	private static int start(CommandContext<CommandSourceStack> context, int depth) throws CommandSyntaxException {
 		var source = context.getSource();
 		var points = new ArrayList<Vec3>();
 		if (depth >= 3) {

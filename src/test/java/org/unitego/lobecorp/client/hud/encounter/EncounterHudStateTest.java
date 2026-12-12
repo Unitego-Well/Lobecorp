@@ -8,10 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class EncounterHudStateTest {
 	private static final Identifier DIRECT = Identifier.fromNamespaceAndPath("lobecorp", "test_event_direct");
@@ -99,7 +96,7 @@ public class EncounterHudStateTest {
 	}
 
 	@Test
-	public void sameUuidAndTypeIsIdempotentButUuidTypeConflictIsRejected() {
+	public void sameUuidReusesItsFirstComponentButAnUnregisteredNewInstanceIsRejected() {
 		var instanceId = UUID.randomUUID();
 
 		var first = state.show(DIRECT, instanceId);
@@ -107,7 +104,10 @@ public class EncounterHudStateTest {
 
 		assertEquals(first, second);
 		assertEquals(1, state.activeInOrder(null).size());
-		assertThrows(IllegalArgumentException.class, () -> state.show(LEFT_EVENT, instanceId));
+		assertEquals(first, state.show(LEFT_EVENT, instanceId));
+		assertEquals(1, state.activeInOrder(null).size());
+		var unknown = Identifier.fromNamespaceAndPath("lobecorp", "unregistered_event");
+		assertThrows(IllegalArgumentException.class, () -> state.show(unknown, UUID.randomUUID()));
 	}
 
 	@Test

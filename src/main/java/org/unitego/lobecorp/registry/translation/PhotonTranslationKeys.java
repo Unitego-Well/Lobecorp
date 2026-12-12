@@ -1,17 +1,10 @@
 package org.unitego.lobecorp.registry.translation;
 
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEffectLibraryTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEmitterSpawnerTranslationKeys;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
-
 public interface PhotonTranslationKeys {
 	String PHOTON_ANIMATION_TEXT = PhotonAnimationTranslationKeys.PREFIX;
 	String PHOTON_EDITOR_TEXT = PhotonEditorTranslationKeys.PREFIX;
 	String PHOTON_PERFORMANCE_TEXT = PhotonPerformanceTranslationKeys.PREFIX;
 	String PHOTON_EMITTER_SPAWNER_TEXT = PhotonEmitterSpawnerTranslationKeys.PREFIX;
-	String PHOTON_EFFECT_LIBRARY_TEXT = PhotonEffectLibraryTranslationKeys.TYPE;
 	/// 循环采样的时间偏移；单位 tick。
 	String PHOTON_CYCLE_TIME_OFFSET_AXES_KEY = "photon.lobecorp.cycle_time_offset.axes";
 	String PHOTON_CYCLE_TIME_OFFSET_AXES = TranslationRegistry.register(PHOTON_CYCLE_TIME_OFFSET_AXES_KEY, "Time offset (ticks)", "时间偏移（tick）");

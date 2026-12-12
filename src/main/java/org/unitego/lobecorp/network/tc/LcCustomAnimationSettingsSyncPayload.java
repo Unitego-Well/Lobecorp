@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -41,7 +41,7 @@ public record LcCustomAnimationSettingsSyncPayload(
 	}
 
 	@Override
-	public void work(IPayloadContext context, AbstractClientPlayer player) {
+	public void work(IPayloadContext context, Player player) {
 		Entity entity = player.level().getEntity(entityId);
 
 		if (entity instanceof ILcCustomAnimatable animatable) {

@@ -42,18 +42,24 @@ public record ConductorDirectory(Map<String, Team> teams, Map<String, Unit> unit
 	}
 
 	public ConductorDirectory merge(ConductorDirectory changes, List<String> removedTeams, List<String> removedUnits) {
-		Map<String, Team> nextTeams = new HashMap<>(teams);
-		Map<String, Unit> nextUnits = new HashMap<>(units);
-		Map<String, MemberInfo> nextInfo = new HashMap<>(memberInfo);
-		removedTeams.forEach(nextTeams::remove);
-		removedUnits.forEach(key -> {
-			nextUnits.remove(key);
-			nextInfo.remove(key);
-		});
-		nextTeams.putAll(changes.teams);
-		nextUnits.putAll(changes.units);
-		nextInfo.putAll(changes.memberInfo);
-		return new ConductorDirectory(nextTeams, nextUnits, nextInfo);
+		if (changes.teams.isEmpty() && changes.units.isEmpty() && changes.memberInfo.isEmpty()
+				&& removedTeams.isEmpty() && removedUnits.isEmpty()) {
+			return this;
+		}
+
+		return new ConductorDirectory(mergeEntries(teams, changes.teams, removedTeams),
+				mergeEntries(units, changes.units, removedUnits), mergeEntries(memberInfo, changes.memberInfo, removedUnits));
+	}
+
+	private static <T> Map<String, T> mergeEntries(Map<String, T> previous, Map<String, T> changes, List<String> removed) {
+		if (removed.isEmpty() && changes.isEmpty()) {
+			return previous;
+		}
+
+		var result = new HashMap<>(previous);
+		removed.forEach(result::remove);
+		result.putAll(changes);
+		return result;
 	}
 
 	public Team team(String name) {

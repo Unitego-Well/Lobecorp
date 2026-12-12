@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.animation.attachment;
 
 import net.minecraft.world.level.Level;
+import org.joml.Matrix4d;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
@@ -25,8 +26,11 @@ public record LcAnimationAnchor(LcAnimationInstance instance, String bone, @Null
 
 	@Override
 	public LcTransform resolve() {
-		var transform = locator == null ? instance.boneTransform(bone) : instance.locatorTransform(bone, locator);
-		return transform.compose(offset);
+		return LcTransform.fromMatrix(resolveMatrix());
+	}
+
+	public Matrix4d resolveMatrix() {
+		return instance.anchorMatrix(instance.pose(), bone, locator).mul(offset.matrix());
 	}
 
 	@Override

@@ -4,7 +4,6 @@ import com.lowdragmc.lowdraglib2.editor.ui.EditorWindow;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.acceptance.PhotonLogicRegression;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
 

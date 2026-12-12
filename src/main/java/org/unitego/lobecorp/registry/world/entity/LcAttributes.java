@@ -23,6 +23,19 @@ public interface LcAttributes {
 	double LC_DAMAGE_ATTRIBUTE_LIMIT = 1024.0;
 	double DEFAULT_RESOURCE_MAXIMUM = 20.0;
 
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_DAMAGE_MAIN_HAND = registerRanged(
+			"attack_damage_main_hand", "Main Hand Attack Damage", "主手攻击伤害", 0.0, -LC_DAMAGE_ATTRIBUTE_LIMIT, LC_DAMAGE_ATTRIBUTE_LIMIT,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_DAMAGE_OFF_HAND = registerRanged(
+			"attack_damage_off_hand", "Off Hand Attack Damage", "副手攻击伤害", 0.0, -LC_DAMAGE_ATTRIBUTE_LIMIT, LC_DAMAGE_ATTRIBUTE_LIMIT,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_SPEED_MAIN_HAND = registerRanged(
+			"attack_speed_main_hand", "Main Hand Attack Speed", "主手攻击速度", 0.0, -1024.0, 1024.0,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+	DeferredHolder<Attribute, RangedAttribute> ATTACK_SPEED_OFF_HAND = registerRanged(
+			"attack_speed_off_hand", "Off Hand Attack Speed", "副手攻击速度", 0.0, -1024.0, 1024.0,
+			attribute -> attribute.setSyncable(true).setSentiment(Attribute.Sentiment.POSITIVE));
+
 	DeferredHolder<Attribute, RangedAttribute> PHYSICS_VULNERABLE = registerRanged(
 			"physics_vulnerable", "Physical Damage Multiplier", "物理承伤系数", 1.0, -LC_DAMAGE_ATTRIBUTE_LIMIT, LC_DAMAGE_ATTRIBUTE_LIMIT, attribute -> attribute.setSyncable(true));
 	DeferredHolder<Attribute, RangedAttribute> SPIRIT_VULNERABLE = registerRanged(
@@ -74,6 +87,10 @@ public interface LcAttributes {
 			"temperance_points", "Temperance Points", "自律点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
 	DeferredHolder<Attribute, RangedAttribute> JUSTICE_POINTS = registerRanged(
 			"justice_points", "Justice Points", "正义点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS_RATE = registerRanged(
+			"work_success_rate", "Work Success Rate", "工作成功率", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = registerRanged(
+			"work_speed", "Work Speed", "工作速度", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
 
 	static <T extends Attribute> @NonNull DeferredHolder<Attribute, T> register(
 			String id, Function<String, T> factory, Consumer<T> configurator

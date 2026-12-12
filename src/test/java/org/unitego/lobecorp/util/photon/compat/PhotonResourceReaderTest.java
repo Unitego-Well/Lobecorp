@@ -1,29 +1,24 @@
 package org.unitego.lobecorp.util.photon.compat;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.util.Objects;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -205,53 +200,22 @@ public class PhotonResourceReaderTest {
 	}
 
 	@Test
-	public void modelFileAdmissionChecksCurrentContainerAssetAndPlaybackWithoutMutation() throws Exception {
+	public void retiredModelProjectRemainsReadableAsOriginalData() throws Exception {
 		var project = modelProject();
-		var before = project.copy();
-		var path = directory.resolve("current.mfxproj");
-		Files.write(path, nbt(project, false));
-		assertFalse(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		assertEquals(before, project);
-		assertEquals(before, PhotonResourceReader.read(path).nbt());
-
-		project.getCompoundOrEmpty("meta").putString("version", "2.0");
-		Files.write(path, nbt(project, false));
+		var path = Files.write(directory.resolve("original.mfxproj"), nbt(project, false));
 		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").putString("asset", "{\"version\":2,\"vertices\":[],\"faces\":[]}");
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").getCompoundOrEmpty("playback").putInt("looping", 1);
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		project = modelProject();
-		project.getCompoundOrEmpty("data").getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
+		assertEquals(project, PhotonResourceReader.read(path).nbt());
 	}
 
-
-
 	@Test
-	public void assetOnlyModelProjectKeepsOptionalGroupsAbsentAndRejectsWrongTypes() throws Exception {
+	public void retiredAssetOnlyProjectKeepsAbsentGroupsOnInspection() throws Exception {
 		var project = modelProject();
 		var data = project.getCompoundOrEmpty("data");
 		data.remove("playback");
 		data.remove("renderer");
-		var original = project.copy();
-		var path = directory.resolve("asset-only.mfxproj");
-		Files.write(path, nbt(project, false));
-		assertFalse(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		assertEquals(original, PhotonResourceReader.read(path).nbt());
-		assertEquals(original, project);
-		data.putInt("playback", 0);
-		Files.write(path, nbt(project, false));
+		var path = Files.write(directory.resolve("asset-only.mfxproj"), nbt(project, false));
 		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
-		data.remove("playback");
-		data.putString("renderer", "invalid");
-		Files.write(path, nbt(project, false));
-		assertTrue(PhotonEditorProjectGuardUtil.containsFileExtensions(path.toFile()));
+		assertEquals(project, PhotonResourceReader.read(path).nbt());
 	}
 
 	private static CompoundTag modelProject() {
@@ -295,19 +259,13 @@ public class PhotonResourceReaderTest {
 
 	@Test
 	public void fixedRendererAdmissionKeepsOriginalDataAndUnknownFieldProtection() {
-		for (var type : new String[]{"particle_emitter", "lobecorp_model_emitter"}) {
-			var wrapper = renderedEmitter(type);
-			var config = wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config");
-			if (type.equals("lobecorp_model_emitter")) {
-				config.put("modelRenderer", fixedRenderer());
-			}
-
-			var before = wrapper.copy();
-			assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-			assertEquals(before, wrapper);
-			config.getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
-			assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-		}
+		var wrapper = renderedEmitter("particle_emitter");
+		var before = wrapper.copy();
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertEquals(before, wrapper);
+		wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config").getCompoundOrEmpty("renderer").putBoolean("lobecorp$unrecognized", false);
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(renderedEmitter("lobecorp_model_emitter")));
 	}
 
 	@Test
@@ -399,6 +357,27 @@ public class PhotonResourceReaderTest {
 		assertEquals(original, wrapper);
 		config.getCompoundOrEmpty("rotationOverLifetime").putBoolean("lobecorp$unknownCycle", true);
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+	}
+
+	@Test
+	public void particleCycleAdmissionIncludesColorForceAndVelocityWithoutMutatingSettings() {
+		var wrapper = renderedEmitter("particle_emitter");
+		var config = wrapper.getCompoundOrEmpty("data").getCompoundOrEmpty("config");
+		for (var entry : Map.of(
+				"colorOverLifetime", List.of("Red", "Green", "Blue", "Alpha"),
+				"forceOverLifetime", List.of("X", "Y", "Z"),
+				"velocityOverLifetime", List.of("X", "Y", "Z", "OrbitalX", "OrbitalY", "OrbitalZ", "CenterX", "CenterY", "CenterZ", "Radial", "Multiplier")
+		).entrySet()) {
+			var module = new CompoundTag();
+			module.putBoolean("_enable", true);
+			module.putBoolean("lobecorp$lifetimeCycleEnabled", true);
+			module.putInt("lobecorp$lifetimeCycleTicks", 8);
+			entry.getValue().forEach(axis -> module.putFloat("lobecorp$cycleOffset" + axis, 1.5f));
+			config.put(entry.getKey(), module);
+		}
+		var before = wrapper.copy();
+		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertEquals(before, wrapper);
 	}
 
 	@Test
@@ -520,6 +499,29 @@ public class PhotonResourceReaderTest {
 	}
 
 
+	@Test
+	public void registryNamesAndUnknownIdentifiersDoNotBecomeMissingDependencies() throws Exception {
+		var input = new CompoundTag();
+		input.putString("type", "probe:registered_type");
+		input.putString("name", "probe:display_name");
+		input.putString("extension", "probe:custom");
+		input.putString("source", "PROJECT");
+		input.putString("fxLocation", "probe:inactive");
+		var root = "assets/probe/fx/subject.fx";
+		var file = directory.resolve("subject.fx");
+		var source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		var result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertTrue(result.closed());
+		assertTrue(result.edges().isEmpty());
+		assertEquals("probe:custom", result.unclassified().getFirst().reference());
+		input.putString("source", "FX");
+		source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertFalse(result.closed());
+		assertEquals("probe:inactive", result.edges().getFirst().reference());
+	}
 
 	@Test
 	public void unsafeDependencyReferencesStayUnresolvedWithoutHidingSafeEdges() throws Exception {

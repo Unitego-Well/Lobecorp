@@ -63,7 +63,7 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 | 指令推进与瞄准后施放                   | [ConductorController](../../../src/main/java/org/unitego/lobecorp/conductor/control/ConductorController.java)                                                                                                                                                                                                           | 保持命令顺序、AI 资格及技能转向规则          |
 | 移动、方向攻击、清理和重组             | [ConductorMovement](../../../src/main/java/org/unitego/lobecorp/conductor/control/ConductorMovement.java)、[ConductorPointAttack](../../../src/main/java/org/unitego/lobecorp/conductor/control/ConductorPointAttack.java)、[ConductorWork](../../../src/main/java/org/unitego/lobecorp/conductor/control/ConductorWork.java) | 复用实体导航；清道夫工作仍由技能驱动         |
 | 技能展示、目标规则与预览               | [EntitySkillConductorAbility](../../../src/main/java/org/unitego/lobecorp/conductor/ability/EntitySkillConductorAbility.java)、[ConductorTargetingResolver](../../../src/main/java/org/unitego/lobecorp/conductor/ability/ConductorTargetingResolver.java)                                                                 | 包装现有实体技能定义，使用既有冷却来源       |
-| 能力注册与资格定义                     | [ConductorCapabilityRegistration](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/ConductorCapabilityRegistration.java)、[RegisterConductorAbilities](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/RegisterConductorAbilities.java)                                                             | 由 events 唯一入口分发，不重复注册监听       |
+| 能力注册与资格定义                     | [ConductorCapabilityRegistration](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/ConductorCapabilityRegistration.java)、[RegisterConductorAbilities](../../../src/main/java/org/unitego/lobecorp/registry/conductor/RegisterConductorAbilities.java)                                                             | 由 events 唯一入口分发，不重复注册监听       |
 
 `IConductorUnitControl` 提供 `supports`、`accept`、`tick`、`stop`、`prepareMovement`、`advanceMovement`、`movementStopped`、
 `movementArrived`、`abilities` 和 `cast`。通用控制、清道夫、监守者及其他适配器按现有接口组合，不在调用方重新实现控制状态。
@@ -118,6 +118,8 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 
 ## 远程区块与目录同步
 
+票据只读取队伍 `forceLoad` 设置，不构造阵营敌对表。目录增量为空时保留当前不可变实例；部分变更按表复制，先移除再覆盖，移除单位同时移除成员详情。冷却和能力列表仍独立接收。按钮禁用判断由 `ConductorHudCards` 统一提供，成员信息、冷却与施放提示复用 `ConductorHudTooltip`。[目录回归](../../../src/test/java/org/unitego/lobecorp/conductor/data/ConductorDirectoryTest.java)
+
 [ConductorChunkLoading](../../../src/main/java/org/unitego/lobecorp/conductor/world/ConductorChunkLoading.java)
 由 [WorldTickEvents](../../../src/main/java/org/unitego/lobecorp/events/WorldTickEvents.java) 的服务端 tick 入口调用：维护队伍
 `forceLoad`
@@ -141,12 +143,21 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 首次或恢复请求发送全量目录；常规更新按各玩家基线发送增删改。客户端发现 `baseRevision`
 不一致时请求全量，不用缺失基线拼接增量。已加载单位显示可读取较新的同步附件，远程单位使用目录和按需技能资料。
 
+`ConductorCommandPayload` 的 `SNAPSHOT.units` 表示该观察者本次要看的完整单位集合。HUD 使用当前焦点，管理面板仅在单位页订阅技能；合并施放时一并订阅选中的同类单位，焦点优先，沿用载荷的 1024 个单位上限。切换标签页或清空选择会替换订阅。服务端把订阅放在现有观察会话内，退出、掉线、超时或更换维度后释放；同 UUID 的新玩家本体也须建立自己的观察会话。普通目录同步继续覆盖在线玩家。[客户端焦点](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorClient.java) · [服务端观察会话](../../../src/main/java/org/unitego/lobecorp/conductor/world/ConductorView.java) · [订阅回归](../../../src/test/java/org/unitego/lobecorp/conductor/world/ConductorObservationTest.java)
+
 单位与能力附件保持原类型、注册 ID 和存档结构，取消 Neo 自动同步。`commit` 对比现有目录摘要与当前单位字段并携带新修订号；能力修改发送变化 ID 与删除覆盖。`ConductorAttachmentUtil.sendInitial` 向新追踪者发送完整快照，玩家本人登录／复活／换维度也补发；单位移除单独清除单位附件，不误清除能力资格。目标、原点及一次性技能意图的空值必须显式发送，防止客户端保留旧值。远程目录和按需技能资料继续沿用原协议。
 
-当前 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 协议版本为 `12`
-；这是一份源码快照，不应把旧专项记录中的版本 `6` 当成当前值。改变载荷字段或编码时同时更新注册版本和客户端接收逻辑。
+网络版本统一由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 登记。订阅沿用现有快照请求、UUID 列表与能力快照编码。
 
 ## HUD、输入、配置与资源
+
+[ConductorSelection](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorSelection.java) 由 `ConductorControls` 持有。成员查询直接查有序集合；HUD 和命令共用不可变的选择列表，后续选择变化不影响已交付的列表。框选只在命中偏好队伍时过滤其他成员。
+
+选择变化或不可变目录实例更换后，首次目标查询遍历选中成员，同时建立两种索引：实体轮廓匹配所有有效目标，地面目标环只匹配 `ATTACK` 命令。退出会话时释放选择和目录引用。未开启指挥模式时仍显示队伍环，只有目录也没有单位时才跳过环的实体遍历。[选择回归](../../../src/test/java/org/unitego/lobecorp/client/conductor/ConductorSelectionTest.java)
+
+管理面板和 HUD 共用巡逻、驻守、待命三项活动模式。理解的果实普攻卡显示单位当前攻击属性，弹幕卡显示每枚果实的基础伤害，自爆卡使用技能接触效果的基础伤害。默认值依次为 3、8、30。[活动模式](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudLayout.java) · [果实技能卡回归](../../../src/test/java/org/unitego/lobecorp/conductor/violet/ability/FruitConductorAbilityTest.java)
+
+本地偏好先写入同目录临时文件，再替换目标文件。支持原子覆盖时使用原子移动，文件系统不支持时使用普通替换。写入失败会保留本次会话的设置，显示保存失败通知并记录异常。[偏好保存](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudPreferences.java) · [文件回归](../../../src/test/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudModelTest.java)
 
 [ConductorClient](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorClient.java) 提供 `snapshot`、
 `unit`、`receive`、`send`、`sendTarget`、`requestSnapshot`
@@ -160,7 +171,7 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 
 | 管理项                                  | 来源                                                                                                                                                                                                                                                                                                                                                                                                               |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 目录/观察同步间隔、超时、移动与战斗规则 | [ConductorRules](../../../src/main/java/org/unitego/lobecorp/conductor/config/ConductorRules.java)；修改单位/时间含义前检查调用点                                                                                                                                                                                                                                                                                     |
+| 目录/观察同步间隔、超时、移动与战斗规则 | [ConductorRules](../../../src/main/java/org/unitego/lobecorp/config/ConductorRules.java)；修改单位/时间含义前检查调用点                                                                                                                                                                                                                                                                                     |
 | 默认键位                                | [ConductorKeyMappings](../../../src/main/java/org/unitego/lobecorp/registry/client/conductor/ConductorKeyMappings.java)：控制模式 K，镜头左/右旋转 Q/E，可由游戏键位设置管理                                                                                                                                                                                                                                          |
 | HUD、头像与渲染状态注册                 | [ConductorHudRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/conductor/ConductorHudRegistration.java)、[ConductorPortraitRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/conductor/ConductorPortraitRegistration.java)、[ConductorRenderStateRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/conductor/ConductorRenderStateRegistration.java) |
 | 本地偏好                                | [ConductorHudPreferences](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudPreferences.java)：config/lobecorp-conductor-hud.properties，保存折叠、减少动态与队形                                                                                                                                                                                                                          |

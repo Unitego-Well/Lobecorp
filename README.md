@@ -11,7 +11,7 @@ Face the Fear, Build the Future.
 | Mod ID | `lobecorp` |
 | 版本 | `0.0.3` |
 | Minecraft | `26.1.2` |
-| NeoForge | `26.1.2.100` |
+| NeoForge | `26.1.2.130` |
 | Java | `25` |
 | 作者 | `Unitego` |
 | 许可 | All Rights Reserved |

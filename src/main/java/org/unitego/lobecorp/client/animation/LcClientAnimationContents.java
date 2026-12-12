@@ -2,13 +2,13 @@ package org.unitego.lobecorp.client.animation;
 
 import com.google.gson.JsonParser;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationContentPayload;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 /// 服务器基础内容仅存在当前连接内，不写资源包或本地磁盘。
 public class LcClientAnimationContents {
@@ -24,21 +24,29 @@ public class LcClientAnimationContents {
 			return;
 		}
 
-		var bytes = PENDING.receive(payload.version(), payload.index(), payload.count(), payload.bytes());
+		var bytes = PENDING.receive(payload.version(), payload.index(), payload.count(), payload.bytes(), System.nanoTime());
 		if (bytes == null) {
 			return;
 		}
 		PENDING.remove(payload.version());
 
-		var json = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
-		var content = LcAnimationContent.of(payload.modelId(), payload.animationId(),
-				json.get("model").getAsString(), json.get("animation").getAsString());
-		if (!content.version().equals(payload.version())) {
-			throw new IllegalArgumentException(payload.version());
+		try {
+			var json = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+			var content = LcAnimationContent.of(payload.modelId(), payload.animationId(),
+					json.getAsJsonObject("model"), json.getAsJsonObject("animation"));
+			if (!content.version().equals(payload.version())) {
+				PENDING.warn(payload.version(), "Content version check failed; actual version is " + content.version());
+				return;
+			}
+			CONTENT.put(content.version(), content);
+			PENDING.requestedUntil.remove(content.version());
+			LcClientAnimations.contentReady(content.version());
+		} catch (RuntimeException invalid) {
+			if (PENDING.warned.add(payload.version())) {
+				Lobecorp.LOGGER.warn("Ignoring unreadable server animation content: version={}, model={}, animation={}",
+						payload.version(), payload.modelId(), payload.animationId(), invalid);
+			}
 		}
-
-		CONTENT.put(content.version(), content);
-		LcClientAnimations.contentReady(content.version());
 	}
 
 	public static void clear() {
@@ -46,21 +54,66 @@ public class LcClientAnimationContents {
 		PENDING.clear();
 	}
 
+	public static boolean claimRequest(String version) {
+		return PENDING.claimRequest(version, System.nanoTime());
+	}
+
 	/// 只接管调用方独占的分块；完整之前不分配拼接缓冲区。
 	protected static class Reassembly {
 		private final Map<String, PendingAssembly> pending = new HashMap<>();
+		private final Map<String, Long> requestedUntil = new HashMap<>();
+		private final Set<String> warned = new HashSet<>();
 
 		protected byte @Nullable [] receive(String version, int index, int count, byte[] bytes) {
+			return receive(version, index, count, bytes, System.nanoTime());
+		}
+
+		protected boolean stalled(String version, long now) {
+			var assembly = pending.get(version);
+			return assembly == null || now - assembly.lastProgress >= TimeUnit.SECONDS.toNanos(3);
+		}
+
+		protected boolean claimRequest(String version, long now) {
+			requestedUntil.values().removeIf(deadline -> now - deadline >= 0);
+			if (requestedUntil.containsKey(version) || !stalled(version, now)) {
+				return false;
+			}
+
+			requestedUntil.put(version, now + TimeUnit.SECONDS.toNanos(3));
+			return true;
+		}
+
+		protected byte @Nullable [] receive(String version, int index, int count, byte[] bytes, long now) {
 			if (count <= 0 || index < 0 || index >= count) {
-				throw new IllegalArgumentException(version);
+				pending.remove(version);
+				warn(version, "Invalid chunk index or count: index=" + index + ", count=" + count);
+				return null;
 			}
 
 			var assembly = pending.computeIfAbsent(version, _ -> new PendingAssembly(count));
 			if (assembly.count != count) {
-				throw new IllegalArgumentException(version);
+				pending.remove(version);
+				warn(version, "Chunk count mismatch: expected=" + assembly.count + ", actual=" + count);
+				return null;
 			}
 
+			if (assembly.totalBytes - (assembly.chunks.containsKey(index) ? assembly.chunks.get(index).length : 0)
+					+ bytes.length > Integer.MAX_VALUE) {
+				pending.remove(version);
+				warn(version, "Total content length exceeds the assembly limit");
+				return null;
+			}
+
+			if (!assembly.chunks.containsKey(index)) {
+				assembly.lastProgress = now;
+			}
 			return assembly.receive(index, bytes);
+		}
+
+		private void warn(String version, String reason) {
+			if (warned.add(version)) {
+				Lobecorp.LOGGER.warn("Discarded invalid server animation content: version={}, reason={}", version, reason);
+			}
 		}
 
 		protected void remove(String version) {
@@ -69,6 +122,8 @@ public class LcClientAnimationContents {
 
 		protected void clear() {
 			pending.clear();
+			requestedUntil.clear();
+			warned.clear();
 		}
 	}
 
@@ -76,6 +131,7 @@ public class LcClientAnimationContents {
 		private final Map<Integer, byte[]> chunks = new HashMap<>();
 		private final int count;
 		private long totalBytes;
+		private long lastProgress;
 
 		private PendingAssembly(int count) {
 			this.count = count;
@@ -83,7 +139,13 @@ public class LcClientAnimationContents {
 
 		private byte @Nullable [] receive(int index, byte[] bytes) {
 			var previous = chunks.get(index);
-			int nextBytes = Math.toIntExact(totalBytes - (previous == null ? 0 : previous.length) + bytes.length);
+			long nextSize = totalBytes - (previous == null ? 0 : previous.length) + bytes.length;
+			if (nextSize > Integer.MAX_VALUE) {
+				chunks.clear();
+				totalBytes = 0;
+				return null;
+			}
+			int nextBytes = (int) nextSize;
 			chunks.put(index, bytes);
 			totalBytes = nextBytes;
 			if (chunks.size() != count) {

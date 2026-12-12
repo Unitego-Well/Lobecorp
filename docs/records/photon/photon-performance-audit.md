@@ -1,5 +1,7 @@
 # 当前性能静态审查与优化计划
 
+本页为历史审查。已删除的模型类名及行号按原版本阅读，原路径见[历史源码定位](README.md#历史源码定位)。
+
 ## 2026-10-26 复测与瓶颈复核（进行中，未验收）
 
 本节记录本轮“重新审查结论→修正测试条件→重测→定位瓶颈→实施优化”的进行中状态；所有数字在正式重测完成前都不得当作收益。台账只维护在 [唯一问题清单](../../issues.md)。
@@ -40,7 +42,7 @@
 
 | 旧结论 | 复核结果 | 证据与修正 |
 |---|---|---|
-| 16 静态 reserve/Job 2048→1、调用减少 99.951%、顶点数不变 | **不能作为收益证据，需修正** | 旧 baseline 的 `reserve_calls` 数值等于 `cpu_vertices`（submissions×2048），candidate 的 `reserve_calls` 等于 `buffers_created`，两个构建的计数器口径不一致，不能用它计算调用减少比例。更关键的是整块路径只在稳定快照命中时启用，而 `GeometrySnapshot.matches` 的 `world` 含 `-renderOrigin`（相机位置）：相机移动即逐帧失效（[PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java) 的 `bakeBatches`/`matches`）。Bench 相机固定才会命中，真实游戏常态基本不命中。顶点数不变成立。 |
+| 16 静态 reserve/Job 2048→1、调用减少 99.951%、顶点数不变 | **不能作为收益证据，需修正** | 旧 baseline 的 `reserve_calls` 数值等于 `cpu_vertices`（submissions×2048），candidate 的 `reserve_calls` 等于 `buffers_created`，两个构建的计数器口径不一致，不能用它计算调用减少比例。更关键的是整块路径只在稳定快照命中时启用，而 `GeometrySnapshot.matches` 的 `world` 含 `-renderOrigin`（相机位置）：相机移动即逐帧失效（历史 `PhotonModelOutput` 的 `bakeBatches`/`matches`）。Bench 相机固定才会命中，真实游戏常态基本不命中。顶点数不变成立。 |
 | 纯静态 resize=0，混合激光有真实扩容 | **成立** | 30/40 场景 `resize=0`；91/92 旧轮 2330～6172、本轮 2386/3116 次 `ByteBufferBuilder.resize`。它是提交缓冲扩容次数，不是窗口/framebuffer resize。 |
 | 动画仍逐顶点提交，渲染线程分配约 5.6～6.6 MiB/帧 | **成立，需补充归因** | 旧轮 5.60/6.58 MiB/帧；`jdk.ObjectAllocationSample` 归因：94% 在 `PhotonModelPoseSampler`（skinMatrices 38–47%、positions 17–18%、immutable 10–13%），几何写入 0 分配，探针 0.1%；不是模型独占全部、不是存活量或泄漏。 |
 | 光影两轮相机 Y＋7／Z－10 | **事实成立，根因修正** | 该轮 `player_pose` 等于 `holdPose` 前的位置、相机为未应用 hold 的姿态；即 `holdPose` 静默未生效，不是夹具漂移或世界保存导致。新夹具改为显式 `setPose`＋逐帧 `pose`/相机指纹核对：本轮 13 场景 `pose_gate_verified=true`、`camera_audit_changes=0`。 |
@@ -473,13 +475,13 @@ PhotonChildSpawner.update
 
 ### 6. 模型与命名求值：保留成本问题，但不要默认先上 GPU 蒙皮
 
-[PhotonModelPoseSampler](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelPoseSampler.java) 的 positions:319～345 每次建立部件 Map 并按角点查找，sample／faceNormal／immutable 仍在当前调用栈中；[PhotonModelGeometryUtil.write](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelGeometryUtil.java) 继续逐角变换和 QUADS 提交；[PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java) 的 sampleLocalFrame／bakeBatches 仍按当前输入求值。法线缓存和内嵌准备复用没有缓存最终连续姿态或最终几何。
+历史 `PhotonModelPoseSampler` 的 positions:319～345 每次建立部件 Map 并按角点查找，sample／faceNormal／immutable 仍在当时调用栈中；`PhotonModelGeometryUtil.write` 继续逐角变换和 QUADS 提交；`PhotonModelOutput` 的 sampleLocalFrame／bakeBatches 仍按输入求值。法线缓存和内嵌准备复用没有缓存最终连续姿态或最终几何。
 
 但本次 skinMatrices 主题在光影全窗口仅采到 1 次，普通未采到；不能把过去“16 个单骨骼合成模型”的蒙皮占比套到这条真实激光。也不能据未采到断言所有资源无蒙皮成本。
 
 **建议 O3，中优先级：**预编译稳定角点／顶点索引与部件执行顺序，减少 positions 的整数 Map 与装箱；只对确实稳定的局部数据复用。动态姿态仍在实例局部缓冲中计算，发布前形成能安全供多视图消费的不可变快照；不能让下一帧覆盖仍被延迟批次持有的数据。保持每三角形四角 QUADS、UV、透明度、镜像／非均匀／奇异法线和透明排序。先用逐顶点属性对照及 1／16 实例验证，再讨论受限的 GPU 路径；原生实例化的法线与排序障碍见架构复核报告。
 
-**建议 O4，中优先级：**对 [PhotonNamedRuntime](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedRuntime.java)、[PhotonNamedMixer](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedMixer.java) 与 [PhotonModelClipUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelClipUtil.java) 复用按内容版本编译的轨道／目标执行计划。后者 apply:14～40 每次 clear 并 leafTracks(false)，可量测真实展开次数后决定是否准备计划。只缓存计划，不按“输入对象未换”缓存时间函数结果；mixer.begin 的 release 与 install、mute、优先级、循环、外部基础值及随机源必须保持。已完成的绑定槽预解析只是局部，不当作完整 O4。
+**建议 O4，中优先级：**对 [PhotonNamedRuntime](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedRuntime.java)、[PhotonNamedMixer](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/PhotonNamedMixer.java) 与历史 `PhotonModelClipUtil` 复用按内容版本编译的轨道／目标执行计划。后者 apply:14～40 每次 clear 并 leafTracks(false)，可量测真实展开次数后决定是否准备计划。只缓存计划，不按“输入对象未换”缓存时间函数结果；mixer.begin 的 release 与 install、mute、优先级、循环、外部基础值及随机源必须保持。已完成的绑定槽预解析只是局部，不当作完整 O4。
 
 ### 7. 光影热尖峰：native 帧缓冲／Bloom 与 fence 需要分层定位
 
@@ -1026,13 +1028,13 @@ S18–S23：稳定身份、短锁冻结、冻结面板缓存、模式化内存�
 
 #### 前测：3.2 调用链
 
-[PhotonModelOutput.bakeBatches](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java#L431-L452) → `bakeModelGroup`（第 454 行）→ `bakeGroup` 回调里的 [PhotonModelGeometryUtil.write](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelGeometryUtil.java#L13-L67)。
+历史 `PhotonModelOutput.bakeBatches`（第 431–452 行）→ `bakeModelGroup`（第 454 行）→ `bakeGroup` 回调里的 `PhotonModelGeometryUtil.write`（第 13–67 行）。
 
 #### 前测：3.3 成本机制
 
-1. **每帧无条件重建全部提交几何。** [sampleLocalFrame 第 402 行](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java#L402-L420) 的 `input.equals(sampledInput)` 命中后只是跳过 `sample()`；`bakeBatches` 仍对每个 group 调 `write`，逐三角形、逐角写顶点。
+1. **每帧无条件重建全部提交几何。** 历史 `PhotonModelOutput.sampleLocalFrame` 第 402–420 行的 `input.equals(sampledInput)` 命中后只是跳过 `sample()`；`bakeBatches` 仍对每个 group 调 `write`，逐三角形、逐角写顶点。
 2. **提交坐标依赖相机与模型变换。** 第 444 行 `world = translation(-cameraOrigin) × localToWorld`；相机或模型变换变化时，提交位置可能不同，不能无条件复用上一帧最终位置。相机静止时原点不必变化；平移不改变法线所需的线性部分。
-3. **顶点数 ×4/3。** `write` 每个三角形写 4 个角，[第 27–30 行](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelGeometryUtil.java#L27-L30) 用 `offset = Math.min(corner, 2)` 重复末角，只为保留原生 QUADS 透明排序路径。16 模型 ×512 三角形 ×4 = **32768 次 `addVertex`／帧**。
+3. **顶点数 ×4/3。** 历史 `PhotonModelGeometryUtil.write` 每个三角形写 4 个角，第 27–30 行用 `offset = Math.min(corner, 2)` 重复末角，只为保留原生 QUADS 透明排序路径。16 模型 ×512 三角形 ×4 = **32768 次 `addVertex`／帧**。
 4. **每角固定变换与光照。** 位置经 4×4 变换（第 33 行）、法线经 3×3 变换（第 34 行）、`signum(determinant)` 乘符号、长度判断与归一化（第 37–38 行）、`shade()` 6 次乘加与分支（第 56 行）、`setColor`／`setLight`／`setNormal`（第 58–62 行）；法线退化时还会分配临时 `Vector3f`（第 41–44 行）。
 5. **数据结构间接访问。** 每个角都要 `group.vertices().get(indices.get(...))` 解包 `Vertex` record，再取三个 `Vector3` 分量；没有预展开的紧凑顶点数组，也没有把 4 个角共享的法线矩阵变换结果合并。
 
@@ -1065,7 +1067,7 @@ S18–S23：稳定身份、短锁冻结、冻结面板缓存、模式化内存�
 
 #### 前测：4.2 调用链
 
-[PhotonModelPoseSampler.sample](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelPoseSampler.java#L149-L255)，以及 `partMatrices`、`skinMatrices`、`morphWeights`、`morph`、`positions`、`faceNormal`、`immutable`；上层是 `PhotonModelOutput.sampleLocalFrame`。
+历史 `PhotonModelPoseSampler.sample`（第 149–255 行），以及 `partMatrices`、`skinMatrices`、`morphWeights`、`morph`、`positions`、`faceNormal`、`immutable`；上层是 `PhotonModelOutput.sampleLocalFrame`。
 
 #### 前测：4.3 成本机制
 
@@ -1075,7 +1077,7 @@ S18–S23：稳定身份、短锁冻结、冻结面板缓存、模式化内存�
 4. **morph 整份复制顶点。** 第 300–317 行先把所有顶点复制成新 `Vector3`，再逐顶点 `immutable()`；权重全为 0 时也复制。
 5. **positions 走装箱 Map + 每顶点临时对象。** 第 319–346 行：每部件一个 `HashMap<Integer, Vector3>`，每角 `computeIfAbsent`（int 装箱 + lambda 捕获），`dimensions()` 每顶点新建 `Vector3f`，蒙皮／部件矩阵两次变换后再 `immutable()`。
 6. **整帧 Vertex／Group 重建。** 第 186–246 行：每角 `new Vector3(faceNormal)` + `new Vertex(...)`；每面重算 `faceNormal`（3–4 个 `Vector3f`）；`min/max` 每角 `vector(position)` 又建 `Vector3f`。
-7. **输入与绑定每帧重建。** `Input` 构造内 3 次 `Map.copyOf`（第 67–79 行）；[PhotonModelBindings](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelBindings.java#L84-L131) 的 `morphWeights`／`partOverrides`／`boneOverrides` 每帧各建 `LinkedHashMap` + `Map.copyOf`，overrides 还要遍历全部 part／bone × 3 个槽。
+7. **输入与绑定每帧重建。** `Input` 构造内 3 次 `Map.copyOf`（第 67–79 行）；历史 `PhotonModelBindings` 第 84–131 行的 `morphWeights`／`partOverrides`／`boneOverrides` 每帧各建 `LinkedHashMap` + `Map.copyOf`，overrides 还要遍历全部 part／bone × 3 个槽。
 8. **共享范围依复制路径而异。** PhotonModelOutput.shallowCopy() 已共享 sampler 与 groupOrder；深拷贝创建与命名运行态准备不能据此视为同样共享。需要按真实创建路径统计定义、拓扑和 sampler 的准备次数，不使用“零共享”的概括。
 
 #### 前测：4.4 为什么现有缓存不足以关闭 P12

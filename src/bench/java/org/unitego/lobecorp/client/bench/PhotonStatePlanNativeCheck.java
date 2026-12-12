@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.bench;
 
+import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigSetter;
 import com.lowdragmc.lowdraglib2.syncdata.AccessorRegistries;
 import com.lowdragmc.lowdraglib2.syncdata.IPersistedSerializable;
@@ -7,37 +8,21 @@ import com.lowdragmc.lowdraglib2.syncdata.accessor.direct.CustomDirectAccessor;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib2.utils.PersistedParser;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.curve.Curve;
-
-
 import com.mojang.serialization.Codec;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.util.ExtraCodecs;
-import org.jetbrains.annotations.NotNull;
-import org.joml.Vector3f;
-import org.joml.Vector2f;
-import org.joml.Vector3fc;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.util.ValueIOSerializable;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
-
+import org.jetbrains.annotations.NotNull;
+import org.joml.Vector2f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.unitego.lobecorp.util.photon.creation.PhotonStatePlanUtil;
-import com.lowdragmc.lowdraglib2.Platform;
 
-import java.util.Arrays;
-import java.util.Objects;
+import java.util.*;
 
 /// 仅在已初始化 FML／Photon 注册表的宿主调用；失败立即抛出，返回值只列出本次已完成断言的用例。
 @SuppressWarnings({"FieldMayBeFinal", "unused"})

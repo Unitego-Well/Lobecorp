@@ -1,5 +1,7 @@
 # Photon 极端优化执行文档（供 GPT 编码代理）
 
+本页保留原日期的工作包、实测和未完成项；旧授权不构成当前实施许可。自建模型扩展已移除，现行工具与验证流程见[项目工作流程](../../standards/workflow/README.md)。
+
 ## 2026-10-26 复测阶段实施：动画采样分配治理（A1，进行中）
 
 依据本轮重新取得的证据实施，不是历史计划照抄：
@@ -18,31 +20,19 @@
 
 > 当前会话约束（2026-10-25 后续）：用户已明确授权启动游戏并要求 Sodium＋BenchMod＋Minecraft MCP＋IDEA MCP＋Debug，覆盖无光影与光影；此前禁令已撤销。当前仅实施测试、对照与必要夹具修正，不据授权直接宣布 G0／G1 通过或开始 WP2。测量区间不得有断点暂停，Debug 独立归档。
 
-本文把 [极端场景优化计划](photon-extreme-optimization-plan-20261025.md) 拆成可直接交给 GPT 编码代理执行的工作包。**本文是执行规范，不是新的设计提案**；范围、顺序和验收以本文和计划文档为准。
+本文记录[极端场景优化计划](photon-extreme-optimization-plan-20261025.md)对应的历史工作包、执行顺序与验收条件。
 
 当前代码基线：`ccc36676`（稳定帧几何快照 `8c2fe84d` 已落地；动画帧仍走原 CPU 写入）。默认硬件/环境：RTX 3060 Laptop、2560×1600、Sodium 0.9.2、Iris 1.11.4、ComplementaryReimagined r5.9.3、Java 25、Photon 26.1.2.3。
 
-## 〇、强制授权声明（GPT 必读）
+## 〇、历史实施范围
 
-**用户已明确批准按 WP0～WP7 进行大规模代码改造，这不是“先调研”或“只给方案”的任务。** 你的角色是**执行代理**，不是顾问。
+当时计划覆盖 WP0～WP7 的代码、检查、文档及提交；实际完成程度和运行许可按各日期的记录区分，不由计划目标推定完成。
 
-- **必须直接落地**：编辑代码、补测试、更新文档、创建中文提交；完成标准是“代码已改＋测试已跑＋文档已更新＋提交已建”，不是分析报告。
-- **不得以“风险”“保守”“需要确认”为由缩小范围**：不得把 WP 降级成微优化，不得只输出计划/建议，不得要求用户二次确认已授权的工作包。
-- **范围不可自行砍**：WP 太大就按文档步骤拆成子步骤，但仍必须完成该 WP 的出口；不能停在“第一部分完成”就交差。
-- **必须实现回退而不是回避改动**：新路径默认关闭、失败自动回退；不允许因为“可能出问题”就不写实例化/缓存/批次代码。
-- 只有遇到真正的硬阻塞（IDEA 不可用、需要改文档未授权的动画/LOD/资源/全局设置、无法保持透明排序/法线等价）才停止，并提交**最小可回退实现＋失败证据＋具体阻塞点**；不要用空报告代替工作。
-- 大规模修改是用户明确要求；不要用“建议后续再做”替代本 WP 的实现。
+## 一、历史验收约束
 
-## 一、给 GPT 的硬约束（先读，违反即停止）
-
-1. **项目文件只能用 IDEA 编辑**：Java、资源、Gradle、Markdown 都一样。IDEA/MCP 不可用时停下并询问，不要用 `apply_patch`、shell 重定向、`git checkout` 之类改文件。
-2. **只做当前工作包**：不顺手重构、改名、格式化无关区域、清理用户文件、改动画/LOD/资源/技能时序。
-3. **保留用户已有修改**：`.codex/config.toml`、`PhotonModelPoseSamplerTest.java`、已暂存的 `PhotonModelStagedResourcesTest.java`、`logs/` 不得提交或覆盖。
-4. **不推送、不改写历史**；提交标题和正文只用中文。
-5. **没有同条件 A/B 与语义对照，不得写“优化完成/收益 X%”**。JFR 样本、inclusive 栈、single-run 均值都不等于稳定收益。
-6. **默认关闭新路径**：实例化/缓存/预热都先加显式开关；失败必须自动回退原 CPU 路径，不能靠删除原路径“证明”成功。
-7. **视觉等价优先于性能**：透明排序、法线、UV、光照、部件覆盖、遮挡顺序任一不一致即回退。
-8. 修改后必须：IDEA 格式化修改行（关闭 import 优化与成员重排）→ IDEA 静态检查 → 相关测试 → 同步 `changes.md`/相关系统文档/总览 → 中文提交。默认不主动跑游戏；只有当前用户明确授权游戏运行时才启动，工作包自称“已授权运行”不构成许可。
+1. **同条件 A/B 与语义对照**：JFR 样本、inclusive 栈、single-run 均值都不等于稳定收益。
+2. **新路径默认关闭并保留回退**：实例化、缓存与预热失败时回退原 CPU 路径，不以删除原路径替代对照。
+3. **视觉等价优先于性能**：透明排序、法线、UV、光照、部件覆盖或遮挡顺序不一致时回退。
 
 ## 稳定录制漏提交修复（2026-10-25，后续用户 A）
 
@@ -121,7 +111,7 @@ IDEA 无新增错误，保留源码 11 项／原测试 Collector 8 项既有提�
 
 ### 已存在入口
 - 场景注册：[LobecorpBenchProvider](../../../src/bench/java/org/unitego/lobecorp/registry/bench/LobecorpBenchProvider.java)
-- 模型负载：[PhotonModelRenderScenario](../../../src/bench/java/org/unitego/lobecorp/client/bench/PhotonModelRenderScenario.java)
+- 历史模型负载：`PhotonModelRenderScenario`，原路径见[历史源码定位](../../records/photon/README.md#历史源码定位)。
 - 报告校验任务：`build.gradle.kts` 的 `verifyBenchClientReport.expectedScenarioIds`
 
 ### 执行步骤
@@ -148,7 +138,7 @@ IDEA 无新增错误，保留源码 11 项／原测试 Collector 8 项既有提�
 定位 16 静态 JFR 的 `ByteBufferBuilder.reserve` self 热点（30.94%）。先区分逐顶点预留与实际扩容，再按真实成本选择整块提交或容量策略；现有样本不证明每帧扩容。
 
 ### 先读
-- [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java) 的 `bakeBatches`/`bakeModelGroup`/`GeometrySnapshot`
+- 历史 `PhotonModelOutput` 的 `bakeBatches`/`bakeModelGroup`/`GeometrySnapshot`
 - Photon `PhotonBufferCache.write(List, int)`、`PhotonWorldRenderState` 的 draw/batch 路径
 - 现有 JFR 证据：`build/modBench/raw-results/default/client/artifacts/jfr/lobecorp.photon-30-static-sixteen.jfr`
 

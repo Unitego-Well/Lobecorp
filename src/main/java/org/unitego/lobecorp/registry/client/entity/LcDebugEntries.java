@@ -15,7 +15,7 @@ import org.unitego.lobecorp.client.horde.HordeDebugRenderer;
 
 import static org.unitego.lobecorp.Lobecorp.id;
 
-public class LcDebugEntries {
+public interface LcDebugEntries {
 	/// 清道夫浪潮区域框，复用原版调试条目。
 	public static final Identifier HORDE_RANGES = id("horde_ranges");
 	/// 实体状态调试项标识符。
@@ -24,8 +24,7 @@ public class LcDebugEntries {
 	public static final Identifier ENTITY_SKILLS = id("entity_skills");
 	/// 技能实体调试项标识符。
 	public static final Identifier SKILL_EFFECT_ENTITIES = id("skill_effect_entities");
-	/// 判断框调试项标识符。
-	public static final Identifier HITBOXES = id("hitboxes");
+	public static final Identifier PLAYER_BONES = id("player_bones");
 	/// 原版总调试渲染开关标识符。
 	public static final Identifier DEBUG_ENABLED = id("mc_debug_enabled");
 	/// 原版寻路调试项标识符。
@@ -44,7 +43,7 @@ public class LcDebugEntries {
 		event.register(ENTITY_STATES, new DebugEntryNoop());
 		event.register(ENTITY_SKILLS, new DebugEntryNoop());
 		event.register(SKILL_EFFECT_ENTITIES, new DebugEntryNoop());
-		event.register(HITBOXES, new DebugEntryNoop());
+		event.register(PLAYER_BONES, new DebugEntryNoop());
 		event.register(DEBUG_ENABLED, new DebugEntryNoop());
 		event.register(DEBUG_PATHFINDING, new DebugEntryNoop());
 		event.register(DEBUG_GOAL_SELECTOR, new DebugEntryNoop());
@@ -67,7 +66,7 @@ public class LcDebugEntries {
 			event.register(EntitySkillEffectDebugRenderer::new);
 		}
 
-		if (Minecraft.getInstance().debugEntries.isCurrentlyEnabled(HITBOXES)) {
+		if (isEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
 			event.register(HitboxDebugRenderer::new);
 		}
 

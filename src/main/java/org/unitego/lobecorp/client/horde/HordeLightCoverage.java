@@ -15,11 +15,8 @@ public class HordeLightCoverage {
 	private final Map<AABB, Entry> entries = new HashMap<>();
 	private final Long2BooleanOpenHashMap loadedColumns = new Long2BooleanOpenHashMap();
 	private long tick = Long.MIN_VALUE;
-	private long builds;
-	private long queries;
 
-	public long[] candidates(AABB bounds, int minimum, int maximum, long now) {
-		advanceTick(now);
+	public long[] candidates(AABB bounds, int minimum, int maximum) {
 		var entry = entries.get(bounds);
 		if (entry == null || entry.minimum != minimum || entry.maximum != maximum) {
 			var sections = new LongArrayList();
@@ -32,46 +29,32 @@ public class HordeLightCoverage {
 					}
 				}
 			}
-			entry = new Entry(minimum, maximum, sections.toLongArray(), now);
+			entry = new Entry(minimum, maximum, sections.toLongArray(), tick);
 			entries.put(bounds, entry);
-			builds++;
 		}
-		entry.seen = now;
+		entry.seen = tick;
 		return entry.sections;
 	}
 
-	private void advanceTick(long now) {
-		if (tick != now) {
-			loadedColumns.clear();
-			entries.values().removeIf(entry -> now - entry.seen > RETAIN_TICKS);
-			tick = now;
-		}
+	/// 由光照场在当前世界首次准备该逻辑刻的批次时推进。
+	public void beginTick(long now) {
+		tick = now;
+		loadedColumns.clear();
+		entries.values().removeIf(entry -> now - entry.seen > RETAIN_TICKS);
 	}
 
-	public boolean loaded(long section, long now, LongPredicate probe) {
-		advanceTick(now);
+	public boolean loaded(long section, LongPredicate probe) {
 		long column = SectionPos.asLong(SectionPos.x(section), 0, SectionPos.z(section));
 		if (!loadedColumns.containsKey(column)) {
 			loadedColumns.put(column, probe.test(column));
-			queries++;
 		}
 		return loadedColumns.get(column);
-	}
-
-	public long builds() {
-		return builds;
-	}
-
-	public long queries() {
-		return queries;
 	}
 
 	public void clear() {
 		entries.clear();
 		loadedColumns.clear();
 		tick = Long.MIN_VALUE;
-		builds = 0;
-		queries = 0;
 	}
 
 	private static class Entry {

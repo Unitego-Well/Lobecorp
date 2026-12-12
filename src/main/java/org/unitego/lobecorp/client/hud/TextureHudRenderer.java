@@ -15,6 +15,7 @@ public class TextureHudRenderer extends BasicHudRenderer {
 	private boolean region;
 	private float textureWidth = 1, textureHeight = 1, sourceWidth = 1, sourceHeight = 1;
 	private int u, v;
+
 	protected TextureHudRenderer(Identifier texture, Type type) {
 		this.texture = texture;
 		this.type = type;

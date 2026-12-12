@@ -177,7 +177,7 @@ public class CorpseBatchRenderer {
 			failures++;
 			retryAt = System.nanoTime() + RETRY_NANOS;
 			path = "legacy_retry";
-			Lobecorp.LOGGER.error("尸体冻结批渲染失败，下一帧保留原渲染路径", failure);
+			Lobecorp.LOGGER.error("Frozen corpse batch rendering failed; keeping the original rendering path for the next frame", failure);
 		} finally {
 			PENDING.clear();
 		}
@@ -205,7 +205,7 @@ public class CorpseBatchRenderer {
 				} catch (RuntimeException | OutOfMemoryError failure) {
 					iris = false;
 					irisRetryAt = System.nanoTime() + RETRY_NANOS;
-					Lobecorp.LOGGER.warn("尸体Iris冻结网格暂不可用，保留实例化路径", failure);
+					Lobecorp.LOGGER.warn("Frozen corpse mesh for Iris is temporarily unavailable; keeping instanced rendering", failure);
 				}
 			}
 		}
@@ -243,7 +243,7 @@ public class CorpseBatchRenderer {
 			} catch (RuntimeException | OutOfMemoryError failure) {
 				iris = false;
 				irisRetryAt = System.nanoTime() + RETRY_NANOS;
-				Lobecorp.LOGGER.warn("尸体Iris输出缓冲暂不可用，回退实例化", failure);
+				Lobecorp.LOGGER.warn("Corpse output buffer for Iris is temporarily unavailable; falling back to instanced rendering", failure);
 			}
 		}
 		upload.clear();

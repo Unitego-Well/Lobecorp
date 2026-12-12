@@ -7,7 +7,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.registry.animation.CannedEnkephalinAnimationDefinitions;
-import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.registry.world.item.FoodItems;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -19,7 +19,10 @@ public class CannedEnkephalinAnimation {
 		stop(player);
 		var arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		var definition = arm == HumanoidArm.RIGHT ? CannedEnkephalinAnimationDefinitions.RIGHT : CannedEnkephalinAnimationDefinitions.LEFT;
-		PLAYING.put(player, LcServerAnimations.play(player, definition));
+		var instance = LcServerAnimations.play(player, definition);
+		if (instance != null && !instance.isStopped()) {
+			PLAYING.put(player, instance);
+		}
 	}
 
 	public static void stop(ServerPlayer player) {
@@ -31,7 +34,7 @@ public class CannedEnkephalinAnimation {
 
 	public static void tick(LcAnimationContext context) {
 		if (!(context.sourceEntity() instanceof ServerPlayer player) || !player.isUsingItem()
-				|| !player.getUseItem().is(LcItems.CANNED_ENKEPHALIN.get())) {
+				|| !player.getUseItem().is(FoodItems.CANNED_ENKEPHALIN.get())) {
 			context.instance().stop();
 		}
 	}

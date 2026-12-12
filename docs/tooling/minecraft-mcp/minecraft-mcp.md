@@ -12,7 +12,7 @@ GUI、玩家、实体与方块的 direct / simulate 接口见[操控契约](mine
 2026-10-23 当前入口以[外部制品消费说明](minecraft-mcp-artifacts.md)为准；以下源码子项目路径与构建入口属于历史记录。消费者只从 lib 使用发布的 JAR 和桥接制品，不再保留 modules 源码。
 
 - 项目客户端使用 Minecraft `26.1.2`、NeoForge `26.1.2.100` 和 Java `25`，通过 IDEA 的 `Debug` 配置启动。
-- Minecraft MCP 源码由独立仓库 `E:/xm/mc/mod/Unitego-Well/minecraft-mcp` 维护；消费者只使用 `lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge`，版本由[制品清单](../../../lib/minecraft-mcp/artifacts.json)固定。普通 client 通过 mcpClient source set 加载，Lobecorp 扩展编译使用 compileOnly；Data、Server、BenchMod 和正式发布包不加载 MCP，不恢复 Gradle 源码子项目。旧快照接入只在[迁移记录](minecraft-mcp-artifacts.md#独立仓库迁移记录历史)追溯。
+- Minecraft MCP 源码由同级独立仓库 `../minecraft-mcp`（相对 Lobecorp 根目录） 维护；消费者只使用 `lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge`，版本由[制品清单](../../../lib/minecraft-mcp/artifacts.json)固定。普通 client 通过 mcpClient source set 加载，Lobecorp 扩展编译使用 compileOnly；Data、Server、BenchMod 和正式发布包不加载 MCP，不恢复 Gradle 源码子项目。旧快照接入只在[迁移记录](minecraft-mcp-artifacts.md#独立仓库迁移记录历史)追溯。
 - 旧源码接入阶段记录：原 `run/client/.mcp-repair-build/` 保持原状，导入其 common、当前 NeoForge 模组、bridge 与四份本地源码修复。旧 JAR 已通过 IDEA 移至 `run/client/mcp-backups/2026-10-13-source-subproject/`，避免与源码重复加载；备份中的 JAR 元数据可读。
 - 旧源码接入阶段记录：bridge 保留原有 46 项工具；原 8 项 `effect_*` 之外补入 7 项工程打开、资源与视角入口，当前共 61 项工具。本轮 IDEA 编译、Data 与 bridge 构建成功，真实 stdio 发现确认 61 项；新增能力尚未游戏验收，详见修改记录。原截图工具同时扩展原生 GPU 读回及工程区域裁剪。接口与限制见 [Photon 特效 MCP](../photon/photon-effect-mcp.md)。已连接的旧 bridge 需重新连接才加载新入口；工具存在不表示游戏场景均已验收。
 
@@ -35,9 +35,9 @@ JSON-RPC/Streamable HTTP endpoint。
 客户端已经运行时，优先调用 `mcp__minecraft__ping`。收到 `pong` 即按本轮已授权范围继续；需要启动时沿已确认的 IDEA `Debug`
 配置执行，不另用 MCP launcher 或终端启动第二个实例。
 
-进入客户端后先最大化 Minecraft 游戏主窗口；用户已明确要求 Photon 编辑器嵌入游戏内，不创建独立 OS 编辑器窗口。已有独立宿主通过 `dockIntoGameWindow()` 切回游戏内，内部布局可再调用 `EditorWindow.maximizeWindow()`。实际最大化状态按游戏主窗验证，不能用内部布局标志代替。固定连续步骤合并为一次 MCP/API 或批处理，仅在边界、分支和失败时读取必要状态。新测试世界优先使用开发环境的 Create Test World 快速入口，已有目标世界则直接继续。当前入口为 `CreateWorldScreen.testWorld`，它预设测试规则并打开创建界面，还需执行创建动作。这些是用户明确要求的固定操作规则。
+进入客户端后按[测试窗口规范](../../standards/workflow/game-testing.md#测试窗口原生最大化)核对 Minecraft 主窗口。常规 Photon 测试默认使用嵌入编辑器。目标工程已经弹出时，直接在所属窗口取图；需要验证停靠行为时再切回游戏。固定连续步骤合并为一次 MCP/API 或批处理，仅在边界、分支和失败时读取必要状态。新测试世界优先使用开发环境的 Create Test World 快速入口，已有目标世界则直接继续。当前入口为 `CreateWorldScreen.testWorld`，它预设测试规则并打开创建界面，还需执行创建动作。
 
-IntelliJ Debugger 的 `project_path` 原样使用 `available_projects` 返回的 `E:/xm/mc/mod/Unitego-Well/Lobecorp`；本轮传入 `E:\xm\mc\mod\Unitego-Well\Lobecorp` 得到 `project_not_found`，改用正斜杠形式后会话可用，不据此判定项目未打开。
+IntelliJ Debugger 的 `project_path` 原样使用 `available_projects` 返回的当前项目路径。本轮将正斜杠改为反斜杠后收到 `project_not_found`，恢复返回值后会话可用。
 
 `get_minecraft_status` 只查看已有连接。当前 bridge 将它放入 `MANAGEMENT_TOOLS`，处理时只调用 `checkAlive()`
 ；如果还没有缓存端口，会直接返回未连接，不触发 `discover()`。后台初次发现超时后反复调用它，可能一直得到 `connected=false`。
@@ -47,6 +47,8 @@ IntelliJ Debugger 的 `project_path` 原样使用 `available_projects` 返回的
 与截图定位当前控件，执行后重新读屏确认，再继续下一项操作；不能把“工具调用返回成功”当成“点中了预期按钮”或“输入已经生效”。
 
 ### 截图输出
+
+拍摄 Photon 工程时先用 `effect_view_state` 确认目标标签可见，再按用途选择场景局部、整个编辑器或游戏主窗。弹出、停靠或调整缩放后重新获取区域，核对返回来源和 PNG 中的实际内容。[截图参数与来源](../photon/photon-effect-mcp-api.md#截图来源)
 
 本轮 `screenshot` 返回的是 MCP text 内容中的 JSON，而不是直接的 image 内容：
 
@@ -154,7 +156,7 @@ IDEA 的 `Minecraft MCP Bridge` 配置运行 TypeScript 检查、构建与 stdio
 
 ### Skill 与全局配置维护（2026-10-14）
 
-全局 `C:/Users/wang_/.codex/config.toml` 的 Minecraft bridge 已从历史 `.mcp-repair-build` 副本切换到 `modules/minecraft-mcp/packages/minecraft-mod-mcp/dist/cli.js`，并设置同目录 `cwd`；项目覆盖原本已使用该入口，未修改。旧修复目录及其历史证据保留。
+全局 `~/.codex/config.toml` 的 Minecraft bridge 已从历史 `.mcp-repair-build` 副本切换到 `modules/minecraft-mcp/packages/minecraft-mod-mcp/dist/cli.js`，并设置同目录 `cwd`；项目覆盖原本已使用该入口，未修改。旧修复目录及其历史证据保留。
 
 全局 Rider 保留 `rider` 和独立的 `rider-debugger`，移除同端口的旧 `jetbrains` SSE 别名。IDEA、语义索引、调试器与 Minecraft bridge 各有独立职责，不能因暂时连接失败合并或删除。
 

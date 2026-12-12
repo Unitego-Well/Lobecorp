@@ -8,5 +8,8 @@
 | 正文 | [实体与 AI](entities-ai.md) |
 | 正文 | [实体抓取](entity-grab.md) |
 | 正文 | [实体技能](entity-skills.md) |
+| 正文 | [虚拟实体与武器技能](virtual-entities.md) |
 | 正文 | [四色伤害与生物资源](four-color-damage.md) |
 | 正文 | [命中框](hitbox.md) |
+
+- [持续伤害](continuous-damage.md)：注册模板、DamageTypeStack、行为API、持久化与脏同步。

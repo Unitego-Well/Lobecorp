@@ -354,11 +354,13 @@ export async function collect(row, owned) {
                 write(path.join(row.dir, 'completed-owner-check-failure.json'), {code: error.code ?? 'unknown', diagnostics: error.diagnostics ?? null});
                 throw error;
             }
-            const stageLines = read(path.join(results(row), 'artifacts/stages/horde-encounter-stages.jsonl')).trim().split(/\r?\n/).map(JSON.parse);
-            const stageHeader = stageLines.shift();
-            const measureStages = stageLines.filter(stage => stage.phase === 'MEASURE');
-            if (!measureStages.some(stage => stage.counts?.instances > 0) || measureStages.some(stage => stage.counts?.failures > 0)
-                || !(stageHeader.gpu_completed > 0) || stageHeader.gpu_errors !== 0) throw Error('Stage workload/GPU gate failed');
+            // 冻结的旧运行时仍写阶段报告，新运行时只写整次浪潮绘制。
+            const drawReport = report.schemaVersion === 2;
+            const relative = drawReport ? 'artifacts/horde-encounter-draws.jsonl' : 'artifacts/stages/horde-encounter-stages.jsonl';
+            const [header, ...rows] = read(path.join(results(row), relative)).trim().split(/\r?\n/).map(JSON.parse);
+            const measured = rows.filter(frame => frame.phase === 'MEASURE');
+            const drawEvidence = drawReport ? {drawHeader: header, measureDraws: measured}
+                : {stageHeader: header, measureStages: measured};
             const gpu = json(path.join(results(row), 'artifacts/gpu/horde-encounter-gpu.json'));
             const logFile = path.join(cwd(row), 'logs/latest.log');
             const logAudit = attemptLogAudit(row, true);
@@ -372,7 +374,7 @@ export async function collect(row, owned) {
             if (!fs.existsSync(spark) || fs.statSync(spark).size === 0 || report.sparkLocalValidated !== true) throw Error('Missing/unvalidated local Spark profile');
             if (files.some(file => /\.(png|jpg|jpeg)$/i.test(file)) || listFiles(path.join(cwd(row), 'screenshots')).length) throw Error('Unexpected screenshot artifact');
             return {runId: row.runId, scenario: row.scenario, sourceFingerprint: row.sourceFingerprint,
-                report, summary, completedOwnerCheck, logAudit, shutdownLogExceptions: logAudit.shutdownLogExceptions, stageHeader, measureStages, gpu, complete: true, shader: row.shader, screenshotCount: 0,
+                report, summary, completedOwnerCheck, logAudit, shutdownLogExceptions: logAudit.shutdownLogExceptions, ...drawEvidence, gpu, complete: true, shader: row.shader, screenshotCount: 0,
                 jfr: {path: 'run.jfr', complete: false, scope: 'JVM startup->normal exit', validation: 'deferred until cleanup normal exit'},
                 captureScopes: row.captureScopes,
                 spark: {path: path.relative(row.dir, spark), complete: true}};

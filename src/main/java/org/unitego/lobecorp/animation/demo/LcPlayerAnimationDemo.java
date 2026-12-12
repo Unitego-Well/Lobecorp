@@ -2,17 +2,22 @@ package org.unitego.lobecorp.animation.demo;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
+import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 public class LcPlayerAnimationDemo {
-	public static final Identifier RESOURCE_ID = Lobecorp.id("example/player_pose");
+	public static final Identifier MODEL_ID = LcPlayerRig.MODEL_ID;
+	public static final Identifier ANIMATION_ID = Lobecorp.id("entity/player/example/player_pose");
 	public static final String ANIMATION_NAME = "animation.example.player_pose";
 	/// 示例切换混合来源的时间，单位为秒。
 	public static final double MIX_TIME = 1.5;
@@ -27,9 +32,12 @@ public class LcPlayerAnimationDemo {
 		return overridePolicy().withSources(Map.of(LcPlayerAnimationSources.VANILLA_IDLE, 1.0));
 	}
 
-	public static LcAnimationInstance play(ServerPlayer player, Mode mode, LcAnimationPlaybackOptions options) {
+	public static @Nullable LcAnimationInstance play(ServerPlayer player, Mode mode, LcAnimationPlaybackOptions options) {
 		stop(player);
-		var instance = LcServerAnimations.play(player, mode.definitionId());
+		var instance = LcServerAnimations.play(player, mode.definition());
+		if (instance == null || instance.isStopped()) {
+			return instance;
+		}
 		options.apply(instance);
 		PLAYING.put(player, instance);
 		return instance;
@@ -70,16 +78,14 @@ public class LcPlayerAnimationDemo {
 	}
 
 	public enum Mode {
-		OVERRIDE("override", Lobecorp.id("example/player_override")),
-		IDLE("idle", Lobecorp.id("example/player_idle")),
-		DYNAMIC("dynamic", Lobecorp.id("example/player_dynamic"));
+		OVERRIDE("override"),
+		IDLE("idle"),
+		DYNAMIC("dynamic");
 
 		private final String command;
-		private final Identifier definitionId;
 
-		Mode(String command, Identifier definitionId) {
+		private Mode(String command) {
 			this.command = command;
-			this.definitionId = definitionId;
 		}
 
 		public String command() {
@@ -87,7 +93,15 @@ public class LcPlayerAnimationDemo {
 		}
 
 		public Identifier definitionId() {
-			return definitionId;
+			return definition().id();
+		}
+
+		public LcAnimationDefinitionRef definition() {
+			return switch (this) {
+				case OVERRIDE -> LcAnimationExampleDefinitions.PLAYER_OVERRIDE;
+				case IDLE -> LcAnimationExampleDefinitions.PLAYER_IDLE;
+				case DYNAMIC -> LcAnimationExampleDefinitions.PLAYER_DYNAMIC;
+			};
 		}
 	}
 }

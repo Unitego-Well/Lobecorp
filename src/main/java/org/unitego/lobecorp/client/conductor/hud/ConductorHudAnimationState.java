@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme.ANIMATION_FRAME_MS;
 
@@ -88,7 +89,7 @@ public class ConductorHudAnimationState {
 	}
 
 	/// 按存续规则清理插值状态，保持旧实现只剔除已不存在成员的语义。
-	public void pruneHealth(java.util.function.Predicate<UUID> keep) {
+	public void pruneHealth(Predicate<UUID> keep) {
 		healthRatios.keySet().removeIf(member -> !keep.test(member));
 		previousHealthRatios.keySet().retainAll(healthRatios.keySet());
 		healthChangedAt.keySet().retainAll(healthRatios.keySet());

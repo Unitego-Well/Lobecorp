@@ -7,7 +7,6 @@ import com.lowdragmc.lowdraglib2.editor.ui.menu.ViewMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
-import org.unitego.lobecorp.util.photon.editor.PhotonEditorViewScaleUtil;
 
 @Mixin(ViewMenu.class)
 public abstract class ViewMenuMixin {
@@ -21,6 +20,10 @@ public abstract class ViewMenuMixin {
 	@WrapOperation(method = "lambda$addScaleLeaf$1", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/lowdraglib2/editor/settings/EditorSettings;applyCurrentSettings()V"))
 	private void lobecorp$applyViewScale(EditorSettings settings, Operation<Void> original) {
-		PhotonEditorViewScaleUtil.applyFromViewMenu(settings, () -> original.call(settings));
+		if (settings.editor instanceof PhotonEffectEditor editor) {
+			editor.applyViewScale(settings, () -> original.call(settings));
+		} else {
+			original.call(settings);
+		}
 	}
 }

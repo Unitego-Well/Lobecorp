@@ -65,6 +65,10 @@ public class QueenBeamEffects {
 				: prewarmedLevel == level && prewarmed && prewarmQueue == null);
 	}
 
+	public static QueenBeamMesh.Metrics meshMetrics() {
+		return QueenBeamMesh.snapshot();
+	}
+
 	public static void tick() {
 		PhotonOwnedEffectResources.refreshDeviceResources();
 		var level = Minecraft.getInstance().level;
@@ -90,15 +94,11 @@ public class QueenBeamEffects {
 				continue;
 			}
 			var id = snapshot.instanceId();
-			visible.add(id);
-			try {
-				if (QueenOwnedLaserEffects.handle(owner, snapshot)) {
-					finish(id);
-					continue;
-				}
-			} catch (RuntimeException failure) {
-				Lobecorp.LOGGER.warn("自有激光组合失败，采用旧路径 {}", id, failure);
+			if (TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId())
+					&& QueenBeamMesh.MODE == QueenBeamMesh.Mode.EMPTY) {
+				continue;
 			}
+			visible.add(id);
 			if (Objects.equals(RETIRED.get(id), snapshot.playbackRevision())) {
 				continue;
 			}
@@ -109,14 +109,23 @@ public class QueenBeamEffects {
 					beam = null;
 				}
 				if (beam == null) {
-					PhotonCastProfiler.begin("beam:" + snapshot.definitionId());
+					if (PhotonCastProfiler.enabled()) {
+						PhotonCastProfiler.begin("beam:" + snapshot.definitionId());
+					}
 					boolean completed = false;
+					boolean meshCast = TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId())
+							&& QueenBeamMesh.MODE.layers > 0;
+					boolean warm = meshCast && QueenBeamResourcePreparation.ready();
+					long startNanos = meshCast ? System.nanoTime() : 0;
 					try {
 						beam = new Beam(owner, snapshot);
 						PLAYING.put(id, beam);
 						beam.update(snapshot);
 						completed = true;
 					} finally {
+						if (meshCast) {
+							QueenBeamMesh.countCast(warm, System.nanoTime() - startNanos);
+						}
 						PhotonCastProfiler.end(completed ? "cast-tick" : "cast-tick-failed");
 					}
 				} else {
@@ -129,7 +138,7 @@ public class QueenBeamEffects {
 			} catch (RuntimeException invalid) {
 				finishAndClose(id);
 				RETIRED.put(id, snapshot.playbackRevision());
-				Lobecorp.LOGGER.warn("无法接入女皇特效实例 {} / {}", id, snapshot.definitionId(), invalid);
+				Lobecorp.LOGGER.warn("Failed to attach Queen effect instance {} / {}", id, snapshot.definitionId(), invalid);
 			}
 		}
 		for (var id : List.copyOf(PLAYING.keySet())) {
@@ -137,7 +146,6 @@ public class QueenBeamEffects {
 				finish(id);
 			}
 		}
-		QueenOwnedLaserEffects.retain(visible);
 		RETIRED.keySet().retainAll(visible);
 		drainPrewarm();
 	}
@@ -159,11 +167,8 @@ public class QueenBeamEffects {
 	/// 保证首次施放优先拿到可用的运行态；队列未完成时施放回退到原有按需构建路径。
 	private static void prewarm() {
 		prewarmed = true;
-		long started = System.nanoTime();
 		var shells = new HashMap<Identifier, PhotonGeoEffect>();
 		var queue = PhotonRenderPrewarm.enabled() ? new PhotonRenderPrewarm.Queue() : null;
-		// 分段账本：解析定义、建壳、取子定义各自耗时，用于定位同步段里真正的大头。
-		var timing = new long[3];
 
 		try {
 			for (var animationId : List.of(
@@ -171,14 +176,6 @@ public class QueenBeamEffects {
 					TheQueenOfHatredAnimationDefinitions.LASER_PHASE_TWO,
 					TheQueenOfHatredAnimationDefinitions.STAR_BEAM,
 					TheQueenOfHatredAnimationDefinitions.STAR_BEAM_PHASE_TWO)) {
-				if (QueenOwnedLaserEffects.enabled()
-						&& !TheQueenOfHatredAnimationDefinitions.isStarBeam(animationId)
-						&& PhotonOwnedEffectResources.lookup(new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-								PhotonOwnedEffectResources.SourceKind.EXPORTED_FX, PhotonOwnedEffectResources.resourceRevision()))
-						.readiness() == PhotonOwnedEffectResources.Readiness.READY) {
-					continue;
-				}
-				long phase = System.nanoTime();
 				var animation = LcAnimationDefinitions.resolve(animationId);
 				var effectId = animation == null ? null : animation.effectId();
 
@@ -187,8 +184,6 @@ public class QueenBeamEffects {
 				}
 
 				var effect = FXHelper.getFX(effectId);
-				timing[0] += System.nanoTime() - phase;
-				phase = System.nanoTime();
 
 				if (effect == null) {
 					continue;
@@ -201,8 +196,6 @@ public class QueenBeamEffects {
 					continue;
 				}
 
-				timing[1] += System.nanoTime() - phase;
-				phase = System.nanoTime();
 
 				var runtime = shell.runtime();
 
@@ -218,7 +211,6 @@ public class QueenBeamEffects {
 					FXHelper.getFX(spawner.config.fxLocation);
 				}
 
-				timing[2] += System.nanoTime() - phase;
 
 				if (queue == null) {
 					finalizeControllers(runtime);
@@ -231,7 +223,7 @@ public class QueenBeamEffects {
 							spawner.prepareNext();
 							((PhotonNamedAccess) runtime).lobecorp$prepareNamedRuntime();
 						} catch (RuntimeException invalid) {
-							Lobecorp.LOGGER.warn("壳预热失败：{}", effectId, invalid);
+							Lobecorp.LOGGER.warn("Failed to prewarm effect shell: {}", effectId, invalid);
 						}
 					}, PREWARM_DEPTH);
 				}
@@ -243,16 +235,11 @@ public class QueenBeamEffects {
 			shells.clear();
 			prewarmQueue = queue;
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.warn("光束 FX 预热失败，首次施放将回退原加载路径", failure);
+			Lobecorp.LOGGER.warn("Beam FX prewarm failed; the first cast will use the original loading path", failure);
 		} finally {
 			shells.values().forEach(PhotonGeoEffect::close);
 		}
 
-		if (PhotonCastProfiler.enabled()) {
-			Lobecorp.LOGGER.info("CASTPREWARM beamDefinitions {}ms, prepared={}, queued={}, depth={}, define={}ms, shell={}ms, child={}ms, startNs={}, endNs={}",
-					(System.nanoTime() - started) / 1_000_000, PREPARED.size(), queue != null, PREWARM_DEPTH,
-					timing[0] / 1_000_000, timing[1] / 1_000_000, timing[2] / 1_000_000, started, System.nanoTime());
-		}
 	}
 
 	/// 把控制器定义固定为最终播放形态，预热与施放使用同一份命名库。
@@ -303,7 +290,6 @@ public class QueenBeamEffects {
 	}
 
 	public static void clear() {
-		QueenOwnedLaserEffects.clear();
 		PLAYING.values().forEach(value -> value.effect.close());
 		PLAYING.clear();
 		RETIRED.clear();
@@ -345,7 +331,6 @@ public class QueenBeamEffects {
 			return;
 		}
 
-		effect.stop(true);
 		var queue = IDLE.computeIfAbsent(effectId, _ -> new ArrayDeque<>());
 
 		if (queue.size() >= MAX_IDLE) {
@@ -353,6 +338,7 @@ public class QueenBeamEffects {
 			return;
 		}
 
+		effect.stop(true);
 		queue.addLast(effect);
 		PhotonCastProfiler.mark("recycle");
 	}
@@ -368,6 +354,7 @@ public class QueenBeamEffects {
 	}
 
 	private static class Beam {
+		private @Nullable QueenBeamMesh mesh;
 		private final TheQueenOfHatred owner;
 		private final PhotonGeoEffect effect;
 		private final Identifier effectId;
@@ -458,6 +445,12 @@ public class QueenBeamEffects {
 					PhotonCastProfiler.mark("emit");
 				}
 				var rootObject = (FXObject) effect.runtime().root;
+				if (TheQueenOfHatredAnimationDefinitions.LASER.id().equals(snapshot.definitionId()) && QueenBeamMesh.MODE.layers > 0) {
+					mesh = QueenBeamMesh.create(owner.level());
+					if (mesh != null) {
+						emitter.paused(true);
+					}
+				}
 				var previousFrame = rootObject.getOnUpdateFrame();
 				rootObject.setOnUpdateFrame(partial -> {
 					try {
@@ -466,11 +459,12 @@ public class QueenBeamEffects {
 							if (active && phase != Phase.RECOVERY) {
 								inputs();
 							}
+							updateMeshes();
 						}
 					} catch (RuntimeException invalid) {
 						finishAndClose(instanceId);
 						RETIRED.put(instanceId, revision);
-						Lobecorp.LOGGER.warn("女皇特效帧更新失败 {}", instanceId, invalid);
+						Lobecorp.LOGGER.warn("Queen effect frame update failed: {}", instanceId, invalid);
 					}
 					if (previousFrame != null) {
 						previousFrame.accept(partial);
@@ -478,11 +472,12 @@ public class QueenBeamEffects {
 				});
 				var charge = animations().play("charge_start", parameter(snapshot, TheQueenOfHatredBeamAnimation.WINDUP_TICKS), true, Map.of());
 				PhotonCastProfiler.mark("namedBegin");
-				if (parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE) != Phase.CHARGE.ordinal()) {
+				if (parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE) != Phase.CHARGE.wireId()) {
 					animations().seek(charge, charge.authoredDuration());
 					PhotonCastProfiler.mark("namedSeek");
 				}
 			} catch (RuntimeException invalid) {
+				closeMesh();
 				effect.close();
 				throw invalid;
 			}
@@ -493,10 +488,19 @@ public class QueenBeamEffects {
 		}
 
 		private void release(boolean recycle) {
+			closeMesh();
 			if (recycle && POOL) {
 				QueenBeamEffects.recycle(effectId, effect);
 			} else {
 				effect.close();
+			}
+		}
+
+		private void closeMesh() {
+			if (mesh != null) {
+				mesh.close();
+				mesh = null;
+				emitter.paused(false);
 			}
 		}
 
@@ -560,9 +564,9 @@ public class QueenBeamEffects {
 
 		private void update(LcAnimationSnapshot snapshot) {
 			var value = parameter(snapshot, TheQueenOfHatredBeamAnimation.PHASE);
-			var next = value == Phase.OUTPUT.ordinal() ? Phase.OUTPUT : value == Phase.RECOVERY.ordinal() ? Phase.RECOVERY : Phase.CHARGE;
+			var next = value == Phase.OUTPUT.wireId() ? Phase.OUTPUT : value == Phase.RECOVERY.wireId() ? Phase.RECOVERY : Phase.CHARGE;
 			witnessedCharge |= next == Phase.CHARGE;
-			if (next == Phase.CHARGE && !preparedOutput) {
+			if (next == Phase.CHARGE && !preparedOutput && mesh == null) {
 				PhotonCastProfiler.mark("prepareNextStart");
 				preparedOutput = emitter.prepareNext();
 				PhotonCastProfiler.mark("prepareNext");
@@ -637,6 +641,16 @@ public class QueenBeamEffects {
 					child.stageParameters(handle, beamInputs);
 				}
 			}
+		}
+
+		private void updateMeshes() {
+			if (mesh == null || !active) {
+				return;
+			}
+			boolean recovery = phase == Phase.RECOVERY;
+			var handle = animations().playback(recovery ? "laser_end" : "laser_start");
+			float progress = handle == null ? 1 : (float) handle.clock().progress(0);
+			mesh.update(start, end, (float) LaserSkill.WIDTH, QueenBeamMesh.opacity(progress, recovery));
 		}
 	}
 }

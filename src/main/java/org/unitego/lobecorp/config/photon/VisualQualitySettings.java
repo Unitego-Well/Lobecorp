@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.client.VisualQualityConfig;
-import org.unitego.lobecorp.registry.translation.photon.visual.PhotonVisualQualityTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonVisualQualityTranslationKeys;
 
 import java.util.*;
 

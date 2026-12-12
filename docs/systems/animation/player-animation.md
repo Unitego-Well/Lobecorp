@@ -1,5 +1,29 @@
 # 玩家动画
 
+## 2026-11-27 退场参数更新与活动策略修订隔离
+
+- `LcAnimationInstance#setPlayerPolicy` 仅在影响当前活动视觉呈现的策略字段变化时才递增 `playbackRevision` 并重置 `startedTick`；仅调整退场参数（`fadeOutTicks`、`fadeOutTransitionMode`、`fadeOutRotationTransitionMode`）仍通过状态增量包同步到客户端，但不触发播放修订或时钟重锚。
+- `LcPlayerAnimationMixer` 的同层活动播放身份比较排除仅退场生效的字段，避免活动动画在准备退场前调整淡出时长时被误判为同层自我替换并插入多余过渡；新退场配置仍会写入当前 `LayerState`，在真正停止时按新时长淡出。
+- `MimicrySkill` 在后摇内被新攻击接续时显式停止旧实例的退场视觉残留，避免同一 `ACTION` 层同时叠加两个活动播放。
+
+## 客户端手持动画
+
+`LcClientHeldWeaponAnimations` 每客户端 tick 更新持物配置。主手有配置时优先选主手，否则检查允许使用的副手。双持要求两只手持有同一 `WeaponHeldAnimations` 配置且该配置声明了双持片段。配置、物理手和来源物品随选择结果一起传给播放会话。待机倍率为 1，移动倍率由平滑水平速度和配置的参考速度决定。渲染从同一会话取得当前相位。[持手选择](../../../src/main/java/org/unitego/lobecorp/world/item/animation/LcHeldWeaponAnimations.java)
+
+淡入、淡出和组内切换统一 2 tick。第一、第三人称和其他玩家使用同一客户端会话。手持使用 `REGULAR` 层，持枪姿态和攻击分别使用 `POSTURE`、`ACTION` 层。快速反向切换时，仍在淡出的同一片段和同一组来源物品可恢复原播放身份与相位，并递增播放修订。淡出到期后释放此身份。
+
+2026-11-26 用 Java 25 编译本分片并直接运行项目 JUnit。六组共 56 项通过。其中，决死之心五段普攻及特殊攻击各取 13 个相位，对照左右根轨道与刀尖定位器。圣宣在 4 刻收枪过渡的每一刻加入追踪时，手臂和两把枪的变换均与持续观察者一致。实机仍需检查第一、第三人称握点、左利手攻击与格挡，以及淡出期间更换同类武器的观感。[决死之心回归](../../../src/test/java/org/unitego/lobecorp/world/hitbox/geometry/DaredevilOpeningHitTest.java) · [同层过渡回归](../../../src/test/java/org/unitego/lobecorp/client/animation/player/LcPlayerChannelOwnershipTest.java)
+
+技能从施放来源绑定物理手、物品类型及可选的 `WEAPON_SOURCE_ID`。圣宣双持为两只枪分别绑定。本地待机与同步动作共用这一归属，正常播放和退场均只对匹配的手中物品施加刀身轨道。手臂仍按动画策略混合。更换来源时仅清除该手冻结的物品偏移，其他骨骼继续原过渡。[持物绑定](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcHeldItemTrack.java) · [姿态合成](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerPoseBridge.java)
+
+## 2026-11-16 行为姿态与采样基线
+
+当前代码姿态入口统一为 `ILcAnimationBehavior.modifyPose` 与 `ownedBones`。类型化行为键可让现有 `query/at` 闭包访问本次播放状态；定义、专用自类型 Builder、行为键示例及生命周期详见[服务端动画](animation-runtime.md#类型化行为状态与生命周期)。本文下方历史实机记录保留其当时证据范围。
+
+## 2026-11-15 玩家定位点解析修复
+
+公共玩家骨架的左右手定位点采用对象格式，必须同时提供 `offset` 和 `rotation` 数组。GeckoLib 5.5.2 对象格式不会把缺失的 `rotation` 默认为零：缺失时客户端模型加载报错，服务端开始决死之心动画时也会因骨架解析失败而崩溃。两处均显式填写 `[0,0,0]`，保持无固定旋转；改动后应通过实际 GeckoLib 模型解析验证，而不能仅检查 JSON 语法。
+
 核对日期：2026-10-12。本文说明玩家姿态接入；实际检查与运行证据见[修改记录](../../records/changes.md)。
 
 ## 范围与入口
@@ -11,7 +35,18 @@
 - [LcAnimationInstance](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcAnimationInstance.java) 的 `setPlayerPolicy` 修改本次策略，可由原有 `at/onTick` 驱动。
 - [LcPlayerAnimationRegistration](../../../src/main/java/org/unitego/lobecorp/registry/client/animation/LcPlayerAnimationRegistration.java) 复用唯一客户端 render-state 注册事件；[LcPlayerAnimationRuntime](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationRuntime.java) 在状态提取阶段冻结本帧输入。
 
-未声明玩家接入的资源播放不会接管玩家姿态。第一人称默认执行完整原版手臂与持物流程；只有本帧存在 `firstPersonArms=true` 且策略 `weight>0` 的动画层时才启用独立双臂路径。无动画、未声明或权重为 0 时均沿用原版布局。已启用玩家动画时，默认完全覆盖且不混入原版或外部姿态。只有明确声明的来源参与混合。
+未声明玩家接入的资源播放不会接管玩家姿态。第一人称在有效层声明 `firstPersonArms=true` 时使用独立双臂，淡出到期切回原版手臂与持物流程。片段按实际拥有且策略允许的通道覆盖或叠加，缺失通道保留下层。需要保留原版视线时在定义中声明 `VANILLA_LOOK` 来源，将它一次性混入该片段的目标姿态。头部与其他骨骼使用同一套混合类型和遮罩规则。
+
+## 2026-11-15 统一求值与坐标
+
+- 玩家采样与服务端 `LcAnimationClip` 共用 `LcGeckoPoseEvaluator`，直接使用 GeckoLib 的关键帧定位和 `AnimationProcessor.findAnimationPointValue`。服务端使用显式 partial tick 上下文，不调用默认渲染查询；静态骨骼旋转仍由骨架层组合。
+- 客户端按连续播放时钟采样，不能外推后再与上一 tick 的时间混合。`query.anim_time` 使用本次采样时间，不能被旧网络快照中的同名值固定。
+- 层按注册权重、层 ID、层内优先级、实例身份稳定排序。片段拥有实际轨道与 `poseChannels` 声明的通道，显式零值仍算拥有。服务端覆盖拥有声明骨骼的全部通道。
+- EGO 持物增量由物品骨骼相对父骨骼的动画矩阵与绑定矩阵之差推导，经原版持物握持矩阵换算到物品局部空间。第一、第三人称的 EGO 持物与手臂使用同一帧混合结果，收招回到单位增量。脑啡肽专用持物接入沿用原规则。
+- 完整骨骼矩阵通过 `LcSkeleton.boneMatrix/locatorMatrix` 获取。带非均匀缩放的父子链可能产生剪切，不应提前往返分解为 TRS；需要模型部件 TRS 或旋转框时才在边界转换。
+- 决死之心的五段普攻和特殊攻击各登记右手原片段与左手镜像。发动时只确定一次物理手，选择该手的播放定义、持物轨道和服务端物品定位器。左手命中扫掠使用 `left_item`，右手使用 `right_item`。服务端从同一次播放的根轨道提取本地 X/Z 速度，前进方向保持，横移随镜像反向。[动作与镜像](../../../src/main/java/org/unitego/lobecorp/registry/animation/EgoWeaponAnimationDefinitions.java) · [播放及命中](../../../src/main/java/org/unitego/lobecorp/world/entity/skill/weapon/LifeForADaredevilSkill.java)
+
+上述契约不代表第三方姿态与服务端一致，也不代替客户端视觉验收。独立无头场景为 `lobecorp.animation-alignment`。
 
 ## 代码策略与原版来源
 
@@ -48,7 +83,9 @@ var policy = LcPlayerAnimationPolicy.fullOverride()
 
 [LcPlayerAnimationSampler](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationSampler.java) 以同步快照为唯一播放事实，使用 GeckoLib 5.5.2 原生 loader、AnimationTimeline 和 AnimationProcessor 求值。暂停、变速与 seek 由权威快照决定；晚追踪直接定位当前时间，不回放历史关键帧事件。没有为同一播放再调用原生触发同步。
 
-实例变量通过现有 LcMolangParser 隔离，标准查询使用快照值或真实 Player 上下文；自定义查询必须有明确提供器。未知查询报错，不静默替换为零。资源 JSON 修改随完整内容同步，本地同 ID GeckoLib assets 可覆盖视觉模型／动画，不反写服务端位置或行为。
+GeckoLib 原生编译表达式。玩家采样把标准查询和自定义播放参数装入本次 `ControllerState`，变量赋值不会修改共享变量。状态同步不携带姿态；远程客户端按版本安装资源副本，本地同 ID 资源可覆盖视觉模型和动画，不反写服务端位置或行为。
+
+玩家骨骼调试框在实体提交阶段使用 `setupAnim` 完成后的模型部件矩阵和可见性，不另外采样单层动画或复用上一帧锚点。
 
 [LcPlayerPoseBridge](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerPoseBridge.java) 根据动画骨架相对绑定姿态的变形映射原版模型，处理父子层级与坐标轴。默认部位名称为 `root/head/body/right_arm/left_arm/right_leg/left_leg`。模型局部姿态保存完整平移、旋转和缩放；宽／细手臂以及各实际盔甲模型使用自身初始姿态。皮肤外层继续继承父部位。
 
@@ -78,28 +115,40 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 ## 代码姿态修饰所有权
 
-服务端 `modifyPose` 回调使用 ServerLevel 上下文，不在客户端执行 Java 回调：
+纯姿态采样器在资源采样后求值，使用 `poseChannels(bones, channels)` 声明可以写入的通道。例如瞄准俯仰只声明左右臂的旋转，与素材的平移或缩放轨道共同参与混合。镜像定义同时镜像通道声明。
 
-- `modifyPose(ownedBones, modifier)` 显式声明拥有的骨骼，客户端应用这些骨骼的绝对局部 TRS／Euler 结果。
+服务端 `ILcAnimationBehavior.modifyPose(context, pose)` 使用 ServerLevel 上下文，不在客户端执行 Java 回调；通过 Builder 的 `behavior(factory)` 或 `behavior(key)` 登记行为：
+
+- `ownedBones()` 返回显式集合时声明拥有的骨骼，客户端应用这些骨骼的绝对局部 TRS／Euler 结果。
 - 输出缺少已声明骨骼时按 identity 处理，可以明确归零或删除增量。
-- 无范围的 `modifyPose(modifier)` 把返回姿态包含的全部骨骼作为绝对结果。
+- 返回空集不声明覆盖；返回 `null` 时把返回姿态包含的全部骨骼作为绝对结果。
 - 不通过数值差异推断增量语义；显式写入与资源相同的值仍能覆盖客户端视觉资源。
 
-若只希望修饰少数骨骼，使用带所有权集合的重载，避免无范围输出覆盖其他客户端动画通道。
+若只希望修饰少数骨骼，覆写 `ownedBones()` 返回明确集合，避免全姿态所有权覆盖其他客户端动画通道。
+
+姿态修改与查询在 `onStart` 前、seek 与循环边界都可能采样，须纯计算且不依赖启动时分配的世界资源。工厂只创建独立本地状态，世界资源在 `onStart` 分配，清理须容忍部分启动。`onTick/at` 改变影响采样的本地状态后，显式调用 `instance.rebasePose()`；启动完成且有行为时自动重建一次基线。重基线只在当前时间以 delta=0 更新三份姿态，不推进时钟、改变速度／暂停或 `timelineRevision`，不重放时间点或直接移动目标。采样全部成功才提交；失败保留原姿态，行为字段由调用方恢复或交由回调异常流程终止。`setParameter` 复用此机制并保留参数回滚，完整错误边界见[实例参数、内容版本与时间](animation-runtime.md#实例参数内容版本与时间)。
 
 ## 过渡、同步与生命周期
 
 淡入淡出复用 LcAnimationTransitionSettings，时长单位为 tick。默认 fullOverride 不指定时长，调用方通过代码声明；示例使用 8 tick。稳定播放不混合原版与退出过渡返回原版是不同阶段。
 
-原版→自定义、自定义替换／策略变更及自定义→原版均保留各层当前已显示的贡献作为过渡起点。返回原版时目标持续随原版状态变化。多个实例分别处理淡入淡出后按显式优先级合成，骨骼和 TRS 遮罩控制作用范围，不用某个实例的进度替其他实例淡化。
+`LcPlayerAnimationMixer` 在同一层内先按优先级求出当前活动片段的目标，再在同一个实时下层姿态上过渡。进入、替换、策略修订或退出，以该模型最后显示的层贡献为起点；只在旧片段存在的通道也持续淡回下层。替换采用新片段的过渡方式，时长取进入和退出声明中较长者。第一帧从客户端实际显示时刻计时，播放采样仍使用同步时钟。已经软停止且首次被观察到的片段，按其实际剩余时间淡出。
 
 过渡中再次修订或停止时，把本层当前输入／输出及基底保留比例压为有界快照；保持当下显示值和后续低层基底响应，不累积递归历史或回放旧 SLERP 曲线。首次观察已软停止的播放时，以同步的冻结终止姿态和真实剩余进度构造淡出。
+
+手持切换和技能收尾共用逐层过渡规则。同层旧结果冻结在最后显示的姿态，未淡出的手持片段保留播放相位供快速反向切换使用。软后摇和普通后摇的玩法时点仍由技能决定，视觉层独立在对应退场时长内返回当前待机或移动姿态。
+
+首次追踪圣宣收枪时，已停止的瞄准和仍在播放的收枪都可能位于 `POSTURE` 层。混合器用瞄准终止快照恢复起始姿态，以已过的退场时间定位切换进度，再向当前收枪姿态混合。瞄准淡出 4 刻、收枪淡入 2 刻时，两者共用 4 刻的替换过渡。[同层混合](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationMixer.java)
+
+持续瞄准的头身对齐使用共用的客户端朝向过渡，进入时从上次显示的朝向转到实时头部方向，离开时回到实时原版朝向。角色渲染朝向的过渡不参与服务端射击方向计算。
+
+手持武器的待机与移动循环由客户端会话本地选择、计时、调速和淡出，不再创建服务端循环播放实例，也不新增循环状态同步。攻击、技能和其他影响玩法结果的动画仍沿用服务端权威路径。
 
 `SHORTEST_PATH` 在同一阶段内通过 [LcRotationTransitionUtil](../../../src/main/java/org/unitego/lobecorp/util/animation/LcRotationTransitionUtil.java) 延续相对旋转分支，避免运动目标跨 180° 时逐帧重新选短弧而突然反向。Direct 的策略权重与外层淡入／替换／淡出分别保存每骨骼的不可变采样结果；SEQUENTIAL 两半段切换时重置外层状态，播放修订或停止阶段变化时也不沿用旧外层分支。当前原版基底继续参与计算，不能用固定旋转偏移替代动态混合。四元数输出延续邻近的等价 ZYX 分支，供后续层及冻结贡献读取；`NORMAL` 仍按原始 Euler 值插值并保留圈数。
 
 `LcPlayerPoseContribution.evaluate` 返回姿态和下一份贡献，不修改输入历史；`LcPlayerPoseBridge` 只在新的冻结帧提交一次。冻结旧输出与重复模型渲染不会额外推进连续状态。状态随实例层、实际模型历史和资源代一同释放，不建立跨播放的旋转缓存；相邻采样已经丢失的圈数及资源／代码主动跳变不由此推断或修正。本轮执行结果见[修改记录](../../records/changes.md)。
 
-协议 14 扩展现有状态／移除载荷，携带策略、修订号、阶段开始时刻、停止时刻、终止原因和代码修饰结果。当前协议 16 在同一策略编解码内增加 `firstPersonArms` 布尔值，仍复用完整内容同步、自身玩家与新追踪快照，不新增第一人称触发载荷。
+协议 14 扩展了状态与移除载荷，协议 16 增加 `firstPersonArms`，协议 44 引入视觉退场标记和时刻。协议 59 的 `ITEMS` 字段携带每条持物轨道的物理手、注册物品和可选来源 UUID。首次播放及晚追踪接收完整绑定，后续绑定变化随动画状态增量发送。
 
 软停止立即结束服务端逻辑、释放附着并执行一次停止回调，只保留冻结终止快照供视觉淡出。停止追踪、来源失效、世界卸载等硬清理立即释放视觉状态。客户端尾部不运行逻辑回调或历史动作。
 
@@ -130,7 +179,13 @@ NORMAL 在标准零绑定旋转骨架保留原始 Euler 圈数；复杂层级通
 
 玩家最终模型的背部／双手可作为[通用空间附着](attachments.md)的客户端视觉提供器，第三人称未播放自定义玩家动画时也能使用原版最终姿态。第一人称最终手节点仅在上述显式双臂路径启用时发布，附着登记本身不会启用该路径；客户端独立绑定仍可登记及推进。第一人称只绘制可见手节点附着，第三人称使用原版层入口。
 
-资源位于 `data/lobecorp/animation/models/example/player_pose.geo.json` 与 `animation/animations/example/player_pose.animation.json`，使用原版皮肤绘制，不提供独立方块白模或替换玩家纹理。
+公共玩家骨架位于 `data/lobecorp/geckolib/models/entity/player/player.geo.json`，资源 ID 为 `lobecorp:entity/player/player`。庄严哀悼、爱与恨、魔弹、决死之心、悬铃、脑啡肽与玩家演示共用这份骨架；各自动画独立放在 `geckolib/animations/entity/player/`，玩家演示动画为 `entity/player/example/player_pose`。动画定义 ID 保留原值，模型 ID 与动画资源 ID 分开声明。
+
+骨架采用根枢轴 `[0,0,0]`、腿枢轴 X `±2`、持物骨骼与同名定位点 `[±6,14.25,-2]`，移除右手定位点的固定 `-52.5°` 旋转，保留动画自身旋转。三件导入武器原代理骨架的根枢轴为 `[0,12,0]`；本次统一根枢轴会改变含根旋转动画的旋转中心，不能据静态迁移声称视觉结果不变。
+
+模型顶层 `lobecorp:player` 保存 `body_bones`、`model_parts`、`model_height`、握持变换、背部深度及 `logical_anchors`。`model_parts` 的路径从原版玩家模型根节点开始，空字符串表示根本身，衣袖等外层部件使用嵌套路径；Java 只负责按路径取得原版 `ModelPart` 并应用姿态。`model_height` 使用格，握持偏移、背部深度和逻辑挂点使用像素，握持旋转使用度。数据随完整模型 JSON 同步并计入内容版本；客户端视觉仍遵循已有本地资源覆盖语义，资源代次变化后清理映射缓存。
+
+`LcPlayerRig` 解析映射和附件基准；`LcPlayerPoseBridge` 消费骨骼名单及原点转换高度，`LcPlayerItemTransform` 与 `LcPlayerRenderAnchors` 共用握持数据。客户端附件继续读取原版模型最终姿态，服务端无动画时的近似挂点读取资源中的 `logical_anchors`。公共资源包含调试方块，但不会替换原版玩家几何、皮肤或模型。
 
 IDEA 诊断、编译、Data 与用户要求的 MCP + Debug 验证结果须以本轮修改记录为准。尚未完成的画面、多人、第一人称或第三方兼容场景不得据静态检查宣称通过。
 
@@ -138,7 +193,7 @@ IDEA 诊断、编译、Data 与用户要求的 MCP + Debug 验证结果须以本
 
 本轮单人 Client Debug 实测无动画时 `frames=0`、`open=null`，并实际查看原版第一人称回退（历史引用，当前工作区缺失：`../../run/client/screenshots/player-first-person-gated-vanilla-20261012.png`）。同一暂停玩家实例 `cf73d0d1-2ed2-491f-abb9-62f7b2e77918` 在 `firstPersonArms=false` 时 `open=null`，改为 true 后取得 scope，作用域内 `active=true`、关闭后为 false；已实际查看显式动画双臂（历史引用，当前工作区缺失：`../../run/client/screenshots/player-first-person-gated-active-20261012.png`）。
 
-随后使用新代码的 Client Debug 会话，从服务端直接停止玩家实例 `519f03d8-dd39-4afe-8ea4-51d121fa36b9` 与物品实例，等待淡出到期后客户端实测 `frames=0`、`pending=0`、`openNull=true`、`active=false`。该检查确认结束后恢复原版路径；本轮未取得淡出中间权重，不把这次到期检查记作完整淡出过程证据。物品循环旋转的修复后数值见[动画运行时](animation-runtime.md#循环边界修复后验证2026-10-12)。
+随后使用新代码的 Client Debug 会话，从服务端直接停止玩家实例 `519f03d8-dd39-4afe-8ea4-51d121fa36b9` 与物品实例，等待淡出到期后客户端实测 `frames=0`、`pending=0`、`openNull=true`、`active=false`。该检查确认结束后恢复原版路径；本轮未取得淡出中间权重，不把这次到期检查记作完整淡出过程证据。物品循环旋转的旧协议实测见[历史验证](animation-runtime.md#旧快照循环边界验证2026-10-12历史)。
 
 最终 7 个相关 Java 文件 IDEA 复查无新增诊断，项目编译成功，Data 退出码为 0，25 个生成文件的集合及逐文件文本均保持不变。本轮一次 Client Debug 在 18:11:44 出现 PID 36000 的 native `hs_err`，位置涉及 Render thread 的 `DirectMethodHandle`，根因尚未查明；随后使用原配置重启完成旋转与停止回退检查，不代表该 native 崩溃已解决。
 

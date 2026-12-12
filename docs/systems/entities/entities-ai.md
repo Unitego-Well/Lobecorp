@@ -3,6 +3,30 @@
 > 初次核对：2026-10-05。基线按 IDEA 读取的迁移前源码说明；2026-10-10 飞扑更新见对应段落，均不代表游戏运行验收。
 > 包迁移按[已批准方案](../../records/java-package-organization-plan.md)完成，链接已按实际源码路径核对；结果见[修改记录](../../records/changes.md)。
 
+## 2026-11-16：旧项目剩余生物
+
+旧项目 Abnormalities 模块实际登记而本项目尚未登记的三种生物已接入现有体系，实体与刷怪蛋统一使用 `lobecorp` 命名空间。
+
+| 生物 | 当前实体入口 | 当前行为 |
+|---|---|---|
+| 训练兔兔（TETH） | [TrainingRabbits](../../../src/main/java/org/unitego/lobecorp/world/entity/abnormalitie/training_rabbits/TrainingRabbits.java) | 保留训练目标定位与原始模型；没有自主攻击行为 |
+| 理解的果实（TETH） | [FruitOfUnderstanding](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/FruitOfUnderstanding.java) | 190 生命、3 基础攻击；寻敌、追击、近战、弹幕和可打断自爆 |
+| 请给我们爱！！！（HE） | [GrantUsLove](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/GrantUsLove.java) | 350 生命；固定驻守、缓慢转向有效目标，不接受移动指挥 |
+
+两种紫罗兰生物通过 `IVioletOrdeal` 和 `ICombatant` 接入既有阵营与仇恨规则。决策归各自的 `FruitOfUnderstandingAi`、`GrantUsLoveAi`，没有引入旧项目的行为树或旧技能框架。旧项目中的“请给我们爱”没有实现攻击节点；本次没有据其动画名称推断攻击规则。其他未登记的考验占位类不作为旧项目已实现生物扩展迁移。
+
+果实的三项技能统一在 [VioletOrdealSkills](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/skill/VioletOrdealSkills.java) 声明生命周期与效果，通过现有 `ConfiguredSkill`、`EntitySkillRuntime` 和 `HitboxManager` 执行，也登记到指挥家能力与技能标签。普攻范围 3.5 格、前摇 15 tick；成功命中有 30% 概率推进一次自爆计数，累计三次后进入 100 tick 蓄力。蓄力期间来自生物攻击的累计生命实损达到最大生命的 20% 时，通过统一取消入口打断并重置计数。蓄力结束创建半径 8 格、30 点侵蚀伤害的球形命中框，在结算窗口后移除实体；没有使用方块爆炸。计数随实体持久化，施放过程归技能运行态。
+
+弹幕前摇 40 tick，每次发射 5～7 枚果实，优先施放距离 5～10 格；每枚 8 点侵蚀伤害。独立弹幕 [FruitBullet](../../../src/main/java/org/unitego/lobecorp/world/entity/ordeal/violet/effect/FruitBullet.java) 使用现有虚拟实体、服务端动画、方块截断与命中框结算，发射后独立于施放生命周期，最多存在 160 tick。未新增 Minecraft 投射物类型或同步协议。
+
+模型与动画位于 `data/lobecorp/geckolib/`，专用纹理位于 `assets/lobecorp/geckolib/textures/entity/`。训练兔兔、果实与果实弹幕使用原始 Gecko 资源。“请给我们爱”以用户提供的 [Blockbench 源模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/grant_us_love.bbmodel) 为准，由 [导出脚本](../../../tools/export_grant_us_love_model.py) 转为原生 Gecko 几何：30 根骨骼、48 个方块、13 个方块旋转和 15 个膨胀方块，保留尺寸、枢轴、box UV 与骨骼层级。实体不注册骨骼动画控制器，不使用运行时动画文件；源模型中的动画保留为可编辑素材，导出脚本不再转换或生成动画。
+
+当前渲染复用 `EntityGeoModel` 与 `VioletOrdealRenderer`，两种紫罗兰生物都通过 `withGlow` 接入各自的 `_glowmask.png`，保持发光层在指挥家描边层之前。参考旧渲染器的周期变化，当前层按世界时间和部分刻计算约 10 秒一周期、2/3～1 的发光强度，通过现有图层的不透明度调节；与旧项目的 RGB 加法混合并非完全相同。果实的模型及遮罩与旧资源一致；“请给我们爱”使用现有与基础贴图对齐的遮罩。静态 UV 核对发现旧遮罩的 183 个非透明像素不在当前模型的任何有效面上，是否影响可见纹路仍需游戏验收。缺少遮罩时通用层跳过发光。
+
+[资源迁移脚本](../../../tools/migrate_violet_creature_resources.py) 读取仓库中的 `.bbmodel`，不再使用旧 Grant 网格或矩阵动画。模型导出默认保留目标目录已有的基础贴图，仅在目标贴图不存在时写入源模型内嵌贴图；显式使用 `--replace-texture` 可重写贴图，替换后须同时核对发光遮罩。可编辑源文件不进入运行资源产物。
+
+三种生物均有刷怪蛋、中英文名称、危险等级、属性与客户端渲染登记。果实和驻守实体的声音定义、实体标签、技能标签与物品模型通过 DataGen 生成；训练兔兔没有旧刷怪蛋图，物品图标使用原版鸡蛋。游戏行为、模型朝向、果实动画、发光与音效仍需实际游戏验收；编译或 Data 通过不代表这些项目已验收。
+
 ## 职责与入口
 
 世界实体按异常、考验及投射物分类。实体保留引擎回调、同步字段、共享移动和碰撞机制；AI 类负责决策及每个实体自己的 AI
@@ -65,6 +89,8 @@
 局部转向在 `MobConductorMixin` 调用的既有 `updateMovementSpeed` 末尾、原版 `MoveControl.tick` 之前执行。保留原 `WALK_TARGET`、路径、速度倍率和路点 Y，只调整最多前方 0.75 格的水平目标；寻路前进分量至少为 1，偏转上限为 45 度。距下一节点 1.5 格内逐渐减弱影响，0.35 格内完全交回导航。追击修正必须缩短与攻击目标的距离，进入共享普攻范围后退出，避免重新形成范围外停滞。新增方向和计时归每个 AI 实例所有，不持久化或同步，不新增传感器、管理器、移动控制器或网络协议。
 
 指挥家控制的单位、清扫／重组接近、技能运行、施放前 `AIMING` 所在 tick、水／熔岩／攀爬、乘坐、离地和禁用 AI 时不参与群体转向。路点高差超过 0.25 格时交回原寻路处理跳跃或台阶。候选先通过 `ConductorMovement.safeApproach` 检查整箱碰撞与支撑，再以 0.25 格间距检查脚底覆盖区域的流体与当前实体寻路 malus；失败直接使用原路径目标，不另算路径或停止导航。群体转向不承诺绕开所有第三方动态地形，障碍和高差仍由原导航处理。
+
+短段内相邻采样点的脚底方块重叠时，只查询新进入的方块；换高度或开始下一次转向时重新检查。整箱碰撞和支撑仍按每个采样点验证，不共享方块判定。邻居先按高度和水平距离排除，再检查活动条件和可见性。[覆盖顺序和危险格回归](../../../src/test/java/org/unitego/lobecorp/world/entity/ordeal/indigo/SweeperFlockTerrainTest.java)
 
 静态审查修正了两处实现陷阱：原版 MoveControl 的 `hasWanted` 会在本实体 tick 内恢复 WAIT，不能用它代表邻居持续移动，否则对齐通常为零；仅限制前进且保持速度会抹掉同线邻居的纵向分离，因此近距前方且横向退化时转成确定的侧向绕行。先统一世界侧向，再按实体 ID 分侧，避免迎面双方选择相同世界方向。参数集中在 `SweeperAi` 的 `FLOCK_*` 常量，调整时须同时保留节点推进、技能瞄准和精确清理优先级。编辑器及运行配置的实际结果见[修改记录](../../records/changes.md)；群体幅度、窄路、台阶及战斗到位仍需游戏验收。
 

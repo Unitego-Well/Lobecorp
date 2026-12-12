@@ -93,11 +93,6 @@ public class HordeDepthPyramid implements AutoCloseable {
 				}
 				pass.draw(0, 3);
 			}
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DEPTH_TARGET_PIXELS, (long) physicalWidth * physicalHeight);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DEPTH_UPDATED_PIXELS, (long) updatedWidth * updatedHeight);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, PARAMETER_BYTES);
 		}
 		sourceWidth = nextSourceWidth;
 		sourceHeight = nextSourceHeight;

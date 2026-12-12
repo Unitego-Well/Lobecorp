@@ -31,6 +31,7 @@ public class PhotonPropertyTarget {
 	private @Nullable float[] before;
 	private @Nullable float[] after;
 	private @Nullable Quaternionf rotation;
+
 	public PhotonPropertyTarget(FXObject target, AnimatedPropertyType type) {
 		this.target = target;
 		this.type = type;

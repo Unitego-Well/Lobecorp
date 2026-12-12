@@ -11,14 +11,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -288,7 +284,7 @@ final class BenchServerWorkload {
 	}
 
 	private static String formatPosition(double x, double y, double z) {
-		return String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f", x, y, z);
+		return String.format(Locale.ROOT, "%.1f,%.1f,%.1f", x, y, z);
 	}
 
 	private void requestRecreate(ServerLevel level, UUID uuid) {

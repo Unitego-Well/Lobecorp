@@ -38,7 +38,7 @@ public record WarpAnchor(Optional<Destination> anchor, Optional<Destination> ret
 
 	public boolean hasMoved(Entity user) {
 		return chargeOrigin.map(origin -> !origin.dimension().equals(user.level().dimension())
-				|| origin.location().map(location -> location.position().distanceToSqr(user.position()) > 1.0E-6).orElse(true))
+						|| origin.location().map(location -> location.position().distanceToSqr(user.position()) > 1.0E-6).orElse(true))
 				.orElse(false);
 	}
 

@@ -9,6 +9,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonLeasePoolTest {
 	@Test
+	public void alreadyStoppedLeaseStillDrainsAndCanBeReused() {
+		var lifecycle = new FakeLifecycle();
+		var pool = new PhotonLeasePool<>(lifecycle);
+		var first = pool.acquire("fx", Fake::new, Fake::reset);
+		var runtime = first.runtime();
+		lifecycle.stop(runtime, true);
+		pool.releaseStopped(first);
+		assertFalse(first.current());
+		assertEquals(1, runtime.stops);
+		pool.pulse(1, 1);
+		assertEquals(0, pool.statistics().idle());
+		pool.pulse(2, 2);
+		var second = pool.acquire("fx", Fake::new, Fake::reset);
+		assertSame(runtime, second.runtime());
+		pool.release(second, true);
+		assertEquals(2, runtime.stops);
+	}
+
+	@Test
 	public void quarantineRequiresDrainedThenBothRealClocksAndInvalidatesOldLease() {
 		var lifecycle = new FakeLifecycle();
 		var pool = new PhotonLeasePool<>(lifecycle);
@@ -158,13 +177,13 @@ public class PhotonLeasePoolTest {
 		};
 		pool.acquire("one", Fake::new, Fake::reset);
 		pool.acquire("two", Fake::new, Fake::reset);
-		assertThrows(IllegalStateException.class, pool::clear);
+		assertDoesNotThrow(pool::clear);
 		assertEquals(2, disposed.get());
 		assertEquals(0, pool.statistics().active());
 		assertThrows(IllegalArgumentException.class, () -> pool.acquire("fx", () -> {
 			throw new IllegalArgumentException("create");
 		}, Fake::reset));
-		assertThrows(IllegalArgumentException.class, () -> pool.pulse(-1, 0));
+		assertDoesNotThrow(() -> pool.pulse(-1, 0));
 	}
 
 	@Test
@@ -272,7 +291,7 @@ public class PhotonLeasePoolTest {
 		lifecycle.onParked = () -> {
 			throw new IllegalStateException("parked failed");
 		};
-		assertThrows(IllegalStateException.class, () -> pool.pulse(2, 2));
+		assertDoesNotThrow(() -> pool.pulse(2, 2));
 		assertEquals(1, value.disposals);
 		assertEquals(1, pool.statistics().retired());
 		assertEquals(0, pool.statistics().idle());

@@ -59,6 +59,7 @@ public class PhotonNamedTimelineContext implements TimelineContext, PhotonTimeli
 	private float scroll;
 	private long time;
 	private boolean closed;
+
 	public PhotonNamedTimelineContext(FXEditor editor, UIElement origin, ListTag source,
 	                                  Runnable rebuild, Consumer<ListTag> publish, Runnable preview, boolean projectTest) {
 		if (editor.runtime == null) {

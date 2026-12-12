@@ -1,11 +1,12 @@
 package org.unitego.lobecorp.config.bench;
 
+import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
-import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 
 public class LobecorpBenchConfig {
 	public static final String PROVIDER_ID = "lobecorp";
@@ -16,6 +17,7 @@ public class LobecorpBenchConfig {
 	public static final String SWEEPER30_NOAI_SCENARIO = "lobecorp.sweeper30-noai";
 	public static final String CORPSE_RANDOM100_SCENARIO = "lobecorp.corpse-random100";
 	public static final String PHOTON_FIRST_CAST_PERFORMANCE_SCENARIO = "lobecorp.photon-02-first-cast-performance";
+	public static final String PHOTON_RIFT_SAMPLING_SCENARIO = "lobecorp.photon-rift-sampling";
 	public static final String PHOTON_CONTROL_FX_PROPERTY = "lobecorp.photon.bench.controlFx";
 	public static final String PHOTON_CONTROL_FX = PhotonRepeatedEffectConfig.NATIVE_FX;
 	public static final String PHOTON_CONTROL_LABEL = "photon-02-native-data-control";
@@ -160,6 +162,7 @@ public class LobecorpBenchConfig {
 			throw new IllegalArgumentException("无法读取基准属性文件 " + file.toAbsolutePath(), failure);
 		}
 	}
+
 	public static final int CLIENT_ENTITY_ID_BASE = -1_000_000;
 	public static final int CAMERA_HEIGHT = 14;
 	public static final int CAMERA_DISTANCE = 24;

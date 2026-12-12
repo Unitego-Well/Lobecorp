@@ -4,11 +4,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.EventHooks;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
@@ -19,6 +22,7 @@ import org.unitego.lobecorp.world.encounter.IEncounterDefinition;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.combat.CombatData;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.IIndigoOrdeal;
+import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAi;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.horde.*;
@@ -192,8 +196,6 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	public static final int CLEANUP_INTERVAL_MIN = 160;
 	public static final int CLEANUP_LOOP_INTERVAL_MIN = 8;
 	public static final int CLEANUP_END_DELAY = 28;
-	/// 代表声源点的最小间距平方，单位为格平方。
-	public static final int AUDIO_POINT_SEPARATION_SQUARED = 16;
 	public static final int SOUND_POINT_ATTEMPTS = 8;
 	/// 刀光频率在原粒子时间轴内采样，不复制权威配置倍率。
 	public static final int SLASH_INTERVAL_MIN = 1;
@@ -225,7 +227,7 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	/// 浪潮虚拟清道夫的模型与动画资源标识。
 	public static final Identifier SWEEPER_MODEL = Lobecorp.id("entity/sweeper_a");
 	public static final String RUN_ANIMATION = "run";
-	public static final Identifier SWEEPER_TEXTURE = Lobecorp.id("textures/entity/sweeper_a.png");
+	public static final Identifier SWEEPER_TEXTURE = Lobecorp.id("geckolib/textures/entity/sweeper_a.png");
 	/// 走廊端点判定阈值，单位为格。
 	public static final double CORRIDOR_END_EPSILON = 0.001;
 	/// 曲线键保持原顺序，外部只能采样，不能修改控制点。
@@ -317,7 +319,12 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 
 	@Override
 	public boolean clearsDebris(HordeInstance instance) {
-		return instance.presentationEnabled();
+		return ID.equals(instance.encounter());
+	}
+
+	@Override
+	public boolean ownsTimedCorpse(Entity entity) {
+		return entity instanceof Sweeper;
 	}
 
 	@Override
@@ -336,11 +343,6 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 		if (presentation != null) {
 			presentation.finish(server, instance);
 		}
-	}
-
-	@Override
-	public void stopped(MinecraftServer server, HordeInstance instance) {
-		finish(server, instance);
 	}
 
 	@Override
@@ -392,6 +394,11 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 		}
 		var affiliation = CombatData.get(context.level().getServer()).affiliation(target.getUUID());
 		return affiliation == null || !affiliation.faction().equals(context.faction());
+	}
+
+	@Override
+	public boolean recognizesSavedParticipant(EntityType<?> type, @Nullable EntitySpawnReason spawnReason) {
+		return type == OrdealEntityTypes.SWEEPER.get() && spawnReason == EntitySpawnReason.COMMAND;
 	}
 
 	@Override

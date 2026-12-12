@@ -30,12 +30,10 @@ public class HordeRendering {
 		}
 		var draws = pending;
 		pending = List.of();
-		HordeGpuRenderer.draw(draws, event.getModelViewMatrix(), HordeIrisShadows.reverseDepth());
-		CorpseBatchRenderer.draw(event.getModelViewMatrix(), HordeIrisShadows.reverseDepth());
-	}
-
-	public static String statistics() {
-		return HordeGpuRenderer.statistics();
+		var modelView = event.getModelViewMatrix();
+		boolean reverse = HordeIrisShadows.reverseDepth();
+		HordeGpuRenderer.draw(draws, modelView, reverse);
+		CorpseBatchRenderer.draw(modelView, reverse);
 	}
 
 	public static void clear() {

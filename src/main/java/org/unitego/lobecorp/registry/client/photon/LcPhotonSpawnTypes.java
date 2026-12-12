@@ -12,12 +12,12 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
-import org.unitego.lobecorp.registry.translation.photon.editor.PhotonEmitterSpawnerTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonEmitterSpawnerTranslationKeys;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnConfigUtil;
 
 import java.util.List;
 
-public class LcPhotonSpawnTypes {
+public interface LcPhotonSpawnTypes {
 	public static final String TYPE_NAME = "lobecorp_emitter_spawner";
 	@LDLRegisterClient(name = TYPE_NAME, registry = "photon:fx_object")
 	public static final FXObjectType SPAWNER = new FXObjectType() {
@@ -68,7 +68,7 @@ public class LcPhotonSpawnTypes {
 			});
 		}
 	};
-	private static final List<RuntimeBinding> BINDINGS = List.of(
+	List<RuntimeBinding> BINDINGS = List.of(
 			binding("enabled", ConfigValueType.BOOL),
 			binding("duration", ConfigValueType.INT),
 			binding("looping", ConfigValueType.BOOL),

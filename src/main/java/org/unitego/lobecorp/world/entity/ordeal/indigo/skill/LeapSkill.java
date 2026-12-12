@@ -1,13 +1,10 @@
 package org.unitego.lobecorp.world.entity.ordeal.indigo.skill;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,20 +14,21 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
-import org.unitego.lobecorp.registry.particle.LcParticleTypes;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil.Trajectory;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -39,6 +37,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 
@@ -54,12 +53,6 @@ import static org.unitego.lobecorp.world.hitbox.HitboxManager.CURRENT_TICK_DURAT
 public class LeapSkill extends EntitySkill<Sweeper> {
 	/// 落地范围伤害半径
 	private static final float DAMAGE_RADIUS = 2.5f;
-	/// 落地命中目标时的击飞强度
-	private static final double LANDING_KNOCKBACK_POWER = 1.0;
-	/// 落地命中施加的眩晕持续时间
-	private static final int LANDING_STUN_DURATION_TICKS = 3 * TICKS_PER_SECOND;
-	/// 落地命中施加的眩晕增幅等级，对应游戏内一级效果
-	private static final int LANDING_STUN_AMPLIFIER = 0;
 	/// 允许开始飞扑的最大水平距离
 	private static final double MAX_LEAP_DISTANCE = 12.0;
 	/// 最大水平距离的平方，用于避免距离判断时开方
@@ -70,8 +63,6 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	private static final double MAX_HORIZONTAL_SPEED = 1.8;
 	/// 自动弹道允许使用的最大垂直初速度
 	private static final double MAX_VERTICAL_SPEED = 1.4;
-	/// 飞行接触造成当前攻击属性的 15% 伤害。
-	private static final float FLIGHT_DAMAGE_RATIO = 0.15F;
 	/// 飞行伤害与抓取判断框相对当前实体尺寸每侧外扩的距离，单位为格。
 	private static final double FLIGHT_HITBOX_PADDING = 0.3;
 	/// 飞扑可抓取生物的最大实际高度和宽度，单位为格。
@@ -106,40 +97,6 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	private static final double FORCED_DESCENT_SPEED = -0.5;
 	/// 至少经过该 tick 数后才判断落地，避免起跳当 tick 被当作落地
 	private static final int MIN_LANDING_CHECK_TICKS = 2;
-	/// 起跳时生成的普通烟雾数量
-	private static final int TAKEOFF_SMOKE_COUNT = 12;
-	/// 起跳时生成的短时烟雾数量
-	private static final int TAKEOFF_SHORT_SMOKE_COUNT = 12;
-	/// 起跳时生成的灰尘数量
-	private static final int TAKEOFF_DUST_COUNT = 8;
-	/// 起跳时生成的方块碎屑数量
-	private static final int TAKEOFF_BLOCK_DEBRIS_COUNT = 12;
-	/// 起跳粒子的水平扩散范围
-	private static final double TAKEOFF_PARTICLE_HORIZONTAL_SPREAD = 0.6;
-	/// 起跳粒子的垂直扩散范围
-	private static final double TAKEOFF_PARTICLE_VERTICAL_SPREAD = 0.1;
-	/// 起跳粒子的初始扩散速度
-	private static final double TAKEOFF_PARTICLE_SPEED = 0.04;
-	/// 落地时生成的普通烟雾数量
-	private static final int LANDING_SMOKE_COUNT = 40;
-	/// 落地时生成的短时烟雾数量
-	private static final int LANDING_SHORT_SMOKE_COUNT = 24;
-	/// 落地时生成的灰尘数量
-	private static final int LANDING_DUST_COUNT = 16;
-	/// 落地时生成的方块碎屑数量
-	private static final int LANDING_BLOCK_DEBRIS_COUNT = 30;
-	/// 起跳和落地粒子相对实体脚底的高度偏移
-	private static final double LANDING_PARTICLE_Y_OFFSET = 0.1;
-	/// 落地粒子的水平扩散范围
-	private static final double LANDING_PARTICLE_HORIZONTAL_SPREAD = 1.5;
-	/// 落地粒子的垂直扩散范围
-	private static final double LANDING_PARTICLE_VERTICAL_SPREAD = 0.2;
-	/// 落地烟雾的初始扩散速度
-	private static final double LANDING_SMOKE_SPEED = 0.05;
-	/// 落地灰尘的初始扩散速度
-	private static final double LANDING_DUST_SPEED = 0.02;
-	/// 落地方块碎屑的初始扩散速度
-	private static final double LANDING_BLOCK_DEBRIS_SPEED = 0.1;
 	/// 本次飞扑创建的落地判断框编号。
 	private static final TypedDataKey<Integer> HITBOX_ID = TypedDataKey.create();
 	/// 本次飞扑的飞行接触判断框编号，独立于落地范围伤害。
@@ -152,7 +109,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	private static final HitboxTemplate FLIGHT_HITBOX_TEMPLATE = new HitboxTemplate(
 			new BoxSize(0.0, 0.0, 0.0),
 			target -> target instanceof LivingEntity,
-			LeapSkill::onFlightContact
+			LeapSkill::onFlightContact, HitboxPurpose.MELEE
 	);
 	/// 飞扑落地范围判断框共享模板。
 	private static final HitboxTemplate HITBOX_TEMPLATE = new HitboxTemplate(
@@ -167,15 +124,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 					return false;
 				}
 
-				if (!entity.doHurtTarget(context.level(), target, 1.0F)) {
-					return false;
-				}
-
-				target.knockback(LANDING_KNOCKBACK_POWER,
-						entity.getX() - target.getX(), entity.getZ() - target.getZ());
-				target.addEffect(new MobEffectInstance(LcMobEffects.STUN,
-						LANDING_STUN_DURATION_TICKS, LANDING_STUN_AMPLIFIER), entity);
-				return true;
+				return SkillContactUtil.apply(context, "landing_contact");
 			}
 	);
 
@@ -203,8 +152,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 			return false;
 		}
 
-		boolean hurt = target.hurtServer(context.level(), entity.damageSources().mobAttack(entity),
-				(float) entity.getAttributeValue(Attributes.ATTACK_DAMAGE) * FLIGHT_DAMAGE_RATIO);
+		boolean hurt = SkillContactUtil.apply(context, "flight_contact");
 		if (hurt) {
 			entity.markCombat();
 			runtime.markSuccessful();
@@ -253,6 +201,11 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 	}
 
 	@Override
+	public boolean usesMeleeControls() {
+		return true;
+	}
+
+	@Override
 	public boolean prepareAim(Sweeper entity, EntitySkillRuntime<Sweeper> runtime) {
 		LivingEntity target = runtime.target(LivingEntity.class);
 		Vec3 position = target == null ? runtime.targetPosition() : target.position();
@@ -266,7 +219,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 		entity.playActionAnimation(SweeperAnim.LEAP);
 		updateLaunchSolution(entity, runtime);
 		if (entity.level() instanceof ServerLevel level) {
-			int lifetime = windupTicks() + MAX_LEAP_TICKS + recoveryTicks() + CURRENT_TICK_DURATION;
+			int lifetime = runtime.skill().windupTicks() + MAX_LEAP_TICKS + runtime.skill().recoveryTicks() + CURRENT_TICK_DURATION;
 			HitboxInstance hitbox = HitboxManager.create(HITBOX_TEMPLATE, level, entity.position(), lifetime, runtime);
 			hitbox.follow(entity, Vec3.ZERO, false);
 			hitbox.appendTargetFilter(entity::isValidTarget);
@@ -333,8 +286,7 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 		entity.setOnGround(false);
 		entity.setDeltaMovement(solution.trajectory().movement());
 		createFlightHitbox(entity, runtime, level);
-		spawnTakeoffParticles(level, entity);
-		entity.playSound(SweeperSoundEvents.SWEEPER_JUMP.get(), 0.8F, 1);
+		sendLeapCue(level, entity, Kind.SWEEPER_TAKEOFF);
 	}
 
 	@Override
@@ -346,7 +298,6 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 		}
 
 		if (runtime.activeTicks() >= MIN_LANDING_CHECK_TICKS && entity.onGround()) {
-			entity.playSound(SweeperSoundEvents.SWEEPER_LAND.get(), 1, 1);
 			EntitySkillUtil.endSkill(entity, this);
 			return;
 		}
@@ -381,23 +332,8 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 			hitbox.setRemainingTicks(CURRENT_TICK_DURATION);
 		}
 
-		Vec3 pos = entity.position();
-		double particleY = pos.y + LANDING_PARTICLE_Y_OFFSET;
-		level.sendParticles(ParticleTypes.POOF, pos.x, particleY, pos.z, LANDING_SMOKE_COUNT,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_PARTICLE_VERTICAL_SPREAD,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_SMOKE_SPEED);
-		level.sendParticles(LcParticleTypes.SHORT_SMOKE.get(), pos.x, particleY, pos.z, LANDING_SHORT_SMOKE_COUNT,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_PARTICLE_VERTICAL_SPREAD,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_SMOKE_SPEED);
-		level.sendParticles(ParticleTypes.ASH, pos.x, particleY, pos.z, LANDING_DUST_COUNT,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_PARTICLE_VERTICAL_SPREAD,
-				LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_DUST_SPEED);
-		BlockState blockState = entity.getBlockStateOn();
-		if (!blockState.isAir()) {
-			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, blockState),
-					pos.x, particleY, pos.z, LANDING_BLOCK_DEBRIS_COUNT,
-					LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_PARTICLE_VERTICAL_SPREAD,
-					LANDING_PARTICLE_HORIZONTAL_SPREAD, LANDING_BLOCK_DEBRIS_SPEED);
+		if (runtime.activeTicks() >= MIN_LANDING_CHECK_TICKS && entity.onGround()) {
+			sendLeapCue(level, entity, Kind.SWEEPER_LAND);
 		}
 	}
 
@@ -586,25 +522,9 @@ public class LeapSkill extends EntitySkill<Sweeper> {
 		return dx * dx + dz * dz;
 	}
 
-	private void spawnTakeoffParticles(ServerLevel level, Sweeper entity) {
-		Vec3 pos = entity.position();
-		double particleY = pos.y + LANDING_PARTICLE_Y_OFFSET;
-		level.sendParticles(ParticleTypes.POOF, pos.x, particleY, pos.z, TAKEOFF_SMOKE_COUNT,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_VERTICAL_SPREAD,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_SPEED);
-		level.sendParticles(LcParticleTypes.SHORT_SMOKE.get(), pos.x, particleY, pos.z, TAKEOFF_SHORT_SMOKE_COUNT,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_VERTICAL_SPREAD,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_SPEED);
-		level.sendParticles(ParticleTypes.ASH, pos.x, particleY, pos.z, TAKEOFF_DUST_COUNT,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_VERTICAL_SPREAD,
-				TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_SPEED);
-		BlockState blockState = entity.getBlockStateOn();
-		if (!blockState.isAir()) {
-			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, blockState),
-					pos.x, particleY, pos.z, TAKEOFF_BLOCK_DEBRIS_COUNT,
-					TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_VERTICAL_SPREAD,
-					TAKEOFF_PARTICLE_HORIZONTAL_SPREAD, TAKEOFF_PARTICLE_SPEED);
-		}
+	private static void sendLeapCue(ServerLevel level, Sweeper entity, Kind kind) {
+		CombatPresentationPayload.send(level, kind, entity.position(), Vec3.ZERO,
+				Block.getId(entity.getBlockStateOn()), !entity.isSilent());
 	}
 
 	private void lockFacingToMovement(Sweeper entity, Vec3 movement) {

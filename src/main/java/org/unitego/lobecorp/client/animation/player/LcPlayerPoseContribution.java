@@ -9,8 +9,13 @@ import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /// 一层自身的不可变姿态操作；过渡起点不包含其他控制器的合成结果。
 public abstract class LcPlayerPoseContribution {
@@ -21,14 +26,35 @@ public abstract class LcPlayerPoseContribution {
 		return NONE;
 	}
 
+	public static LcPlayerPoseContribution stack(List<LcPlayerPoseContribution> inputs) {
+		return switch (inputs.size()) {
+			case 0 -> NONE;
+			case 1 -> inputs.getFirst();
+			default -> new Stack(List.copyOf(inputs));
+		};
+	}
+
 	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy) {
 		return of(pose, policy, null);
 	}
 
 	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
 	                                          @Nullable LcPlayerPoseContribution previous) {
+		return of(pose, policy, previous, null);
+	}
+
+	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
+	                                          @Nullable LcPlayerPoseContribution previous,
+	                                          @Nullable Map<String, Set<Channel>> channels) {
+		return of(pose, policy, previous, channels, Map.of());
+	}
+
+	public static LcPlayerPoseContribution of(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
+	                                          @Nullable LcPlayerPoseContribution previous,
+	                                          @Nullable Map<String, Set<Channel>> channels, Map<String, Double> boneWeights) {
 		var direct = previous instanceof Transition transition ? transition.target : previous;
-		return new Direct(pose, policy, direct instanceof Direct old && old.policy.equals(policy) ? old.sample : null);
+		return new Direct(pose, policy, channels, boneWeights, direct instanceof Direct old && old.policy.transitions().equals(policy.transitions())
+				&& Objects.equals(old.channels, channels) ? old.sample : null);
 	}
 
 	public static LcPlayerPoseContribution blend(LcPlayerPoseContribution origin, LcPlayerPoseContribution target,
@@ -68,6 +94,28 @@ public abstract class LcPlayerPoseContribution {
 		return this instanceof Transition ? new Frozen(base, apply(base, reference), factors(reference)) : this;
 	}
 
+	public LcPlayerPoseContribution freezeDisplayed(LcPlayerModelPose base, LcPlayerModelPose displayed,
+	                                               LcPlayerModelPose reference) {
+		return this == NONE ? NONE : new Frozen(base, displayed, factors(reference));
+	}
+
+	public LcPlayerPoseContribution targetAt(int index) {
+		var target = this instanceof Transition transition ? transition.target : this;
+		return target instanceof Stack stack ? stack.inputs.get(index) : target;
+	}
+
+	protected LcPlayerPoseContribution withoutBones(Set<String> bones) {
+		if (this == NONE) {
+			return this;
+		}
+		if (this instanceof WithoutBones filtered) {
+			var excluded = new HashSet<>(filtered.excluded);
+			excluded.addAll(bones);
+			return new WithoutBones(filtered.source, excluded);
+		}
+		return new WithoutBones(this, bones);
+	}
+
 	public record Evaluation(LcPlayerModelPose pose, LcPlayerPoseContribution displayed,
 	                         LcPlayerPoseContribution origin) {
 	}
@@ -80,6 +128,10 @@ public abstract class LcPlayerPoseContribution {
 		private Factors blend(Factors next, double progress) {
 			return new Factors(position.lerp(next.position, progress), rotation.lerp(next.rotation, progress),
 					scale.lerp(next.scale, progress));
+		}
+
+		private Factors compose(Factors next) {
+			return new Factors(position.multiply(next.position), rotation.multiply(next.rotation), scale.multiply(next.scale));
 		}
 	}
 
@@ -97,14 +149,44 @@ public abstract class LcPlayerPoseContribution {
 		}
 	}
 
+	private static class WithoutBones extends LcPlayerPoseContribution {
+		private final LcPlayerPoseContribution source;
+		private final Set<String> excluded;
+
+		private WithoutBones(LcPlayerPoseContribution source, Set<String> excluded) {
+			this.source = source;
+			this.excluded = Set.copyOf(excluded);
+		}
+
+		@Override
+		public Evaluation evaluate(LcPlayerModelPose base, LcPlayerModelPose reference) {
+			var result = source.evaluate(base, reference);
+			var parts = new LinkedHashMap<>(result.pose().parts());
+			excluded.forEach(bone -> parts.computeIfPresent(bone, (name, _) -> base.parts().get(name)));
+			return new Evaluation(new LcPlayerModelPose(parts), this, this);
+		}
+
+		@Override
+		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
+			var result = new LinkedHashMap<>(source.factors(reference));
+			excluded.forEach(bone -> result.replace(bone, Factors.identity()));
+			return result;
+		}
+	}
+
 	private static class Direct extends LcPlayerPoseContribution {
 		private final LcPlayerModelPose pose;
 		private final LcPlayerAnimationPolicy policy;
+		private final @Nullable Map<String, Set<Channel>> channels;
+		private final Map<String, Double> boneWeights;
 		private final LcPlayerModelPose.@Nullable BlendSample sample;
 
-		private Direct(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy, LcPlayerModelPose.@Nullable BlendSample sample) {
+		private Direct(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,
+		               @Nullable Map<String, Set<Channel>> channels, Map<String, Double> boneWeights, LcPlayerModelPose.@Nullable BlendSample sample) {
 			this.pose = pose;
 			this.policy = policy;
+			this.channels = channels;
+			this.boneWeights = boneWeights;
 			this.sample = sample;
 		}
 
@@ -117,15 +199,15 @@ public abstract class LcPlayerPoseContribution {
 			var target = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE
 					? pose.addedTo(reference, base) : pose;
 			var next = base.blend(target, this::weight, policy.transitions().rotationTransitionMode(), sample);
-			var displayed = new Direct(pose, policy, next);
+			var displayed = new Direct(pose, policy, channels, boneWeights, next);
 			return new Evaluation(next.pose(), displayed, displayed);
 		}
 
 		@Override
 		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
 			var result = new LinkedHashMap<String, Factors>();
-			boolean additive = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE;
 			reference.parts().forEach((bone, initial) -> {
+				boolean additive = policy.transitions().blendType() == LcControllerBlendType.ADDITIVE;
 				var target = pose.parts().getOrDefault(bone, initial);
 				double position = additive ? 1 : 1 - weight(bone, Channel.TRANSLATION);
 				double rotation = additive ? 1 : 1 - weight(bone, Channel.ROTATION);
@@ -139,7 +221,41 @@ public abstract class LcPlayerPoseContribution {
 		}
 
 		private double weight(String bone, Channel channel) {
-			return policy.includesBone(bone) && policy.includesChannel(channel) ? policy.weight() : 0;
+			if (!policy.includesBone(bone) || !policy.includesChannel(channel)
+					|| channels != null && !channels.getOrDefault(bone, Set.of()).contains(channel)) {
+				return 0;
+			}
+			return policy.weight() * boneWeights.getOrDefault(bone, 1.0);
+		}
+	}
+
+	private static class Stack extends LcPlayerPoseContribution {
+		private final List<LcPlayerPoseContribution> inputs;
+
+		private Stack(List<LcPlayerPoseContribution> inputs) {
+			this.inputs = inputs;
+		}
+
+		@Override
+		public Evaluation evaluate(LcPlayerModelPose base, LcPlayerModelPose reference) {
+			var pose = base;
+			var samples = new ArrayList<LcPlayerPoseContribution>(inputs.size());
+			for (var input : inputs) {
+				var evaluated = input.evaluate(pose, reference);
+				pose = evaluated.pose();
+				samples.add(evaluated.displayed());
+			}
+			var output = new Stack(List.copyOf(samples));
+			return new Evaluation(pose, output, output);
+		}
+
+		@Override
+		protected Map<String, Factors> factors(LcPlayerModelPose reference) {
+			var factors = identity().factors(reference);
+			for (var input : inputs) {
+				input.factors(reference).forEach((bone, factor) -> factors.merge(bone, factor, Factors::compose));
+			}
+			return factors;
 		}
 	}
 

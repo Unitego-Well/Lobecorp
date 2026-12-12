@@ -1,24 +1,34 @@
 package org.unitego.lobecorp.client.animation;
 
 import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.renderer.base.RenderPassInfo;
+import com.geckolib.renderer.base.BoneSnapshots;
+import org.unitego.lobecorp.animation.LcBoneMask;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.joml.Matrix4d;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
+import org.unitego.lobecorp.animation.pose.LcAnimationClip;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.client.photon.performance.QueenBeamPerformanceTrial;
+import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.config.client.VisualQualityConfig;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
+import org.unitego.lobecorp.network.ts.animation.LcAnimationContentRequestPayload;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil.Event;
 import org.unitego.lobecorp.util.animation.LcVisualQualityUtil;
@@ -27,26 +37,133 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredBeamAnimation.Phase;
 
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /// 客户端安装权威结果并进行视觉插值，不执行服务端行为或历史时间线回调。
 public class LcClientAnimations {
+	private static final double SPEED_CORRECTION_TICKS = 8;
 	private static final Map<UUID, Frame> FRAMES = new LinkedHashMap<>();
-	private static final Map<UUID, LcAnimationStatePayload> PENDING = new HashMap<>();
+	private static final Map<UUID, ResourceWait> PENDING = new LinkedHashMap<>();
+	private static final Map<UUID, LcAnimationStatePayload> STATES = new HashMap<>();
+	private static final Map<UUID, Long> RECEIVED_TICKS = new HashMap<>();
+	private static final Map<UUID, Long> ATTACHMENT_RETRIES = new HashMap<>();
+
+	public static void retryPendingContent() {
+		long now = gameTime();
+		PENDING.keySet().removeIf(id -> {
+			var state = STATES.get(id);
+			if (state == null) {
+				return true;
+			}
+			var policy = state.playerPolicy();
+			long serverNow = state.serverTick() + Math.max(0, now - RECEIVED_TICKS.getOrDefault(id, now));
+			if (state.stopped() && (policy == null || !state.termination().allowsFade()
+					|| serverNow >= state.stoppedTick() + policy.transitions().fadeOutTicks())) {
+				STATES.remove(id);
+				RECEIVED_TICKS.remove(id);
+				return true;
+			}
+			return false;
+		});
+		PENDING.forEach((id, wait) -> {
+			if (wait == ResourceWait.CONTENT) {
+				requestContent(STATES.get(id));
+			}
+		});
+	}
+
+	private static void requestContent(LcAnimationStatePayload state) {
+		var version = state.contentVersion();
+		if (Minecraft.getInstance().getConnection() != null && LcClientAnimationContents.get(version) == null
+				&& LcClientAnimationContents.claimRequest(version)) {
+			ClientPacketDistributor.sendToServer(new LcAnimationContentRequestPayload(state.instanceId(), version));
+		}
+	}
 
 	public static void accept(LcAnimationStatePayload payload) {
-		var content = LcClientAnimationContents.get(payload.contentVersion());
-		if (content == null) {
-			PENDING.put(payload.instanceId(), payload);
+		var previous = STATES.get(payload.instanceId());
+		if (!payload.full()) {
+			if (previous == null) {
+				return;
+			}
+			payload = payload.merge(previous);
+		}
+		if (payload.stopped() && !payload.termination().allowsFade()) {
+			remove(payload.instanceId());
 			return;
 		}
 
-		accept(payload.snapshot(content));
+		STATES.put(payload.instanceId(), payload);
+		RECEIVED_TICKS.put(payload.instanceId(), gameTime());
+		if (previous != null && !previous.contentVersion().equals(payload.contentVersion())) {
+			discardFrame(payload.instanceId());
+		}
+		if (PENDING.get(payload.instanceId()) == ResourceWait.CLIP && previous != null
+				&& previous.contentVersion().equals(payload.contentVersion()) && previous.animationName().equals(payload.animationName())) {
+			return;
+		}
+		install(payload);
+	}
+
+	private static void install(LcAnimationStatePayload payload) {
+		var content = LcClientAnimationResources.localPlaybackContent(Objects.requireNonNull(payload.definitionId()),
+				Objects.requireNonNull(payload.modelId()), Objects.requireNonNull(payload.animationId()));
+		if (!playable(content, payload.animationName())) {
+			content = LcClientAnimationContents.get(payload.contentVersion());
+			if (!playable(content, payload.animationName())) {
+				discardFrame(payload.instanceId());
+				PENDING.put(payload.instanceId(), content == null ? ResourceWait.CONTENT : ResourceWait.CLIP);
+				if (content == null) {
+					requestContent(payload);
+				}
+				return;
+			}
+		}
+
+		PENDING.remove(payload.instanceId());
+		long now = gameTime();
+		long elapsed = Math.max(0, now - RECEIVED_TICKS.getOrDefault(payload.instanceId(), now));
+		accept(payload.snapshot(Objects.requireNonNull(content), payload.serverTick() + elapsed));
+	}
+
+	private static boolean playable(@Nullable LcAnimationContent content, String clip) {
+		return content != null && LcClientAnimationResources.hasPreparedClip(content, clip);
+	}
+
+	public static @Nullable LcAnimationClip auxiliaryClip(LcAnimationSnapshot snapshot, String name) {
+		var content = snapshot.content();
+		var clip = LcGeckoResources.visualClip(content, name);
+		if (clip != null) {
+			return clip;
+		}
+
+		clip = LcClientAnimationResources.preparedContentClip(content, name);
+		var state = STATES.get(snapshot.instanceId());
+		if (clip != null || state == null) {
+			return clip;
+		}
+
+		var base = LcClientAnimationContents.get(state.contentVersion());
+		if (base == null) {
+			PENDING.putIfAbsent(snapshot.instanceId(), ResourceWait.CONTENT);
+			requestContent(state);
+			return null;
+		}
+
+		return LcClientAnimationResources.preparedContentClip(base, name);
+	}
+
+	private static void discardFrame(UUID id) {
+		var removed = FRAMES.remove(id);
+		if (removed != null && removed.current.playerPolicy() != null) {
+			LcPlayerAnimationRuntime.discardPlayback(removed.current);
+		}
 	}
 
 	public static void accept(LcAnimationSnapshot snapshot) {
 		if (snapshot.stopped() && !snapshot.termination().allowsFade()) {
-			if (FRAMES.containsKey(snapshot.instanceId()) || PENDING.containsKey(snapshot.instanceId())) {
+			if (FRAMES.containsKey(snapshot.instanceId()) || STATES.containsKey(snapshot.instanceId())) {
 				LcAnimationDebugUtil.state(Event.CLIENT_STATE, snapshot);
 			}
 
@@ -55,6 +172,13 @@ public class LcClientAnimations {
 		}
 
 		FRAMES.compute(snapshot.instanceId(), (_, previous) -> {
+			if (previous != null && (!previous.current.content().version().equals(snapshot.content().version())
+					|| !previous.current.animationName().equals(snapshot.animationName())
+					|| !previous.current.definitionId().equals(snapshot.definitionId())
+					|| previous.current.ownerEntityId() != snapshot.ownerEntityId())) {
+				previous = null;
+			}
+
 			if (previous == null || previous.current.playbackRevision() != snapshot.playbackRevision()
 					|| previous.current.stopped() != snapshot.stopped()) {
 				LcAnimationDebugUtil.state(Event.CLIENT_STATE, snapshot);
@@ -63,23 +187,35 @@ public class LcClientAnimations {
 			long now = gameTime();
 			boolean resetClock = previous == null || previous.current.playbackRevision() != snapshot.playbackRevision()
 					|| previous.current.paused() != snapshot.paused()
-					|| Double.compare(previous.current.speed(), snapshot.speed()) != 0;
+					|| previous.current.stopped() != snapshot.stopped();
+			boolean changedSpeed = previous != null && Double.compare(previous.current.speed(), snapshot.speed()) != 0;
+			boolean reanchor = resetClock || changedSpeed;
+			double anchor = resetClock ? snapshot.timeSeconds()
+					: changedSpeed ? playbackTime(previous, 0) : previous.clockSeconds;
+			double correction = resetClock ? 0 : changedSpeed
+					? snapshot.timeSeconds() - anchor : previous.clockCorrection;
 			return new Frame(previous == null ? snapshot : previous.current, snapshot, now,
-					resetClock ? snapshot.timeSeconds() : previous.clockSeconds,
-					resetClock ? now : previous.clockTick,
+					anchor, reanchor ? now : previous.clockTick, correction,
 					previous == null ? snapshot.parameters().getOrDefault("q.life_time", 0.0)
 							* LcAnimationInstance.TICKS_PER_SECOND - now : previous.ageOffset,
 					previous == null ? TheQueenOfHatredAnimationDefinitions.isBeam(snapshot.definitionId())
-							? new CodePoseCache() : null : previous.codePose);
+							? new CodePoseCache() : null : previous.codePose,
+					previous == null ? new LcBoneMask.Playback() : previous.mask);
 		});
 	}
 
 	public static void contentReady(String version) {
-		for (var payload : List.copyOf(PENDING.values())) {
-			if (payload.contentVersion().equals(version)) {
-				PENDING.remove(payload.instanceId());
-				accept(payload);
+		for (var id : List.copyOf(PENDING.keySet())) {
+			var payload = STATES.get(id);
+			if (PENDING.get(id) == ResourceWait.CONTENT && payload != null && payload.contentVersion().equals(version)) {
+				install(payload);
 			}
+		}
+	}
+
+	public static void resourcesReloaded() {
+		for (var payload : List.copyOf(STATES.values())) {
+			install(payload);
 		}
 	}
 
@@ -102,7 +238,7 @@ public class LcClientAnimations {
 		return null;
 	}
 
-	/// 返回本次提取可冻结的玩家帧；权重已含策略与唯一淡入淡出，渲染器不得再次乘淡出。
+	/// 用服务器时钟定位动画采样；已展示的层由模型历史驱动过渡，迟到的退场保留剩余进度。
 	public static List<PlayerFrame> playerFrames(int entityId, float partialTick) {
 		pruneExpired();
 		List<PlayerFrame> result = new ArrayList<>();
@@ -114,28 +250,27 @@ public class LcClientAnimations {
 			}
 
 			double time = snapshot.timeSeconds();
-			var overrides = snapshot.poseOverrides();
-			if (!snapshot.stopped() && frame.previous.playbackRevision() == snapshot.playbackRevision()) {
-				var progress = weight(frame, partialTick);
-				time = frame.previous.timeSeconds() + (time - frame.previous.timeSeconds()) * progress;
-				overrides = interpolate(frame.previous.poseOverrides(), overrides, progress);
+			if (!snapshot.paused() && !snapshot.stopped()) {
+				time = playbackTime(frame, partialTick);
+			} else if (snapshot.stopped() && snapshot.visualRetirement() && !snapshot.paused()) {
+				time += Math.max(0, renderServerTick(frame, partialTick) - snapshot.stoppedTick())
+						* snapshot.speed() / LcAnimationInstance.TICKS_PER_SECOND;
 			}
 
 			double fadeIn = fadeInProgress(frame, partialTick, policy);
 			double fadeOut = fadeOutProgress(frame, partialTick, policy);
-			result.add(new PlayerFrame(snapshot, time, policy.weight() * fadeIn * (1 - fadeOut), overrides,
-					fadeIn, fadeOut));
+			result.add(new PlayerFrame(snapshot.withPoseOverrides(poseOverrides(frame, partialTick)), time, fadeIn, fadeOut));
 		}
 
-		result.sort(Comparator.comparingInt((PlayerFrame frame) -> Objects.requireNonNull(frame.snapshot().playerPolicy()).priority())
-				.thenComparing(frame -> frame.snapshot().instanceId()));
 		return List.copyOf(result);
 	}
 
 	private static double fadeInProgress(Frame frame, float partialTick, LcPlayerAnimationPolicy policy) {
 		double now = renderServerTick(frame, partialTick);
 		int fadeIn = policy.transitions().fadeInTicks();
-		double entryTime = frame.current.stopped() ? Math.min(now, frame.current.stoppedTick()) : now;
+		double entryTime = frame.current.visualRetirement()
+				? Math.min(now, frame.current.visualRetirementTick())
+				: frame.current.stopped() ? Math.min(now, frame.current.stoppedTick()) : now;
 		return fadeIn <= 0 ? 1 : Math.clamp((entryTime - frame.current.startedTick()) / fadeIn, 0, 1);
 	}
 
@@ -158,6 +293,29 @@ public class LcClientAnimations {
 		return frame == null ? 0 : renderServerTick(frame, partialTick);
 	}
 
+	private static double playbackTime(Frame frame, float partialTick) {
+		if (frame.current.paused() || frame.current.stopped()) {
+			return frame.current.timeSeconds();
+		}
+
+		double renderTick = gameTime() + (double) partialTick;
+		double speed = frame.current.speed();
+		double time = LcAnimationClock.sampleTime(frame.clockSeconds, frame.clockTick, renderTick, speed, false);
+		if (speed <= 0) {
+			return time;
+		}
+
+		double duration = Math.max(SPEED_CORRECTION_TICKS,
+				Math.abs(frame.clockCorrection) * LcAnimationInstance.TICKS_PER_SECOND / speed);
+		double progress = Math.clamp((renderTick - frame.clockTick) / duration, 0, 1);
+		return Math.max(0, time + frame.clockCorrection * progress);
+	}
+
+	public static double animationTime(UUID id, float partialTick) {
+		var frame = FRAMES.get(id);
+		return frame == null ? 0 : playbackTime(frame, partialTick);
+	}
+
 	private static void pruneExpired() {
 		FRAMES.values().removeIf(frame -> {
 			boolean expired = frame.current.stopped()
@@ -170,11 +328,6 @@ public class LcClientAnimations {
 
 			return expired;
 		});
-	}
-
-	public static @Nullable LcSkeletalPose pose(UUID id) {
-		var snapshot = snapshot(id);
-		return snapshot == null ? null : snapshot.pose();
 	}
 
 	public static @Nullable LcSkeletalPose entityPose(int entityId) {
@@ -213,27 +366,32 @@ public class LcClientAnimations {
 	public static double beamPoseWeight(int entityId, float partialTick) {
 		for (var frame : FRAMES.values()) {
 			var snapshot = frame.current;
-			if (snapshot.ownerEntityId() != entityId || !TheQueenOfHatredAnimationDefinitions.isBeam(snapshot.definitionId())) {
-				continue;
+			if (snapshot.ownerEntityId() == entityId && frame.codePose != null) {
+				return beamPoseWeight(frame, partialTick);
 			}
-			var values = snapshot.parameters();
-			var phase = values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE, 0.0).intValue();
-			if (phase == Phase.OUTPUT.ordinal()) {
-				return 1;
-			}
-			double tick = snapshot.paused() ? snapshot.serverTick() : renderServerTick(frame, partialTick);
-			var fps = codeSampleFps(frame);
-			if (fps > 0) {
-				tick = Math.floor(tick * fps / LcAnimationInstance.TICKS_PER_SECOND) * LcAnimationInstance.TICKS_PER_SECOND / fps;
-			}
-			var elapsed = Math.max(0, tick - values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE_STARTED_TICK, tick));
-			var ticks = values.getOrDefault(phase == Phase.RECOVERY.ordinal()
-					? TheQueenOfHatredBeamAnimation.RECOVERY_TICKS : TheQueenOfHatredBeamAnimation.WINDUP_TICKS, 0.0);
-			var progress = ticks <= 0 ? 1 : Math.clamp(elapsed / ticks, 0, 1);
-			var eased = progress * progress * (3 - 2 * progress);
-			return phase == Phase.RECOVERY.ordinal() ? 1 - eased : eased;
 		}
 		return 1;
+	}
+
+	private static double beamPoseWeight(Frame frame, float partialTick) {
+		var snapshot = frame.current;
+		var values = snapshot.parameters();
+		var phase = values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE, 0.0).intValue();
+		if (phase == Phase.OUTPUT.wireId()) {
+			return 1;
+		}
+
+		double tick = snapshot.paused() ? snapshot.serverTick() : renderServerTick(frame, partialTick);
+		var fps = codeSampleFps(frame);
+		if (fps > 0) {
+			tick = Math.floor(tick * fps / LcAnimationInstance.TICKS_PER_SECOND) * LcAnimationInstance.TICKS_PER_SECOND / fps;
+		}
+		var elapsed = Math.max(0, tick - values.getOrDefault(TheQueenOfHatredBeamAnimation.PHASE_STARTED_TICK, tick));
+		var ticks = values.getOrDefault(phase == Phase.RECOVERY.wireId()
+				? TheQueenOfHatredBeamAnimation.RECOVERY_TICKS : TheQueenOfHatredBeamAnimation.WINDUP_TICKS, 0.0);
+		var progress = ticks <= 0 ? 1 : Math.clamp(elapsed / ticks, 0, 1);
+		var eased = progress * progress * (3 - 2 * progress);
+		return phase == Phase.RECOVERY.wireId() ? 1 - eased : eased;
 	}
 
 	public static @Nullable LcSkeletalPose visualPoseForEntity(int entityId, float partialTick) {
@@ -245,11 +403,33 @@ public class LcClientAnimations {
 
 			var pose = visualPose(entry.getKey(), partialTick);
 			if (pose != null) {
-				result = result == null ? pose : merge(result, pose);
+				result = result == null ? pose : result.overlay(pose);
 			}
 		}
 
 		return result;
+	}
+
+	public static boolean applyEntityLayers(int entityId, float partialTick, RenderPassInfo<?> pass, BoneSnapshots snapshots) {
+		boolean applied = false;
+		for (var entry : FRAMES.entrySet()) {
+			var frame = entry.getValue();
+			var current = frame.current;
+			if (current.ownerEntityId() != entityId) {
+				continue;
+			}
+			var pose = visualPose(entry.getKey(), partialTick);
+			if (pose == null) {
+				continue;
+			}
+			var rules = LcAnimationDefinitions.find(current.definitionId()).map(definition -> definition.boneMasks()).orElse(List.of());
+			var state = pass.renderState();
+			Map<String, Double> weights = rules.isEmpty() ? Map.of() : frame.mask.sample(current.playbackRevision(), rules, state, state.getAnimatableAge());
+			float weight = frame.codePose != null ? (float) beamPoseWeight(frame, partialTick) : 1;
+			LcAnimationBoneAdapter.apply(pose, snapshots, weight, weights);
+			applied = true;
+		}
+		return applied;
 	}
 
 	public static @Nullable LcSkeletalPose visualPose(UUID id, float partialTick) {
@@ -303,71 +483,48 @@ public class LcClientAnimations {
 	}
 
 	private static LcSkeletalPose sampleVisualPose(Frame frame, float partialTick) {
+		var clip = LcGeckoResources.visualClip(frame.current.content(), frame.current.animationName());
+		if (clip == null) {
+			clip = LcGeckoResources.contentClip(frame.current.content(), frame.current.animationName());
+		}
+		return samplePose(frame, partialTick, clip, null);
+	}
+
+	private static LcSkeletalPose samplePose(Frame frame, float partialTick, LcAnimationClip clip, @Nullable LcAnimationContent base) {
 		boolean revised = frame.previous.playbackRevision() != frame.current.playbackRevision();
 		var weight = revised ? 1 : weight(frame, partialTick);
-		var clip = LcClientAnimationResources.visualClip(frame.current.content(), frame.current.animationName());
-		if (clip == null) {
-			return revised ? frame.current.pose() : interpolateLoopPose(frame, weight);
-		}
-
-		var time = revised ? frame.current.timeSeconds()
-				: frame.previous.timeSeconds() + (frame.current.timeSeconds() - frame.previous.timeSeconds()) * weight;
-		if (!frame.current.paused() && !frame.current.stopped()) {
-			time = frame.clockSeconds + Math.max(0, gameTime() - frame.clockTick + partialTick)
-					* frame.current.speed() / LcAnimationInstance.TICKS_PER_SECOND;
-		}
+		var time = frame.current.paused() || frame.current.stopped()
+				? frame.current.timeSeconds() : playbackTime(frame, partialTick);
 		var duration = clip.durationSeconds();
 		var sampleTime = duration <= 0 ? 0 : clip.looping()
 				? time - Math.floor(time / duration) * duration : Math.clamp(time, 0, duration);
 		var queries = new VisualQueries(frame.current.parameters());
-		queries.useVisualTime(sampleTime, (frame.ageOffset + gameTime() + partialTick) / LcAnimationInstance.TICKS_PER_SECOND);
-		var pose = clip.sample(sampleTime, queries);
-		if (frame.current.poseOverrides().bones().isEmpty() && frame.previous.poseOverrides().bones().isEmpty()) {
-			return removeRootChannels(pose, frame.current);
+		if (!revised) {
+			queries.interpolate(frame.previous.parameters(), frame.current.parameters(), weight,
+					name -> name.contains(".ik_target_") || name.endsWith(".ik"));
 		}
-
-		var overrides = revised ? frame.current.poseOverrides()
-				: interpolate(frame.previous.poseOverrides(), frame.current.poseOverrides(), weight);
-		if (TheQueenOfHatredAnimationDefinitions.isBeam(frame.current.definitionId())) {
+		queries.useVisualTime(sampleTime, (frame.ageOffset + gameTime() + partialTick) / LcAnimationInstance.TICKS_PER_SECOND,
+				frame.current.paused() || frame.current.stopped() ? 0 : frame.current.speed() / LcAnimationInstance.TICKS_PER_SECOND);
+		var pose = clip.sample(sampleTime, queries);
+		if (frame.codePose != null) {
 			var previousPitch = frame.previous.parameters().getOrDefault("q.head_x_rotation", 0.0);
 			var currentPitch = frame.current.parameters().getOrDefault("q.head_x_rotation", previousPitch);
 			var pitch = (float) (previousPitch + (currentPitch - previousPitch) * weight);
-			var visualAim = TheQueenOfHatredAnimationDefinitions.aimPose(pose, pitch);
-			QueenBeamPerformanceTrial.renderedPose(frame.current, sampleTime,
-					beamPoseWeight(frame.current.ownerEntityId(), partialTick), gameTime() + (double) partialTick);
-			overrides = overrides.withBone(TheQueenOfHatredAnimationDefinitions.UPPER_BODY,
-					visualAim.get(TheQueenOfHatredAnimationDefinitions.UPPER_BODY));
+			queries.variables.put(TheQueenOfHatredAnimationDefinitions.AIM_PITCH, (double) pitch);
 		}
-		return removeRootChannels(merge(pose, overrides), frame.current);
+		var basePose = pose;
+		var playbackTime = time;
+		pose = LcAnimationDefinitions.find(frame.current.definitionId())
+				.map(definition -> definition.samplePose(queries, basePose, playbackTime, frame.current.parameters(),
+						name -> base == null ? auxiliaryClip(frame.current, name)
+								: LcClientAnimationResources.preparedContentClip(base, name))).orElse(basePose);
+		return removeRootChannels(pose.overlay(poseOverrides(frame, partialTick)), frame.current);
 	}
 
-	private static LcSkeletalPose interpolateLoopPose(Frame frame, double weight) {
-		var pose = interpolate(frame.previous.pose(), frame.current.pose(), weight);
-		var clip = LcClientAnimationResources.contentClip(frame.current.content(), frame.current.animationName());
-		var duration = clip.durationSeconds();
-		if (!clip.looping() || duration <= 0
-				|| Math.floor(frame.previous.timeSeconds() / duration) == Math.floor(frame.current.timeSeconds() / duration)) {
-			return pose;
-		}
-
-		// 循环边界按实际资源轨迹采样旋转，避免整圈 Euler 回零被插成反向半圈。
-		var time = frame.previous.timeSeconds() + (frame.current.timeSeconds() - frame.previous.timeSeconds()) * weight;
-		var sampled = clip.sample(time - Math.floor(time / duration) * duration, new VisualQueries(frame.current.parameters()));
-		var bones = new LinkedHashMap<>(pose.bones());
-		var angles = new LinkedHashMap<>(pose.eulerRotations());
-		for (var name : pose.bones().keySet()) {
-			if (frame.previous.poseOverrides().bones().containsKey(name) || frame.current.poseOverrides().bones().containsKey(name)
-					|| !sampled.bones().containsKey(name)) {
-				continue;
-			}
-
-			// Java 声明拥有的骨骼保持同步绝对结果；位移和缩放继续使用原快照插值。
-			var transform = pose.get(name);
-			bones.put(name, new LcTransform(transform.position(), sampled.get(name).rotation(), transform.scale()));
-			angles.put(name, sampled.rotationAngles(name));
-		}
-
-		return new LcSkeletalPose(bones, angles);
+	private static LcSkeletalPose poseOverrides(Frame frame, float partialTick) {
+		var snapshot = frame.current;
+		return snapshot.stopped() || frame.previous.playbackRevision() != snapshot.playbackRevision()
+				? snapshot.poseOverrides() : snapshot.poseOverrides().interpolateFrom(frame.previous.poseOverrides(), weight(frame, partialTick));
 	}
 
 	public static @Nullable LcTransform worldTransform(UUID id, float partialTick) {
@@ -376,8 +533,75 @@ public class LcClientAnimations {
 			return null;
 		}
 
-		return frame.previous.playbackRevision() != frame.current.playbackRevision() ? frame.current.worldTransform()
-				: frame.previous.worldTransform().interpolate(frame.current.worldTransform(), weight(frame, partialTick));
+		var snapshot = frame.current;
+		var entity = entityTransform(snapshot.ownerEntityId(), snapshot.entityTransform(), snapshot.stopped(), partialTick);
+		return entity != null ? entity : networkWorldTransform(frame.previous, snapshot, weight(frame, partialTick));
+	}
+
+	static LcTransform networkWorldTransform(LcAnimationSnapshot previous, LcAnimationSnapshot current, double weight) {
+		return current.entityTransform() && current.stopped() || previous.playbackRevision() != current.playbackRevision()
+				? current.worldTransform() : previous.worldTransform().interpolate(current.worldTransform(), weight);
+	}
+
+	private static @Nullable LcTransform entityTransform(int ownerId, boolean entityTransform, boolean stopped, float partialTick) {
+		var level = Minecraft.getInstance().level;
+		if (entityTransform && !stopped && level != null) {
+			var owner = level.getEntity(ownerId);
+			if (owner != null) {
+				return EntityAnimationTarget.interpolated(owner, partialTick);
+			}
+		}
+
+		return null;
+	}
+
+	public static @Nullable LcTransform attachmentRoot(UUID id, float partialTick) {
+		var rendered = worldTransform(id, partialTick);
+		var state = STATES.get(id);
+		if (rendered != null || state == null) {
+			return rendered;
+		}
+
+		var entity = entityTransform(state.ownerEntityId(), state.entityTransform(), state.stopped(), partialTick);
+		return entity != null ? entity : state.worldTransform();
+	}
+
+	public static @Nullable Matrix4d fallbackBoneAnchor(UUID id, String bone, @Nullable String locator,
+	                                                    LcTransform root, float partialTick) {
+		var state = STATES.get(id);
+		if (state == null) {
+			return null;
+		}
+
+		var base = LcClientAnimationContents.get(state.contentVersion());
+		if (base == null) {
+			PENDING.putIfAbsent(id, ResourceWait.CONTENT);
+			requestContent(state);
+			return null;
+		}
+
+		var frame = FRAMES.get(id);
+		var skeleton = LcClientAnimationResources.prepareContent(base).skeleton();
+		var node = skeleton == null ? null : skeleton.bones().get(bone);
+		var clip = LcClientAnimationResources.preparedContentClip(base, state.animationName());
+		if (frame == null || node == null || clip == null || locator != null && !node.locators().containsKey(locator)) {
+			return null;
+		}
+
+		return skeleton.anchorMatrix(samplePose(frame, partialTick, clip, base), bone, locator, root);
+	}
+
+	public static void requestAttachmentCoordinates(UUID animationId, UUID attachmentId) {
+		var state = STATES.get(animationId);
+		if (state == null || Minecraft.getInstance().getConnection() == null) {
+			return;
+		}
+
+		long now = System.nanoTime();
+		ATTACHMENT_RETRIES.values().removeIf(deadline -> now - deadline >= 0);
+		if (ATTACHMENT_RETRIES.putIfAbsent(attachmentId, now + TimeUnit.SECONDS.toNanos(3)) == null) {
+			ClientPacketDistributor.sendToServer(new LcAnimationContentRequestPayload(animationId, state.contentVersion(), Optional.of(attachmentId)));
+		}
 	}
 
 	private static LcSkeletalPose removeRootChannels(LcSkeletalPose pose, LcAnimationSnapshot snapshot) {
@@ -395,34 +619,6 @@ public class LcClientAnimations {
 				.withEulerRotation(snapshot.rootBone(), angles);
 	}
 
-	private static LcSkeletalPose interpolate(LcSkeletalPose previous, LcSkeletalPose current, double weight) {
-		var names = new LinkedHashSet<>(previous.bones().keySet());
-		names.addAll(current.bones().keySet());
-		Map<String, LcTransform> bones = new LinkedHashMap<>();
-		Map<String, Vec3> angles = new LinkedHashMap<>();
-		for (var name : names) {
-			var transform = previous.get(name).interpolate(current.get(name), weight);
-			var rotation = previous.rotationAngles(name).lerp(current.rotationAngles(name), weight);
-			bones.put(name, new LcTransform(transform.position(), new Quaternionf().rotationZYX(
-					(float) rotation.z, (float) rotation.y, (float) rotation.x), transform.scale()));
-			angles.put(name, rotation);
-		}
-
-		return new LcSkeletalPose(bones, angles);
-	}
-
-	private static LcSkeletalPose merge(LcSkeletalPose first, LcSkeletalPose second) {
-		var bones = new LinkedHashMap<>(first.bones());
-		var angles = new LinkedHashMap<>(first.eulerRotations());
-		bones.putAll(second.bones());
-		for (var name : second.bones().keySet()) {
-			angles.remove(name);
-		}
-
-		angles.putAll(second.eulerRotations());
-		return new LcSkeletalPose(bones, angles);
-	}
-
 	private static double weight(Frame frame, float partialTick) {
 		return Math.clamp(gameTime() - frame.receivedTick + partialTick, 0, 1);
 	}
@@ -433,16 +629,30 @@ public class LcClientAnimations {
 	}
 
 	public static void remove(UUID id) {
-		FRAMES.remove(id);
+		var frame = FRAMES.remove(id);
+		if (frame != null && frame.current.playerPolicy() != null) {
+			LcPlayerAnimationRuntime.discardPlayback(frame.current);
+		}
 		PENDING.remove(id);
+		STATES.remove(id);
+		RECEIVED_TICKS.remove(id);
 	}
 
 	public static void remove(UUID id, LcAnimationTermination reason) {
+		var state = STATES.remove(id);
+		if (reason.allowsFade() && state != null && state.stopped() && PENDING.containsKey(id)) {
+			STATES.put(id, state);
+			return;
+		}
 		boolean removed = PENDING.remove(id) != null;
+		RECEIVED_TICKS.remove(id);
 		var frame = FRAMES.get(id);
 		if (!reason.allowsFade() || frame == null || !frame.current.stopped()) {
 			FRAMES.remove(id);
 			removed |= frame != null;
+			if (!reason.allowsFade() && frame != null && frame.current.playerPolicy() != null) {
+				LcPlayerAnimationRuntime.discardPlayback(frame.current);
+			}
 		}
 
 		if (removed) {
@@ -456,6 +666,9 @@ public class LcClientAnimations {
 		LcAnimationDebugUtil.clearWorld(FRAMES.size(), PENDING.size());
 		FRAMES.clear();
 		PENDING.clear();
+		STATES.clear();
+		RECEIVED_TICKS.clear();
+		ATTACHMENT_RETRIES.clear();
 		LcAnimationDisplays.clear();
 	}
 
@@ -465,9 +678,10 @@ public class LcClientAnimations {
 		LcClientAnimationResources.clearConnectionContent();
 	}
 
-	public record PlayerFrame(LcAnimationSnapshot snapshot, double timeSeconds, double weight,
-	                          LcSkeletalPose poseOverrides, double fadeInProgress, double fadeOutProgress) {
+	public record PlayerFrame(LcAnimationSnapshot snapshot, double timeSeconds, double fadeInProgress, double fadeOutProgress) {
 	}
+
+	private enum ResourceWait { CONTENT, CLIP }
 
 	private static class CodePoseCache {
 		private @Nullable LcSkeletalPose pose;
@@ -478,7 +692,8 @@ public class LcClientAnimations {
 	}
 
 	private record Frame(LcAnimationSnapshot previous, LcAnimationSnapshot current, long receivedTick,
-	                     double clockSeconds, long clockTick, double ageOffset, @Nullable CodePoseCache codePose) {
+	                     double clockSeconds, long clockTick, double clockCorrection,
+	                     double ageOffset, @Nullable CodePoseCache codePose, LcBoneMask.Playback mask) {
 	}
 
 	/// 每次视觉采样从权威参数副本开始，变量赋值不随帧率或附着数量累积。
@@ -493,9 +708,27 @@ public class LcClientAnimations {
 			return name.replace("query.", "q.").replace("variable.", "v.").replace("temp.", "t.");
 		}
 
-		private void useVisualTime(double time, double age) {
+		private void useVisualTime(double time, double age, double delta) {
 			variables.put("q.anim_time", time);
 			variables.put("q.life_time", age);
+			variables.put("q.delta_time", delta);
+		}
+
+		private void interpolate(Map<String, Double> previous, Map<String, Double> current, double weight,
+		                         Predicate<String> filter) {
+			for (var entry : current.entrySet()) {
+				if (!filter.test(entry.getKey())) {
+					continue;
+				}
+
+				var before = previous.get(entry.getKey());
+				if (before == null) {
+					continue;
+				}
+
+				variables.put(normalize(entry.getKey()),
+						before + (entry.getValue() - before) * weight);
+			}
 		}
 
 		@Override
@@ -510,14 +743,14 @@ public class LcClientAnimations {
 				return variables.getOrDefault(key.substring(2), 0.0);
 			}
 
-			throw new IllegalArgumentException(name);
+			return 0;
 		}
 
 		@Override
 		public void set(String name, double value) {
 			var key = normalize(name);
 			if (!key.startsWith("v.") && !key.startsWith("t.")) {
-				throw new IllegalArgumentException(name);
+				return;
 			}
 
 			variables.put(key, value);

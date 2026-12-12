@@ -3,16 +3,16 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.util.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredBeamAnimation;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.entity.skill.SkillFact;
 import org.unitego.lobecorp.world.hitbox.*;
 import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
 
@@ -22,8 +22,6 @@ public class StarBeamSkill extends EntitySkill<TheQueenOfHatred> {
 	public static final double RANGE = 15.0;
 	/// 星束完整宽度，单位为格。
 	public static final double WIDTH = 0.5;
-	/// 发射时锁定的伤害，供当前 tick 的命中框结算。
-	private static final TypedDataKey<Float> DAMAGE = TypedDataKey.create();
 	/// 星束沿圆柱轴穿透所有有效敌人，每个目标只结算一次。
 	private static final HitboxTemplate HITBOX = new HitboxTemplate(new CylinderSize(WIDTH / 2.0, RANGE),
 			target -> target instanceof LivingEntity living && living.isAlive(),
@@ -32,15 +30,7 @@ public class StarBeamSkill extends EntitySkill<TheQueenOfHatred> {
 						|| !(context.target() instanceof LivingEntity target) || !queen.isHatedTarget(target)) {
 					return false;
 				}
-				Float damage = context.instance().getData(DAMAGE);
-				if (damage == null || !target.hurtServer(context.level(), queen.damageSources().mobAttack(queen), damage)) {
-					return false;
-				}
-				EntitySkillRuntime<?> runtime = context.instance().skillRuntime();
-				if (runtime != null) {
-					runtime.markSuccessful();
-				}
-				return true;
+				return SkillContactUtil.apply(context);
 			});
 
 	public StarBeamSkill(Properties properties) {
@@ -102,7 +92,7 @@ public class StarBeamSkill extends EntitySkill<TheQueenOfHatred> {
 		aim(queen, runtime);
 		Vec3 start = origin(queen);
 		Vec3 end = endpoint(queen, start.add(queen.getLookAngle()));
-		float damage = (float) queen.getAttributeValue(Attributes.ATTACK_DAMAGE);
+		runtime.emit(new SkillFact("activate", null, start));
 		Vec3 beam = end.subtract(start);
 		if (beam.lengthSqr() > 0.0) {
 			HitboxInstance hitbox = HitboxManager.create(HITBOX, level, start.add(beam.scale(0.5)),
@@ -112,7 +102,6 @@ public class StarBeamSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setRotation(new Vec3(queen.getXRot() + 90.0, -queen.getYRot(), 0.0));
 			hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
-			hitbox.setData(DAMAGE, damage);
 			hitbox.activate();
 		}
 

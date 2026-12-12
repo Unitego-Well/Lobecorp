@@ -64,7 +64,7 @@ public record TextGlyphAnimation(List<TextGlyphKeyframe> keyframes, boolean loop
 	/// 已显露时间以客户端 tick 为单位；非循环动画保持末帧，循环动画以末帧时间为周期。
 	public Transform sample(double elapsedTicks) {
 		if (!Double.isFinite(elapsedTicks)) {
-			throw new IllegalArgumentException(INVALID_SAMPLE_TIME);
+			return IDENTITY;
 		}
 
 		if (equals(NONE)) {

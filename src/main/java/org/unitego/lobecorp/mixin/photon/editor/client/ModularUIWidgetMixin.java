@@ -25,7 +25,7 @@ public abstract class ModularUIWidgetMixin {
 	private void lobecorp$routeProjectSave(UIEvent event, Operation<Void> original) {
 		if (UIEvents.EXECUTE_COMMAND.equals(event.type) && CommandEvents.SAVE.equals(event.command)) {
 			var editor = PhotonEditorSaveUtil.currentProjectEditor(modularUI, event.target);
-			if (editor != null) {
+			if (editor != null && !event.target.getStructurePath().contains(editor) && event.target != editor) {
 				event.target = editor;
 			}
 		}

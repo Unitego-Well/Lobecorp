@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.client.photon.editor.PhotonConfiguratorNameAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonEditorTools;
 import org.unitego.lobecorp.client.photon.editor.PhotonEffectEditor;
-import org.unitego.lobecorp.registry.translation.PhotonTranslationKeys;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorSaveUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorTooltipUtil;
 
@@ -25,22 +24,7 @@ public abstract class ConfiguratorMixin implements PhotonConfiguratorNameAccess 
 		var configurator = (Configurator) (Object) this;
 		if (PhotonEditorTools.isFeatureControlName(name)) {
 			configurator.addEventListener(UIEvents.ADDED,
-					_ -> PhotonEditorTools.updateControlRegistration(configurator, name, true));
-			configurator.addEventListener(UIEvents.REMOVED,
-					_ -> PhotonEditorTools.updateControlRegistration(configurator, name, false));
-		}
-
-		if ("RendererSetting.layer".equals(name) || "photon.emitter.config.renderer.orderInLayer".equals(name)) {
-			configurator.addEventListener(UIEvents.ADDED, _ -> {
-				for (var parent = configurator.getParent(); parent != null; parent = parent.getParent()) {
-					if (parent instanceof PhotonConfiguratorNameAccess access && PhotonTranslationKeys.PHOTON_FIXED_RENDER_KEY.equals(access.lobecorp$name())) {
-						return;
-					}
-				}
-				if (PhotonEditorSaveUtil.findEditor(configurator) instanceof PhotonEffectEditor) {
-					configurator.setDisplay(false);
-				}
-			});
+					_ -> PhotonEditorTools.updateControlVisibility(configurator, name));
 		}
 
 		if (PhotonEditorTooltipUtil.hasTooltip(name)) {

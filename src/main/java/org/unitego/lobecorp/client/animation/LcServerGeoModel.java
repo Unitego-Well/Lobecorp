@@ -39,12 +39,12 @@ public class LcServerGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
 	@Override
 	@SuppressWarnings("UnstableApiUsage")
 	public BakedGeoModel getBakedModel(Identifier location) {
-		return LcClientAnimationResources.model(content.get());
+		return LcGeckoResources.model(content.get());
 	}
 
 	@Override
 	@SuppressWarnings("UnstableApiUsage")
 	public @Nullable Animation getBakedAnimation(T animatable, String name) {
-		return LcClientAnimationResources.animation(content.get(), name);
+		return LcGeckoResources.animation(content.get(), name);
 	}
 }

@@ -14,6 +14,7 @@ public class PhotonSpawnShape implements IPersistedSerializable {
 	public Vector3f size = new Vector3f(1);
 	@Persisted
 	public Vector3f offset = new Vector3f();
+
 	public enum Type implements StringRepresentable {
 		POINT, BOX, SPHERE, CIRCLE;
 

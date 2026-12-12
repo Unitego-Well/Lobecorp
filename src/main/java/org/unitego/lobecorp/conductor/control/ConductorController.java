@@ -17,7 +17,7 @@ import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorTargeting;
 import org.unitego.lobecorp.conductor.ability.WardenSonicBoomAbility;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
@@ -26,22 +26,16 @@ import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillCastRequest;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillCastResult;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 
-import java.util.ArrayDeque;
 import java.util.Comparator;
-import java.util.Deque;
 import java.util.UUID;
 
 /// 指挥单位控制器，协调持续指令、技能施放和原版 AI 状态。
 public class ConductorController {
-	/// 当前线程进入 Brain tick 的实体栈，退出时按顺序释放。
-	private static final ThreadLocal<Deque<Mob>> BRAIN_OWNERS = ThreadLocal.withInitial(ArrayDeque::new);
-	/// 当前线程手动技能施放的上下文栈，施放结束时释放。
-	private static final ThreadLocal<Deque<ExplicitSkillCast>> EXPLICIT_SKILL_CASTS = ThreadLocal.withInitial(ArrayDeque::new);
-
 	private ConductorController() {
 	}
 
@@ -626,33 +620,7 @@ public class ConductorController {
 		mob.setDeltaMovement(horizontal.x, velocity.y, horizontal.z);
 	}
 
-	public static void enterBrainTick(LivingEntity entity) {
-		if (entity instanceof Mob mob) {
-			BRAIN_OWNERS.get().push(mob);
-		}
-	}
-
-	public static void exitBrainTick(LivingEntity entity) {
-		if (entity instanceof Mob) {
-			Deque<Mob> owners = BRAIN_OWNERS.get();
-			if (!owners.isEmpty()) {
-				owners.pop();
-			}
-
-			if (owners.isEmpty()) {
-				BRAIN_OWNERS.remove();
-			}
-		}
-	}
-
-	public static boolean shouldBlockBrainTarget(LivingEntity target) {
-		Deque<Mob> owners = BRAIN_OWNERS.get();
-		if (owners.isEmpty()) {
-			BRAIN_OWNERS.remove();
-			return false;
-		}
-
-		Mob owner = owners.peek();
+	public static boolean shouldBlockBrainTarget(Mob owner, LivingEntity target) {
 		if ((CombatUtil.participates(owner) || CombatUtil.participates(target)) && !CombatUtil.canTarget(owner, target)) {
 			return true;
 		}
@@ -785,7 +753,7 @@ public class ConductorController {
 		return cast(mob, skill, null, null);
 	}
 
-	/// 以显式施放栈标记本次手动施放；AIMING 结果保存为挂起请求供后续 tick 重试。
+	/// AIMING 结果保存为挂起请求供后续 tick 重试。
 	public static boolean cast(Mob mob, IEntitySkill<?> skill, Entity target, Vec3 targetPosition) {
 		if (!CombatUtil.acceptsControl(mob)) {
 			return false;
@@ -798,29 +766,21 @@ public class ConductorController {
 		if (mob instanceof TheQueenOfHatred queen) {
 			queen.cancelConductorSitting();
 		}
-		Deque<ExplicitSkillCast> casts = EXPLICIT_SKILL_CASTS.get();
-		casts.push(new ExplicitSkillCast(mob, skill));
-		try {
-			EntitySkillCastResult<?> result = access.cast(skill, target, targetPosition);
-			if (result.started() && result.runtime() != null && skill instanceof LaserSkill) {
-				LaserSkill.enableManualControl(result.runtime());
-			}
 
-			boolean aiming = result.status() == EntitySkillCastResult.Status.AIMING;
-			ConductorUnitRuntime.get(mob).pendingSkill = aiming ? new PendingSkillCast(skill, target, targetPosition) : null;
-			return result.started() || aiming;
-		} finally {
-			casts.pop();
-			if (casts.isEmpty()) {
-				EXPLICIT_SKILL_CASTS.remove();
-			}
+		var result = access.cast(EntitySkillCastRequest.commanded(skill, target, targetPosition));
+		if (result.started() && result.runtime() != null && skill.logic() instanceof LaserSkill) {
+			LaserSkill.enableManualControl(result.runtime());
 		}
+
+		boolean aiming = result.status() == EntitySkillCastResult.Status.AIMING;
+		ConductorUnitRuntime.get(mob).pendingSkill = aiming ? new PendingSkillCast(skill, target, targetPosition) : null;
+		return result.started() || aiming;
 	}
 
 	/// 手动持续激光的鼠标更新同时覆盖尚在瞄准的请求和已经开始的运行实例。
 	public static void updateLaserAim(Mob mob, IEntitySkill<?> skill, LivingEntity target, Vec3 position, boolean following) {
 		PendingSkillCast pending = ConductorUnitRuntime.get(mob).pendingSkill;
-		if (pending != null && pending.skill() == skill && skill instanceof LaserSkill) {
+		if (pending != null && pending.skill() == skill && skill.logic() instanceof LaserSkill) {
 			ConductorUnitRuntime.get(mob).pendingSkill = following ? new PendingSkillCast(skill, target, position)
 					: new PendingSkillCast(skill, null, mob.position().add(mob.getLookAngle().scale(LaserSkill.RANGE)));
 		}
@@ -831,7 +791,7 @@ public class ConductorController {
 	/// 退出手动后清除鼠标落点；尚未开始的施放也恢复生物当前目标。
 	public static void releaseLaserControl(Mob mob, IEntitySkill<?> skill) {
 		PendingSkillCast pending = ConductorUnitRuntime.get(mob).pendingSkill;
-		if (pending != null && pending.skill() == skill && skill instanceof LaserSkill) {
+		if (pending != null && pending.skill() == skill && skill.logic() instanceof LaserSkill) {
 			LivingEntity target = mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
 			ConductorUnitRuntime.get(mob).pendingSkill = new PendingSkillCast(skill, target,
 					target != null ? target.getBoundingBox().getCenter() : mob.position().add(mob.getLookAngle().scale(LaserSkill.RANGE)));
@@ -840,26 +800,12 @@ public class ConductorController {
 		LaserSkill.releaseManualControl(mob);
 	}
 
-	public static boolean isExplicitSkillCast(Mob mob, IEntitySkill<?> skill) {
-		Deque<ExplicitSkillCast> casts = EXPLICIT_SKILL_CASTS.get();
-		if (casts.isEmpty()) {
-			EXPLICIT_SKILL_CASTS.remove();
-			return false;
-		}
-
-		ExplicitSkillCast cast = casts.peek();
-		return cast.mob() == mob && cast.skill() == skill;
-	}
-
 	/// 手动技能尚在瞄准时，阻止自动技能抢占其施放位置。
 	public static boolean hasPendingSkillCast(Mob mob) {
 		return ConductorUnitRuntime.get(mob).pendingSkill != null;
 	}
 
 	protected record ManualSonicBoomRequest(UUID target, long expiresAt) {
-	}
-
-	private record ExplicitSkillCast(Mob mob, IEntitySkill<?> skill) {
 	}
 
 	protected record PendingSkillCast(IEntitySkill<?> skill, @Nullable Entity target, @Nullable Vec3 position) {

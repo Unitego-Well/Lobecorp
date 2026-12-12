@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -91,7 +92,7 @@ public class EntitySkillAttachmentAccess implements IEntitySkillAccess {
 	}
 
 	@Override
-	public Map<IEntitySkill<?>, Long> cooldowns() {
+	public Map<Identifier, Long> cooldowns() {
 		return EntitySkillUtil.getCooldowns(entity);
 	}
 

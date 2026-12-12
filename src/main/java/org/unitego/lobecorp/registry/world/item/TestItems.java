@@ -1,0 +1,46 @@
+package org.unitego.lobecorp.registry.world.item;
+
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.registry.world.entity.skill.SuspendedBellSkills;
+import org.unitego.lobecorp.registry.world.entity.skill.EgoWeaponSkills;
+import org.unitego.lobecorp.world.item.component.VirtueRequirements;
+import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
+import org.unitego.lobecorp.world.item.component.weapon.RepeatedAttackComponent;
+import org.unitego.lobecorp.world.item.component.weapon.TargetFilterComponent;
+import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
+import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
+import org.unitego.lobecorp.world.item.equipment.weapon.SuspendedBellItem;
+
+import java.util.List;
+import java.util.function.Function;
+
+public interface TestItems {
+	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
+	DeferredItem<EgoWeaponItem> SUSPENDED_BELL = register(
+			"suspended_bell_weapon", "Suspended Bell (Test)", "悬钟（测试）",
+			new EgoWeaponItem.Builder("suspended_bell_weapon", EgoWeaponSkills.SUSPENDED_BELL_ATTACK, EgoWeaponSkills.SUSPENDED_BELL_AIM)
+					.level(DangerLevel.ZAYIN)
+					.damage(6)
+					.speed(2)
+					.requirements(VirtueRequirements.NONE)
+					.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
+					.attack(new SkillAttackDefinition(4, SuspendedBellSkills.ACTION, SuspendedBellSkills.ACTION))
+					.component(new RepeatedAttackComponent(1))
+					.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
+					.factory(SuspendedBellItem::new));
+
+	static void init(IEventBus bus) {
+		REGISTER.register(bus);
+	}
+
+	private static DeferredItem<EgoWeaponItem> register(String name, String enUs, String zhCn,
+			Function<Item.Properties, ? extends EgoWeaponItem> factory) {
+		return LcItems.register(REGISTER, name, enUs, zhCn, factory);
+	}
+}

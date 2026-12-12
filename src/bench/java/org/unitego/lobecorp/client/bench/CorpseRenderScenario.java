@@ -3,27 +3,23 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-
-import java.io.IOException;
-
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientPose;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import com.zhongbai233.bench.api.neoforge.client.BenchPoseHold;
+import com.zhongbai233.bench.api.neoforge.client.*;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.entity.corpse.CorpseBatchRenderer;
-import org.unitego.lobecorp.config.client.ClientConfig;
+import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
+import org.unitego.lobecorp.config.client.ClientConfig;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -34,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 
 /// 本地真实尸体的固定负载；不产生事件来源，不代表服务器跟踪距离或同步成本。
 public class CorpseRenderScenario implements BenchClientScenario {
+	private static final String SPARK_PROFILE = "corpse.sparkprofile";
 	private static final int GRID_SPACING = 3;
 	private static final double GPU_SECONDS = 28;
 	private static final BenchMetricDescriptor COUNT = new BenchMetricDescriptor(
@@ -81,7 +78,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 	@Override
 	public BenchClientStepResult stabilize(BenchClientContext context) {
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
-		BenchSpark.capture(context, "corpse-profile.txt");
+		BenchSpark.capture(context, SPARK_PROFILE);
 		if (corpses.isEmpty()) {
 			for (int index = 0; index < count; index++) {
 				var at = position(index);
@@ -103,6 +100,13 @@ public class CorpseRenderScenario implements BenchClientScenario {
 						Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()), at.getZ() + 0.5);
 				owner.setYRot(180);
 				var corpse = EntityCorpse.createCorpse(owner);
+				var spawn = new RegistryFriendlyByteBuf(Unpooled.buffer(), context.level().registryAccess());
+				try {
+					corpse.writeSpawnData(spawn);
+					corpse.readSpawnData(spawn);
+				} finally {
+					spawn.release();
+				}
 				corpses.add(corpse);
 				corpse.setId(id);
 				corpse.setNoGravity(true);
@@ -131,7 +135,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 	@Override
 	public BenchClientStepResult warmup(BenchClientContext context) {
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
-		BenchSpark.capture(context, "corpse-profile.txt");
+		BenchSpark.capture(context, SPARK_PROFILE);
 		requireOwned(context);
 		if (++warmup < LobecorpBenchConfig.WARMUP_TICKS) {
 			return BenchClientStepResult.CONTINUE;
@@ -152,7 +156,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 	@Override
 	public BenchClientStepResult measure(BenchClientContext context) {
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
-		BenchSpark.capture(context, "corpse-profile.txt");
+		BenchSpark.capture(context, SPARK_PROFILE);
 		requireOwned(context);
 		if (measured == 0) {
 			// 只统计MEASURE阶段的失焦/恢复，预热阶段的偶发切换不计入验收窗口。
@@ -179,7 +183,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}
@@ -263,7 +267,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 		snapshot.addProperty("gpu_seconds", GPU_SECONDS);
 		snapshot.addProperty("scope", "Client-only corpses without event source; GPU covers 28 seconds of the 600-tick MEASURE");
 		snapshot.addProperty("spawn_side", "client_local");
-		snapshot.addProperty("spark_artifact", "artifacts/spark/corpse-profile.txt");
+		snapshot.addProperty("spark_artifact", "artifacts/spark/" + SPARK_PROFILE);
 		snapshot.addProperty("measure_complete", measureComplete);
 		var window = context.minecraft().getWindow().handle();
 		snapshot.addProperty("window_focused_at_end", BenchWindow.focused(window));

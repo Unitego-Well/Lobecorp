@@ -1,5 +1,7 @@
 # 原始项目总索引
 
+本页为 2026-11-10 分类迁移前的导航快照，保留旧工作区、备份及提交来源；下文的“当前”和“唯一索引”限于原日期。现行入口为[文档总览](../../README.md)。
+
 > 2026-11-10：本页是迁移前导航与历史状态的保留来源，不是当前入口。日常从[文档总览](../../README.md)逐层进入；旧完成声明、授权和分支状态只表示原记录时点，未完成项不因迁移关闭。
 
 ## 2026-11-07 憎恶女皇工作入口
@@ -165,7 +167,7 @@ Photon、Horde 已停止旧回合并在各自工作区保存交接，新负责�
 | 文档 | 维护定位 |
 |---|---|
 | [项目基线与系统边界](../../reference/project-snapshot/01-project-baseline.md) | 历史／研究参考，使用前核对当前版本 |
-| [开发规则与工作流程](../../reference/project-snapshot/02-rules-and-workflow.md) | 历史／研究参考，使用前核对当前版本 |
+| [旧开发规则退役记录](../../reference/project-snapshot/README.md#已退役正文) | 旧正文已由现行项目规范承接，原版本按提交追溯 |
 | [源码架构与数据流](../../reference/project-snapshot/03-architecture-and-data.md) | 历史／研究参考，使用前核对当前版本 |
 | [内部 API、注册表、资源与依赖](../../reference/project-snapshot/04-api-registries-resources.md) | 历史／研究参考，使用前核对当前版本 |
 | [IDE、MCP 与本地 Skill](../../reference/project-snapshot/05-ide-mcp-skills.md) | 历史／研究参考，使用前核对当前版本 |
@@ -193,7 +195,7 @@ Photon、Horde 已停止旧回合并在各自工作区保存交接，新负责�
 | [事件入口与分发](../../systems/core/events.md) | 原始分支的技术说明，修改前仍核对源码 |
 | [四色伤害与生物资源](../../systems/entities/four-color-damage.md) | 原始分支的技术说明，修改前仍核对源码 |
 | [命中框](../../systems/entities/hitbox.md) | 原始分支的技术说明，修改前仍核对源码 |
-| [系统导航补充与历史证据](../navigation-notes.md) | 原始分支的技术说明，修改前仍核对源码 |
+| [旧系统导航退役记录](README.md#已退役导航) | 具体入口已由系统索引与各系统正文承接 |
 | [网络协议与同步](../../systems/core/network.md) | 原始分支的技术说明，修改前仍核对源码 |
 | [粒子效果与渲染](../../systems/client/particle-rendering.md) | 原始分支的技术说明，修改前仍核对源码 |
 | [Photon、LDLib2 与 KilaGraph 依赖升级](../photon/photon-dependency-upgrade.md) | 原始分支的技术说明，修改前仍核对源码 |

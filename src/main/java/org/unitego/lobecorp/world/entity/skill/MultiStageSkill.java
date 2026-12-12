@@ -12,17 +12,15 @@ public abstract class MultiStageSkill<T extends LivingEntity> extends EntitySkil
 	private static final String INVALID_TIMING_MESSAGE = "Invalid multi-stage skill timing";
 	private final int stageCount;
 	private final int continuationWindowTicks;
-	private final int sequenceCooldownTicks;
 
-	public MultiStageSkill(Properties properties, int stageCount, int continuationWindowTicks, int sequenceCooldownTicks) {
+	public MultiStageSkill(Properties properties, int stageCount, int continuationWindowTicks) {
 		super(properties);
-		if (stageCount < 1 || continuationWindowTicks < 1 || sequenceCooldownTicks < 0) {
+		if (stageCount < 1 || continuationWindowTicks < 1) {
 			throw new IllegalArgumentException(INVALID_TIMING_MESSAGE);
 		}
 
 		this.stageCount = stageCount;
 		this.continuationWindowTicks = continuationWindowTicks;
-		this.sequenceCooldownTicks = sequenceCooldownTicks;
 	}
 
 	public int stageCount() {
@@ -33,10 +31,6 @@ public abstract class MultiStageSkill<T extends LivingEntity> extends EntitySkil
 		return continuationWindowTicks;
 	}
 
-	public int sequenceCooldownTicks() {
-		return sequenceCooldownTicks;
-	}
-
 	/// 当前施放固定使用的段数，从 0 开始计数；由已有运行态载荷同步。
 	protected int currentStage(EntitySkillRuntime<T> runtime) {
 		return runtime.sequenceStage();
@@ -44,15 +38,17 @@ public abstract class MultiStageSkill<T extends LivingEntity> extends EntitySkil
 
 	/// 由运行实例在开始同步之前调用，施放失败与事件拒绝不会消耗续段机会。
 	public void beginStage(EntitySkillRuntime<?> runtime) {
-		if (!runtime.owner().level().isClientSide()) {
-			Sequence sequence = sequence(runtime.owner());
+		Sequence sequence = sequence(runtime.owner());
+		if (runtime.owner().level().isClientSide() && runtime.id() > 0) {
+			sequence.nextStage = runtime.sequenceStage();
+		} else {
 			runtime.setSequenceStage(sequence.nextStage);
 		}
 	}
 
 	/// 由运行实例在后摇回调完成后调用；取消路径不推进段数。
 	public void completeStage(EntitySkillRuntime<?> runtime) {
-		if (runtime.owner().level().isClientSide() || !advancesStage(runtime)) {
+		if (!advancesStage(runtime)) {
 			return;
 		}
 		Sequence sequence = sequence(runtime.owner());
@@ -86,7 +82,9 @@ public abstract class MultiStageSkill<T extends LivingEntity> extends EntitySkil
 
 	private void setSequenceCooldown(EntitySkillRuntime<?> runtime) {
 		if (!runtime.hasCooldownTicksOverride()) {
-			runtime.setCooldownTicks(sequenceCooldownTicks());
+			if (runtime.skill() instanceof ConfiguredSkill<?> configured) {
+				runtime.setCooldownTicks(configured.settings().sequenceCooldown());
+			}
 		}
 	}
 

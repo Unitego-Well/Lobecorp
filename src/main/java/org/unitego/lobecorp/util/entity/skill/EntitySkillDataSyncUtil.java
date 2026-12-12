@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.entity.skill;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,7 +21,7 @@ public class EntitySkillDataSyncUtil {
 				? entity.getData(LcAttachmentTypes.ENTITY_SKILLS) : EntitySkillState.empty();
 		Map<EntitySkillGroup, Integer> groups = entity.hasData(LcAttachmentTypes.ENTITY_SKILL_GROUPS)
 				? entity.getData(LcAttachmentTypes.ENTITY_SKILL_GROUPS) : Map.of();
-		Map<IEntitySkill<?>, Long> cooldowns = entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)
+		Map<Identifier, Long> cooldowns = entity.hasData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS)
 				? entity.getData(LcAttachmentTypes.ENTITY_SKILL_COOLDOWNS) : Map.of();
 		PacketDistributor.sendToPlayer(player, new EntitySkillDataSyncPayload(entity.getId(), true,
 				skills.overrides(), Set.of(), groups, Set.of(), cooldowns, Set.of()));
@@ -49,8 +50,8 @@ public class EntitySkillDataSyncUtil {
 	}
 
 	@SuppressWarnings("resource")
-	public static void sendCooldownsChanged(LivingEntity entity, Map<IEntitySkill<?>, Long> before,
-	                                        Map<IEntitySkill<?>, Long> after) {
+	public static void sendCooldownsChanged(LivingEntity entity, Map<Identifier, Long> before,
+	                                        Map<Identifier, Long> after) {
 		if (entity.level().isClientSide() || before.equals(after)) {
 			return;
 		}

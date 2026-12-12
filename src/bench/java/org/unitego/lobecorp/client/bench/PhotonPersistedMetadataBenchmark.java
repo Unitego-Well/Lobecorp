@@ -15,13 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HexFormat;
-import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /// 独立 JVM 的声明数组微基准；不启动游戏，不构造配置对象，不改写借用数组。
 /// 参数为尚不存在的输出目录；三个独立 JVM 由调用方分别启动。
@@ -47,7 +41,7 @@ public class PhotonPersistedMetadataBenchmark {
 	private static long fieldCalls;
 	private static volatile long blackhole;
 
-	public static void main(String[] args) throws Exception {
+	static void main(String[] args) throws Exception {
 		if (args.length != 1) {
 			throw new IllegalArgumentException("参数：NEW_OUTPUT_DIRECTORY；目录必须尚不存在");
 		}

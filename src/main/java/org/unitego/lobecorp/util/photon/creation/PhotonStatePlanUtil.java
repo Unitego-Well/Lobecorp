@@ -396,7 +396,7 @@ public class PhotonStatePlanUtil {
 
 	private static boolean supportedNumberFunction(Object value) {
 		if (value instanceof NumberFunction3 function) {
-			return function.y != null && function.z != null
+			return function.z != null
 					&& supportedNumberFunction(function.x) && supportedNumberFunction(function.y)
 					&& supportedNumberFunction(function.z);
 		}

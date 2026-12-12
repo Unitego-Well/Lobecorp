@@ -1,5 +1,7 @@
 # Horde 视觉过渡交接文档
 
+本页保留 2026-10-27 重写前后的证据和未完成矩阵；原工作区及固定工具链按当时状态阅读，现行工具选择见[工具手册](../../tooling/README.md)。
+
 更新日期：2026-10-27。工作区 `.workspace/lobecorp_horde`，分支 `codex/horde`。本页原记录「区域被无过渡地重新填满」「单位进入区域后被清除」两个未解决现象；用户随后要求先备份、再整体重写，两个现象对应的机制已被删除。契约见[视觉过渡与战斗区域](../../systems/encounters/horde-visual-transition.md)，实现见[渲染实现](../../systems/encounters/horde-rendering-implementation.md)，问题见[Horde 问题汇总](horde-issues.md)。
 
 ## 重写结果（2026-10-27，取代下方排查结论）

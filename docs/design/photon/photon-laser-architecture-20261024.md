@@ -85,7 +85,7 @@
 
 ## 四、架构现状（为什么结构上受限）
 
-1. **光束走的是“粒子模型即时提交”路径。** [PhotonModelOutput](../../../src/main/java/org/unitego/lobecorp/client/photon/model/PhotonModelOutput.java#L431-L452) 每帧在 `bakeBatches` 里调用 [PhotonModelGeometryUtil.write](../../../src/main/java/org/unitego/lobecorp/util/photon/model/PhotonModelGeometryUtil.java#L21-L86)，把三角形展开成 4 角 QUADS 写进原生 `VertexConsumer`；原生在 `PhotonWorldRenderState.drain` 时消费并上传。没有持久网格、没有实例化、没有 GPU 侧形变。
+1. **光束走的是“粒子模型即时提交”路径。** 历史 `PhotonModelOutput` 第 431–452 行每帧在 `bakeBatches` 里调用 `PhotonModelGeometryUtil.write` 第 21–86 行，把三角形展开成 4 角 QUADS 写进原生 `VertexConsumer`；原生在 `PhotonWorldRenderState.drain` 时消费并上传。没有持久网格、没有实例化、没有 GPU 侧形变。原路径见[历史源码定位](../../records/photon/README.md#历史源码定位)。
 2. **原生其实已有持久／实例化模型路径。** Photon 26.1.2.3 的 `TileParticleRenderer` 提供 `modelVertexBuffer`／`modelIndexBuffer`、`usesVertexAnimation`、`fillInstancesModel`、`AdditionalGPUDataSetting` 等入口（jar 内已确认）。同一引擎里存在“上传一次网格、按实例填参数”的能力，但自定义模型输出没有使用。
 3. **本仓库已有成功参考。** `lobecorp_horde` 的 `HordeGpuRenderer` 是“常驻模型＋GPU 运动纹理＋实例化批次＋Iris 兼容管线”的实现，注释明确“每批只上传时间与编号区间，不上传逐单位变换”，并以 65536 实例／draw 分批。这正是激光光束需要迁移的形态。
 4. **光影下光束没有走高效路径。** KilaGraph 对部分 graph 记录 `vertex format [position, color, uv0, uv2, normal]` 不满足 Iris ENTITY 格式，故这些 graph 不经 shaderpack，保持自带 shader；该警告并未证明光束参与 shadow pass，也不证明 shaderpack 路由更快；31.5% 是整类 Iris 阴影栈，不能当作光束独占成本。

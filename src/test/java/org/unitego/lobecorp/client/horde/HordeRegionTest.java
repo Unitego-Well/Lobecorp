@@ -1,12 +1,10 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class HordeRegionTest {
 	@Test
@@ -22,21 +20,21 @@ public class HordeRegionTest {
 		assertEquals(2, box.sizeY());
 	}
 
-    @Test
-    public void integerRegionCoversNegativeCoordinatesAtEverySubmissionTier() {
-        var bounds = new AABB(-17.2, 63.8, -0.2, -0.1, 66.1, 1.2);
-	    for (int grid : new int[]{1, 8, 16, 32}) {
-            var box = HordeClient.RegionBox.of(bounds, grid);
-            assertTrue(box.x() <= bounds.minX && box.y() <= bounds.minY && box.z() <= bounds.minZ);
-            assertTrue(box.x() + box.sizeX() >= bounds.maxX);
-            assertTrue(box.y() + box.sizeY() >= bounds.maxY);
-            assertTrue(box.z() + box.sizeZ() >= bounds.maxZ);
-		    assertEquals(0, Math.floorMod((long) box.x(), grid));
-		    assertEquals(0, Math.floorMod((long) box.sizeX(), grid));
-        }
-    }
+	@Test
+	public void integerRegionCoversNegativeCoordinatesAtEverySubmissionTier() {
+		var bounds = new AABB(-17.2, 63.8, -0.2, -0.1, 66.1, 1.2);
+		for (int grid : new int[]{1, 8, 16, 32}) {
+			var box = HordeClient.RegionBox.of(bounds, grid);
+			assertTrue(box.x() <= bounds.minX && box.y() <= bounds.minY && box.z() <= bounds.minZ);
+			assertTrue(box.x() + box.sizeX() >= bounds.maxX);
+			assertTrue(box.y() + box.sizeY() >= bounds.maxY);
+			assertTrue(box.z() + box.sizeZ() >= bounds.maxZ);
+			assertEquals(0, Math.floorMod((long) box.x(), grid));
+			assertEquals(0, Math.floorMod((long) box.sizeX(), grid));
+		}
+	}
 
-    @Test
+	@Test
 	public void interruptedEntryAndExitRemainContinuous() {
 		var region = new HordeClient.Region();
 		region.update(new Vec3(0, 0, 0), 10, 10, 0, 20);

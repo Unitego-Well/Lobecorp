@@ -39,7 +39,7 @@ public class LcAnimationDebugUtil {
 				snapshot.playerPolicy());
 	}
 
-	/// 姿态为截至当前层的合成结果，后续优先级更高的层仍可继续改变它。
+	/// 记录该模型本帧的最终姿态，进度取对应层在本次提交时的实际值。
 	public static void modelLayer(LcAnimationSnapshot snapshot, Object model, double timeSeconds,
 	                              double fadeIn, double fadeOut, Object rightArm, Object head) {
 		if (isEnabled()) {

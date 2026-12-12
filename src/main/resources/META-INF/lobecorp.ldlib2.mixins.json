@@ -32,12 +32,9 @@
 		"photon.material.client.ResourceMixin",
 		"photon.material.client.ResourceInstanceMixin",
 		"photon.performance.client.PhotonPersistedMetadataMixin",
-		"photon.performance.client.ModularUIMixin",
-		"photon.editor.client.WorldSceneRendererProjectionAccessor",
+		"photon.profile.client.ModularUIMixin",
 		"photon.editor.client.ResourceProviderContainerMixin",
-		"photon.editor.client.AssetBrowserMixin",
-		"photon.editor.client.TextFieldMixin",
-		"photon.editor.client.TextAreaMixin"
+		"photon.editor.client.AssetBrowserMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

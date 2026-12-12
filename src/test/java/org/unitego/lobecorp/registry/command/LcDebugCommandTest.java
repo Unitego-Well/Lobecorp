@@ -18,10 +18,7 @@ import org.unitego.lobecorp.util.debug.LcDebugUtil.Category;
 import java.util.EnumSet;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /// 使用真实 Brigadier 树检查统一命令的语法、权限谓词与同根追加。
 public class LcDebugCommandTest {

@@ -2,20 +2,21 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
+import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.SectorCylinderSize;
 
 /// 憎恶女皇向前横扫并发射扇形星星。
@@ -49,19 +50,16 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 						|| Math.abs(target.getBoundingBox().getCenter().y - queen.getBoundingBox().getCenter().y) > MELEE_HEIGHT) {
 					return false;
 				}
-				float damage = (float) queen.getAttributeValue(Attributes.ATTACK_DAMAGE);
-				if (!target.hurtServer(context.level(), queen.damageSources().mobAttack(queen), damage)) {
-					return false;
-				}
-				Vec3 offset = target.position().subtract(queen.position()).multiply(1.0, 0.0, 1.0);
-				Vec3 direction = offset.lengthSqr() > 0.0 ? offset.normalize() : Vec3.directionFromRotation(0.0F, queen.getYRot());
-				target.setDeltaMovement(target.getDeltaMovement().add(direction.scale(MELEE_KNOCKBACK)));
-				target.hurtMarked = true;
-				return true;
-			});
+				return SkillContactUtil.apply(context);
+			}, HitboxPurpose.MELEE);
 
 	public SweepSkill(Properties properties) {
 		super(properties);
+	}
+
+	@Override
+	public boolean usesMeleeControls() {
+		return true;
 	}
 
 	public static double conductorAngle() {
@@ -88,12 +86,10 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		queen.playActionAnimation(TheQueenOfHatredAnim.SWEEP);
-		queen.lockSkillFacing();
 		if (queen.level() instanceof ServerLevel level) {
 			HitboxInstance hitbox = HitboxManager.create(HITBOX, level, queen.position(),
-					windupTicks() + durationTicks() + recoveryTicks() + HitboxManager.CURRENT_TICK_DURATION, runtime);
-			hitbox.follow(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0), false);
-			hitbox.setRotation(new Vec3(0.0, -queen.getYRot(), 0.0));
+					runtime.skill().windupTicks() + runtime.skill().durationTicks() + runtime.skill().recoveryTicks() + HitboxManager.CURRENT_TICK_DURATION, runtime);
+			hitbox.followYaw(queen, new Vec3(0.0, queen.getBbHeight() / 2.0, 0.0));
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 			runtime.setData(HITBOX_ID, hitbox.id());
 		}
@@ -121,10 +117,8 @@ public class SweepSkill extends EntitySkill<TheQueenOfHatred> {
 			Vec3 direction = forward.yRot((float) angle);
 			Vec3 origin = queen.position().add(0.0, STAR_SPAWN_HEIGHT, 0.0)
 					.add(direction.scale(STAR_SPAWN_OFFSET));
-			var star = new MagicStarProjectile(AbnormalitieEntityTypes.MAGIC_NORMAL_STAR.get(), level);
-			star.configure(queen, MagicStarProjectile.StarSize.TINY, MagicStarProjectile.StarVariant.A,
-					origin, direction);
-			level.addFreshEntity(star);
+			MagicStarVirtualEntity.fireQueenStar(level, queen, MagicStarVirtualEntity.Mode.QUEEN_NORMAL,
+					MagicStarProjectile.StarSize.TINY, origin, direction);
 		}
 	}
 

@@ -7,6 +7,7 @@ import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
+import com.lowdragmc.photon.client.fx.IEffectExecutor;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObject;
@@ -28,8 +29,6 @@ import org.unitego.lobecorp.mixin.photon.creation.client.EmitterLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.FXObjectLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.ParticleEmitterLeaseAccessor;
 import org.unitego.lobecorp.mixin.photon.creation.client.TimelinePlayerLeaseAccessor;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
 import org.unitego.lobecorp.util.photon.creation.PhotonLeasePrivateResetUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectDefinitionUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonRuntimeCopyUtil;
@@ -51,7 +50,6 @@ public class PhotonRuntimeFactory {
 	// 值不持有作为 key 的 runtime、scene 或其对象，避免弱键经值重新强可达。
 	private static final Map<FXRuntime, Scope> SCOPES = new WeakHashMap<>();
 	private static final ThreadLocal<Integer> COMPILING = ThreadLocal.withInitial(() -> 0);
-	private static final ThreadLocal<Construction> CONSTRUCTION = new ThreadLocal<>();
 	private static final Map<FX, PreparedSourceKey> PREPARED_SOURCES = new WeakHashMap<>();
 	private static final Map<FX, PhotonTemplateProgram> ROOT_PROGRAMS = new WeakHashMap<>();
 	private static final Map<Object, ObjectIdentity> OBJECT_IDENTITIES = new WeakHashMap<>();
@@ -286,7 +284,7 @@ public class PhotonRuntimeFactory {
 	}
 
 	private static Definition compile(FXData source, String key) {
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		COMPILING.set(COMPILING.get() + 1);
 		try {
 			var snapshot = new PhotonFrozenTag(source.serializeNBT(Platform.getFrozenRegistry()));
@@ -301,14 +299,18 @@ public class PhotonRuntimeFactory {
 			return result;
 		} finally {
 			COMPILING.set(COMPILING.get() - 1);
-			definitionNanos += System.nanoTime() - started;
+			if (measurementWindow && started != 0) {
+				definitionNanos += System.nanoTime() - started;
+			}
 		}
 	}
 
 	/// 原生公开入口仍接受可变作者数据；没有显式租约的调用不加入复用池。
 	public static FXRuntime create(FX source, boolean deep, Supplier<FXRuntime> original) {
 		if (MODE == Mode.NATIVE || !deep || COMPILING.get() != 0) {
-			nativeCreates++;
+			if (measurementWindow) {
+				nativeCreates++;
+			}
 			return original.get();
 		}
 		unmanagedCreates++;
@@ -365,7 +367,7 @@ public class PhotonRuntimeFactory {
 	}
 
 	private static FXRuntime construct(Definition definition, @Nullable List<IFXObject> live, Mode mode) {
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		var objects = new ArrayList<IFXObject>();
 		try {
 			for (int i = 0; i < definition.nodes.size(); i++) {
@@ -399,18 +401,11 @@ public class PhotonRuntimeFactory {
 				}
 			}
 			var data = new FXData(objects, definition.timeline.instantiate());
-			var previous = CONSTRUCTION.get();
-			CONSTRUCTION.set(new Construction(data, definition, mode));
-			FXRuntime runtime;
-			try {
-				runtime = new FXRuntime(data);
-			} finally {
-				if (previous == null) {
-					CONSTRUCTION.remove();
-				} else {
-					CONSTRUCTION.set(previous);
-				}
+			if (mode == Mode.INDEXED || mode == Mode.HYBRID) {
+				IPhotonRuntimeCreationAccess.LayoutInput.class.cast(data)
+						.lobecorp$setLayout(current -> indexedMap(definition, mode, current));
 			}
+			var runtime = new FXRuntime(data);
 			SCOPES.put(runtime, new Scope(definition, mode));
 			createdRuntimes++;
 
@@ -431,22 +426,18 @@ public class PhotonRuntimeFactory {
 			objects.forEach(object -> object.remove(true));
 			throw failure;
 		} finally {
-			long elapsed = System.nanoTime() - started;
-			instanceNanos += elapsed;
-			maxInstanceNanos = Math.max(maxInstanceNanos, elapsed);
-			if (measurementWindow) {
+			if (measurementWindow && started != 0) {
+				long elapsed = System.nanoTime() - started;
+				instanceNanos += elapsed;
+				maxInstanceNanos = Math.max(maxInstanceNanos, elapsed);
 				windowMaxInstanceNanos = Math.max(windowMaxInstanceNanos, elapsed);
 			}
 		}
 	}
 
-	public static @Nullable Map<UUID, IFXObject> indexedMap(FXData data, Map<UUID, IFXObject> current) {
-		var construction = CONSTRUCTION.get();
-		if (construction == null || construction.data != data || construction.mode != Mode.INDEXED && construction.mode != Mode.HYBRID) {
-			return null;
-		}
-		var result = new PhotonIndexedObjectMap(construction.definition.layout);
-		if (construction.mode == Mode.HYBRID) {
+	private static Map<UUID, IFXObject> indexedMap(Definition definition, Mode mode, Map<UUID, IFXObject> current) {
+		var result = new PhotonIndexedObjectMap(definition.layout);
+		if (mode == Mode.HYBRID) {
 			// putAll 会物化，逐项装载才能保留数组布局。
 			//noinspection UseBulkOperation
 			current.forEach(result::put);
@@ -677,7 +668,7 @@ public class PhotonRuntimeFactory {
 						controller == null ? null : controller.id()));
 			} catch (IOException | RuntimeException invalid) {
 				preparedProjectFallbacks++;
-				Lobecorp.LOGGER.debug("项目子视图保留动态准备：{} / {}", parent.key, target, invalid);
+				Lobecorp.LOGGER.debug("Keeping dynamic preparation for project subview: {} / {}", parent.key, target, invalid);
 			}
 		}
 
@@ -839,7 +830,7 @@ public class PhotonRuntimeFactory {
 	private static void resetRuntime(Definition definition, FXRuntime runtime,
 	                                 @Nullable List<IFXObject> live, Mode mode) {
 		ensureCurrent(definition);
-		long started = System.nanoTime();
+		long started = measurementWindow ? System.nanoTime() : 0;
 		var originalMap = runtime.objects;
 		try {
 			if (mode == Mode.HYBRID) {
@@ -859,75 +850,16 @@ public class PhotonRuntimeFactory {
 			if (actors.size() != definition.nodes.size() || runtime.objects.size() != actors.size() + 1) {
 				throw new IllegalStateException("动态修改后的对象树不可按原布局复位。");
 			}
-			for (var actor : actors) {
-				if (actor instanceof FXObject object) {
-					((FXObjectLeaseAccessor) object).lobecorp$setLeaseExecutor(null);
-					object.setSceneInternal(null);
-				}
-				actor.transform().parent(null, false);
-				actor.transform().destroy();
-			}
-			runtime.root.transform()._setInternalChildID(new ArrayList<>());
-			for (int i = 0; i < actors.size(); i++) {
-				var actor = actors.get(i);
-				resetActor(actor);
-				var current = live == null ? null : live.get(i);
-				if (current != null && !(current instanceof PhotonNamedController)) {
-					definition.nodes.get(i).initializeFrom(current, actor);
-				} else {
-					definition.nodes.get(i).initialize(actor);
-					if (current != null) {
-						PhotonRuntimeCopyUtil.copyBase(current, actor);
-					}
-				}
-				if (definition.projectTarget != null) {
-					if (actor.id().equals(definition.projectTarget)) {
-						actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
-						actor.transform().localPosition(new Vector3f());
-						if (!definition.includeChildren) {
-							actor.transform()._setInternalChildID(new ArrayList<>());
-						}
-					} else if (definition.addedController && actor instanceof PhotonNamedController) {
-						actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
-						actor.transform()._setInternalChildID(new ArrayList<>());
-					}
-				}
-				actor.reset();
-			}
-			resetActor(runtime.root);
-			runtime.root.reset();
-			runtime.root.setName("root");
-			runtime.root.transform()._setInternalID(FXRuntime.ROOT_UUID);
-			runtime.root.transform()._setInternalParentID(null);
-			runtime.root.transform().localPosition(new Vector3f());
-			runtime.root.transform().localRotation(new Quaternionf());
-			runtime.root.transform().localScale(new Vector3f(1));
+			detachActorsForReset(runtime, actors);
+			reinitializeActorsForReset(definition, actors, live);
+			resetRootActor(runtime);
 			if (!(runtime instanceof IPhotonRuntimeCreationAccess access)) {
 				throw new IllegalStateException("运行时缺少完整复位桥接。");
 			}
 			access.lobecorp$resetCreationState(new FXData(actors, definition.timeline.instantiate()));
 			runtime.setRate(1);
 			access.lobecorp$restoreCreationCallbacks();
-			if (mode == Mode.HYBRID) {
-				// 普通 clear 会永久物化；独占租约复位恢复同一张 Map 的数组布局。
-				((PhotonIndexedObjectMap) originalMap).resetForLease();
-			} else {
-				runtime.objects.clear();
-			}
-
-			runtime.addSceneObjectInternal(runtime.root);
-			for (var actor : actors) {
-				runtime.addSceneObjectInternal(actor);
-			}
-			for (var actor : actors) {
-				actor.setScene(runtime);
-			}
-			for (var actor : actors) {
-				if (actor.transform().parent() == null) {
-					actor.transform().parent(runtime.root.transform(), false);
-				}
-				actor.transform().rebuildChildOrder();
-			}
+			reattachResetScene(runtime, actors, originalMap, mode);
 			if (mode == Mode.HYBRID) {
 				if (((PhotonIndexedObjectMap) originalMap).isMaterialized()) {
 					hybridLayoutFallbacks++;
@@ -940,15 +872,92 @@ public class PhotonRuntimeFactory {
 			SCOPES.put(runtime, new Scope(definition, mode));
 		} catch (RuntimeException | Error failure) {
 			resetFailures++;
-			Lobecorp.LOGGER.warn("特效租约复位失败，退役后重新创建：{}", definition.key, failure);
+			Lobecorp.LOGGER.warn("Effect lease reset failed; retiring and recreating it: {}", definition.key, failure);
 			throw failure;
 		} finally {
-			long elapsed = System.nanoTime() - started;
-			resetNanos += elapsed;
-			maxResetNanos = Math.max(maxResetNanos, elapsed);
-			if (measurementWindow) {
+			if (measurementWindow && started != 0) {
+				long elapsed = System.nanoTime() - started;
+				resetNanos += elapsed;
+				maxResetNanos = Math.max(maxResetNanos, elapsed);
 				windowMaxResetNanos = Math.max(windowMaxResetNanos, elapsed);
 			}
+		}
+	}
+
+	private static void detachActorsForReset(FXRuntime runtime, List<IFXObject> actors) {
+		for (var actor : actors) {
+			if (actor instanceof FXObject object) {
+				((FXObjectLeaseAccessor) object).lobecorp$setLeaseExecutor(null);
+				object.setSceneInternal(null);
+			}
+			actor.transform().parent(null, false);
+			actor.transform().destroy();
+		}
+		runtime.root.transform()._setInternalChildID(new ArrayList<>());
+	}
+
+	private static void reinitializeActorsForReset(Definition definition, List<IFXObject> actors,
+	                                               @Nullable List<IFXObject> live) {
+		for (int i = 0; i < actors.size(); i++) {
+			var actor = actors.get(i);
+			resetActor(actor);
+			var current = live == null ? null : live.get(i);
+			if (current != null && !(current instanceof PhotonNamedController)) {
+				definition.nodes.get(i).initializeFrom(current, actor);
+			} else {
+				definition.nodes.get(i).initialize(actor);
+				if (current != null) {
+					PhotonRuntimeCopyUtil.copyBase(current, actor);
+				}
+			}
+			if (definition.projectTarget != null) {
+				if (actor.id().equals(definition.projectTarget)) {
+					actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
+					actor.transform().localPosition(new Vector3f());
+					if (!definition.includeChildren) {
+						actor.transform()._setInternalChildID(new ArrayList<>());
+					}
+				} else if (definition.addedController && actor instanceof PhotonNamedController) {
+					actor.transform()._setInternalParentID(FXRuntime.ROOT_UUID);
+					actor.transform()._setInternalChildID(new ArrayList<>());
+				}
+			}
+			actor.reset();
+		}
+	}
+
+	private static void resetRootActor(FXRuntime runtime) {
+		resetActor(runtime.root);
+		runtime.root.reset();
+		runtime.root.setName("root");
+		runtime.root.transform()._setInternalID(FXRuntime.ROOT_UUID);
+		runtime.root.transform()._setInternalParentID(null);
+		runtime.root.transform().localPosition(new Vector3f());
+		runtime.root.transform().localRotation(new Quaternionf());
+		runtime.root.transform().localScale(new Vector3f(1));
+	}
+
+	private static void reattachResetScene(FXRuntime runtime, List<IFXObject> actors,
+	                                       Map<UUID, IFXObject> originalMap, Mode mode) {
+		if (mode == Mode.HYBRID) {
+			// 普通 clear 会永久物化；独占租约复位恢复同一张 Map 的数组布局。
+			((PhotonIndexedObjectMap) originalMap).resetForLease();
+		} else {
+			runtime.objects.clear();
+		}
+
+		runtime.addSceneObjectInternal(runtime.root);
+		for (var actor : actors) {
+			runtime.addSceneObjectInternal(actor);
+		}
+		for (var actor : actors) {
+			actor.setScene(runtime);
+		}
+		for (var actor : actors) {
+			if (actor.transform().parent() == null) {
+				actor.transform().parent(runtime.root.transform(), false);
+			}
+			actor.transform().rebuildChildOrder();
 		}
 	}
 
@@ -1227,9 +1236,6 @@ public class PhotonRuntimeFactory {
 	private record CachedDefinition(WeakReference<FXData> data, Definition definition) {
 	}
 
-	private record Construction(FXData data, Definition definition, Mode mode) {
-	}
-
 	private record PoolKey(Definition definition, Object world, long generation, Mode mode) {
 	}
 
@@ -1348,6 +1354,7 @@ public class PhotonRuntimeFactory {
 		private final @Nullable PhotonRuntimePool.Lease pooled;
 		private final long generation;
 		private boolean closed;
+		private boolean stoppedForReuse;
 
 		private Lease(@Nullable FXRuntime fresh, @Nullable PhotonRuntimePool.Lease pooled, long generation) {
 			this.fresh = fresh;
@@ -1370,14 +1377,41 @@ public class PhotonRuntimeFactory {
 			return pooled == null ? Objects.requireNonNull(fresh) : pooled.runtime();
 		}
 
+		public void emit(IEffectExecutor executor) {
+			var value = runtime();
+			stoppedForReuse = false;
+			value.emit(executor);
+		}
+
+		public void stopForReuse() {
+			var value = runtime();
+			if (stoppedForReuse) {
+				return;
+			}
+
+			stoppedForReuse = true;
+			try {
+				if (pooled == null) {
+					value.destroy(true);
+				} else {
+					pooled.stopForReuse();
+				}
+			} catch (RuntimeException | Error failure) {
+				stoppedForReuse = false;
+				throw failure;
+			}
+		}
+
 		public void close(boolean force) {
 			if (closed) {
 				return;
 			}
 			closed = true;
-			if (pooled != null) {
+			if (pooled != null && stoppedForReuse) {
+				pooled.releaseStopped();
+			} else if (pooled != null) {
 				POOL.release(pooled, force);
-			} else if (fresh != null) {
+			} else if (fresh != null && !stoppedForReuse) {
 				fresh.destroy(force);
 			}
 		}

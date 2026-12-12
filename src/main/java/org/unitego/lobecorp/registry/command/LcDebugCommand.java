@@ -11,7 +11,7 @@ import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.debug.LcDebugUtil.Category;
 
 /// 统一调试日志命令；服务端保留管理员权限，客户端仅开发环境本地生效。
-public class LcDebugCommand {
+public interface LcDebugCommand {
 	public static void registerServer(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(root(true));
 	}

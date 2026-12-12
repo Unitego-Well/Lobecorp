@@ -17,6 +17,13 @@ public class AnimationHitboxes {
 		return AnimationHitboxRuntime.bind(animation, hitbox, bone, locator, offset, startSeconds, endSeconds);
 	}
 
+	/// 绑定动画命中框，并让长方体尺寸随骨骼世界缩放变化。
+	public static AnimationHitboxBinding bindScaled(LcAnimationInstance animation, HitboxInstance hitbox, String bone,
+	                                                @Nullable String locator, LcTransform offset,
+	                                                double startSeconds, double endSeconds) {
+		return AnimationHitboxRuntime.bind(animation, hitbox, bone, locator, offset, startSeconds, endSeconds, true);
+	}
+
 	public static void tick(ServerLevel level) {
 		AnimationHitboxRuntime.tick(level);
 	}

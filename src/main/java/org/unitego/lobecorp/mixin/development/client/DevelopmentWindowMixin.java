@@ -1,32 +1,44 @@
 package org.unitego.lobecorp.mixin.development.client;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.GpuBackend;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.mojang.logging.LogUtils;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
-import org.spongepowered.asm.mixin.Shadow;
-import net.neoforged.fml.loading.FMLEnvironment;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.client.development.DevelopmentWindowPolicy;
-import com.mojang.logging.LogUtils;
 
 @Mixin(Window.class)
 public abstract class DevelopmentWindowMixin {
-	@Shadow private int width;
-	@Shadow private int height;
-	@Shadow private int x;
-	@Shadow private int y;
-	@Shadow private boolean isResized;
-	@Shadow private boolean focused;
+	@Shadow
+	private int width;
+	@Shadow
+	private int height;
+	@Shadow
+	private int x;
+	@Shadow
+	private int y;
+	@Shadow
+	private boolean isResized;
+	@Shadow
+	private boolean focused;
 
 	@Unique
 	private DevelopmentWindowPolicy lobecorp$windowPolicy;
+	@Unique
+	private boolean lobecorp$verifyBackground;
+	@Unique
+	private boolean lobecorp$observeFocus;
+	@Unique
+	private boolean lobecorp$lastFocused;
 
 	@Inject(method = "createGlfwWindow", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
 	private static void lobecorp$creationHints(int width, int height, String title, long monitor, GpuBackend backend, CallbackInfoReturnable<Long> cir) {
@@ -53,12 +65,25 @@ public abstract class DevelopmentWindowMixin {
 	private void lobecorp$traceWindowCall(String method) {
 		if (Boolean.getBoolean("lobecorp.developmentWindowTrace")) {
 			LogUtils.getLogger().info("event=window-call method={} actual={}x{} position={},{}", method,
-					width, height, x, y, new Throwable("测试窗口调用来源"));
+					width, height, x, y, new Throwable("Development window call origin"));
 		}
 	}
 
 	@Inject(method = "updateFullscreenIfChanged", at = @At("RETURN"))
 	private void lobecorp$verifyVisible(CallbackInfo ci) {
+		if (lobecorp$verifyBackground) {
+			var handle = ((Window) (Object) this).handle();
+			if (GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_VISIBLE) == GLFW.GLFW_TRUE) {
+				DevelopmentWindowPolicy.verifyBackground(handle);
+				lobecorp$verifyBackground = false;
+				lobecorp$observeFocus = true;
+				lobecorp$lastFocused = focused;
+			}
+		}
+		if (lobecorp$observeFocus && focused != lobecorp$lastFocused) {
+			lobecorp$lastFocused = focused;
+			LogUtils.getLogger().info("event=background-focus focused={} pid={}", focused, ProcessHandle.current().pid());
+		}
 		if (lobecorp$windowPolicy != null) {
 			lobecorp$windowPolicy.verifyVisible(((Window) (Object) this).handle());
 		}
@@ -68,6 +93,7 @@ public abstract class DevelopmentWindowMixin {
 	private void lobecorp$initializeWindow(CallbackInfo ci) {
 		if (!FMLEnvironment.isProduction()) {
 			var window = (Window) (Object) this;
+			lobecorp$verifyBackground = DevelopmentWindowPolicy.backgroundMode();
 			lobecorp$windowPolicy = DevelopmentWindowPolicy.install(window.handle(), window.isFullscreen());
 			if (DevelopmentWindowPolicy.nativeCreated(window.handle())) {
 				try (var stack = MemoryStack.stackPush()) {

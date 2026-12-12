@@ -1,16 +1,9 @@
 package org.unitego.lobecorp.util.photon.creation;
 
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedMap;
 
-import java.util.AbstractMap;
-import java.util.ArrayList;
-import java.util.ConcurrentModificationException;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Random;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,12 +44,12 @@ public class PhotonIndexedMapTest {
 			actual.put(key, key.toString());
 			equivalent(expected, actual);
 		}
-		var a = actual.entrySet().iterator();
-		var e = expected.entrySet().iterator();
+		var actualIterator = actual.entrySet().iterator();
+		var expectedIterator = expected.entrySet().iterator();
 		for (int index = 0; index < 30; index++) {
-			assertEquals(e.next(), a.next());
-			e.remove();
-			a.remove();
+			assertEquals(expectedIterator.next(), actualIterator.next());
+			expectedIterator.remove();
+			actualIterator.remove();
 		}
 		equivalent(expected, actual);
 		assertEquals(0, actual.materializationCount());
@@ -376,12 +369,12 @@ public class PhotonIndexedMapTest {
 					case 1 -> map.computeIfAbsent(keys.getLast(), _ -> "unused");
 					case 2 -> map.computeIfPresent(keys.getLast(), (_, _) -> "after");
 					case 3 -> map.merge(keys.getLast(), "after", String::concat);
-					case 4 -> map.putAll(Map.of(keys.getLast(), "after"));
+					case 4 -> map.put(keys.getLast(), "after");
 					case 5 -> map.computeIfAbsent(new UUID(99, 99), _ -> null);
 				}
 			}
 
-			assertTrue(actual.isMaterialized());
+			assertEquals(operation != 4, actual.isMaterialized());
 			ai.remove();
 			ei.remove();
 			while (ei.hasNext()) {

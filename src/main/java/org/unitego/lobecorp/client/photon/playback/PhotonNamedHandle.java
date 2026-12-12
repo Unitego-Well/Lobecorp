@@ -27,6 +27,7 @@ public class PhotonNamedHandle {
 	private boolean durationOverride;
 	private double controlledPosition;
 	private boolean disposed;
+
 	public PhotonNamedHandle(Definition definition, double authoredDuration, long order, double requestedDuration,
 	                         boolean loop, boolean controlled, Map<String, List<Float>> inputs) {
 		this(definition, definition.id(), authoredDuration, order, requestedDuration, loop, controlled, inputs);
@@ -57,7 +58,9 @@ public class PhotonNamedHandle {
 				? definition.autoDuration() ? authoredDuration : definition.duration() : parameterDuration(parameters);
 
 		if (!Double.isFinite(requestedDuration) || requestedDuration < 0 && requestedDuration != -1) {
-			throw new IllegalArgumentException("命名播放请求时长无效。");
+			durationOverride = controlled;
+			duration = controlled ? definition.autoDuration() ? authoredDuration : definition.duration()
+					: parameterDuration(parameters);
 		}
 
 		clock = new PhotonPlaybackClock(duration, !controlled && loop);
@@ -101,11 +104,15 @@ public class PhotonNamedHandle {
 	}
 
 	public void parameters(Map<String, List<Float>> changes) {
-		requireCurrent();
+		if (disposed || changes == null) {
+			return;
+		}
 		var values = new LinkedHashMap<>(parameters);
 		values.putAll(validate(changes));
 		double duration = durationOverride ? clock.duration() : parameterDuration(values);
-		validateDuration(duration);
+		if (!validateDuration(duration)) {
+			return;
+		}
 		parameters.clear();
 		parameters.putAll(values);
 
@@ -115,27 +122,35 @@ public class PhotonNamedHandle {
 	}
 
 	public void duration(double value) {
-		requireCurrent();
-		validateDuration(value);
+		if (disposed || !validateDuration(value)) {
+			return;
+		}
 		clock.duration(value);
 		durationOverride = true;
 	}
 
 	public void follow(String target, PhotonNamedHandle source, String parameter) {
-		requireCurrent();
-
-		if (source == this) {
-			throw new IllegalArgumentException("形参不能跟随同一播放句柄。");
+		if (disposed || source == null || source.disposed() || source == this) {
+			return;
 		}
 
-		var targetDefinition = parameterDefinition(target);
-		var sourceDefinition = source.parameterDefinition(parameter);
-		targetDefinition.coerce(source.parameters.get(sourceDefinition.id()));
+		var targetDefinition = parameterIndex.get(target);
+		var sourceDefinition = source.parameterIndex.get(parameter);
+		if (targetDefinition == null || sourceDefinition == null) {
+			return;
+		}
+		try {
+			targetDefinition.coerce(source.parameters.get(sourceDefinition.id()));
+		} catch (IllegalArgumentException invalid) {
+			return;
+		}
 		following.put(targetDefinition.id(), new Follow(new WeakReference<>(source), sourceDefinition.id()));
 	}
 
 	public double advance(double ticks) {
-		requireCurrent();
+		if (disposed) {
+			return position(0);
+		}
 		refreshFollowing();
 		double previous = controlled ? controlledPosition : clock.advance(ticks);
 		freezeEndedValues();
@@ -143,10 +158,8 @@ public class PhotonNamedHandle {
 	}
 
 	public void drive(double position) {
-		requireCurrent();
-
-		if (!controlled || !Double.isFinite(position) || position < 0 || position > 1) {
-			throw new IllegalArgumentException("受控命名播放位置无效。");
+		if (disposed || !controlled || !Double.isFinite(position) || position < 0 || position > 1) {
+			return;
 		}
 
 		controlledPosition = position;
@@ -154,10 +167,8 @@ public class PhotonNamedHandle {
 	}
 
 	public void completeControlled() {
-		requireCurrent();
-
-		if (!controlled) {
-			throw new IllegalStateException("该播放不是受控子片段。");
+		if (disposed || !controlled) {
+			return;
 		}
 
 		controlledPosition = 1;
@@ -231,8 +242,15 @@ public class PhotonNamedHandle {
 		var result = new LinkedHashMap<UUID, List<Float>>();
 
 		for (var entry : values.entrySet()) {
-			var parameter = parameterDefinition(entry.getKey());
-			result.put(parameter.id(), parameter.coerce(entry.getValue()));
+			var parameter = parameterIndex.get(entry.getKey());
+			if (parameter == null || entry.getValue() == null) {
+				continue;
+			}
+			try {
+				result.put(parameter.id(), parameter.coerce(entry.getValue()));
+			} catch (IllegalArgumentException invalid) {
+				continue;
+			}
 		}
 
 		return result;
@@ -263,16 +281,8 @@ public class PhotonNamedHandle {
 		return values.get(parameter.id()).getFirst();
 	}
 
-	private void validateDuration(double value) {
-		if (!Double.isFinite(value) || value < 0 || !controlled && clock.looping() && value == 0) {
-			throw new IllegalArgumentException("命名播放时长无效。");
-		}
-	}
-
-	private void requireCurrent() {
-		if (disposed) {
-			throw new IllegalStateException("命名播放句柄已释放。");
-		}
+	private boolean validateDuration(double value) {
+		return Double.isFinite(value) && value >= 0 && (controlled || !clock.looping() || value != 0);
 	}
 
 	private record Follow(WeakReference<PhotonNamedHandle> source, UUID parameter) {

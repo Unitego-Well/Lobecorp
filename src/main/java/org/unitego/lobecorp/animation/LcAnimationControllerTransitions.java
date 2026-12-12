@@ -2,6 +2,10 @@ package org.unitego.lobecorp.animation;
 
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Set;
 
 /// 动画控制器过渡配置与运行状态的 Mixin 桥接契约。
 public interface LcAnimationControllerTransitions<T extends GeoAnimatable> {
@@ -59,4 +63,10 @@ public interface LcAnimationControllerTransitions<T extends GeoAnimatable> {
 	void lobecorp$setControllerTransitionPaused(boolean paused);
 
 	int lobecorp$getAnimationTriggerRevision();
+
+	int lobecorp$getMovementTransitionTicks();
+
+	AnimationController<T> lobecorp$setMovementTransition(int ticks, Set<RawAnimation> animations);
+
+	boolean lobecorp$isMovementAnimation(@Nullable RawAnimation animation);
 }

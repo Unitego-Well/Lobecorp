@@ -6,7 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextElement;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
-import org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys;
 
 import java.util.List;
 import java.util.Map;
@@ -14,8 +14,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.NEW;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.VALUE;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.NEW;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.VALUE;
 
 /// 表单逐字段复制原 NBT 类型，未知复合数据保留；不以摘要重建参数、绑定或规则。
 public class PhotonNamedEntryFields {

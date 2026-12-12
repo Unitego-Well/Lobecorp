@@ -8,7 +8,7 @@ import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
+import java.util.Map;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
 
 /// 公共姿态使用格和向前 +Z；这里只转换 GeckoLib 5.5.2 的动画增量字段。
@@ -41,33 +41,24 @@ public class LcAnimationBoneAdapter {
 		}
 
 		float partialTick = renderPassInfo.getOrDefaultGeckolibData(DataTickets.PARTIAL_TICK, 1F);
-		var pose = LcClientAnimations.visualPoseForEntity(id.intValue(), partialTick);
-		if (pose == null) {
-			return false;
-		}
-
-		var beam = LcClientAnimations.snapshotForEntity(id.intValue(), value -> TheQueenOfHatredAnimationDefinitions.isBeam(value.definitionId()));
-		if (beam != null) {
-			float weight = beamWeight(beam, partialTick);
-			apply(pose, snapshots, weight);
-		} else {
-			apply(pose, snapshots);
-		}
-		return true;
+		return LcClientAnimations.applyEntityLayers(id.intValue(), partialTick, renderPassInfo, snapshots);
 	}
 
-	private static float beamWeight(LcAnimationSnapshot beam, float partialTick) {
-		return (float) LcClientAnimations.beamPoseWeight(beam.ownerEntityId(), partialTick);
-	}
-
-	private static void apply(LcSkeletalPose pose, BoneSnapshots snapshots, float weight) {
+	protected static void apply(LcSkeletalPose pose, BoneSnapshots snapshots, float layerWeight, Map<String, Double> weights) {
 		pose.bones().forEach((name, transform) -> snapshots.get(name).ifPresent(snapshot -> {
+			float weight = layerWeight * weights.getOrDefault(name, 1.0).floatValue();
+			if (weight <= 0) {
+				return;
+			}
 			var position = transform.position();
 			var angles = pose.rotationAngles(name);
 			var scale = transform.scale();
-			var rotation = new Quaternionf().rotationZYX(snapshot.getRotZ(), snapshot.getRotY(), snapshot.getRotX())
-					.slerp(new Quaternionf().rotationZYX((float) -angles.z, (float) angles.y, (float) -angles.x), weight)
-					.getEulerAnglesZYX(new Vector3f());
+			var rotation = new Vector3f((float) -angles.x, (float) angles.y, (float) -angles.z);
+			if (weight != 1) {
+				new Quaternionf().rotationZYX(snapshot.getRotZ(), snapshot.getRotY(), snapshot.getRotX())
+						.slerp(new Quaternionf().rotationZYX(rotation.z, rotation.y, rotation.x), weight)
+						.getEulerAnglesZYX(rotation);
+			}
 			snapshot.setTranslation(Mth.lerp(weight, snapshot.getTranslateX(), (float) (position.x * MODEL_UNITS_PER_BLOCK)),
 					Mth.lerp(weight, snapshot.getTranslateY(), (float) (position.y * MODEL_UNITS_PER_BLOCK)),
 					Mth.lerp(weight, snapshot.getTranslateZ(), (float) (-position.z * MODEL_UNITS_PER_BLOCK)));
@@ -78,7 +69,7 @@ public class LcAnimationBoneAdapter {
 	}
 
 	public static void apply(LcSkeletalPose pose, BoneSnapshots snapshots) {
-		apply(pose, snapshots, 1);
+		apply(pose, snapshots, 1, Map.of());
 	}
 
 }

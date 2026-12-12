@@ -83,7 +83,7 @@ public class PhotonSubmissionDiagnostics {
 
 	/// 关闭时基准 Mixin 不注入；生产路径不读取该属性，也不改变提交缓冲。
 	public static boolean probesRequested() {
-		return Boolean.parseBoolean(System.getProperty(PROBES_PROPERTY, "true"));
+		return Boolean.getBoolean(PROBES_PROPERTY);
 	}
 
 	public static String probeState() {

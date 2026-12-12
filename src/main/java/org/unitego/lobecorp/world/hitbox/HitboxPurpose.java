@@ -5,5 +5,6 @@ public enum HitboxPurpose {
 	/// 会产生伤害的判断框。
 	DAMAGE,
 	/// 只进行目标检测的判断框。
-	DETECTION
+	DETECTION,
+	MELEE
 }

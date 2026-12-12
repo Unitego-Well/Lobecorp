@@ -5,11 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientPose;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
-import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
-import com.zhongbai233.bench.api.neoforge.client.BenchPoseHold;
+import com.zhongbai233.bench.api.neoforge.client.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -19,6 +15,8 @@ import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -98,7 +96,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 			int z = gridOrigin.getZ() + index / columns * GRID_SPACING;
 			int ownerIndex = index;
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:corpse-random100:" + context.seed() + ":" + index)
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					.getBytes(StandardCharsets.UTF_8));
 			specs.add(new BenchServerWorkload.Spec(uuid, x, z, 0, level -> {
 				var type = ownerType(ownerIndex);
 				var owner = type.create(level, EntitySpawnReason.COMMAND);
@@ -162,7 +160,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		workload.audit(context);
 		requireSynced(context);
-		BenchSpark.capture(context, "corpse-random100-profile.txt");
+		BenchSpark.capture(context, "corpse-random100.sparkprofile");
 		if (++warmupTicks < LobecorpBenchConfig.WARMUP_TICKS) {
 			return BenchClientStepResult.CONTINUE;
 		}
@@ -192,7 +190,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 		BenchWindow.ensure(context.minecraft().getWindow().handle());
 		workload.audit(context);
 		requireSynced(context);
-		BenchSpark.capture(context, "corpse-random100-profile.txt");
+		BenchSpark.capture(context, "corpse-random100.sparkprofile");
 		context.metrics().record(LOADED_CORPSES, workload.synced(context));
 		context.metrics().record(SERVER_CORPSES, workload.serverPresent());
 		if (!measureComplete) {
@@ -207,7 +205,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}
@@ -314,7 +312,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 		value.addProperty("gpu_seconds", GPU_SECONDS);
 		value.addProperty("entity_sync_timeout_ticks", LobecorpBenchConfig.entitySyncTimeoutTicks());
 		value.addProperty("spark_save_timeout_ticks", LobecorpBenchConfig.sparkSaveTimeoutTicks());
-		value.addProperty("spark_artifact", "artifacts/spark/corpse-random100-profile.txt");
+		value.addProperty("spark_artifact", "artifacts/spark/corpse-random100.sparkprofile");
 		value.addProperty("render_note",
 				"Only Sweeper owners use the frozen corpse mesh; other owner types render through the original renderer fallback path");
 		var window = context.minecraft().getWindow().handle();
@@ -347,7 +345,7 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 			if (!value.get("cleanup_complete").getAsBoolean()) {
 				throw new IllegalStateException("随机尸体100环境探针清理未完成，详见环境制品");
 			}
-		} catch (java.io.IOException exception) {
+		} catch (IOException exception) {
 			throw new IllegalStateException("无法保存随机尸体100基准环境", exception);
 		} finally {
 			environment = null;

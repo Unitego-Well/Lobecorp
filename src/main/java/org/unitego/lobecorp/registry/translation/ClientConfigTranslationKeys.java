@@ -5,6 +5,8 @@ import static org.unitego.lobecorp.registry.translation.TranslationRegistry.regi
 public interface ClientConfigTranslationKeys {
 	String HUD_STYLE_PREFIX = "lobecorp.configuration.client.hud.style.";
 	String CORPSE_BATCH = register("lobecorp.configuration.client.corpseBatch", "Batch frozen corpse models", "批量绘制冻结尸体");
+	String MERGE_ATTRIBUTE_TOOLTIPS = register("lobecorp.configuration.client.mergeAttributeTooltips",
+			"Merge item attribute tooltips", "合并物品属性提示");
 	String HUD_STYLE_DEFAULT = register("lobecorp.configuration.client.hud.style.default", "Default", "默认");
 	String HUD_STYLE_VANILLA = register("lobecorp.configuration.client.hud.style.vanilla", "Vanilla", "原版");
 	String HUD_STYLE_NEW = register("lobecorp.configuration.client.hud.style.new", "new", "new");
@@ -37,6 +39,7 @@ public interface ClientConfigTranslationKeys {
 	String DAMAGE_PARTICLES_MAX_ACTIVE = register("lobecorp.configuration.client.damageParticles.maxActive", "Maximum active particles", "活跃粒子上限");
 	String DAMAGE_PARTICLES_POOL_CAPACITY = register("lobecorp.configuration.client.damageParticles.poolCapacity", "Pool capacity", "空闲池容量");
 	String DAMAGE_PARTICLES_APPEARANCE = register("lobecorp.configuration.client.damageParticles.appearance", "Appearance", "外观");
+	String DAMAGE_PARTICLES_SHOW_TYPE_ICON = register("lobecorp.configuration.client.damageParticles.showTypeIcon", "Show damage type icons", "显示伤害类型图标");
 	String DAMAGE_PARTICLES_OUTLINE_COLOR = register("lobecorp.configuration.client.damageParticles.outlineColor", "Outline ARGB color", "描边ARGB颜色");
 	String VISUAL_QUALITY = register("lobecorp.configuration.client.visualQuality", "Visual quality", "视觉质量");
 	String VISUAL_QUALITY_ANIMATIONS = register("lobecorp.configuration.client.visualQuality.animations", "Animations", "动画");
@@ -47,15 +50,6 @@ public interface ClientConfigTranslationKeys {
 	String VISUAL_QUALITY_FAR_SAMPLE_FPS = register("lobecorp.configuration.client.visualQuality.farSampleFps", "Far sample FPS", "远距离采样帧率");
 	String VISUAL_QUALITY_EXEMPT_ENTITIES = register("lobecorp.configuration.client.visualQuality.exemptEntities", "Exempt entities", "排除的实体");
 	String VISUAL_QUALITY_EXEMPT_CONTROLLERS = register("lobecorp.configuration.client.visualQuality.exemptControllers", "Exempt controllers", "排除的控制器");
-	String VISUAL_QUALITY_MODELS = register("lobecorp.configuration.client.visualQuality.models", "Models", "模型");
-	String VISUAL_QUALITY_MEDIUM_CUBE_DETAIL_SIZE = register("lobecorp.configuration.client.visualQuality.mediumCubeDetailSize", "Medium detail size", "中距离细节尺寸");
-	String VISUAL_QUALITY_FAR_CUBE_DETAIL_SIZE = register("lobecorp.configuration.client.visualQuality.farCubeDetailSize", "Far detail size", "远距离细节尺寸");
-	String VISUAL_QUALITY_MINIMUM_ENTITY_CUBES = register("lobecorp.configuration.client.visualQuality.minimumEntityCubes", "Minimum cube count", "最小立方体数量");
-	String VISUAL_QUALITY_EXEMPT_MODELS = register("lobecorp.configuration.client.visualQuality.exemptModels", "Exempt models", "排除的模型");
-	String VISUAL_QUALITY_CACHE = register("lobecorp.configuration.client.visualQuality.cache", "Cache", "缓存");
-	String VISUAL_QUALITY_CACHE_ENTRIES = register("lobecorp.configuration.client.visualQuality.cacheEntries", "Cache entries", "缓存条目上限");
-	String VISUAL_QUALITY_CACHE_MI_B = register("lobecorp.configuration.client.visualQuality.cacheMiB", "Cache budget in MiB", "缓存预算（MiB）");
-	String VISUAL_QUALITY_MAX_BAKES_PER_FRAME = register("lobecorp.configuration.client.visualQuality.maxBakesPerFrame", "Bakes per frame", "每帧烘焙上限");
 	String VISUAL_QUALITY_DISTANCE_HYSTERESIS = register("lobecorp.configuration.client.visualQuality.distanceHysteresis", "Distance hysteresis", "距离迟滞");
 
 	static String path(String key) {

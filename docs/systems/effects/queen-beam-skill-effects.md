@@ -58,7 +58,7 @@
 
 上半身 `up_body` 在代码姿态修饰器中按 `q.head_x_rotation` 俯仰，双臂和法杖随父骨骼一起转动。先绕实体本地 X 轴俯仰，再叠加资源侧身姿态。头部是否追加原生俯仰依据已安装代码动画判断，不依赖特效是否创建成功；普通头部左右转向保留。客户端资源覆盖继续合并代码明确拥有的骨骼绝对结果。女皇专属的纯 aimPose 由两端共享：客户端近距每个渲染帧先采样本地动作曲线，再叠加插值的瞄准俯仰，避免整个 up_body 被服务端每 tick 的姿态覆盖。本地显示时钟不随每份网络快照重新起算；播放版本、暂停或速度变化时校正。其他服务端行为回调仍不在客户端执行。
 
-服务端完整资源副本位于 `data/lobecorp/animation/models/entity/the_queen_of_hatred.geo.json` 和 `data/lobecorp/animation/animations/entity/the_queen_of_hatred.animation.json`；本轮正文与 assets 原文件一致。修改骨架或 aim/aim2 时须同步维护 data 副本，原客户端资产和 Photon 工程未改写。
+服务端完整资源副本位于 `data/lobecorp/geckolib/models/entity/the_queen_of_hatred.geo.json` 和 `data/lobecorp/geckolib/animations/entity/the_queen_of_hatred.animation.json`；本轮正文与 assets 原文件一致。修改骨架或 aim/aim2 时须同步维护 data 副本，原客户端资产和 Photon 工程未改写。
 
 [客户端 tick 入口](../../../src/main/java/org/unitego/lobecorp/events/client/ClientRuntimeEvents.java)更新播放实例，登录、退出、客户端世界卸载清理集合。动画消失、来源实体失效或宿主 generation 变化时立即清理。已经清除或加载失败的动画 UUID 不逐 tick 重建特效；该动画移除后释放此记录，新施放使用新 UUID。两个技能仍不发送旧 QUEEN_LASER/QUEEN_CHANNEL_LASER 粒子。
 

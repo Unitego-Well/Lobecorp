@@ -35,13 +35,15 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.*;
 import org.unitego.lobecorp.conductor.control.ConductorWork;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
-import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.util.animation.LcAnimationControllerUtil;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -88,10 +90,13 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	/// 脱离战斗后开始使用生物质回血的延迟 tick
 	private static final int BIOMASS_HEAL_COMBAT_DELAY_TICKS = 2 * TICKS_PER_SECOND;
 	private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
+	private final LcMovementAnimationController movement = new LcMovementAnimationController();
 	private final SweeperAi ai = SweeperAi.create(this);
 	private long lastCombatGameTime;
+	private @Nullable HitboxEffectContext meleeContact;
 	@Nullable
 	private Entity entityTarget;
+
 	public Sweeper(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
 		setPathfindingMalus(PathType.LAVA, -1);
@@ -116,8 +121,8 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	@Override
 	protected void playStepSound(BlockPos position, BlockState state) {
-		if (level() instanceof ServerLevel) {
-			playSound(SweeperSoundEvents.SWEEPER_MOVE.get(), 0.65F, 1);
+		if (level() instanceof ServerLevel level && !isSilent()) {
+			CombatPresentationPayload.send(level, Kind.SWEEPER_STEP, position());
 		}
 	}
 
@@ -131,31 +136,31 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	/// 当前变种
 	public SweeperVariant getVariant() {
-		return SweeperVariant.values()[Math.floorMod(getEntityData().get(DATA_VARIANT), SweeperVariant.values().length)];
+		return SweeperVariant.byStoredId(getEntityData().get(DATA_VARIANT));
 	}
 
 	public void setVariant(SweeperVariant variant) {
-		getEntityData().set(DATA_VARIANT, variant.ordinal());
+		getEntityData().set(DATA_VARIANT, variant.wireId());
 	}
 
 	/// 生成时随机分配变种
 	@Override
 	public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnReason, @Nullable SpawnGroupData groupData) {
-		setVariant(SweeperVariant.values()[level.getRandom().nextInt(SweeperVariant.values().length)]);
+		setVariant(SweeperVariant.byStoredId(level.getRandom().nextInt(SweeperVariant.variantCount())));
 		return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
-		setVariant(SweeperVariant.values()[Math.floorMod(input.read("Variant", Codec.INT).orElse(0), SweeperVariant.values().length)]);
+		setVariant(SweeperVariant.byStoredId(input.read("Variant", Codec.INT).orElse(0)));
 		setBiomass(input.read(BIOMASS_SAVE_KEY, Codec.FLOAT).orElse(0.0F));
 	}
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
-		output.store("Variant", Codec.INT, getVariant().ordinal());
+		output.store("Variant", Codec.INT, getVariant().wireId());
 		output.store(BIOMASS_SAVE_KEY, Codec.FLOAT, getBiomass());
 	}
 
@@ -184,8 +189,7 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 
 	@Override
 	protected void tickHeadTurn(float yBodyRotT) {
-		if (EntitySkillUtil.isCasting(this, SweeperSkills.ATTACK.get())
-				|| EntitySkillUtil.isCasting(this, SweeperSkills.LEAP.get())) {
+		if (EntitySkillUtil.isCasting(this, SweeperSkills.LEAP.get())) {
 			EntityFacingUtil.turn(this, getYRot());
 			return;
 		}
@@ -313,16 +317,37 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 			attribute.addOrUpdateTransientModifier(modifier);
 		}
 
-		boolean result = doHurtTarget(level, target);
-		if (attribute != null) {
-			attribute.removeModifier(ATTACK_MULTIPLIER);
+		try {
+			return doHurtTarget(level, target);
+		} finally {
+			if (attribute != null) {
+				attribute.removeModifier(ATTACK_MULTIPLIER);
+			}
 		}
-
-		return result;
 	}
 
 	public boolean doHurtTarget(ServerLevel level, LivingEntity target, float multiplier) {
 		return doHurtTarget(level, target, new AttributeModifier(ATTACK_MULTIPLIER, multiplier, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+	}
+
+	public boolean doHurtTarget(ServerLevel level, LivingEntity target, float multiplier, @Nullable HitboxEffectContext contact) {
+		var previous = meleeContact;
+		meleeContact = contact;
+		try {
+			return doHurtTarget(level, target, multiplier);
+		} finally {
+			meleeContact = previous;
+		}
+	}
+
+	public DamageSource consumeMeleeContact(Entity target, DamageSource source) {
+		var contact = meleeContact;
+		if (contact == null || contact.target() != target || source.getEntity() != this) {
+			return source;
+		}
+
+		meleeContact = null;
+		return contact.damageSource(source);
 	}
 
 	public void updateMovementSpeed() {
@@ -368,27 +393,30 @@ public class Sweeper extends PathfinderMob implements Enemy, GeoEntity, ILcCusto
 	@Override
 	public void registerControllers(AnimatableManager.@NonNull ControllerRegistrar controllers) {
 		controllers.add(LcAnimationControllerUtil.withDistanceLod(LcAnimationControllerUtil.withoutInitialFadeIn(new LcAnimationControllerBuilder<Sweeper>("locomotion", 2, state -> {
-			if (!walkAnimation.isMoving() || !state.isMoving()) {
+			movement.update(this, state.renderState().getPartialTick());
+			if (!movement.moving()) {
 				state.setControllerSpeed(1);
 				return state.setAndContinue(SweeperAnim.IDLE.getAnimation());
 			}
 
-			double v = getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.5;
-			if (getDeltaMovement().lengthSqr() > v * v) {
-				state.setControllerSpeed(0.5f + walkAnimation.speed());
+			double runThreshold = getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.5;
+			if (getDeltaMovement().lengthSqr() > runThreshold * runThreshold) {
+				state.setControllerSpeed(0.5f + (float) movement.speed());
 				return state.setAndContinue(SweeperAnim.RUN.getAnimation());
 			}
 
-			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + walkAnimation.speed());
+			float speed = (float) (getAttributeBaseValue(Attributes.MOVEMENT_SPEED) + movement.speed());
 			state.setControllerSpeed(0.5f + speed);
 			return state.setAndContinue(SweeperAnim.MOVE.getAnimation());
 		})
+				.movement(LcMovementAnimationController.TRANSITION_TICKS, SweeperAnim.IDLE.getAnimation(),
+						SweeperAnim.MOVE.getAnimation(), SweeperAnim.RUN.getAnimation())
 				.blendType(LcControllerBlendType.ADDITIVE)
-				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
+				.shortestRotationTransitions()
 				.build())));
 		controllers.add(LcAnimationControllerUtil.withDistanceLod(new LcAnimationControllerBuilder<Sweeper>("action", 2, _ -> PlayState.STOP)
 				.blendType(LcControllerBlendType.OVERRIDE)
-				.rotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH)
+				.shortestRotationTransitions()
 				.triggerableAnim(SweeperAnim.ATTACK1.name(), SweeperAnim.ATTACK1.getAnimation())
 				.triggerableAnim(SweeperAnim.ATTACK2.name(), SweeperAnim.ATTACK2.getAnimation())
 				.triggerableAnim(SweeperAnim.ATTACK3.name(), SweeperAnim.ATTACK3.getAnimation())

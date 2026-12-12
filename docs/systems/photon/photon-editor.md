@@ -1,5 +1,42 @@
 # Photon 粒子编辑器
 
+## 现行入口与菜单
+
+`/lobecorp photon_editor` 打开扩展编辑器，`/photon_editor` 打开原生编辑器。锁定依赖及功能归属见[修复对照](photon-ldlib2-fixes.md#现行功能矩阵)。
+
+| 入口 | 用法 |
+| --- | --- |
+| 文件 → 设置 → Keymap | 从原生文件菜单打开设置。扩展动作使用原生 Keymap 注册、绑定和恢复默认。 |
+| 视图 → 命名动画工作区 | 停靠打开命名动画与工程预览轨道工作区；视图大小使用当前宿主的原生窗口倍率。显式开启性能诊断时同时在「视图」显示「性能分析」。 |
+| 工具 → 曲线与关键帧 | 精确编辑关键帧、选中关键帧时间缩放、批量设置曲线缓动、切线与形态预设、适配视图。 |
+| 工具 → 预览与播放控制 | 局部区间循环（开启时动态提供一键关闭）、独显选中分支/退出独显、临时预览参数覆盖（含 `BeamEmitter` 宽度与长度，开启时提供一键清除）、固定随机种子、单刻步进；场景左上角显示当前激活状态的半透明徽标。 |
+| 工具 → 发射器批处理与诊断 | 按属性分组开关联动的批量修改、9 类本地化模块剪贴板与预设库（支持保存/应用/删除预设）、渲染状态与材质诊断。 |
+| 工具 → 快捷键与使用指南 | 查看现行扩展功能说明与实时快捷键绑定。 |
+| 时间轴 `ActivatorTrack` 右键与检视器 | 右键菜单直达「激活行为」弹窗，右侧属性检视器直接提供 5 项激活控制配置。 |
+| 渲染器检视器 | 恢复原生 `Layer` 与 `Order` 直接显示，独立提供 `视线深度排序` 与 `不透明像素遮挡`（含 `遮挡 Alpha 阈值`）。 |
+
+原「激光组合」工作区、`.mfxlib`「特效管理工程 / 特效管理器」、重复的顶层工程预览弹窗及触发规则页裸 `"NBT"` 文本框已于 2026-11-28 移除；内部专用形状 `lobecorp_spacetime_rift_rim` 在普通粒子发射器下拉菜单中隐藏（已使用该形状的工程仍可正常显示），原生 `/photon_editor` 与主时间轴隔离项目扩展对象和命名动画专用轨道。工程预览数据沿用 `lobecorp_animation_preview` 字段随工程无损保存，发布 FX 时排除。
+
+工程保存写入临时文件，通过工程身份、修订和元数据检查后发布；向已有 FXPack 写入时仍校验包成员。[性能工具](../../tooling/photon/photon-performance-tool.md)
+
+常规 `Ctrl+S` 在编辑器子树内走原生保存冒泡，浮动面板等场景按所属工程补充分发。文本复制和粘贴由原生组件处理。对象树的复制、粘贴和就地复制使用 Photon 命令。跨窗口传递对象使用右键菜单的系统剪贴板操作。时间线优先识别带类型的扩展载荷，普通文本与未携带项目格式的剪贴板内容交还原生处理。
+
+占位测试入口及模板生成的 Gradle 入口已移除。重复测试和加载后逻辑回归见 [Bench 入口](../../tooling/photon/photon-performance-tool.md#诊断开关与-bench)。
+
+## 文件发布与资源审查
+
+导出散装 `.fx` 时，只有实际提供该资源的目录文件发生写入才按 FX ID 通知失效。未挂载的包在挂载或重载后生效。`effect_save` 发布文件后返回 `savedPath`。只需保存回执时传入 `includeState=false`，即可省去完整工程状态的序列化。默认保留原有状态字段。更新最近工程或读取完整状态失败时，成功回执通过 `warnings` 说明原因，状态读取失败时带回工程身份、修订和 `snapshotIncluded=false`。[文件提交](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectFileUtil.java)
+
+原生 FXPack 导出和 MCP 包导出都按目标文件及有效资源来源筛选变更 ID。导出到未挂载的同名包时，游戏继续使用原有缓存。MCP 在后台保留包内其他条目并校验候选包，提交时再次核对已有包的内容摘要。准备后已有包被改写时返回 `FILE_CHANGED`。可提交的覆盖使用 Photon 26.1.2.11 的 `FXPacks.replace` 与 `release`，由宿主在替换前后释放对应 ZIP 句柄。下一次读取会重新打开文件，持续被外部占用则返回 `FILE_LOCKED`。[挂载包发布](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonFxPackExportUtil.java)
+
+离线审查在声明的来源中解析 FX、材质、贴图、显式文件路径和着色器引用。注册类型和展示名称属于元数据。未知扩展字段内仅形似资源 ID 的值保留在 `unclassified`，已识别的缺失引用仍会使 `closed=false`。`closed` 表示已识别文件引用的闭合结果，运行验收单独进行。[依赖解析](../../../src/main/java/org/unitego/lobecorp/util/photon/compat/PhotonResourceDependencyUtil.java)
+
+## 历史记录与专项说明
+
+下文保留各阶段的设计、问题和检查记录。旧模型编辑器、独立设置菜单、测试菜单和历史检查结果按记录时期理解。
+
+> 自建模型工程与专用编辑器已于 2026-11-12 移除；下文关于模型标签、模型工作区及其编辑接口的内容仅作历史记录。普通 FX 编辑器和命名动画的实际能力以当前源码及[工具接口](../../tooling/photon/photon-effect-mcp-api.md)为准。
+
 > 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [PhotonTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
 
 ## 归属通知、即时样式与发布刷新（2026-11-01）
@@ -16,7 +53,7 @@
 
 > 2026-10-19 历史移除状态：当前保留原生 Photon、路径扩展、曲线/剪贴板/快捷键等通用增强及 MCP；专用模型、命名动画、子特效界面和运行后端已移除。 实际检查与备份见[移除实施记录](../../records/photon/photon-removal-result.md)。下文涉及已移除实现的说明仅保留为历史参考。
 
-核对日期：2026-10-18。本文按当前源码和 IDEA 解析的锁定依赖说明编辑器能力；Minecraft 26.1.2、NeoForge 26.1.2.100、Photon
+历史核对日期：2026-10-18。当时 IDEA 解析的依赖包括 Minecraft 26.1.2、NeoForge 26.1.2.100、Photon
 26.1.2.3、LDLib2 26.1.2.42、KilaGraph 26.1.0.15。版本来源：[版本目录](../../../gradle/libs.versions.toml)，升级变化与检查见[依赖升级](../../records/photon/photon-dependency-upgrade.md)。
 
 包迁移方案 1 已执行，Java 链接按当前源码核对。实际迁移与验证结果见[修改记录](../../records/changes.md)。
@@ -69,7 +106,7 @@ TextField／TextArea 的系统文本入口保留原生过滤、选择和撤销�
 
 “视图大小”在独立窗口中沿原生 GUI 倍率流程调整，不再重新应用当前标签的窗口宿主偏好；再次选择已保存的倍率也会按当前实际窗口应用。普通设置面板 Apply 仍保留显式宿主选择。标签偏好与共享窗口不一致的根因、补丁范围及升级复核见[LD-05](photon-ldlib2-fixes.md#ld-05-独立窗口修改视图大小退回游戏窗口)，实际交互尚未客户端验收。
 
-扩展特效编辑器在原有“文件”“视图”后追加“文档”“设置”“工具”。“设置”直接打开原设置面板，文件菜单中的原设置入口保留。“文档”使用可换行文本和滚动容器，并显示当前快捷键绑定；“工具”提供本项目制作入口。菜单在工具实例创建之后安装，避免父类构造期间提前安装而跳过。独立模型编辑器同样提供原生文件／视图及文档／设置入口：文件中新建特效或模型特效项目，视图中的“面板”重新显示各模型工作区、场景与原资源目录。模型文档说明层级、UV、动画、模型资源、面板和导出操作；特效专用工具仍由扩展 FX 编辑器安装。
+历史布局曾额外提供顶层“文档”“设置”“工具”。模型编辑器曾由文件菜单新建或打开工程，由视图菜单恢复模型工作区、场景和资源面板。现行菜单见[页首](#现行入口与菜单)。
 
 模型外壳 `PhotonModelProjectEditor` 受限复用 `FXEditor`，通过 `IPhotonModelEditorBridge` 调用 `Editor` 基类加载模型项目；跨类型项目由 `EditorMixin` 路由到对应标签，`FXEditorMixin` 对特效工具及仅适用于 `FXProject` 的预览／动画绑定设置门禁。中央场景以真实 `FXRuntime` 渲染复制的模型发射器，选择覆盖与手柄留在 `SceneEditor` 的 Preview 中，跟随发射器世界变换并以本地 Gizmo 坐标编辑，禁止挂入只接收 `IFXObject` 的 `FXRuntime`；原生 `particleManager` 是唯一预览时钟，小数定位保存残量，原生 S 定位与 reset 清零残量。编辑与保存不改变来源发射器，只有“应用到发射器”写回并进入来源历史。模型材质槽进入同一会话历史，PNG 只保存共享资源包引用，不打包文件，撤销或删槽不删除共享资源；生命周期、初始化失败清理及翻译参数限制见 [Photon 模型特效](photon-model-effects.md#维护与实际检查)。
 
@@ -144,12 +181,12 @@ Photon 的特效项目窗口标签默认保留原项目类型，只显示文件�
 关闭或切换项目恢复共用场景、清理上下文与监听，保护动画模式中的对象结构；合法原检视基础编辑与配置复制粘贴可用。
 临时参数字段刷新、项目模板复制基础变换和跨周期 MARKER 顺序已源码确认有问题，尚未修复；根因、防回归、同值覆盖判断限制及待验收项见[命名动画专页](photon-named-animations.md)。
 
-## 独立测试菜单
+## 独立测试菜单（历史）
 
 “工具 → 测试”提供全部测试、时钟与参数、运行槽检查（原入口）、多实例与触发、动画运行回归、共享时间轴与原生一致性、编辑器配置以及不透明遮挡与原生管线。
 独立测试菜单仅在扩展编辑器提供，不再使用 tests 启用设置；检查仍由用户显式调用。
 原命名动画表单中的运行槽检查和魔法阵示例按钮均已移除；测试入口不要求创建动画工作区或修改当前特效。
-[PhotonEditorTestMenu](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonEditorTestMenu.java)
+`PhotonEditorTestMenu`
 调用各检查自己的模型、FX 和控件，不借用当前编辑实例，不改变当前播放或游标；结果通过原生通知显示，失败堆栈写入日志。
 菜单与完整加载回归统一使用 PhotonAnimationChecks（历史路径：`../../src/main/java/org/unitego/lobecorp/client/photon/animation/validation/PhotonAnimationChecks.java`；当前 dev 未保留） 目录；菜单逐项报告，调试入口保持失败即中断。
 部分检查需要模组已加载；独立的 PhotonAnimationRegressionTest 位于 src/test/java，通过 JUnit 执行不依赖该环境的时钟、参数和迁移检查，原 main 已移除。
@@ -216,10 +253,10 @@ Photon 函数贡献需要 ModList 初始化，放在加载后的动画运行回�
 
 ### 项目保存
 
-当前 Photon 特效或模型项目打开后，Ctrl+S 可在时间轴、层级、检视、资源、命名动画和项目外壳中保存，不要求场景页取得焦点。主窗口始终取 EditorWindow 的当前编辑器；浮动面板通过原 EditorHost 保存所属项目，不跟随主窗口切换到另一个项目。无焦点时同样支持保存。未命名项目沿用原另存为窗口。
+普通 Photon 编辑器子树沿用 LDLib2 原生 SAVE 命令冒泡。浮动面板通过所属 EditorHost 保存对应工程，未命名工程沿用原生另存为。
 [PhotonEditorSaveUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonEditorSaveUtil.java)只解析所属当前项目，不缓存编辑器引用；[ModularUIWidgetMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/ModularUIWidgetMixin.java)仅适配原 SAVE 的验证和执行分发。其他快捷键、非 Photon 编辑器以及保存格式沿用原逻辑。根级通知等没有编辑器祖先时，仅在当前 UI 存在唯一可见且活动的 EditorWindow 时回退，避免保存错误项目。
 
-已确认根因：LDLib2 .39 的 createExecuteCommandEvent/createValidCommandEvent 关闭捕获和冒泡。有焦点时 EXECUTE_COMMAND 只发送给焦点元素；只有无焦点才遍历子树验证，原 Editor 保存监听因此无法覆盖任意控件焦点。不能靠给 EditorWindow 增加捕获监听修复，也不能全局开启所有命令冒泡；现将 SAVE 定向原 Editor，验证阶段不保存，执行仍只分发一次。IDEA 编译、正常 Data 和静态诊断通过，实际焦点、浮动面板、通知与另存为仍需客户端验收。
+历史根因是 LDLib2 .39 的命令事件关闭捕获和冒泡，焦点元素收到的 EXECUTE_COMMAND 无法传播至原 Editor。改动及旧检查记录见 [LD-02](photon-ldlib2-fixes.md#ld-02-ctrls-在子控件有焦点时的保存路由)。
 
 ### 导出成功与定时通知
 
@@ -229,7 +266,7 @@ Photon 函数贡献需要 ModList 初始化，放在加载后的动画运行回�
 
 保存与导出通知属于扩展编辑器的固定能力，不再提供 notifications 功能启用设置。原生入口沿用 Photon 通知；扩展入口使用本项目堆叠通知，错误与其他确认弹窗保持原处理。
 
-导出 `.fx` 在原生 writeCompressed 与 clearCache 均成功后显示 2 秒原生定时成功提示；FXPack 原成功通知改为同样的定时提示，保留导出 ID、文件及警告详情。失败、锁定错误与需要确认的普通弹窗保留原行为，不能在写入前或失败分支显示成功。
+导出 `.fx` 完成写入和相应资源刷新后显示 2 秒原生定时成功提示。写入已完成但刷新失败时提示刷新错误。FXPack 的定时通知保留导出 ID、文件及警告详情，写入失败和锁定错误由原错误入口回报。
 
 同一 Photon FXEditor 的定时通知由 [PhotonEditorNotificationUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/editor/PhotonEditorNotificationUtil.java) 放入所属窗口内按编辑器区分的竖向容器，顶部保留 10 像素、通知间隔 2 像素，最多同时 3 条；新通知超出上限时原生关闭最早一条。已有保存成功提示也沿同一入口，其他编辑器与非定时弹窗不进入该容器。容器不参与鼠标命中，通知关闭或 TICK 时移除空容器；项目导出编辑器引用使用 WeakReference，在 onLoad／onClosed 绑定和清理，没有静态窗口持有。
 
@@ -320,7 +357,7 @@ startControl、startBehavior、endControl、endBehavior、clearOnRestart；缺�
 
 ## 系统剪贴板与资源编辑
 
-[PhotonSystemClipboardUtil](../../../src/main/java/org/unitego/lobecorp/util/photon/clipboard/PhotonSystemClipboardUtil.java)
+[PhotonSystemClipboardUtil](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonSystemClipboardUtil.java)
 将编辑器数据写成文本：
 协议前缀为 LOBECORP_PHOTON:1 加换行，后面是包含 kind 和 data 的 SNBT。数据按值复制，不保留源编辑器对象。文本上限 4 × 1024 ×
 1024 字符，条目上限 4096；对象/轨道恢复还检查递归深度、类型、有限值、锁定和引用合法性。
@@ -334,10 +371,7 @@ startControl、startBehavior、endControl、endBehavior、clearOnRestart；缺�
 | animation           | 曲线、渐变、表达式片段等子数据，按目标类型恢复                        |
 | 普通文本            | TextField/TextArea 原文本编辑流程读取，不解析为轨道或资源             |
 
-在扩展编辑器内，[TextFieldMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/TextFieldMixin.java)
-与[TextAreaMixin](../../../src/main/java/org/unitego/lobecorp/mixin/photon/editor/client/TextAreaMixin.java)
-读取 Minecraft keyboardHandler 的最新系统剪贴板文本，修正 LDLib2 .39 原输入入口只读内部缓存的问题。复制、文本过滤、选区和撤销沿用原控件；原生
-Photon 编辑器或离开扩展编辑器时走原入口，不另设功能开关。
+文本组件的系统剪贴板、输入过滤、选区和撤销都由 LDLib2 原生处理。`TextFieldMixin` 与 `TextAreaMixin` 是旧版兼容实现。时间线按数据类型匹配目标，未匹配时交回原生剪贴板处理。资源文件入口保留边界校验，FXData、时间线和对象／轨道复制精简了重复整树扫描。
 
 原 AssetBrowser 文件/目录操作仍使用原 ClipboardAssets；跨编辑器资源配置协议与操作系统文件列表不是同一种数据。普通
 JSON、路径文本或外部图片不会自动转换为编辑器对象。原层级“复制”即时复制行为保留，系统复制入口另行处理。非法协议或不兼容类型在修改前拒绝。

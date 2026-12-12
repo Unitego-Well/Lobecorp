@@ -32,9 +32,9 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.UUID;
 
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.*;
-import static org.unitego.lobecorp.registry.translation.photon.animation.PhotonAnimationTranslationKeys.TIME;
-import static org.unitego.lobecorp.registry.translation.photon.editor.PhotonEditorTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.*;
+import static org.unitego.lobecorp.registry.translation.PhotonAnimationTranslationKeys.TIME;
+import static org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys.*;
 
 /// 制作游标和测试句柄独立于主场景；关闭只清理本窗口创建的预览贡献。
 public class PhotonNamedTrackWorkspace implements AutoCloseable {
@@ -65,18 +65,21 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 	}
 
 	public void show() {
-		var dialog = new PhotonEditorDockedPanel(projectTest ? PhotonProjectPreviewPanel.TITLE : TIMELINE_PANEL, PhotonEditorDockedPanel.Slot.BOTTOM);
+		var dialog = new PhotonEditorDockedPanel(projectTest ? PROJECT_PREVIEW_TRACK : TIMELINE_PANEL, PhotonEditorDockedPanel.Slot.BOTTOM);
 		dialog.setId("named.timeline." + definitionId);
 		dialog.setName("named.timeline." + definitionId);
-		dialog.setDynamicName(() -> Component.translatable(projectTest ? PhotonProjectPreviewPanel.TITLE : TIMELINE_PANEL)
+		dialog.setDynamicName(() -> Component.translatable(projectTest ? PROJECT_PREVIEW_TRACK : TIMELINE_PANEL)
 				.append(Component.literal(" / " + original.getStringOr("name", ""))));
 		dialog.group(session, false);
 		dialog.contentContainer.layout(layout -> layout.flexDirection(FlexDirection.COLUMN));
 		var toolbar = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.ROW).flexWrap(FlexWrap.WRAP).gapAll(3));
-		toolbar.addChild(new TextElement().setText(Component.literal(original.getStringOr("name", "") + " / " + definitionId)));
 		toolbar.addChild(new Button().setText("+").setOnClick(event -> {
 			var menu = TreeBuilder.Menu.start();
 			for (var type : PhotonRegistries.TIMELINE_TRACKS) {
+				if (!projectTest && type.name().equals("lobecorp_animation_call")) {
+					continue;
+				}
+
 				menu.leaf(Component.translatable("photon.timeline_track." + type.name()), () -> attempt(() -> context.addTrack(type.create())));
 			}
 			context.openMenu(event.x, event.y, menu);
@@ -84,11 +87,13 @@ public class PhotonNamedTrackWorkspace implements AutoCloseable {
 		toolbar.addChild(new Button().setText("ldlib.gui.editor.menu.undo").setOnClick(_ -> attempt(context::undo)));
 		toolbar.addChild(new Button().setText("ldlib.gui.editor.menu.redo").setOnClick(_ -> attempt(context::redo)));
 		toolbar.addChild(new Button().setText(DELETE).setOnClick(_ -> attempt(context::deleteSelection)));
-		toolbar.addChild(new NumberConfigurator(TIME, context::currentTimeTicks,
-				value -> attempt(() -> context.time(value.longValue())), 0, false).setRange(0, Long.MAX_VALUE));
-		toolbar.addChild(new Button().setText(PLAY).setOnClick(_ -> attempt(this::startPreview)));
-		toolbar.addChild(new Button().setText(STOP).setOnClick(_ -> stopPreview()));
 		dialog.addContent(toolbar);
+		var transport = new UIElement().layout(layout -> layout.widthPercent(100).flexDirection(FlexDirection.ROW).flexWrap(FlexWrap.WRAP).gapAll(3));
+		transport.addChild(new NumberConfigurator(TIME, context::currentTimeTicks,
+				value -> attempt(() -> context.time(value.longValue())), 0, false).setRange(0, Long.MAX_VALUE));
+		transport.addChild(new Button().setText(PLAY).setOnClick(_ -> attempt(this::startPreview)));
+		transport.addChild(new Button().setText(STOP).setOnClick(_ -> stopPreview()));
+		dialog.addContent(transport);
 		var rulerRow = new UIElement().layout(layout -> layout.widthPercent(100).height(18).flexDirection(FlexDirection.ROW));
 		rulerRow.addChild(new UIElement().layout(layout -> layout.width(260).flexShrink(0)));
 		var ruler = new UIElement().layout(layout -> layout.flex(1).heightPercent(100));

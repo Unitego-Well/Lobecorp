@@ -1,27 +1,25 @@
 package org.unitego.lobecorp.client.bench;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientScenario;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
+import net.neoforged.fml.ModList;
+import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
+import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectAssets;
 import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectTrial;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
-import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
-import net.neoforged.fml.ModList;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
-
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
-import java.util.concurrent.TimeUnit;
 import java.nio.file.StandardOpenOption;
-
-import org.unitego.lobecorp.client.photon.performance.PhotonRepeatedEffectAssets;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /// Bench 仅负责外部诊断与归档；工作负载和帧采集全部由 main 中的共用核心持有。
 public class PhotonRepeatedEffectScenario implements BenchClientScenario {
@@ -69,6 +67,7 @@ public class PhotonRepeatedEffectScenario implements BenchClientScenario {
 
 	@Override
 	public BenchClientStepResult measure(BenchClientContext context) throws Exception {
+		PhotonRepeatedEffectTrial.tick();
 		if (failure != null) {
 			return finishFailure(context);
 		}

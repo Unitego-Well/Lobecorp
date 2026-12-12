@@ -29,47 +29,47 @@ public class PhotonPerformanceTraceConfigUtilTest {
 		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxNodes("2147483647"));
 	}
 
-    @Test
-    public void absentOrInvalidCounterPropertyUsesDefault() {
-        assertEquals("lobecorp.photon.trace.maxCountersPerThread", PhotonPerformanceTraceConfigUtil.MAX_COUNTERS_PROPERTY);
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread(null));
+	@Test
+	public void absentOrInvalidCounterPropertyUsesDefault() {
+		assertEquals("lobecorp.photon.trace.maxCountersPerThread", PhotonPerformanceTraceConfigUtil.MAX_COUNTERS_PROPERTY);
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread(null));
 
-        for (var value : new String[]{"", "invalid", "16384.0", " 16384", "16384 ", "2147483648", "-2147483649"}) {
-            assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread(value), value);
-        }
-    }
+		for (var value : new String[]{"", "invalid", "16384.0", " 16384", "16384 ", "2147483648", "-2147483649"}) {
+			assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread(value), value);
+		}
+	}
 
-    @Test
-    public void counterCapacityClampsAtActualBoundaries() {
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("-2147483648"));
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("0"));
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4095"));
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4096"));
-        assertEquals(4097, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4097"));
-        assertEquals(16383, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16383"));
-        assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16384"));
-        assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16385"));
-        assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("65536"));
-        assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("2147483647"));
-    }
+	@Test
+	public void counterCapacityClampsAtActualBoundaries() {
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("-2147483648"));
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("0"));
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4095"));
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4096"));
+		assertEquals(4097, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("4097"));
+		assertEquals(16383, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16383"));
+		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16384"));
+		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("16385"));
+		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("65536"));
+		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxCountersPerThread("2147483647"));
+	}
 
-    @Test
-    public void absentOrInvalidPropertyUsesDefault() {
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread(null));
+	@Test
+	public void absentOrInvalidPropertyUsesDefault() {
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread(null));
 
-        for (var value : new String[]{"", "invalid", "16384.0", "2147483648", "-2147483649"}) {
-            assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread(value), value);
-        }
-    }
+		for (var value : new String[]{"", "invalid", "16384.0", "2147483648", "-2147483649"}) {
+			assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread(value), value);
+		}
+	}
 
-    @Test
-    public void diagnosticCapacityIsBounded() {
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("-2147483648"));
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("4095"));
-        assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("4096"));
-        assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("16384"));
-        assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("65536"));
-        assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("65537"));
-        assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("2147483647"));
-    }
+	@Test
+	public void diagnosticCapacityIsBounded() {
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("-2147483648"));
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("4095"));
+		assertEquals(4096, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("4096"));
+		assertEquals(16384, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("16384"));
+		assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("65536"));
+		assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("65537"));
+		assertEquals(65536, PhotonPerformanceTraceConfigUtil.maxAggregatesPerThread("2147483647"));
+	}
 }

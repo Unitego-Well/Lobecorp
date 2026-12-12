@@ -6,12 +6,14 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
+import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.client.attachment.LcPlayerAttachmentLayer;
 import org.unitego.lobecorp.client.attachment.LcPlayerRenderAnchors;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorProviders;
 import org.unitego.lobecorp.client.entity.player.renderer.LcPlayerFirstPersonRenderer;
+import org.unitego.lobecorp.registry.client.entity.RegisterRenderStateModifiers;
 
-public class LcPlayerAnimationRegistration {
+public interface LcPlayerAnimationRegistration {
 	public static void registerFirstPerson(EntityRenderersEvent.AddLayers event) {
 		LcRenderAnchorProviders.register(LcPlayerRenderAnchors.PROVIDER, (reference, context) -> context.node(reference.node()));
 		for (var skin : event.getSkins()) {
@@ -28,8 +30,12 @@ public class LcPlayerAnimationRegistration {
 		event.registerEntityModifier(new TypeToken<AvatarRenderer<?>>() {
 		}, (entity, state) -> {
 			if (entity instanceof Player player) {
+				if (ItemHands.isOffhandBlocked(player)) {
+					RegisterRenderStateModifiers.hideOffhand(state);
+				}
+
 				state.setRenderData(LcPlayerRenderAnchors.SOURCE, player.getUUID());
-				LcPlayerAnimationRuntime.prepare(player, state, state.ageInTicks - entity.tickCount);
+				LcPlayerAnimationRuntime.prepare(player, state, state.partialTick);
 			}
 		});
 	}

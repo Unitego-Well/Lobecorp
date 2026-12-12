@@ -5,8 +5,9 @@ import com.google.gson.JsonObject;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientStepResult;
 import net.minecraft.nbt.CompoundTag;
-import org.unitego.lobecorp.client.horde.HordeClient;
+import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCinematic;
+import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 
 import java.nio.file.Files;
@@ -86,7 +87,8 @@ public class HordeCameraDiagnosticScenario extends HordeRenderScenario {
 	}
 
 	private static void phase(String name, int repeat, double at) {
-		PhotonFrameCapture.phase("camera_" + repeat + "_" + name, at, () -> {});
+		PhotonFrameCapture.phase("camera_" + repeat + "_" + name, at, () -> {
+		});
 	}
 
 	private void begin(BenchClientContext context, int current) {
@@ -94,9 +96,8 @@ public class HordeCameraDiagnosticScenario extends HordeRenderScenario {
 				.findFirst().orElseThrow().id;
 		var body = new CompoundTag();
 		body.putBoolean("opening", true);
-		body.putBoolean("banner_only", false);
-		body.putFloat("target_yaw", context.player().getYRot());
-		body.putFloat("target_pitch", 0);
+		body.store("look_target", Vec3.CODEC, context.player().getEyePosition()
+				.add(Vec3.directionFromRotation(0, context.player().getYRot()).scale(32)));
 		MidnightCleanupCinematic.receive(event, body);
 		beganTick = context.level().getGameTime();
 		cycle = current;

@@ -11,6 +11,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedRuntime;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
@@ -94,7 +95,13 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 
 			createdRandom = RandomSource.create(owner.getRandomSource().nextLong());
 		} catch (RuntimeException invalid) {
-			template.close(true);
+			try {
+				template.close(true);
+			} catch (RuntimeException cleanup) {
+				if (cleanup != invalid) {
+					invalid.addSuppressed(cleanup);
+				}
+			}
 			throw invalid;
 		}
 		random = createdRandom;
@@ -137,9 +144,10 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		return id;
 	}
 
-	public void start() {
+	public boolean start() {
 		if (disposed || lease != null && !lease.current()) {
-			throw new IllegalStateException("子实例租约已失效。");
+			release(true);
+			return false;
 		}
 		var root = (FXObject) runtime.root;
 		transform(0);
@@ -150,6 +158,9 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		var frame = root.getOnUpdateFrame();
 		root.setOnUpdateTick(() -> {
 			sync();
+			if (disposed || lease != null && !lease.current()) {
+				return;
+			}
 
 			if (tick != null) {
 				tick.run();
@@ -169,6 +180,9 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		});
 		root.setOnUpdateFrame(partial -> {
 			sync();
+			if (disposed || lease != null && !lease.current()) {
+				return;
+			}
 			transform(owner.paused() ? 1 : partial);
 
 			if (frame != null) {
@@ -186,10 +200,11 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		}
 
 		sync();
+		return !disposed && (lease == null || lease.current());
 	}
 
 	public void sync() {
-		if (disposed || runtime.isDestroyed()) {
+		if (disposed || lease != null && !lease.current() || runtime.isDestroyed()) {
 			return;
 		}
 
@@ -198,7 +213,9 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		float rate = owner.paused() || !owner.isActive() ? 0 : speed * owner.timeScale();
 
 		if (!Float.isFinite(rate)) {
-			throw new IllegalArgumentException("子实例继承倍率无效。");
+			Lobecorp.LOGGER.warn("Child effect has an invalid inherited multiplier; instance stopped: instance={}, source={}", id, owner.id());
+			stop(true);
+			return;
 		}
 
 		runtime.setRate(Math.clamp(rate, 0, PhotonSpawnConfig.MAX_PLAYBACK_SPEED));
@@ -217,16 +234,22 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 	}
 
 	public void stop(boolean force) {
-		if (!disposed && (lease == null || lease.current())) {
-			runtime.destroy(force);
-			if (force) {
-				release(true);
-			}
+		if (disposed) {
+			return;
+		}
+		if (force) {
+			release(true);
+		} else if (lease == null || lease.current()) {
+			runtime.destroy(false);
 		}
 	}
 
 	public boolean finished() {
 		if (disposed) {
+			return true;
+		}
+		if (lease != null && !lease.current()) {
+			release(false);
 			return true;
 		}
 		if (!started) {
@@ -237,7 +260,6 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 
 		if (root.getTickHost() != null && root.getTickHost().generation() != generation) {
 			stop(true);
-			release(true);
 			return true;
 		}
 
@@ -249,9 +271,14 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 	}
 
 	private void release(boolean force) {
+		if (disposed) {
+			return;
+		}
 		disposed = true;
 		if (lease != null) {
 			lease.close(force);
+		} else if (force) {
+			runtime.destroy(true);
 		}
 	}
 

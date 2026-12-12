@@ -8,12 +8,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.registry.translation.photon.performance.PhotonPerformanceTranslationKeys;
+import org.unitego.lobecorp.registry.translation.PhotonPerformanceTranslationKeys;
 import org.unitego.lobecorp.util.photon.performance.*;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Mode;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Stage;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.View;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Mode;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Stage;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.View;
 
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
@@ -160,6 +160,7 @@ public class PhotonPerformanceCapture {
 		var metadata = environment.deepCopy();
 		metadata.add("gpu_query_status", PhotonPerformanceGpu.status());
 		metadata.add("command_correlation", GSON.toJsonTree(commandSummary));
+		var prewarm = PhotonPrewarmReport.latest();
 		frozen = new Snapshot(capture, frames, gpuSamples, metadata);
 		if (!save) {
 			return true;
@@ -172,7 +173,7 @@ public class PhotonPerformanceCapture {
 			Thread.ofVirtual().name("lobecorp-photon-profile-export").start(() -> {
 				long started = System.nanoTime();
 				try {
-					output = PhotonPerformanceReportUtil.write(directory, capture, frames, metadata, gpuSamples);
+					output = PhotonPerformanceReportUtil.write(directory, capture, frames, metadata, gpuSamples, prewarm);
 				} catch (Exception problem) {
 					failure = problem.getClass().getSimpleName() + ": " + problem.getMessage();
 				} finally {
@@ -276,7 +277,22 @@ public class PhotonPerformanceCapture {
 		return result;
 	}
 
-	public record Snapshot(PhotonPerformanceTraceUtil.Capture capture, Frames frames,
-	                       List<JsonObject> gpuSamples, JsonObject metadata) {
+	public static final class Snapshot {
+		private final PhotonPerformanceTraceUtil.Capture capture;
+		private final Frames frames;
+		private final List<JsonObject> gpuSamples;
+		private final JsonObject metadata;
+
+		public Snapshot(PhotonPerformanceTraceUtil.Capture capture, Frames frames, List<JsonObject> gpuSamples, JsonObject metadata) {
+			this.capture = capture;
+			this.frames = frames;
+			this.gpuSamples = gpuSamples;
+			this.metadata = metadata;
+		}
+
+		public PhotonPerformanceTraceUtil.Capture capture() { return capture; }
+		public Frames frames() { return frames; }
+		public List<JsonObject> gpuSamples() { return gpuSamples; }
+		public JsonObject metadata() { return metadata; }
 	}
 }

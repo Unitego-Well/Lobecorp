@@ -1,3 +1,4 @@
+#define HORDE_NEAR_TERRAIN
 #moj_import <lobecorp:horde_motion.glsl>
 uniform sampler2D HordePose;
 float motionGroundAtXZ(float station, float lateral, float lateralDelta, float seed, vec2 finalXZ) {

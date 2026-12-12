@@ -59,9 +59,9 @@ public abstract class RuntimeLayoutMixin implements IPhotonRuntimeCreationAccess
 
 	@Inject(method = "initRuntime", at = @At("HEAD"))
 	private void lobecorp$usePreparedIndex(CallbackInfo result) {
-		var indexed = PhotonRuntimeFactory.indexedMap(fxData, objects);
-		if (indexed != null) {
-			objects = indexed;
+		var layout = LayoutInput.class.cast(fxData).lobecorp$takeLayout();
+		if (layout != null) {
+			objects = layout.apply(objects);
 		}
 	}
 

@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.conductor.control;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
@@ -17,7 +16,9 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 
 
 /// 处理指挥家对指定位置的远程或近战攻击节奏。
@@ -140,13 +141,17 @@ public class ConductorPointAttack {
 					direction.x, direction.y, direction.z, ConductorRules.BREEZE_PROJECTILE_SPEED,
 					ConductorRules.BREEZE_UNCERTAINTY_BASE
 							- level.getDifficulty().getId() * ConductorRules.BREEZE_UNCERTAINTY_PER_DIFFICULTY);
-			breeze.playSound(SoundEvents.BREEZE_SHOOT, ConductorRules.BREEZE_SHOOT_VOLUME, 1.0F);
+			if (!breeze.isSilent()) {
+				CombatPresentationPayload.send(level, Kind.BREEZE_FIRE, breeze.position());
+			}
 			breeze.setPose(Pose.STANDING);
 			state.shootAt = 0;
 			state.readyAt = breeze.tickCount + ConductorRules.BREEZE_RECOVER_TICKS + ConductorRules.BREEZE_SHOOT_COOLDOWN_TICKS;
 		} else if (breeze.tickCount >= state.readyAt) {
 			breeze.setPose(Pose.SHOOTING);
-			breeze.playSound(SoundEvents.BREEZE_INHALE, 1.0F, 1.0F);
+			if (!breeze.isSilent()) {
+				CombatPresentationPayload.send(level, Kind.BREEZE_CHARGE, breeze.position());
+			}
 			state.shootAt = breeze.tickCount + ConductorRules.BREEZE_CHARGE_TICKS;
 		}
 	}

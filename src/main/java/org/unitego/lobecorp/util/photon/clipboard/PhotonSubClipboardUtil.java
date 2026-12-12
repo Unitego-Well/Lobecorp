@@ -6,11 +6,13 @@ import com.lowdragmc.photon.client.fx.timeline.*;
 import com.lowdragmc.photon.client.fx.timeline.property.ColorAnimatedProperty;
 import com.lowdragmc.photon.client.fx.timeline.property.ConfigAnimatedProperty;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.GradientMode;
 import com.lowdragmc.photon.gui.editor.view.timeline.AnimationTrackEditor.AnimationTrackUIState;
 import com.lowdragmc.photon.gui.editor.view.timeline.TimelineContext;
 import com.lowdragmc.photon.utils.ValueIONbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import org.unitego.lobecorp.client.photon.editor.PhotonSystemClipboardUtil;
 import org.unitego.lobecorp.mixin.photon.editor.client.AnimationTrackUIStateAccessor;
 import org.unitego.lobecorp.util.photon.editor.PhotonCurveEditUtil;
 
@@ -56,6 +58,9 @@ public class PhotonSubClipboardUtil {
 						throw new IllegalArgumentException();
 					}
 					entry.put("gradient", ValueIONbt.toTag(gradient.gradient(), Platform.getFrozenRegistry()));
+					if (gradient.mode() != GradientMode.Blend) {
+						entry.putString("mode", gradient.mode().name());
+					}
 				}
 
 				case CurveClip curve -> {
@@ -234,7 +239,7 @@ public class PhotonSubClipboardUtil {
 				case GRADIENT -> {
 					var gradient = new GradientColor();
 					ValueIONbt.fromTag(gradient, Platform.getFrozenRegistry(), entry.getCompound("gradient").orElseThrow(IllegalArgumentException::new));
-					yield new GradientClip(start, duration, gradient);
+					yield new GradientClip(start, duration, gradient, GradientMode.byName(entry.getStringOr("mode", "")));
 				}
 
 				case CURVE -> {

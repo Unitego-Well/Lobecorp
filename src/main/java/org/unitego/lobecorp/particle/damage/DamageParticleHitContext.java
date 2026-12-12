@@ -10,21 +10,14 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-
-import java.util.Objects;
+import org.unitego.lobecorp.Lobecorp;
 
 /// 一次同步伤害调用内的命中上下文；退出作用域后恢复外层上下文，不跨 tick 保存。
 public class DamageParticleHitContext implements AutoCloseable {
-	/// 作用域必须按进入顺序的逆序释放，防止嵌套伤害串用命中位置。
-	private static final String INVALID_CLOSE_ORDER = "Damage particle hit contexts must close in reverse order";
-	/// 显式命中点必须是有限世界坐标。
-	private static final String INVALID_POSITION = "Damage particle hit position must be finite";
-	private static final ThreadLocal<DamageParticleHitContext> CURRENT = new ThreadLocal<>();
-
 	@Nullable
 	private final DamageParticleHitContext previous;
 	@Nullable
-	private final Entity target;
+	private final LivingEntity target;
 	@Nullable
 	private final DamageSource source;
 	@Nullable
@@ -32,26 +25,26 @@ public class DamageParticleHitContext implements AutoCloseable {
 	@Nullable
 	private final Vec3 position;
 	private final boolean melee;
+	private boolean closed;
 
 	private DamageParticleHitContext(@Nullable Entity target, @Nullable DamageSource source,
 	                                 @Nullable Projectile projectile,
 	                                 @Nullable Vec3 position, boolean melee) {
-		this.previous = CURRENT.get();
-		this.target = target;
+		this.target = target instanceof LivingEntity living ? living : null;
+		this.previous = this.target == null ? null : this.target.lobecorp$getDamageParticleHit();
 		this.source = source;
 		this.projectile = projectile;
 		this.position = position;
 		this.melee = melee;
-		CURRENT.set(this);
+		if (this.target != null) {
+			this.target.lobecorp$setDamageParticleHit(this);
+		}
 	}
 
 	/// 为调用方已知的世界命中点建立作用域，只匹配相同目标与 DamageSource 实例。
 	public static DamageParticleHitContext at(Entity target, DamageSource source, Vec3 position, boolean melee) {
-		Objects.requireNonNull(target);
-		Objects.requireNonNull(source);
-		Objects.requireNonNull(position);
-		if (!Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)) {
-			throw new IllegalArgumentException(INVALID_POSITION);
+		if (position == null || !position.isFinite()) {
+			position = target == null ? Vec3.ZERO : target.getBoundingBox().getCenter();
 		}
 
 		return new DamageParticleHitContext(target, source, null, position, melee);
@@ -69,13 +62,22 @@ public class DamageParticleHitContext implements AutoCloseable {
 
 	/// 优先使用明确作用域；没有命中数据时使用身体中心，玩家近战仅估算视线与 AABB 交点。
 	public static Hit resolve(LivingEntity target, DamageSource source) {
-		for (DamageParticleHitContext context = CURRENT.get(); context != null; context = context.previous) {
-			if (context.target == target && context.source == source && context.position != null) {
+		var hitboxMelee = source.lobecorp$getHitboxMelee();
+		var hitboxPosition = source.sourcePositionRaw();
+		if (hitboxMelee != null && hitboxPosition != null) {
+			return new Hit(hitboxPosition, hitboxMelee);
+		}
+
+		for (var context = target.lobecorp$getDamageParticleHit(); context != null; context = context.previous) {
+			if (context.closed || context.position == null) {
+				continue;
+			}
+
+			if (context.source == source) {
 				return new Hit(context.position, context.melee);
 			}
 
-			if (context.target == target && context.projectile != null
-					&& source.getDirectEntity() == context.projectile && context.position != null) {
+			if (context.projectile != null && source.getDirectEntity() == context.projectile) {
 				return new Hit(context.position, false);
 			}
 		}
@@ -106,15 +108,20 @@ public class DamageParticleHitContext implements AutoCloseable {
 
 	@Override
 	public void close() {
-		if (CURRENT.get() != this) {
-			throw new IllegalStateException(INVALID_CLOSE_ORDER);
+		if (closed || target == null) {
+			return;
 		}
 
-		if (previous == null) {
-			CURRENT.remove();
-		} else {
-			CURRENT.set(previous);
+		var current = target.lobecorp$getDamageParticleHit();
+		if (current != this) {
+			Lobecorp.LOGGER.warn("Damage hit context closed out of order and was invalidated; current scope retained: target={}, source={}",
+					target.getUUID(), source);
 		}
+		closed = true;
+		while (current != null && current.closed) {
+			current = current.previous;
+		}
+		target.lobecorp$setDamageParticleHit(current);
 	}
 
 	/// 已冻结的世界位置与近战语义；估算点和中心回退不表示模型表面碰撞。

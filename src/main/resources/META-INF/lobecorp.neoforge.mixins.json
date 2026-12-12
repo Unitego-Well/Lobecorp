@@ -4,7 +4,12 @@
 	"plugin": "org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"generator.lang.LanguageProviderAccessor"
+		"generator.lang.LanguageProviderAccessor",
+		"neoforge.damage.CommonHooksDamageMixin",
+		"neoforge.damage.DamageContainerMixin",
+		"neoforge.damage.LivingIncomingDamageEventMixin",
+		"neoforge.damage.LivingDamageEventPreMixin",
+		"neoforge.damage.LivingDamageEventPostMixin"
 	],
 	"client": [],
 	"injectors": {

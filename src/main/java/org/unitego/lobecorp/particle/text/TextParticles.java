@@ -25,7 +25,7 @@ public class TextParticles {
 	public static TextParticleInstance add(TextParticleInstance instance) {
 		var data = data(instance.level());
 		if (instance.isRemoved() || data.get(instance.id()) != null) {
-			throw new IllegalStateException(INVALID_INSTANCE_MESSAGE);
+			return instance;
 		}
 
 		instance.restart();
@@ -39,15 +39,19 @@ public class TextParticles {
 		return data(level).get(id);
 	}
 
-	// Level 由服务器拥有，实例只借用引用，不能在同步后关闭。
-	@SuppressWarnings("resource")
 	public static void update(TextParticleInstance instance) {
-		if (instance.isRemoved() || instance.level().players().isEmpty()
-				|| data(instance.level()).get(instance.id()) != instance) {
+		var level = instance.level();
+		if (instance.isRemoved() || level.players().isEmpty()) {
 			return;
 		}
 
-		send(instance.level(), new TextParticleStatePayload(false, List.of(instance.snapshot()), List.of()));
+		var state = data(level);
+		if (state.get(instance.id()) != instance) {
+			return;
+		}
+
+		send(level, new TextParticleStatePayload(false, List.of(instance.snapshot()), List.of()));
+		state.markNonEmptyStateSent();
 	}
 
 	public static void remove(TextParticleInstance instance) {
@@ -67,7 +71,10 @@ public class TextParticles {
 			return;
 		}
 
-		send(level, new TextParticleStatePayload(true, data(level).snapshots(), List.of()));
+		var state = data(level);
+		if (state.beginFullSync()) {
+			send(level, new TextParticleStatePayload(true, state.snapshots(), List.of()));
+		}
 	}
 
 	public static void clear(MinecraftServer server) {

@@ -1,5 +1,38 @@
 # 服务端动画、根运动与空间附着
 
+## 客户端控制器姿态
+
+`LcAnimationPose` 的每份采样姿态以骨骼名为键，每骨骼保存一份独立快照和缩放、旋转、位移三个通道标志。重复轨道取并集，覆盖层补全子树但不替换已采样的值。混合时只处理两层通道的并集；缺失侧的缩放使用 1，其余使用 0。应用时每根有效骨骼只解析一次遮罩、权重和目标快照，不跨控制器或实体共享可变姿态。[混合与查找次数验证](../../../src/test/java/org/unitego/lobecorp/animation/LcAnimationPoseTest.java)
+
+## 世界实例清理
+
+动画、空间附着、物品显示和动画命中框只检查各自持有的世界。[ServerLevelUtil](../../../src/main/java/org/unitego/lobecorp/util/world/ServerLevelUtil.java) 跳过客户端及其他服务器的世界，按维度查询当前实例。维度已卸载或同维度换成新实例时，旧实例进入待清理快照。各模块再按原顺序执行自己的释放回调，回调可以修改注册表，不遍历活动世界列表。[清理回归](../../../src/test/java/org/unitego/lobecorp/util/world/ServerLevelUtilTest.java)
+
+## 移动动画的视觉退场
+
+`LcAnimationInstance.retireVisual()` 立即结束实例的玩法行为、释放附着并执行一次停止回调；`isStopped()` 随即返回真。实例保留在服务端播放表中时只推进视觉时间，不运行 tick／时间点回调或根运动；`isFullyStopped()` 表示视觉实例也已停止。最终停止仍使用原有终止快照及清理路径。玩家手持移动片段在替换过渡期间使用该机制，无待机时立即开始视觉淡出。
+
+## 2026-11-16 快照异常隔离与回归覆盖
+
+`LcAnimationInstance.termination()` 仅返回终止状态，不触发求值。服务端 `finishTick` 与 `snapshots` 在构造快照前按 `termination.allowsFade` 过滤硬停止实例；快照遍历使用实例列表副本，允许失败时移除实例。统一的运行时快照入口捕获 `RuntimeException`，移除失败实例、实体索引及终止快照，调用 `stop(UNAVAILABLE)`；清理失败作为 suppressed 记录，其他动画继续处理。正常软停止继续缓存冻结快照，后续只更新 `serverTick`，不重新计算 query。
+
+新增运行时回归测试源码，覆盖行为状态隔离、根运动重基线和生命周期及异常清理；具体覆盖与实际验证状态见[修改记录](../../records/changes.md)。最终定向运行态测试 16 例及 Definition 契约测试 3 例均通过；测试日志限制与其他未验证范围见修改记录。
+## 2026-11-16 定义拆分与实例行为
+
+`LcAnimationDefinition` 已由 record 改为可继承类；资源标识与 JSON 派生归 `LcAnimationSource`，排序时间点及 tick／stop 回调归 `LcAnimationTimeline`。当前 API 不承诺旧 Java API 兼容，素材 ID、clip 与声音时点沿用。历史实机证据仍只证明其记录时的版本。
+
+## 2026-11-15 原生求值与逻辑根变换
+
+`LcAnimationClip` 使用 GeckoLib 烘焙和原生关键帧求值，客户端玩家采样共用同一 `LcGeckoPoseEvaluator`。求值上下文提供明确的 partial tick 和查询数据，不调用读取客户端 `Minecraft` 的默认 `GeoRenderState` 方法。`hold_on_last_frame` 保持末帧直至显式停止，不再作为普通单次片段自动结束。
+
+生物的逻辑根变换使用脚底位置、身体 yaw 与实体缩放，不把视角 pitch 旋转到整套骨架；头部或上半身俯仰由动画及代码姿态修正负责。非生物目标仍保留原俯仰行为。
+
+`boneMatrix/locatorMatrix` 保留完整父子链矩阵，`boneTransform/locatorTransform` 是用于 TRS 消费者的转换入口；非均匀缩放下后者不能表达所有剪切。动画锚点先在完整矩阵中合成局部偏移，再向 TRS 消费者转换。普通矩形命中框保持固定尺寸，显式 `AnimationHitboxes.bindScaled` 可让箱体随骨骼缩放，并以保守包围盒覆盖剪切后的模型盒。
+
+## 2026-11-15 运行失败处理
+
+客户端误调用、失效宿主或世界清理期间的新播放请求返回空结果，调用方跳过本次操作。播放更新、启动及终止回调的运行异常会清理对应实例并记录原因与播放身份；注册和资源定义校验仍保留异常。服务器动画内容损坏时丢弃本次内容，并按连接内版本去重记录诊断，断开连接后重置。
+
 ## 2026-10-28 物品会话创建失败的首因
 
 LcItemAnimationSession.create 在绑定或动画准备失败时仍先关闭本次会话；若 close 也抛出 RuntimeException/Error，清理异常作为 suppressed 附加到原始失败，再重抛原异常。成功创建、淡出时钟、暂停、绑定释放与动画停止顺序保持。编译和 Data 不代替实际失败清理或游戏内过渡验收。
@@ -25,6 +58,8 @@ LcItemAnimationSession.create 在绑定或动画准备失败时仍先关闭本�
 | 职责                 | 公开入口                                                                                                                                                                                                                                                                                                                                    |
 |----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 代码定义与延迟登记   | [LcAnimationDefinition](../../../src/main/java/org/unitego/lobecorp/animation/definition/LcAnimationDefinition.java)、[LcAnimationDefinitions](../../../src/main/java/org/unitego/lobecorp/registry/animation/LcAnimationDefinitions.java)                                                                                                        |
+| 资源派生与逻辑时间线 | [LcAnimationSource](../../../src/main/java/org/unitego/lobecorp/animation/resource/LcAnimationSource.java)、[LcAnimationTimeline](../../../src/main/java/org/unitego/lobecorp/animation/definition/LcAnimationTimeline.java) |
+| 实例行为与类型化键 | [ILcAnimationBehavior](../../../src/main/java/org/unitego/lobecorp/animation/definition/ILcAnimationBehavior.java)、[LcAnimationBehaviorKey](../../../src/main/java/org/unitego/lobecorp/animation/definition/LcAnimationBehaviorKey.java) |
 | 服务端完整内容       | [LcAnimationResources](../../../src/main/java/org/unitego/lobecorp/animation/resource/LcAnimationResources.java)、[LcAnimationContent](../../../src/main/java/org/unitego/lobecorp/animation/resource/LcAnimationContent.java)                                                                                                                    |
 | 世界播放与单次运行态 | [LcServerAnimations](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcServerAnimations.java)、[LcAnimationInstance](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcAnimationInstance.java)、[LcAnimationContext](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcAnimationContext.java)              |
 | 姿态与坐标           | [LcTransform](../../../src/main/java/org/unitego/lobecorp/attachment/LcTransform.java)、[LcSkeleton](../../../src/main/java/org/unitego/lobecorp/animation/pose/LcSkeleton.java)、[LcAnimationClip](../../../src/main/java/org/unitego/lobecorp/animation/pose/LcAnimationClip.java)                                                             |
@@ -37,36 +72,118 @@ LcItemAnimationSession.create 在绑定或动画准备失败时仍先关闭本�
 
 服务端按正常数据包优先级读取完整 JSON 对象，资源位置为：
 
-- 模型：`data/<namespace>/animation/models/<path>.geo.json`。
-- 动画：`data/<namespace>/animation/animations/<path>.animation.json`。
+- 模型：`data/<namespace>/geckolib/models/<path>.geo.json`。
+- 动画：`data/<namespace>/geckolib/animations/<path>.animation.json`。
 
 对应资源 ID 为 `<namespace>:<path>`，不带上述目录前缀与文件后缀。模组内置默认内容放在相同的 `data` 目录，外部数据包可覆盖同
 ID 内容；读取入口是 `AnimationResourceEvents` 登记的保留型服务端重载监听器。资源是完整 GeoJSON
 与动画文件，不是仅供服务端使用的位移摘要。纹理不在此内容仓库或同步范围内。
 
-`LcAnimationDefinition.wrap(modelId, animationId, animationName)` 创建包装 Builder；
-`LcAnimationDefinitions.register(id, Supplier<LcAnimationDefinition>)` 保存延迟定义入口，重复 ID 拒绝登记。一次 `play`
+`LcAnimationDefinition.wrap(modelId, animationId, animationName)` 返回 `Builder<?>`；
+`LcAnimationDefinitions.register(id, Supplier<? extends LcAnimationDefinition>)` 保存延迟定义入口，重复 ID 拒绝登记。一次 `play`
 固定本次解析出的定义与内容，登记表不保存世界、播放进度或目标对象。
 
 | Builder 方法                  | 本层职责                                                       |
 |-------------------------------|----------------------------------------------------------------|
 | `editModel` / `editAnimation` | 每次播放从资源 JSON 副本派生内容，支持新增、删除或修改资源字段 |
-| `modifyPose`                  | 在资源采样之后修改本次姿态；根运动与附着读取修改后的结果       |
+| `behavior(factory)` / `behavior(key)` | 按登记顺序创建单次播放行为；姿态修改使用行为的 `modifyPose` 与 `ownedBones` |
 | `query`                       | 显式提供服务端表达式查询；查询名按上下文规范使用，例如 `q.*`   |
 | `at(seconds, action)`         | 显式代码时间点回调，时间单位为秒；循环按跨越的时间点触发       |
 | `onTick` / `onStop`           | 单次播放的逻辑 tick 与停止回调                                 |
 | `rootMotion`                  | 显式声明根骨骼平移轴如何写入实际目标                           |
 | `effect`                      | 关联客户端特效 ID，阶段由动画快照驱动                          |
 
+### 自类型 Builder
+
+公开抽象构建基类是 `LcAnimationDefinition.Builder<B extends Builder<B>>`。专用 Builder 直接继承它，`protected self()` 返回 `this`，可协变覆盖 `build()`；默认创建内部使用私有 `DefaultBuilder`。
+
+以下为放入自定义外围类中的嵌套类与方法片段。`ExampleDefinition`／`ExampleBuilder` 仅示意自定义类型，不是现成注册项；资源标识与片段名由调用方提供：
+
+```java
+public static class ExampleDefinition extends LcAnimationDefinition {
+    protected ExampleDefinition(ExampleBuilder builder) {
+        super(builder);
+    }
+}
+
+public static class ExampleBuilder extends LcAnimationDefinition.Builder<ExampleBuilder> {
+    public ExampleBuilder(Identifier modelId, Identifier animationId, String clipName) {
+        super(modelId, animationId, clipName);
+    }
+
+    @Override
+    protected ExampleBuilder self() {
+        return this;
+    }
+
+    @Override
+    public ExampleDefinition build() {
+        return new ExampleDefinition(this);
+    }
+}
+
+public static ExampleDefinition createExample(Identifier modelId, Identifier animationId, String clipName) {
+    return new ExampleBuilder(modelId, animationId, clipName)
+            .query("q.example", _ -> 1.0)
+            .build();
+}
+```
+
+### 类型化行为状态与生命周期
+
+`LcAnimationBehaviorKey<T>(Class<T>, Supplier<? extends T>)` 为一个行为槽位提供类型与工厂，`T` 实现 `ILcAnimationBehavior`。`behavior(key)` 与 `behavior(Supplier)` 共用同一有序工厂列表；键按对象 identity 映射下标，同类型可登记多个不同键。重复登记同一键，或查询未登记于该定义的键，均抛出 `IllegalArgumentException`。构建定义时冻结列表与键映射，不执行工厂；实例在首次采样前创建全部行为，`instance.behavior(key)` 返回本次播放的 `T`，无需全局状态映射。
+
+以下同样为放入自定义外围类中的嵌套类与方法片段；查询通过公开方法只读本次状态，时间点改变状态后显式重建采样基线：
+
+```java
+public static class ExampleState implements ILcAnimationBehavior {
+    private double amplitude = 1.0;
+
+    public ExampleState() {
+    }
+
+    public double amplitude() {
+        return amplitude;
+    }
+
+    public void setAmplitude(double amplitude) {
+        this.amplitude = amplitude;
+    }
+}
+
+public static LcAnimationDefinition createStateExample(Identifier modelId, Identifier animationId, String clipName) {
+    var stateKey = new LcAnimationBehaviorKey<>(ExampleState.class, ExampleState::new);
+    return LcAnimationDefinition.wrap(modelId, animationId, clipName)
+            .behavior(stateKey)
+            .query("q.amplitude", context -> context.instance().behavior(stateKey).amplitude())
+            .at(0.5, instance -> {
+                var state = instance.behavior(stateKey);
+                double previous = state.amplitude();
+                state.setAmplitude(2.0);
+                try {
+                    instance.rebasePose();
+                } catch (RuntimeException | Error failure) {
+                    state.setAmplitude(previous);
+                    throw failure;
+                }
+            })
+            .build();
+}
+```
+
+实际资源表达式需使用对应查询才会改变采样。工厂每次必须返回独立行为，只初始化本地状态，世界资源在 `onStart` 分配、`onStop` 释放。启动按登记顺序执行，行为 `onTick/onStop` 仅对已进入 `onStart` 的行为执行；启动中停止或失败时，已进入启动者也要清理，清理须容忍部分初始化。`onStart` 中 seek 不阻断后续行为启动，但不会重放旧零点动作；启动完成且存在行为时自动执行一次重基线。
+
+`ILcAnimationBehavior.modifyPose` 与 `query` 可在启动前、跳转及循环边界被调用，须保持纯计算，不依赖尚未分配的启动资源，也不能累积状态或产生世界副作用。真实行为放在启动、tick、时间点与停止回调中。
+
 播放入口为 `LcServerAnimations.play(Entity, definitionId)` 或 `play(ServerLevel, ILcTransformTarget, definitionId)`
 。实体入口默认只允许写入位置；通用目标入口的 `sourceEntity()` 为 `null`，不隐式推断来源实体。服务端表达式通过本次
 `LcAnimationContext` 读取受支持的实体事实、实例变量和已声明查询，不构造客户端渲染控制器，也不写 GeckoLib
-全局变量表。未知服务端查询会报错，应显式提供查询实现。
+全局变量表。未匹配显式提供器或内置查询的未知查询返回 0；应显式提供业务所需的 `query`。
 
 ## 实例参数、内容版本与时间
 
 `LcAnimationInstance` 的参数、时间、暂停状态、内容副本和附着列表彼此隔离。公开操作包括 `setParameter`、`parameters`、
-`setSpeed`、`setPaused`、`seek`、`editContent`、`context`、`boneTransform`、`locatorTransform`、`attach` 与 `stop`。
+`setSpeed`、`setPaused`、`seek`、`rebasePose`、`behavior(key)`、`editContent`、`context`、`boneTransform`、`locatorTransform`、`attach` 与 `stop`。
 
 `setAutomaticStop(false)` 让技能持有的非循环动画到末帧后继续保留，并继续姿态采样，由技能生命周期显式停止；默认仍按片段完成结束。它不改变伤害、技能计时或回放历史时间点。
 
@@ -75,7 +192,9 @@ ID 内容；读取入口是 `AnimationResourceEvents` 登记的保留型服务�
 
 `setParameter` 写入实例变量，不允许覆盖只读 `q.*` 查询；省略变量前缀时使用 `v.*`。参数变化先重采样当前时间的根运动基线，不把轨迹幅度变化追补成瞬移。
 
-`LcAnimationContent.version` 是模型 ID、动画 ID 和两份完整 JSON 的 SHA-256。数据包重载更新内容仓库，已经开始的实例保持原版本。需要在播放中修改内容时，显式调用
+`rebasePose()` 在当前时间以 delta=0 重采样，原始姿态、消费根通道后的姿态及覆盖姿态全部计算成功后才提交。它不推进时钟，不改速度、暂停状态或 `timelineRevision`，不重放 `at`，也不直接移动目标。调用方在 `onTick/at` 改变影响采样的本地字段后须显式调用，避免调参差值在后续推进时追补成根位移。采样失败保留原姿态，本地字段由调用方恢复，或交由既有回调异常流程终止播放；它不自动回滚行为字段。`setParameter` 复用此机制并保留参数失败回滚。
+
+`LcAnimationContent.version` 对模型 ID、动画 ID 和两份定义对象的紧凑序列化结果计算 SHA-256。服务端重载准备 GeckoLib 模型、动画片段和骨架，再整代切换；已开始的实例保持原版本。定义对象供编辑、镜像和网络传输使用，不保留完整文本副本。需要在播放中修改内容时，显式调用
 `editContent(modelEdit, animationEdit)`；它从当前实例副本生成新版本、重建骨架与动画，并在当前时间重采样，不修改数据包底稿或其他实例。
 
 `modifyPose` 必须保持纯计算：根运动跨循环边界时还会采样片段起点与终点，不能假定修饰器每 tick
@@ -124,42 +243,45 @@ AI 或获得对所有原版移动的独占权。
 
 代码包装可通过 `playerAnimation(policy)` 显式驱动玩家姿态，实例通过 `setPlayerPolicy` 动态管理原版来源、遮罩、权重和过渡。玩家视觉由 GeckoLib 原生时间线求值，服务端根运动与附着仍保持原有逻辑权威。第一人称默认执行完整原版手臂持物流程；当前冻结动画层显式声明 `withFirstPersonArms(true)` 且策略权重大于 0 时，才提交独立玩家模型的双臂／袖层和随手物品。软停止保留该层视觉淡出，到期后回到原版路径。接口、所有权与生命周期详见[玩家动画](player-animation.md)。
 
-`modifyPose(ownedBones, modifier)` 显式声明要同步的骨骼绝对结果；无范围重载以返回姿态全部骨骼为结果。不从数值差异反推增量，不在客户端执行服务端回调。
+姿态修改统一使用 `ILcAnimationBehavior.modifyPose(context, pose)` 与 `ownedBones()`。所有权为空集时不声明覆盖，返回 `null` 时拥有返回姿态全部骨骼；显式集合中的缺失骨骼覆盖为单位姿态。不从数值差异反推增量，不在客户端执行服务端回调；玩家通道消费规则见[代码姿态修饰所有权](player-animation.md#代码姿态修饰所有权)。
 
 ## 内容同步与客户端视觉覆盖
 
-同步入口沿用 `network.tc` 和 `IToClientPayload`：`LcAnimationContentPayload` 发送完整模型与动画 JSON，按 24 KiB 分块；
-`LcAnimationStatePayload` 发送播放 UUID、内容版本、时间、姿态、参数、owner 世界变换与根通道声明；
-`LcAnimationRemovePayload` 移除客户端播放。协议 15 的通用绑定与物品描述改由独立 `LcAttachmentStatePayload` 同步，支持无动画绑定。当前协议 16 在原玩家策略中增加第一人称手臂声明，不新增触发通道。回调、过滤器和真实目标对象引用不会序列化到客户端。
+`LcAnimationStatePayload` 在首次播放或追踪时发送完整状态，之后按字段组发送增量。参数可单独新增、更新或删除；正常时钟推进不触发发包，暂停、跳转和停止带上新的时钟基准。协议 `53` 增加服务端行为显式拥有的骨骼覆盖，覆盖值或集合变更时才发送这一字段，空集合用于清除旧覆盖。素材骨骼姿态由客户端自行采样；服务端动画回调只在服务端执行。`LcAnimationRemovePayload` 移除播放；附件与物品仍由独立的 `LcAttachmentStatePayload` 管理。
 
-每个连接按内容版本缓存已发送内容，先发送内容，再发送引用该版本的状态。客户端先收到状态但缺少内容时暂存状态，完整重组且校验版本后安装。实体播放发送给跟踪该实体的玩家及其自身；无
-sourceEntity 的通用 owner 播放发送给该 Level 的玩家。新加入追踪时发送当前快照，不回放历史时间点行为；失去可见性或播放移除时发送移除消息。缓存只在当前连接内存在，不写磁盘资源包。
+远程连接通过 `LcAnimationContentPayload` 按 24 KiB 分块传输模型与动画定义。集成服内存连接直接交接独立的定义副本。客户端合并状态，验证内容版本，待视觉骨架和片段可用后安装。分块缺失或传输停滞时，远程连接按可见实例限频请求重发。完整内容的准备与重载恢复见[客户端重载与采样](geckolib-resources.md#客户端重载与采样)。
+
+开始追踪时，服务端从目标实体索引读取其活动播放及尚在淡出的终止快照，向该玩家发送完整状态。终止快照保留原停止时刻，以当前服务端 tick 定位剩余淡出时间。随后依据该连接已经收到的动画同步附件。帧末统一处理本维度其余可见播放、无实体来源的世界播放和附件变化。停止追踪时先移除该实体的动画，再更新附件。[服务端播放索引](../../../src/main/java/org/unitego/lobecorp/animation/runtime/LcServerAnimations.java) · [追踪与发送](../../../src/main/java/org/unitego/lobecorp/network/tc/animation/LcAnimationSync.java)
 
 发送缓存按连接身份保存，玩家死亡重生替换 ServerPlayer 时仍保留已发送实例历史，以便移除旧帧。停止追踪只清理客户端播放帧，独立显示登记保留，重新追踪可用相同
 UUID 恢复显示。
+
+2026-11-26 的运行时 JUnit 共 20 项通过，包括持物绑定全量及增量的网络编解码、按实体读取活动和终止快照，以及嵌套测试结束后恢复原仓库。夹具通过生产资源监听器准备并发布模型与片段，退出时恢复先前的资源代次与派生缓存。[运行时回归](../../../src/test/java/org/unitego/lobecorp/animation/runtime/LcAnimationRuntimeTest.java) · [资源夹具](../../../src/test/java/org/unitego/lobecorp/animation/runtime/LcAnimationTestFixture.java)
 
 客户端本地资源包可在标准 GeckoLib 路径覆盖视觉：
 
 - 模型：`assets/<namespace>/geckolib/models/<path>.geo.json`。
 - 动画：`assets/<namespace>/geckolib/animations/<path>.animation.json`。
 
-模型与动画分别检查本地覆盖，不存在时使用服务器完整内容。无本地动画覆盖时以权威姿态插值为主，并对同一播放修订内的循环边界旋转单独采样；有覆盖时按权威时间与参数采样本地片段。骨骼／locator
+模型与动画分别检查本地覆盖，缺少所需资源或片段时使用该次播放锁定的服务端基础版本。双方独立烘焙并持有可变骨骼对象；客户端用播放时间和参数采样本地片段，而不是插值网络骨骼快照。骨骼／locator
 附着会用客户端视觉骨架、消费后的视觉姿态和插值后的 owner 世界变换重新计算；世界锚点附着插值服务端世界结果。这些结果只供显示，不反向改变实际位置、碰撞或命中。
 
 `LcAnimationBoneAdapter` 把公共姿态转换为 GeckoLib 的骨骼增量字段。现有实体姿态桥接不会自动把每个实体的模型替换为服务器模型；需要读取服务器完整模型的渲染器显式使用
 `LcServerGeoModel`。客户端覆盖应保留所使用骨骼与 locator 的名称契约；本层不提供自动重定向。
 
-### 循环边界的旋转跳变
+生产动画表达式由 GeckoLib 编译。自定义查询在模组初始化时注册，由当前播放上下文提供值。Lobecorp 采样状态的变量读写留在该次 `ControllerState`，不修改共享变量；临时变量不跨采样保留。旧表达式解析器仅用于 Bench 对照。
 
-默认物品整体动画的 2 秒循环已在 IDEA Debug 中复现跳变：相邻快照时间为 1.950000000000001 与 2.000000000000001 秒，Y 旋转从约 -351° 回到 0°，旧半刻 Euler 线性插值得到约 -175.5°，与连续转动方向相差约 180°。当时 `visualClip=null`，未使用本地 assets 动画覆盖；已确认根因是同步快照把循环回零当作普通 Euler 数值差进行插值。该证据定位了默认循环中的一次跳变，不能据此解释全部旋转问题。
+骨架从各端自己的 GeckoLib 烘焙模型读取父子关系、枢轴和绑定旋转，定位器偏移由统一骨架入口提供。服务端使用自身姿态计算命中；理解背饰调试盒在 GeckoLib 同次逐骨提交时使用实际宿主矩阵，玩家线框在实体模型完成混合后提交。线框是客户端视觉结果，不参与碰撞判定。
 
-`LcClientAnimations.visualPose` 先比较 `playbackRevision`。修订不同直接使用当前姿态；本地覆盖采样也直接使用当前时间，`worldTransform` 同样不混入旧修订结果。相同修订、无本地动画覆盖时，`interpolateLoopPose` 先保留原快照插值；只有循环片段跨越周期边界且时长大于 0 时，才按插值后的时间取模采样当前派生内容的片段，替换资源骨骼的旋转与 Euler 结果。位移、缩放及未跨循环的姿态仍沿用原快照插值。
+### 客户端采样与循环边界
 
-前后任一快照的 `poseOverrides` 拥有的骨骼不参加这次资源旋转替换，继续保留代码定义的同步绝对结果；资源采样没有对应骨骼时也保留原结果。采样只读取当前同步参数，不执行服务端 Java 回调。`LcClientAnimationResources.contentClip(content, name)` 按内容版本与片段名缓存派生内容片段，`clear()` 清理该缓存，不把客户端本地覆盖与服务端派生内容混为同一缓存键。
+客户端收到新状态后先合并增量；当前资源版本或片段未就绪时，移除该实例的旧视觉帧，但保留合并后的状态等待安装。资源就绪后采样当前片段，不用旧片段填补等待窗口。播放修订变化时也不会混入上一修订的参数或根变换。
+
+循环片段按当前播放时钟对片段时长取模；非循环片段将时间限制在片段范围内。客户端优先采样本地视觉片段，缺失时使用本次播放锁定的资源。纯代码姿态由定义的采样入口基于同步参数生成，随后合入服务端行为拥有的绝对骨骼覆盖。同一播放修订的公共覆盖骨骼可在相邻快照之间插值，客户端不重跑服务端行为回调。
 
 维护时不要把循环首尾的 Euler 圈数回零直接作线性插值，也不要把所有通道统一改为最短路径而丢失资源定义的转圈轨迹。资源自身首尾不连续、代码明确写入的绝对跳变仍保留。长淡入期间移动旋转目标跨越 180° 的独立换向问题由下述连续过渡处理；根因复现不能作为修复已通过运行验收的证据。
 
-### 循环边界修复后验证（2026-10-12）
+### 旧快照循环边界验证（2026-10-12，历史）
 
 新代码的单人 Client Debug 中，物品实例 `25dd4fa5-5e1e-4289-81dd-8ee637a13091` 实际跨圈快照时间为 3.999999999999994 与 4.049999999999994 秒，前后 Euler 为 -360.000010° 与 -9.00000025°。旧半刻插值为 -184.500005°；修复后为 -4.500000125°，与资源在该插值时间的采样期望一致，四元数方向误差 `errorDegrees=0`。本次 `sameRevision=true`、`poseOverrides=0`，位移与缩放保持原快照插值；没有以本例覆盖代码拥有骨骼的跳过分支或其他资源的全部循环轨迹。
 
@@ -171,7 +293,7 @@ UUID 恢复显示。
 
 当多轴整圈奇点使相邻等价旋转向量的差超过 π 时，工具按相邻相对四元数的局部最短增量推进上一加权结果，再以当前主分支重建修正；修正随权重向 0／1 连续衰减。状态只含固定数量的四元数、向量与权重，不累积历史轨迹；API 不修改输入或上一状态，返回旋转使用副本。`SHORTEST_PATH` 输出另保留临近的等价 Euler 分支，避免后续 `NORMAL` 层或冻结结果读取规范 Euler 时重新引入跳变。
 
-Gecko 控制器的动画切换和层权重分别持有骨骼历史；玩家混合与独立物品显示沿用各自运行态的所有权和清理入口，详见[动画控制器](animation.md#渲染执行链与缓存清理)、[玩家动画](player-animation.md)与[通用空间附着](attachments.md)。上一帧历史按采样／渲染时刻冻结，同一时刻重复计算不推进状态；新播放、修订、过渡阶段或模式变化及结束清理时，不把旧分支带到新生命周期。资源循环边界重采样仍跳过前后 `poseOverrides` 拥有的骨骼，不在客户端重跑服务端修饰回调。
+Gecko 控制器的动画切换和层权重分别持有骨骼历史；玩家混合与独立物品显示沿用各自运行态的所有权和清理入口，详见[动画控制器](animation.md#渲染执行链与缓存清理)、[玩家动画](player-animation.md)与[通用空间附着](attachments.md)。上一帧历史按采样／渲染时刻冻结，同一时刻重复计算不推进状态；新播放、修订、过渡阶段或模式变化及结束清理时，不把旧分支带到新生命周期。
 
 `NORMAL` 保留既有 Euler 数值路径，资源完整圈数和代码明确给出的绝对结果不统一归一化。连续四元数分支要求相邻采样足够接近；低采样下相对转动超过半圈，或调用方主动 seek／修改绝对结果时，不能从两个四元数推断中间应有的圈数。
 
@@ -278,7 +400,9 @@ Level 和对象可用性，不迁移绑定到另一个世界。客户端世界�
 
 ## 女皇激光与星束代码接入（2026-10-18）
 
-四个定义用完整 data 模型/动画包装 aim/aim2，显式拥有 up_body 俯仰并关联特效。阶段与时长复用实例参数和现有动画同步，无新载荷；客户端本地动画覆盖也合并代码拥有的绝对姿态。无代码姿态覆盖时保留原采样路径。技能完成/取消停止动画，动画快照移除驱动特效释放，原五个技能特效事件入口已移除。具体接口、预备缓存和未验收项见[女皇技能特效](../effects/queen-beam-skill-effects.md#同步与清理)。
+四个定义用 data 模型和动画包装 aim/aim2，使用注册的代码采样器求值 up_body 俯仰并关联特效。阶段与时长通过播放参数同步，客户端在本端片段上应用代码采样，不接收骨骼覆盖。技能完成或取消时停止动画，播放移除驱动特效释放。历史迁移及验证见[女皇技能特效](../effects/queen-beam-skill-effects.md#同步与清理)。
+
+激光或星束的角色在登记每个 `BeamDefinition` 时确定。专用姿态采样、距离设置、星束特效选择都通过现有 `isBeam` 或 `isStarBeam` 查询同一定义。增加同类动作只需登记该动作及其角色。[女皇动作登记](../../../src/main/java/org/unitego/lobecorp/registry/animation/TheQueenOfHatredAnimationDefinitions.java)
 
 
 ## 2026-11-12 动画命中框接入

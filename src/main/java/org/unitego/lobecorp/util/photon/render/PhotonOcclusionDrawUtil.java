@@ -19,6 +19,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.unitego.lobecorp.client.photon.render.PhotonIrisPipelineAccess;
+import org.unitego.lobecorp.client.photon.render.PhotonOcclusionUtil;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -47,7 +48,7 @@ public class PhotonOcclusionDrawUtil {
 
 	public static void draw(List<DrawJob> jobs, @Nullable PhotonBufferCache cache,
 	                        GpuTextureView colorTexture, @Nullable GpuTextureView depthTexture) {
-		if (depthTexture == null || jobs.stream().noneMatch(PhotonOcclusionUtil::isMarked)) {
+		if (depthTexture == null || !PhotonOcclusionUtil.hasMarks() || jobs.stream().noneMatch(PhotonOcclusionUtil::isMarked)) {
 			return;
 		}
 

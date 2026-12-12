@@ -14,7 +14,7 @@ import java.util.Set;
 /// 来源权重只作用于已登记的阶段，不从最终模型姿态推断动作来源。
 public record LcPlayerAnimationPolicy(Map<Identifier, Double> sources, Set<String> bones, Set<Channel> channels,
                                       double weight,
-                                      int priority, LcAnimationTransitionSettings transitions,
+                                      int priority, Identifier layer, LcAnimationTransitionSettings transitions,
                                       boolean firstPersonArms) {
 
 	private static final String INVALID_WEIGHT = "Player animation weight must be finite and between zero and one";
@@ -38,7 +38,8 @@ public record LcPlayerAnimationPolicy(Map<Identifier, Double> sources, Set<Strin
 	}
 
 	public static LcPlayerAnimationPolicy fullOverride() {
-		return new LcPlayerAnimationPolicy(Map.of(), Set.of(), Set.of(), 1, 0, IMMEDIATE, false);
+		return new LcPlayerAnimationPolicy(Map.of(), Set.of(), Set.of(), 1, 0, PlayerAnimationLayers.REGULAR,
+				IMMEDIATE, false);
 	}
 
 	private static void requireWeight(double value) {
@@ -48,32 +49,51 @@ public record LcPlayerAnimationPolicy(Map<Identifier, Double> sources, Set<Strin
 	}
 
 	public LcPlayerAnimationPolicy withSources(Map<Identifier, Double> values) {
-		return new LcPlayerAnimationPolicy(values, bones, channels, weight, priority, transitions, firstPersonArms);
+		return new LcPlayerAnimationPolicy(values, bones, channels, weight, priority, layer, transitions, firstPersonArms);
 	}
 
 	public LcPlayerAnimationPolicy withBones(Set<String> values) {
-		return new LcPlayerAnimationPolicy(sources, values, channels, weight, priority, transitions, firstPersonArms);
+		return new LcPlayerAnimationPolicy(sources, values, channels, weight, priority, layer, transitions, firstPersonArms);
 	}
 
 	public LcPlayerAnimationPolicy withChannels(Set<Channel> values) {
-		return new LcPlayerAnimationPolicy(sources, bones, values, weight, priority, transitions, firstPersonArms);
+		return new LcPlayerAnimationPolicy(sources, bones, values, weight, priority, layer, transitions, firstPersonArms);
 	}
 
 	public LcPlayerAnimationPolicy withWeight(double value) {
-		return new LcPlayerAnimationPolicy(sources, bones, channels, value, priority, transitions, firstPersonArms);
+		return new LcPlayerAnimationPolicy(sources, bones, channels, value, priority, layer, transitions, firstPersonArms);
 	}
 
 	public LcPlayerAnimationPolicy withPriority(int value) {
-		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, value, transitions, firstPersonArms);
+		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, value, layer, transitions, firstPersonArms);
 	}
 
 	public LcPlayerAnimationPolicy withTransitions(LcAnimationTransitionSettings value) {
-		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, priority, value, firstPersonArms);
+		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, priority, layer, value, firstPersonArms);
+	}
+
+	public LcPlayerAnimationPolicy withLayer(Identifier value) {
+		PlayerAnimationLayers.weight(value);
+		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, priority, value, transitions, firstPersonArms);
+	}
+
+	public LcPlayerAnimationPolicy withFadeTicks(int fadeIn, int fadeOut) {
+		return withTransitions(new LcAnimationTransitionSettings(fadeIn, fadeOut,
+				transitions.fadeInTransitionMode(), transitions.fadeOutTransitionMode(),
+				transitions.fadeInRotationTransitionMode(), transitions.fadeOutRotationTransitionMode(),
+				transitions.animationTransitionMode(), transitions.rotationTransitionMode(), transitions.blendType()));
+	}
+
+	public LcPlayerAnimationPolicy withShortestRotationTransitions() {
+		return withTransitions(new LcAnimationTransitionSettings(transitions.fadeInTicks(), transitions.fadeOutTicks(),
+				transitions.fadeInTransitionMode(), transitions.fadeOutTransitionMode(),
+				LcRotationTransitionMode.SHORTEST_PATH, LcRotationTransitionMode.SHORTEST_PATH,
+				transitions.animationTransitionMode(), LcRotationTransitionMode.SHORTEST_PATH, transitions.blendType()));
 	}
 
 	/// 显式接管本次播放的第一人称手臂；默认关闭，视觉淡出结束后恢复原版路径。
 	public LcPlayerAnimationPolicy withFirstPersonArms(boolean value) {
-		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, priority, transitions, value);
+		return new LcPlayerAnimationPolicy(sources, bones, channels, weight, priority, layer, transitions, value);
 	}
 
 	public double sourceWeight(Identifier source) {

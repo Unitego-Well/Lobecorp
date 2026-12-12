@@ -15,7 +15,6 @@ import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 
 import java.util.List;
 import java.util.Map;
@@ -71,11 +70,11 @@ public class EntitySkillDebugRenderer implements DebugRenderer.SimpleDebugRender
 
 			List<EntitySkillRuntime<?>> activeSkills = EntitySkillUtil.getActiveSkills(livingEntity);
 			Map<EntitySkillGroup, Integer> groups = EntitySkillUtil.getGroupsIfPresent(livingEntity);
-			Map<IEntitySkill<?>, Long> cooldowns = EntitySkillUtil.getCooldowns(livingEntity);
+			var cooldowns = EntitySkillUtil.getCooldowns(livingEntity);
 			long gameTime = livingEntity.level().getGameTime();
 
 			if (activeSkills.isEmpty() && groups.isEmpty()
-					&& cooldowns.values().stream().noneMatch(endTime -> endTime > gameTime)) {
+					&& cooldowns.values().stream().noneMatch(remaining -> remaining > 0)) {
 				continue;
 			}
 
@@ -88,8 +87,8 @@ public class EntitySkillDebugRenderer implements DebugRenderer.SimpleDebugRender
 					.sorted()
 					.collect(Collectors.joining(", ", GROUPS_PREFIX, ""));
 			List<String> cooldownTexts = cooldowns.entrySet().stream()
-					.filter(entry -> entry.getValue() > gameTime)
-					.map(entry -> entry.getKey().id() + "=" + (entry.getValue() - gameTime) + TICKS_SUFFIX)
+					.filter(entry -> entry.getValue() > 0)
+					.map(entry -> entry.getKey() + "=" + entry.getValue() + TICKS_SUFFIX)
 					.sorted()
 					.toList();
 			var textPosition = new Vec3(entity.getX(), entity.getBoundingBox().maxY + TEXT_HEIGHT_OFFSET, entity.getZ());

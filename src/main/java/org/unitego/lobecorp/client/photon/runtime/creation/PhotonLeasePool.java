@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.photon.runtime.creation;
 
+import org.unitego.lobecorp.Lobecorp;
+
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,6 +24,7 @@ public class PhotonLeasePool<T> {
 	private long created;
 	private long retired;
 	private boolean clearing;
+	private boolean clockWarning;
 
 	public PhotonLeasePool(Lifecycle<T> lifecycle) {
 		this.lifecycle = Objects.requireNonNull(lifecycle);
@@ -45,6 +48,10 @@ public class PhotonLeasePool<T> {
 				reset.accept(candidate.value);
 			} catch (RuntimeException | Error failure) {
 				discard(candidate, failure);
+				if (failure instanceof Error error) {
+					throw error;
+				}
+				Lobecorp.LOGGER.warn("Pooled effect reset failed; discarding the instance and attempting to create a replacement: key={}", key, failure);
 				candidate = null;
 			}
 
@@ -81,6 +88,14 @@ public class PhotonLeasePool<T> {
 	}
 
 	public void release(Lease<T> lease, boolean force) {
+		release(lease, value -> lifecycle.stop(value, force));
+	}
+
+	public void releaseStopped(Lease<T> lease) {
+		release(lease, _ -> {});
+	}
+
+	private void release(Lease<T> lease, Consumer<T> stop) {
 		if (lease == null || lease.owner != this || !lease.current()) {
 			return;
 		}
@@ -90,11 +105,15 @@ public class PhotonLeasePool<T> {
 		active.computeIfPresent(slot.key, (_, count) -> count > 1 ? count - 1 : null);
 		boolean reusable;
 		try {
-			lifecycle.stop(slot.value, force);
+			stop.accept(slot.value);
 			reusable = lifecycle.reusable(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("Failed to stop pooled effect; instance discarded: key={}", slot.key, failure);
+			return;
 		}
 
 		if (owned.get(slot.value) == slot && slot.state == State.STOPPING) {
@@ -108,11 +127,20 @@ public class PhotonLeasePool<T> {
 	/// frame 必须是已完成的渲染帧标号；禁止用开始渲染的帧号代替完成屏障。
 	public void pulse(long hostTick, long completedFrame) {
 		if (hostTick < tick || completedFrame < frame) {
-			throw new IllegalArgumentException("pool clock moved backwards");
+			if (!clockWarning) {
+				clockWarning = true;
+				Lobecorp.LOGGER.warn("Ignoring backward clock update in effect pool: tick={}, frame={}, currentTick={}, currentFrame={}",
+						hostTick, completedFrame, tick, frame);
+			}
+			return;
 		}
 
+		clockWarning = false;
 		tick = hostTick;
 		frame = completedFrame;
+		if (pending.isEmpty()) {
+			return;
+		}
 		for (var slot : new ArrayList<>(pending)) {
 			if (slot.state == State.DRAINING) {
 				slot.state = State.CHECKING;
@@ -121,7 +149,11 @@ public class PhotonLeasePool<T> {
 					drained = lifecycle.drained(slot.value);
 				} catch (RuntimeException | Error failure) {
 					discard(slot, failure);
-					throw failure;
+					if (failure instanceof Error error) {
+						throw error;
+					}
+					Lobecorp.LOGGER.warn("Effect pool drain check failed; instance discarded: key={}", slot.key, failure);
+					continue;
 				}
 
 				if (owned.get(slot.value) != slot || slot.state != State.CHECKING) {
@@ -151,7 +183,11 @@ public class PhotonLeasePool<T> {
 			lifecycle.parked(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("Failed to return effect to the pool; instance discarded: key={}", slot.key, failure);
+			return;
 		}
 
 		if (generation != epoch || owned.get(slot.value) != slot || slot.state != State.PARKING) {
@@ -196,6 +232,9 @@ public class PhotonLeasePool<T> {
 				} catch (RuntimeException | Error problem) {
 					if (failure == null) {
 						failure = problem;
+					} else if (problem instanceof Error && !(failure instanceof Error)) {
+						problem.addSuppressed(failure);
+						failure = problem;
 					} else if (failure != problem) {
 						failure.addSuppressed(problem);
 					}
@@ -206,11 +245,29 @@ public class PhotonLeasePool<T> {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			throw exception;
+			Lobecorp.LOGGER.warn("Effect pool cleanup failed; all lease references released", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;
 		}
+	}
+
+	boolean hasIdle(Object key) {
+		var available = idle.get(key);
+		return available != null && !available.isEmpty();
+	}
+
+	int activeCount(Object key) {
+		return active.getOrDefault(key, 0);
+	}
+
+	boolean inUse() {
+		for (var slot : owned.values()) {
+			if (slot.state != State.IDLE) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public Statistics statistics() {
@@ -248,7 +305,15 @@ public class PhotonLeasePool<T> {
 			lifecycle.dispose(slot.value);
 		} catch (RuntimeException | Error failure) {
 			if (original == null) {
-				throw failure;
+				if (failure instanceof Error error) {
+					throw error;
+				}
+				Lobecorp.LOGGER.warn("Failed to destroy pooled effect; instance removed: key={}", slot.key, failure);
+				return;
+			}
+			if (failure instanceof Error error && !(original instanceof Error)) {
+				error.addSuppressed(original);
+				throw error;
 			}
 			if (original != failure) {
 				original.addSuppressed(failure);

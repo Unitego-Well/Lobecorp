@@ -13,25 +13,31 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 import org.unitego.lobecorp.config.client.ClientConfig;
 import org.unitego.lobecorp.config.server.ServerConfig;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
-import org.unitego.lobecorp.registry.sound.LcSoundEvents;
-import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.registry.animation.CannedEnkephalinAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
+import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
+import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import org.unitego.lobecorp.registry.sound.LcSoundEvents;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.registry.world.block.LcBlockEntities;
+import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
+import org.unitego.lobecorp.registry.world.damage.ContinuousDamageTypes;
+import org.unitego.lobecorp.registry.world.damage.DamageActions;
+import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
-import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
-import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
+import org.unitego.lobecorp.registry.world.entity.*;
 import org.unitego.lobecorp.registry.world.entity.ai.LcMemoryModuleTypes;
 import org.unitego.lobecorp.registry.world.entity.ai.LcSensorTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkills;
 import org.unitego.lobecorp.registry.world.item.LcCreativeModeTabs;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.item.LcItems;
-import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.world.tag.LcTags;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 
 @Mod(Lobecorp.NAMESPACE)
 public class Lobecorp {
@@ -43,16 +49,25 @@ public class Lobecorp {
 		modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.specification(), ClientConfig.FILE_NAME);
 		modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.specification(), ServerConfig.FILE_NAME);
 		LcEncounters.init(iEventBus);
+		LcAbnormalities.init(iEventBus);
 
+		ContinuousDamageTypes.init(iEventBus);
+		DamageActions.init(iEventBus);
+		PanicTypes.init(iEventBus);
+		SoulTypes.init(iEventBus);
 		LcAttachmentTypes.init(iEventBus);
+		VirtualEntityTypes.init(iEventBus);
 		LcDataComponents.init(iEventBus);
 		LcTags.init();
 		LcAnimationExampleDefinitions.init();
 		CannedEnkephalinAnimationDefinitions.init();
+		EgoWeaponAnimationDefinitions.init();
+		EgoCurioAnimationDefinitions.init();
 		TheQueenOfHatredAnimationDefinitions.init();
 		LcMemoryModuleTypes.init(iEventBus);
 		LcSensorTypes.init(iEventBus);
 		LcMobEffects.init(iEventBus);
+		EgoEquipmentEffects.init(iEventBus);
 		LcParticleTypes.init(iEventBus);
 		LcSoundEvents.init(iEventBus);
 		LcAttributes.init(iEventBus);
@@ -60,6 +75,7 @@ public class Lobecorp {
 		LcEntityTypes.init(iEventBus);
 		LcEntitySkills.init(iEventBus);
 		LcBlocks.init(iEventBus);
+		LcBlockEntities.init(iEventBus);
 		LcItems.init(iEventBus);
 		LcCreativeModeTabs.init(iEventBus);
 	}

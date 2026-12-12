@@ -1,5 +1,11 @@
 # 事件入口与分发
 
+## 2026-12-12 统一订阅入口
+
+- `LobecorpClientEvents` 在 `AddLayers` 时先交给装备渲染器取得资源，再执行尸体和第一人称登记。`EgoEquipmentEvents` 以 `LOWEST` 转发饰品属性事件。装备类保留业务处理，不自行订阅。
+- `WorldTickEvents` 负责区块载入及服务端刻末入口，先对账待清理门体再处理收容维护。`EntityDataSyncEvents` 在追踪和换维度时分发收容处理。`LivingEntityEvents` 在 `LOWEST` 先记录收容死亡候选，再执行群体死亡处理。`HordeGameplayEvents` 在遭遇结束前清除对应的档案或考验记录。
+- 不同阶段不能按事件名机械合并：实体加入的 `HIGHEST`、普通、`LOWEST` 处理及伤害后的普通处理和最终结算分别保留。客户端专用逻辑不迁入公共订阅类。[入口与卸载回归](../../../src/test/java/org/unitego/lobecorp/events/EventRoutingTest.java)
+
 ## 2026-10-28 追踪与事件载荷整理
 
 EntityDataSyncEvents.onStartTracking 将重复 ServerPlayer 判断合并，仍先发送动画追踪，再为 LivingEntity 发送初始状态。LivingResourceChangeEvent 仍通过构造器赋值并保留公开 getter；2026-10-29 复核恢复了原字段声明，不为消除风格警告额外加入 final。
@@ -75,9 +81,20 @@ event 放 Mod 自定义事件，events
 
 ## 生命周期与处理顺序
 
+### 2026-11-16 四色伤害事件接入
+
+本节依据当前 `LivingEntityEvents`、`LcDamageUtil` 与 `mixin.neoforge.damage` 源码核对；最终 `compileJava` 通过，14 个 Java 文件的 IDEA 错误检查均为 0 错误，仍有未处理的既有警告，`LcDamageUtil` 单文件复核 0 错误且冗余条件警告消除。Mixin 实际加载、游戏、视觉及性能未验证。上下文接口与必要 Mixin 边界见[四色伤害与生物资源](../entities/four-color-damage.md#2026-11-16-damagecontainer-与事件上下文)。
+
+- `LivingIncomingDamageEvent` 保留唯一 NORMAL 入口：恐慌攻击资格 → 饰品 incoming → Horde 淡出资格 → 承伤／造成伤害倍率 → CombatEvents 阵营过滤 → `LcDamageUtil.incoming`。末尾仅在未取消时创建上下文并写入当前 `DamageContainer`，不增加另一优先级入口。
+- `LivingDamageEvent.Pre` 保留唯一 NORMAL 入口及业务顺序：饰品生命伤害规避 → 清道夫战斗标记、生物质吸收与目标处理 → 无四色上下文时的通用护盾吸收。四色生命结算由单个 `CommonHooksDamageMixin` 在 `onLivingDamagePre` 返回后完成，确保所有优先级的 Pre 监听器完成后再抵消生命吸收恢复量、扣四色护盾并写回非负伤害；两个原版 Pre 调用点的 wrap 已移除。
+- `LivingShieldBlockEvent` 由 `LivingEntityEvents.onShieldBlock` 唯一订阅，优先级 LOWEST，委托 `LcDamageUtil.shieldBlock` 放行纯资源攻击。混合格挡仍保留原版返回值适配。
+- Incoming／Pre 通过 `ILcDamageContextHolder` getter 读取同一容器中的可空上下文；Post 在构造器 RETURN 捕获同一引用。NeoForge 类通过 Mixin 与显式强转接入，不使用 `interfaces.json`。Post 原业务顺序保留，粒子和滤镜读取上下文以区分四色与普通伤害。
+
+事件迁移仍保留 `actuallyHurt` 的 prepare／finish 边界，以及仅物理通道调用一次的原版护甲入口。`ArmorHurtEvent` 管理耐久，ARMOR reduction 回调在原护甲公式之后，重算会重复附魔计算，不能替代该护甲适配。
+
 LivingEntityEvents 仅在服务端推进技能：实体具有 IEntitySkillAccess 时走公开接口，否则走兼容工具。随后推进该实体的服务端动画，再维护抓取锚点；非 LivingEntity 同样推进实体动画。伤害回调保留既有倍率、清道夫吸收/战斗目标与指挥家筛选处理顺序。
 
-`LivingDamageEvent.Post` 由同一类唯一监听并委托 `DamageParticles.onDamage`，只消费已结算伤害，不改变伤害规则。屏幕粒子的客户端 tick、登录／注销和世界卸载复用 `ClientRuntimeEvents`；GUI 图层与字体重载监听经 `LobecorpClientEvents` 委托 `ScreenParticleRegistration`，不新增平行事件订阅。内容、合并、池和位置规则见[屏幕伤害粒子](../client/screen-damage-particles.md)。
+`LivingDamageEvent.Post` 的普通处理与 `LOWEST` 结算都归 `LivingEntityEvents`；粒子委托 `DamageParticles.onDamage`，只消费已结算伤害，不改变伤害规则。屏幕粒子的客户端 tick、登录／注销和世界卸载复用 `ClientRuntimeEvents`；GUI 图层与字体重载监听经 `LobecorpClientEvents` 委托 `ScreenParticleRegistration`。内容、合并、池和位置规则见[屏幕伤害粒子](../client/screen-damage-particles.md)。
 
 LevelTick.Post 的既有唯一入口依次推进技能效果、未处理的动画、物品显示描述和通用附着，再结算命中框并同步最终快照；动画实例按世界游戏 tick 防止重复推进。`LcAnimationSync.sync` 之后调用 `TextParticles.tick`，只调度每 20 tick 的文本完整补发，不推进逐字或单字动画。`AnimationResourceEvents` 只在服务端重载监听登记事件添加一个保留型内容仓库。ServerTick.Post 清理卸载世界，ServerStoppedEvent 释放动画、附着、物品描述、文本实例及同步缓存，接入与生命周期见[动画运行时](../animation/animation-runtime.md)、[通用空间附着](../animation/attachments.md)和[文本展示粒子](../client/text-particles.md)。
 

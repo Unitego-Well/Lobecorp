@@ -1,5 +1,7 @@
 # 系统文档索引
 
+本页为 2026-11-10 分类迁移前的系统导航快照；保留原分类与迁移来源，不维护当前工具链或系统状态。现行入口为[系统索引](../../systems/README.md)。
+
 > 2026-11-10：本页是迁移前导航与历史状态的保留来源，不是当前入口。日常从[文档总览](../../README.md)逐层进入；旧完成声明、授权和分支状态只表示原记录时点，未完成项不因迁移关闭。
 
 [即时同步与批量提交](../../systems/client/no-delay-submission-optimization.md)：路线去重、纹理提交、附着增量时钟及共享编码。
@@ -94,7 +96,7 @@
 
 ## 修改与规则入口
 
-修改前按目标系统确认已有能力，再通过 IDEA 核对；修改后同步系统文档与[实际记录](../changes.md)。详细导航、测试入口和历史证据边界按需查[导航补充](../navigation-notes.md)。
+修改前按目标系统确认已有能力，再通过 IDEA 核对；修改后同步系统文档与[实际记录](../changes.md)。原导航补充已由系统正文承接，见[退役记录](README.md#已退役导航)。
 
 - [项目根规范](../../../AGENTS.md)：必须读取的规则与专项路由。
 - [工作流程](../../standards/workflow/README.md)、[Java 与包](../../standards/development/java-and-packages.md)、[实体契约](../../standards/development/entity-contracts.md)：按任务读取，效力与根规范一致。
@@ -152,7 +154,7 @@
 - [docs/systems/minecraft-mcp-background-control.md](../../tooling/minecraft-mcp/minecraft-mcp-background-control.md)
 - [docs/systems/minecraft-mcp-controls.md](../../tooling/minecraft-mcp/minecraft-mcp-controls.md)
 - [docs/systems/minecraft-mcp.md](../../tooling/minecraft-mcp/minecraft-mcp.md)
-- [docs/systems/navigation-notes.md](../navigation-notes.md)
+- `docs/systems/navigation-notes.md`：旧导航已退役，见[来源映射](README.md#已退役导航)。
 - [docs/systems/network.md](../../systems/core/network.md)
 - [docs/systems/particle-rendering.md](../../systems/client/particle-rendering.md)
 - [docs/systems/photon-dependency-upgrade.md](../photon/photon-dependency-upgrade.md)
@@ -192,7 +194,7 @@
 ### 项目资料
 
 - [docs/project-reference/01-project-baseline.md](../../reference/project-snapshot/01-project-baseline.md)
-- [docs/project-reference/02-rules-and-workflow.md](../../reference/project-snapshot/02-rules-and-workflow.md)
+- `docs/project-reference/02-rules-and-workflow.md`：旧正文已退役，见[来源映射](../../reference/project-snapshot/README.md#已退役正文)。
 - [docs/project-reference/03-architecture-and-data.md](../../reference/project-snapshot/03-architecture-and-data.md)
 - [docs/project-reference/04-api-registries-resources.md](../../reference/project-snapshot/04-api-registries-resources.md)
 - [docs/project-reference/05-ide-mcp-skills.md](../../reference/project-snapshot/05-ide-mcp-skills.md)

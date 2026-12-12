@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.animation.demo;
 
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
 import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
@@ -28,7 +29,10 @@ public record LcAnimationPlaybackOptions(double speed, LcAnimationTransitionSett
 				transition, transition, rotation, rotation, transition, rotation, LcControllerBlendType.OVERRIDE));
 	}
 
-	public void apply(LcAnimationInstance instance) {
+	public void apply(@Nullable LcAnimationInstance instance) {
+		if (instance == null || instance.isStopped()) {
+			return;
+		}
 		instance.setSpeed(speed);
 		var policy = instance.playerPolicy();
 		if (policy != null) {

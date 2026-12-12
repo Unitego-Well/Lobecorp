@@ -21,7 +21,6 @@ import java.util.Objects;
 @SuppressWarnings("unused")
 public class ScreenTextureContent implements IScreenParticleContent {
 
-	private static final String INVALID_SIZE = "屏幕粒子纹理尺寸必须为有限正数";
 	private final Identifier texture;
 	private final float width;
 	private final float height;
@@ -32,13 +31,9 @@ public class ScreenTextureContent implements IScreenParticleContent {
 	}
 
 	public ScreenTextureContent(Identifier texture, float width, float height, int color) {
-		if (!Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
-			throw new IllegalArgumentException(INVALID_SIZE);
-		}
-
-		this.texture = Objects.requireNonNull(texture);
-		this.width = width;
-		this.height = height;
+		this.texture = Objects.requireNonNullElseGet(texture, () -> Identifier.withDefaultNamespace("missingno"));
+		this.width = Float.isFinite(width) ? Math.max(0, width) : 0;
+		this.height = Float.isFinite(height) ? Math.max(0, height) : 0;
 		this.color = color;
 	}
 
@@ -54,7 +49,7 @@ public class ScreenTextureContent implements IScreenParticleContent {
 
 	@Override
 	public void extract(GuiGraphicsExtractor graphics, float opacity) {
-		if (!(opacity > 0)) {
+		if (!(opacity > 0) || width <= 0 || height <= 0) {
 			return;
 		}
 

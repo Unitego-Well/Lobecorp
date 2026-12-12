@@ -10,8 +10,8 @@ import org.unitego.lobecorp.client.photon.performance.PhotonBenchConditions;
 
 @Mixin(FXObject.class)
 public class FXObjectMixin {
-    @Inject(method = "setEffect", at = @At("RETURN"))
-    private void lobecorp$seedBenchEffect(IEffectExecutor executor, CallbackInfo ci) {
-        PhotonBenchConditions.seed((FXObject) (Object) this);
-    }
+	@Inject(method = "setEffect", at = @At("RETURN"))
+	private void lobecorp$seedBenchEffect(IEffectExecutor executor, CallbackInfo ci) {
+		PhotonBenchConditions.seed((FXObject) (Object) this);
+	}
 }

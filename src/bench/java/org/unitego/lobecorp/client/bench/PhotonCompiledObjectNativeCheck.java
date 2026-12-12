@@ -6,31 +6,18 @@ import com.lowdragmc.photon.PhotonRegistries;
 import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObjectType;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
+import com.lowdragmc.photon.client.gameobject.emitter.aratrail.AraTrailEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.beam.BeamEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.emitter.trail.TrailEmitter;
-import com.lowdragmc.photon.client.gameobject.emitter.aratrail.AraTrailEmitter;
 import com.lowdragmc.photon.client.gameobject.forcefield.ForceFieldObject;
-import net.minecraft.nbt.ByteArrayTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.CollectionTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.*;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonCompiledObject;
 
-import java.lang.reflect.Field;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 
 /// 已注册宿主中的独立原生对照入口；只构造和准备，不 emit、不推进游戏，不自动接入旧测试。
 @SuppressWarnings("unused")
@@ -91,9 +78,6 @@ public class PhotonCompiledObjectNativeCheck {
 		equal(new Vector3f(2, 3, 4), into.transform().localPosition());
 		cases.add(new Case(source.getClass().getSimpleName() + ":four_entries_and_live_edit", plan.fallbackFields(), plan.fallbackReasons()));
 	}
-
-
-
 
 
 	private static void checkOpaque(List<Case> cases) {
@@ -166,7 +150,6 @@ public class PhotonCompiledObjectNativeCheck {
 	private static CompoundTag encode(IFXObject source) {
 		return (CompoundTag) IFXObject.CODEC.encodeStart(NbtOps.INSTANCE, source).getOrThrow();
 	}
-
 
 
 	private static void equal(Object expected, Object actual) {

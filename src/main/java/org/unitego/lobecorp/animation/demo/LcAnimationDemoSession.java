@@ -4,15 +4,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcTransitionMode;
+import org.unitego.lobecorp.animation.player.LcPlayerRig;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
+import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
 
 import java.util.IdentityHashMap;
@@ -28,6 +30,7 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 	private final ServerPlayer player;
 	private final ServerLevel level;
 	private final EntityAnimationTarget owner;
+	private final LcPlayerRig rig;
 	private final ItemStack stack;
 	private final LcAnimationPlaybackOptions itemOptions;
 	private final long startedTick;
@@ -43,6 +46,8 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 	                               double itemSpeed, long startedTick) {
 		this.player = player;
 		level = player.level();
+		rig = Objects.requireNonNull(LcGeckoResources.serverModel(LcPlayerRig.MODEL_ID).playerRig(),
+				"玩家骨架缺少附件配置");
 		owner = new EntityAnimationTarget(player, Set.of(EntityAnimationTarget.Channel.POSITION));
 		this.stack = stack.copy();
 		itemOptions = new LcAnimationPlaybackOptions(itemSpeed, options.transitions());
@@ -51,8 +56,8 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 	}
 
 	@SuppressWarnings("resource")
-	public static LcAnimationInstance play(ServerPlayer player, ItemStack stack, LcAnimationPlaybackOptions options,
-	                                       double itemSpeed) {
+	public static @Nullable LcAnimationInstance play(ServerPlayer player, ItemStack stack, LcAnimationPlaybackOptions options,
+	                                                 double itemSpeed) {
 		var previous = PLAYING.get(player);
 		stop(player);
 		long startedTick = player.level().getGameTime();
@@ -64,11 +69,21 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 		var session = new LcAnimationDemoSession(player, stack, options, itemSpeed, startedTick);
 		PLAYING.put(player, session);
 		try {
-			var instance = LcServerAnimations.play(player, session, LcAnimationDemo.DEFINITION_ID);
+			var instance = LcServerAnimations.play(player, session, LcAnimationExampleDefinitions.ATTACHMENT_DRAW);
+			if (instance == null || instance.isStopped()) {
+				PLAYING.remove(player, session);
+				session.available = false;
+				return instance;
+			}
 			session.animation = instance;
 			options.apply(instance);
 			instance.setPaused(!session.started);
-			instance.setParameter(LcAnimationDemo.HAND_X_PARAMETER, session.handX() * LcAnimationDemo.MODEL_UNITS);
+			var hand = session.handOffset().position().scale(LcAnimationDemo.MODEL_UNITS);
+			var back = session.backOffset().position().scale(LcAnimationDemo.MODEL_UNITS);
+			instance.setParameter(LcAnimationDemo.HAND_X_PARAMETER, hand.x);
+			instance.setParameter(LcAnimationDemo.HAND_Y_PARAMETER, hand.y);
+			instance.setParameter(LcAnimationDemo.BACK_Y_PARAMETER, back.y);
+			instance.setParameter(LcAnimationDemo.BACK_Z_PARAMETER, back.z);
 			instance.setParameter(LcAnimationDemo.FLOURISH_PARAMETER, LcAnimationDemo.DEFAULT_FLOURISH);
 			return instance;
 		} catch (RuntimeException | Error failure) {
@@ -81,14 +96,18 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 				session.animation.stop();
 			}
 
-			throw failure;
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			Lobecorp.LOGGER.warn("Failed to start animation demo; playback canceled", failure);
+			return null;
 		}
 	}
 
 	public static void attachBlade(LcAnimationInstance instance) {
 		var session = session(instance);
 		session.blade = LcItemAnimationSession.create(session.player, session.stack, session.itemOptions,
-				LcAttachmentAnchors.entity(session.player, LcAnimationDemo.BACK_OFFSET),
+				LcAttachmentAnchors.entity(session.player, session.backOffset()),
 				session.renderAnchor(LcAnimationDemo.BACK_RENDER_NODE), session.startedTick);
 		session.binding().setTrajectory(() -> instance.pose().get(LcAnimationDemo.DRAW_BONE));
 		session.binding().update();
@@ -206,7 +225,7 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 				var binding = session.binding();
 				binding.update();
 				binding.setTrajectory(LcTransform::identity);
-				binding.switchAnchor(LcAttachmentAnchors.entity(player, LcAnimationDemo.BACK_OFFSET), true);
+				binding.switchAnchor(LcAttachmentAnchors.entity(player, session.backOffset()), true);
 				binding.setRenderAnchor(session.renderAnchor(LcAnimationDemo.BACK_RENDER_NODE));
 				binding.update();
 			}
@@ -233,13 +252,13 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 				player.getUUID(), player.getId(), node);
 	}
 
-	private double handX() {
-		return player.getMainArm() == HumanoidArm.RIGHT ? -LcAnimationDemo.HAND_X : LcAnimationDemo.HAND_X;
+	private LcTransform backOffset() {
+		return rig.logicalAnchor(LcAnimationDemo.BACK_RENDER_NODE);
 	}
 
 	private LcTransform handOffset() {
-		return new LcTransform(new Vec3(handX(), LcAnimationDemo.HAND_HEIGHT, 0),
-				new Quaternionf(), LcTransform.identity().scale());
+		return rig.logicalAnchor(player.getMainArm() == HumanoidArm.RIGHT
+				? LcAnimationDemo.RIGHT_HAND_RENDER_NODE : LcAnimationDemo.LEFT_HAND_RENDER_NODE);
 	}
 
 	@Override

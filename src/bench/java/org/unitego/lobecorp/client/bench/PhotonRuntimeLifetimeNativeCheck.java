@@ -77,7 +77,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 	}
 
 
-
 	private void runtimes() {
 		var baseline = collect();
 		var state = create(effect());
@@ -112,9 +111,8 @@ public class PhotonRuntimeLifetimeNativeCheck {
 	}
 
 
-
 	private static FX effect() {
-		return Objects.requireNonNull(FXHelper.getFX(Identifier.parse("lobecorp:the_queen_of_hatred/laser")),
+		return Objects.requireNonNull(FXHelper.getFX(Identifier.parse("lobecorp:the_queen_of_hatred/laser_spell")),
 				"real laser FX unavailable");
 	}
 
@@ -166,8 +164,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		result.addProperty("gc_count", value.gcCount());
 		return result;
 	}
-
-
 
 
 	private void runCase(String name, CaseBody body) {

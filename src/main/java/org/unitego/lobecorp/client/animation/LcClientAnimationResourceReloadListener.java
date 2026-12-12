@@ -6,6 +6,10 @@ import com.geckolib.cache.GeckoLibResources;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
+import java.util.LinkedHashMap;
+import com.geckolib.cache.animation.BakedAnimations;
+import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -29,7 +33,7 @@ public class LcClientAnimationResourceReloadListener implements PreparableReload
 						return new Prepared(revision, models, animations,
 								LcClientAnimationResourceIndex.prepare(manager, revision, models, animations));
 					} catch (RuntimeException exception) {
-						Lobecorp.LOGGER.error("客户端动画资源准备失败，保留上一代只读索引", exception);
+						Lobecorp.LOGGER.error("Client animation resource preparation failed; previous read-only index retained", exception);
 						return new Prepared(revision, models, animations, null);
 					}
 				}, taskExecutor))
@@ -41,13 +45,30 @@ public class LcClientAnimationResourceReloadListener implements PreparableReload
 			return;
 		}
 
-		if (prepared.index() == null) {
+		if (prepared.index() == null || !LcClientAnimationResources.install(prepared.index())) {
 			return;
 		}
 
-		LcClientAnimationResources.install(prepared.index());
+		var mirrored = new LinkedHashMap<Identifier, BakedAnimations>();
+		for (var reference : LcAnimationDefinitions.mirrored()) {
+			try {
+				var content = LcClientAnimationResources.localContent(reference);
+				if (content == null) {
+					continue;
+				}
+				var animations = LcClientAnimationResources.prepareContent(content).animations();
+				if (animations != null) {
+					mirrored.put(content.animationId(), animations);
+				}
+			} catch (RuntimeException exception) {
+				Lobecorp.LOGGER.warn("Failed to install local mirrored animation {}", reference.id(), exception);
+			}
+		}
+		LcGeckoResources.installAnimations(mirrored);
+		LcClientAnimationResources.adoptAnimations(GeckoLibResources.getBakedAnimations());
+		LcClientAnimations.resourcesReloaded();
 		if (prepared.index().failureCount() > 0) {
-			Lobecorp.LOGGER.warn("客户端动画资源准备完成，{} 项失败：{}",
+			Lobecorp.LOGGER.warn("Client animation resource preparation finished with {} failures: {}",
 					prepared.index().failureCount(), prepared.index().failures());
 		}
 	}

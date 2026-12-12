@@ -9,10 +9,10 @@ import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.nio.charset.StandardCharsets;
 
 /// 模型基准的现有帧采集与提交计数适配；原始帧以独立文件附入同一 BenchMod 报告。
 @SuppressWarnings("resource") // Minecraft 是上下文借用对象，不归采集适配器关闭。
@@ -133,7 +133,7 @@ public class PhotonBenchCapture {
 		}
 
 		var bytes = Files.readAllBytes(path);
-		context.artifacts().write(name, "application/json", bytes);
+		context.artifacts().write(name, "application/json", bytes.toString());
 		var raw = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 		var summary = raw.getAsJsonObject("summary");
 		if (!summary.get("label").getAsString().equals(value.get("label").getAsString())

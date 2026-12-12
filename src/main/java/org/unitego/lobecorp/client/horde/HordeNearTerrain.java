@@ -11,7 +11,6 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.BitSet;
-import org.unitego.lobecorp.config.HordePathVariant;
 
 /// 相机附近逐格地面环形场；准备工作按列预算分摊，GPU按最终位置复用。
 public class HordeNearTerrain {
@@ -81,11 +80,7 @@ public class HordeNearTerrain {
 		}
 
 		// 先处理窗口迁移，避免将本刻预算花在已离开的窗口；同刻新失效仍立即隐藏。
-		if (HordePathVariant.optimized()) {
-			refreshInvalidated();
-		} else {
-			flushInvalidated();
-		}
+		refreshInvalidated();
 		if (!newTick) {
 			return;
 		}
@@ -154,27 +149,11 @@ public class HordeNearTerrain {
 			}
 		}
 		remainingBudget = budget;
-		for (int first = changed.nextSetBit(0); first >= 0;) {
+		for (int first = changed.nextSetBit(0); first >= 0; ) {
 			int last = changed.nextClearBit(first);
 			texture.update(first * WORDS, values, first * WORDS, (last - first) * WORDS);
 			first = changed.nextSetBit(last);
 		}
-	}
-
-	private static void flushInvalidated() {
-		if (!invalidated) {
-			return;
-		}
-		invalidated = false;
-		for (int first = invalid.nextSetBit(0); first >= 0;) {
-			int last = invalid.nextClearBit(first);
-			for (int i = first; i < last; i++) {
-				values[i * WORDS] = UNKNOWN;
-			}
-			texture.update(first * WORDS, values, first * WORDS, (last - first) * WORDS);
-			first = invalid.nextSetBit(last);
-		}
-		invalid.clear();
 	}
 
 	public static GpuTextureView view() {

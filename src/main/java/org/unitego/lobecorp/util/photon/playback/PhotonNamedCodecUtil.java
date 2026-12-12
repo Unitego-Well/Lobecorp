@@ -49,6 +49,10 @@ public class PhotonNamedCodecUtil {
 	}
 
 	private static Definition definition(CompoundTag source) {
+		var stage = PhotonStageTagUtil.read(source);
+		if (stage != null) {
+			PhotonPlaybackTagUtil.validateStage(stage);
+		}
 		var parameters = new ArrayList<Parameter>();
 		var ids = new HashSet<UUID>();
 		var names = new HashSet<String>();

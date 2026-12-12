@@ -46,7 +46,6 @@ public class HordeIrisAnimation implements AutoCloseable {
 		}
 		view = replacement;
 		var memory = MemoryUtil.memAlloc(16);
-		long started = HordeRenderMetrics.begin(HordeRenderMetrics.Stage.IRIS_PREPARE, layout.words());
 		try {
 			memory.putInt(model.vertexCount()).putInt(model.geometryFrames()).putInt(layout.width()).putInt(0).flip();
 			try (GpuBuffer parameters = device.createBuffer(() -> "Horde Iris frame parameters", GpuBuffer.USAGE_UNIFORM, memory);
@@ -58,16 +57,12 @@ public class HordeIrisAnimation implements AutoCloseable {
 				pass.bindTexture("FrameAnimation", animation.texture().getTextureView(), sampler);
 				pass.bindTexture("FrameUvs", uvs.texture().getTextureView(), sampler);
 				pass.draw(0, 3);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
-				HordeRenderMetrics.add(HordeRenderMetrics.Counter.IRIS_FRAME_WORDS, layout.words());
 			}
 		} catch (RuntimeException exception) {
 			close();
 			throw exception;
 		} finally {
 			MemoryUtil.memFree(memory);
-			HordeRenderMetrics.end(HordeRenderMetrics.Stage.IRIS_PREPARE, started);
 		}
 	}
 

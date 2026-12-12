@@ -3,7 +3,8 @@ package org.unitego.lobecorp.util.photon.performance;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PhotonPerformanceGpuStatsUtilTest {
 	@Test

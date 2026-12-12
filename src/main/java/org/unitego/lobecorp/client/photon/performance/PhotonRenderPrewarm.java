@@ -21,7 +21,6 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTemplateProgram
 import org.unitego.lobecorp.util.photon.performance.PhotonMaterialDiagnosticsUtil;
 
 import javax.annotation.Nullable;
-import java.io.IOException;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -56,7 +55,7 @@ public final class PhotonRenderPrewarm {
 					built++;
 				}
 			} catch (RuntimeException invalid) {
-				Lobecorp.LOGGER.warn("材质渲染类型预热失败", invalid);
+				Lobecorp.LOGGER.warn("Failed to prewarm material render type", invalid);
 			}
 		}
 
@@ -217,7 +216,7 @@ public final class PhotonRenderPrewarm {
 		private int failed;
 		private final WorkQueue<JobType> jobs = new WorkQueue<>(System::nanoTime, invalid -> {
 			failed++;
-			Lobecorp.LOGGER.warn("渲染预热任务失败", invalid);
+			Lobecorp.LOGGER.warn("Render prewarm task failed", invalid);
 		});
 
 		/// 插到队列最前面执行；用于必须先完成的壳准备，保证首次施放能采用到预备好的运行态。
@@ -338,7 +337,7 @@ public final class PhotonRenderPrewarm {
 							builtIncludingHits++;
 						} else {
 							failed++;
-							Lobecorp.LOGGER.warn("实例化管线预编译失败：{} / {}", name, variant);
+							Lobecorp.LOGGER.warn("Instanced pipeline precompilation failed: {} / {}", name, variant);
 						}
 					}));
 				}

@@ -1,5 +1,7 @@
 # Java 包迁移清单与已批准边界
 
+本页保留 2026-10-05 的迁移清单与检查来源，不维护当前包布局；现行约束见[Java 与包规范](../standards/development/java-and-packages.md)。
+
 状态：2026-10-05 用户批准第二版方案 1，源码迁移完成。原清单 269 类中实际迁移 266 类；按保留强关联小组的执行边界，ConductorHud、ConductorControls、ConductorLdlibScreen 保留在 client.conductor。检查结果见系统修改记录。工具统一归根 util，世界内实体及机制归 world，下级按“作用 → 类型”分类。以下包名均省略
 `org.unitego.lobecorp.` 前缀。
 

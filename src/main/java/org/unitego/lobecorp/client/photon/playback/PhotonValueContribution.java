@@ -14,6 +14,7 @@ public class PhotonValueContribution {
 	private final List<Float> scales;
 	private final List<Float> offsets;
 	private final @Nullable Function function;
+
 	public PhotonValueContribution(Blend blend, int component, List<Float> values,
 	                               List<Float> scales, List<Float> offsets, @Nullable Function function) {
 		if (component < -1 || component > 3 || values.isEmpty() || scales.isEmpty() || offsets.isEmpty()) {

@@ -25,9 +25,11 @@ public class PhotonNamedGates {
 	private final Set<Control> nextClears = new HashSet<>();
 	private final Map<FXObject, State> nativeBases = new LinkedHashMap<>();
 	private final Set<UUID> previousNativeTargets = new HashSet<>();
+
 	public PhotonNamedGates(FXRuntime runtime) {
 		this(runtime, true);
 	}
+
 	public PhotonNamedGates(FXRuntime runtime, boolean named) {
 		this.runtime = runtime;
 		this.named = named;

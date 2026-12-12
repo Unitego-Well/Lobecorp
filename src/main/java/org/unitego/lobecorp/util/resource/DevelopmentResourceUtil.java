@@ -11,6 +11,7 @@ import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.repository.RepositorySource;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.client.photon.resource.PhotonAcceptancePackResourcesUtil;
 
 import java.io.File;
 import java.nio.file.Files;

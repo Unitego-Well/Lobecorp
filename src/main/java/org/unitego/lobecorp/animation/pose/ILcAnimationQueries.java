@@ -6,6 +6,5 @@ public interface ILcAnimationQueries {
 	double get(String name);
 
 	default void set(String name, double value) {
-		throw new LcAnimationQueryWriteException(name);
 	}
 }

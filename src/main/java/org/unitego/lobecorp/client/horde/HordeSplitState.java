@@ -41,9 +41,7 @@ public class HordeSplitState implements AutoCloseable {
 	private int[] words = new int[INITIAL_CAPACITY * WORDS];
 	private int capacity = INITIAL_CAPACITY;
 	private int count;
-	private int uploaded;
 	private double lastTime = Double.NaN;
-	private double maximumRadius;
 
 	/// 引导带和固定外扩随小圆一起退场，与 GPU 的 smoothstep 保持一致。
 	public static double influence(double radius) {
@@ -205,12 +203,10 @@ public class HordeSplitState implements AutoCloseable {
 	/// 上传与 circles() 相同的快照；源圆在前，局部连接在后。
 	private void publish() {
 		count = circleSnapshot.size();
-		maximumRadius = 0;
 		if (count == 0) {
 			if (texture == null) {
 				resize(INITIAL_CAPACITY);
 			}
-			uploaded = 0;
 			return;
 		}
 		int required = count * WORDS;
@@ -225,10 +221,8 @@ public class HordeSplitState implements AutoCloseable {
 			words[at + 2] = Float.floatToRawIntBits((float) Math.max(0, circle.radius()));
 			words[at + 3] = Float.floatToRawIntBits((float) circle.minimumY());
 			words[at + 4] = Float.floatToRawIntBits((float) circle.maximumY());
-			maximumRadius = Math.max(maximumRadius, circle.radius());
 		}
 		texture.update(0, words, 0, required);
-		uploaded = required;
 	}
 
 	private void resize(int circles) {
@@ -258,22 +252,9 @@ public class HordeSplitState implements AutoCloseable {
 		return texture().texture().getTextureView();
 	}
 
-	public int uploadedWords() {
-		return uploaded;
-	}
-
-	public double maximumRadius() {
-		return maximumRadius;
-	}
-
 	/// 与最终上传共用的只读几何快照，包含平滑源圆及其局部连接；后续更新不改变旧快照。
 	public List<Circle> circles() {
 		return circleSnapshot;
-	}
-
-	/// 距上次上传的圆表字数，调试叠层用它区分“圆在变”与“只是重传”。
-	public int capacityCircles() {
-		return capacity;
 	}
 
 	@Override
@@ -286,7 +267,6 @@ public class HordeSplitState implements AutoCloseable {
 		circleSnapshot = List.of();
 		bridgeWeights.clear();
 		count = 0;
-		uploaded = 0;
 		capacity = INITIAL_CAPACITY;
 		words = new int[capacity * WORDS];
 		lastTime = Double.NaN;

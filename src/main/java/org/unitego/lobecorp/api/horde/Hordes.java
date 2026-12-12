@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.api.horde;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +30,7 @@ public class Hordes {
 			anchors.addAll(request.waypoints());
 			anchors.add(request.end());
 			if (anchors.size() > 128 || anchors.stream().anyMatch(point -> !Double.isFinite(point.lengthSqr())
-					|| !level.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point)))) {
+					|| !level.getWorldBorder().isWithinBounds(BlockPos.containing(point)))) {
 				return new HordeStartResult(null, "线路坐标无效或超出世界边界");
 			}
 			var configured = profile.defaults();
@@ -39,7 +40,7 @@ public class Hordes {
 				return new HordeStartResult(null, "时长或宽度超出配置范围");
 			}
 			var path = HordeSamplingUtil.path(anchors);
-			if (path.stream().anyMatch(point -> !level.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point)))) {
+			if (path.stream().anyMatch(point -> !level.getWorldBorder().isWithinBounds(BlockPos.containing(point)))) {
 				return new HordeStartResult(null, "线路超出世界边界");
 			}
 			var route = HordeRoute.create(path);

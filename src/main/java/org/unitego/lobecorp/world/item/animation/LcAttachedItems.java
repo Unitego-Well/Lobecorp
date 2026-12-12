@@ -11,6 +11,7 @@ import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 
@@ -33,6 +34,9 @@ public class LcAttachedItems {
 	public static synchronized void register(LcAttachmentBinding binding, ItemStack stack, ItemDisplayContext context,
 	                                         @Nullable UUID animationId, @Nullable String bone,
 	                                         LcAnimationTransitionSettings transitions) {
+		if (binding == null) {
+			return;
+		}
 		register(binding, stack, context, animationId, bone, transitions, binding.target().level().getGameTime());
 	}
 
@@ -40,12 +44,8 @@ public class LcAttachedItems {
 	public static synchronized void register(LcAttachmentBinding binding, ItemStack stack, ItemDisplayContext context,
 	                                         @Nullable UUID animationId, @Nullable String bone,
 	                                         LcAnimationTransitionSettings transitions, long startedTick) {
-		if (binding.isReleased()) {
-			throw new IllegalArgumentException(RELEASED_BINDING);
-		}
-
-		if (stack.isEmpty()) {
-			throw new IllegalArgumentException(EMPTY_STACK);
+		if (binding == null || binding.isReleased() || stack == null || stack.isEmpty() || context == null || transitions == null) {
+			return;
 		}
 
 		var level = binding.target().level();
@@ -111,10 +111,7 @@ public class LcAttachedItems {
 	}
 
 	public static synchronized void prune(MinecraftServer server) {
-		var active = new ArrayList<Level>();
-		server.getAllLevels().forEach(active::add);
-		LEVELS.keySet().removeIf(level -> level instanceof ServerLevel serverLevel
-				&& serverLevel.getServer() == server && !active.contains(level));
+		ServerLevelUtil.unloadedLevels(server, LEVELS.keySet()).forEach(LcAttachedItems::clear);
 	}
 
 	public static synchronized void clearClientWorlds() {

@@ -3,57 +3,46 @@ package org.unitego.lobecorp.client.bench;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.lowdraglib2.math.Transform;
-import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.math.Transform;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.photon.PhotonRegistries;
-import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
-import com.lowdragmc.photon.client.gameobject.FXObjectType;
 import com.lowdragmc.photon.client.fx.FX;
 import com.lowdragmc.photon.client.fx.FXHelper;
 import com.lowdragmc.photon.client.fx.FXRuntime;
+import com.lowdragmc.photon.client.gameobject.EmptyFXObject;
 import com.lowdragmc.photon.client.gameobject.FXObject;
+import com.lowdragmc.photon.client.gameobject.FXObjectType;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
 import com.lowdragmc.photon.client.gameobject.emitter.Emitter;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.lowdragmc.photon.client.gameobject.particle.TileParticle;
-import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.CollectionTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
+import net.neoforged.fml.ModList;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
+import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Definition;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Lease;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.Mode;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonFrozenTag;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedObjectMap;
 
-import java.lang.reflect.Field;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /// 主窗口归档后的真实客户端契约探针；不发射、不推进生产时钟、不清理其他实例。
@@ -63,11 +52,10 @@ public class PhotonCreationNativeCheck {
 	private static final int EXPECTED_OBJECTS = 80;
 	private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(30);
 	private static final List<String> RESOURCES = List.of(
-			"lobecorp:the_queen_of_hatred/laser", "lobecorp:the_queen_of_hatred/light_ball",
+			"lobecorp:the_queen_of_hatred/queen_arcana_beam", "lobecorp:the_queen_of_hatred/queen_star_beam",
 			"lobecorp:the_queen_of_hatred/magic_circle", "lobecorp:the_queen_of_hatred/magic_circle2",
 			"lobecorp:the_queen_of_hatred/magic_circle3", "lobecorp:the_queen_of_hatred/accumulate_particle",
 			"lobecorp:the_queen_of_hatred/laser_spell", "lobecorp:the_queen_of_hatred/star_beam_spell",
-			"lobecorp:the_queen_of_hatred/star_beam_spell_ball", "lobecorp:the_queen_of_hatred/star_beam_spell_beam",
 			PhotonRepeatedEffectConfig.NATIVE_FX);
 	private static final Map<String, PhotonCreationNativeCheck> RUNS = new LinkedHashMap<>();
 	private final JsonObject report = new JsonObject();
@@ -520,7 +508,11 @@ public class PhotonCreationNativeCheck {
 			}
 			if (a instanceof Emitter x && b instanceof Emitter y) {
 				require(x.rendererRuntime() != y.rendererRuntime(), "renderer runtime shared");
-				equal(x.getMemRandom(), y.getMemRandom());
+				var expectedRandom = x.getMemRandom();
+				var actualRandom = y.getMemRandom();
+				require(expectedRandom != actualRandom, "emitter random cache shared");
+				equal(expectedRandom.size(), actualRandom.size());
+				equal(expectedRandom.get("creation_dirty"), actualRandom.get("creation_dirty"));
 				equal(x.getAge(), y.getAge());
 			}
 			if (a instanceof ParticleEmitter x && b instanceof ParticleEmitter y) {
@@ -589,7 +581,7 @@ public class PhotonCreationNativeCheck {
 				});
 			}
 			if (object instanceof Emitter emitter) {
-				emitter.getMemRandom().put("creation_dirty", 0.75f);
+				equal(0.75f, emitter.getMemRandom().computeIfAbsent("creation_dirty", key -> 0.75f));
 				emitter.setAge(31);
 			}
 			if (object instanceof ParticleEmitter emitter) {
@@ -786,7 +778,7 @@ public class PhotonCreationNativeCheck {
 
 	private static String loadedModVersion(String modId) {
 		try {
-			var list = net.neoforged.fml.ModList.get();
+			var list = ModList.get();
 			var file = list == null ? null : list.getModFileById(modId);
 			return file == null ? "unavailable" : file.versionString();
 		} catch (RuntimeException | LinkageError problem) {

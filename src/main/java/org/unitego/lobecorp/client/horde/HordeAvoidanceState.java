@@ -177,7 +177,6 @@ public class HordeAvoidanceState implements AutoCloseable {
 				.putFloat(writeWidth).putFloat(writeHeight).flip();
 		var encoder = RenderSystem.getDevice().createCommandEncoder();
 		encoder.writeToBuffer(window.slice(), memory);
-		HordeRenderMetrics.add(HordeRenderMetrics.Counter.UPLOAD_BYTES, WINDOW_BYTES);
 		var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 		try (var pass = encoder.createRenderPass(() -> "Horde avoidance integration", writeView, OptionalInt.empty())) {
 			HordeIrisShadows.setNativePipeline(pass, HordePathVariant.avoidanceKernel() ? UPDATE_LINES : UPDATE);
@@ -191,8 +190,6 @@ public class HordeAvoidanceState implements AutoCloseable {
 			pass.bindTexture("HordeSplit", split, sampler);
 			pass.bindTexture("AvoidancePrevious", readView, sampler);
 			pass.draw(0, HordePathVariant.avoidanceKernel() ? Math.multiplyExact(Math.multiplyExact(rows, columns), 2) : 3);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.DRAWS, 1);
-			HordeRenderMetrics.add(HordeRenderMetrics.Counter.PASSES, 1);
 		}
 
 		var oldRead = read;
@@ -216,12 +213,6 @@ public class HordeAvoidanceState implements AutoCloseable {
 
 	public int rows() {
 		return rows;
-	}
-
-	/// 只统计本事件两张 RGBA8 状态纹理；不做 GPU 回读。
-	public long textureBytes() {
-		long bytes = read == null ? 0 : (long) read.getWidth(0) * read.getHeight(0) * 4;
-		return bytes + (write == null ? 0 : (long) write.getWidth(0) * write.getHeight(0) * 4);
 	}
 
 	public GpuTextureView view() {

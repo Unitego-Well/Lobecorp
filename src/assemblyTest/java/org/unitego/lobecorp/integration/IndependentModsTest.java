@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
@@ -31,6 +32,7 @@ import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -98,6 +100,11 @@ class IndependentModsTest {
 			api.when(() -> CuriosApi.getCuriosInventory(wearer)).thenReturn(Optional.of(inventory));
 			assertEquals(10, EgoCurioUtil.weaponDamage(wearer, weapon, 10));
 			when(inventory.isEquipped(charm)).thenReturn(true);
+			var equipped = new ItemStack(Holder.direct(charm, DataComponentMap.EMPTY));
+			when(inventory.isEquipped(ArgumentMatchers.<Predicate<ItemStack>>any())).thenAnswer(call -> {
+				Predicate<ItemStack> predicate = call.getArgument(0);
+				return predicate.test(equipped);
+			});
 			assertEquals(10, EgoCurioUtil.weaponDamage(wearer, other, 10));
 			float base = 10;
 			for (var component : charm.functionalComponents()) base = component.weaponDamage(wearer, weapon, base);

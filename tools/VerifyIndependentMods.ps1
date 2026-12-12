@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds')]
+    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients')]
     [string] $Suite = 'All',
     [string] $LegacyWorldCopy,
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+\+neoforge$')]
@@ -42,22 +42,28 @@ function Invoke-Checks([string[]] $Tasks) {
 Push-Location -LiteralPath $root
 try {
     $providers = @('EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipment')
-    if ($Suite -eq 'Worlds') {
-        $batch = Join-Path $root "build/independent-worlds/$([guid]::NewGuid())"
+    if ($Suite -in 'Worlds', 'Clients') {
+        $id = [guid]::NewGuid()
+        $batch = Join-Path $root "build/independent-worlds/$id"
         $build = Join-Path $workspace 'Containment/build'
-        Write-Host "World logs: $batch"
         foreach ($mode in 'minimal', 'full') {
-            $destination = New-Item -ItemType Directory -Path (Join-Path $batch $mode) -Force
-            $tasks = @('-PheadlessGame=true')
+            $tasks = @()
             if ($mode -eq 'full') {
                 $coordinates = foreach ($name in $providers) { "org.unitego:${name}:$($versions[$name])" }
                 if ($LegacyJadeVersion) { $coordinates += "maven.modrinth:jade:$LegacyJadeVersion" }
                 $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
                 if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
             }
+            if ($Suite -eq 'Clients') {
+                Write-Host "Client logs: $build/client-smoke/$id-$mode/game/logs"
+                Invoke-Checks ($tasks + @("-PclientSmokeBatch=$id-$mode", ':Containment:runSmokeClient'))
+                continue
+            }
+            $destination = New-Item -ItemType Directory -Path (Join-Path $batch $mode) -Force
+            Write-Host "World logs: $($destination.FullName)"
             $started = [DateTime]::UtcNow
             try {
-                Invoke-Checks ($tasks + ':Containment:test')
+                Invoke-Checks ($tasks + @('-PheadlessGame=true', ':Containment:test'))
             } finally {
                 foreach ($path in 'minecraft-junit/logs/latest.log', 'test-results/test/TEST-org.unitego.containment.IndependentWorldTest.xml') {
                     $file = Get-Item -LiteralPath (Join-Path $build $path) -ErrorAction SilentlyContinue

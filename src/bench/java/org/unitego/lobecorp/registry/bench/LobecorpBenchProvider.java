@@ -88,6 +88,15 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 	@Override
 	public void registerClient(BenchClientRegistrar registrar) {
 		var selectedProperty = System.getProperty("modBench.scenarios", "");
+		if (LobecorpBenchConfig.PHOTON_RIFT_SAMPLING_SCENARIO.equals(selectedProperty)) {
+			if (System.getProperty("lobecorp.bench.riftSampling") == null) {
+				throw new IllegalStateException("裂缝采样场景需要通过 rift_sampling_matrix.py 或 riftBenchCase 配置启动");
+			}
+			registrar.register(new ScenarioDescriptor(LobecorpBenchConfig.PHOTON_RIFT_SAMPLING_SCENARIO,
+							"裂缝首放及采样开销", Set.of("client", "photon", "performance"), Duration.ofMinutes(3)),
+					_ -> new PhotonRiftSamplingScenario());
+			return;
+		}
 		if (GeckoEvaluationFixtures.ID.equals(selectedProperty)) {
 			registrar.register(new ScenarioDescriptor(GeckoEvaluationFixtures.ID, "Gecko两端骨骼数值对照",
 					Set.of("client", "animation", "probe"), Duration.ofMinutes(3)), _ -> new GeckoEvaluationClientScenario());

@@ -3,6 +3,7 @@
 import com.zhongbai233.bench.gradle.VerifyBenchReportTask
 import com.zhongbai233.bench.gradle.CollectBenchArtifactsTask
 import com.zhongbai233.bench.gradle.PrepareBenchServerWorldTask
+import com.zhongbai233.bench.gradle.PrepareBenchClientOptionsTask
 import org.gradle.api.plugins.ExtensionAware
 import org.jetbrains.gradle.ext.Application
 import org.jetbrains.gradle.ext.Gradle
@@ -30,6 +31,18 @@ tasks.wrapper {
 val photonBenchEnabled = providers.gradleProperty("photonBench").map(String::toBoolean).orElse(false)
 val photonPreviewFx = providers.gradleProperty("photonPreviewFx")
 val photonVisualScenario = "lobecorp.photon-10-quiet-laser3-visual"
+val riftBenchScenario = "lobecorp.photon-rift-sampling"
+val riftBenchCase = providers.gradleProperty("riftBenchCase").orNull
+val riftBenchSampling = providers.gradleProperty("riftBenchSampling").getOrElse("off")
+val riftBenchPack = providers.gradleProperty("riftBenchPack").getOrElse("")
+val riftBenchBootstrap = riftBenchCase?.let {
+    sourceSets.create("riftBenchBootstrap") {
+        resources.setSrcDirs(listOf("src/bench/rift-bootstrap"))
+    }
+}
+if (riftBenchBootstrap != null) {
+    sourceSets["bench"].runtimeClasspath += riftBenchBootstrap.output
+}
 val minecraftMcpJar = files("lib/minecraft-mcp-0.3.0.jar")
 val minecraftMcpBridge = layout.projectDirectory.dir("lib/minecraft-mcp/bridge")
 val minecraftMcpGamePort = providers.environmentVariable("MC_MCP_PORT")
@@ -251,7 +264,9 @@ neoForge {
             logLevel = org.slf4j.event.Level.DEBUG
             if (name.startsWith("bench") && !name.contains("Server")) {
                 systemProperty("lobecorp.developmentWindowTestPolicy", "true")
-                programArguments.addAll("--mixin", "META-INF/lobecorp.bench.mixins.json")
+                if (name != "benchClient" || riftBenchCase == null) {
+                    programArguments.addAll("--mixin", "META-INF/lobecorp.bench.mixins.json")
+                }
             }
             if (name == "benchClient" && photonBenchEnabled.get()) {
                 systemProperty("mcp.port", minecraftMcpGamePort.get())
@@ -275,6 +290,11 @@ neoForge {
     mods {
         register(modId) {
             sourceSet(sourceSets.main.get())
+        }
+        if (riftBenchBootstrap != null) {
+            register("lobecorp_rift_bench") {
+                sourceSet(riftBenchBootstrap)
+            }
         }
     }
     unitTest {
@@ -418,22 +438,80 @@ if (photonBenchEnabled.get()) {
 modBench {
     targetMod = modId
     // 测试矩阵按需只跑指定场景，避免每次重启都带跑其它场景。
-    if (photonBenchEnabled.get()) {
+    if (riftBenchCase != null) {
+        scenarioFilter.set(riftBenchScenario)
+        clientVsync = false
+        clientFpsLimit = 120
+        clientSimulationDistance = 8
+    } else if (photonBenchEnabled.get()) {
         scenarioFilter.set(if (photonPreviewFx.isPresent) photonVisualScenario else providers.gradleProperty("photonScenarios").getOrElse("lobecorp.photon-*"))
     } else {
         scenarioFilter.set(providers.gradleProperty("benchScenarios").orElse(""))
     }
-    clientRequireWindowFocus = providers.gradleProperty("photonRequireFocus").map(String::toBoolean).orElse(true).get()
+    clientRequireWindowFocus = riftBenchCase == null &&
+            providers.gradleProperty("photonRequireFocus").map(String::toBoolean).orElse(true).get()
     // 2分钟浪潮需要2400测量tick，放大阶段超时以免被默认1200截断。
     phaseTimeoutTicks.set(3600L)
     expectedProviderCount = 1
     seed = 7
-    jfrEnabled = true
+    jfrEnabled = riftBenchCase == null || riftBenchSampling == "full"
     serverLevelType = "minecraft:flat"
     clientWorldPreset = "flat"
-    clientWorldId = "lobecorp-bench"
+    clientWorldId = if (riftBenchCase == null) "lobecorp-bench" else "rift-bench"
     clientWindowWidth = providers.gradleProperty("benchWindowWidth").map(String::toInt).getOrElse(2560)
     clientWindowHeight = providers.gradleProperty("benchWindowHeight").map(String::toInt).getOrElse(1494)
+}
+
+if (riftBenchCase != null) {
+    require(!photonBenchEnabled.get()) { "裂缝采样使用独立的 Bench 客户端配置" }
+    require(Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_-]+").matches(riftBenchCase)) { "riftBenchCase 需要批次和场景 ID" }
+    require(riftBenchSampling in setOf("off", "light", "full")) { "无效的裂缝采样档位：$riftBenchSampling" }
+    require(riftBenchPack.isEmpty() || Regex("[A-Za-z0-9_.-]+[.]zip").matches(riftBenchPack)) { "无效的 Iris 光影包名" }
+    val riftBenchDirectory = layout.buildDirectory.dir("modBench/rift/$riftBenchCase")
+    val riftGameDirectory = riftBenchDirectory.map { it.dir("game") }
+    val riftReportDirectory = riftBenchDirectory.map { it.dir("report") }
+    afterEvaluate {
+        neoForge.runs.named("benchClient") {
+            gameDirectory = riftGameDirectory.get().asFile
+            loadedMods.set(listOf(neoForge.mods[modId], neoForge.mods["lobecorp_rift_bench"]))
+            logLevel = org.slf4j.event.Level.INFO
+            systemProperty("modBench.resultDirectory", riftReportDirectory.get().asFile.absolutePath)
+            systemProperty("lobecorp.bench.riftSampling", riftBenchSampling)
+            systemProperty("lobecorp.bench.riftShaders", riftBenchPack.isNotEmpty().toString())
+            systemProperty("lobecorp.developmentWindowTestMode", "native")
+            systemProperty("spark.backgroundProfiler", "false")
+            jvmArguments.add("-Xlog:gc,safepoint:file=rift-jvm.log:time,uptime")
+        }
+    }
+    tasks.named<PrepareBenchClientOptionsTask>("prepareBenchClientOptions") {
+        gameDirectory.set(riftGameDirectory)
+        inputs.property("riftBenchPack", riftBenchPack)
+        doLast {
+            val config = riftGameDirectory.get().dir("config").asFile
+            config.mkdirs()
+            config.resolve("fml.toml").writeText("earlyWindowControl = false\n")
+            config.resolve("iris.properties").writeText("enableShaders=${riftBenchPack.isNotEmpty()}\nshaderPack=$riftBenchPack\n")
+            config.resolve("spark").mkdirs()
+            config.resolve("spark/config.json").writeText("{\"backgroundProfiler\":false}\n")
+        }
+    }
+    tasks.named<Delete>("cleanBenchClientResults") {
+        setDelete(setOf(riftReportDirectory))
+    }
+    tasks.named<CollectBenchArtifactsTask>("collectBenchClientArtifacts") {
+        resultDirectory.set(riftReportDirectory)
+        gameLogsDirectory.set(riftGameDirectory.map { it.dir("logs") })
+        crashReportsDirectory.set(riftGameDirectory.map { it.dir("crash-reports") })
+        bundleDirectory.set(riftBenchDirectory.map { it.dir("bundle") })
+    }
+    tasks.named<VerifyBenchReportTask>("verifyBenchClientReport") {
+        reportFile.set(riftReportDirectory.map { it.file("summary.json") })
+        expectedScenarioIds.set(listOf(riftBenchScenario))
+        expectedLoadedModIds.set(listOf("minecraft", "neoforge", modId, "photon", "modbench_runtime"))
+        expectedMetricNames.set(listOf("client.frame.interval"))
+        val artifacts = listOf("artifacts/custom/rift-sampling.json", "artifacts/custom/rift-sampling-frames.csv")
+        expectedArtifactPaths.set(if (riftBenchSampling == "full") artifacts + "artifacts/jfr/$riftBenchScenario.jfr" else artifacts)
+    }
 }
 
 tasks.named<VerifyBenchReportTask>("verifyBenchServerReport") {

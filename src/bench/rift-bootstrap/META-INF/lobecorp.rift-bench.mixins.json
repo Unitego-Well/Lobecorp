@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "org.unitego.lobecorp.mixin.bench",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BenchWindowPreservationMixin",
+		"ClientAutomationNoScreenshotMixin",
+		"PhotonRiftSamplingMixin",
+		"PhotonRiftFrameEndMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

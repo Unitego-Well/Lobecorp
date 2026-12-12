@@ -20,6 +20,7 @@ import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.events.ContainmentEvents;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.item.LcItems;
@@ -28,6 +29,7 @@ import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
+import org.unitego.lobecorp.world.containment.data.FacilityResearch;
 import org.unitego.lobecorp.world.containment.data.FacilityIntakeState;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.item.tool.DormantEggItem;
@@ -331,6 +333,19 @@ public class FacilityStations {
 		return true;
 	}
 
+	public static Map<Identifier, AbnormalityDefinition.Blueprint> availableBlueprints(ServerLevel level,
+			ResourceKey<AbnormalityDefinition> species, FacilityResearch research) {
+		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
+		if (definition == null) return Map.of();
+		var mods = ModContributions.active();
+		if (mods != null) return mods.recipes(level, species.identifier(), definition, research);
+		var available = new LinkedHashMap<Identifier, AbnormalityDefinition.Blueprint>();
+		definition.blueprints().forEach((id, recipe) -> {
+			if (research.canManufacture(definition, id)) available.put(id, recipe);
+		});
+		return available;
+	}
+
 	public static boolean research(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,
 	                               Identifier blueprintId) {
 		var view = matching(player, station, Kind.RESEARCH_BENCH);
@@ -338,12 +353,10 @@ public class FacilityStations {
 			return false;
 		}
 
-		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
-		if (definition == null || !view.facility.research(species).canManufacture(definition, blueprintId)) {
+		var blueprint = availableBlueprints(player.level(), species, view.facility.research(species)).get(blueprintId);
+		if (blueprint == null) {
 			return false;
 		}
-
-		var blueprint = definition.blueprints().get(blueprintId);
 		var inventory = player.getInventory();
 		var materialSlots = allocateIngredients(inventory, blueprint);
 		if (materialSlots == null) {

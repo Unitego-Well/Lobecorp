@@ -750,6 +750,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 					speeds.apply(entry.plan.speedTracks(), time);
 				}
 
+				long loops = handle.loops(partial);
 				for (var property : entry.plan.properties) {
 					var binding = property.binding();
 					var values = switch (binding.source()) {
@@ -758,13 +759,13 @@ public class PhotonNamedRuntime implements AutoCloseable {
 						case EFFECT_TIME -> List.of((float) (effectTime + partial));
 						case ANIMATION_TIME -> List.of((float) (handle.progress(partial) * handle.clock().duration()));
 						case PROGRESS -> List.of((float) handle.progress(partial));
-						case LOOP_COUNT -> List.of((float) handle.loops(partial));
+						case LOOP_COUNT -> List.of((float) loops);
 					};
 					var scales = coefficient(handle, binding.scaleParameter(), binding.scale());
 					var offsets = coefficient(handle, binding.offsetParameter(), binding.offset());
-					mixer.add(property.target(), property.value(), time, handle.authoredDuration(), handle.loops(partial),
+					mixer.add(property.target(), property.value(), time, handle.authoredDuration(), loops,
 							binding, values, scales, offsets, priority, handle.order());
-					autoEnable(entry, property, time, partial);
+					autoEnable(entry, property, time, loops);
 				}
 
 				completed = true;
@@ -794,18 +795,9 @@ public class PhotonNamedRuntime implements AutoCloseable {
 		}
 	}
 
-	private void autoEnable(Entry entry, PhotonNamedPlan.Property property, double time, double partial) {
-		String path = property.value().type().path();
-		int moduleEnd = path.indexOf('.', "config.".length());
-
-		if (!entry.plan.definition.autoEnableModules() || !path.startsWith("config.") || moduleEnd < 0 || path.endsWith(".enable")) {
-			return;
-		}
-
-		String enablePath = path.substring(0, moduleEnd) + ".enable";
-
-		if (entry.plan.properties.stream().anyMatch(value -> value.target() == property.target()
-				&& value.value().type().path().equals(enablePath))) {
+	private void autoEnable(Entry entry, PhotonNamedPlan.Property property, double time, long loops) {
+		String enablePath = entry.plan.autoEnablePath(property);
+		if (enablePath == null) {
 			return;
 		}
 
@@ -816,7 +808,7 @@ public class PhotonNamedRuntime implements AutoCloseable {
 			var binding = new Binding(property.target().id(), type.key(), Blend.OVERRIDE, ValueSource.PARAMETER,
 					"", -1, 1, 0, "", "");
 			mixer.add(property.target(), type.create(property.target()), time, entry.handle.authoredDuration(),
-					entry.handle.loops(partial), binding, List.of(1f), List.of(1f), List.of(0f),
+					loops, binding, List.of(1f), List.of(1f), List.of(0f),
 					entry.plan.definition.priority(), entry.handle.order());
 		}
 	}

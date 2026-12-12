@@ -18,13 +18,19 @@ public class PitTerrainMask {
 	private static final int BUCKETS = 256;
 	private static final int MAX_HOLES = 300;
 	private static final int BUFFER_BYTES = 32 + BUCKETS * Integer.BYTES + MAX_HOLES * 48;
-	private static Frame frame = new Frame(Vec3.ZERO, List.of());
+	private static final Frame EMPTY = new Frame(Vec3.ZERO, List.of());
+	private static Frame frame = EMPTY;
 	private static Frame uploaded;
 	private static Frame colorPass;
 	private static int buffer;
 	private static int binding;
 
 	public static List<Cell> frame(Vec3 camera, List<Cell> cells) {
+		if (cells.isEmpty()) {
+			clearFrame();
+			return List.of();
+		}
+
 		var ordered = new ArrayList<>(cells);
 		ordered.sort(Comparator.comparingDouble((Cell cell) -> cell.relative.lengthSqr()).thenComparing(Cell::pos));
 		var selected = new ArrayList<Cell>();
@@ -45,7 +51,7 @@ public class PitTerrainMask {
 	}
 
 	public static void clearFrame() {
-		frame = new Frame(Vec3.ZERO, List.of());
+		frame = EMPTY;
 		colorPass = null;
 	}
 

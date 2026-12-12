@@ -2,7 +2,9 @@ package org.unitego.lobecorp.client.render.pit;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockMakers;
 
 import java.util.Collections;
 import java.util.List;
@@ -10,8 +12,18 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 public class PitTerrainContractTest {
+	@Test
+	void idleFrameDoesNotReadWorldCameraOrEntityStates() {
+		var event = mock(ExtractLevelRenderStateEvent.class, withSettings().mockMaker(MockMakers.INLINE));
+		PitRendering.clear();
+		PitRendering.extract(event);
+		verifyNoInteractions(event);
+		assertFalse(PitTerrainMask.drewMaskedTerrain());
+	}
+
 	@Test
 	public void preprocessorRenamesTheActiveEntryAfterTheVersionDirective() {
 		String prefix = "/*\n#version 100\n*/\n#version 330";

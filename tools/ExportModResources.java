@@ -196,6 +196,11 @@ public final class ExportModResources {
 			entries.addProperty(key, source.get(key).getAsString());
 		}
 		entries.addProperty("entity.lobecorp.facility_employee", source.get("entity.lobecorp.facility_employee").getAsString());
+		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
+		boolean chinese = locale.equals("zh_cn");
+		entries.addProperty("challenge.lobecorp.special_archive.memory", chinese ? "回忆档案" : "Memory archive");
+		entries.addProperty("challenge.lobecorp.special_archive.trace", chinese ? "痕迹追踪 · 消耗 1 个痕迹载体" : "Trace archive • 1 trace carrier");
+		entries.addProperty("challenge.lobecorp.special_archive.mirror", chinese ? "镜世界挑战" : "Mirror challenge");
 		for (var key : List.of("key.category.lobecorp.containment", "key.lobecorp.containment.work", "hud.lobecorp.containment.instinct",
 				"hud.lobecorp.containment.insight", "hud.lobecorp.containment.attachment", "hud.lobecorp.containment.repression")) {
 			entries.addProperty(key, source.get(key).getAsString());
@@ -216,6 +221,7 @@ public final class ExportModResources {
 				{"exchange", "%s 颗绿宝石兑换休眠卵", "Exchange %s emeralds for an egg"},
 				{"trace", "以痕迹载体兑换休眠卵", "Exchange a trace carrier for an egg"},
 				{"egg", "休眠卵 · %s", "Dormant egg • %s"}, {"history", "已解锁档案阶段 %s", "Unlocked stages: %s"},
+				{"challenge_started", "挑战 %s 已开始，持续 %s 秒。", "Challenge %s started for %s seconds."},
 				{"roster", "队员 %s/%s · 点击全选", "Squad %s/%s • All"},
 				{"camera_help", "WASD 平移 · Q/E 旋转 · F 跟随 · 滚轮缩放 · 空格复位", "WASD pan • Q/E turn • F follow • Scroll zoom • Space reset"},
 				{"rejected", "指令未执行，请检查成员、距离和视线", "Check squad, distance and visibility"},

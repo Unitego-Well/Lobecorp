@@ -50,6 +50,12 @@ val riftBenchBootstrap = riftBenchCase?.let {
 if (riftBenchBootstrap != null) {
     sourceSets["bench"].runtimeClasspath += riftBenchBootstrap.output
 }
+val queenWindowBootstrap = if (providers.gradleProperty("modBench.scenarios").orNull == "lobecorp.queen-windows") {
+    require(backgroundDirectory != null) { "双女皇副窗口测试需要独立的 backgroundBench 批次" }
+    sourceSets.create("queenWindowBootstrap") {
+        resources.setSrcDirs(listOf("src/bench/queen-bootstrap"))
+    }.also { sourceSets["bench"].runtimeClasspath += it.output }
+} else null
 val minecraftMcpJar = files("lib/minecraft-mcp-0.3.0.jar")
 val minecraftMcpBridge = layout.projectDirectory.dir("lib/minecraft-mcp/bridge")
 val minecraftMcpGamePort = providers.environmentVariable("MC_MCP_PORT")
@@ -397,7 +403,7 @@ neoForge {
             logLevel = org.slf4j.event.Level.DEBUG
             if (name.startsWith("bench") && !name.contains("Server")) {
                 systemProperty("lobecorp.developmentWindowTestPolicy", "true")
-                if (name != "benchClient" || riftBenchCase == null) {
+                if (name != "benchClient" || (riftBenchCase == null && queenWindowBootstrap == null)) {
                     programArguments.addAll("--mixin", "META-INF/lobecorp.bench.mixins.json")
                 }
             }
@@ -424,6 +430,9 @@ neoForge {
             register("lobecorp_rift_bench") {
                 sourceSet(riftBenchBootstrap)
             }
+        }
+        if (queenWindowBootstrap != null) {
+            register("lobecorp_queen_bench") { sourceSet(queenWindowBootstrap) }
         }
     }
     unitTest {
@@ -727,6 +736,10 @@ if (backgroundDirectory != null) {
     afterEvaluate {
         neoForge.runs.named("benchClient") {
             gameDirectory = game.get().asFile
+            if (queenWindowBootstrap != null) {
+                loadedMods.set(listOf(neoForge.mods[modId], neoForge.mods["lobecorp_queen_bench"]))
+                systemProperty("lobecorp.queen.readyWorld", providers.gradleProperty("queenReadyWorld").getOrElse("false").toBooleanStrict().toString())
+            }
             systemProperty("modBench.resultDirectory", report.get().asFile.absolutePath)
             systemProperty("lobecorp.developmentWindowTestMode", "background")
             systemProperty("lobecorp.photon.bench.preserveWindow", "true")

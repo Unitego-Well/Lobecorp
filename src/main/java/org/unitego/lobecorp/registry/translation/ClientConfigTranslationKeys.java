@@ -7,6 +7,10 @@ public interface ClientConfigTranslationKeys {
 	String CORPSE_BATCH = register("lobecorp.configuration.client.corpseBatch", "Batch frozen corpse models", "批量绘制冻结尸体");
 	String MERGE_ATTRIBUTE_TOOLTIPS = register("lobecorp.configuration.client.mergeAttributeTooltips",
 			"Merge item attribute tooltips", "合并物品属性提示");
+	String QUEEN_CALLOUT_PLACEMENT = register("lobecorp.configuration.client.queenCalloutPlacement",
+			"Queen of Hatred callout placement", "憎恶女皇台词显示方式");
+	String QUEEN_CALLOUT_FREE = register("lobecorp.configuration.client.queenCalloutPlacement.free", "Free overflow", "自由溢出");
+	String QUEEN_CALLOUT_FIT = register("lobecorp.configuration.client.queenCalloutPlacement.fit", "Fit entire line", "完整显示");
 	String HUD_STYLE_DEFAULT = register("lobecorp.configuration.client.hud.style.default", "Default", "默认");
 	String HUD_STYLE_VANILLA = register("lobecorp.configuration.client.hud.style.vanilla", "Vanilla", "原版");
 	String HUD_STYLE_NEW = register("lobecorp.configuration.client.hud.style.new", "new", "new");

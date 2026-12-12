@@ -53,7 +53,6 @@ import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
-import org.unitego.lobecorp.world.entity.combat.CombatEvents;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.state.EntityStateSync;

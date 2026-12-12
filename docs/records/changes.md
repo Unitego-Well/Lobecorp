@@ -2,6 +2,54 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2026-12-12 独立客户端实测与姿态优化
+
+使用 [后台客户端入口](../tooling/benchmod.md#独立后台客户端)，Windows、RTX 3060 Laptop GPU、1280×720、无外部光影包、JFR 开启。各批次证据在 `build/modBench/background/<批次名>/report`。首次可见读数均为 `focused=0`、`focusOnShow=0`、`maximized=0`。Horde 有 155 个采样点显示后续获得焦点，未主动恢复焦点，不宣称全程失焦。
+
+- `render-20261212-a`：清道夫阶段通过，尸体首个稳定刻缺少外观代理，整轮失败。旧夹具停止 Spark 时启动了默认上传，日志没有成功回执，无法判定是否完成外发。改为只存本地并核对文件与采样数据；后续 `render-20261212-b`、`render-20261212-d`、`tide-20261212-a` 均取得本地回执和非空制品，无上传启动日志。
+- `photon-20261212-a` 的运行程序七项均因实际模式为 native 而失败。按场景声明模式，`photon-20261212-b` 的命名执行、动画资源与运行程序全部通过，保留原断言。
+- `rift-20261212-a` 的发布资源预览有完整文件，但俯视第 20 帧仍是地形加载画面，斜视第 30 帧下沿裁切，不计为视觉通过。夹具改为等待区块可用、界面关闭及帧稳定后开始，采集中有遮挡则失败；镜头后移，不改动特效资产。`rift-20261212-b` 重新采集两路各 60 帧，人工核对 `top-020.png`、`oblique-030.png` 两张完整显示时空裂缝，不代表全部帧或最终美术验收。
+- `tide-20261212-a`：七段浪潮、23 张截图、21,209 个帧间隔样本，平均 6.410 ms、P95 12.764 ms，绘制失败 0，结束时自有目标和事件均为 0。双浪潮最大提交快照为 62,274 个实例，不是可见像素数。近场地形参数的六条管线告警消失。视觉行为、实际三维占据和多人同步未据此验收；本轮采集先于后续骨骼姿态优化。
+- `render-20261212-b` 与 `render-20261212-d` 同顺序执行 64 个清道夫和 64 具尸体，两场景均通过。清道夫每轮测量 620 刻，帧间隔均值为 8.297、4.558 ms，P95 为 11.993、6.461 ms。独立 `GameRenderer.render` GPU 窗口均值为 2.241、1.133 ms；GPU 负载也变化，不能把全部帧耗时差异归因于代码。两轮尸体均为 64 个静态绘制、零回退、一次批绘制。最后一轮的尸体帧间隔均值 2.095 ms、P95 3.555 ms，包含本地导出等待。
+- [姿态合并](../systems/animation/animation-runtime.md#客户端控制器姿态)前清道夫 A、B 阶段每帧分配采样权重约 104.9、96.3 KB，之后 C、D 约 65.4、80.2 KB。按 JFR `Render thread`、栈深 8 内含 `LcAnimationPose`、报告起点和各阶段耗时估算测量区间，以帧间隔样本数归一。A 仅取完成的清道夫阶段，C 单独运行清道夫；不是精确分配字节或稳定提速承诺。
+- 代码测试 863 项通过，无失败或跳过，生成资源及 Bench 选择检查通过。仍观察到 GeckoLib 顶层定位点重复登记与 `LobecorpPitMask` 告警，未屏蔽或据此改动外部依赖。未运行 IDEA 检查。
+
+## 2026-12-12 专服性能采样与运行验证
+
+- 在本机回环地址和临时端口运行独立专服。首次启动因客户端 IMBlocker 在专服引用 `Screen` 失败，调整[专服类路径](../tooling/benchmod.md#选择场景与校验已有报告)后重跑成功。示例模型的背部和手部原来重名 `grip`，手部改为 `hand_grip`，保留原坐标；复测未再出现重复定位点报错。
+- 清道夫旧基准虽始终可查到 64 个实体，逐刻更新数却从 51 个降至 16 个，判定无效。等待区块真正进入实体更新状态，再生成实体并随移动预加载邻域；测量时逐个核对进度。以下每轮均为 64 个 AI 实体、种子 7、预热 60 刻、测量 620 刻，全部 619 个相邻累计差值都是 64，未丢样。场景指令为 `./gradlew.bat verifyBenchServer -PmodBench.scenarios=lobecorp.sweeper-ai`。
+- 首轮有效报告 `server-1797059904636` 均值 4.930 ms、P95 7.730 ms。JFR 显示群体转向存在重复危险格查询，已保留碰撞和支撑采样，只去除相邻采样点的重复脚底查询。512 条路径与原始采样顺序去重结果一致。单次基线不用于计算稳定提速。
+- 接下来只比较[阵营 UUID 查询](../systems/entities/combat.md)变更前后。JFR 显示 `UUID.toString → CombatData.affiliation` 在实体筛选中反复分配。按 `Server thread` 与报告起点加各阶段耗时近似截取测量窗口，累加 `jdk.ObjectAllocationSample.weight`。下表为各三轮统计量的中位数，不是合并样本的分位数。
+
+| 同负载阶段 | 每轮均值（ms/刻） | 均值中位数 | P95 中位数 | P99 中位数 | 分配采样权重中位数（MB） |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 移动优化后，字符串键 | 3.769、4.889、4.146 | 4.146 | 6.842 | 9.988 | 639.85 |
+| UUID 键 | 4.243、4.035、4.095 | 4.095 | 6.038 | 8.379 | 454.24 |
+
+本地证据为 `build/modBench/evidence/sweeper-20261212-after-{1,2,3}` 与 `build/modBench/evidence/sweeper-20261212-uuid-{1,2,3}` 下的原始报告、逐刻数据、日志和 JFR。归属查询栈原三轮分别采到 54、68、60 个分配事件，改后三轮均未采到。权重不是堆占用；同一测试世界顺序复用，区块、实体轨迹与机器负载存在差异。均值变化约 1.2%，不推断整服 TPS 或客户端 FPS 提升。
+
+独立动画追踪 `server-1797060353149` 通过，`lobecorp.animation_tracking.verified=9`。该新建超平坦世界日志出现 `No key layers in MapLike[{}]`，未据此宣称自定义地形配置验收。无头设施测试先复现 45 PE 不足以制造 48 PE 整甲，再验证失败不扣料、补足后正常发货。离屏测试对真实驱动的字体程序链接和图集像素完成验证，不代表完整游戏客户端通过。
+
+最终 JDK 25 复核：`test -PcodeTestsOnly=true verifyBenchSelectionContracts verifyGeneratedResources` 通过 861 项纯代码测试。另选 7 个含无头服的测试类及 `GlyphGpuProgramTest`，以 `-PoffscreenClientJar` 指定同版本客户端资源，52 项通过、无跳过。混合类包含已在纯代码阶段运行的用例，两批不相加。未执行窗口化客户端、真实玩家联机或 IDEA 诊断。
+
+## 2026-12-12 全仓筛查与跨模块重构
+
+**覆盖范围**：本轮结束时主源码 1,589、Bench 113、测试 176 份 Java 文件。按包路径、导入、事件入口、循环与分配、重复方法、Mixin 和资源引用筛查；人工追踪下列调用链，不等于逐方法语义审查。240 个清单 Mixin 和 11 个 Bench 插件动态 Mixin 找到对应源码，72 份着色器未发现缺失的项目内导入。未改二进制素材、生成数据或第三方依赖。
+
+- [指挥家](../systems/encounters/conductor.md) 合并重复提示和按钮判断，票据只读取区块加载标志，空增量不重建目录。[动画同步](../systems/core/network.md) 按世界共用物品索引，双玩家测试验证首包、稳定帧和移除不串线。
+- [收容](../systems/encounters/containment.md) 反查标本归属使用派生索引，终端点查不复制整张标本表。礼物抽取先返回注册物品，投递时才构造物品栈。[事件](../systems/core/events.md) 归并同阶段入口，按服务器和世界实例释放失效的门体对账请求。
+- [群体区域](../systems/encounters/horde-events.md) 修正大余量漏合并，160 个混合目标与全量两两距离分组结果一致。[女皇目标](../systems/entities/entity-skills.md) 保持同距顺序，1,024 个候选各求一次距离。[穿孔渲染](../../src/main/java/org/unitego/lobecorp/client/render/pit/PitRendering.java) 无活动记录时不读取相机或遍历实体状态。
+- [Photon](../systems/photon/photon-named-animations.md) 把启用规则和绑定存在性检查移入计划准备。修正已删除的 `photon-09-workspace-contract` 在 Bench 清单中的残留，保留旧 ID 拒绝测试。[路径测试](../../tools/horde_path_contract_test.py) 对齐现行 GLSL 分流函数，并验证片元入口接线。
+- [代码回归入口](../tooling/testing.md)：JDK 25，`./gradlew.bat test -PcodeTestsOnly=true verifyBenchSelectionContracts verifyGeneratedResources --offline --console=plain` 成功，JUnit XML 共 164 套、858 项，失败、错误、跳过均为 0。这个数字仅指标签筛选后的用例。初筛暴露的装备回读和扩展筛选发现的组件未绑定问题已通过局部测试夹具、真实编解码及非空基础属性断言复核。
+- 工具验证：Photon 性能分析 Python 86 项、Horde 路径 Python 18 项、Node 85 项通过；Normify TypeScript `--noEmit` 通过，7 个 PowerShell 脚本、48 个 JS/MJS 文件语法通过。Node 的部分运行报告测试使用模拟适配器，不代表实机运行。
+- 未执行 IDEA 诊断或局部格式化、DataGen、外部运行环境测试、游戏或真实 Bench、GPU 画面与耗时验收。手工复核：多人选择和取消指挥家单位、跨维度卸载重载、附着物追踪和离开、收容门跨区块重载、Horde 大半径合并与分裂、Photon 显式开关和穿孔消失后的下一帧。
+
+## 2026-12-12 指挥家选择查询与服务端世界清理
+
+- [指挥家](../systems/encounters/conductor.md)：复用有序选择快照，按选择和目录实例更新目标索引。轮廓与地面环保留不同的目标条件。两名成员、目录与选择不变时，测试中 257 次目标查询共调用 `directory.unit` 两次。
+- [动画与附着](../systems/animation/animation-runtime.md)：四处清理改为核对已持有的世界实例，不再各自复制全服世界列表。覆盖空注册表、其他服务器、非服务端世界、维度缺失和同维度实例替换。
+- JDK 25 下 `test --tests 'org.unitego.lobecorp.client.conductor.*' --tests '*ConductorSessionCleanupTest' --tests '*ServerLevelUtilTest' --tests '*LcAnimationRuntimeTest'` 通过 46 项。调用次数不代表实机帧率或服务器耗时；未启动游戏，未执行 IDEA 诊断与局部格式化。
+
 ## 2026-12-07 修复无头测试服 Curios 15.0.0 饰品属性未生效问题
 
 - **根因定位** Curios `15.0.0+26.1.2`（较 `15.0.0-beta.2+26.1.2`）在 `CuriosCommonEvents.tick(EntityTickEvent.Post)` 中新增集成服守卫：当 `server != null && !server.isDedicatedServer()` 且 `CuriosSlotResources.CLIENT.getSlots().isEmpty()` 时直接返回，跳过饰品槽位变化检测与 `CurioAttributeModifiers` 应用。`HeadlessTestServer` 本身以无客户端专用模式运行（已使用 `Commands.CommandSelection.DEDICATED` 与 `LoggingLevelLoadListener.forDedicatedServer()`），但 `isDedicatedServer()` 误返回 `false`，导致 `HeadlessTestServer.equipCurio` 触发 `EntityTickEvent.Post` 后被 Curios 15.0.0 直接短路，`FAINT_AROMA` 等饰品的 `WORK_SPEED` / `WORK_SUCCESS_RATE` 属性修饰符未挂载。

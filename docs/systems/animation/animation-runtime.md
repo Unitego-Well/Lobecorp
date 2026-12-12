@@ -1,5 +1,13 @@
 # 服务端动画、根运动与空间附着
 
+## 客户端控制器姿态
+
+`LcAnimationPose` 的每份采样姿态以骨骼名为键，每骨骼保存一份独立快照和缩放、旋转、位移三个通道标志。重复轨道取并集，覆盖层补全子树但不替换已采样的值。混合时只处理两层通道的并集；缺失侧的缩放使用 1，其余使用 0。应用时每根有效骨骼只解析一次遮罩、权重和目标快照，不跨控制器或实体共享可变姿态。[混合与查找次数验证](../../../src/test/java/org/unitego/lobecorp/animation/LcAnimationPoseTest.java)
+
+## 世界实例清理
+
+动画、空间附着、物品显示和动画命中框只检查各自持有的世界。[ServerLevelUtil](../../../src/main/java/org/unitego/lobecorp/util/world/ServerLevelUtil.java) 跳过客户端及其他服务器的世界，按维度查询当前实例。维度已卸载或同维度换成新实例时，旧实例进入待清理快照。各模块再按原顺序执行自己的释放回调，回调可以修改注册表，不遍历活动世界列表。[清理回归](../../../src/test/java/org/unitego/lobecorp/util/world/ServerLevelUtilTest.java)
+
 ## 移动动画的视觉退场
 
 `LcAnimationInstance.retireVisual()` 立即结束实例的玩法行为、释放附着并执行一次停止回调；`isStopped()` 随即返回真。实例保留在服务端播放表中时只推进视觉时间，不运行 tick／时间点回调或根运动；`isFullyStopped()` 表示视觉实例也已停止。最终停止仍使用原有终止快照及清理路径。玩家手持移动片段在替换过渡期间使用该机制，无待机时立即开始视觉淡出。

@@ -2,7 +2,9 @@
 
 协议 `65` 为特殊档案终端追加站点编号 `3`，保留原有站点编号 `0…2`。绿宝石兑换、痕迹签发、造访审批和档案挑战沿用站点快照与操作通道，服务器按当前会话、设施权限和快照修订号核验。造访的真实定义键留在服务端，客户端只显示伪装文本。
 
-核对日期为 2026-12-03。当前 `NETWORK_VERSION` 为 `64`。 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java)
+2026-12-12 核对：[LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 的 `NETWORK_VERSION` 为 `67`。本轮未改变字段、顺序或协议号。
+
+动画同步按服务端世界、当前同步轮次构建一次物品描述索引。每名玩家仍有自己的可见集和上次已发状态，不允许用当前玩家的可见集裁剪共享索引。首次空基线和最后一次移除仍要发送，稳定空帧无需构造差异。[双玩家回归](../../../src/test/java/org/unitego/lobecorp/network/tc/animation/AttachmentVisibilityTest.java)
 
 协议 64 的整数枚举按显式冻结表读写，新增或重排枚举常量时保留既有编号。保持原有 VarInt 布局、字段顺序与位掩码。伤害通道红、白、黑、蓝固定为 `0/1/2/3`，对应滤镜位 `1/2/4/8`，无通道使用 `-1`。技能空手沿用 `-1`。其他非法网络枚举编号在解码时拒绝。清道夫变体与星弹等实体旧档继续使用原整数键和原容错规则。 [冻结编号表](../../../src/main/java/org/unitego/lobecorp/network/LcWireEnums.java)
 

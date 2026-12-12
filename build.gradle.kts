@@ -138,7 +138,20 @@ val internalTestMods = configurations.create("internalTestMods") {
 version = modVersion
 group = "org.unitego.lobecorp"
 val generatedResources = layout.projectDirectory.dir("src/generated/resources")
+val independentMods = providers.gradleProperty("independentMods").orNull.toBoolean()
+val contentProjects = listOf("EGO-Abnormalities", "EGO-Curios", "EGO-Equipment", "Containment")
+val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
+    ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects
+require(selectedProjects.all { it in contentProjects }) { "未知内容仓库，可选：$contentProjects" }
+if (independentMods) {
+    sourceSets.test { java.srcDir("src/assemblyTest/java") }
+    tasks.test { systemProperty("lobecorp.test.contentMods", selectedProjects.joinToString(",")) }
+}
 sourceSets.main {
+    if (independentMods) {
+        java.srcDir("src/assembly/java")
+        java.exclude("org/unitego/lobecorp/world/entity/combat/**")
+    }
     resources {
         srcDir(generatedResources)
         exclude(".cache/**")
@@ -195,6 +208,10 @@ repositories {
 }
 
 dependencies {
+    if (independentMods) {
+        implementation("org.unitego:SeedOfLight:0.1.0")
+        selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:0.1.0") }
+    }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {
         isTransitive = false
@@ -234,6 +251,16 @@ dependencies {
     internalTestMods(libs.photon)
     internalTestMods(libs.particlestorm)
     internalTestMods(fileTree("lib") { include("*.jar"); exclude("minecraft-mcp-*.jar") })
+}
+
+if (independentMods) {
+    tasks.register("verifyModProjects") {
+        group = "verification"
+        dependsOn(tasks.named("compileJava"))
+        for (build in gradle.includedBuilds) {
+            dependsOn(build.task(":classes"), build.task(":test"))
+        }
+    }
 }
 
 // Java与制品配置

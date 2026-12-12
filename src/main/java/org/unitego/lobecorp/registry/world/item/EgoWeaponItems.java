@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
 import org.unitego.lobecorp.world.entity.skill.weapon.SolemnLamentSkill;
 import org.unitego.lobecorp.registry.animation.EgoWeaponHeldAnimations;
@@ -1052,6 +1053,12 @@ public interface EgoWeaponItems {
 	}
 
 	static void init(IEventBus bus) {
+		EquipmentLinks.PINK.bind((wearer, weapon) -> weapon.is(PINK.get()));
+		EquipmentLinks.COMPREHENSION_TETH.bind((wearer, weapon) -> weapon.is(COMPREHENSION_TETH.get()));
+		EquipmentLinks.COMPREHENSION_HE.bind((wearer, weapon) -> weapon.is(COMPREHENSION_HE.get()));
+		EquipmentLinks.SANGUINE_DESIRE.bind((wearer, weapon) -> weapon.is(SANGUINE_DESIRE.get()));
+		EquipmentLinks.MAGIC_BULLET.bind((wearer, weapon) -> ModContributions.active() == null && weapon.is(MAGIC_BULLET.get()));
+		EquipmentLinks.GREEN_STEM.bind((wearer, weapon) -> weapon.is(GREEN_STEM.get()));
 		REGISTER.register(bus);
 	}
 }

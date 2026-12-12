@@ -27,6 +27,7 @@ public class ConfigStructureTest {
 		try (var config = CommentedFileConfig.builder(clientPath).sync().build()) {
 			config.load();
 			assertEquals(Boolean.TRUE, config.get("corpseBatch"));
+			assertEquals(QueenCalloutPlacement.FREE, config.getEnum("queenCalloutPlacement", QueenCalloutPlacement.class));
 			assertEquals(1.8d, ((Number) config.get("events.midnight_cleanup.wave.display.rowSpacing")).doubleValue());
 			assertFalse(config.contains("horde"));
 			assertFalse(config.contains("events.midnight_cleanup.wave.display.corpseBatch"));
@@ -78,6 +79,7 @@ public class ConfigStructureTest {
 		try (var config = CommentedFileConfig.builder(clientPath).sync().build()) {
 			ClientConfig.specification().correct(config);
 			config.set("hud.statusBars.healthStyle", "DEFAULT");
+			config.set("queenCalloutPlacement", "FIT");
 			config.set("hud.statusBars.rationalityStyle", "NEW");
 			config.set("hud.events.midnight_cleanup.timerStyle", "NEW");
 			config.save();
@@ -85,6 +87,7 @@ public class ConfigStructureTest {
 		try (var config = CommentedFileConfig.builder(clientPath).sync().build()) {
 			config.load();
 			assertEquals(HealthBarStyle.DEFAULT, config.getEnum("hud.statusBars.healthStyle", HealthBarStyle.class));
+			assertEquals(QueenCalloutPlacement.FIT, config.getEnum("queenCalloutPlacement", QueenCalloutPlacement.class));
 			assertEquals(HudStyle.NEW, config.getEnum("hud.statusBars.rationalityStyle", HudStyle.class));
 			assertEquals(HudStyle.NEW, config.getEnum("hud.events.midnight_cleanup.timerStyle", HudStyle.class));
 			assertFalse(config.contains("hud.statusBars.enable_new_health_bar"));

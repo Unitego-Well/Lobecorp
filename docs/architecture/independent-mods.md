@@ -4,16 +4,16 @@
 
 | 仓库 | Mod ID | 首次迁移提交 | 当前范围 |
 |---|---|---|---|
-| `SeedOfLight` | `seed_of_light` | `038fefc` | 战斗属性、阵营与战斗记忆、联动事件、工作方案及可选设施服务 |
-| `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案及同 ID 的实体、68 个常规工作方案、17 个工具方案与出逃响应 |
-| `EGO-Curios` | `ego_curios` | `a29501d` | 72 件基础饰品、14 种槽位、工作礼物、魔弹联动 |
-| `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器基础属性、63 套整甲、研发蓝图 |
-| `Containment` | `containment` | `c7500d0` | 设施与员工、工作互动、反击、融毁、工具、研究制作及指挥家控制面板 |
+| `SeedOfLight` | `seed_of_light` | `038fefc` | 四色承伤、阵营与战斗记忆、联动事件、可选设施服务及客户端穿戴适配 |
+| `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案及实体、68 个常规工作方案、17 个工具方案，训练兔兔和憎恶皇后使用原模型 |
+| `EGO-Curios` | `ego_curios` | `a29501d` | 72 件饰品、14 种槽位、工作与治疗效果、条件属性及装备联动 |
+| `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲、189 件旧分件及研发蓝图 |
+| `Containment` | `containment` | `c7500d0` | 门组、设施与员工、工作、工具、提取与封存、研究制作、俯视指挥和旧账本导入 |
 
 ## 构建与运行
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
-- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.3`。装备与饰品各自依赖第三方 Curios。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.4`。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置的可选客户端适配器仅编译期引用两者；收容独立运行不需要它们。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
@@ -28,6 +28,9 @@
 | `GatherWorkProgramsEvent` | 注册有序研究阶段、工作类型、基础概率和每箱收益；工具型档案不自动产箱 |
 | `GatherToolProgramsEvent` | 分别注册工具方案和效果回调。`tool_programs` 数据包覆盖方案，效果只接受约定的工具模式 |
 | `WorkRisk`、`WorkIncidentEvent` | 定义反击值、计数和出逃条件。Java 可取消默认反击，实体提供者响应出逃与重新收容 |
+| `FacilityRules.Configure` | 配置招募、兑换、提取、回响掉落、能源转化、融毁及冷却。`data/lobecorp/containment/facility_rules/default.json` 优先于 Java 默认规则 |
+| `WorkModifiersEvent`、`ResourceDamageEvent` | 按会话修正工作速度与成功率，在扣除理智或灵魂前修正数值 |
+| `EmployeeEquipmentEvent` | 主管潜行与员工交互时由安装的装备提供者处理整甲交换 |
 | `FacilityService.find(server)` | 获取独立设施服务；收容未安装或旧工程在场时返回空，避免重复写账 |
 | `GatherWorkRewardsEvent` | 按 ID 注册 `WorkReward` 或 `Handler`；后者可检查工作实体、维度、类型及结算结果，自定义物品栈 |
 | `WorkCompletedEvent.post` | 工作成功且结算完成后调用，投递由工作发起方负责，不为中途离开或重复结算发奖 |
@@ -94,20 +97,22 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 手工复核时从整合仓库运行以下任务。第一条以 `Containment` 为测试宿主，第二条以 `EGO-Curios` 为测试宿主，均不加载 `lobecorp`。`testModCoordinates` 和 `pairEquipment` 只接入测试运行类路径，不是生产依赖。删除某个坐标可复核缺少该提供者时的行为；去掉整个属性即为前置加收容的独立测试。
 
 ```powershell
-./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.3,org.unitego:EGO-Curios:0.1.1,org.unitego:EGO-Equipment:0.1.1' :Containment:test
+./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.4,org.unitego:EGO-Curios:0.1.2,org.unitego:EGO-Equipment:0.1.2' :Containment:test
 ./gradlew.bat -PindependentMods=true -PpairEquipment=true :EGO-Curios:test
 ```
 
 ## 独立收容站点
 
-`Containment 0.1.5` 复用原注册 ID，独立提供收容核心、气密隔离门、设施连接器、工作终端、总控台和研发台。各站点通过同一 `FacilityService` 执行开班、工作、研究和制作。原版对话框只回传一次性凭据、按钮序号和输入值。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
+`Containment 0.1.6` 复用原注册 ID，独立提供收容核心、气密门、两种大型门组、单向观测窗、门控节点、抑止器、报警灯、连接器、工作终端、总控台、档案终端和研发台。各站点使用 `FacilityService`。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
 
 按 `Containment` 仓库 README 的玩家操作在新世界验证。独立房间以核心朝向为入口，检查封闭空间、气密门上下半部与内外通路。房间内的活体按真实实体类型 ID 匹配工作方案。门外预约最多保留 600 刻，等待和开门暂停期间不推进。岗位绑定只读取已加载区块。拆除最后一个核心会失去站点访问账本的入口。
 
-独立版可在总控台招募员工，在终端派遣。`R` 对应四类工作互动，`K` 打开指挥家队伍面板。指挥家与员工派遣互斥。普通方案的 `risk` 字段支持 `counter`、`escapable`、`retaliation`。工具在 `data/<命名空间>/containment/tool_programs/<实体路径>.json` 定义，模式为 `INSTANT`、`CHANNELLED` 或 `BORROWED`。具体例子与实机操作步骤见 `Containment` 仓库 README。旧宿主同装时不重复注册员工、按键、网络载荷、工具执行器和单独的设施服务。
+独立版可在总控台招募员工，在终端派遣。`R` 对应四类工作互动，`K` 开关俯视指挥，`Shift+K` 打开快捷面板。指挥家与员工派遣互斥。普通方案的 `risk` 字段支持 `counter`、`escapable`、`retaliation` 和 `rating`。工具在 `data/<命名空间>/containment/tool_programs/<实体路径>.json` 定义，模式为 `INSTANT`、`CHANNELLED` 或 `BORROWED`。具体例子与实机操作步骤见 `Containment` 仓库 README。旧宿主同装时不重复注册员工、按键、网络载荷、工具执行器和单独的设施服务。
+
+独立模式只读原 `lobecorp:containment_facilities`，方块首次加载时按位置和身份导入空核心、已登记活体、主管与余额、研究和蓝图、计数与融毁、可核实的休眠卵和提取候选。已经存在的独立账户优先。终端绑定单元，设施级站点匹配范围内唯一核心，否则由主管手动重新绑定。必须先在完整世界副本上验证，不能把 NBT 单测当作原世界可安全移除宿主的证据。
 
 ## 迁移边界
 
-[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。独立版装备使用原 GUI 模型，整甲槽位只绑定玩家。缺少自有图标的 28 件武器和 60 件饰品分别临时引用铁剑与紫水晶碎片。补齐源图后重新导出即可恢复专用图标。
+[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 
-独立运行不等于旧工程玩法等价。员工只支持单门出入，工具借用采用服务端记录，指挥家使用原版对话框，两个无目录代理的实体暂用原版外观。特殊门禁、稳定度、完整俯视镜头与技能栏、专属技能与动画、部分饰品特殊行为仍在旧项目。独立账本不转换旧存档。移除旧 Mod 后打开原世界仍有数据丢失风险。独立运行与旧项目联合运行要分别验证。
+独立运行不等于旧工程玩法等价。指挥家底栏为队伍命令，未覆盖旧实体的所有技能。独立版不含完整女皇技能决策与台词、背部虚拟实体、原工程的全部连段与切割特效。独立档案终端支持查询，未移植原 Horde 档案挑战及开班考验。野生槽、复活中或转移中的标本、门体耐久和在途遭遇不在旧账本自动转换范围内。保留旧项目，独立运行和旧项目联合运行分别验证。

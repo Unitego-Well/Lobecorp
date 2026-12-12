@@ -11,6 +11,7 @@ import com.zhongbai233.bench.api.neoforge.server.BenchServerRegistrar;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerScenarioFactory;
 import org.unitego.lobecorp.animation.bench.GeckoEvaluationFixtures;
 import org.unitego.lobecorp.client.bench.*;
+import org.unitego.lobecorp.client.window.QueenWindowScenario;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.world.entity.bench.AnimationAlignmentScenario;
 import org.unitego.lobecorp.world.entity.bench.AnimationTrackingScenario;
@@ -97,6 +98,8 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 	}
 
 	private static void bindClient(BenchClientRegistrar registrar) {
+		registrar.register(new ScenarioDescriptor(QueenWindowScenario.ID, "双女皇副窗口台词",
+				Set.of("client", "queen", "render"), Duration.ofMinutes(3)), _ -> new QueenWindowScenario());
 		registrar.register(new ScenarioDescriptor(GeckoEvaluationFixtures.ID, "Gecko两端骨骼数值对照",
 				Set.of("client", "animation", "probe"), Duration.ofMinutes(3)), _ -> new GeckoEvaluationClientScenario());
 		registrar.register(new ScenarioDescriptor(MidnightCleanupComparisonScenario.ID, "深夜清扫完整事件及等量清道夫对照",

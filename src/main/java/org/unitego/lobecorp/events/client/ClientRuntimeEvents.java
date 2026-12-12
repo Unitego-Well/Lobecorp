@@ -58,6 +58,7 @@ import org.unitego.lobecorp.client.particle.weapon.CombatPresentation;
 import org.unitego.lobecorp.client.item.CannedEnkephalinSounds;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
+import org.unitego.lobecorp.client.window.SubWindowManager;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
@@ -255,6 +256,8 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onGameShuttingDown(GameShuttingDownEvent event) {
+		QueenCalloutPlayback.clear();
+		SubWindowManager.stop();
 		EntityForegroundParticles.clear();
 		PitTerrainMask.close();
 		HordeGpuRenderer.clear();
@@ -267,6 +270,8 @@ public class ClientRuntimeEvents {
 	public static void onVisualFrameEnd(RenderFrameEvent.Post event) {
 		MidnightCleanupAtmosphere.frameEnd();
 		PhotonRuntimeFactory.onFrameEnd();
+		QueenCalloutPlayback.syncWindows();
+		SubWindowManager.render();
 	}
 
 	@SubscribeEvent

@@ -1,5 +1,11 @@
 # SDF 切割体 API
 
+## 独立光之种接口
+
+`java tools/ExportSpatialApi.java build/<新目录>` 将本仓库的体积表达式、查询、GPU 打包和 `LcTransform` 源码按包重定位到光之种的 `api.volume`、`api.volume.util` 和 `api.transform`。审核导出结果后同步到 `SeedOfLight/src/generated/spatial`，独立工程构建不要求检出旧宿主。两套 Java 类型不混用。
+
+独立装备在动作进入命中窗口时向跟踪者发送一次空间快照。客户端将球差与薄盒交集编译成局部弧形，监听 `CutEvent` 的渲染适配器可通过 `submit` 接管，同一事件只允许提交一次。没有适配器时使用预采样的原版粒子显示轮廓。该表现不更改方块或替代服务端判定。
+
 范围：客户端切割体表达式、空间快照、CPU 查询、GPU 打包及可选渲染适配。局部距离为负表示切除区域。
 
 ## 表达式与空间

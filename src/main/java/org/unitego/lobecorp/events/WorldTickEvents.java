@@ -34,6 +34,7 @@ public class WorldTickEvents {
 	@SubscribeEvent
 	public static void onVirtualLevelUnload(LevelEvent.Unload event) {
 		if (event.getLevel() instanceof ServerLevel level) {
+			ContainmentEvents.clearGateChunks(level);
 			ContainmentRoomIndex.clear(level);
 		}
 
@@ -45,6 +46,7 @@ public class WorldTickEvents {
 	@SubscribeEvent
 	public static void onContainmentChunkLoad(ChunkEvent.Load event) {
 		if (event.getLevel() instanceof ServerLevel level) {
+			ContainmentEvents.onGateChunkLoad(event);
 			ContainmentRoomIndex.chunkChanged(level, event.getChunk().getPos());
 		}
 	}
@@ -85,6 +87,7 @@ public class WorldTickEvents {
 
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
+		ContainmentEvents.reconcileLoadedGateChunks(event);
 		ContainmentEvents.tickMeltdowns(event.getServer());
 		ContainmentEvents.maintain(event.getServer());
 		WorkSessions.tick(event.getServer());
@@ -106,6 +109,7 @@ public class WorldTickEvents {
 		try {
 			LcServerAnimations.clear(event.getServer());
 		} finally {
+			ContainmentEvents.clearGateChunks(event.getServer());
 			LcAnimationResources.clear();
 			AnimationHitboxes.clear(event.getServer());
 			LcHeldWeaponAnimations.clear(event.getServer());

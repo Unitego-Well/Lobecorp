@@ -142,7 +142,7 @@ public class FacilityStations {
 			return false;
 		}
 		var core = loadedCore(player.level(), ledger(player), view.unitId);
-		var specimen = view.facility.specimens().get(specimenId);
+		var specimen = view.facility.specimen(specimenId).orElse(null);
 		if (core == null || !specimenId.equals(core.specimenId()) || specimen == null
 				|| specimen.state() != SpecimenState.CONTAINED) {
 			return false;
@@ -319,7 +319,7 @@ public class FacilityStations {
 	public static boolean unlock(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,
 	                             Identifier stage) {
 		var view = resolve(player, station).orElse(null);
-		if (view == null || !hasSpecies(view, species) || !ledger(player).tryUnlockResearch(view.facilityId, species, stage)) {
+		if (view == null || !view.facility.hasSpecies(species) || !ledger(player).tryUnlockResearch(view.facilityId, species, stage)) {
 			return false;
 		}
 		for (var specimen : view.facility.specimens().values()) {
@@ -428,11 +428,6 @@ public class FacilityStations {
 		public ItemStack stack() {
 			return stack;
 		}
-	}
-
-	private static boolean hasSpecies(View view, ResourceKey<AbnormalityDefinition> species) {
-		return view.facility.researchEntries().containsKey(species)
-				|| view.facility.specimens().values().stream().anyMatch(specimen -> specimen.definition().equals(species));
 	}
 
 	static View matching(ServerPlayer player, BlockPos position, Kind kind) {

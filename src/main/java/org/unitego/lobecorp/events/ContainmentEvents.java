@@ -65,16 +65,23 @@ public class ContainmentEvents {
 	private static final int MAINTENANCE_INTERVAL = 100;
 	private static final ConcurrentLinkedQueue<GateChunk> LOADED_GATE_CHUNKS = new ConcurrentLinkedQueue<>();
 
-	@SubscribeEvent
 	public static void onGateChunkLoad(ChunkEvent.Load event) {
 		if (event.getLevel() instanceof ServerLevel level) {
 			LOADED_GATE_CHUNKS.add(new GateChunk(level, event.getChunk().getPos()));
 		}
 	}
 
-	@SubscribeEvent
+	static void clearGateChunks(ServerLevel level) {
+		LOADED_GATE_CHUNKS.removeIf(chunk -> chunk.level == level);
+	}
+
+	static void clearGateChunks(MinecraftServer server) {
+		LOADED_GATE_CHUNKS.removeIf(chunk -> chunk.level.getServer() == server);
+	}
+
 	public static void reconcileLoadedGateChunks(ServerTickEvent.Post event) {
 		var server = event.getServer();
+		FacilitySavedData ledger = null;
 		for (int remaining = LOADED_GATE_CHUNKS.size(); remaining > 0; remaining--) {
 			var chunk = LOADED_GATE_CHUNKS.poll();
 			if (chunk == null) {
@@ -87,7 +94,13 @@ public class ContainmentEvents {
 				}
 				continue;
 			}
-			var ledger = FacilitySavedData.get(server);
+			if (server.getLevel(chunk.level.dimension()) != chunk.level) {
+				continue;
+			}
+
+			if (ledger == null) {
+				ledger = FacilitySavedData.get(server);
+			}
 			boolean retry = false;
 			for (var cleanup : ledger.gateCleanup(chunk.level.dimension(), chunk.position)) {
 				if (ContainmentGateBlock.cleanDeferred(chunk.level, ledger, cleanup)) {
@@ -186,7 +199,6 @@ public class ContainmentEvents {
 		});
 	}
 
-	@SubscribeEvent
 	public static void onStartTracking(PlayerEvent.StartTracking event) {
 		if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof StandInAbnormalityEntity standIn) {
 			sendArchiveName(viewer, standIn);
@@ -201,7 +213,6 @@ public class ContainmentEvents {
 		}
 	}
 
-	@SubscribeEvent
 	public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
 		if (event.getEntity() instanceof ServerPlayer player) {
 			ToolBehavior.tick(player.level().getServer(), player.getUUID());
@@ -290,7 +301,6 @@ public class ContainmentEvents {
 		return core != null && core.isolates(level, entity.blockPosition(), destinationLevel, destination);
 	}
 
-	@SubscribeEvent
 	public static void onOrdealStopped(HordeStoppedEvent event) {
 		var ledger = FacilitySavedData.get(event.server());
 		if (!ledger.clearArchive(event.instance().id())) {
@@ -325,10 +335,12 @@ public class ContainmentEvents {
 		return entity.getPersistentData().read(LIVE_SPECIMEN, UUIDUtil.CODEC);
 	}
 
-	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void onDeath(LivingDeathEvent event) {
 		var entity = event.getEntity();
-		if (!event.isCanceled() && entity instanceof ServerPlayer player) {
+		if (event.isCanceled() || !(entity.level() instanceof ServerLevel)) {
+			return;
+		}
+		if (entity instanceof ServerPlayer player) {
 			ToolBehavior.tick(player.level().getServer(), player.getUUID());
 		}
 		boolean nativeEntity = LcAbnormalities.findByEntityType(entity.getType()).isPresent();
@@ -336,8 +348,7 @@ public class ContainmentEvents {
 				&& entity.getPersistentData().read(LIVE_SPECIMEN, UUIDUtil.CODEC).isPresent()
 				&& Optional.ofNullable(LcRegistries.ABNORMALITY.getValue(standIn.definitionKey().identifier()))
 				.filter(AbnormalityDefinition::canBreach).isPresent();
-		if (event.isCanceled() || !(entity.level() instanceof ServerLevel)
-				|| !nativeEntity && !managedStandIn) {
+		if (!nativeEntity && !managedStandIn) {
 			return;
 		}
 

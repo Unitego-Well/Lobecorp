@@ -116,7 +116,7 @@ class StationRows {
 	}
 
 	private void terminal(ServerPlayer player, BlockPos position, FacilityStations.View view, @Nullable UUID specimenId, long gameTime) {
-		var specimen = specimenId == null ? null : view.facility().specimens().get(specimenId);
+		var specimen = view.facility().specimen(specimenId).orElse(null);
 		fact(Fact.UNIT_NUMBER, new Value.Unit(view.unitId()));
 		if (specimen == null) {
 			fact(Fact.NO_SPECIMEN);

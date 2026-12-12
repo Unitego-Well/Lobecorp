@@ -69,6 +69,7 @@ public class FacilitySavedData extends SavedData {
 			new SavedDataType<>(Lobecorp.id("containment_facilities"), FacilitySavedData::new, CODEC);
 
 	private final Map<UUID, Facility> facilities;
+	private @Nullable Map<UUID, UUID> specimenOwners;
 	private final Map<WildRegion, WildSlot> wildSlots = new HashMap<>();
 	private final Map<UUID, Unit> units;
 	private final Set<GlobalPos> doorsToReset;
@@ -109,6 +110,10 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	public List<GateCleanup> gateCleanup(ResourceKey<Level> dimension, ChunkPos chunk) {
+		if (gateCleanup.isEmpty()) {
+			return List.of();
+		}
+
 		return gateCleanup.values().stream().filter(entry -> entry.target().dimension().equals(dimension)
 				&& ChunkPos.containing(entry.target().pos()).equals(chunk)).toList();
 	}
@@ -409,8 +414,17 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	public Optional<UUID> findSpecimenFacility(UUID specimenId) {
-		return facilities.entrySet().stream().filter(entry -> entry.getValue().specimens.containsKey(specimenId))
-				.map(Map.Entry::getKey).findFirst();
+		return Optional.ofNullable(specimenOwners().get(specimenId));
+	}
+
+	private Map<UUID, UUID> specimenOwners() {
+		if (specimenOwners == null) {
+			var owners = new HashMap<UUID, UUID>();
+			facilities.forEach((facilityId, facility) -> facility.specimens.keySet()
+					.forEach(specimenId -> owners.putIfAbsent(specimenId, facilityId)));
+			specimenOwners = owners;
+		}
+		return specimenOwners;
 	}
 
 	public Optional<UUID> updateBreachedPosition(UUID specimenId, UUID entityId, GlobalPos position) {
@@ -430,7 +444,8 @@ public class FacilitySavedData extends SavedData {
 	}
 
 	public Optional<SpecimenData> specimen(UUID facilityId, UUID specimenId) {
-		return facility(facilityId).map(facility -> facility.specimens.get(specimenId));
+		var facility = facilities.get(facilityId);
+		return facility == null ? Optional.empty() : facility.specimen(specimenId);
 	}
 
 	public Optional<UUID> findSpecimenByEntity(UUID entityId) {
@@ -501,6 +516,7 @@ public class FacilitySavedData extends SavedData {
 
 		findWildSlot(specimenId).filter(slot -> slot.expired(gameTime)).ifPresent(slot -> wildSlots.remove(slot.region));
 		facility.specimens.remove(specimenId);
+		specimenOwners = null;
 		changed();
 	}
 
@@ -532,11 +548,13 @@ public class FacilitySavedData extends SavedData {
 
 	public boolean addSpecimen(UUID facilityId, UUID specimenId, SpecimenData specimen) {
 		var facility = requireFacility(facilityId);
-		if (facilities.values().stream().anyMatch(other -> other.specimens.containsKey(specimenId))) {
+		var owners = specimenOwners();
+		if (owners.containsKey(specimenId)) {
 			return false;
 		}
 
 		facility.specimens.put(Objects.requireNonNull(specimenId), specimen.withClaimVersion(revision + 1));
+		owners.put(specimenId, facilityId);
 		changed();
 		return true;
 	}
@@ -558,7 +576,10 @@ public class FacilitySavedData extends SavedData {
 		}
 
 		var next = replacement.withClaimVersion(revision + 1);
-		facility.specimens.remove(specimenId);
+		if (target != facility) {
+			facility.specimens.remove(specimenId);
+			specimenOwners = null;
+		}
 		target.specimens.put(specimenId, next);
 		changed();
 		return true;
@@ -1179,12 +1200,16 @@ public class FacilitySavedData extends SavedData {
 
 	public int purgeExpiredWildSlots(long gameTime) {
 		int before = wildSlots.size();
-		boolean removed = wildSlots.values().removeIf(slot -> slot.expired(gameTime));
+		wildSlots.values().removeIf(slot -> slot.expired(gameTime));
+		boolean removedShells = false;
 		for (var facility : facilities.values()) {
-			removed |= facility.specimens.values().removeIf(specimen -> specimen.state() == SpecimenState.WILD_EGG_SHELL
+			removedShells |= facility.specimens.values().removeIf(specimen -> specimen.state() == SpecimenState.WILD_EGG_SHELL
 					&& specimen.wildShellExpireGameTime() > 0 && gameTime >= specimen.wildShellExpireGameTime());
 		}
-		if (removed) {
+		if (removedShells) {
+			specimenOwners = null;
+		}
+		if (removedShells || before != wildSlots.size()) {
 			changed();
 		}
 
@@ -1338,6 +1363,15 @@ public class FacilitySavedData extends SavedData {
 
 		public FacilityResearch research(ResourceKey<AbnormalityDefinition> definition) {
 			return research.getOrDefault(definition, FacilityResearch.EMPTY);
+		}
+
+		public Optional<SpecimenData> specimen(@Nullable UUID specimenId) {
+			return Optional.ofNullable(specimens.get(specimenId));
+		}
+
+		public boolean hasSpecies(ResourceKey<AbnormalityDefinition> species) {
+			return research.containsKey(species)
+					|| specimens.values().stream().anyMatch(specimen -> specimen.definition().equals(species));
 		}
 
 		public Map<UUID, SpecimenData> specimens() {

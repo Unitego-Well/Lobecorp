@@ -7,11 +7,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
@@ -27,7 +23,6 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.event.CurioAttributeModifierEvent;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
-@EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class EgoArmorSuitItem extends Item implements ICurioItem {
 	private final EgoArmorSuitSpec spec;
 
@@ -93,7 +88,6 @@ public class EgoArmorSuitItem extends Item implements ICurioItem {
 		}
 	}
 
-	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void deferNativeModifiers(CurioAttributeModifierEvent event) {
 		if (event.getItemStack().getItem() instanceof EgoArmorSuitItem) {
 			event.clearModifiers();

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
@@ -35,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -289,7 +291,8 @@ public class WorkSessions {
 			boolean settled = settle(server, data, session, player, server.overworld().getGameTime(),
 					core != null && core.hasPoweredSuppressor(level), phase);
 			if (player != null && level != null) {
-				var gift = selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom());
+				var gift = selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom())
+						.map(ItemStack::new).orElse(ItemStack.EMPTY);
 				if (!gift.isEmpty()) {
 					var recipient = player instanceof ServerPlayer worker ? worker : server.getPlayerList().getPlayer(session.supervisor);
 					var species = session.expected.definition().identifier();
@@ -320,15 +323,14 @@ public class WorkSessions {
 		}
 	}
 
-	static ItemStack selectCurioGift(Phase phase, boolean settled, int positiveBoxes,
-	                                AbnormalityDefinition definition, RandomSource random) {
+	static Optional<Item> selectCurioGift(Phase phase, boolean settled, int positiveBoxes,
+	                                      AbnormalityDefinition definition, RandomSource random) {
 		var curios = definition.equipment().curios();
 		if (phase != Phase.COMPLETED || !settled || positiveBoxes * 2L < definition.boxCount()
 				|| curios.isEmpty() || random.nextDouble() >= CURIO_GIFT_CHANCE) {
-			return ItemStack.EMPTY;
+			return Optional.empty();
 		}
-		return BuiltInRegistries.ITEM.getOptional(curios.get(random.nextInt(curios.size())))
-				.map(ItemStack::new).orElse(ItemStack.EMPTY);
+		return BuiltInRegistries.ITEM.getOptional(curios.get(random.nextInt(curios.size())));
 	}
 
 	static boolean deliverCurioGift(ServerLevel level, LivingEntity worker, @Nullable ServerPlayer recipient,

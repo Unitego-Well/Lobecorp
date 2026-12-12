@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.containment.work;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -110,10 +112,12 @@ class EmployeeWorkTest {
 
 		when(random.nextDouble()).thenReturn(0.05, 0.049);
 		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).isEmpty());
-		assertFalse(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).isEmpty());
+		var gift = WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).orElseThrow();
+		assertEquals(definition.equipment().curios().getFirst(), BuiltInRegistries.ITEM.getKey(gift));
 	}
 
 	@Test
+	@Tag("headless-game")
 	void giftDeliveryUsesWorkerOrSupervisorInventoryAndProtectsFallbackDrops(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			var level = server.overworld();
@@ -127,7 +131,8 @@ class EmployeeWorkTest {
 			employee.setPos(12.5, -59, 8.5);
 			var definition = LcRegistries.ABNORMALITY.getValue(Lobecorp.id("training_rabbits"));
 			var random = mock(RandomSource.class);
-			var gift = WorkSessions.selectCurioGift(Phase.COMPLETED, true, definition.boxCount(), definition, random);
+			var gift = new ItemStack(WorkSessions.selectCurioGift(Phase.COMPLETED, true, definition.boxCount(), definition, random)
+					.orElseThrow());
 			assertTrue(WorkSessions.deliverCurioGift(level, player, player, player.getUUID(), gift.copy()));
 			assertTrue(ItemStack.isSameItem(gift, player.getInventory().getItem(0)));
 			assertTrue(WorkSessions.deliverCurioGift(level, employee, supervisor, supervisor.getUUID(), gift.copy()));

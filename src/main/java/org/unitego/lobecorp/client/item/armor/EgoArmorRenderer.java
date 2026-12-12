@@ -22,9 +22,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
@@ -45,7 +42,6 @@ import top.theillusivec4.curios.api.client.ICurioRenderer;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRenderState> implements ICurioRenderer {
 	private static final ContextKey<Boolean> SLIM_ARMS = new ContextKey<>(Lobecorp.id("ego_armor_slim_arms"));
 	private static final List<String> ARMOR_BONES = List.of(
@@ -54,7 +50,6 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 			"armorRightLeg", "armorLeftLeg", "armorRightBoot", "armorLeftBoot");
 	private static @Nullable EquipmentAssetManager equipmentAssets;
 
-	@SubscribeEvent
 	public static void captureEquipmentAssets(EntityRenderersEvent.AddLayers event) {
 		equipmentAssets = event.getContext().getEquipmentAssets();
 	}

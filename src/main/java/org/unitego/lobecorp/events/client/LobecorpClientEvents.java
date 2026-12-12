@@ -16,6 +16,7 @@ import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
+import org.unitego.lobecorp.client.item.armor.EgoArmorRenderer;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
@@ -88,6 +89,7 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void onClientSetup(EntityRenderersEvent.AddLayers event) {
+		EgoArmorRenderer.captureEquipmentAssets(event);
 		NeoForge.EVENT_BUS.post(new EntityCorpseReverseEvent());
 		LcPlayerAnimationRegistration.registerFirstPerson(event);
 

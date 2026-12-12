@@ -13,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
@@ -65,6 +66,12 @@ import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void onDeath(LivingDeathEvent event) {
+		ContainmentEvents.onDeath(event);
+		HordeGameplayEvents.onDeath(event);
+	}
+
 	@SubscribeEvent
 	public static void onPlayerClone(PlayerEvent.Clone event) {
 		double deathPenalty = event.isWasDeath() ? ContainmentConfig.DEATH_ATTRIBUTE_PENALTY.get() : 0;

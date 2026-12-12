@@ -4,11 +4,11 @@
 
 | 仓库 | Mod ID | 首次迁移提交 | 当前范围 |
 |---|---|---|---|
-| `SeedOfLight` | `seed_of_light` | `038fefc` | 战斗属性、阵营与战斗记忆、联动事件、收容扩展类型 |
-| `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案、83 种目录通用实体及渲染 |
+| `SeedOfLight` | `seed_of_light` | `038fefc` | 战斗属性、阵营与战斗记忆、联动事件、工作方案及可选设施服务 |
+| `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案、68 个常规工作方案、83 种目录通用实体及渲染 |
 | `EGO-Curios` | `ego_curios` | `a29501d` | 72 件基础饰品、14 种槽位、工作礼物、魔弹联动 |
 | `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器基础属性、63 套整甲、研发蓝图 |
-| `Containment` | `containment` | `c7500d0` | 工作奖励、研发规则服务，指挥家目录、持久化和基础指令 |
+| `Containment` | `containment` | `c7500d0` | 独立设施账本、工作计时与结算、研发解锁与制作，指挥家目录、持久化和基础指令 |
 
 ## 构建与运行
 
@@ -25,6 +25,8 @@
 | 扩展点 | 用途 |
 |---|---|
 | `GatherAbnormalitiesEvent` | 注册带工作产量、礼物和蓝图的 `Profile` |
+| `GatherWorkProgramsEvent` | 注册有序研究阶段、工作类型、基础概率和每箱收益；工具型档案不自动产箱 |
+| `FacilityService.find(server)` | 获取独立设施服务；收容未安装或旧工程在场时返回空，避免重复写账 |
 | `GatherWorkRewardsEvent` | 按 ID 注册 `WorkReward` 或 `Handler`；后者可检查工作实体、维度、类型及结算结果，自定义物品栈 |
 | `WorkCompletedEvent.post` | 工作成功且结算完成后调用，投递由工作发起方负责，不为中途离开或重复结算发奖 |
 | `GatherBlueprintsEvent` | 注册 `ResearchBlueprint`，声明能量、材料、产物、解锁档案阶段 |
@@ -67,8 +69,32 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 魔弹联动使用 `org.unitego.seedoflight.api.combat.EquipmentDamageEvent`。饰品仓库仅在装备 Mod 在场时订阅；检查实际武器 ID 与佩戴情况后提高 3 点。整合模式抑制旧组件的同一加成，[组合测试](../../src/assemblyTest/java/org/unitego/lobecorp/integration/IndependentModsTest.java)同时检查缺席、未佩戴、其他武器和重复加成。
 
+## 独立设施服务与无旧宿主测试
+
+第二阶段 `SeedOfLight`、`EGO-Abnormalities`、`Containment` 为 `0.1.1`，两个装备相关 Mod 仍为 `0.1.0`。`FacilityService` 的调用方只需依赖前置。设施首次创建后，站点要保存设施 UUID。每个 `Assignment` 固定设施、单元、标本占用版本、物种和工作类型。调用方通过 `Site.validate` 提供服务端房间判定和授权；它不是客户端可提交的成功标记。
+
+`data/example/containment/work_programs/orchid.json` 对应 `example:orchid`，可独立于内置异想体提供。工作类型与阶段使用完整 ID。以下示例与 `GatherWorkProgramsEvent.register` 共享 `WorkProgram` 契约：
+
+```json
+{
+  "boxes": 10,
+  "preferences": {"example:study": 0.75},
+  "energy_per_box": 2,
+  "points_per_box": 1,
+  "research_stages": [{"id": "example:observe", "points": 4, "blueprints": ["example:crystal"]}]
+}
+```
+
+工作者与单元各自独占任务。暂停不推进，提前离开只计已产箱格，标本换代、取消或成功重载不再结算旧任务。独立台账 `containment:facilities` 保存主管、能源、研究点和解锁记录。制作时比较当前配方与调用方先前取得的报价，材料、余额或产物空间不足均不扣费。
+
+从整合仓库运行以下任务，实际测试宿主是 `Containment`，不加载 `lobecorp`。`testModCoordinates` 只接入测试运行类路径，不能用于声明生产依赖。删除某个坐标可复核缺少该提供者时的行为；去掉整个属性即为前置加收容的独立测试。
+
+```powershell
+./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.1,org.unitego:EGO-Curios:0.1.0,org.unitego:EGO-Equipment:0.1.0' :Containment:test
+```
+
 ## 迁移边界
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。独立版装备不注册旧 GeckoLib 特殊物品渲染器，因此导出其已有 GUI 模型；整甲槽位不绑定不存在的旧员工。当前输入中 88 个物品缺少自有图标，未生成替代贴图。
 
-此阶段不能移除旧工程。完整设施、员工和研究进度、指挥家 HUD 与网络、憎恶皇后与训练兔兔、完整技能攻击和动画、部分饰品特殊行为仍在旧项目。档案及基础属性迁移不代表全部游戏机制等价，也不保证移除旧 Mod 后可安全打开原世界。独立运行与旧项目联合运行要分别验证。
+此阶段不能移除旧工程。独立设施服务目前由 Java 站点驱动，原设施方块、房间、员工 AI、互动窗口、反击与突破、指挥家 HUD 与网络、憎恶皇后与训练兔兔、完整技能攻击和动画、部分饰品特殊行为仍在旧项目。独立账本不是旧存档转换器。档案及基础属性迁移不代表全部游戏机制等价，也不保证移除旧 Mod 后可安全打开原世界。独立运行与旧项目联合运行要分别验证。

@@ -115,7 +115,7 @@ public interface EgoCuriosItems {
 								"Wearing the full Pink E.G.O set increases the Pink E.G.O weapon's attack power by 15%.",
 								"装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。"),
 						TranslationRegistry.register("item.lobecorp.pink_curios.description.1", "Weapon and armor synergy is available.", "武器与护甲联动已接通。"))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.PINK, EgoArmorItems.PINK_SUIT), 0, 1.15F))
+					.component(new WeaponDamageBonusComponent(EquipmentLinks.PINK.and(EquipmentLinks.PINK_SUIT), 0, 1.15F))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HYPOCRISY = LcItems.register(REGISTER, "hypocrisy_curios", "Hypocrisy", "伪善",
@@ -334,9 +334,9 @@ public interface EgoCuriosItems {
 								"Hits with a main-hand Comprehension weapon deal 5% more damage.",
 								"主手使用理解武器时，命中伤害提高 5%。"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_eye_curios.description.1", 1, 2))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.COMPREHENSION_TETH, null),
+					.component(new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_TETH,
 							0, 1.05F, true))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.COMPREHENSION_HE, null),
+					.component(new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_HE,
 							0, 1.05F, true))
 					.factory(EgoCurioItem::new));
 
@@ -362,7 +362,7 @@ public interface EgoCuriosItems {
 								"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
 						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
 						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.da_capo_curios.description.2", 2, 4))
-					.component(new SpiritAbsorptionComponent(new CurioEquipmentCondition(null, EgoArmorItems.DA_CAPO_SUIT)))
+					.component(new SpiritAbsorptionComponent(EquipmentLinks.DA_CAPO_SUIT))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> GRINDER_MK4 = LcItems.register(REGISTER, "grinder_mk4_curios", "Grinder Mk4", "粉碎机Mk4",
@@ -527,9 +527,9 @@ public interface EgoCuriosItems {
 						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0",
 								"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
 								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"))
-					.component(WorkEffectComponent.forEquipment(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
+					.component(WorkEffectComponent.forEquipment(EquipmentLinks.SANGUINE_DESIRE,
 							-10, -10))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(EgoWeaponItems.SANGUINE_DESIRE, null),
+					.component(new ConditionalAttributeComponent(EquipmentLinks.SANGUINE_DESIRE,
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
@@ -552,7 +552,7 @@ public interface EgoCuriosItems {
 								"Holding the Magic Bullet E.G.O weapon increases both maximum and minimum attack power by 3 points.",
 								"持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。"),
 						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.1", "Magic Bullet weapon damage increases by 3.", "魔弹武器伤害提高3点。"))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.MAGIC_BULLET, null), 3, 1))
+					.component(new WeaponDamageBonusComponent(EquipmentLinks.MAGIC_BULLET, 3, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ECSTASY = LcItems.register(REGISTER, "ecstasy_curios", "Ecstasy", "沉醉",
@@ -617,9 +617,9 @@ public interface EgoCuriosItems {
 								"Wearing the full Noise E.G.O armor set lowers maximum Rationality by 10 points and raises attack speed by 10 points.",
 								"穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),
 						TranslationRegistry.register("item.lobecorp.noise_curios.description.1", "Matching armor enables the rationality and attack speed synergy.", "配套护甲的精神上限与攻速联动已接通。"))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(null, EgoArmorItems.NOISE_SUIT),
+					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
 							LcAttributes.MAX_RATIONALITY, Lobecorp.id("equipment/noise_spirit"), -10))
-					.component(new ConditionalAttributeComponent(new CurioEquipmentCondition(null, EgoArmorItems.NOISE_SUIT),
+					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
 							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/noise_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
@@ -644,7 +644,7 @@ public interface EgoCuriosItems {
 								"Holding the Green Stem E.G.O weapon increases both maximum and minimum attack power by 5 points.",
 								"持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。"),
 						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.1", "Green Stem weapon damage increases by 5.", "绿色枝干武器伤害提高5点。"))
-					.component(new WeaponDamageBonusComponent(new CurioEquipmentCondition(EgoWeaponItems.GREEN_STEM, null), 5, 1))
+					.component(new WeaponDamageBonusComponent(EquipmentLinks.GREEN_STEM, 5, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> FRAGMENTS_FROM_SOMEWHERE = LcItems.register(REGISTER, "fragments_from_somewhere_curios", "Fragments From Somewhere", "彼方的裂片",

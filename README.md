@@ -18,6 +18,10 @@ Face the Fear, Build the Future.
 
 开发和维护入口见[项目总索引](docs/README.md)。
 
+## 独立 Mod 联调
+
+五个独立 Git 仓库与本仓库同级检出：`SeedOfLight`、`EGO-Abnormalities`、`EGO-Curios`、`EGO-Equipment`、`Containment`。用 `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test` 核对各仓库及联合入口。当前处于迁移阶段，旧项目尚未退役。依赖关系、数据包与 Java API 见[多仓库开发](docs/architecture/independent-mods.md)。
+
 ## 本机开发配置
 
 使用 Minecraft MCP 时，需在当前工作区准备本机配置 `.codex/config.toml`，将 Minecraft MCP bridge 的启动路径、工作目录及 `MC_MCP_PORT` 指向本工作区。该文件不随 Git checkout 自动提供，不要直接复制其他工作区的配置；游戏实例、端口与运行目录必须相互对应。接入方式见[Minecraft MCP 外部制品消费](docs/tooling/minecraft-mcp/minecraft-mcp-artifacts.md)。

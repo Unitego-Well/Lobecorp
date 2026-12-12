@@ -93,13 +93,22 @@ public final class ExportModResources {
 					throw new IllegalArgumentException("Unsupported item model: " + itemPath);
 				}
 				var modelPath = asset("models", model.get("model").getAsString(), ".json");
+				var icon = read(modelPath);
+				var textures = icon.getAsJsonObject("textures");
+				var layer = textures.get("layer0").getAsString();
+				if (!layer.startsWith("minecraft:")) {
+					var texture = asset("textures", layer, ".png");
+					var source = Path.of("src/main/resources").resolve(texture);
+					if (Files.isRegularFile(source)) copy(source, owner.resolve(texture));
+					else {
+						missing.add(id);
+						textures.addProperty("layer0", gift ? "minecraft:item/amethyst_shard"
+								: id.endsWith("_suit") ? "minecraft:item/iron_chestplate" : "minecraft:item/iron_sword");
+						write(owner.resolve(modelPath), icon);
+						continue;
+					}
+				}
 				copy(GENERATED.resolve(modelPath), owner.resolve(modelPath));
-				var layer = read(modelPath).getAsJsonObject("textures").get("layer0").getAsString();
-				if (layer.startsWith("minecraft:")) continue;
-				var texture = asset("textures", layer, ".png");
-				var source = Path.of("src/main/resources").resolve(texture);
-				if (Files.isRegularFile(source)) copy(source, owner.resolve(texture));
-				else missing.add(id);
 			}
 		}
 		for (var locale : List.of("zh_cn", "en_us")) {
@@ -121,12 +130,31 @@ public final class ExportModResources {
 			var key = "block.lobecorp." + block;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		for (var work : List.of("instinct", "insight", "attachment", "repression")) {
+		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign")) {
 			var key = "screen.lobecorp.containment." + work;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
 		entries.addProperty("item.lobecorp.facility_linker", source.get("item.lobecorp.facility_linker").getAsString());
+		entries.addProperty("entity.lobecorp.facility_employee", source.get("entity.lobecorp.facility_employee").getAsString());
+		for (var key : List.of("key.category.lobecorp.containment", "key.lobecorp.containment.work", "hud.lobecorp.containment.instinct",
+				"hud.lobecorp.containment.insight", "hud.lobecorp.containment.attachment", "hud.lobecorp.containment.repression")) {
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		for (var key : List.of("key.lobecorp.conductor.toggle", "screen.lobecorp.conductor.title", "screen.lobecorp.conductor.attack",
+				"screen.lobecorp.conductor.release", "screen.lobecorp.conductor.move", "screen.lobecorp.conductor.order_return",
+				"screen.lobecorp.conductor.stop")) entries.addProperty(key, source.get(key).getAsString());
+		for (var effect : List.of("skin_prophecy", "must_be_happy", "happiness_exhaustion", "behavior_adjustment")) {
+			var key = "effect.lobecorp." + effect;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.lobecorp.notes_from_a_crazed_researcher").getAsString());
 		String[][] labels = {
+				{"meltdown", "%s 融毁剩余 %s 秒", "%s meltdown in %s seconds"},
+				{"tool_mode", "工具 %s · 时限 %s 刻", "Tool %s • Limit %s ticks"},
+				{"tool_use", "使用工具", "Use tool"}, {"tool_return", "结束使用并归还", "Finish and return tool"},
+				{"squad", "附近队员 %s · 瞄准员工或地面按 K", "%s nearby members • Aim at an employee or the ground and press K"},
+				{"join", "编入我的队伍", "Add to my squad"}, {"pointed", "当前目标 %s", "Target: %s"},
+				{"counter", "逆卡巴拉计数 %s", "Qliphoth counter: %s"}, {"breach", "标本突破收容！", "Containment breached!"},
 				{"denied", "仅主管可操作。请检查核心连接与距离。", "Supervisor only. Check the core link and distance."},
 				{"selected", "已选核心。右击 32 格内的站点或尚未启用的核心。", "Core selected. Use a station or unused core within 32 blocks."},
 				{"unlinked", "未连接。请先选核心，再选择有效的目标。", "No link made. Select the source core and then a valid target."},

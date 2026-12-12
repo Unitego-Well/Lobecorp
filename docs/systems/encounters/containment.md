@@ -2,6 +2,8 @@
 
 本文记录 M4、M5 和收容占位内容的操作与结算契约。玩法规划见[异想体管理与收容系统策划案](../../design/containment/abnormality-management-system.md)。
 
+以下内容针对原宿主。独立 `Containment` 的玩家与员工站点、四类互动、工具方案和指挥家面板见[独立收容站点](../../architecture/independent-mods.md#独立收容站点)。两套服务不会同时注册。原存档、互锁门组与专属技能不可按独立版流程直接迁移。
+
 ## 绑定与开班
 
 标本归属以设施内的标本表为准。首次反查时建立运行期索引，新增时同步登记，跨设施转移、单个卵壳过期、批量清除卵壳后失效。读档不依赖索引，查询不推进修订号。终端按 ID 查询单个标本，遍历期间会改变标本表的业务仍使用快照。[归属与读档回归](../../../src/test/java/org/unitego/lobecorp/world/containment/data/SpecimenOwnershipTest.java)

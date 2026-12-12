@@ -50,6 +50,13 @@ public final class ExportModResources {
 		var hysterical = gecko.resolve("textures/entity/the_queen_of_hatred_hysterical.png");
 		copy(Path.of("src/main/resources").resolve(hysterical), abnormalities.resolve(hysterical));
 		var containment = output.resolve("Containment");
+		for (var path : List.of("models/entity/sweeper_a.geo.json", "animations/entity/sweeper_a.animation.json")) {
+			copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), containment.resolve(gecko).resolve(path));
+		}
+		for (var path : List.of("sweeper_a.png", "sweeper_a_glowmask.png")) {
+			var texture = gecko.resolve("textures/entity").resolve(path);
+			copy(Path.of("src/main/resources").resolve(texture), containment.resolve(texture));
+		}
 		var clock = Path.of("data/lobecorp/world_clock/city/backstreets/midnight_cleanup.json");
 		copy(GENERATED.resolve(clock), containment.resolve(clock));
 		for (var block : STATIONS) {

@@ -8,12 +8,12 @@
 | `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案、68 个常规工作方案、83 种目录通用实体及渲染 |
 | `EGO-Curios` | `ego_curios` | `a29501d` | 72 件基础饰品、14 种槽位、工作礼物、魔弹联动 |
 | `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器基础属性、63 套整甲、研发蓝图 |
-| `Containment` | `containment` | `c7500d0` | 独立设施账本、工作计时与结算、研发解锁与制作，指挥家目录、持久化和基础指令 |
+| `Containment` | `containment` | `c7500d0` | 独立设施核心、气密门、站点交互、工作计时与结算、研发解锁与制作，指挥家目录、持久化和基础指令 |
 
 ## 构建与运行
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
-- 业务项目只依赖 `org.unitego:SeedOfLight:0.1.0` 这一项内部坐标。装备与饰品各自依赖第三方 Curios，并不相互依赖。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- 业务项目唯一的内部依赖为 `org.unitego:SeedOfLight`。收容和异想体要求 `0.1.1`，装备与饰品最低版本为 `0.1.0`，各自依赖第三方 Curios。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
@@ -93,8 +93,14 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 ./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.1,org.unitego:EGO-Curios:0.1.0,org.unitego:EGO-Equipment:0.1.0' :Containment:test
 ```
 
+## 独立收容站点
+
+`Containment 0.1.2` 复用原注册 ID，独立提供收容核心、气密隔离门、设施连接器、工作终端、总控台和研发台。各站点通过同一 `FacilityService` 执行开班、工作、研究和制作。原版对话框只回传一次性凭据、按钮序号和输入值。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
+
+按 `Containment` 仓库 README 的玩家操作在新世界验证。独立房间以核心朝向为入口，检查封闭空间、气密门上下半部与内外通路。房间内的活体按真实实体类型 ID 匹配工作方案。门外预约最多保留 600 刻，等待和开门暂停期间不推进。岗位绑定只读取已加载区块。拆除最后一个核心会失去站点访问账本的入口。
+
 ## 迁移边界
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。独立版装备不注册旧 GeckoLib 特殊物品渲染器，因此导出其已有 GUI 模型；整甲槽位不绑定不存在的旧员工。当前输入中 88 个物品缺少自有图标，未生成替代贴图。
 
-此阶段不能移除旧工程。独立设施服务目前由 Java 站点驱动，原设施方块、房间、员工 AI、互动窗口、反击与突破、指挥家 HUD 与网络、憎恶皇后与训练兔兔、完整技能攻击和动画、部分饰品特殊行为仍在旧项目。独立账本不是旧存档转换器。档案及基础属性迁移不代表全部游戏机制等价，也不保证移除旧 Mod 后可安全打开原世界。独立运行与旧项目联合运行要分别验证。
+此阶段不能移除旧工程。特殊门禁、稳定度、员工 AI、互动窗口、反击与突破、指挥家 HUD 与网络、憎恶皇后与训练兔兔、完整技能攻击和动画、部分饰品特殊行为仍在旧项目。独立账本不转换旧存档。移除旧 Mod 后打开原世界仍有数据丢失风险。独立运行与旧项目联合运行要分别验证。

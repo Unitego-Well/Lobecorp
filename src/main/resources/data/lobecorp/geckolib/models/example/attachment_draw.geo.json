@@ -142,7 +142,7 @@
           "parent": "root",
           "pivot": [8, 16, 0],
           "locators": {
-            "grip": [8, 16, 0]
+            "hand_grip": [8, 16, 0]
           },
           "cubes": [
             {

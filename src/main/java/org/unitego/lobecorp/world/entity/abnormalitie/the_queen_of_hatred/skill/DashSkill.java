@@ -2,11 +2,11 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 
 /// 二阶段冲刺复用瞬步的受限移动，每个实际移动 tick 留下一枚中型星星。
 public class DashSkill extends BlinkSkill {
@@ -51,9 +51,7 @@ public class DashSkill extends BlinkSkill {
 			return;
 		}
 		Vec3 origin = before.lerp(queen.position(), 0.5).add(0.0, queen.getBbHeight() / 2.0, 0.0);
-		var star = new MagicStarProjectile(AbnormalitieEntityTypes.MAGIC_NORMAL_STAR.get(), level);
-		star.configure(queen, MagicStarProjectile.StarSize.MEDIUM, MagicStarProjectile.StarVariant.A, origin, Vec3.ZERO);
-		star.setStationary(TRAIL_STAR_LIFETIME_TICKS);
-		level.addFreshEntity(star);
+		MagicStarVirtualEntity.fireQueenStationary(level, queen, MagicStarProjectile.StarSize.MEDIUM,
+				origin, TRAIL_STAR_LIFETIME_TICKS);
 	}
 }

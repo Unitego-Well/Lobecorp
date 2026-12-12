@@ -11,6 +11,7 @@ public interface EquipmentRequirementTranslationKeys {
 	String COMPOSITE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.composite", "Composite", "综合");
 	String RATING = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.rating", "rating", "评级");
 	String RAW_VALUE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.raw_value", "raw value", "原值");
+	String EFFECTIVE_VALUE = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.effective_value", "effective value", "有效值");
 	String AT_LEAST = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.at_least", "≥ %s", "≥ %s");
 	String AT_MOST = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.at_most", "≤ %s", "≤ %s");
 	String BETWEEN = TranslationRegistry.register("tooltip.lobecorp.equipment_requirements.between", "≥ %s and ≤ %s", "≥ %s 且 ≤ %s");

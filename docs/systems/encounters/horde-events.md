@@ -2,6 +2,8 @@
 
 ## 调度与诊断
 
+[HordeRegionGroup](../../../src/main/java/org/unitego/lobecorp/world/horde/HordeRegionGroup.java) 使用本轮最大区域余量的两倍加 2 格作为网格边长，保证相邻九格覆盖任意一对目标的接触半径。按领域隔离，以双方实际余量和三维距离判断连通。每次重建只计算一次组内最小 UUID 和区域 ID；每刻仍按成员的分裂等待时间更新。[全量距离对照与分裂测试](../../../src/test/java/org/unitego/lobecorp/world/horde/HordeRegionGroupTest.java)
+
 服务端生成候选按事件的可用站程和距离选取。跨刻处理预约时重新核对目标、区域与预算。清扫移除沿用尸体期限和战斗保护，仅在实际清除时丢弃实体。环境音只在声音启用时选择播放区域，震动独立采样。服务端命令、可选整刻计时及客户端调试入口见[运行时诊断](horde-rendering-implementation.md#运行时诊断与-bench-采集)。
 
 ## 成员卸载与清扫维度

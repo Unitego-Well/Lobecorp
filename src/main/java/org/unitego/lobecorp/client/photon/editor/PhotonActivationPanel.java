@@ -25,6 +25,8 @@ import org.unitego.lobecorp.registry.translation.PhotonEditorTranslationKeys;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /// 配置当前原生激活轨道；修改进入原生撤销历史，不直接写磁盘。
 public class PhotonActivationPanel {
@@ -35,25 +37,51 @@ public class PhotonActivationPanel {
 			return;
 		}
 
-		var project = editor.getCurrentProject();
-		var runtime = editor.runtime;
+		open(editor, track);
+	}
+
+	public static Supplier<PhotonActivationOptions> configure(ConfiguratorGroup group, ActivatorTrack track, Consumer<PhotonActivationOptions> changed) {
 		var initial = ((PhotonActivationTrackAccess) track).lobecorp$activationOptions();
 		boolean[] flags = {initial.startControl(), initial.endControl(), initial.clearOnRestart()};
 		StartBehavior[] start = {initial.startBehavior()};
 		EndBehavior[] end = {initial.endBehavior()};
-		var group = new ConfiguratorGroup("", false).hideTitle();
-		group.addConfigurator(new BooleanConfigurator(key("control.start"), () -> flags[0], value -> flags[0] = value, flags[0], false));
-		group.addConfigurator(new SelectorConfigurator<>(key("control.start_behavior"), () -> start[0], value -> start[0] = value,
+		Supplier<PhotonActivationOptions> options = () -> new PhotonActivationOptions(flags[0], start[0], flags[1], end[0], flags[2]);
+		group.setTips(key("control.tip"));
+		group.addConfigurator(new BooleanConfigurator(key("control.start"), () -> flags[0], value -> {
+			flags[0] = value;
+			changed.accept(options.get());
+		}, flags[0], false));
+		group.addConfigurator(new SelectorConfigurator<>(key("control.start_behavior"), () -> start[0], value -> {
+			start[0] = value;
+			changed.accept(options.get());
+		},
 				start[0], false, List.of(StartBehavior.values()), value -> Component.translatable(key("control." +
 				(value == StartBehavior.RESTART ? "restart" : "continue"))).getString()));
-		group.addConfigurator(new BooleanConfigurator(key("control.end"), () -> flags[1], value -> flags[1] = value, flags[1], false));
-		group.addConfigurator(new SelectorConfigurator<>(key("control.end_behavior"), () -> end[0], value -> end[0] = value,
+		group.addConfigurator(new BooleanConfigurator(key("control.end"), () -> flags[1], value -> {
+			flags[1] = value;
+			changed.accept(options.get());
+		}, flags[1], false));
+		group.addConfigurator(new SelectorConfigurator<>(key("control.end_behavior"), () -> end[0], value -> {
+			end[0] = value;
+			changed.accept(options.get());
+		},
 				end[0], false, List.of(EndBehavior.values()), value -> Component.translatable(key("control." + switch (value) {
 			case ORIGINAL -> "original";
 			case STOP_EMISSION -> "stop_emission";
 			case CLEAR -> "clear";
 		})).getString()));
-		group.addConfigurator(new BooleanConfigurator(key("control.clear_on_restart"), () -> flags[2], value -> flags[2] = value, flags[2], false));
+		group.addConfigurator(new BooleanConfigurator(key("control.clear_on_restart"), () -> flags[2], value -> {
+			flags[2] = value;
+			changed.accept(options.get());
+		}, flags[2], false));
+		return options;
+	}
+
+	public static void open(FXEditor editor, ActivatorTrack track) {
+		var project = editor.getCurrentProject();
+		var runtime = editor.runtime;
+		var group = new ConfiguratorGroup("", false).hideTitle();
+		var options = configure(group, track, _ -> {});
 		var status = new TextElement();
 		status.textStyle(style -> style.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP))
 				.layout(layout -> layout.widthPercent(100));
@@ -67,7 +95,7 @@ public class PhotonActivationPanel {
 					throw new IllegalArgumentException("工程或预览实例已改变，请重新打开激活面板。");
 				}
 
-				apply(editor, track, new PhotonActivationOptions(flags[0], start[0], flags[1], end[0], flags[2]));
+				apply(editor, track, options.get());
 				dialog.close();
 			} catch (IllegalArgumentException invalid) {
 				status.setText(Component.literal(invalid.getMessage()));

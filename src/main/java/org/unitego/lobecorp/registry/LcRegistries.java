@@ -3,6 +3,7 @@ package org.unitego.lobecorp.registry;
 import net.minecraft.core.Registry;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
 import net.neoforged.neoforge.registries.RegistryBuilder;
+import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.encounter.EncounterDefinition;
 import org.unitego.lobecorp.world.entity.damage.PanicType;
 import org.unitego.lobecorp.world.entity.damage.SoulType;
@@ -28,6 +29,7 @@ public interface LcRegistries {
 			.sync(true).create();
 	Registry<EncounterDefinition<?>> ENCOUNTER = new RegistryBuilder<>(LcRegistrieKeys.ENCOUNTER)
 			.sync(true).create();
+	Registry<AbnormalityDefinition> ABNORMALITY = new RegistryBuilder<>(LcRegistrieKeys.ABNORMALITY).create();
 
 	static void registerRegistry(NewRegistryEvent event) {
 		event.register(PANIC_TYPE);
@@ -39,5 +41,6 @@ public interface LcRegistries {
 		event.register(ENTITY_SKILL_GROUP);
 		event.register(ENTITY_SKILL);
 		event.register(ENCOUNTER);
+		event.register(ABNORMALITY);
 	}
 }

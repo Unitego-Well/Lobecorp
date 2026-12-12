@@ -15,9 +15,9 @@ import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
 public interface MimicryWeaponSkills {
 	DeferredRegister<IEntitySkill<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.ENTITY_SKILL);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> ATTACK = register(
-			"equipment/mimicry_weapon/attack", "Mimicry Attack", "拟态攻击", false);
+			"equipment/mimicry_weapon/attack", "Attack", "攻击", false);
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Player>> GUARD = register(
-			"equipment/mimicry_weapon/guard", "Mimicry Guard", "拟态格挡", true);
+			"equipment/mimicry_weapon/guard", "Defense", "防御", true);
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

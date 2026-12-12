@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.item.weapon;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,55 +9,66 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
+import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
 import org.unitego.lobecorp.registry.world.tag.LcDamageTypeTags;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponBurstEffect;
+import org.unitego.lobecorp.world.item.component.weapon.IWeaponPattern;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponDamageContext;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 public class EgoWeaponEventUtil {
+	public static boolean isNativeCandidate(DamageSource source) {
+		if (source.lobecorp$isAdditionalDamage() || source.lobecorp$getDamageBatch() != null
+				|| source.is(EgoEquipmentTags.MANAGED_ATTACK) || ContinuousDamageUtil.isContinuous(source)
+				|| !(source.getEntity() instanceof LivingEntity) || source.getDirectEntity() instanceof Projectile
+				|| !(source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.PLAYER_ATTACK))) {
+			return false;
+		}
+
+		var stack = source.getWeaponItem();
+		return stack != null && stack.getItem() instanceof IEgoWeapon;
+	}
+
 	public static void incoming(LivingIncomingDamageEvent event) {
-		if (event.getEntity().level().isClientSide() || event.getSource().is(EgoEquipmentTags.MANAGED_ATTACK)
-				|| ContinuousDamageUtil.isContinuous(event.getSource()) || !(event.getSource().getEntity() instanceof LivingEntity attacker)
-				|| !(event.getSource().is(DamageTypes.MOB_ATTACK) || event.getSource().is(DamageTypes.PLAYER_ATTACK)
-				|| event.getSource().getDirectEntity() instanceof Projectile)) {
+		var source = event.getSource();
+		if (!(event.getEntity().level() instanceof ServerLevel level) || !isNativeCandidate(source)) {
 			return;
 		}
-		var stack = event.getSource().getWeaponItem();
-		if (stack == null || !(stack.getItem() instanceof IEgoWeapon weapon)) {
-			return;
-		}
+
+		var attacker = (LivingEntity) source.getEntity();
+		var stack = source.getWeaponItem();
+		var weapon = (IEgoWeapon) stack.getItem();
 		if (!weapon.canUse(attacker, stack)) {
 			event.setCanceled(true);
 			return;
 		}
-		var bridge = event.getSource();
-		var context = bridge.lobecorp$getEquipmentAttack();
-		if (context == null) {
-			if (!(attacker instanceof Player)) {
-				EgoWeaponUtil.beginCombat(attacker, weapon);
-			}
-			context = new EgoWeaponDamageContext(weapon, weapon.plan(attacker, event.getAmount(), stack), event.getAmount(), stack);
-			bridge.lobecorp$setEquipmentAttack(context);
+		if (!(attacker instanceof Player)) {
+			EgoWeaponUtil.beginCombat(attacker, weapon);
 		}
+		var plan = weapon.plan(attacker, event.getAmount(), stack);
+		var context = new EgoWeaponDamageContext(weapon, plan, event.getAmount(), stack);
+		source.lobecorp$setEquipmentAttack(context);
 		context.capture(event.getEntity());
-		if (context.plan().damage().size() > 1) {
-			event.getSource().addBypassesCooldow();
+		float base = event.getAmount() > 0 ? plan.damage().getFirst() : event.getAmount();
+		var parts = EgoWeaponUtil.damageParts(attacker, weapon, context.stack(), base, plan.channels(), 1);
+		var first = parts.getFirst();
+		MultiDamageUtil.color(source, first.color());
+		source.lobecorp$add(EgoEquipmentTags.NATIVE_ATTACK);
+		if (plan.damage().size() > 1) {
+			source.addBypassesCooldow();
 		}
-		for (var type : LcDamageType.values()) {
-			event.getSource().lobecorp$removeLcDamageType(type);
+		if (parts.size() > 1) {
+			source.lobecorp$setDamageBatch(new MultiDamageUtil.Batch(level, parts.subList(1, parts.size()),
+					event.getEntity() instanceof Player), false);
 		}
-		context.plan().channels().forEach(event.getSource()::lobecorp$addLcDamageType);
-		event.getSource().lobecorp$add(EgoEquipmentTags.NATIVE_ATTACK);
-		float amount = EgoWeaponUtil.modifiedDamage(attacker, weapon, context.stack(), event.getAmount() * context.scale());
 		if (EgoWeaponUtil.indiscriminate(attacker, weapon)) {
-			event.getSource().lobecorp$add(LcDamageTypeTags.CAN_HURT_ALLIES);
+			source.lobecorp$add(LcDamageTypeTags.CAN_HURT_ALLIES);
 		}
-		event.setAmount(amount);
+		event.setAmount(first.amount());
 	}
 
 	private static void nativeHit(DamageSource source, LivingEntity target, float actual) {
@@ -69,8 +81,10 @@ public class EgoWeaponEventUtil {
 		}
 		EgoWeaponEffectUtil.hit(attacker, target, context.weapon(), actual);
 		if (context.plan().damage().size() > 1 && attacker.level() instanceof ServerLevel level && target.isAlive()) {
+			boolean alreadyDifficultyScaled = target instanceof Player && context.weapon().component(IWeaponPattern.class)
+					.map(IWeaponPattern::followUpAmountsUseIncomingDamage).orElse(false);
 			SkillVirtualEntities.add(new WeaponBurstEffect(level, attacker, target, context.weapon(),
-					context.plan(), context.stack()));
+					context.plan(), context.stack(), InteractionHand.MAIN_HAND, alreadyDifficultyScaled));
 		}
 	}
 

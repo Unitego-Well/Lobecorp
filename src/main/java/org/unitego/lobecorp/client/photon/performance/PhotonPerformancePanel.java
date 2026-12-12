@@ -537,13 +537,11 @@ public class PhotonPerformancePanel {
 					.append(Component.translatable(key("stage." + cpu.stage().name().toLowerCase(Locale.ROOT))))
 					.append(Component.literal(" / " + cpu.threadName()));
 		}
-		if (value instanceof GpuRow(
-				String pass, int node, String ownership, long measured, long unavailable, long sumNs, long maximumNs
-		)) {
-			return Component.literal((measured == 0 ? "?" : decimal(sumNs)) + " | "
-							+ (measured == 0 ? "?" : decimal(maximumNs)) + " | " + measured + "/" + unavailable
-							+ " | " + path(node) + " / " + pass + " / ")
-					.append(Component.translatable(key("linked_scope".equals(ownership) ? "gpu_linked" : "gpu_shared")));
+		if (value instanceof GpuRow gpu) {
+			return Component.literal((gpu.measured() == 0 ? "?" : decimal(gpu.sumNs())) + " | "
+							+ (gpu.measured() == 0 ? "?" : decimal(gpu.maximumNs())) + " | " + gpu.measured() + "/" + gpu.unavailable()
+							+ " | " + path(gpu.node()) + " / " + gpu.pass() + " / ")
+					.append(Component.translatable(key("linked_scope".equals(gpu.ownership()) ? "gpu_linked" : "gpu_shared")));
 		}
 		if (value instanceof Aggregate aggregate) {
 			String name = view.nodes().get(aggregate.node()).name();

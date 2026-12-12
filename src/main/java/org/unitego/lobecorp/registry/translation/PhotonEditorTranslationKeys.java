@@ -54,11 +54,45 @@ public interface PhotonEditorTranslationKeys {
 			"Unnamed effect", "未命名特效");
 
 	String LOBECORP_PHOTON_CURVES = TranslationRegistry.register("lobecorp_photon_curves",
-			"Curve editing", "曲线编辑");
+			"Curves and keyframes", "曲线与关键帧");
 	String LOBECORP_PHOTON_PREVIEW = TranslationRegistry.register("lobecorp_photon_preview",
-			"Preview", "预览");
+			"Preview and playback", "预览与播放控制");
 	String LOBECORP_PHOTON_PARTICLES = TranslationRegistry.register("lobecorp_photon_particles",
-			"Particles and rendering", "粒子与渲染");
+			"Emitter batch editing and diagnostics", "发射器批处理与诊断");
+	String DISABLE_RANGE = TranslationRegistry.register(key("disable_range"), "Disable range loop", "关闭区间循环");
+	String EXIT_SOLO = TranslationRegistry.register(key("exit_solo"), "Exit solo preview", "退出独显预览");
+	String CLEAR_PARAMETERS = TranslationRegistry.register(key("clear_parameters"), "Clear temporary overrides", "清除临时参数覆盖");
+	String BADGE_RANGE = TranslationRegistry.register(key("badge.range"), "Loop: %s–%s ticks", "循环：%s–%s 刻");
+	String BADGE_SOLO = TranslationRegistry.register(key("badge.solo"), "Solo preview", "分支独显中");
+	String BADGE_PARAMETERS = TranslationRegistry.register(key("badge.parameters"), "Temporary overrides active", "临时参数覆盖中");
+	String GUIDE_PREVIEW = TranslationRegistry.register(key("guide.preview"), "Preview: set a start and a later end tick to loop a range. Solo keeps selected branches and their ancestors visible. Disable either mode from the playback menu. Parameter overrides do not modify the project; reset or close their panel to clear them.", "预览：将终点设在起点之后即可循环播放区间。独显保留选中分支及其父级；两种模式都可从播放菜单退出。参数覆盖不写入工程，重置或关闭面板即可清除。");
+	String GUIDE_BATCH = TranslationRegistry.register(key("guide.batch"), "Batch editing: choose particle emitters in the hierarchy and enable only the fields to change. The displayed source supplies materials and cycles. Copy a single module through the system clipboard, or save a named preset to reuse in another project.", "发射器：在层级树选中粒子发射器后，只勾选要修改的字段。材质和循环设置取自面板标出的来源。单个模块可用系统剪贴板跨窗口复制，也可命名保存为预设，供其他工程使用。");
+	String GUIDE_BINDINGS = TranslationRegistry.register(key("guide.bindings"), "Current keyboard bindings", "当前快捷键绑定");
+	String BEAM_LENGTH_PREVIEW = TranslationRegistry.register(key("beam_length"), "Beam length", "光束长度");
+	String MODULE_CLIPBOARD = TranslationRegistry.register(key("module_clipboard"), "Module clipboard", "模块剪贴板");
+	String MODULE_LIBRARY = TranslationRegistry.register(key("module_library"), "Editor module presets", "编辑器模块预设库");
+	String DELETE_PRESET = TranslationRegistry.register(key("delete_preset"), "Delete preset", "删除预设");
+	String MODULE_ROTATION = TranslationRegistry.register(key("module.rotationOverLifetime"), "Rotation over lifetime", "生命周期旋转");
+	String MODULE_COLOR = TranslationRegistry.register(key("module.colorOverLifetime"), "Color over lifetime", "生命周期颜色");
+	String MODULE_SIZE = TranslationRegistry.register(key("module.sizeOverLifetime"), "Size over lifetime", "生命周期大小");
+	String MODULE_VELOCITY = TranslationRegistry.register(key("module.velocityOverLifetime"), "Velocity over lifetime", "生命周期速度");
+	String MODULE_FORCE = TranslationRegistry.register(key("module.forceOverLifetime"), "Force over lifetime", "生命周期受力");
+	String MODULE_UV = TranslationRegistry.register(key("module.uvAnimation"), "UV animation", "纹理坐标动画");
+	String MODULE_RENDERER = TranslationRegistry.register(key("module.renderer"), "Renderer", "渲染器");
+	String MODULE_EMISSION = TranslationRegistry.register(key("module.emission"), "Emission", "发射");
+	String MODULE_SHAPE = TranslationRegistry.register(key("module.shape"), "Shape", "形状");
+	String ERROR_RANGE = TranslationRegistry.register(key("error.range"), "Set an end tick after the start tick.", "预览终点必须晚于起点。");
+	String ERROR_KEYS = TranslationRegistry.register(key("error.keys"), "Select curve keys or a property track first.", "请先选择曲线关键帧或属性轨道。");
+	String ERROR_CHANGED = TranslationRegistry.register(key("error.changed"), "The project or selection changed. Reopen the tool.", "工程或选区已改变，请重新打开工具。");
+	String ERROR_PARTICLES = TranslationRegistry.register(key("error.particles"), "Select at least one particle emitter.", "请在对象树中选择至少一个粒子发射器。");
+	String ERROR_EMITTERS = TranslationRegistry.register(key("error.emitters"), "Select a particle or beam emitter in an open preview.", "请打开预览，并选择粒子或光束发射器。");
+	String ERROR_BRANCH = TranslationRegistry.register(key("error.branch"), "Select a branch in an open preview.", "请打开预览，并选择要独显的对象分支。");
+	String ERROR_MATERIAL = TranslationRegistry.register(key("error.material"), "The source renderer has no materials to copy.", "来源渲染器没有可复制的材质。");
+	String ERROR_MODULE = TranslationRegistry.register(key("error.module"), "Unsupported emitter module.", "不支持此发射器模块。");
+	String ERROR_CLIPBOARD = TranslationRegistry.register(key("error.clipboard"), "Copy a module of the selected type first.", "剪贴板中没有与当前类型匹配的模块，请先复制。");
+	String ERROR_NAME = TranslationRegistry.register(key("error.name"), "Enter a preset name before saving.", "保存前请输入预设名称。");
+	String ERROR_PRESET = TranslationRegistry.register(key("error.preset"), "Choose a saved preset matching the module type.", "请选择与模块类型匹配的已保存预设。");
+	String ERROR_RUNTIME = TranslationRegistry.register(key("error.runtime"), "Open a project with an active preview.", "请打开有预览实例的工程。");
 	String LOBECORP_PHOTON_RESOURCES = TranslationRegistry.register("lobecorp_photon_resources",
 			"Resources and clipboard", "资源与剪切板");
 	String SETTINGS_TIP = TranslationRegistry.register(key("settings_tip"),
@@ -127,7 +161,7 @@ public interface PhotonEditorTranslationKeys {
 	String BATCH_SOURCE = TranslationRegistry.register(key("batch_source"),
 			"Source emitter", "来源发射器");
 	String DETAILS = TranslationRegistry.register(key("details"),
-			"Select keys or tracks before editing. Track selection edits all properties on those tracks. Scaling keeps the earliest selected time fixed. Step presets add native expression clips; remove these clips to return to the original curve. Aligned tangents stay linked while dragging; Break disables the link. Batch editing changes only checked fields; materials and cycles are copied from the displayed source. Module presets are stored in editor settings. Parameters are temporary and restored on close. Isolation keeps the selected branches and their parents. Resource buttons locate the emitter inspector. The cancel action cancels keyframe and tangent drags.", "编辑前选择关键帧或轨道；选择轨道会编辑轨道内全部属性。时间缩放保持最早选中时间不变。阶梯预设添加原生表达式片段；删除片段即可恢复原曲线。对齐切线后拖动保持联动，打断解除联动。批量编辑只修改勾选字段，材质和循环设置从显示的来源发射器复制。模块预设保存在编辑器设置中。参数仅临时预览，关闭恢复。独显保留选中分支和父级。资源按钮定位发射器检查器。取消拖动动作可取消关键帧和切线拖动。");
+			"Scaling keeps the earliest selected key fixed. Aligned tangents move together until broken. Step presets add expression clips; remove the clips to reveal the original curve.", "时间缩放以选区最早关键帧为锚点。对齐的切线会同步拖动，打断后可独立调整。阶梯预设会添加表达式片段，删除片段即可恢复原曲线。");
 	String STEP = TranslationRegistry.register(key("step"),
 			"Step (expression clips)", "阶梯（表达式片段）");
 	String DEPTH_TEST = TranslationRegistry.register(key("depth_test"),
@@ -217,7 +251,7 @@ public interface PhotonEditorTranslationKeys {
 	String ACTION_CANCEL = TranslationRegistry.register(key("action.cancel"),
 			"cancel", "取消拖动");
 	String DOCUMENTS = TranslationRegistry.register(key("documents"),
-			"Documentation", "文档");
+			"Shortcuts and usage guide", "快捷键与使用指南");
 	String SETTINGS = TranslationRegistry.register(key("settings"),
 			"Settings", "设置");
 	String FEATURES = TranslationRegistry.register(key("features"),
@@ -283,7 +317,7 @@ public interface PhotonEditorTranslationKeys {
 	String SHORTCUT_TIP = TranslationRegistry.register(key("shortcut_tip"),
 			"Set primary and secondary bindings in Keymap; clear a binding to disable it. Keymap displays conflicts and restores defaults.", "在 Keymap 中设置主、副快捷键，清空绑定可禁用；Keymap 提示冲突并支持恢复默认。");
 	String HELP = TranslationRegistry.register(key("help"),
-			"Extensions are controlled by Settings > Lobecorp. Configure all keyboard bindings in Settings > Keymap; the list below shows the current bindings. Switches affect editor controls only; saved effects keep playing. Moving keys and scaling time operate on the selection; scaling keeps the earliest time fixed. Fit actions adjust the curve view, and range actions control preview playback. Alt-drag copies keys. Text fields retain their original keyboard behavior.", "扩展功能由“设置 > Lobecorp”管理，全部快捷键在“设置 > Keymap”设置；下方列出当前实际绑定。开关只控制编辑器，已保存特效照常播放。移动与时间缩放作用于选中关键帧，缩放保持最早时间不变；适配动作调整曲线视图，区间动作控制预览播放。Alt 拖动复制关键帧，输入框保留原键盘操作。");
+			"Alt-drag to copy selected keys. Use the curve menu to edit times, scale the selection, or fit the view. Text fields keep their normal keyboard behavior. The binding list shows your current Settings > Keymap assignments.", "按住 Alt 拖动可复制关键帧。使用曲线菜单精确调整时间、缩放选区或适配视图。输入框保留原有键盘操作。下方快捷键表显示“设置 > 键位映射”中的当前绑定。");
 	String BATCH_TIP = TranslationRegistry.register(key("batch_tip"),
 			"Only checked properties are applied to selected particle emitters; all other settings are preserved.", "只将勾选的属性应用到选中的粒子发射器，保留其余设置。");
 	String DIAGNOSTIC_TIP = TranslationRegistry.register(key("diagnostic_tip"),
@@ -313,9 +347,6 @@ public interface PhotonEditorTranslationKeys {
 			"Show full paths for duplicate titles", "同名窗口显示完整路径");
 	String FEATURE_TITLE_PATH_TOOLTIP = TranslationRegistry.register(key("feature." + TITLE_PATH_TOOLTIP_FEATURE),
 			"Show full path on title hover", "窗口标题悬浮显示完整路径");
-
-	String COMPOSITION = TranslationRegistry.register(key("composition"),
-			"Laser composition", "激光组合");
 
 	/// 编辑器文案初始化时一并加载悬浮说明，不依赖客户端 GUI 工具的登记调用。
 	String TOOLTIPS = PhotonEditorTooltipTranslationKeys.FEATURE_HOVER_STYLE_DELTA;

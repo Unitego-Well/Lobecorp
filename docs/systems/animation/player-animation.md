@@ -1,5 +1,11 @@
 # 玩家动画
 
+## 2026-11-27 退场参数更新与活动策略修订隔离
+
+- `LcAnimationInstance#setPlayerPolicy` 仅在影响当前活动视觉呈现的策略字段变化时才递增 `playbackRevision` 并重置 `startedTick`；仅调整退场参数（`fadeOutTicks`、`fadeOutTransitionMode`、`fadeOutRotationTransitionMode`）仍通过状态增量包同步到客户端，但不触发播放修订或时钟重锚。
+- `LcPlayerAnimationMixer` 的同层活动播放身份比较排除仅退场生效的字段，避免活动动画在准备退场前调整淡出时长时被误判为同层自我替换并插入多余过渡；新退场配置仍会写入当前 `LayerState`，在真正停止时按新时长淡出。
+- `MimicrySkill` 在后摇内被新攻击接续时显式停止旧实例的退场视觉残留，避免同一 `ACTION` 层同时叠加两个活动播放。
+
 ## 客户端手持动画
 
 `LcClientHeldWeaponAnimations` 每客户端 tick 更新持物配置。主手有配置时优先选主手，否则检查允许使用的副手。双持要求两只手持有同一 `WeaponHeldAnimations` 配置且该配置声明了双持片段。配置、物理手和来源物品随选择结果一起传给播放会话。待机倍率为 1，移动倍率由平滑水平速度和配置的参考速度决定。渲染从同一会话取得当前相位。[持手选择](../../../src/main/java/org/unitego/lobecorp/world/item/animation/LcHeldWeaponAnimations.java)

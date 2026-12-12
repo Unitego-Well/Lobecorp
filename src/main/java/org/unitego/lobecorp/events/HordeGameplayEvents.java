@@ -3,7 +3,6 @@ package org.unitego.lobecorp.events;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -22,7 +21,6 @@ import org.unitego.lobecorp.world.horde.HordeSavedData;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class HordeGameplayEvents {
-	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void onDeath(LivingDeathEvent event) {
 		if (!event.isCanceled() && event.getEntity().level() instanceof ServerLevel level) {
 			ContinuousDamages.clear(event.getEntity());
@@ -48,6 +46,7 @@ public class HordeGameplayEvents {
 
 	@SubscribeEvent
 	public static void onHordeStopped(HordeStoppedEvent event) {
+		ContainmentEvents.onOrdealStopped(event);
 		Encounters.finish(event.server(), event.instance());
 	}
 

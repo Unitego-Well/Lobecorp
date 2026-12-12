@@ -3,6 +3,8 @@ package org.unitego.lobecorp.mixin.photon.editor.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.registry.LDLRegistry;
+import com.lowdragmc.photon.gui.editor.view.timeline.TrackType;
 import com.lowdragmc.photon.client.fx.timeline.Clip;
 import com.lowdragmc.photon.client.fx.timeline.Marker;
 import com.lowdragmc.photon.client.fx.timeline.Timeline;
@@ -26,6 +28,7 @@ import org.unitego.lobecorp.util.photon.editor.PhotonEditorTimelineUtil;
 import org.unitego.lobecorp.util.photon.editor.PhotonTimelineStateUtil;
 
 import java.util.*;
+import java.util.stream.StreamSupport;
 
 
 @Mixin(FXTimelineView.class)
@@ -74,6 +77,13 @@ public abstract class FXTimelineViewMixin implements PhotonTimelinePanAccess, Ph
 	@Shadow
 	@Final
 	private ScrollerView rightScroller;
+
+	@WrapOperation(method = "openAddTrackMenu", at = @At(value = "INVOKE", target = "Lcom/lowdragmc/lowdraglib2/registry/LDLRegistry$String;iterator()Ljava/util/Iterator;"))
+	private Iterator<TrackType> lobecorp$mainTrackTypes(LDLRegistry.String<TrackType> registry, Operation<Iterator<TrackType>> original) {
+		Iterable<TrackType> types = () -> original.call(registry);
+		return StreamSupport.stream(types.spliterator(), false).filter(type -> !type.name().equals("lobecorp_child_animation")
+				&& !type.name().equals("lobecorp_animation_call")).iterator();
+	}
 
 	@Inject(method = "copySelection", at = @At("RETURN"))
 	private void lobecorp$isolateClipboard(CallbackInfo ci) {

@@ -422,7 +422,7 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 
 	private void fail(RuntimeException invalid) {
 		if (!stopped) {
-			Lobecorp.LOGGER.warn("子特效发射失败，已停止后续发射：对象={}，资源={}",
+			Lobecorp.LOGGER.warn("Failed to spawn child effect; further spawning stopped: object={}, resource={}",
 					id(), config.fxLocation, invalid);
 		}
 		failure = invalid.toString();
@@ -645,7 +645,7 @@ public class PhotonChildSpawner extends Emitter implements PhotonEmissionAccess 
 			try {
 				instance.stop(true);
 			} catch (RuntimeException failure) {
-				Lobecorp.LOGGER.warn("子特效清理失败，实例={}，发射器={}", instance.id(), id(), failure);
+				Lobecorp.LOGGER.warn("Child effect cleanup failed: instance={}, emitter={}", instance.id(), id(), failure);
 			}
 		}
 	}

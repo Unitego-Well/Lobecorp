@@ -2,7 +2,7 @@
 
 ## 现行功能矩阵
 
-核对日期为 2026-11-20。适用于 Minecraft 26.1.2 下的当前 Lobecorp 源码和锁定依赖。
+核对日期为 2026-11-28。适用于 Minecraft 26.1.2 下的当前 Lobecorp 源码和锁定依赖。
 
 | 归属 | 功能 | 现行行为与入口 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 | Lobecorp 扩展 | 嵌套 FX 与发射器 | 嵌套 FX 引用并运行子特效。发射器发射器以发射器为生成单元。 [发射器发射器](photon-emitter-spawner.md) |
 | Lobecorp 扩展 | 命名动画 | 命名播放实例各自接收参数并可并行运行，共享目标由混合规则解析，子轨驱动子动画。工程预览轨道随工程保存，发布时排除。 [命名动画](photon-named-animations.md) |
 | Photon 原生与项目扩展 | 材质 | 使用原生材质与 ShaderGraph 资源，内置默认图按需准备，材质诊断可独立开启。 [性能工具](../../tooling/photon/photon-performance-tool.md#诊断开关与-bench) |
-| Lobecorp 扩展 | 特效库 | 特效库面板管理可复用 FX，命名动画面板管理工程内的动画定义。 [编辑器](photon-editor.md#现行入口与菜单) |
+| Lobecorp 扩展 | 编辑器扩展与隔离 | 原生 `/photon_editor` 隐藏项目扩展对象与轨道；扩展编辑器移除旧激光组合与 `.mfxlib` 特效库面板，重组菜单、检视器、批量修改、模块预设与激活轨道入口。 [编辑器](photon-editor.md#现行入口与菜单) |
 | Photon 原生与项目扩展 | 渲染与运行时 | 原生粒子运行时负责粒子更新与绘制提交；项目接入自定义播放、实例归属和渲染适配。 [粒子渲染](../client/particle-rendering.md) |
 | KilaGraph | 图材质与管线 | 为 ShaderGraph 材质提供图与渲染管线支持。KilaGraph 材质和管线诊断随材质开关加载。 [KilaGraph 制品](https://api.modrinth.com/v2/version/9VASTARQ) |
 

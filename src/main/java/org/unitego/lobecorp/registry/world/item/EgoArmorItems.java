@@ -19,15 +19,24 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.damage.DangerDamagePolicy;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
+import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
+import top.theillusivec4.curios.api.CurioAttributeModifiers;
+
+import java.util.Map;
 
 public interface EgoArmorItems {
 	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
+	DeferredRegister.Items SUITS = DeferredRegister.createItems(Lobecorp.NAMESPACE);
 	Suit PENITENCE_SUIT = new SuitBuilder("penitence", "Penitence", "忏悔")
 			.description(TranslationRegistry.register("armor_suit.lobecorp.penitence.description",
 					"The thorns sting the wearer awake and shelter those who can still repent.",
@@ -94,6 +103,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_LEGGINGS = FOURTH_MATCH_FLAME_SUIT.leggings();
 	DeferredItem<EgoArmorItem> FOURTH_MATCH_FLAME_BOOTS = FOURTH_MATCH_FLAME_SUIT.boots();
 	Suit IN_THE_NAME_OF_LOVE_AND_HATE_SUIT = new SuitBuilder("in_the_name_of_love_and_hate", "In The Name Of Love And Hate", "以爱与恨之名")
+			.geoArmor()
 			.description(TranslationRegistry.register("armor_suit.lobecorp.in_the_name_of_love_and_hate.description",
 					"At first the magical dress stirs a righteous urge to protect the world. Then comes the hatred.",
 					"魔法裙先唤起护世的正义，随后传来恨意。"))
@@ -471,6 +481,7 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_LEGGINGS = SOLEMN_LAMENT_SUIT.leggings();
 	DeferredItem<EgoArmorItem> SOLEMN_LAMENT_BOOTS = SOLEMN_LAMENT_SUIT.boots();
 	Suit MAGIC_BULLET_SUIT = new SuitBuilder("magic_bullet", "Magic Bullet", "魔弹")
+			.geoArmor()
 			.description(TranslationRegistry.register("armor_suit.lobecorp.magic_bullet.description",
 					"The gear still holds enough power to send a magic bullet the length of a corridor.",
 					"装备仍保留足以让魔弹横贯走廊的力量。"))
@@ -849,11 +860,9 @@ public interface EgoArmorItems {
 	DeferredItem<EgoArmorItem> PINK_BOOTS = PINK_SUIT.boots();
 
 	private static Suit registerSuit(String id, String english, String chinese, DangerLevel level, Resistance resistance,
-	                                 @Nullable String descriptionKey) {
+	                                 @Nullable String descriptionKey, boolean geoArmor) {
 		var name = Component.translatableWithFallback(TranslationRegistry.register("armor_suit.lobecorp." + id, english, chinese), english);
-		return new Suit(registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.CHESTPLATE, "chestplate", "Chestplate", "胸甲"),
-				registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.LEGGINGS, "leggings", "Leggings", "护腿"),
-				registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.BOOTS, "boots", "Boots", "靴子"));
+		return new Suit(id, name, english, chinese, level, resistance, descriptionKey, geoArmor);
 	}
 
 	private static DeferredItem<EgoArmorItem> registerPiece(String id, Component name, String english, String chinese, DangerLevel level,
@@ -877,12 +886,84 @@ public interface EgoArmorItems {
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);
+		SUITS.register(bus);
 	}
 
-	record Suit(DeferredItem<EgoArmorItem> chestplate, DeferredItem<EgoArmorItem> leggings,
-	                   DeferredItem<EgoArmorItem> boots) implements IArmorSuit {
+	class Suit implements IArmorSuit {
+		private final DeferredItem<EgoArmorItem> chestplate;
+		private final DeferredItem<EgoArmorItem> leggings;
+		private final DeferredItem<EgoArmorItem> boots;
+		private final DeferredItem<EgoArmorSuitItem> item;
+
+		private Suit(String id, Component name, String english, String chinese, DangerLevel level,
+		             Resistance resistance, @Nullable String descriptionKey, boolean geoArmor) {
+			chestplate = registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.CHESTPLATE, "chestplate", "Chestplate", "胸甲");
+			leggings = registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.LEGGINGS, "leggings", "Leggings", "护腿");
+			boots = registerPiece(id, name, english, chinese, level, resistance, descriptionKey, ArmorType.BOOTS, "boots", "Boots", "靴子");
+			var appearance = geoArmor ? new EgoArmorSuitSpec.Appearance(
+					Lobecorp.id("geckolib/models/armor/" + id + ".geo.json"),
+					Lobecorp.id("geckolib/textures/armor/" + id + ".png")) : null;
+			var spec = new EgoArmorSuitSpec(level, Map.of(
+					LcDamageType.PHYSICS, resistance.physics(), LcDamageType.SPIRIT, resistance.spirit(),
+					LcDamageType.EROSION, resistance.erosion(), LcDamageType.THE_SOUL, resistance.soul()),
+					DangerDamagePolicy.NEUTRAL, EgoArmorSuitSpec.EquipmentEffect.NONE, appearance, this);
+			item = LcItems.register(SUITS, id + "_suit", english, chinese, properties -> {
+				if (descriptionKey != null) {
+					properties.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(descriptionKey))));
+				}
+				return new EgoArmorSuitItem(properties.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), VirtueRequirements.NONE), spec);
+			});
+		}
+
+		public DeferredItem<EgoArmorItem> chestplate() {
+			return chestplate;
+		}
+
+		public DeferredItem<EgoArmorItem> leggings() {
+			return leggings;
+		}
+
+		public DeferredItem<EgoArmorItem> boots() {
+			return boots;
+		}
+
+		public DeferredItem<EgoArmorSuitItem> item() {
+			return item;
+		}
+
+		public List<DeferredItem<EgoArmorItem>> legacyPieces() {
+			return List.of(chestplate, leggings, boots);
+		}
+
+		public CurioAttributeModifiers nativeModifiers(DangerLevel level, @Nullable LivingEntity wearer) {
+			var material = MaterialValues.forLevel(level);
+			var modifiers = CurioAttributeModifiers.builder();
+			for (var piece : legacyPieces()) {
+				var type = piece.get().armorType();
+				if (wearer != null && EgoArmorSuitUtil.legacyArmor(wearer, type.getSlot()) != null) {
+					continue;
+				}
+
+				var id = piece.getId().withPath(path -> path + "_suit_bonus");
+				modifiers.addModifier(Attributes.ARMOR, new AttributeModifier(id, material.defense(type), AttributeModifier.Operation.ADD_VALUE));
+				modifiers.addModifier(Attributes.ARMOR_TOUGHNESS, new AttributeModifier(id, material.toughness(), AttributeModifier.Operation.ADD_VALUE));
+				if (material.knockback() != 0) {
+					modifiers.addModifier(Attributes.KNOCKBACK_RESISTANCE,
+							new AttributeModifier(id, material.knockback(), AttributeModifier.Operation.ADD_VALUE));
+				}
+			}
+			return modifiers.build();
+		}
+
 		@Override
 		public boolean matches(LivingEntity entity) {
+			var equipped = EgoArmorSuitUtil.equipped(entity);
+			if (equipped.isPresent()) {
+				var stack = equipped.get().stack();
+				return stack.getItem() instanceof EgoArmorSuitItem item
+						&& item.spec().synergySuit() == this && item.isActive(entity, stack);
+			}
+
 			return entity.getItemBySlot(EquipmentSlot.CHEST).is(chestplate.get())
 					&& entity.getItemBySlot(EquipmentSlot.LEGS).is(leggings.get())
 					&& entity.getItemBySlot(EquipmentSlot.FEET).is(boots.get());
@@ -894,7 +975,7 @@ public interface EgoArmorItems {
 			var material = MaterialValues.forLevel(level);
 			var builder = ItemAttributeModifiers.builder();
 			var slot = EquipmentSlotGroup.bySlot(type.getSlot());
-			var modifierId = Lobecorp.id("ego_armor/" + type.getName());
+			var modifierId = EgoArmorItem.modifierId(type);
 			double offset = switch (type) {
 				case CHESTPLATE -> 0.01;
 				case LEGGINGS -> 0;
@@ -915,7 +996,7 @@ public interface EgoArmorItems {
 		                                  double resistance, double baseline, double offset,
 		                                  ArmorType type, EquipmentSlotGroup slot) {
 			// 三件均分相对基线的差值；靴减0.01、胸加0.01，完整套装仍为声明抗性。
-			builder.add(attribute, new AttributeModifier(Lobecorp.id("ego_armor/" + type.getName()),
+			builder.add(attribute, new AttributeModifier(EgoArmorItem.modifierId(type),
 					(resistance - baseline) / 3 + offset, AttributeModifier.Operation.ADD_VALUE), slot);
 		}
 	}
@@ -947,6 +1028,7 @@ public interface EgoArmorItems {
 		private final String chinese;
 		private DangerLevel level;
 		private @Nullable String descriptionKey;
+		private boolean geoArmor;
 		private double physics = Double.NaN;
 		private double spirit = Double.NaN;
 		private double erosion = Double.NaN;
@@ -973,6 +1055,11 @@ public interface EgoArmorItems {
 			return this;
 		}
 
+		public SuitBuilder geoArmor() {
+			geoArmor = true;
+			return this;
+		}
+
 		public SuitBuilder spirit(double value) {
 			spirit = value;
 			return this;
@@ -992,7 +1079,7 @@ public interface EgoArmorItems {
 			if (level == null || Double.isNaN(physics) || Double.isNaN(spirit) || Double.isNaN(erosion) || Double.isNaN(soul)) {
 				throw new IllegalStateException("E.G.O suit " + id + " must declare level and all four resistances");
 			}
-			return registerSuit(id, english, chinese, level, new Resistance(physics, spirit, erosion, soul), descriptionKey);
+			return registerSuit(id, english, chinese, level, new Resistance(physics, spirit, erosion, soul), descriptionKey, geoArmor);
 		}
 	}
 }

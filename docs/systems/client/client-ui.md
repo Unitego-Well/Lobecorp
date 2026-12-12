@@ -107,6 +107,8 @@ packed light、overlay、颜色、深度、骨骼 pivot、UV 和额外 render pa
 
 ### 现有运行入口
 
+[SlateTechStyle](../../../src/main/java/org/unitego/lobecorp/client/gui/style/SlateTechStyle.java) 提供可复用的冷深蓝灰零圆角 LDLib2 主题入口，对应样式表 [slate_tech.lss](../../../src/main/resources/assets/lobecorp/lss/slate_tech.lss) 与 9-slice 像素图集 [slate_tech.png](../../../src/main/resources/assets/lobecorp/textures/gui/slate_tech.png)；Java 侧可直接调用 `SlateTechStyle.ui(root)` 或 `UI.of(root, SlateTechStyle.STYLESHEET)`，XML 侧可直接引用 `<stylesheet location="lobecorp:lss/slate_tech.lss"/>`。
+
 [ConductorHud](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorHud.java) 实现 `ModularHudLayer`
 ，持有代码构建的 UI 与
 ModularUI，按成员/选择/技能变化挂载卡片；[ConductorLdlibScreen](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorLdlibScreen.java)

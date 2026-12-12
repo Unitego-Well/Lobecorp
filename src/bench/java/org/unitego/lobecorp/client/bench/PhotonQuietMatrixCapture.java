@@ -32,9 +32,8 @@ import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonSubmissionDiagnostics;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
+import org.unitego.lobecorp.client.photon.runtime.QueenBeamResourcePreparation;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
-import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
@@ -241,9 +240,6 @@ public class PhotonQuietMatrixCapture {
 		value.require(visualDiagnostic() || variant == value.variant, "quiet_variant_mismatch");
 		value.require(BenchMixinPlugin.preservedWindowApplied(), "quiet_window_mixin_not_loaded");
 		value.require(PhotonRuntimeFactory.mode() == PhotonRuntimeFactory.Mode.HYBRID, "quiet_requires_hybrid");
-		if (variant.laser || visualDiagnostic()) {
-			value.require(QueenOwnedLaserEffects.enabled(), "quiet_requires_owned_laser");
-		}
 		value.setupNs = System.nanoTime();
 	}
 
@@ -436,7 +432,6 @@ public class PhotonQuietMatrixCapture {
 		private final CompletableFuture<Boolean> cleanupFuture = new CompletableFuture<>();
 		private final PhotonBenchFocusAudit focus = new PhotonBenchFocusAudit();
 		private final PhotonBenchCameraAudit camera = new PhotonBenchCameraAudit();
-		private final QueenOwnedLaserEffects.Statistics ownedBefore = QueenOwnedLaserEffects.statistics();
 		private volatile Throwable failure;
 		private volatile long setupNs;
 		private volatile long windowReadyNs;
@@ -842,13 +837,7 @@ public class PhotonQuietMatrixCapture {
 					checkDispatch(requested, "quiet_cast_scheduler_late");
 					require(requested >= target, "quiet_cast_scheduler_early");
 					require(clientQuiescent, "quiet_previous_client_tail_alive");
-					var stats = QueenOwnedLaserEffects.statistics();
-					require(stats.started() - ownedBefore.started() == ordinal,
-							"quiet_previous_cast_not_observed");
-					require(stats.fallbacks() == ownedBefore.fallbacks() && stats.errors() == ownedBefore.errors(),
-							"quiet_owned_fallback");
 					require(ready(), "quiet_resources_not_ready_at_cast");
-					require(statisticsRequested(), "quiet_owned_statistics_not_requested");
 					world.thenCompose(value -> CompletableFuture.supplyAsync(
 									() -> cast(value, ordinal, target, requested), value.server))
 							.whenComplete((result, problem) -> {
@@ -897,16 +886,7 @@ public class PhotonQuietMatrixCapture {
 		}
 
 		private boolean ready() {
-			var key = new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-					PhotonOwnedEffectResources.SourceKind.EXPORTED_FX,
-					PhotonOwnedEffectResources.resourceRevision());
-			return PhotonOwnedEffectResources.lookup(key).readiness()
-					== PhotonOwnedEffectResources.Readiness.READY;
-		}
-
-		private boolean statisticsRequested() {
-			return Boolean.getBoolean("lobecorp.photon.bench.ownedStatistics")
-					|| QueenOwnedLaserEffects.statistics().started() > 0;
+			return QueenBeamResourcePreparation.ready();
 		}
 
 		private void observeServer(World value) {
@@ -940,10 +920,8 @@ public class PhotonQuietMatrixCapture {
 		}
 
 		private void observeClient() {
-			var ownedAfter = QueenOwnedLaserEffects.statistics();
-			var legacy = QueenBeamEffects.retentionStatistics();
-			clientQuiescent = ownedAfter.playing() == 0 && ownedAfter.tails() == 0 && legacy.playing() == 0;
-			if (variant.laser && ownedAfter.started() - ownedBefore.started() == 3 && clientQuiescent) {
+			clientQuiescent = QueenBeamEffects.retentionStatistics().playing() == 0;
+			if (variant.laser && completedCasts == 3 && clientQuiescent) {
 				allTailsFinished = true;
 			}
 		}
@@ -1030,11 +1008,7 @@ public class PhotonQuietMatrixCapture {
 			if (visualSnapshotAcknowledged || failure != null) {
 				return;
 			}
-			var stats = QueenOwnedLaserEffects.statistics();
-			var firstActive = stats.components().stream()
-					.filter(value -> value.ordinal() > ownedBefore.started())
-					.findFirst();
-			if (firstActive.isEmpty() || firstActive.get().activeObserved().size() < PhotonOwnedLaser.COMPONENTS.size()) {
+			if (!visualSnapshotReadyWritten && QueenBeamEffects.retentionStatistics().playing() == 0) {
 				return;
 			}
 			if (!visualSnapshotReadyWritten) {
@@ -1050,10 +1024,7 @@ public class PhotonQuietMatrixCapture {
 		}
 
 		private String readyName() {
-			var key = new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-					PhotonOwnedEffectResources.SourceKind.EXPORTED_FX,
-					PhotonOwnedEffectResources.resourceRevision());
-			return PhotonOwnedEffectResources.lookup(key).readiness().name();
+			return ready() ? "READY" : "NOT_READY";
 		}
 
 		private int targetCount(ClientLevel level, AABB bounds) {
@@ -1370,8 +1341,6 @@ public class PhotonQuietMatrixCapture {
 			result.addProperty("frame_state", frames == null ? null : frames.get("state").getAsString());
 			result.addProperty("frame_count", frames == null ? 0 : frames.get("frame_count").getAsInt());
 			result.add("frame_summary", frames == null ? new JsonObject() : frames.deepCopy());
-			result.add("owned_before", new Gson().toJsonTree(ownedBefore));
-			result.add("owned_after", new Gson().toJsonTree(QueenOwnedLaserEffects.statistics()));
 			result.add("casts", casts.deepCopy());
 			result.add("readiness", readiness.deepCopy());
 			result.add("samples", samples.deepCopy());
@@ -1394,10 +1363,6 @@ public class PhotonQuietMatrixCapture {
 			result.addProperty("t0_after_spark_started_ack", sparkStartedAckNs != 0 && startNs > sparkStartedAckNs);
 			result.addProperty("premeasure_scope",
 					"public world terrain and snapshot stabilization only; no measured entity/effect; retained raw frames and duration");
-			result.addProperty("owned_statistics_overlay",
-					Boolean.getBoolean("lobecorp.photon.bench.ownedStatistics"));
-			result.addProperty("owned_statistics_overlay_scope",
-					"common test harness observation only; applied to both A and B; excluded from optimization gain");
 			result.addProperty("laser_schedule_seconds", "[10,20,30]");
 			result.addProperty("full_window_required", true);
 			result.addProperty("active_window_diagnostic_only", true);
@@ -1489,24 +1454,9 @@ public class PhotonQuietMatrixCapture {
 			require(camera.samples() > 0 && camera.unavailableFrames() == 0, "quiet_camera_invalid");
 			require(camera.changes() == 0, "quiet_camera_changed");
 			if (variant.laser) {
-				require(QueenOwnedLaserEffects.enabled(), "quiet_owned_laser_disabled");
 				require(completedCasts == 3 && serverQuiescent && serverMaxActiveLaser == 1,
 						"quiet_laser_casts");
 				require(allTailsFinished, "quiet_tail_not_finished");
-				var stats = QueenOwnedLaserEffects.statistics();
-				require(stats.started() - ownedBefore.started() == 3, "quiet_owned_started");
-				require(stats.fallbacks() == ownedBefore.fallbacks() && stats.errors() == ownedBefore.errors()
-						&& stats.overlaps() == ownedBefore.overlaps(), "quiet_owned_errors");
-				require(stats.components().stream().filter(value -> value.ordinal() > ownedBefore.started())
-						.count() == 3, "quiet_component_history");
-				var created = stats.components().stream().filter(value -> value.ordinal() > ownedBefore.started())
-						.allMatch(value -> value.created().containsAll(PhotonOwnedLaser.COMPONENTS)
-								&& value.activeObserved().containsAll(PhotonOwnedLaser.COMPONENTS));
-				require(created, "quiet_fifteen_components");
-			} else {
-				var stats = QueenOwnedLaserEffects.statistics();
-				require(stats.started() == ownedBefore.started() && stats.fallbacks() == ownedBefore.fallbacks(),
-						"quiet_unexpected_laser");
 			}
 			require(castScheduleComplete(), "quiet_cast_schedule");
 		}
@@ -1525,14 +1475,6 @@ public class PhotonQuietMatrixCapture {
 			require(visualSnapshotObservedNs > 0, "quiet_visual_active_snapshot_not_observed");
 			require(visualSnapshotRequestedNs > 0 && visualSnapshotObservedNs > visualSnapshotRequestedNs,
 					"quiet_visual_snapshot_before_request");
-			var stats = QueenOwnedLaserEffects.statistics();
-			require(stats.started() - ownedBefore.started() == 3, "quiet_visual_owned_started");
-			var components = stats.components().stream().filter(value -> value.ordinal() > ownedBefore.started())
-					.toList();
-			require(components.size() == 3, "quiet_visual_component_history");
-			require(components.stream().allMatch(value -> value.created().containsAll(PhotonOwnedLaser.COMPONENTS)
-							&& value.activeObserved().containsAll(PhotonOwnedLaser.COMPONENTS)),
-					"quiet_visual_fifteen_components");
 		}
 
 		private boolean castScheduleComplete() {

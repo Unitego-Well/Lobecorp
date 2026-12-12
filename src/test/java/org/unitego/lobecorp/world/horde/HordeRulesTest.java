@@ -81,12 +81,13 @@ public class HordeRulesTest {
 	}
 
 	@Test
-	public void coarseRoutePreparationInterpolatesAndKeepsNearestQueriesInsideTheActiveWindow() {
+	public void routePreparationSamplesEachNodeAndKeepsNearestQueriesInsideTheActiveWindow() {
 		var route = HordeRoute.create(List.of(Vec3.ZERO, new Vec3(64, 0, 0)));
 		assertTrue(route.prepare(rules(), point -> new Vec3(point.x, point.x == 16 ? 32 : 0, point.z)));
-		assertEquals(16, route.node(8).at().y, 0.00001);
-		assertEquals(8, route.nearest(new Vec3(8, 16, 0), 0, 64), 0.00001);
-		assertEquals(10, route.nearest(new Vec3(8, 16, 0), 10, 12), 0.00001);
+		assertEquals(0, route.node(8).at().y, 0.00001);
+		assertEquals(32, route.node(16).at().y, 0.00001);
+		assertEquals(8, route.nearest(new Vec3(8, 0, 0), 0, 64), 0.00001);
+		assertEquals(10, route.nearest(new Vec3(8, 0, 0), 10, 12), 0.00001);
 	}
 
 	@Test
@@ -164,7 +165,7 @@ public class HordeRulesTest {
 		var target = new HordeTargetAssignment("target", "domain", UUID.randomUUID(), Vec3.ZERO, rules());
 		target.maximumQuota = HordeRules.maximumQuota(100);
 		target.quota = 3;
-		for (int i = 0; i < 5; i++) {
+		for (int iteration = 0; iteration < 5; iteration++) {
 			target.members.add(UUID.randomUUID());
 		}
 		assertEquals(0, target.missing());

@@ -4,6 +4,8 @@
 
 ## 系统边界
 
+`affiliations` 在内存中以 UUID 直接查询，读写 `SavedData` 时通过 `UUIDUtil.STRING_CODEC` 保留既有 UUID 字符串键。未归属成员不能凭空成为盟友或敌人，群体关系仍要求同阵营且组名非空，敌对关系仍有方向。[旧格式 NBT 往返测试](../../../src/test/java/org/unitego/lobecorp/world/entity/combat/CombatDataTest.java)
+
 [CombatData](../../../src/main/java/org/unitego/lobecorp/world/entity/combat/CombatData.java) 独立持有阵营敌对关系与成员的阵营／群体归属；[CombatMemory](../../../src/main/java/org/unitego/lobecorp/world/entity/combat/CombatMemory.java) 保存受击仇恨和共享目标。模块不依赖女皇、清道夫或指挥家内部实现。实体通过 [ICombatant](../../../src/main/java/org/unitego/lobecorp/world/entity/combat/ICombatant.java) 声明自然关系、目标策略和控制资格。
 
 指挥家继续负责命令、行为范围、导航、技能提交及目录展示；清道夫 Boids 和各实体技能时序不迁入战斗关系系统。频繁使用的规则统一通过 [CombatUtil](../../../src/main/java/org/unitego/lobecorp/util/entity/combat/CombatUtil.java) 访问，调用方不直接读写附件。

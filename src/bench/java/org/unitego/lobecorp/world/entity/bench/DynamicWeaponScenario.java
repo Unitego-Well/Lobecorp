@@ -389,7 +389,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		require(step == 10 && checks >= 24 && weaponIndex == weapons.size()
 				&& normalStarted + nativeStarted == weapons.size() && nativeStarted == 3,
 				"scenario completion");
-		Lobecorp.LOGGER.info("动态武器无头场景完成：{} 项检查", checks);
+		Lobecorp.LOGGER.info("Headless dynamic weapon scenario complete: {} checks", checks);
 	}
 
 	@Override

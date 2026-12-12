@@ -87,6 +87,10 @@ public interface LcAttributes {
 			"temperance_points", "Temperance Points", "自律点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
 	DeferredHolder<Attribute, RangedAttribute> JUSTICE_POINTS = registerRanged(
 			"justice_points", "Justice Points", "正义点数", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS_RATE = registerRanged(
+			"work_success_rate", "Work Success Rate", "工作成功率", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
+	DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = registerRanged(
+			"work_speed", "Work Speed", "工作速度", 0.0, -1024.0, 1024.0, attribute -> attribute.setSyncable(true));
 
 	static <T extends Attribute> @NonNull DeferredHolder<Attribute, T> register(
 			String id, Function<String, T> factory, Consumer<T> configurator

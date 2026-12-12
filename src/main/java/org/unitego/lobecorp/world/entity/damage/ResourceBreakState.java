@@ -47,7 +47,7 @@ public record ResourceBreakState(Optional<Holder<PanicType>> panicType, Optional
 
 	public ResourceBreakState {
 		if (!Double.isFinite(soulHealthPenaltyRatio) || soulHealthPenaltyRatio < 0 || soulHealthPenaltyRatio > 1) {
-			Lobecorp.LOGGER.warn("资源耗尽状态中的生命上限扣减比例无效，已修正：比例={}，恐慌类型={}，灵魂类型={}",
+			Lobecorp.LOGGER.warn("Corrected invalid max health reduction ratio in resource depletion state: ratio={}, panicType={}, soulType={}",
 					soulHealthPenaltyRatio, panicType, soulType);
 		}
 		soulHealthPenaltyRatio = Double.isFinite(soulHealthPenaltyRatio) ? Math.clamp(soulHealthPenaltyRatio, 0, 1) : 0;

@@ -1,10 +1,10 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.particle.QueenConvergentParticleOptions;
+import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
@@ -107,8 +107,6 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 		if (!(queen.level() instanceof ServerLevel level)) {
 			return;
 		}
-		sendVisual(level, queen, runtime, true);
-		sendVisual(level, queen, runtime, false);
 	}
 
 	@Override
@@ -126,7 +124,6 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 		if (runtime.activeTicks() % Math.max(1, runtime.skill().durationTicks() / PULL_COUNT) == 0) {
 			createHitbox(STRONG_PULL, level, queen, runtime, HitboxManager.CURRENT_TICK_DURATION);
 			if (runtime.activeTicks() < runtime.skill().durationTicks()) {
-				sendVisual(level, queen, runtime, false);
 			}
 		}
 	}
@@ -143,8 +140,7 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setRemainingTicks(HitboxManager.CURRENT_TICK_DURATION);
 		}
 		createHitbox(EXPLOSION, level, queen, runtime, HitboxManager.CURRENT_TICK_DURATION);
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, queen.getX(), queen.getY(), queen.getZ(),
-				1, 0.0, 0.0, 0.0, 0.0);
+		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.CONVERGENT_BURST_SHAKE, queen.position());
 		runtime.markSuccessful();
 	}
 

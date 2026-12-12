@@ -8,13 +8,15 @@ import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import org.joml.Matrix4fc;
+import org.unitego.lobecorp.client.item.weapon.MimicryCombatEffects;
+import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
 import org.unitego.lobecorp.client.render.IrisRenderBridge;
 
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
-/// 实体前景四边形粒子：使用实体绘制前的不透明地形深度，半透明地形随后正常覆盖。
-/// 方块实体通过独立的不透明特征预绘制补入遮挡深度。
+/// 实体前景四边形粒子与前景特效：使用实体绘制前的不透明地形深度，半透明地形随后正常覆盖。
+/// 方块实体通过独立的不透明特征预绘制补入遮挡深度，GPU 缓冲跨帧复用，避免空闲帧反复销毁重建。
 public class EntityForegroundParticles {
 	private static final LocalForegroundParticleState STATE = new LocalForegroundParticleState();
 	private static TextureTarget terrainDepth;
@@ -26,14 +28,17 @@ public class EntityForegroundParticles {
 		return STATE;
 	}
 
+	private static boolean hasForegroundWork() {
+		return !STATE.isEmpty() || MimicryCombatEffects.hasForegroundBursts();
+	}
+
 	public static void captureTerrainDepth() {
 		if (IrisRenderBridge.shadowPass()) {
 			return;
 		}
 
 		captured = false;
-		if (STATE.isEmpty()) {
-			clear();
+		if (!hasForegroundWork()) {
 			return;
 		}
 
@@ -50,11 +55,14 @@ public class EntityForegroundParticles {
 	}
 
 	public static boolean needsBlockEntityDepth() {
-		return captured && !STATE.isEmpty() && !IrisRenderBridge.shadowPass();
+		return captured && hasForegroundWork() && !IrisRenderBridge.shadowPass();
 	}
 
-	/// 此时提交队列只含方块实体；沿用原材质的模型、裁切和深度写入规则。
+	/// 预绘制方块实体不透明深度至离屏地形深度目标，主画面仍保留原位置的方块实体提交。
 	public static void captureBlockEntityDepth(FeatureRenderDispatcher dispatcher, RenderBuffers buffers) {
+		if (terrainDepth == null) {
+			return;
+		}
 		var previousColor = RenderSystem.outputColorTextureOverride;
 		var previousDepth = RenderSystem.outputDepthTextureOverride;
 		try {
@@ -95,29 +103,44 @@ public class EntityForegroundParticles {
 
 	private static void render() {
 		try {
-			if (!captured || STATE.isEmpty()) {
+			if (!captured || terrainDepth == null || !hasForegroundWork()) {
 				return;
 			}
 
-			if (buffer == null) {
-				buffer = new LocalForegroundParticleState.FrameBuffer();
-			}
-
-			var prepared = STATE.prepare(buffer, true);
-			if (prepared == null) {
-				return;
-			}
-
-			STATE.uploadCenters();
 			var minecraft = Minecraft.getInstance();
-			try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-					() -> "Lobecorp entity foreground particles", minecraft.getMainRenderTarget().getColorTextureView(),
-					OptionalInt.empty(), terrainDepth.getDepthTextureView(), OptionalDouble.empty())) {
-				pass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
-				pass.setUniform("Fog", RenderSystem.getShaderFog());
-				pass.bindTexture("SceneDepth", minecraft.getMainRenderTarget().getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-				pass.bindTexture("Sampler2", minecraft.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-				STATE.render(prepared, buffer, pass, minecraft.getTextureManager());
+			var main = minecraft.getMainRenderTarget();
+
+			if (!STATE.isEmpty()) {
+				if (buffer == null) {
+					buffer = new LocalForegroundParticleState.FrameBuffer();
+				}
+
+				var prepared = STATE.prepare(buffer, true);
+				if (prepared != null) {
+					STATE.uploadCenters();
+					try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+							() -> "Lobecorp entity foreground particles", main.getColorTextureView(),
+							OptionalInt.empty(), terrainDepth.getDepthTextureView(), OptionalDouble.empty())) {
+						pass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
+						pass.setUniform("Fog", RenderSystem.getShaderFog());
+						pass.bindTexture("SceneDepth", main.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+						pass.bindTexture("Sampler2", minecraft.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+						STATE.render(prepared, buffer, pass, minecraft.getTextureManager());
+					}
+				}
+			}
+
+			if (MimicryCombatEffects.hasForegroundBursts()) {
+				var previousColor = RenderSystem.outputColorTextureOverride;
+				var previousDepth = RenderSystem.outputDepthTextureOverride;
+				try {
+					RenderSystem.outputColorTextureOverride = main.getColorTextureView();
+					RenderSystem.outputDepthTextureOverride = terrainDepth.getDepthTextureView();
+					MimicryWeaponTrail.renderForegroundBursts();
+				} finally {
+					RenderSystem.outputColorTextureOverride = previousColor;
+					RenderSystem.outputDepthTextureOverride = previousDepth;
+				}
 			}
 		} finally {
 			if (buffer != null) {
@@ -129,7 +152,7 @@ public class EntityForegroundParticles {
 		}
 	}
 
-	/// 在世界卸载或无前景粒子时释放本工具拥有的 GPU 资源。
+	/// 在世界卸载或游戏关闭时释放本工具拥有的 GPU 资源。
 	public static void clear() {
 		STATE.close();
 		captured = false;

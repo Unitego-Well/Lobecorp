@@ -25,9 +25,8 @@ import org.unitego.lobecorp.bench.plugin.BenchMixinPlugin;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
+import org.unitego.lobecorp.client.photon.runtime.QueenBeamResourcePreparation;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
-import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil;
@@ -131,7 +130,6 @@ public class PhotonMigrationMatrixCapture {
 		value.require(queen == value.queen, "entry_variant_mismatch");
 		value.require(BenchMixinPlugin.preservedWindowApplied(), "entry_window_mixin_not_loaded");
 		value.require(PhotonRuntimeFactory.mode() == expectedCreation(), "migration_creation_mismatch");
-		value.require(QueenOwnedLaserEffects.enabled(), "hybrid_requires_owned_laser");
 		value.setupNs = System.nanoTime();
 		if (value.spark == null) {
 			value.spark = PhotonBenchSpark.start(context.minecraft(), value.runId);
@@ -241,8 +239,6 @@ public class PhotonMigrationMatrixCapture {
 		private final boolean laser = true;
 		private final List<CompletableFuture<JsonObject>> casts = new CopyOnWriteArrayList<>();
 		private final JsonArray serverSamples = new JsonArray();
-		private final QueenOwnedLaserEffects.Statistics ownedBefore = QueenOwnedLaserEffects.statistics();
-		private QueenOwnedLaserEffects.Statistics ownedAfter;
 		private volatile int serverMaxActiveLaser;
 		private volatile int completedCasts;
 		private volatile boolean serverHadLaser;
@@ -457,12 +453,7 @@ public class PhotonMigrationMatrixCapture {
 					require(failure == null && !cleanupRequested.get(), "hybrid_cast_after_failure");
 					require(requested >= target && requested - target <= MAX_SPAWN_DELAY_NS, "hybrid_cast_scheduler_late");
 					require(clientQuiescent, "hybrid_previous_client_tail_alive");
-					var stats = QueenOwnedLaserEffects.statistics();
-					require(stats.started() - ownedBefore.started() == ordinal, "hybrid_previous_cast_not_observed");
-					require(stats.fallbacks() == ownedBefore.fallbacks() && stats.errors() == ownedBefore.errors(), "hybrid_fallback");
-					var key = new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-							PhotonOwnedEffectResources.SourceKind.EXPORTED_FX, PhotonOwnedEffectResources.resourceRevision());
-					require(PhotonOwnedEffectResources.lookup(key).readiness() == PhotonOwnedEffectResources.Readiness.READY,
+					require(QueenBeamResourcePreparation.ready(),
 							"hybrid_resources_not_ready_at_cast");
 					world.thenCompose(value -> CompletableFuture.supplyAsync(() -> cast(value, ordinal, target, requested), value.server))
 							.whenComplete((cast, problem) -> {
@@ -540,16 +531,14 @@ public class PhotonMigrationMatrixCapture {
 		}
 
 		private void observeClient() {
-			ownedAfter = QueenOwnedLaserEffects.statistics();
-			var legacy = QueenBeamEffects.retentionStatistics();
-			clientQuiescent = ownedAfter.playing() == 0 && ownedAfter.tails() == 0 && legacy.playing() == 0;
+			clientQuiescent = QueenBeamEffects.retentionStatistics().playing() == 0;
 			clientObservedNs = System.nanoTime();
-			long observedCasts = ownedAfter.started() - ownedBefore.started();
+			long observedCasts = completedCasts;
 			if (clientQuiescent && observedCasts > 0 && observedCasts <= 3 && sampledCompleted < observedCasts) {
 				sampledCompleted = observedCasts;
 				sampleFactory("cast_" + observedCasts + "_after");
 			}
-			if (laser && ownedAfter.started() - ownedBefore.started() == 3 && clientQuiescent && allTailsFinishedNs == 0) {
+			if (laser && completedCasts == 3 && clientQuiescent && allTailsFinishedNs == 0) {
 				allTailsFinishedNs = clientObservedNs;
 			}
 		}
@@ -652,12 +641,10 @@ public class PhotonMigrationMatrixCapture {
 					sample.addProperty("offset_seconds", (now - startNs) / 1e9);
 					sample.addProperty("queen_count", count);
 					samples.add(sample);
-					var key = new PhotonOwnedEffectResources.SourceKey(PhotonOwnedLaser.ID,
-							PhotonOwnedEffectResources.SourceKind.EXPORTED_FX, PhotonOwnedEffectResources.resourceRevision());
 					var ready = new JsonObject();
 					ready.addProperty("ns", now);
-					ready.addProperty("revision", key.revision());
-					ready.addProperty("readiness", PhotonOwnedEffectResources.lookup(key).readiness().name());
+					ready.addProperty("revision", PhotonOwnedEffectResources.resourceRevision());
+					ready.addProperty("readiness", QueenBeamResourcePreparation.ready() ? "READY" : "NOT_READY");
 					readinessSamples.add(ready);
 				}
 			}
@@ -839,23 +826,14 @@ public class PhotonMigrationMatrixCapture {
 			validateFactory();
 			require(ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
 					.anyMatch(value -> value.startsWith("-XX:StartFlightRecording=")), "hybrid_startup_jfr_not_requested");
-			require(PhotonRuntimeFactory.mode() == expectedCreation() && QueenOwnedLaserEffects.enabled(), "migration_mode_changed");
+			require(PhotonRuntimeFactory.mode() == expectedCreation(), "migration_mode_changed");
 			require(IrisCompat.isUsingShaderPack() == expectedShader, "hybrid_shader_changed");
 			if (!laser) {
-				require(ownedAfter != null && ownedAfter.started() == ownedBefore.started()
-						&& ownedAfter.fallbacks() == ownedBefore.fallbacks(), "hybrid_unexpected_laser");
 				return;
 			}
 			require(casts.size() == 3 && casts.stream().allMatch(value -> value.isDone() && !value.isCompletedExceptionally()), "hybrid_cast_results_missing");
 			require(completedCasts == 3 && serverQuiescent && serverMaxActiveLaser == 1, "hybrid_skills_not_completed");
 			require(allTailsFinishedNs > 0 && allTailsFinishedNs <= deadlineNs() && clientQuiescent, "hybrid_tail_outside_capture");
-			require(ownedAfter.started() - ownedBefore.started() == 3 && ownedAfter.fallbacks() == ownedBefore.fallbacks()
-					&& ownedAfter.errors() == ownedBefore.errors() && ownedAfter.overlaps() == ownedBefore.overlaps()
-					&& ownedAfter.maximumConcurrent() == 1, "hybrid_owned_usage_invalid");
-			var components = ownedAfter.components().stream().filter(value -> value.ordinal() > ownedBefore.started()).toList();
-			require(components.size() == 3 && components.stream().allMatch(value -> value.created().containsAll(PhotonOwnedLaser.COMPONENTS)
-							&& value.activeObserved().containsAll(PhotonOwnedLaser.COMPONENTS)),
-					"hybrid_fifteen_components_not_observed");
 		}
 
 		private JsonObject report() {
@@ -873,13 +851,10 @@ public class PhotonMigrationMatrixCapture {
 			result.add("jfr_recordings_at_report", new Gson().toJsonTree(FlightRecorder.isInitialized()
 					? FlightRecorder.getFlightRecorder().getRecordings().stream()
 					.map(value -> value.getName() + ":" + value.getState()).toList() : List.of()));
-			result.addProperty("actual_used", ownedAfter != null && ownedAfter.started() > ownedBefore.started());
 			result.addProperty("all_tails_finished_ns", allTailsFinishedNs);
 			result.addProperty("completed_casts", completedCasts);
 			result.addProperty("server_max_active_laser", serverMaxActiveLaser);
 			result.addProperty("server_activity_scope", "production EntitySkillUtil.tick HEAD/RETURN and actual cast boundaries; no extra skill ticks");
-			result.add("owned_before", new Gson().toJsonTree(ownedBefore));
-			result.add("owned_after", new Gson().toJsonTree(ownedAfter));
 			result.add("readiness_samples", readinessSamples);
 			synchronized (serverSamples) {
 				result.add("server_samples", serverSamples.deepCopy());

@@ -6,7 +6,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.util.encounter.MidnightCleanupViewUtil;
 import org.unitego.lobecorp.util.horde.HordePresenceUtil;
@@ -53,19 +55,19 @@ public class MidnightCleanupOpening {
 	}
 
 	private static void sendBanner(ServerPlayer player, UUID event, boolean opening) {
-		send(player, event, opening, true, player.getYRot(), player.getXRot());
+		send(player, event, opening, null);
 	}
 
-	private static void send(ServerPlayer player, UUID event, boolean opening, boolean bannerOnly, float yaw, float pitch) {
+	private static void send(ServerPlayer player, UUID event, boolean opening, @Nullable Vec3 lookTarget) {
 		var tag = new CompoundTag();
 		tag.putString("id", event.toString());
 		tag.putString("kind", "presentation");
 		tag.putString("definition", MidnightCleanupEncounter.ID.toString());
 		var body = new CompoundTag();
 		body.putBoolean("opening", opening);
-		body.putBoolean("banner_only", bannerOnly);
-		body.putFloat("target_yaw", yaw);
-		body.putFloat("target_pitch", pitch);
+		if (lookTarget != null) {
+			body.store("look_target", Vec3.CODEC, lookTarget);
+		}
 		tag.put("body", body);
 		PacketDistributor.sendToPlayer(player, new EncounterStatePayload(tag));
 	}
@@ -120,11 +122,8 @@ public class MidnightCleanupOpening {
 				speed.addTransientModifier(new AttributeModifier(SPEED_ID, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 			}
 			var center = event.route().point(HordePresenceUtil.center(event.head(), event.tail()), 0);
-			var toward = center.subtract(player.getEyePosition());
-			float targetYaw = (float) Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90;
-			float targetPitch = (float) -Math.toDegrees(Math.atan2(toward.y, toward.horizontalDistance()));
 			locks.put(player, new Lock(event.id(), server.getTickCount() + MidnightCleanupViewUtil.CENTER_END));
-			send(player, event.id(), true, false, targetYaw, targetPitch);
+			send(player, event.id(), true, center);
 		}
 	}
 

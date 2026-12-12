@@ -1,7 +1,11 @@
 package org.unitego.lobecorp.registry.client.virtualentity;
 
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.client.animation.ILcAnimationDisplay;
 import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
 import org.unitego.lobecorp.client.virtualentity.IVirtualEntityRenderer;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
@@ -10,13 +14,24 @@ import java.util.Map;
 
 public class VirtualEntityRenderers {
 	private static final Map<VirtualEntityType<?>, IVirtualEntityRenderer<?>> RENDERERS = new IdentityHashMap<>();
-	public static final IVirtualEntityRenderer<VirtualEntity> DEFAULT = (entity, partialTick) -> {
-		if (entity.animation() == null || entity.texture() == null) {
+	private static final Identifier SUSPENDED_BELL_TEXTURE = Identifier.withDefaultNamespace("textures/block/gold_block.png");
+	public static final IVirtualEntityRenderer<VirtualEntity> DEFAULT =
+			(entity, partialTick) -> animationFrame(entity, entity.texture(), partialTick);
+
+	public static void registerSuspendedBell() {
+		register(VirtualEntityTypes.SUSPENDED_BELL_HEAD.get(),
+				(entity, partialTick) -> animationFrame(entity, SUSPENDED_BELL_TEXTURE, partialTick));
+	}
+
+	private static ILcAnimationDisplay.Frame animationFrame(VirtualEntity entity, @Nullable Identifier texture,
+	                                                       float partialTick) {
+		var animation = entity.animation();
+		if (animation == null || texture == null) {
 			return (_, _, _, _) -> {
 			};
 		}
-		return LcAnimationDisplays.modelFrame(entity.animation(), entity.texture(), entity.level(), partialTick);
-	};
+		return LcAnimationDisplays.modelFrame(animation, texture, entity.level(), partialTick);
+	}
 
 	public static <T extends VirtualEntity> void register(VirtualEntityType<T> type, IVirtualEntityRenderer<T> renderer) {
 		if (RENDERERS.putIfAbsent(type, renderer) != null) {

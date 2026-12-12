@@ -15,7 +15,7 @@ public class EncounterClient {
 				display.receive(UUID.fromString(message.getStringOr("id", "")), message.getCompoundOrEmpty("body"));
 			}
 		} catch (IllegalArgumentException exception) {
-			Lobecorp.LOGGER.warn("忽略无效遭遇表现", exception);
+			Lobecorp.LOGGER.warn("Ignoring invalid encounter presentation", exception);
 		}
 	}
 

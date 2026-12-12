@@ -1,5 +1,11 @@
 # 事件入口与分发
 
+## 2026-12-12 统一订阅入口
+
+- `LobecorpClientEvents` 在 `AddLayers` 时先交给装备渲染器取得资源，再执行尸体和第一人称登记。`EgoEquipmentEvents` 以 `LOWEST` 转发饰品属性事件。装备类保留业务处理，不自行订阅。
+- `WorldTickEvents` 负责区块载入及服务端刻末入口，先对账待清理门体再处理收容维护。`EntityDataSyncEvents` 在追踪和换维度时分发收容处理。`LivingEntityEvents` 在 `LOWEST` 先记录收容死亡候选，再执行群体死亡处理。`HordeGameplayEvents` 在遭遇结束前清除对应的档案或考验记录。
+- 不同阶段不能按事件名机械合并：实体加入的 `HIGHEST`、普通、`LOWEST` 处理及伤害后的普通处理和最终结算分别保留。客户端专用逻辑不迁入公共订阅类。[入口与卸载回归](../../../src/test/java/org/unitego/lobecorp/events/EventRoutingTest.java)
+
 ## 2026-10-28 追踪与事件载荷整理
 
 EntityDataSyncEvents.onStartTracking 将重复 ServerPlayer 判断合并，仍先发送动画追踪，再为 LivingEntity 发送初始状态。LivingResourceChangeEvent 仍通过构造器赋值并保留公开 getter；2026-10-29 复核恢复了原字段声明，不为消除风格警告额外加入 final。
@@ -88,7 +94,7 @@ event 放 Mod 自定义事件，events
 
 LivingEntityEvents 仅在服务端推进技能：实体具有 IEntitySkillAccess 时走公开接口，否则走兼容工具。随后推进该实体的服务端动画，再维护抓取锚点；非 LivingEntity 同样推进实体动画。伤害回调保留既有倍率、清道夫吸收/战斗目标与指挥家筛选处理顺序。
 
-`LivingDamageEvent.Post` 由同一类唯一监听并委托 `DamageParticles.onDamage`，只消费已结算伤害，不改变伤害规则。屏幕粒子的客户端 tick、登录／注销和世界卸载复用 `ClientRuntimeEvents`；GUI 图层与字体重载监听经 `LobecorpClientEvents` 委托 `ScreenParticleRegistration`，不新增平行事件订阅。内容、合并、池和位置规则见[屏幕伤害粒子](../client/screen-damage-particles.md)。
+`LivingDamageEvent.Post` 的普通处理与 `LOWEST` 结算都归 `LivingEntityEvents`；粒子委托 `DamageParticles.onDamage`，只消费已结算伤害，不改变伤害规则。屏幕粒子的客户端 tick、登录／注销和世界卸载复用 `ClientRuntimeEvents`；GUI 图层与字体重载监听经 `LobecorpClientEvents` 委托 `ScreenParticleRegistration`。内容、合并、池和位置规则见[屏幕伤害粒子](../client/screen-damage-particles.md)。
 
 LevelTick.Post 的既有唯一入口依次推进技能效果、未处理的动画、物品显示描述和通用附着，再结算命中框并同步最终快照；动画实例按世界游戏 tick 防止重复推进。`LcAnimationSync.sync` 之后调用 `TextParticles.tick`，只调度每 20 tick 的文本完整补发，不推进逐字或单字动画。`AnimationResourceEvents` 只在服务端重载监听登记事件添加一个保留型内容仓库。ServerTick.Post 清理卸载世界，ServerStoppedEvent 释放动画、附着、物品描述、文本实例及同步缓存，接入与生命周期见[动画运行时](../animation/animation-runtime.md)、[通用空间附着](../animation/attachments.md)和[文本展示粒子](../client/text-particles.md)。
 

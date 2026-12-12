@@ -8,11 +8,20 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.client.containment.ContainmentKeys;
+import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
+import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
+import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
+import org.unitego.lobecorp.client.item.armor.EgoArmorRenderer;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
+import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
+import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
+import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerCompositeCommand;
@@ -35,7 +44,9 @@ import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorCommand;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
 import org.unitego.lobecorp.registry.client.photon.PhotonEffectResourceRegistration;
+import org.unitego.lobecorp.registry.client.virtualentity.VirtualEntityRenderers;
 import org.unitego.lobecorp.registry.command.LcDebugCommand;
+import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.debug.LcDebugUtil.Category;
 
@@ -44,9 +55,17 @@ import java.util.Objects;
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class LobecorpClientEvents {
 	@SubscribeEvent
+	public static void onRegisterClientPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+		event.register(HitboxDebugSubscriptionPayload.TYPE, ClientHitboxDebugSubscription::acceptConfirmation);
+	}
+
+	@SubscribeEvent
 	public static void onRegisterConfigScreens(FMLClientSetupEvent event) {
 		VisualQualityConfigScreens.register();
 		event.enqueueWork(CurioRenderers::register);
+		event.enqueueWork(VirtualEntityRenderers::registerSuspendedBell);
+		event.enqueueWork(() -> VirtualEntityRenderers.register(
+				VirtualEntityTypes.QUEEN_HELIX_BEAM.get(), new QueenHelixBeamRenderer()));
 
 		event.enqueueWork(() -> {
 			boolean diagnostic = LcDebugUtil.isEnabled(Category.ANIMATION);
@@ -54,7 +73,7 @@ public class LobecorpClientEvents {
 			Objects.requireNonNull(GeckoLibClientServices.EVENTS);
 			Objects.requireNonNull(GeckoLibClientServices.ITEM_RENDERING);
 			if (diagnostic) {
-				Lobecorp.LOGGER.info("客户端动画服务初始化完成，耗时 {} ns", System.nanoTime() - startedNs);
+				Lobecorp.LOGGER.info("Client animation service initialized in {} ns", System.nanoTime() - startedNs);
 			}
 		});
 	}
@@ -70,6 +89,7 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void onClientSetup(EntityRenderersEvent.AddLayers event) {
+		EgoArmorRenderer.captureEquipmentAssets(event);
 		NeoForge.EVENT_BUS.post(new EntityCorpseReverseEvent());
 		LcPlayerAnimationRegistration.registerFirstPerson(event);
 
@@ -118,17 +138,20 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void onAddClientReloadListeners(AddClientReloadListenersEvent event) {
 		TextParticleRegistration.registerReload(event);
+		QueenCalloutPlayback.registerReload(event);
 		ScreenParticleRegistration.registerReload(event);
 		PhotonEffectResourceRegistration.registerReload(event);
 		MidnightCleanupResources.registerReload(event);
 		LcClientAnimationResourceRegistration.registerReload(event);
 		HordeResourceRegistration.registerReload(event);
+		TextShaderRegistry.registerReload(event);
 	}
 
 	@SubscribeEvent
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
 		ConductorKeyMappings.register(event);
 		ItemTooltipKeyMappings.register(event);
+		ContainmentKeys.register(event);
 	}
 
 	@SubscribeEvent
@@ -141,5 +164,6 @@ public class LobecorpClientEvents {
 		ConductorHudRegistration.register(event);
 		ScreenParticleRegistration.register(event);
 		PlayerHudRegistration.register(event);
+		ContainmentWorkHud.register(event);
 	}
 }

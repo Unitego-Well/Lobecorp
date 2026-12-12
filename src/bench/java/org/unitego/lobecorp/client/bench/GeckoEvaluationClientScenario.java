@@ -70,7 +70,7 @@ public class GeckoEvaluationClientScenario implements BenchClientScenario {
 					resourceId, content, fixture.clip(), time, 1, false, false, LcSkeletalPose.empty(),
 					GeckoEvaluationFixtures.PARAMETERS, LcTransform.identity(), null, Set.of(),
 					LcPlayerAnimationPolicy.fullOverride(), 0, 0, 0, 0,
-					LcAnimationTermination.NONE, LcSkeletalPose.empty(), false, 0, Set.of());
+					LcAnimationTermination.NONE, LcSkeletalPose.empty(), false, 0, Set.of(), false);
 			var sampled = LcPlayerAnimationSampler.sample(snapshot, time, player,
 					new AvatarRenderState(), .5f);
 			var actual = GeckoEvaluationFixtures.flatten(sampled, skeleton);

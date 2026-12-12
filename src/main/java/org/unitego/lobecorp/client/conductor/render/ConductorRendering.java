@@ -27,13 +27,12 @@ import org.unitego.lobecorp.client.conductor.ConductorHud;
 import org.unitego.lobecorp.client.conductor.hud.ConductorHudStyle;
 import org.unitego.lobecorp.conductor.ability.IConductorTargeting;
 import org.unitego.lobecorp.conductor.data.ConductorData;
+import org.unitego.lobecorp.conductor.data.ConductorData.Team;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class ConductorRendering {
 	/// 渲染状态中的队伍名称键。
@@ -110,31 +109,35 @@ public class ConductorRendering {
 			return;
 		}
 
-		state.setRenderData(ENTITY_ID, living.getUUID());
-		boolean selected = ConductorControls.active() && ConductorControls.selected().contains(living.getUUID());
+		UUID entityId = living.getUUID();
+		state.setRenderData(ENTITY_ID, entityId);
+		boolean selected = ConductorControls.active() && ConductorControls.isSelected(entityId);
 		state.setRenderData(SELECTED, selected);
-		ConductorData.Unit unit = living instanceof Mob ? ConductorClient.unit(living.getUUID()) : null;
-		ConductorData.Team team = unit == null ? null : ConductorClient.snapshot().team(unit.team());
+		Team team = teamOf(living);
+		boolean targeted = ConductorControls.isTargeted(entityId);
 
 		if (team != null) {
 			state.setRenderData(TEAM_NAME, team.name());
-			state.setRenderData(RING_COLOR, team.color());
 		}
 
-		if (selected && team == null) {
-			state.setRenderData(RING_COLOR, SELECTED_RING_COLOR);
+		if (!selected && team == null && !targeted) {
+			return;
 		}
 
-		if (ConductorControls.active() && ConductorControls.selected().stream()
-				.map(ConductorClient.snapshot()::unit)
-				.anyMatch(selectedUnit -> selectedUnit != null && living.getUUID().toString().equals(selectedUnit.target()))) {
-			state.setRenderData(RING_COLOR, TARGET_RING_COLOR);
-		}
-
+		int color = ringColor(team, targeted);
+		state.setRenderData(RING_COLOR, color);
 		if (selected) {
-			Integer color = state.getRenderData(RING_COLOR);
-			state.outlineColor = ARGB.opaque(color == null ? SELECTED_RING_COLOR : color);
+			state.outlineColor = ARGB.opaque(color);
 		}
+	}
+
+	private static @Nullable Team teamOf(LivingEntity living) {
+		var unit = living instanceof Mob ? ConductorClient.unit(living.getUUID()) : null;
+		return unit == null ? null : ConductorClient.snapshot().team(unit.team());
+	}
+
+	private static int ringColor(@Nullable Team team, boolean targeted) {
+		return targeted ? TARGET_RING_COLOR : team != null ? team.color() : SELECTED_RING_COLOR;
 	}
 
 	public static void onNameTag(RenderNameTagEvent.CanRender event) {
@@ -142,13 +145,7 @@ public class ConductorRendering {
 			return;
 		}
 
-		ConductorData.Unit unit = ConductorClient.unit(mob.getUUID());
-
-		if (unit == null) {
-			return;
-		}
-
-		ConductorData.Team team = ConductorClient.snapshot().team(unit.team());
+		Team team = teamOf(mob);
 
 		if (team == null) {
 			return;
@@ -163,34 +160,28 @@ public class ConductorRendering {
 	public static void onExtract(ExtractLevelRenderStateEvent event) {
 		var state = event.getRenderState();
 		Minecraft minecraft = Minecraft.getInstance();
-		List<UUID> selected = ConductorControls.active() ? ConductorControls.selected() : List.of();
-		Set<String> targets = selected.stream().map(ConductorClient.snapshot()::unit)
-				.filter(unit -> unit != null && unit.order() == ConductorData.OrderType.ATTACK)
-				.map(ConductorData.Unit::target).collect(Collectors.toSet());
+		boolean active = ConductorControls.active();
 		List<RingState> rings = new ArrayList<>();
 
-		if (minecraft.level != null) {
+		if (minecraft.level != null && (active || !ConductorClient.snapshot().units().isEmpty())) {
 			for (Entity entity : minecraft.level.entitiesForRendering()) {
 				if (!(entity instanceof LivingEntity living)) {
 					continue;
 				}
 
-				ConductorData.Unit unit = living instanceof Mob ? ConductorClient.unit(living.getUUID()) : null;
-				ConductorData.Team team = unit == null ? null : ConductorClient.snapshot().team(unit.team());
-				boolean isSelected = selected.contains(living.getUUID());
-				int color = targets.contains(living.getUUID().toString()) ? TARGET_RING_COLOR
-						: team != null ? team.color() : SELECTED_RING_COLOR;
-
-				if (team == null && !isSelected && !targets.contains(living.getUUID().toString())) {
+				UUID entityId = living.getUUID();
+				Team team = teamOf(living);
+				boolean isSelected = active && ConductorControls.isSelected(entityId);
+				boolean isTargeted = ConductorControls.isAttackTarget(entityId);
+				if (team == null && !isSelected && !isTargeted) {
 					continue;
 				}
 
 				float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(
 						!minecraft.level.tickRateManager().isEntityFrozen(living));
-				boolean isFocused = living.getUUID().equals(ConductorHud.INSTANCE.focusedMember());
-				boolean isTargeted = targets.contains(living.getUUID().toString());
-				rings.add(new RingState(living.getUUID(), living.getPosition(partialTick),
-						living.getBbWidth() / 2.0F + RING_MARGIN, color, isSelected, isFocused, isTargeted));
+				boolean isFocused = entityId.equals(ConductorHud.INSTANCE.focusedMember());
+				rings.add(new RingState(entityId, living.getPosition(partialTick), living.getBbWidth() / 2.0F + RING_MARGIN,
+						ringColor(team, isTargeted), isSelected, isFocused, isTargeted));
 			}
 		}
 

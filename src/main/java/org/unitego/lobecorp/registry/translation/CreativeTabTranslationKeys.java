@@ -23,6 +23,9 @@ public interface CreativeTabTranslationKeys {
 	Component CUSTOM_MELEE = text("creative.lobecorp.weapon.custom_melee", "Special Melee", "特殊近战");
 	Component CUSTOM_RANGED = text("creative.lobecorp.weapon.custom_ranged", "Special Ranged", "特殊远程");
 	Component BACK = text("creative.lobecorp.curio.back", "Back", "背部");
+	Component DEV_WEAPONS = text("creative.lobecorp.dev.weapons", "Test Weapons", "测试武器");
+	Component DEV_ITEMS = text("creative.lobecorp.dev.items", "Test Items", "测试物品");
+	Component DEV_BLOCKS = text("creative.lobecorp.dev.blocks", "Test Blocks", "测试方块");
 	IntFunction<Component> EXPAND = hint("creative.lobecorp.expand", "Click to expand · %s items", "点击展开 · %s 件物品");
 	IntFunction<Component> COLLAPSE = hint("creative.lobecorp.collapse", "Click to collapse · %s items", "点击收起 · %s 件物品");
 

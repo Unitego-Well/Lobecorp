@@ -60,7 +60,7 @@ public class MidnightCleanupAtmosphere {
 			effect = path;
 		} catch (RuntimeException exception) {
 			failed = true;
-			Lobecorp.LOGGER.error("停止本代际清道夫屏幕后期，天空和开幕继续", exception);
+			Lobecorp.LOGGER.error("Disabling Sweeper screen post-processing for this generation; sky and opening effects remain active", exception);
 		}
 	}
 
@@ -123,7 +123,7 @@ public class MidnightCleanupAtmosphere {
 			}
 		} catch (RuntimeException exception) {
 			failed = true;
-			Lobecorp.LOGGER.error("停止本代际清道夫最终屏幕效果，天空和事件继续", exception);
+			Lobecorp.LOGGER.error("Disabling the final Sweeper screen effect for this generation; sky and event effects remain active", exception);
 		} finally {
 			SCREEN.onFrameEnd();
 		}

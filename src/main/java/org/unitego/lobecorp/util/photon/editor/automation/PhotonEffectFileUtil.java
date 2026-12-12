@@ -18,7 +18,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
-import org.unitego.lobecorp.client.photon.model.project.PhotonExportDefinition;
+import org.unitego.lobecorp.client.photon.editor.PhotonExportDefinition;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonEffectEditorAccessor;
 import org.unitego.lobecorp.mixin.photon.editor.client.PhotonDirectoryPackAccessor;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;

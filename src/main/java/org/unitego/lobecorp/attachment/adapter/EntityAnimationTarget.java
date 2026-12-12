@@ -41,11 +41,20 @@ public class EntityAnimationTarget implements ILcTransformTarget {
 
 	@Override
 	public LcTransform transform() {
-		float yaw = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
+		return sample(entity, entity.position(), entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(), entity.getXRot());
+	}
+
+	public static LcTransform interpolated(Entity entity, float partialTick) {
+		float yaw = entity instanceof LivingEntity living
+				? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot) : entity.getViewYRot(partialTick);
+		return sample(entity, entity.getPosition(partialTick), yaw, entity.getViewXRot(partialTick));
+	}
+
+	private static LcTransform sample(Entity entity, Vec3 position, float yaw, float pitch) {
 		double scale = entity instanceof LivingEntity living ? living.getScale() : 1.0;
 		var rotation = new Quaternionf().rotationYXZ(-yaw * Mth.DEG_TO_RAD,
-				entity instanceof LivingEntity ? 0 : entity.getXRot() * Mth.DEG_TO_RAD, 0.0F);
-		return new LcTransform(entity.position(), rotation, new Vec3(scale, scale, scale));
+				entity instanceof LivingEntity ? 0 : pitch * Mth.DEG_TO_RAD, 0.0F);
+		return new LcTransform(position, rotation, new Vec3(scale, scale, scale));
 	}
 
 	@Override

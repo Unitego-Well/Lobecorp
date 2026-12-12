@@ -267,10 +267,10 @@ public class HordeGpuRenderer {
 				default -> throw new IllegalStateException("群体管线预热步骤无效");
 			};
 			if (!valid) {
-				Lobecorp.LOGGER.error("群体预热管线 {} 无效", index);
+				Lobecorp.LOGGER.error("Horde prewarm pipeline {} is invalid", index);
 			}
 		} catch (RuntimeException failure) {
-			Lobecorp.LOGGER.error("群体管线 {} 预热失败", index, failure);
+			Lobecorp.LOGGER.error("Failed to prewarm horde pipeline {}", index, failure);
 		}
 	}
 
@@ -286,28 +286,7 @@ public class HordeGpuRenderer {
 		HordeParticleSamples.invalidate();
 		LOD.close();
 		IRIS.close();
-		if (facingView != null) {
-			facingView.close();
-			facingView = null;
-		}
-		if (facing != null) {
-			facing.close();
-			facing = null;
-		}
-		if (motionView != null) {
-			motionView.close();
-			motionView = null;
-		}
-		if (motion != null) {
-			motion.close();
-			motion = null;
-		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
-		motionWidth = 0;
-		motionHeight = 0;
+		clearMotion();
 		resetPipelineWarmup(iris);
 		renderPathDirty = false;
 	}
@@ -349,7 +328,7 @@ public class HordeGpuRenderer {
 				}
 			} catch (RuntimeException | OutOfMemoryError failure) {
 				FAILED_VISUALS.add(key);
-				Lobecorp.LOGGER.error("群体资源 {} 档位 {} 准备失败，资源或渲染路径更新后重新准备", visual.model(), key.tier(), failure);
+				Lobecorp.LOGGER.error("Failed to prepare horde resource {} at tier {}; will retry after a resource or rendering path update", visual.model(), key.tier(), failure);
 			}
 
 			iterator.remove();
@@ -362,7 +341,7 @@ public class HordeGpuRenderer {
 		} catch (RuntimeException exception) {
 			if (!drawFailureLogged) {
 				drawFailureLogged = true;
-				Lobecorp.LOGGER.error("群体 GPU 绘制失败", exception);
+				Lobecorp.LOGGER.error("Horde GPU rendering failed", exception);
 			}
 		}
 	}
@@ -1043,7 +1022,8 @@ public class HordeGpuRenderer {
 
 	private static void ensureMotion(int instances) {
 		long pixels = Math.multiplyExact((long) instances, MOTION_VALUES);
-		if (motion != null && (long) motionWidth * motionHeight >= pixels) {
+		if (motion != null && motionView != null && motionOutput != null
+				&& (long) motionWidth * motionHeight >= pixels) {
 			return;
 		}
 		var device = RenderSystem.getDevice();
@@ -1062,34 +1042,50 @@ public class HordeGpuRenderer {
 		var replacement = device.createTexture(() -> "Horde per-instance motion",
 				GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
 				TextureFormat.RGBA8, width, height, 1, 1);
-		GpuTextureView view;
-		try {
+		GpuTextureView view = null;
+		GpuBuffer output;
+		try (var stack = MemoryStack.stackPush()) {
 			view = device.createTextureView(replacement);
-		} catch (RuntimeException exception) {
+			var size = stack.malloc(16).putInt(width).putInt(height).putInt(0).putInt(0).flip();
+			output = device.createBuffer(() -> "Horde motion output size", GpuBuffer.USAGE_UNIFORM, size);
+		} catch (RuntimeException | Error exception) {
+			if (view != null) {
+				view.close();
+			}
 			replacement.close();
 			throw exception;
 		}
-		if (facing != null) {
+		clearMotion();
+		motion = replacement;
+		motionView = view;
+		motionOutput = output;
+		motionWidth = width;
+		motionHeight = height;
+	}
+
+	private static void clearMotion() {
+		if (facingView != null) {
 			facingView.close();
-			facing.close();
 			facingView = null;
+		}
+		if (facing != null) {
+			facing.close();
 			facing = null;
 		}
 		if (motionView != null) {
 			motionView.close();
-			motion.close();
+			motionView = null;
 		}
-		motion = replacement;
-		motionView = view;
-		motionWidth = width;
-		motionHeight = height;
+		if (motion != null) {
+			motion.close();
+			motion = null;
+		}
 		if (motionOutput != null) {
 			motionOutput.close();
+			motionOutput = null;
 		}
-		try (var stack = MemoryStack.stackPush()) {
-			var size = stack.malloc(16).putInt(width).putInt(height).putInt(0).putInt(0).flip();
-			motionOutput = device.createBuffer(() -> "Horde motion output size", GpuBuffer.USAGE_UNIFORM, size);
-		}
+		motionWidth = 0;
+		motionHeight = 0;
 	}
 
 	// EventData由EVENTS缓存拥有，remove/clear统一关闭，此处只借用。
@@ -1272,10 +1268,6 @@ public class HordeGpuRenderer {
 			MemoryUtil.memFree(layerDrawUpload);
 			layerDrawUpload = null;
 		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
 		layerMapActive = false;
 		HordeParticleSamples.invalidate();
 		GEOMETRY.values().forEach(geometry -> {
@@ -1328,23 +1320,8 @@ public class HordeGpuRenderer {
 			MemoryUtil.memFree(layerDrawUpload);
 			layerDrawUpload = null;
 		}
-		if (motionOutput != null) {
-			motionOutput.close();
-			motionOutput = null;
-		}
 		layerMapActive = false;
-		if (facing != null) {
-			facingView.close();
-			facing.close();
-			facingView = null;
-			facing = null;
-		}
-		if (motionView != null) {
-			motionView.close();
-			motion.close();
-			motionView = null;
-			motion = null;
-		}
+		clearMotion();
 		if (parameters != null) {
 			parameters.close();
 			parameters = null;
@@ -1470,11 +1447,11 @@ public class HordeGpuRenderer {
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
 			if (budgetWords > MIN_WORDS) {
 				budgetWords = Math.max(MIN_WORDS, budgetWords / 2);
-				Lobecorp.LOGGER.warn("Iris 群体工作集缩小到 {} MiWords", budgetWords / (1024 * 1024), failure);
+				Lobecorp.LOGGER.warn("Iris horde working set reduced to {} MiWords", budgetWords / (1024 * 1024), failure);
 				return true;
 			}
 			temporarilyDisabled = true;
-			Lobecorp.LOGGER.warn("Iris群体工作集暂不可用，回退实例化并延后恢复", failure);
+			Lobecorp.LOGGER.warn("Iris horde working set is temporarily unavailable; falling back to instanced rendering and deferring recovery", failure);
 			return false;
 		}
 
@@ -1482,7 +1459,7 @@ public class HordeGpuRenderer {
 			dropSlots();
 			recoveryAt = System.nanoTime() + RETRY_NANOS;
 			temporarilyDisabled = true;
-			Lobecorp.LOGGER.warn("Iris群体帧资源暂不可用，保留模型并回退实例化", failure);
+			Lobecorp.LOGGER.warn("Iris horde frame resources are temporarily unavailable; retaining models and falling back to instanced rendering", failure);
 		}
 
 		private int slotCount() {

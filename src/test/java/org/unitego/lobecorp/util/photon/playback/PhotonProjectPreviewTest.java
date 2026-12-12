@@ -2,8 +2,10 @@ package org.unitego.lobecorp.util.photon.playback;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
@@ -45,7 +47,7 @@ public class PhotonProjectPreviewTest {
 	}
 
 	@Test
-	public void readsExistingProjectPreviewsAndPreservesOriginalFiles() throws Exception {
+	public void readsExistingProjectPreviewsAndPreservesOriginalFiles(@TempDir Path temporary) throws Exception {
 		var root = Path.of("").toAbsolutePath();
 
 		var packFixtures = "src/test/resources/fxpacks";
@@ -54,6 +56,17 @@ public class PhotonProjectPreviewTest {
 		}
 
 		assertNotNull(root);
+		var project = NbtIo.read(root.resolve("src/main/resources/assets/lobecorp/fx/prototypes/spacetime_rift.fxproj"));
+		assertNotNull(project);
+		var data = project.getCompoundOrEmpty("data");
+		var preview = fixture();
+		data.put(PhotonProjectPreviewUtil.PROJECT_FIELD, preview);
+		project.put("data", data);
+		var fixturePath = temporary.resolve("preview.fxproj");
+		NbtIo.write(project, fixturePath);
+		var original = Files.readAllBytes(fixturePath);
+		assertEquals(1, inspect(PhotonResourceReader.read(fixturePath)));
+		assertArrayEquals(original, Files.readAllBytes(fixturePath));
 		int previews = 0;
 
 		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", packFixtures}) {
@@ -66,7 +79,6 @@ public class PhotonProjectPreviewTest {
 			}
 		}
 
-		assertTrue(previews > 0);
 		System.out.println("G1_PROJECT_PREVIEW_DEFINITIONS=" + previews);
 	}
 

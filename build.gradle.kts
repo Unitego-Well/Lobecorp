@@ -34,6 +34,12 @@ val photonPreviewFx = providers.gradleProperty("photonPreviewFx")
 val photonVisualScenario = "lobecorp.photon-10-quiet-laser3-visual"
 val riftBenchScenario = "lobecorp.photon-rift-sampling"
 val riftBenchCase = providers.gradleProperty("riftBenchCase").orNull
+val backgroundBench = providers.gradleProperty("backgroundBench").orNull
+val backgroundDirectory = backgroundBench?.let { batch ->
+    require(Regex("[A-Za-z0-9_-]+").matches(batch)) { "后台基准需要独立的批次名" }
+    require(riftBenchCase == null) { "后台基准不能复用裂缝专项目录" }
+    layout.buildDirectory.dir("modBench/background/$batch")
+}
 val riftBenchSampling = providers.gradleProperty("riftBenchSampling").getOrElse("off")
 val riftBenchPack = providers.gradleProperty("riftBenchPack").getOrElse("")
 val riftBenchBootstrap = riftBenchCase?.let {
@@ -62,6 +68,20 @@ val minecraftMcpClient = sourceSets.create("mcpClient") {
 val photonBenchClient = sourceSets.create("photonBenchClient") {
     runtimeClasspath += sourceSets["bench"].runtimeClasspath + minecraftMcpJar
 }
+
+val clientLocalMods = fileTree("lib") {
+    include("*IMBlocker-*.jar", "iris-neoforge-*.jar", "sodium-neoforge-*.jar")
+}
+val clientLibraries = listOf(libs.photon, libs.ldlib2, libs.kilagraph).map { it.get().module.name + "-" }
+fun dedicatedRuntime(name: String, base: SourceSet): SourceSet {
+    val prefixes = clientLibraries
+    val shared = base.runtimeClasspath - clientLocalMods - minecraftMcpJar
+    return sourceSets.create(name) {
+        runtimeClasspath += shared.filter { file -> prefixes.none { file.name.startsWith(it) } }
+    }
+}
+val serverRuntime = dedicatedRuntime("dedicatedServer", sourceSets.main.get())
+val benchServerRuntime = dedicatedRuntime("dedicatedBenchServer", sourceSets["bench"])
 
 // 普通 JVM 验证不经过游戏的嵌套 JAR 加载器，复用当前编译类路径的同版 MixinExtras。
 val mixinExtrasCheckRuntime = sourceSets.main.get().compileClasspath.filter {
@@ -185,7 +205,7 @@ dependencies {
     testImplementation(libs.mockito.subclass)
     testRuntimeOnly(libs.junit.platform.launcher)
 
-    implementation(libs.anvilcraftlib)
+    // implementation(libs.anvilcraftlib)
     jarJar(libs.mixinsquared)?.let { implementation(it) }
     implementation(libs.geckolib)
     interfaceInjectionData(libs.geckolib)
@@ -203,10 +223,11 @@ dependencies {
     // MCP由单独的编译与运行配置管理，其余本地JAR作为开发依赖。
     implementation(fileTree("lib") { include("*.jar"); exclude("minecraft-mcp-*.jar") })
 
-    internalTestMods(libs.anvilcraftlib)
+    // internalTestMods(libs.anvilcraftlib)
     internalTestMods(libs.geckolib)
     internalTestMods(libs.curios)
     internalTestMods(libs.jei)
+    internalTestMods(libs.mezzconfig)
     internalTestMods(libs.jade)
     internalTestMods(libs.ldlib2)
     internalTestMods(libs.kilagraph)
@@ -232,6 +253,9 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
         "粒子描述" to listOf("$assets/particles/"),
         "声音定义" to listOf("$assets/sounds.json"),
         "物品定义与模型" to listOf("$assets/items/", "$assets/models/item/"),
+        "异想体目录" to listOf("$data/catalog/abnormalities.json"),
+        "憎恶皇后台词" to listOf("$assets/callouts/the_queen_of_hatred.json"),
+        "异想体配方" to listOf("$data/recipe/anomaly_trace_carrier.json"),
         "城市维度" to listOf("$data/dimension/", "$data/dimension_type/", "$data/worldgen/biome/", "$data/world_clock/", "$data/timeline/"),
         "Curios" to listOf("$data/curios/slots/", "data/curios/tags/item/"),
         "伤害类型" to listOf("$data/damage_type/"),
@@ -297,7 +321,18 @@ tasks.check { dependsOn(verifyReleaseResources) }
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 tasks.test {
-    useJUnitPlatform()
+    val codeTestsOnly = providers.gradleProperty("codeTestsOnly").orNull?.toBooleanStrict() ?: false
+    useJUnitPlatform {
+        if (codeTestsOnly) excludeTags("headless-game", "external-runtime")
+    }
+    if (codeTestsOnly) systemProperty("lobecorp.test.codeOnly", "true")
+    providers.gradleProperty("offscreenClientJar").orNull?.let { path ->
+        require(!codeTestsOnly) { "离屏驱动测试不能与 codeTestsOnly 同时启用" }
+        val clientJar = file(path)
+        inputs.file(clientJar).withPropertyName("offscreenClientJar")
+        systemProperty("lobecorp.test.offscreenText", "true")
+        systemProperty("lobecorp.test.clientJar", clientJar.absolutePath)
+    }
 }
 
 // 游戏开发运行配置
@@ -314,6 +349,7 @@ neoForge {
         }
         register("server") {
             server()
+            sourceSet.set(serverRuntime)
             gameDirectory = file("run/server")
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
@@ -380,6 +416,7 @@ class BenchScenario(val id: String, definition: Map<*, *>) {
     val default = definition["default"] == true
     val photonDefault = definition["photonDefault"] == true
     val plainClient = definition["plainClient"] == true
+    val requiresHybrid = definition["requiresHybrid"] == true
     val world = definition["world"] as String?
     val solo = definition["solo"] == true || world != null
     val metric = definition["metric"] as String?
@@ -447,7 +484,8 @@ val benchSelections = benchCatalog.mapValues { (side, catalog) ->
     BenchSelection(selection.scenarios, problem)
 }
 val benchJfrEnabled = riftBenchCase == null || riftBenchSampling == "full"
-val photonHost = photonMode && (previewMode || benchSelections.getValue("client").scenarios.any { !it.plainClient })
+val photonHost = photonMode && if (previewMode) backgroundDirectory == null
+    else benchSelections.getValue("client").scenarios.any { !it.plainClient }
 if (photonHost) dependencies.add("benchRuntimeMod", minecraftMcpJar)
 
 val verifyBenchSelections = tasks.register<JavaExec>("verifyBenchSelectionContracts") {
@@ -488,8 +526,9 @@ val verifyBenchSelections = tasks.register<JavaExec>("verifyBenchSelectionContra
     expect("client", benchFilter("", null, null, null, photonDefaultFilter), "lobecorp.photon-11-global-contracts")
     expect("client", benchFilter(null, null, null, photonVisualScenario, photonDefaultFilter), photonVisualScenario)
     expect("server", benchFilter("lobecorp.native-hand-combat", null, "lobecorp.sweeper-ai", null, ""), "lobecorp.native-hand-combat")
-    expect("client", benchFilter(null, "lobecorp.photon-09-workspace-contract", "lobecorp.sweeper-render", null, photonDefaultFilter),
-        "lobecorp.photon-09-workspace-contract")
+    expect("client", "lobecorp.photon-09-workspace-contract")
+    expect("client", benchFilter(null, "lobecorp.photon-07-workspace-review", "lobecorp.sweeper-render", null, photonDefaultFilter),
+        "lobecorp.photon-07-workspace-review")
     inputs.file(catalogFile)
     doFirst { check(failures.isEmpty()) { failures.joinToString("\n") } }
 }
@@ -506,7 +545,7 @@ for (side in listOf("server", "client")) {
         val ids = selection.ids.joinToString(", ")
         doLast {
             check(problem == null) { problem.orEmpty() }
-            logger.lifecycle("Bench $side：$ids")
+            logger.lifecycle("Bench $side: $ids")
         }
     }
     tasks.named("cleanBench${name}Results") { dependsOn(validate) }
@@ -515,9 +554,13 @@ for (side in listOf("server", "client")) {
     afterEvaluate {
         for (run in listOf("bench$name", "bench$participant")) {
             neoForge.runs.named(run) {
+                if (side == "server") sourceSet.set(benchServerRuntime)
                 systemProperty("modBench.scenarios", if (problem == null) selection.ids.joinToString(",") else requestedBenchFilter)
-                if (run == "benchClient" && photonHost) {
-                    systemProperties.put("mcp.port", minecraftMcpGamePort)
+                if (side == "client" && selection.scenarios.any { it.requiresHybrid }) {
+                    systemProperty("lobecorp.photon.creation.mode", "hybrid")
+                }
+                if (run == "benchClient" && photonMode) {
+                    if (photonHost) systemProperties.put("mcp.port", minecraftMcpGamePort)
                     photonPreviewFx.orNull?.let {
                         systemProperty("lobecorp.photon.previewFx", it)
                         systemProperty("lobecorp.photon.bench.preserveWindow", "true")
@@ -595,7 +638,7 @@ if (photonBenchEnabled.get()) {
     val photonShader = layout.projectDirectory.file("run/client/shaderpacks/ComplementaryReimagined_r5.9.3.zip")
     val photonShaderEnabled = providers.gradleProperty("photonShader").map(String::toBoolean).orElse(photonHost)
     val photonSparkBackground = providers.gradleProperty("photonSpark").map(String::toBoolean).orElse(photonHost)
-    val photonBenchDirectory = layout.buildDirectory.dir("modBench/runs/default/client")
+    val photonBenchDirectory = backgroundDirectory?.map { it.dir("game") } ?: layout.buildDirectory.dir("modBench/runs/default/client")
     tasks.named("prepareBenchClientOptions") {
         if (photonShaderEnabled.get()) inputs.file(photonShader)
         inputs.property("photonShaderEnabled", photonShaderEnabled)
@@ -633,7 +676,7 @@ modBench {
         clientFpsLimit = 120
         clientSimulationDistance = 8
     }
-    clientRequireWindowFocus = riftBenchCase == null &&
+    clientRequireWindowFocus = backgroundBench == null && riftBenchCase == null &&
             providers.gradleProperty("photonRequireFocus").map(String::toBoolean).orElse(true).get()
     // 2分钟浪潮需要2400测量tick，放大阶段超时以免被默认1200截断。
     phaseTimeoutTicks.set(3600L)
@@ -645,6 +688,48 @@ modBench {
     clientWorldId = if (riftBenchCase == null) "lobecorp-bench" else "rift-bench"
     clientWindowWidth = providers.gradleProperty("benchWindowWidth").map(String::toInt).getOrElse(2560)
     clientWindowHeight = providers.gradleProperty("benchWindowHeight").map(String::toInt).getOrElse(1494)
+}
+
+if (backgroundDirectory != null) {
+    val game = backgroundDirectory.map { it.dir("game") }
+    val report = backgroundDirectory.map { it.dir("report") }
+    val width = providers.gradleProperty("benchWindowWidth").getOrElse("2560")
+    val height = providers.gradleProperty("benchWindowHeight").getOrElse("1494")
+    afterEvaluate {
+        neoForge.runs.named("benchClient") {
+            gameDirectory = game.get().asFile
+            systemProperty("modBench.resultDirectory", report.get().asFile.absolutePath)
+            systemProperty("lobecorp.developmentWindowTestMode", "background")
+            systemProperty("lobecorp.photon.bench.preserveWindow", "true")
+            systemProperty("spark.backgroundProfiler", "false")
+            programArguments.addAll("--width", width, "--height", height)
+        }
+    }
+    tasks.named<PrepareBenchClientOptionsTask>("prepareBenchClientOptions") {
+        gameDirectory.set(game)
+        doLast {
+            val directory = game.get().asFile
+            val config = directory.resolve("config")
+            config.mkdirs()
+            config.resolve("fml.toml").writeText("earlyWindowControl = false\n")
+            val options = directory.resolve("options.txt")
+            val kept = options.readLines().filterNot { it.startsWith("fullscreen:") || it.startsWith("soundCategory_master:") }
+            options.writeText((kept + listOf("fullscreen:false", "soundCategory_master:0.0")).joinToString("\n", postfix = "\n"))
+        }
+    }
+    tasks.named<Delete>("cleanBenchClientResults") {
+        setDelete(setOf(report))
+        doFirst { check(!report.get().asFile.exists()) { "后台基准批次已有证据，请更换批次名" } }
+    }
+    tasks.named<CollectBenchArtifactsTask>("collectBenchClientArtifacts") {
+        resultDirectory.set(report)
+        gameLogsDirectory.set(game.map { it.dir("logs") })
+        crashReportsDirectory.set(game.map { it.dir("crash-reports") })
+        bundleDirectory.set(backgroundDirectory.map { it.dir("bundle") })
+    }
+    tasks.named<VerifyBenchReportTask>("verifyBenchClientReport") {
+        reportFile.set(report.map { it.file("summary.json") })
+    }
 }
 
 if (riftBenchCase != null) {

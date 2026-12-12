@@ -1,6 +1,12 @@
 package org.unitego.lobecorp.registry.translation;
 
+import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
+
 public interface EgoCurioTranslationKeys {
+	String SLOT_SUIT = TranslationRegistry.register(EgoCurioSlots.IDENTIFIER_TRANSLATION_PREFIX + EgoCurioSlots.SUIT_IDENTIFIER,
+			"E.G.O Armor Suit", "E.G.O 整甲套件");
+	String MODIFIERS_SUIT = TranslationRegistry.register(EgoCurioSlots.MODIFIER_TRANSLATION_PREFIX + EgoCurioSlots.SUIT_IDENTIFIER,
+			"E.G.O Armor Suit", "E.G.O 整甲套件");
 	String SLOT_HEADWEAR = TranslationRegistry.register("curios.identifier.ego_curios_headwear", "E.G.O Headwear", "E.G.O 头饰");
 	String SLOT_HEAD = TranslationRegistry.register("curios.identifier.ego_curios_head", "E.G.O Head", "E.G.O 头部");
 	String SLOT_HINDBRAIN = TranslationRegistry.register("curios.identifier.ego_curios_hindbrain", "E.G.O Hindbrain", "E.G.O 后脑");

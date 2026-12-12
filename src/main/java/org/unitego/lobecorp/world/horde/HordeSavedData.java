@@ -37,7 +37,7 @@ public class HordeSavedData extends SavedData {
 					var event = HordeInstance.load(eventTag);
 					data.events.put(event.id(), event);
 				} catch (IllegalArgumentException exception) {
-					Lobecorp.LOGGER.warn("无法恢复群体事件记录", exception);
+					Lobecorp.LOGGER.warn("Failed to restore horde event record", exception);
 				}
 			}
 		}
@@ -47,7 +47,7 @@ public class HordeSavedData extends SavedData {
 					data.memberEvents.put(UUID.fromString(member.getStringOr("member", "")),
 							UUID.fromString(member.getStringOr("event", "")));
 				} catch (IllegalArgumentException exception) {
-					Lobecorp.LOGGER.warn("无法恢复群体成员归属", exception);
+					Lobecorp.LOGGER.warn("Failed to restore horde membership", exception);
 				}
 			}
 		}
@@ -57,7 +57,7 @@ public class HordeSavedData extends SavedData {
 					var target = HordeTargetAssignment.load(targetTag);
 					data.targets.put(target.key, target);
 				} catch (IllegalArgumentException exception) {
-					Lobecorp.LOGGER.warn("无法恢复群体参战记录", exception);
+					Lobecorp.LOGGER.warn("Failed to restore horde participation record", exception);
 				}
 			}
 		}

@@ -47,6 +47,7 @@ public class ItemTagGenerator extends TagsProvider<Item> {
 
 	private void addArmorTags() {
 		var armor = tag(EquipmentItemTags.EGO_ARMOUR);
+		EgoArmorItems.SUITS.getEntries().forEach(entry -> armor.add(entry.getKey()));
 		var chest = tag(ItemTags.CHEST_ARMOR);
 		var legs = tag(ItemTags.LEG_ARMOR);
 		var feet = tag(ItemTags.FOOT_ARMOR);

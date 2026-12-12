@@ -1,8 +1,6 @@
 package org.unitego.lobecorp.conductor.control;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EntityAttachment;
@@ -15,6 +13,8 @@ import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.config.ConductorRules;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
@@ -37,7 +37,7 @@ public final class ConductorSonicBoom {
 				if (!(context.source() instanceof Warden warden) || !(context.target() instanceof LivingEntity target)) {
 					return false;
 				}
-				if (!target.hurtServer(context.level(), warden.damageSources().sonicBoom(warden),
+				if (!target.hurtServer(context.level(), context.damageSource(warden.damageSources().sonicBoom(warden)),
 						(float) ConductorRules.WARDEN_SONIC_BOOM_DAMAGE)) {
 					return false;
 				}
@@ -92,7 +92,9 @@ public final class ConductorSonicBoom {
 		mob.getBrain().setMemoryWithExpiry(MemoryModuleType.SONIC_BOOM_SOUND_DELAY, Unit.INSTANCE, ConductorRules.WARDEN_SONIC_WINDUP_TICKS);
 		SonicBoom.setCooldown(mob, ConductorRules.WARDEN_SONIC_DURATION_TICKS + SonicBoom.COOLDOWN);
 		level.broadcastEntityEvent(mob, ConductorRules.WARDEN_SONIC_EVENT);
-		mob.playSound(SoundEvents.WARDEN_SONIC_CHARGE, ConductorRules.WARDEN_SONIC_VOLUME, ConductorRules.WARDEN_SONIC_PITCH);
+		if (!mob.isSilent()) {
+			CombatPresentationPayload.send(level, Kind.WARDEN_CHARGE, mob.position());
+		}
 		return true;
 	}
 
@@ -151,13 +153,7 @@ public final class ConductorSonicBoom {
 		hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 		hitbox.setData(DIRECTION, cast.direction());
 		hitbox.activate();
-		int steps = Mth.floor(cast.length()) + ConductorRules.WARDEN_SONIC_PARTICLE_EXTENSION;
-		for (int step = 1; step < steps; step++) {
-			Vec3 point = start.add(cast.direction().scale(step));
-			level.sendParticles(ParticleTypes.SONIC_BOOM, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
-		}
-
-		mob.playSound(SoundEvents.WARDEN_SONIC_BOOM, ConductorRules.WARDEN_SONIC_VOLUME, ConductorRules.WARDEN_SONIC_PITCH);
+		CombatPresentationPayload.send(level, Kind.WARDEN_FIRE, start, end.subtract(start), 0, !mob.isSilent());
 	}
 
 	protected record Cast(Vec3 direction, double length, long started) {

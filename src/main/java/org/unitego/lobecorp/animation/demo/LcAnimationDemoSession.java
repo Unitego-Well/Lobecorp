@@ -99,7 +99,7 @@ public class LcAnimationDemoSession implements ILcTransformTarget {
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画演示启动失败，已取消该次播放", failure);
+			Lobecorp.LOGGER.warn("Failed to start animation demo; playback canceled", failure);
 			return null;
 		}
 	}

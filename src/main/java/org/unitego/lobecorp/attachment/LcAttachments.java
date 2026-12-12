@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 
@@ -83,7 +84,7 @@ public class LcAttachments {
 				binding.update();
 			} catch (RuntimeException exception) {
 				binding.release();
-				Lobecorp.LOGGER.warn("空间绑定更新失败，已释放失败绑定", exception);
+				Lobecorp.LOGGER.warn("Spatial attachment update failed; attachment released", exception);
 			} catch (Error error) {
 				binding.release();
 				throw error;
@@ -113,13 +114,9 @@ public class LcAttachments {
 		}
 	}
 
-	/// 清理该服务器已不在 `getAllLevels` 中的世界状态，返回被清理的 Level。
+	/// 清理该服务器已卸载或被同维度新实例替换的世界状态，返回被清理的 Level。
 	public static synchronized List<ServerLevel> prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		var unloaded = LEVELS.keySet().stream().filter(level -> level instanceof ServerLevel serverLevel
-						&& serverLevel.getServer() == server && !active.contains(serverLevel))
-				.map(ServerLevel.class::cast).toList();
+		var unloaded = ServerLevelUtil.unloadedLevels(server, LEVELS.keySet());
 		unloaded.forEach(LcAttachments::clear);
 		return unloaded;
 	}

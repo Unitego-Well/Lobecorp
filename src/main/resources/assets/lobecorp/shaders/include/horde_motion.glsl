@@ -39,6 +39,7 @@ uniform sampler2D HordeLodCompact;
 
 #moj_import <lobecorp:horde_data.glsl>
 
+#ifdef HORDE_NEAR_TERRAIN
 layout(std140) uniform HordeNearTerrainParameters {
     ivec4 NearTerrainInfo;
 };
@@ -60,6 +61,7 @@ vec2 hordeNearGround(vec2 localXZ) {
     }
     return vec2(y - (WorldSection.y * 16.0 + WidthFraction.z), float(encoded & 1u));
 }
+#endif
 
 // 高模只消费每材质128容量的密集表；-1槽在任何动画读取前退出。
 #ifdef HORDE_LAYER_MAP
@@ -255,6 +257,7 @@ vec3 movingLocation(float station, float lateral, float time, float seed) {
     return location(station + motionDrift(time, seed), lateral + motionSway(time, seed));
 }
 
+#ifdef HORDE_NEAR_TERRAIN
 // 指定横向偏移处的实际地面高度；只在位置分量上调用，让步后脚底仍贴合地形。
 float motionGroundHeight(float station, float lateral, float lateralDelta, float seed) {
     float s = clamp(station + motionDrift(OriginTime.w, seed), 0.0, SpacingLength.w);
@@ -272,6 +275,7 @@ float motionGroundHeight(float station, float lateral, float lateralDelta, float
     vec2 near = hordeNearGround(finalXZ);
     return near.y >= 0.0 ? near.x : coarse;
 }
+#endif
 
 // 光照区段缺失时返回负值，由调用方回退到事件级亮度而不是隐藏单位。
 vec2 lightAt(vec3 position) {

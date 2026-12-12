@@ -4,6 +4,8 @@
 	"plugin": "org.unitego.lobecorp.launch.plugin.PhotonMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"text.TextStyleMixin",
+		"text.TextStyleCodecMixin",
 		"world.LevelMixin",
 		"conductor.ChunkMapConductorMixin",
 		"conductor.TrackedEntityConductorMixin",
@@ -11,6 +13,7 @@
 		"DamageSourceMixin",
 		"conductor.entity.BrainConductorMixin",
 		"entity.BreezeMixin",
+		"entity.AttributesMixin",
 		"entity.DragonHoldingPatternPhaseMixin",
 		"entity.EntityMixin",
 		"entity.LivingEntityMixin",
@@ -41,6 +44,12 @@
 		"particle.ProjectileMixin"
 	],
 	"client": [
+		"text.PreparedGlyphMixin",
+		"text.GlyphBufferMixin",
+		"text.WorldGlyphProgramMixin",
+		"text.FontProviderAccess",
+		"text.TextRenderTypeAccess",
+		"text.TextRenderSetupMixin",
 		"item.client.CreativeItemOperationSourceMixin",
 		"item.client.CreativeModeInventoryScreenMixin",
 		"minecraft.client.HumanoidArmorLayerMixin",

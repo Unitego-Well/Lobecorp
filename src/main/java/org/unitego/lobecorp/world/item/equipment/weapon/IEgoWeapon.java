@@ -1,12 +1,16 @@
 package org.unitego.lobecorp.world.item.equipment.weapon;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.item.IEquipmentSkillProvider;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.component.weapon.AttackCadenceComponent;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponComponent;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponPattern;
@@ -18,8 +22,17 @@ import org.unitego.lobecorp.world.item.equipment.weapon.attack.WeaponAttackDefin
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
-public interface IEgoWeapon {
+public interface IEgoWeapon extends IEquipmentSkillProvider {
+	@Override
+	default void collectSkills(LivingEntity owner, InteractionHand hand, ItemStack stack, Consumer<IEntitySkill<?>> collector) {
+		if (canUse(owner, stack)) {
+			var itemId = BuiltInRegistries.ITEM.getKey(asItem());
+			stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY).entries()
+					.forEach(entry -> entry.resolve(itemId).ifPresent(collector));
+		}
+	}
 	EgoWeaponDefinition equipment();
 
 	default Item asItem() {

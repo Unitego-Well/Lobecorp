@@ -442,6 +442,7 @@ public class PhotonFrameCapture {
 		private State state = State.RUNNING;
 		private long finishedNs;
 		private long previousHeadNs;
+		private long previousPrewarmRevision;
 		private long previousAllocated = UNAVAILABLE;
 		private long renderStartedNs;
 		private int frames;
@@ -494,6 +495,9 @@ public class PhotonFrameCapture {
 			}
 
 			var now = System.nanoTime();
+			long prewarmRevision = PhotonPrewarmReport.activityRevision();
+			boolean prewarmOverlap = previousHeadNs != 0
+					&& (PhotonPrewarmReport.working() || prewarmRevision != previousPrewarmRevision);
 
 			if (startedNs == 0) {
 				startedNs = now;
@@ -547,6 +551,7 @@ public class PhotonFrameCapture {
 			}
 
 			previousHeadNs = now;
+			previousPrewarmRevision = prewarmRevision;
 			var minecraft = Minecraft.getInstance();
 			minecraftNs[index] = minecraft.getFrameTimeNs();
 			var window = minecraft.getWindow();
@@ -559,7 +564,8 @@ public class PhotonFrameCapture {
 			flags[index] = (window.isFocused() ? FOCUSED : 0)
 					| (GLFW.glfwGetWindowAttrib(window.handle(), GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE ? MAXIMIZED : 0)
 					| (window.isIconified() ? ICONIFIED : 0) | (window.isFullscreen() ? FULLSCREEN : 0)
-					| (minecraft.options.enableVsync().get() ? VSYNC : 0);
+					| (minecraft.options.enableVsync().get() ? VSYNC : 0)
+					| (prewarmOverlap ? PhotonPrewarmReport.FRAME_OVERLAP : 0);
 
 			// 终点仅闭合相邻 HEAD 间隔；未执行的 body、GPU 和分配采样保留不可用值。
 			if (endpoint) {
@@ -859,6 +865,7 @@ public class PhotonFrameCapture {
 				writer.name("iconified").value(ICONIFIED);
 				writer.name("fullscreen").value(FULLSCREEN);
 				writer.name("vsync").value(VSYNC);
+				writer.name("prewarm_overlap").value(PhotonPrewarmReport.FRAME_OVERLAP);
 				writer.endObject();
 				writer.name("frames").beginObject();
 				write(writer, "head_offset_ns", frameHeadNs);

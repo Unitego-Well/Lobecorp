@@ -668,7 +668,7 @@ public class PhotonRuntimeFactory {
 						controller == null ? null : controller.id()));
 			} catch (IOException | RuntimeException invalid) {
 				preparedProjectFallbacks++;
-				Lobecorp.LOGGER.debug("项目子视图保留动态准备：{} / {}", parent.key, target, invalid);
+				Lobecorp.LOGGER.debug("Keeping dynamic preparation for project subview: {} / {}", parent.key, target, invalid);
 			}
 		}
 
@@ -872,7 +872,7 @@ public class PhotonRuntimeFactory {
 			SCOPES.put(runtime, new Scope(definition, mode));
 		} catch (RuntimeException | Error failure) {
 			resetFailures++;
-			Lobecorp.LOGGER.warn("特效租约复位失败，退役后重新创建：{}", definition.key, failure);
+			Lobecorp.LOGGER.warn("Effect lease reset failed; retiring and recreating it: {}", definition.key, failure);
 			throw failure;
 		} finally {
 			if (measurementWindow && started != 0) {

@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
+import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,6 +37,7 @@ public class PhotonQuietVisualScenario implements BenchClientScenario {
 	private PhotonGeoEffect effect;
 	private Path directory;
 	private boolean originalHud;
+	private int stableTicks;
 	private int tick;
 
 	@Override
@@ -46,13 +48,33 @@ public class PhotonQuietVisualScenario implements BenchClientScenario {
 		}
 		definition = Objects.requireNonNull(FXHelper.getFX(Identifier.parse(resource)), "Photon 资源未加载：" + resource);
 		directory = Files.createDirectories(context.resultDirectory().resolve("artifacts/photon-preview"));
+	}
+
+	@Override
+	public BenchClientStepResult stabilize(BenchClientContext context) {
+		if (resource == null) {
+			return BenchClientStepResult.COMPLETE;
+		}
+
 		var player = context.player().blockPosition();
-		origin = new BlockPos(player.getX(), context.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-				player.getX(), player.getZ()), player.getZ());
-		originalPose = context.automation().pose();
-		originalHud = context.minecraft().options.hideGui;
-		context.minecraft().options.hideGui = true;
-		placeCamera(context, false);
+		if (context.minecraft().screen != null || context.minecraft().getOverlay() != null
+				|| !context.level().hasChunkAt(player)) {
+			stableTicks = 0;
+			return BenchClientStepResult.CONTINUE;
+		}
+
+		if (origin == null) {
+			origin = new BlockPos(player.getX(), context.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+					player.getX(), player.getZ()), player.getZ());
+			originalPose = context.automation().pose();
+			originalHud = context.minecraft().options.hideGui;
+			context.minecraft().options.hideGui = true;
+			placeCamera(context, false);
+		}
+
+		return ++stableTicks >= LobecorpBenchConfig.STABILIZE_TICKS
+				&& context.environment().isFrameStable(LobecorpBenchConfig.STABLE_FRAMES)
+				? BenchClientStepResult.COMPLETE : BenchClientStepResult.CONTINUE;
 	}
 
 	private void placeCamera(BenchClientContext context, boolean oblique) {
@@ -62,7 +84,7 @@ public class PhotonQuietVisualScenario implements BenchClientScenario {
 		double x = origin.getX() + 0.5;
 		double y = origin.getY() + 0.05;
 		double z = origin.getZ() + 0.5;
-		var pose = BenchClientPose.lookingAt(x, y + (oblique ? 2.6 : 4.9), z - (oblique ? 4.3 : 1.4), x, y, z);
+		var pose = BenchClientPose.lookingAt(x, y + (oblique ? 4.6 : 8.5), z - (oblique ? 8.0 : 2.4), x, y, z);
 		context.automation().setPose(pose);
 		camera = context.automation().holdPose(pose);
 	}
@@ -74,6 +96,9 @@ public class PhotonQuietVisualScenario implements BenchClientScenario {
 		}
 		if (tick >= SHOT_TICKS * 2) {
 			return frames.stream().allMatch(CompletableFuture::isDone) ? BenchClientStepResult.COMPLETE : BenchClientStepResult.CONTINUE;
+		}
+		if (context.minecraft().screen != null || context.minecraft().getOverlay() != null) {
+			throw new IllegalStateException("Photon 预览画面被界面遮挡，帧序号：" + tick);
 		}
 		boolean oblique = tick >= SHOT_TICKS;
 		int frame = tick % SHOT_TICKS;

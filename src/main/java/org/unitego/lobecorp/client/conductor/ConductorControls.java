@@ -40,7 +40,6 @@ import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -65,7 +64,7 @@ public class ConductorControls {
 	/// 相机平移使用的中键编号。
 	private static final int MOUSE_MIDDLE = GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
 	/// 当前选择成员的有序 UUID 集合。
-	private static final Set<UUID> SELECTED = new LinkedHashSet<>();
+	private static final ConductorSelection SELECTED = new ConductorSelection();
 	private static boolean active;
 	private static boolean following;
 	private static UUID followedUnit;
@@ -194,15 +193,34 @@ public class ConductorControls {
 	}
 
 	public static List<UUID> selected() {
-		return List.copyOf(SELECTED);
+		return SELECTED.ordered();
 	}
 
 	public static boolean isSelected(UUID member) {
 		return SELECTED.contains(member);
 	}
 
+	public static boolean isTargeted(UUID entity) {
+		return active && SELECTED.isTargeted(entity, ConductorClient.snapshot());
+	}
+
+	public static boolean isAttackTarget(UUID entity) {
+		return active && SELECTED.isAttackTarget(entity, ConductorClient.snapshot());
+	}
+
 	public static List<UUID> controlledSelection() {
-		return selected().stream().filter(id -> ConductorClient.unit(id) != null).toList();
+		var directory = ConductorClient.snapshot();
+		return selected().stream().filter(id -> directory.unit(id) != null).toList();
+	}
+
+	public static boolean hasControlledSelection() {
+		var directory = ConductorClient.snapshot();
+		for (var member : selected()) {
+			if (directory.unit(member) != null) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static boolean isDrag(double startX, double startY, double endX, double endY) {
@@ -276,7 +294,7 @@ public class ConductorControls {
 		if (start < 0) {
 			start = end;
 		}
-		SELECTED.addAll(members.subList(Math.min(start, end), Math.max(start, end) + 1));
+		members.subList(Math.min(start, end), Math.max(start, end) + 1).forEach(SELECTED::add);
 	}
 
 	public static List<UUID> skillUnits(UUID current) {
@@ -391,7 +409,8 @@ public class ConductorControls {
 	}
 
 	public static void setPendingSkill(String skill) {
-		setPendingSkill(skill, SELECTED.isEmpty() ? null : SELECTED.iterator().next());
+		var selection = selected();
+		setPendingSkill(skill, selection.isEmpty() ? null : selection.getFirst());
 	}
 
 	public static void selectTeam(String team) {
@@ -404,7 +423,7 @@ public class ConductorControls {
 	}
 
 	public static String selectedTeam() {
-		for (UUID uuid : SELECTED) {
+		for (UUID uuid : selected()) {
 			ConductorData.Unit unit = ConductorClient.unit(uuid);
 
 			if (unit != null) {
@@ -765,18 +784,7 @@ public class ConductorControls {
 			}
 		}
 
-		String team = ConductorHud.INSTANCE.selectedTeam();
-		ConductorDirectory snapshot = ConductorClient.snapshot();
-
-		if (!team.isEmpty() && SELECTED.stream().anyMatch(member -> {
-			ConductorData.Unit unit = snapshot.unit(member);
-			return unit != null && team.equals(unit.team());
-		})) {
-			SELECTED.removeIf(member -> {
-				ConductorData.Unit unit = snapshot.unit(member);
-				return unit == null || !team.equals(unit.team());
-			});
-		}
+		SELECTED.preferTeam(ConductorHud.INSTANCE.selectedTeam(), ConductorClient.snapshot());
 	}
 
 	private static LivingEntity pickLivingEntity(Minecraft minecraft) {
@@ -920,7 +928,7 @@ public class ConductorControls {
 	}
 
 	private static void order(Minecraft minecraft) {
-		if (SELECTED.isEmpty() || minecraft.player == null || minecraft.level == null) {
+		if (selected().isEmpty() || minecraft.player == null || minecraft.level == null) {
 			return;
 		}
 

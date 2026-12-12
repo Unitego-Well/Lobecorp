@@ -136,7 +136,7 @@ public class PhotonNamedAuthoringTest {
 		var tracks = new ListTag();
 		tracks.add(track("lobecorp_model_animation"));
 		definition.put("tracks", tracks);
-		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 		tracks.clear();
 		tracks.add(track("audio"));
 		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));

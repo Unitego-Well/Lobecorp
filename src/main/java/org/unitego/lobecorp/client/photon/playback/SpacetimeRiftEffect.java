@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.client.photon.playback;
 
 import com.lowdragmc.photon.client.fx.FX;
-import com.lowdragmc.photon.client.fx.FXData;
 import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import org.jetbrains.annotations.NotNull;
@@ -17,16 +16,19 @@ public class SpacetimeRiftEffect extends FX {
 		this.source = source;
 		setFxLocation(source.getFxLocation());
 		getFxData().objects().addAll(source.getFxData().objects());
+		var timeline = source.getFxData().timeline().copy();
+		getFxData().timeline().tracks().addAll(timeline.tracks());
+		getFxData().timeline().markers().addAll(timeline.markers());
+		getFxData().timeline().sections().addAll(timeline.sections());
+		getFxData().timeline().releaseSection(timeline.releaseSection()).releaseNow(timeline.releaseNow());
 	}
 
 	public static void prepare(@Nullable FX source) {
 		first = null;
 		if (source != null) {
 			var effect = new SpacetimeRiftEffect(source);
-			var objects = effect.getFxData().copy(false).objects();
-			// 开合与释放段在认领时写入这份私有时间线；原生播放器在 emit 时读取它。
-			effect.pending = new FXRuntime(new FXData(objects, effect.getFxData().timeline()));
-			for (var object : objects) {
+			effect.pending = effect.createRuntime();
+			for (var object : effect.pending.fxData.objects()) {
 				if (object instanceof ParticleEmitter emitter) {
 					emitter.runtime();
 				}
@@ -48,6 +50,16 @@ public class SpacetimeRiftEffect extends FX {
 			return super.createRuntime();
 		}
 		pending = null;
+		// 预热实例的时长覆盖必须在原生播放器开始之前写入。
+		var timeline = runtime.fxData.timeline();
+		var authored = getFxData().timeline().copy();
+		timeline.sections().clear();
+		timeline.sections().addAll(authored.sections());
+		timeline.tracks().clear();
+		timeline.tracks().addAll(authored.tracks());
+		timeline.markers().clear();
+		timeline.markers().addAll(authored.markers());
+		timeline.releaseSection(authored.releaseSection()).releaseNow(authored.releaseNow());
 		return runtime;
 	}
 }

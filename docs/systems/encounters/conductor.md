@@ -118,6 +118,8 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 
 ## 远程区块与目录同步
 
+票据只读取队伍 `forceLoad` 设置，不构造阵营敌对表。目录增量为空时保留当前不可变实例；部分变更按表复制，先移除再覆盖，移除单位同时移除成员详情。冷却和能力列表仍独立接收。按钮禁用判断由 `ConductorHudCards` 统一提供，成员信息、冷却与施放提示复用 `ConductorHudTooltip`。[目录回归](../../../src/test/java/org/unitego/lobecorp/conductor/data/ConductorDirectoryTest.java)
+
 [ConductorChunkLoading](../../../src/main/java/org/unitego/lobecorp/conductor/world/ConductorChunkLoading.java)
 由 [WorldTickEvents](../../../src/main/java/org/unitego/lobecorp/events/WorldTickEvents.java) 的服务端 tick 入口调用：维护队伍
 `forceLoad`
@@ -148,6 +150,10 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 网络版本统一由 [LcPayloads](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 登记。订阅沿用现有快照请求、UUID 列表与能力快照编码。
 
 ## HUD、输入、配置与资源
+
+[ConductorSelection](../../../src/main/java/org/unitego/lobecorp/client/conductor/ConductorSelection.java) 由 `ConductorControls` 持有。成员查询直接查有序集合；HUD 和命令共用不可变的选择列表，后续选择变化不影响已交付的列表。框选只在命中偏好队伍时过滤其他成员。
+
+选择变化或不可变目录实例更换后，首次目标查询遍历选中成员，同时建立两种索引：实体轮廓匹配所有有效目标，地面目标环只匹配 `ATTACK` 命令。退出会话时释放选择和目录引用。未开启指挥模式时仍显示队伍环，只有目录也没有单位时才跳过环的实体遍历。[选择回归](../../../src/test/java/org/unitego/lobecorp/client/conductor/ConductorSelectionTest.java)
 
 管理面板和 HUD 共用巡逻、驻守、待命三项活动模式。理解的果实普攻卡显示单位当前攻击属性，弹幕卡显示每枚果实的基础伤害，自爆卡使用技能接触效果的基础伤害。默认值依次为 3、8、30。[活动模式](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudLayout.java) · [果实技能卡回归](../../../src/test/java/org/unitego/lobecorp/conductor/violet/ability/FruitConductorAbilityTest.java)
 

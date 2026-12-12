@@ -5,12 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponShotEffect;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
@@ -81,7 +84,7 @@ public record HitscanShotComponent(boolean pierce,
 			WeaponShotEffect.segment(level, owner, weapon, origin, end, damage, pierce, 1, plan.channels(), null,
 					stack);
 		}
-		particlePosition.ifPresent(position -> showImpact(level, owner, position));
+		particlePosition.ifPresent(position -> showImpact(level, stack, position));
 	}
 
 	private void shootLocked(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack stack,
@@ -111,18 +114,12 @@ public record HitscanShotComponent(boolean pierce,
 			}
 		}
 
-		showImpact(level, owner, hits.isEmpty() ? end : hits.getFirst().getLocation());
+		showImpact(level, stack, hits.isEmpty() ? end : hits.getFirst().getLocation());
 	}
 
-	private void showImpact(ServerLevel level, LivingEntity owner, Vec3 position) {
+	private void showImpact(ServerLevel level, ItemStack stack, Vec3 position) {
 		if (impactParticle.isPresent()) {
-			var particle = impactParticle.get().get();
-			var random = owner.getRandom();
-			int count = Math.max(3, (int) (5 * random.nextFloat()));
-			for (int index = 0; index < count; index++) {
-				level.sendParticles(particle, position.x, position.y, position.z, 1,
-						random.nextFloat() * 0.25, random.nextFloat() * 0.25, random.nextFloat() * 0.25, 0.0);
-			}
+			CombatPresentationPayload.send(level, Kind.SOLEMN_IMPACT, position, Item.getId(stack.getItem()));
 		}
 	}
 

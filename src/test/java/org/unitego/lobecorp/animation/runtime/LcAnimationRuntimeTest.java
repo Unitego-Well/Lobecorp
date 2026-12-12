@@ -18,6 +18,9 @@ import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationResources;
 import org.unitego.lobecorp.animation.runtime.LcAnimationTestFixture.State;
+import org.unitego.lobecorp.attachment.LcAnchorReference;
+import org.unitego.lobecorp.attachment.LcAttachmentSnapshot;
+import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 
@@ -87,8 +90,11 @@ public class LcAnimationRuntimeTest {
 			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, LcAnimationStatePayload.of(first));
 			LcAnimationStatePayload.STREAM_CODEC.encode(buffer, delta);
 			var full = LcAnimationStatePayload.STREAM_CODEC.decode(buffer);
+			assertEquals(first.content().modelId(), full.modelId());
+			assertEquals(first.content().animationId(), full.animationId());
 			assertEquals(Set.of(left, right), full.snapshot(first.content()).itemTracks());
 			var decoded = LcAnimationStatePayload.STREAM_CODEC.decode(buffer);
+			assertEquals(first.content().animationId(), decoded.merge(full).animationId());
 			assertEquals(Set.of(replacement), decoded.merge(full).snapshot(next.content()).itemTracks());
 			assertFalse(buffer.isReadable());
 		} finally {
@@ -114,6 +120,11 @@ public class LcAnimationRuntimeTest {
 		var reference = new LcAnimationDefinitionRef(Identifier.parse("lobecorp:test_tracked_owner"), () -> definition);
 		var owned = LcServerAnimations.play(entity, reference);
 		assertNotNull(owned);
+		var initial = owned.snapshot();
+		assertTrue(initial.entityTransform());
+		when(entity.position()).thenReturn(new Vec3(2, 0, 0));
+		var moved = owned.snapshot();
+		assertNull(LcAnimationStatePayload.delta(moved, initial));
 		var state = unrelated.behavior(key);
 		int reads = state.reads();
 		assertEquals(owned.id(), LcServerAnimations.snapshots(entity).getFirst().instanceId());
@@ -123,11 +134,30 @@ public class LcAnimationRuntimeTest {
 		reads = state.reads();
 		var tail = LcServerAnimations.snapshots(entity).getFirst();
 		assertTrue(tail.stopped());
+		var terminal = LcAnimationStatePayload.delta(tail, moved);
+		assertNotNull(terminal);
+		assertEquals(tail.worldTransform(), terminal.merge(LcAnimationStatePayload.of(initial)).worldTransform());
 		assertEquals(owned.id(), tail.instanceId());
 		assertEquals(fixture.level().getGameTime(), tail.serverTick());
 		assertEquals(reads, state.reads());
 		LcServerAnimations.clear(entity);
 		assertTrue(LcServerAnimations.snapshots(entity).isEmpty());
+	}
+
+	@Test
+	public void attachmentSyncIgnoresDerivedMotionButKeepsWorldMotionAndAnchorChanges() {
+		var id = UUID.randomUUID();
+		var entity = new LcAnchorReference(LcAnchorReference.Kind.ENTITY, UUID.randomUUID(), 17, null, null);
+		var world = new LcAnchorReference(LcAnchorReference.Kind.WORLD, null, 0, null, null);
+		var identity = LcTransform.identity();
+		var moved = new LcTransform(new Vec3(2, 0, 0), identity.rotation(), identity.scale());
+		var initial = new LcAttachmentSnapshot(id, entity, identity, identity, null, 0, false, identity);
+		var derivedMove = new LcAttachmentSnapshot(id, entity, identity, moved, null, 0, false, identity);
+		var switched = new LcAttachmentSnapshot(id, world, identity, moved, null, 1, true, identity);
+		var worldMove = new LcAttachmentSnapshot(id, world, identity, identity, null, 1, true, identity);
+		assertTrue(derivedMove.sameVisualState(initial));
+		assertFalse(switched.sameVisualState(derivedMove));
+		assertFalse(worldMove.sameVisualState(switched));
 	}
 
 	@Test

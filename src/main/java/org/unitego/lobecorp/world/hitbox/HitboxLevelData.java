@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 
 import java.util.Collection;
@@ -14,6 +15,8 @@ public class HitboxLevelData {
 	private final Map<Integer, ClientEntry> clientEntries = new LinkedHashMap<>();
 	private final Map<Integer, HitboxBindingPayload> clientBindings = new LinkedHashMap<>();
 	private int nextId = 1;
+	private boolean clientDebugEnabled;
+	private @Nullable Integer pendingDebugRequest;
 
 	protected int add(HitboxInstance instance) {
 		int id = nextId++;
@@ -34,12 +37,33 @@ public class HitboxLevelData {
 		return instances.values();
 	}
 
+	public void awaitClientDebugReset(int requestId) {
+		clearClientDebug();
+		pendingDebugRequest = requestId;
+	}
+
+	public void acceptClientDebugReset(int requestId) {
+		if (pendingDebugRequest != null && pendingDebugRequest == requestId) {
+			clearClientDebug();
+			clientDebugEnabled = true;
+		}
+	}
+
+	public void clearClientDebug() {
+		pendingDebugRequest = null;
+		clientDebugEnabled = false;
+		clientEntries.clear();
+		clientBindings.clear();
+	}
+
 	/// 新建或覆盖客户端可见快照。
 	///
 	/// @param snapshot 最新服务端快照
 	/// @param gameTime 客户端收到快照时的游戏时间
 	public void upsertClient(HitboxSnapshot snapshot, long gameTime) {
-		clientEntries.put(snapshot.id(), new ClientEntry(snapshot, gameTime));
+		if (clientDebugEnabled) {
+			clientEntries.put(snapshot.id(), new ClientEntry(snapshot, gameTime));
+		}
 	}
 
 	/// 移除客户端可见实例。
@@ -67,7 +91,9 @@ public class HitboxLevelData {
 	}
 
 	public void bindClient(HitboxBindingPayload binding) {
-		clientBindings.put(binding.id(), binding);
+		if (clientDebugEnabled) {
+			clientBindings.put(binding.id(), binding);
+		}
 	}
 
 	public Collection<HitboxBindingPayload> clientBindings() {

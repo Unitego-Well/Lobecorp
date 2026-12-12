@@ -9,6 +9,7 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
+import org.unitego.lobecorp.client.conductor.ConductorControls;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 
 import java.util.*;
@@ -17,6 +18,9 @@ import static org.unitego.lobecorp.client.conductor.hud.ConductorHudTheme.*;
 
 /// 指挥家 HUD 的虚拟列表、卡片复用与短时动画状态。
 public class ConductorHudCards {
+	private static final Set<String> REQUIRES_CONTROL = Set.of(ConductorHudLayout.MOVE, ConductorHudLayout.ATTACK,
+			ConductorHudLayout.STOP, ConductorHudLayout.RELEASE, ConductorHudLayout.ATTACK_MODE,
+			ConductorHudLayout.BEHAVIOR_MODE, ConductorHudLayout.ACTIVITY_MODE);
 	private final ConductorHudModel model;
 	private final ConductorHudLayout layout;
 	private final Map<String, Button> cardPool = new LinkedHashMap<>();
@@ -46,6 +50,24 @@ public class ConductorHudCards {
 
 	public Map<String, String> skillIds() {
 		return skillIds;
+	}
+
+	boolean isDisabled(String id) {
+		if (ConductorHudLayout.ASSIGN.equals(id)) {
+			return ConductorControls.selected().isEmpty();
+		}
+
+		if (REQUIRES_CONTROL.contains(id)) {
+			return !ConductorControls.hasControlledSelection();
+		}
+
+		String skill = skillIds.get(id);
+		if (skill == null) {
+			return false;
+		}
+
+		var ability = Identifier.parse(skill);
+		return ConductorControls.skillUnits(model.focused()).stream().noneMatch(member -> ConductorClient.hasAbility(member, ability));
 	}
 
 	public int selectedColumns() {

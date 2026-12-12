@@ -63,8 +63,6 @@ public class LobecorpBenchProvider implements BenchServerProvider, BenchClientPr
 				Set.of("client", "photon", "contracts"), Duration.ofSeconds(600)), _ -> new PhotonGlobalContractScenario());
 		registrar.register(new ScenarioDescriptor(PhotonBridgeContractScenario.ID, "标准MCP导出与关闭契约",
 				Set.of("client", "photon", "bridge", "logic"), Duration.ofSeconds(600)), _ -> new PhotonBridgeContractScenario());
-		registrar.register(new ScenarioDescriptor(PhotonWorkspaceContractScenario.ID, "组合状态、依赖与冻结回读契约",
-				Set.of("client", "photon", "workspace", "logic"), Duration.ofSeconds(600)), _ -> new PhotonWorkspaceContractScenario());
 		registrar.register(new ScenarioDescriptor(PhotonLogicRegressionScenario.ID, "Photon独立逻辑回归",
 				Set.of("client", "photon", "logic"), Duration.ofSeconds(360)), _ -> new PhotonLogicRegressionScenario());
 		registrar.register(new ScenarioDescriptor(PhotonWorkspaceReviewScenario.ID, "工作区审查：自然排空、子池退休与文件导出",

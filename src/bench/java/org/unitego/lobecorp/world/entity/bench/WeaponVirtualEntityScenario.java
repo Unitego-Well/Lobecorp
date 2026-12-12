@@ -114,7 +114,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 			}
 
 			VirtualEntities.add(spike);
-			spike.applySnapshot(spike.transform(), level.getGameTime() - 7, 10, null, null);
+			spike.applySnapshot(spike.transform(), level.getGameTime() - 7, 10);
 			var changed = new WeaponDamageTypes(List.of(LcDamageType.SPIRIT), WeaponDamageTypes.Selection.FIXED);
 			original.set(LcDataComponents.WEAPON_DAMAGE_TYPES, changed);
 			var replacement = weapon.getDefaultInstance();
@@ -211,7 +211,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		if (!owned.getFirst().isRemoved()) {
 			throw new AssertionError("Virtual entity did not expire");
 		}
-		Lobecorp.LOGGER.info("武器虚拟实体场景完成，登记 {} 件、技能入口 {} 个、原版入口 {} 个", index, skillEntries, nativeEntries);
+		Lobecorp.LOGGER.info("Weapon virtual entity scenario complete: {} registered weapons, {} skill entries, {} vanilla entries", index, skillEntries, nativeEntries);
 	}
 
 	@Override

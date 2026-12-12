@@ -5,7 +5,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.config.server.HordeConfig;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
 import org.unitego.lobecorp.world.horde.HordeInstance;
@@ -115,15 +114,6 @@ public class HordeSync {
 		header.putBoolean("reset", subscription.reset);
 		header.putInt("scope_first", first);
 		header.putInt("scope_last", last);
-		var profile = Hordes.profile(event.profile());
-		if (profile != null) {
-			header.putString("model", profile.visuals().model().toString());
-			header.putString("animation", profile.visuals().animation().toString());
-			header.putString("run", profile.visuals().runAnimation());
-			header.putString("texture", profile.visuals().texture().toString());
-			header.putDouble("light_probe_height", profile.dimensions().eyeHeight());
-			header.putDouble("entity_height", profile.dimensions().height());
-		}
 		// 低预算先减少粗略锚点，范围和端点仍在首包中。
 		if (subscription.reset) {
 			int intervals = 8;

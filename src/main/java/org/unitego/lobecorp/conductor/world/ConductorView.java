@@ -61,6 +61,11 @@ public class ConductorView {
 		return state != null && valid(player, state) ? state.position : null;
 	}
 
+	public static boolean observes(ServerPlayer player, Vec3 point) {
+		return position(player) != null && player.getChunkTrackingView() instanceof ConductorChunkTrackingView view
+				&& view.camera().contains(ChunkPos.containing(BlockPos.containing(point)));
+	}
+
 	public static void observeAbilities(ServerPlayer player, ConductorData data, List<UUID> units) {
 		State state = data.runtime.views.get(player.getUUID());
 		if (state != null && valid(player, state)) {

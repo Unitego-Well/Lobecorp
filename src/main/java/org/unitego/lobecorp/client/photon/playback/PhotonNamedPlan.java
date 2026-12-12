@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonCallTrack;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTimelineTrack;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
@@ -31,6 +32,7 @@ public class PhotonNamedPlan {
 	final Timeline timeline;
 	final List<Track> leaves;
 	final List<Property> properties;
+	private final Map<Property, String> autoEnablePaths;
 	final double authoredDuration;
 	final int unusedBindings;
 	private final List<PhotonChildTrack> childTracks;
@@ -71,7 +73,7 @@ public class PhotonNamedPlan {
 			if (track instanceof AnimationTrack animation) {
 				staticDescriptions = collectAnimationProperties(runtime, definition, template, animation, staticDescriptions, prepared);
 			} else if (track instanceof PhotonCallTrack && !projectPreview || !(track instanceof ActivatorTrack || track instanceof ControlTrack
-					|| track instanceof PhotonChildTrack
+					|| track instanceof PhotonChildTrack || track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SpeedTrack || track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack)) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			} else if (track instanceof PhotonChildTrack child) {
@@ -88,6 +90,7 @@ public class PhotonNamedPlan {
 		}
 
 		properties = List.copyOf(prepared);
+		autoEnablePaths = definition.autoEnableModules() ? indexAutoEnablePaths(properties) : Map.of();
 		childTracks = List.copyOf(preparedChildTracks);
 		speedTracks = List.copyOf(preparedSpeedTracks);
 		signalTracks = List.copyOf(preparedSignalTracks);
@@ -100,6 +103,43 @@ public class PhotonNamedPlan {
 
 	public static long trackDecodeCount() {
 		return TRACK_DECODES.get();
+	}
+
+	@Nullable String autoEnablePath(Property property) {
+		return autoEnablePaths.isEmpty() ? null : autoEnablePaths.get(property);
+	}
+
+	private static Map<Property, String> indexAutoEnablePaths(List<Property> properties) {
+		var explicit = new IdentityHashMap<FXObject, Set<String>>();
+		for (var property : properties) {
+			String path = property.value().type().path();
+			if (path.endsWith(".enable")) {
+				explicit.computeIfAbsent(property.target(), _ -> new HashSet<>()).add(path);
+			}
+		}
+
+		var paths = new IdentityHashMap<Property, String>();
+		for (var property : properties) {
+			var path = moduleEnablePath(property.value().type().path(), explicit.getOrDefault(property.target(), Set.of()));
+			if (path != null) {
+				paths.put(property, path);
+			}
+		}
+		return paths;
+	}
+
+	static @Nullable String moduleEnablePath(String path, Set<String> explicit) {
+		if (!path.startsWith("config.") || path.endsWith(".enable")) {
+			return null;
+		}
+
+		int end = path.indexOf('.', "config.".length());
+		if (end < 0) {
+			return null;
+		}
+
+		String enable = path.substring(0, end) + ".enable";
+		return explicit.contains(enable) ? null : enable;
 	}
 
 	private static boolean collectAnimationProperties(FXRuntime runtime, Definition definition, @Nullable Template template,
@@ -152,6 +192,16 @@ public class PhotonNamedPlan {
 
 	private static int countUnusedBindings(FXRuntime runtime, Definition definition, @Nullable Template template,
 	                                       List<Property> properties, boolean staticUsed) {
+		if (definition.bindings().isEmpty()) {
+			return 0;
+		}
+
+		var usedKeys = staticUsed ? template.usedKeys : new HashSet<BindingKey>();
+		if (!staticUsed) {
+			for (var property : properties) {
+				usedKeys.add(new BindingKey(property.target().id(), property.value().type().key()));
+			}
+		}
 		int unused = 0;
 
 		for (var binding : definition.bindings()) {
@@ -159,12 +209,7 @@ public class PhotonNamedPlan {
 				throw new IllegalArgumentException("命名绑定对象引用失效：" + binding.target());
 			}
 
-			boolean used = staticUsed
-					? template.usedKeys.contains(new BindingKey(binding.target(), binding.property()))
-					: properties.stream().anyMatch(property -> property.target().id().equals(binding.target())
-					&& property.value().type().key().equals(binding.property()));
-
-			if (!used) {
+			if (!usedKeys.contains(new BindingKey(binding.target(), binding.property()))) {
 				boolean known = target.getFXObjectType().animatableProperties(target).stream()
 						.anyMatch(type -> type.key().equals(binding.property()));
 
@@ -229,6 +274,7 @@ public class PhotonNamedPlan {
 		for (var track : timeline.leafTracks(false)) {
 			if (!track.mute() && (track instanceof PhotonCallTrack || !(track instanceof AnimationTrack || track instanceof ActivatorTrack
 					|| track instanceof ControlTrack || track instanceof SpeedTrack || track instanceof PhotonChildTrack
+					|| track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack))) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			}

@@ -1,8 +1,14 @@
 package org.unitego.lobecorp.client.hud;
 
 import net.minecraft.resources.Identifier;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.host.HudFrame;
 import org.unitego.lobecorp.client.hud.host.HudSession;
 import org.unitego.lobecorp.client.hud.host.IHudHost;
@@ -113,10 +119,12 @@ public class HudTextureLayerManagerTest {
 		var next = new ArrayList<>(List.of(first, second));
 		manager.register(id, () -> true, next::removeFirst);
 
-		assertThrows(IllegalStateException.class,
-				() -> manager.renderForSession(id, frame(), session(level, player)));
+		manager.renderForSession(id, frame(), session(level, player));
 		assertTrue(first.released > 0);
 
+		manager.renderForSession(id, frame(), session(level, player));
+		assertEquals(0, second.rendered);
+		manager.setTemporarilyHidden(id, false);
 		manager.renderForSession(id, frame(), session(level, player));
 		assertEquals(1, second.rendered);
 	}
@@ -159,8 +167,7 @@ public class HudTextureLayerManagerTest {
 		manager.setTemporarilyHidden(id, true);
 		manager.setTemporarilyHidden(secondId, true);
 
-		assertThrows(IllegalStateException.class,
-				() -> manager.renderForSession(id, frame(), session(level, secondPlayer)));
+		manager.renderForSession(id, frame(), session(level, secondPlayer));
 		assertEquals(1, firstHosts.getFirst().released);
 		assertEquals(1, secondHosts.getFirst().released);
 
@@ -208,18 +215,36 @@ public class HudTextureLayerManagerTest {
 	public void clearActionFailureStillClearsOtherEntriesAndKeepsOriginalException() {
 		var failOnce = new boolean[]{true};
 		var otherCleared = new int[]{0};
+		var cleanupFailure = new IllegalStateException("清理回调失败");
 		var secondId = id.withSuffix("_second");
 		manager.register(id, () -> true, TestHost::new, () -> {
 			if (failOnce[0]) {
 				failOnce[0] = false;
-				throw new IllegalStateException("清理回调失败");
+				throw cleanupFailure;
 			}
 		});
 		manager.register(secondId, () -> true, TestHost::new, () -> otherCleared[0]++);
 
-		var thrown = assertThrows(IllegalStateException.class, manager::clear);
-		assertEquals("清理回调失败", thrown.getMessage());
-		assertEquals(1, otherCleared[0]);
+		var logger = assertInstanceOf(Logger.class, LogManager.getLogger(Lobecorp.LOGGER.getName()));
+		var failures = new ArrayList<Throwable>();
+		var appender = new AbstractAppender("hud-cleanup-test", null, null, true, Property.EMPTY_ARRAY) {
+			@Override
+			public void append(LogEvent event) {
+				if (event.getThrown() != null) {
+					failures.add(event.getThrown());
+				}
+			}
+		};
+		appender.start();
+		logger.addAppender(appender);
+		try {
+			manager.clear();
+			assertTrue(failures.contains(cleanupFailure));
+			assertEquals(1, otherCleared[0]);
+		} finally {
+			logger.removeAppender(appender);
+			appender.stop();
+		}
 	}
 
 	@Test
@@ -280,7 +305,8 @@ public class HudTextureLayerManagerTest {
 		manager.setTemporarilyHidden(id, true);
 
 		failOnClear[0] = true;
-		assertThrows(IllegalStateException.class, () -> manager.clear(id));
+		manager.clear(id);
+		assertEquals(1, host.released);
 		failOnClear[0] = false;
 
 		manager.renderForSession(id, frame(), session(level, player));

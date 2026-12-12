@@ -75,7 +75,7 @@ public class LcPlayerAnimationMixer {
 	                                             @Nullable LayerState previous, double tick, Set<String> changedItemBones) {
 		var live = inputs.stream().filter(input -> !input.stopped() && input.policy().weight() > 0).toList();
 		var playbacks = live.stream().map(Input::playback).toList();
-		boolean same = previous != null && previous.playbacks().equals(playbacks);
+		boolean same = previous != null && samePlaybacks(previous.playbacks(), playbacks);
 		var transition = same ? previous.transition() : begin(reference, inputs, playbacks, previous, tick);
 		if (transition == null) {
 			return null;
@@ -123,8 +123,8 @@ public class LcPlayerAnimationMixer {
 		}
 
 		var before = previous == null ? List.<Playback>of() : previous.playbacks();
-		var entries = next.stream().filter(playback -> !before.contains(playback)).toList();
-		var exits = before.stream().filter(playback -> !next.contains(playback)).toList();
+		var entries = next.stream().filter(playback -> !containsActive(before, playback)).toList();
+		var exits = before.stream().filter(playback -> !containsActive(next, playback)).toList();
 		var origin = previous == null ? LcPlayerPoseContribution.identity()
 				: previous.displayed().freezeDisplayed(previous.base(), previous.pose(), reference);
 		boolean arms = previous != null && previous.firstPerson();
@@ -160,6 +160,28 @@ public class LcPlayerAnimationMixer {
 				tails.stream().anyMatch(input -> input.playback().firstPerson()));
 	}
 
+	private static boolean samePlaybacks(List<Playback> previous, List<Playback> current) {
+		if (previous.size() != current.size()) {
+			return false;
+		}
+
+		for (int index = 0; index < previous.size(); index++) {
+			if (!previous.get(index).sameActive(current.get(index))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean containsActive(List<Playback> playbacks, Playback target) {
+		for (var playback : playbacks) {
+			if (playback.sameActive(target)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public record Input(UUID id, long revision, boolean stopped, double fadeInProgress, double fadeOutProgress,
 	                    LcPlayerModelPose pose, LcPlayerAnimationPolicy policy, Map<String, Set<Channel>> channels,
 	                    Map<String, Double> boneWeights) {
@@ -174,6 +196,18 @@ public class LcPlayerAnimationMixer {
 
 	private record Playback(UUID id, long revision, LcAnimationTransitionSettings settings,
 	                        Map<String, Set<Channel>> channels, boolean firstPerson) {
+		private boolean sameActive(Playback other) {
+			return id.equals(other.id)
+					&& revision == other.revision
+					&& firstPerson == other.firstPerson
+					&& channels.equals(other.channels)
+					&& settings.fadeInTicks() == other.settings.fadeInTicks()
+					&& settings.fadeInTransitionMode() == other.settings.fadeInTransitionMode()
+					&& settings.fadeInRotationTransitionMode() == other.settings.fadeInRotationTransitionMode()
+					&& settings.animationTransitionMode() == other.settings.animationTransitionMode()
+					&& settings.rotationTransitionMode() == other.settings.rotationTransitionMode()
+					&& settings.blendType() == other.settings.blendType();
+		}
 	}
 
 	private record LayerTransition(LcPlayerPoseContribution origin, double startedTick, int ticks,

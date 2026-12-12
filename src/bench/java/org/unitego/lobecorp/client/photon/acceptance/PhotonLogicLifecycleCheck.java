@@ -13,7 +13,6 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Readiness;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler;
 
 import java.util.*;
@@ -37,7 +36,6 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 	private CompletableFuture<SourceKey> successorFuture;
 	private CompletableFuture<SourceKey> barrierWaiter;
 	private CompletableFuture<Void> reloadFuture;
-	private SourceKey exported;
 	private volatile boolean workerObserved;
 	private boolean actionApplied;
 	private boolean callbackConsumed;
@@ -170,15 +168,13 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 			}
 			check.accept("lifecycle.initial.futures", authorFuture.join().equals(author)
 					&& previewFuture.join().equals(preview));
-			exported = new SourceKey(PhotonOwnedLaser.ID, SourceKind.EXPORTED_FX,
-					PhotonOwnedEffectResources.resourceRevision());
-			if (!ready(author) || !ready(preview) || !ready(exported)) {
+			if (!ready(author) || !ready(preview)) {
 				return false;
 			}
 			var stamp = PhotonOwnedEffectAssets.deviceIdentity();
 			PhotonOwnedEffectAssets.invalidateDeviceResources();
 			check.accept("lifecycle.global.stamp_changed", !stamp.equals(PhotonOwnedEffectAssets.deviceIdentity()));
-			for (var source : List.of(author, preview, exported)) {
+			for (var source : List.of(author, preview)) {
 				check.accept("lifecycle.global.pending." + source.kind(), PhotonOwnedEffectAssets.devicePending(source));
 			}
 			PhotonOwnedEffectResources.markDeviceDirty();
@@ -198,10 +194,10 @@ public class PhotonLogicLifecycleCheck implements AutoCloseable {
 				return false;
 			}
 
-			if (!ready(author) || !ready(preview) || !ready(exported)) {
+			if (!ready(author) || !ready(preview)) {
 				return false;
 			}
-			for (var source : List.of(author, preview, exported)) {
+			for (var source : List.of(author, preview)) {
 				check.accept("lifecycle.global.recovered." + source.kind(),
 						PhotonOwnedEffectAssets.prepared(source));
 			}

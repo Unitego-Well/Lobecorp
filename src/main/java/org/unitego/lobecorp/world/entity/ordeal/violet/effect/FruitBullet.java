@@ -87,7 +87,7 @@ public class FruitBullet extends DynamicVirtualEntity {
 				target -> owner != null && target instanceof LivingEntity && CombatUtil.canTarget(owner, target));
 		if (contact instanceof EntityHitResult hit && level instanceof ServerLevel server && owner != null) {
 			var template = new HitboxTemplate(new SphereSize(COLLISION_RADIUS), target -> target == hit.getEntity(),
-					context -> context.target() instanceof LivingEntity target && VioletDamageEffects.damage(owner, target, DAMAGE));
+					context -> context.target() instanceof LivingEntity target && VioletDamageEffects.damage(owner, target, DAMAGE, context));
 			var hitbox = HitboxManager.create(template, server, hit.getLocation(), 1);
 			hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 			hitbox.activate();

@@ -2,11 +2,13 @@ package org.unitego.lobecorp.world.entity.skill.weapon;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.LcDamageType;
@@ -17,7 +19,8 @@ import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
-import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
@@ -35,6 +38,9 @@ import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
+import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
+
+import java.util.List;
 
 public class LoveAndHateAttack {
 	private static final TypedDataKey<Playback> PLAYBACK = TypedDataKey.create();
@@ -47,6 +53,8 @@ public class LoveAndHateAttack {
 	private static final int STAFF_TO_PISTOL_LENGTH = 180;
 	private static final int SECOND_RECOVERY_END_TICK = 21;
 	private static final float STAR_SPREAD_DEGREES = 22.5F;
+	private static final List<LcDamageType> STAR_COLOR_PRIORITY = List.of(
+			LcDamageType.THE_SOUL, LcDamageType.EROSION, LcDamageType.SPIRIT, LcDamageType.PHYSICS);
 	/// 右键基准攻速下同一目标的命中间隔，单位为游戏刻。
 	private static final int SPECIAL_HIT_INTERVAL = 2;
 
@@ -127,13 +135,11 @@ public class LoveAndHateAttack {
 						return false;
 					}
 
-					var damage = player.damageSources().playerAttack(player);
-					damage.lobecorp$setLcDamageType(LcDamageType.PHYSICS);
-					damage.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-					damage.addBypassesCooldow();
+					var damage = LcDamageTypes.source(level, LcDamageTypes.PLAYER_SKILL_PHYSICS, player, player);
+					damage.lobecorp$setWeaponAttribution(source.stack());
 					float amount = EgoWeaponUtil.modifiedDamage(player, source.weapon(), source.stack(),
 							HandAttackAttributeUtil.damage(player, source.hand()));
-					return DamageParticles.hurtAt(level, target, damage.lobecorp$forHitbox(context.position(), true),
+					return DamageParticles.hurtAt(level, target, context.damageSource(damage),
 							amount, context.position(), true);
 				}, HitboxPurpose.MELEE);
 		var hitbox = HitboxManager.create(template, level, player.position(), remainingTicks(motion.hitEnd, 0, rate) + 2, runtime);
@@ -164,11 +170,29 @@ public class LoveAndHateAttack {
 		double side = bounds.getXsize() * (arm == HumanoidArm.LEFT ? 0.5 : -0.5);
 		var origin = bounds.getCenter().add(new Vec3(side, 0, 0).yRot(-yaw * Mth.DEG_TO_RAD));
 		float pitch = EntityFacingUtil.headPitch(player);
-		LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount);
+		LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount,
+				resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
 		if (playback.motion == Motion.SPECIAL) {
-			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch - STAR_SPREAD_DEGREES, yaw), amount);
-			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch + STAR_SPREAD_DEGREES, yaw), amount);
+			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch - STAR_SPREAD_DEGREES, yaw), amount,
+					resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
+			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch + STAR_SPREAD_DEGREES, yaw), amount,
+					resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
 		}
+	}
+
+	public static LcDamageType resolveStarColor(@Nullable WeaponDamageTypes types, RandomSource random) {
+		if (types == null) {
+			return LcDamageType.PHYSICS;
+		}
+
+		var colors = types.select(random);
+		for (var color : STAR_COLOR_PRIORITY) {
+			if (colors.contains(color)) {
+				return color;
+			}
+		}
+
+		return colors.getFirst();
 	}
 
 	private static void finish(EntitySkillRuntime<Player> runtime) {

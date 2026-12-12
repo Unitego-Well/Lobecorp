@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,7 +18,6 @@ import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxShapeType;
 import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
 
 import java.util.UUID;
@@ -39,8 +39,8 @@ public record HitboxBindingPayload(ResourceKey<Level> dimension, int id, UUID an
 			var position = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
 			var rotation = new Quaternionf(buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
 			var scale = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
-			var size = HitboxSnapshot.decodeSize(buffer, HitboxShapeType.values()[buffer.readVarInt()]);
-			var purpose = HitboxPurpose.values()[buffer.readVarInt()];
+			var size = HitboxSnapshot.decodeSize(buffer, LcWireEnums.HITBOX_SHAPE.read(buffer));
+			var purpose = LcWireEnums.HITBOX_PURPOSE.read(buffer);
 			return new HitboxBindingPayload(dimension, id, animationId, bone, locator, new LcTransform(position, rotation, scale),
 					size, purpose, buffer.readDouble(), buffer.readDouble(), buffer.readBoolean());
 		}
@@ -68,9 +68,9 @@ public record HitboxBindingPayload(ResourceKey<Level> dimension, int id, UUID an
 			buffer.writeDouble(scale.x);
 			buffer.writeDouble(scale.y);
 			buffer.writeDouble(scale.z);
-			buffer.writeVarInt(payload.size().type().ordinal());
+			LcWireEnums.HITBOX_SHAPE.write(buffer, payload.size().type());
 			HitboxSnapshot.encodeSize(buffer, payload.size());
-			buffer.writeVarInt(payload.purpose().ordinal());
+			LcWireEnums.HITBOX_PURPOSE.write(buffer, payload.purpose());
 			buffer.writeDouble(payload.startSeconds());
 			buffer.writeDouble(payload.endSeconds());
 			buffer.writeBoolean(payload.scaleWithBone());

@@ -16,6 +16,7 @@ import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -249,9 +250,7 @@ public class LcServerAnimations {
 	}
 
 	public static List<ServerLevel> prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		var unloaded = LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level)).toList();
+		var unloaded = ServerLevelUtil.unloadedLevels(server, LEVELS.keySet());
 		cleanAll(unloaded, LcServerAnimations::clear);
 		return unloaded;
 	}
@@ -305,7 +304,7 @@ public class LcServerAnimations {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画启动回调失败，已终止该次播放：{}", instance.id(), exception);
+			Lobecorp.LOGGER.warn("Animation start callback failed; playback stopped: {}", instance.id(), exception);
 		}
 	}
 
@@ -315,7 +314,7 @@ public class LcServerAnimations {
 			try {
 				cleanup.accept(value);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画清理回调失败", exception);
+				Lobecorp.LOGGER.warn("Animation cleanup callback failed", exception);
 			}
 		}
 	}
@@ -340,7 +339,7 @@ public class LcServerAnimations {
 				failure.addSuppressed(cleanup);
 			}
 
-			Lobecorp.LOGGER.warn("动画快照生成失败，已移除该次播放：{}", instance.id(), failure);
+			Lobecorp.LOGGER.warn("Failed to create animation snapshot; playback removed: {}", instance.id(), failure);
 			return null;
 		}
 	}

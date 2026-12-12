@@ -26,6 +26,7 @@ import org.unitego.lobecorp.util.photon.playback.PhotonNamedCodecUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonPlaybackTagUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonProjectPreviewUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonSpawnConfigUtil;
+import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.io.File;
 import java.io.IOException;
@@ -109,7 +110,8 @@ public class PhotonEditorProjectGuardUtil {
 			}
 		}
 
-		return containsTag(data.timeline().serializeNBT(Platform.getFrozenRegistry()));
+		return !PhotonSectionContract.problem(data.timeline()).isEmpty()
+				|| containsTag(data.timeline().serializeNBT(Platform.getFrozenRegistry()));
 	}
 
 	public static boolean containsFileExtensions(File file) {
@@ -251,6 +253,16 @@ public class PhotonEditorProjectGuardUtil {
 		}
 
 		if (tag instanceof CompoundTag compound) {
+			if (compound.contains("fxObjects") && compound.get("timeline") instanceof CompoundTag timeline
+					&& (timeline.contains("sections") || timeline.contains("release"))) {
+				try {
+					if (!PhotonSectionContract.problem(timeline, Platform.getFrozenRegistry()).isEmpty()) {
+						return true;
+					}
+				} catch (RuntimeException invalid) {
+					return true;
+				}
+			}
 			var type = compound.getStringOr("type", "");
 			if (type.equals("lobecorp_animation_controller")) {
 				return requiresNamedAdapter(compound, depth);
@@ -275,6 +287,17 @@ public class PhotonEditorProjectGuardUtil {
 			if (type.equals("activator") && compound.get("data") instanceof CompoundTag data
 					&& data.contains(PhotonActivationOptions.TAG)) {
 				return requiresActivationAdapter(compound, data, depth);
+			}
+			if (type.equals("lobecorp_particlestorm")) {
+				if (!(compound.get("data") instanceof CompoundTag data)) {
+					return true;
+				}
+				try {
+					PhotonPlaybackTagUtil.validateNativeTrack(data);
+					return containsTag(data, depth + 1, projectTest);
+				} catch (IllegalArgumentException invalid) {
+					return true;
+				}
 			}
 			if (type.equals("lobecorp_child_animation")
 					|| projectTest && type.equals("lobecorp_animation_call")) {
@@ -464,7 +487,7 @@ public class PhotonEditorProjectGuardUtil {
 		}
 
 		boolean supported = Set.of("activator", "control", "animation", "speed", "signal", "audio", "post_process",
-				"lobecorp_child_animation", "lobecorp_model_animation").contains(type)
+				"lobecorp_child_animation", "lobecorp_model_animation", "lobecorp_particlestorm").contains(type)
 				|| projectTest && type.equals("lobecorp_animation_call");
 		return !supported || containsTag(track, depth, projectTest);
 	}

@@ -69,18 +69,18 @@ public class SoulRecoveryChecks {
 		shielded = spawn(level, EntityType.PIG);
 		bossUnderFire = spawn(level, EntityType.WITHER);
 		require(!EntityUtil.isBoss(ordinary) && EntityUtil.isBoss(boss) && EntityUtil.isBoss(bossUnderFire),
-				"普通实体和首领使用真实标签判定");
+				"Regular mobs and bosses are classified by actual tags");
 		require(ResourceBreakUtil.state(boss).soulType().orElseThrow().value() == SoulTypes.FRACTURED_ECHO.get(),
-				"首领默认分配残响");
+				"Bosses receive Echo by default");
 
 		LcDamageUtil.setTheSoul(ordinary, 80);
 		ResourceBreaks.setSoulType(ordinary, SoulTypes.FRACTURED_ECHO);
 		LcDamageUtil.setTheSoul(ordinary, 0);
 		LcDamageUtil.setTheSoul(boss, 0);
-		checkWeakness(ordinary, "残响：耗尽时获得虚弱 I");
-		near(1.05F, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), "残响：耗尽时全伤害易伤 5%");
-		require(ordinary.hurtServer(level, ordinary.damageSources().generic(), 10), "残响：实际生命伤害命中");
-		near(39.5F, ordinary.getHealth(), "残响：10 点生命伤害放大为 10.5 点");
+		checkWeakness(ordinary, "Echo: depletion applies Weakness I");
+		near(1.05F, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), "Echo: depletion increases all damage taken by 5%");
+		require(ordinary.hurtServer(level, ordinary.damageSources().generic(), 10), "Echo: health damage hit was accepted");
+		near(39.5F, ordinary.getHealth(), "Echo: 10 health damage increases to 10.5");
 	}
 
 	public boolean advance(ServerLevel level) {
@@ -88,45 +88,45 @@ public class SoulRecoveryChecks {
 			case HIT_TICK -> applyHits(level);
 			// 在截止刻的前后各一刻读取，避免场景回调与实体 tick 在同刻的顺序影响断言。
 			case RECOVERY_DELAY - 1 -> {
-				expectResources(ordinary, 50, 0, "普通实体：满 10 秒前理智未恢复");
-				expectResources(boss, 50, 0, "首领：满常规资源等待前保持初值");
+				expectResources(ordinary, 50, 0, "Regular mob: rationality does not recover before 10 seconds");
+				expectResources(boss, 50, 0, "Boss: initial values persist until the normal resource delay expires");
 			}
 			case RECOVERY_DELAY + 1 -> {
-				expectResources(ordinary, 52, 0, "普通实体：理智恢复 1 + 100 × 1%");
-				expectResources(boss, 56, 0, "首领：理智恢复 1 + 100 × 5%");
+				expectResources(ordinary, 52, 0, "Regular mob: rationality recovers by 1 + 100 * 1%");
+				expectResources(boss, 56, 0, "Boss: rationality recovers by 1 + 100 * 5%");
 				checkPausedTargets(0, 0);
-				expectResources(shielded, 52, 51.8F, "护盾完全挡住资源伤害时，两项按期恢复");
+				expectResources(shielded, 52, 51.8F, "Both resources recover on schedule when the shield blocks all resource damage");
 				expectResources(bossUnderFire, bossRationalityAfterHit + 6, bossSoulAfterHit + 5,
-						"首领受到生命、理智和灵魂伤害后仍按期恢复两项资源");
+						"Boss recovers both resources on schedule after taking health, rationality, and soul damage");
 				LcDamageUtil.setRationality(ordinary, -5);
 			}
 			case HIT_TICK + RECOVERY_DELAY - 1 -> checkPausedTargets(0, 0);
 			case HIT_TICK + RECOVERY_DELAY + 1 -> checkPausedTargets(2, 1.8F);
 			case BOSS_DEPLETION_DELAY - 1 -> {
-				near(0, LcDamageUtil.getTheSoul(boss), "首领：30 秒耗尽等待尚未到期");
-				near(-5, LcDamageUtil.getRationality(ordinary), "负理智超过常规等待后仍无自然恢复");
+				near(0, LcDamageUtil.getTheSoul(boss), "Boss: 30-second depletion delay has not expired");
+				near(-5, LcDamageUtil.getRationality(ordinary), "Negative rationality does not recover naturally after the normal delay");
 				LcDamageUtil.setRationality(ordinary, 0);
 			}
 			case BOSS_DEPLETION_DELAY + 1 -> {
-				near(5, LcDamageUtil.getTheSoul(boss), "首领：30 秒后灵魂恢复 1 + 80 × 5%");
-				near(2, LcDamageUtil.getRationality(ordinary), "理智由其他来源恢复到零后可自然恢复");
-				near(0, LcDamageUtil.getTheSoul(ordinary), "普通实体：首领等待结束时仍未恢复灵魂");
+				near(5, LcDamageUtil.getTheSoul(boss), "Boss: soul recovers by 1 + 80 * 5% after 30 seconds");
+				near(2, LcDamageUtil.getRationality(ordinary), "Rationality can recover naturally after another source restores it to zero");
+				near(0, LcDamageUtil.getTheSoul(ordinary), "Regular mob: soul has not recovered when the boss delay ends");
 			}
 			case DEPLETION_DELAY - 1 -> {
-				near(0, LcDamageUtil.getTheSoul(ordinary), "普通实体：60 秒耗尽等待尚未到期");
-				checkWeakness(ordinary, "残响：耗尽期间持续维持虚弱 I");
+				near(0, LcDamageUtil.getTheSoul(ordinary), "Regular mob: 60-second depletion delay has not expired");
+				checkWeakness(ordinary, "Echo: Weakness I persists during depletion");
 			}
 			case DEPLETION_DELAY + 1 -> {
-				near(1.8F, LcDamageUtil.getTheSoul(ordinary), "普通实体：60 秒后灵魂恢复 1 + 80 × 1%");
-				checkWeakness(ordinary, "残响：部分回魂时仍维持虚弱 I");
+				near(1.8F, LcDamageUtil.getTheSoul(ordinary), "Regular mob: soul recovers by 1 + 80 * 1% after 60 seconds");
+				checkWeakness(ordinary, "Echo: Weakness I persists after partial soul recovery");
 				near(1.05F, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER),
-						"残响：部分回魂时仍有 5% 易伤");
+						"Echo: the 5% damage vulnerability persists after partial soul recovery");
 				LcDamageUtil.setTheSoul(ordinary, 80);
-				require(!ResourceBreakUtil.state(ordinary).soulBroken(), "残响：灵魂回满解除耗尽");
-				near(1, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), "残响：灵魂回满移除易伤");
+				require(!ResourceBreakUtil.state(ordinary).soulBroken(), "Echo: full soul recovery clears depletion");
+				near(1, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), "Echo: full soul recovery removes damage vulnerability");
 			}
 			case DEPLETION_DELAY + 4 -> {
-				require(!ordinary.hasEffect(MobEffects.WEAKNESS), "残响：灵魂回满后虚弱 I 到期");
+				require(!ordinary.hasEffect(MobEffects.WEAKNESS), "Echo: Weakness I expires after full soul recovery");
 				return true;
 			}
 		}
@@ -156,7 +156,7 @@ public class SoulRecoveryChecks {
 		target.setHealth(100);
 		LcDamageUtil.refreshResources(target);
 		targets.add(target);
-		require(level.addFreshEntity(target), "恢复测试实体入场");
+		require(level.addFreshEntity(target), "Recovery test entity spawned");
 		LcDamageUtil.setRationality(target, 50);
 		LcDamageUtil.setTheSoul(target, 50);
 		return target;
@@ -164,10 +164,10 @@ public class SoulRecoveryChecks {
 
 	private void applyHits(ServerLevel level) {
 		float health = healthTarget.getHealth();
-		require(healthTarget.hurtServer(level, healthTarget.damageSources().generic(), 4), "普通实体受到生命伤害");
-		near(health - 4, healthTarget.getHealth(), "生命伤害实际扣除");
-		require(spiritTarget.hurtServer(level, resourceHit(spiritTarget, LcDamageType.SPIRIT), 4), "普通实体受到理智伤害");
-		require(soulTarget.hurtServer(level, resourceHit(soulTarget, LcDamageType.THE_SOUL), 4), "普通实体受到灵魂伤害");
+		require(healthTarget.hurtServer(level, healthTarget.damageSources().generic(), 4), "Regular mob takes health damage");
+		near(health - 4, healthTarget.getHealth(), "Health damage reduces current health");
+		require(spiritTarget.hurtServer(level, resourceHit(spiritTarget, LcDamageType.SPIRIT), 4), "Regular mob takes rationality damage");
+		require(soulTarget.hurtServer(level, resourceHit(soulTarget, LcDamageType.THE_SOUL), 4), "Regular mob takes soul damage");
 		checkPausedTargets(0, 0);
 
 		shielded.addEffect(new MobEffectInstance(LcMobEffects.SOUL_ABSORPTION_SHIELD, 100));
@@ -175,20 +175,20 @@ public class SoulRecoveryChecks {
 		shielded.setData(LcAttachmentTypes.LC_SHIELDS, shields.with(LcDamageType.THE_SOUL, new LcShieldState.Pool(10, 10)));
 		shielded.hurtServer(level, resourceHit(shielded, LcDamageType.THE_SOUL), 4);
 		near(2, shielded.getData(LcAttachmentTypes.LC_SHIELDS).get(LcDamageType.THE_SOUL).amount(),
-				"护盾吸收了 8 点灵魂伤害");
-		expectResources(shielded, 50, 50, "护盾完全挡住资源伤害");
+				"Shield absorbs 8 soul damage");
+		expectResources(shielded, 50, 50, "Shield blocks all resource damage");
 
 		float bossHealth = bossUnderFire.getHealth();
 		require(bossUnderFire.hurtServer(level, bossUnderFire.damageSources().generic(), 4)
-				&& bossUnderFire.getHealth() < bossHealth, "首领实际损失生命");
+				&& bossUnderFire.getHealth() < bossHealth, "Boss loses health");
 		bossUnderFire.invulnerableTime = 0;
-		require(bossUnderFire.hurtServer(level, resourceHit(bossUnderFire, LcDamageType.SPIRIT), 4), "首领受到理智伤害");
+		require(bossUnderFire.hurtServer(level, resourceHit(bossUnderFire, LcDamageType.SPIRIT), 4), "Boss takes rationality damage");
 		bossUnderFire.invulnerableTime = 0;
-		require(bossUnderFire.hurtServer(level, resourceHit(bossUnderFire, LcDamageType.THE_SOUL), 4), "首领受到灵魂伤害");
+		require(bossUnderFire.hurtServer(level, resourceHit(bossUnderFire, LcDamageType.THE_SOUL), 4), "Boss takes soul damage");
 		bossRationalityAfterHit = LcDamageUtil.getRationality(bossUnderFire);
 		bossSoulAfterHit = LcDamageUtil.getTheSoul(bossUnderFire);
-		near(46, bossRationalityAfterHit, "首领实际损失理智");
-		near(42, bossSoulAfterHit, "首领实际损失灵魂");
+		near(46, bossRationalityAfterHit, "Boss loses rationality");
+		near(42, bossSoulAfterHit, "Boss loses soul");
 	}
 
 	private static DamageSource resourceHit(Mob target, LcDamageType type) {
@@ -198,14 +198,14 @@ public class SoulRecoveryChecks {
 	}
 
 	private void checkPausedTargets(float rationalityGain, float soulGain) {
-		expectResources(healthTarget, 50 + rationalityGain, 50 + soulGain, "生命伤害后两项恢复计时");
-		expectResources(spiritTarget, 46 + rationalityGain, 50 + soulGain, "理智伤害后两项恢复计时");
-		expectResources(soulTarget, 50 + rationalityGain, 42 + soulGain, "灵魂伤害后两项恢复计时");
+		expectResources(healthTarget, 50 + rationalityGain, 50 + soulGain, "Recovery timing for both resources after health damage");
+		expectResources(spiritTarget, 46 + rationalityGain, 50 + soulGain, "Recovery timing for both resources after rationality damage");
+		expectResources(soulTarget, 50 + rationalityGain, 42 + soulGain, "Recovery timing for both resources after soul damage");
 	}
 
 	private void expectResources(Mob target, float rationality, float soul, String label) {
-		near(rationality, LcDamageUtil.getRationality(target), label + "（理智）");
-		near(soul, LcDamageUtil.getTheSoul(target), label + "（灵魂）");
+		near(rationality, LcDamageUtil.getRationality(target), label + " (rationality)");
+		near(soul, LcDamageUtil.getTheSoul(target), label + " (soul)");
 	}
 
 	private void checkWeakness(Mob target, String label) {
@@ -214,7 +214,7 @@ public class SoulRecoveryChecks {
 	}
 
 	private void near(float expected, float actual, String label) {
-		require(Math.abs(expected - actual) < EPSILON, label + "，预期=" + expected + "，实际=" + actual);
+		require(Math.abs(expected - actual) < EPSILON, label + ", expected=" + expected + ", actual=" + actual);
 	}
 
 	private void require(boolean passed, String label) {
@@ -223,6 +223,6 @@ public class SoulRecoveryChecks {
 		}
 
 		checks++;
-		Lobecorp.LOGGER.info("灵魂恢复无头测试：{}", label);
+		Lobecorp.LOGGER.info("Headless soul recovery check: {}", label);
 	}
 }

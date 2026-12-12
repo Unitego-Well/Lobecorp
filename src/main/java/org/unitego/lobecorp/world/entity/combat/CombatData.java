@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.entity.combat;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -14,18 +15,18 @@ import java.util.*;
 public class CombatData extends SavedData {
 	public static final Codec<CombatData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.unboundedMap(Codec.STRING, Faction.CODEC).fieldOf("factions").forGetter(data -> data.factions),
-			Codec.unboundedMap(Codec.STRING, Affiliation.CODEC).fieldOf("affiliations").forGetter(data -> data.affiliations)
+			Codec.unboundedMap(UUIDUtil.STRING_CODEC, Affiliation.CODEC).fieldOf("affiliations").forGetter(data -> data.affiliations)
 	).apply(instance, CombatData::new));
 	private static final SavedDataType<CombatData> TYPE =
 			new SavedDataType<>(Lobecorp.id("combat_relations"), CombatData::new, CODEC);
 	private final Map<String, Faction> factions;
-	private final Map<String, Affiliation> affiliations;
+	private final Map<UUID, Affiliation> affiliations;
 
 	public CombatData() {
 		this(Map.of(), Map.of());
 	}
 
-	private CombatData(Map<String, Faction> factions, Map<String, Affiliation> affiliations) {
+	private CombatData(Map<String, Faction> factions, Map<UUID, Affiliation> affiliations) {
 		this.factions = new HashMap<>(factions);
 		this.affiliations = new HashMap<>(affiliations);
 	}
@@ -46,7 +47,7 @@ public class CombatData extends SavedData {
 	}
 
 	public @Nullable Affiliation affiliation(UUID entity) {
-		return affiliations.get(entity.toString());
+		return affiliations.get(entity);
 	}
 
 	public void assign(UUID entity, String faction, String group) {
@@ -55,35 +56,46 @@ public class CombatData extends SavedData {
 		}
 
 		var next = new Affiliation(faction, group);
-		if (!next.equals(affiliations.put(entity.toString(), next))) {
+		if (!next.equals(affiliations.put(entity, next))) {
 			setDirty();
 		}
 	}
 
 	public void remove(UUID entity) {
-		if (affiliations.remove(entity.toString()) != null) {
+		if (affiliations.remove(entity) != null) {
 			setDirty();
 		}
 	}
 
 	public boolean allied(UUID first, UUID second) {
 		Affiliation left = affiliation(first);
+		if (left == null) {
+			return false;
+		}
+
 		Affiliation right = affiliation(second);
-		return left != null && right != null && left.faction().equals(right.faction());
+		return right != null && left.faction().equals(right.faction());
 	}
 
 	public boolean sameGroup(UUID first, UUID second) {
 		Affiliation left = affiliation(first);
+		if (left == null || left.group().isEmpty()) {
+			return false;
+		}
+
 		Affiliation right = affiliation(second);
-		return left != null && right != null && !left.group().isEmpty()
-				&& left.faction().equals(right.faction()) && left.group().equals(right.group());
+		return left.equals(right);
 	}
 
 	public boolean enemies(UUID first, UUID second) {
 		Affiliation left = affiliation(first);
-		Affiliation right = affiliation(second);
 		Faction faction = left == null ? null : faction(left.faction());
-		return faction != null && right != null && faction.enemies().contains(right.faction());
+		if (faction == null || faction.enemies().isEmpty()) {
+			return false;
+		}
+
+		Affiliation right = affiliation(second);
+		return right != null && faction.enemies().contains(right.faction());
 	}
 
 	public record Faction(Set<String> enemies) {

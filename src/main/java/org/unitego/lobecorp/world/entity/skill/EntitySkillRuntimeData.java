@@ -87,7 +87,7 @@ public class EntitySkillRuntimeData {
 			}
 			if (!effects.isEmpty()) {
 				effects.clear();
-				Lobecorp.LOGGER.warn("技能即时效果达到每实体单刻处理上限");
+				Lobecorp.LOGGER.warn("Immediate skill effects reached the processing limit per entity per tick");
 			}
 		} finally {
 			dispatching = false;

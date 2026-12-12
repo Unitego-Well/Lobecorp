@@ -8,6 +8,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.unitego.lobecorp.generator.lang.EnUsLangGenerator;
 import org.unitego.lobecorp.generator.lang.ZhCnLangGenerator;
 import org.unitego.lobecorp.generator.model.ItemModelProvider;
+import org.unitego.lobecorp.generator.tag.ContainmentBlockTagGenerator;
 import org.unitego.lobecorp.generator.tag.DamageTypeTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntitySkillTagGenerator;
 import org.unitego.lobecorp.generator.tag.EntityTypeTagGenerator;
@@ -28,6 +29,9 @@ public class ModGenerator {
 
 	private static void server(GatherDataEvent.Client event, CompletableFuture<HolderLookup.Provider> lookupProvider, DataGenerator generator, PackOutput packOutput) {
 		build(event, new CityDimensionGenerator(packOutput));
+		build(event, new AbnormalityCatalogGenerator(packOutput));
+		build(event, new QueenOfHatredCalloutGenerator(packOutput));
+		build(event, new LcRecipeGenerator.Runner(packOutput, lookupProvider));
 		build(event, new CuriosGenerator(packOutput, lookupProvider));
 		var damageTypes = new DamageTypeGenerator(packOutput, lookupProvider);
 		generator.addProvider(true, damageTypes);
@@ -36,6 +40,7 @@ public class ModGenerator {
 		build(event, new DamageTypeTagGenerator(packOutput, registries));
 		build(event, new EntitySkillTagGenerator(packOutput, registries));
 		build(event, new ItemTagGenerator(packOutput, registries));
+		build(event, new ContainmentBlockTagGenerator(packOutput, registries));
 	}
 
 	private static void client(GatherDataEvent.Client event, CompletableFuture<HolderLookup.Provider> lookupProvider, DataGenerator generator, PackOutput packOutput) {

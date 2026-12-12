@@ -52,6 +52,7 @@ public class HitboxInstance {
 	private @Nullable HitboxBindingPayload clientBinding;
 	private boolean published;
 	private boolean publishedActive;
+	private int publishedRemainingTicks;
 	private boolean exhausted;
 	private boolean removed;
 	@Nullable
@@ -298,12 +299,15 @@ public class HitboxInstance {
 
 	protected void markPublished() {
 		published = true;
+		publishedRemainingTicks = remainingTicks;
 	}
 
-	protected boolean updatePublishedActive(boolean active) {
-		boolean changed = publishedActive != active;
+	protected int publishedRemainingTicks() {
+		return publishedRemainingTicks;
+	}
+
+	protected void updatePublishedActive(boolean active) {
 		publishedActive = active;
-		return changed;
 	}
 
 	public boolean publishedActive() {
@@ -369,6 +373,11 @@ public class HitboxInstance {
 		return remainingTicks <= 0;
 	}
 
+	boolean prepareWindow() {
+		updateFollowTransform();
+		return isActive() && !isExhausted() && !reachedTotalMaximum();
+	}
+
 	protected void updateFollowTransform() {
 		if (!followsSource || source == null) {
 			return;
@@ -427,6 +436,27 @@ public class HitboxInstance {
 		successfulHits++;
 	}
 
+	boolean applyContactAndFinishIfExhausted(HitboxEffectContext contact) {
+		if (!contact.apply()) {
+			return false;
+		}
+
+		recordSuccess(contact.target(), level.getGameTime());
+		if (!reachedTotalMaximum()) {
+			return false;
+		}
+
+		finishHits();
+		return true;
+	}
+
+	void finishHits() {
+		exhaust();
+		if (source() == null) {
+			setRemainingTicks(1);
+		}
+	}
+
 	protected boolean reachedTotalMaximum() {
 		return hitPolicy.totalMaximum() == 0
 				|| hitPolicy.totalMaximum() > 0 && successfulHits >= hitPolicy.totalMaximum();
@@ -472,6 +502,21 @@ public class HitboxInstance {
 		removed = true;
 	}
 
-	private record HitRecord(int successfulHits, long lastSuccessfulGameTime) {
+	private static final class HitRecord {
+		private final int successfulHits;
+		private final long lastSuccessfulGameTime;
+
+		private HitRecord(int successfulHits, long lastSuccessfulGameTime) {
+			this.successfulHits = successfulHits;
+			this.lastSuccessfulGameTime = lastSuccessfulGameTime;
+		}
+
+		private int successfulHits() {
+			return successfulHits;
+		}
+
+		private long lastSuccessfulGameTime() {
+			return lastSuccessfulGameTime;
+		}
 	}
 }

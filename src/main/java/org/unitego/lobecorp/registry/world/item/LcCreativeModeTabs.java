@@ -18,7 +18,30 @@ public interface LcCreativeModeTabs {
 			b -> b.icon(() -> WarpItems.WARP_ANCHOR.get().getDefaultInstance()), (_, output) -> {
 				output.accept(WarpItems.WARP_ANCHOR.get());
 				output.accept(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get());
-				output.accept(TestItems.SUSPENDED_BELL.get());
+				output.accept(LcItems.WORK_TERMINAL.get());
+				output.accept(LcItems.FACILITY_CONSOLE.get());
+				output.accept(LcItems.EGO_RESEARCH_BENCH.get());
+				output.accept(LcItems.CONTAINMENT_CORE.get());
+				output.accept(LcItems.AIRTIGHT_DOOR.get());
+				output.accept(LcItems.HEAVY_BLAST_DOOR.get());
+				output.accept(LcItems.QLIPHOTH_ENERGY_GATE.get());
+				output.accept(LcItems.CUSTOM_DOOR_NODE.get());
+				output.accept(LcItems.QLIPHOTH_SUPPRESSOR.get());
+				output.accept(LcItems.BLAST_OBSERVATION_WINDOW.get());
+				output.accept(LcItems.CONTAINMENT_ALARM_LAMP.get());
+				output.accept(LcItems.SPECIAL_ARCHIVE_TERMINAL.get());
+				output.accept(LcItems.FACILITY_LINKER.get());
+				output.accept(LcItems.DORMANT_EGG.get());
+				output.accept(LcItems.CONTAINMENT_ENCAPSULATOR.get());
+				output.accept(LcItems.RELOCATION_SEALER.get());
+				output.accept(LcItems.ZAYIN_CATALYST.get());
+				output.accept(LcItems.TETH_CATALYST.get());
+				output.accept(LcItems.HE_CATALYST.get());
+				output.accept(LcItems.WAW_CATALYST.get());
+				output.accept(LcItems.ALEPH_CATALYST.get());
+				output.accept(LcItems.REPRESSION_SUPPRESSOR.get());
+				output.accept(LcItems.ANOMALY_TRACE_CARRIER.get());
+				output.accept(LcItems.ECHO_SHARD.get());
 			});
 	DeferredHolder<CreativeModeTab, CreativeModeTab> FOOD = register(REGISTER, "food", "Lobecorp Food", "脑叶公司·食物",
 			b -> b.icon(() -> FoodItems.CANNED_ENKEPHALIN.get().getDefaultInstance()),
@@ -34,8 +57,11 @@ public interface LcCreativeModeTabs {
 			b -> b.withSearchBar().icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
 			(_, output) -> addRegistryItem(EgoWeaponItems.REGISTER, output));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
-			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_CHESTPLATE.get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(EgoArmorItems.REGISTER, output));
+			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_SUIT.item().get().getDefaultInstance()),
+			(_, output) -> addRegistryItem(EgoArmorItems.SUITS, output));
+	DeferredHolder<CreativeModeTab, CreativeModeTab> DEV = register(REGISTER, "dev", "Lobecorp Dev", "脑叶公司·开发",
+			b -> b.withSearchBar().icon(() -> TestItems.SUSPENDED_BELL.get().getDefaultInstance()),
+			(_, output) -> addGroupedRegistryItems(TestItems.REGISTER, output));
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
@@ -60,5 +86,12 @@ public interface LcCreativeModeTabs {
 
 	static void addRegistryItem(DeferredRegister.Items registry, CreativeModeTab.Output output) {
 		registry.getEntries().forEach(entry -> output.accept(entry.get()));
+	}
+
+	static void addGroupedRegistryItems(DeferredRegister.Items registry, CreativeModeTab.Output output) {
+		var stacks = registry.getEntries().stream().map(entry -> entry.get().getDefaultInstance()).toList();
+		for (var group : DevCreativeGroup.values()) {
+			stacks.stream().filter(group::matches).forEach(output::accept);
+		}
 	}
 }

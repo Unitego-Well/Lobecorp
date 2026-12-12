@@ -4,6 +4,8 @@
 
 独立 `Containment` 用 `ChallengeSettings` 收集光之种 `ChallengeRules.Configure` 与数据包，用 `Challenges` 保存路线、规则快照、增援计数和班次版本。回忆要求档案历史，痕迹首名参与者生成后才扣款，镜世界选用 C/D 变种。融毁考验默认关闭，每班首次成功启动后写账。与旧宿主同装时仍由旧事件系统执行，不移交正在运行的旧事件。独立版不包含旧 Horde 批量绘制与区域分裂调度。
 
+独立版 `WildClaims` 首次建账时从 `lobecorp:containment_facilities` 导入有可核实实体的野生槽和卵壳，单独保存至 `containment:specimen_claims`。封装时按设施、物种、实体、版本和有效期核验，背包有空间才签发。旧世界仍须先做完整备份；未生成实体的旧待发卵壳不按坐标补发。
+
 本文记录 M4、M5 和收容占位内容的操作与结算契约。玩法规划见[异想体管理与收容系统策划案](../../design/containment/abnormality-management-system.md)。
 
 以下内容针对原宿主。独立 `Containment` 的门组、员工站点、工具方案、俯视指挥和旧设施导入见[独立收容站点](../../architecture/independent-mods.md#独立收容站点)。两套服务不会同时注册。旧存档仅支持部分状态导入，应在备份副本上验证。

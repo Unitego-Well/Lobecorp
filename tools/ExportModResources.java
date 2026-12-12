@@ -21,7 +21,8 @@ public final class ExportModResources {
 			"ego_research_bench", "airtight_door", "heavy_blast_door", "qliphoth_energy_gate", "qliphoth_suppressor",
 			"blast_observation_window", "containment_gate_part", "custom_door_node", "containment_alarm_lamp", "special_archive_terminal");
 	private static final List<String> TOOLS = List.of("facility_linker", "dormant_egg", "echo_shard", "anomaly_trace_carrier",
-			"repression_suppressor", "relocation_sealer", "borrowed_abnormality_tool");
+			"repression_suppressor", "relocation_sealer", "borrowed_abnormality_tool", "containment_encapsulator",
+			"awakening_catalyst_zayin", "awakening_catalyst_teth", "awakening_catalyst_he", "awakening_catalyst_waw", "awakening_catalyst_aleph");
 
 	public static void main(String[] args) throws IOException {
 		if (args.length != 1) throw new IllegalArgumentException("Expected an empty output directory");
@@ -197,6 +198,7 @@ public final class ExportModResources {
 		}
 		entries.addProperty("entity.lobecorp.facility_employee", source.get("entity.lobecorp.facility_employee").getAsString());
 		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
+		entries.add("entity.lobecorp.abnormality_egg_shell", source.get("entity.lobecorp.abnormality_egg_shell"));
 		boolean chinese = locale.equals("zh_cn");
 		entries.addProperty("challenge.lobecorp.special_archive.memory", chinese ? "回忆档案" : "Memory archive");
 		entries.addProperty("challenge.lobecorp.special_archive.trace", chinese ? "痕迹追踪 · 消耗 1 个痕迹载体" : "Trace archive • 1 trace carrier");

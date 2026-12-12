@@ -4,6 +4,8 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -14,6 +16,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -23,6 +26,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -117,6 +121,7 @@ class AbnormalityToolBehaviorTest {
 	}
 
 	@Test
+	@Tag("headless-game")
 	void mirrorRotatesOnlyBaseVirtuesAndSkinProphecyRefreshesNativeModifiers(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			var player = server.createPlayer("ToolWorker");
@@ -228,14 +233,18 @@ class AbnormalityToolBehaviorTest {
 		fixture.run(() -> {
 			var random = mock(RandomSource.class);
 			when(fixture.player.getRandom()).thenReturn(random);
-			when(fixture.player.getMainHandItem()).thenReturn(new ItemStack(Items.STONE));
+			var stone = new ItemStack(Holder.direct(Items.STONE, DataComponentMap.EMPTY));
+			when(fixture.player.getMainHandItem()).thenReturn(stone);
 			assertFalse(fixture.use());
 			assertEquals(0, fixture.specimen().behavior().version());
 			assertEquals(0, fixture.researchPoints());
+			var baseline = ItemAttributeModifiers.builder().add(LcAttributes.ATTACK_DAMAGE_MAIN_HAND,
+					new AttributeModifier(Lobecorp.id("test_base_damage"), 7, AttributeModifier.Operation.ADD_VALUE),
+					EquipmentSlotGroup.MAINHAND).build();
+			var components = DataComponentMap.builder().set(DataComponents.ATTRIBUTE_MODIFIERS, baseline).build();
 			for (var weapon : List.of(EgoWeaponItems.STANDARD_TRAINING_EGO.get(), EgoWeaponItems.SCREAMING_WEDGE.get())) {
-				var stack = new ItemStack(weapon);
+				var stack = new ItemStack(Holder.direct(weapon, components));
 				when(fixture.player.getMainHandItem()).thenReturn(stack);
-				var baseline = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
 				when(random.nextDouble()).thenReturn(0.8, 0.79, 0.64, 0.49);
 				for (int level = 0; level <= 3; level++) {
 					fixture.time(10 + fixture.specimen().behavior().version());

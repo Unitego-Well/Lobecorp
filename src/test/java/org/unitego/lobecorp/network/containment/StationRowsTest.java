@@ -6,6 +6,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
@@ -64,6 +65,7 @@ public class StationRowsTest {
 	}
 
 	@Test
+	@Tag("headless-game")
 	public void emptyExtractionTabOffersConfiguredExtraction(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			int originalCost = ContainmentConfig.EXTRACTION_COST.get();

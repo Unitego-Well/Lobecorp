@@ -92,6 +92,10 @@ public final class HeadlessTestServer extends MinecraftServer {
 	}
 
 	static HeadlessTestServer start(Path directory, Runnable backgroundStarted) throws Exception {
+		if (Boolean.getBoolean("lobecorp.test.codeOnly")) {
+			throw new IllegalStateException("纯代码测试禁止启动游戏，请为该用例添加 headless-game 标签");
+		}
+
 		var storage = LevelStorageSource.createDefault(directory).validateAndCreateAccess("test-world");
 		var background = Executors.newVirtualThreadPerTaskExecutor();
 		var firstTask = new AtomicBoolean(true);

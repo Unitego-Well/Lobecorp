@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.lwjgl.glfw.GLFW;
@@ -50,6 +51,7 @@ class GlyphGpuProgramTest {
 		assertEquals(GL33C.GL_TRUE, GL33C.glGetShaderi(shader, GL33C.GL_COMPILE_STATUS), GL33C.glGetShaderInfoLog(shader));
 		return shader;
 	}
+	@Tag("external-runtime")
 	@Test @EnabledIfSystemProperty(named = "lobecorp.test.offscreenText", matches = "true")
 	void linksWorldAndGuiVariantsOnActualDriver() throws IOException {
 		assertTrue(GLFW.glfwInit());

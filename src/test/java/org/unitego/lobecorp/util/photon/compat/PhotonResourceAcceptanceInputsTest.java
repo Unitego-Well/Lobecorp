@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.nbt.NbtIo;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
@@ -29,6 +30,7 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /// 只准备隔离验收副本与逐项来源清单；本测试通过不代表原生制作或独立运行已通过。
+@Tag("external-runtime")
 public class PhotonResourceAcceptanceInputsTest {
 	private static final String COMMIT = "af77096";
 	private static final Path BASELINE = Path.of("docs/systems/photon-resource-baseline-20261019.json");

@@ -83,7 +83,7 @@ public class DevelopmentWindowPolicy {
 	}
 
 	public static DevelopmentWindowPolicy install(long handle, boolean fullscreen) {
-		if (!enabled()) {
+		if (!enabled() || backgroundMode()) {
 			return null;
 		}
 
@@ -104,18 +104,37 @@ public class DevelopmentWindowPolicy {
 		return "native".equals(System.getProperty(MODE_PROPERTY, "native"));
 	}
 
+	public static boolean backgroundMode() {
+		return enabled() && "background".equals(System.getProperty(MODE_PROPERTY));
+	}
+
 	public static void prepareCreation(long monitor) {
 		creationHintsApplied = false;
-		if (!enabled() || !nativeMode() || monitor != 0L) {
+		boolean background = backgroundMode();
+		if (background && monitor != 0L) {
+			throw new IllegalStateException("Background benchmark requires a windowed client");
+		}
+		if (!enabled() || !nativeMode() && !background || monitor != 0L) {
 			return;
 		}
 		foregroundBefore = foregroundWindow();
-		GLFW.glfwWindowHint(GLFW.GLFW_MAXIMIZED, GLFW.GLFW_TRUE);
+		GLFW.glfwWindowHint(GLFW.GLFW_MAXIMIZED, background ? GLFW.GLFW_FALSE : GLFW.GLFW_TRUE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_CENTER_CURSOR, GLFW.GLFW_FALSE);
 		creationHintsApplied = true;
-		LOGGER.info("event=creation-hints mode=native foregroundBefore={} pid={}", foregroundBefore, ProcessHandle.current().pid());
+		LOGGER.info("event=creation-hints mode={} foregroundBefore={} pid={}", background ? "background" : "native",
+				foregroundBefore, ProcessHandle.current().pid());
+	}
+
+	public static void verifyBackground(long handle) {
+		if (!creationHintsApplied) {
+			throw new IllegalStateException("Background window hints were not applied");
+		}
+		LOGGER.info("event=background-window pid={} foregroundUnchanged={} focused={} focusOnShow={} maximized={}",
+				ProcessHandle.current().pid(), foregroundBefore == foregroundWindow(),
+				GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUSED), GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUS_ON_SHOW),
+				GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_MAXIMIZED));
 	}
 
 	public static boolean nativeCreated(long handle) {

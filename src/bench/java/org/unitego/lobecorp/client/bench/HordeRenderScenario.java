@@ -488,7 +488,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
-		BenchSpark.capture(context, "horde-profile.txt");
+		BenchSpark.capture(context, "horde.sparkprofile");
 		advance();
 		if (phaseTicks == 0) {
 			firstFrame = context.frames().sampleCount();
@@ -534,7 +534,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}
@@ -795,7 +795,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		value.addProperty("horde_player_mode", wardens > 0 ? "spectator" : "fixed");
 		value.addProperty("horde_workload_expected", expectedWorkload());
 		value.addProperty("measure_complete", measureComplete);
-		value.addProperty("spark_artifact", "artifacts/spark/horde-profile.txt");
+		value.addProperty("spark_artifact", "artifacts/spark/horde.sparkprofile");
 		value.addProperty("avoidance_pass_a", passAPath == null ? null : passAPath.toString());
 		value.addProperty("avoidance_pass_b", passBPath == null ? null : passBPath.toString());
 		if (wardenWorkload != null) {

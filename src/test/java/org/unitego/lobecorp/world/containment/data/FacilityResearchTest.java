@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.Lobecorp;
@@ -87,6 +88,7 @@ public class FacilityResearchTest {
 	}
 
 	@Test
+	@Tag("headless-game")
 	public void catalogBlueprintUsesUnlockedSinglePieceAndConsumesPublishedCost(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			var level = server.overworld();

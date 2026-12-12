@@ -37,6 +37,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -109,6 +110,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@Tag("headless-game")
 class HeadlessRuntimeIntegrationTest {
 	private static HeadlessTestServer server;
 
@@ -499,7 +501,7 @@ class HeadlessRuntimeIntegrationTest {
 			workAt(player, teddyBase, teddyCore, WorkType.ATTACHMENT);
 			server.tick(280);
 		}
-		craftFacilityBlueprint(player, ledger, teddyCore, teddyData.definition());
+		craftFacilityBlueprint(player, ledger, teddyBase, teddyCore, teddyData.definition());
 		assertEquals(0, ledger.facility(facility).orElseThrow().pendingShiftEnergy());
 		rewindFacilityMeltdown(player, scorchCore, scorch, console, scorchBase);
 	}
@@ -540,8 +542,8 @@ class HeadlessRuntimeIntegrationTest {
 		}
 	}
 
-	private static void craftFacilityBlueprint(ServerPlayer player, FacilitySavedData ledger, ContainmentCoreBlockEntity core,
-	                                           ResourceKey<AbnormalityDefinition> species) {
+	private static void craftFacilityBlueprint(ServerPlayer player, FacilitySavedData ledger, BlockPos base,
+	                                           ContainmentCoreBlockEntity core, ResourceKey<AbnormalityDefinition> species) {
 		var level = server.overworld();
 		var terminal = core.getBlockPos().east(2);
 		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
@@ -557,6 +559,19 @@ class HeadlessRuntimeIntegrationTest {
 		player.getInventory().setItem(8, new ItemStack(material.item(), material.count() + 1));
 		long earned = ledger.settleShift(core.facilityId());
 		assertEquals(definition.boxCount() * 3L, earned);
+		assertTrue(earned < blueprint.energyCost());
+		assertFalse(FacilityStations.research(player, bench, species, blueprintId));
+		assertEquals(material.count() + 1, player.getInventory().getItem(8).getCount());
+		assertEquals(earned, ledger.facility(core.facilityId()).orElseThrow().settledEnergy());
+
+		long deficit = blueprint.energyCost() - earned;
+		assertTrue(ledger.beginShift(core.facilityId(), deficit, level.getGameTime(), 2400));
+		for (long work = 0; work < Math.ceilDiv(deficit, definition.boxCount()); work++) {
+			workAt(player, base, core, WorkType.ATTACHMENT);
+			server.tick(280);
+		}
+		earned += ledger.settleShift(core.facilityId());
+		assertTrue(earned >= blueprint.energyCost());
 		assertTrue(FacilityStations.research(player, bench, species, blueprintId));
 		assertEquals(1, player.getInventory().getItem(8).getCount());
 		assertTrue(player.getInventory().contains(new ItemStack(blueprint.output())));

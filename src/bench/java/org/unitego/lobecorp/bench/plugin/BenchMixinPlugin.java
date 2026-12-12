@@ -87,7 +87,8 @@ public class BenchMixinPlugin implements IMixinConfigPlugin {
 
 		if (!scenario.equals("lobecorp.photon-00-first-cast")
 				&& !scenario.equals("lobecorp.photon-01-resource-reload") && !performanceOnly) {
-			return null;
+			return "background".equals(System.getProperty("lobecorp.developmentWindowTestMode"))
+					? List.of("bench.BenchWindowPreservationMixin") : null;
 		}
 
 		if (!Boolean.getBoolean(PRESERVE_WINDOW_PROPERTY)) {

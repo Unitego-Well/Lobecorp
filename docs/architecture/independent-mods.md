@@ -1,0 +1,74 @@
+# 多仓库开发与可选联动
+
+`Lobecorp` 保留原有开发环境、集成测试和 Bench。五个业务仓库各自拥有 Gradle Wrapper、NeoForge 入口、Mod 元数据、版本、测试和 Git 历史。仓库名不是游戏内的注册前缀。已有物品、实体与存档仍使用 `lobecorp` 命名空间。
+
+| 仓库 | Mod ID | 首次迁移提交 | 当前范围 |
+|---|---|---|---|
+| `SeedOfLight` | `seed_of_light` | `038fefc` | 战斗属性、阵营与战斗记忆、联动事件、收容扩展类型 |
+| `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案、83 种目录通用实体及渲染 |
+| `EGO-Curios` | `ego_curios` | `a29501d` | 72 件基础饰品、14 种槽位、工作礼物、魔弹联动 |
+| `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器基础属性、63 套整甲、研发蓝图 |
+| `Containment` | `containment` | `c7500d0` | 工作奖励、研发规则服务，指挥家目录、持久化和基础指令 |
+
+## 构建与运行
+
+- JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
+- 业务项目只依赖 `org.unitego:SeedOfLight:0.1.0` 这一项内部坐标。装备与饰品各自依赖第三方 Curios，并不相互依赖。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
+- `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
+- 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
+
+## 数据包和 Java API
+
+这些扩展点由 `org.unitego.seedoflight.api.containment` 提供。Java 默认值每次服务器重载重新收集，不在静态字段持有世界。资源按同 ID 覆盖，不按同种异想体替换其他作者的不同规则。未安装物品不参与随机抽取；缺少产物或任一材料的蓝图不可用。无档案提供者时没有内置档案、礼物或蓝图。
+
+| 扩展点 | 用途 |
+|---|---|
+| `GatherAbnormalitiesEvent` | 注册带工作产量、礼物和蓝图的 `Profile` |
+| `GatherWorkRewardsEvent` | 按 ID 注册 `WorkReward` 或 `Handler`；后者可检查工作实体、维度、类型及结算结果，自定义物品栈 |
+| `WorkCompletedEvent.post` | 工作成功且结算完成后调用，投递由工作发起方负责，不为中途离开或重复结算发奖 |
+| `GatherBlueprintsEvent` | 注册 `ResearchBlueprint`，声明能量、材料、产物、解锁档案阶段 |
+| `QueryBlueprintsEvent.lookup` | 获取服务端当前蓝图快照；[研发台展示](../../src/main/java/org/unitego/lobecorp/network/containment/StationRows.java)和[实际制作](../../src/main/java/org/unitego/lobecorp/world/containment/room/FacilityStations.java)共同通过 `availableBlueprints` 查询 |
+
+`data/lobecorp/containment/work_rewards/der_freischutz.json` 替换对应默认工作礼物，`chance` 为零时关闭同 ID 的 Java 规则。`work_type` 可省略。每个池按剩余有效条目的权重抽取一个，`count` 不能超过物品的堆叠上限。
+
+```json
+{
+  "abnormality": "lobecorp:der_freischutz",
+  "minimum_positive_ratio": 0.5,
+  "chance": 0.05,
+  "rewards": [{"item": "lobecorp:magic_bullet_curios", "count": 1, "weight": 1}]
+}
+```
+
+`data/lobecorp/containment/blueprints/magic_bullet_weapon.json` 控制对应蓝图。新增蓝图必须指定可到达的 `stage`，旧蓝图省略该字段时沿用既有解锁记录。`enabled: false` 禁用一张蓝图。
+
+```json
+{
+  "abnormality": "lobecorp:der_freischutz",
+  "output": "lobecorp:magic_bullet_weapon",
+  "energy": 48,
+  "ingredients": [{"item": "minecraft:copper_ingot", "count": 8}],
+  "stage": "lobecorp:der_freischutz/escape_weapons"
+}
+```
+
+复杂逻辑可以在 Mod 构造期间向 `NeoForge.EVENT_BUS` 注册，例如：
+
+```java
+NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
+    event.register(Identifier.parse("example:weekday_gift"), Identifier.parse("example:orchid"), (work, output) -> {
+        if (work.worker().isAlive() && work.positiveRatio() >= 0.9) {
+            output.accept(new ItemStack(Items.AMETHYST_SHARD, 2));
+        }
+    });
+});
+```
+
+魔弹联动使用 `org.unitego.seedoflight.api.combat.EquipmentDamageEvent`。饰品仓库仅在装备 Mod 在场时订阅；检查实际武器 ID 与佩戴情况后提高 3 点。整合模式抑制旧组件的同一加成，[组合测试](../../src/assemblyTest/java/org/unitego/lobecorp/integration/IndependentModsTest.java)同时检查缺席、未佩戴、其他武器和重复加成。
+
+## 迁移边界
+
+[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。独立版装备不注册旧 GeckoLib 特殊物品渲染器，因此导出其已有 GUI 模型；整甲槽位不绑定不存在的旧员工。当前输入中 88 个物品缺少自有图标，未生成替代贴图。
+
+此阶段不能移除旧工程。完整设施、员工和研究进度、指挥家 HUD 与网络、憎恶皇后与训练兔兔、完整技能攻击和动画、部分饰品特殊行为仍在旧项目。档案及基础属性迁移不代表全部游戏机制等价，也不保证移除旧 Mod 后可安全打开原世界。独立运行与旧项目联合运行要分别验证。

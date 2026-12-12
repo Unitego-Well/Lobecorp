@@ -1,9 +1,10 @@
-package org.unitego.lobecorp.world.entity.combat;
+package org.unitego.lobecorp.integration.combat;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.world.entity.combat.CombatData;
 
 import java.util.UUID;
 

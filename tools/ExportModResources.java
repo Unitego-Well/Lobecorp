@@ -153,7 +153,8 @@ public final class ExportModResources {
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
-			language(output.resolve("SeedOfLight"), locale, entries, key -> key.startsWith("attribute.name.lobecorp."));
+			language(output.resolve("SeedOfLight"), locale, entries, key -> key.startsWith("attribute.name.lobecorp.")
+					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());

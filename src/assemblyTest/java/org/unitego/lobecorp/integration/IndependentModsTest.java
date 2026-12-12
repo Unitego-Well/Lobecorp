@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.seedoflight.api.containment.FacilityService;
 import org.unitego.seedoflight.api.containment.GatherAbnormalitiesEvent;
 import org.unitego.seedoflight.api.containment.GatherBlueprintsEvent;
+import org.unitego.seedoflight.api.containment.GatherToolProgramsEvent;
 import org.unitego.seedoflight.api.containment.GatherWorkProgramsEvent;
 import org.unitego.seedoflight.api.containment.GatherWorkRewardsEvent;
 import org.unitego.seedoflight.api.containment.WorkReward;
@@ -46,6 +48,9 @@ class IndependentModsTest {
 		boolean catalog = ENABLED.contains("EGO-Abnormalities");
 		assertEquals(catalog ? 85 : 0, GatherAbnormalitiesEvent.collect().size());
 		assertEquals(catalog ? 68 : 0, NeoForge.EVENT_BUS.post(new GatherWorkProgramsEvent()).defaults().size());
+		var tools = NeoForge.EVENT_BUS.post(new GatherToolProgramsEvent());
+		assertEquals(catalog ? 17 : 0, tools.defaults().size());
+		assertTrue(tools.effects().isEmpty());
 		var rewards = NeoForge.EVENT_BUS.post(new GatherWorkRewardsEvent()).defaults();
 		assertEquals(catalog && ENABLED.contains("EGO-Curios") ? 66 : 0, rewards.size());
 		if (!rewards.isEmpty()) {
@@ -61,6 +66,7 @@ class IndependentModsTest {
 
 	@Test
 	void legacyHostRemainsTheOnlyFacilityOwner() {
+		assertSame(LcEntityTypes.FACILITY_EMPLOYEE.get(), BuiltInRegistries.ENTITY_TYPE.getOptional(Lobecorp.id("facility_employee")).orElseThrow());
 		assertSame(LcBlocks.CONTAINMENT_CORE.get(), BuiltInRegistries.BLOCK.getOptional(Lobecorp.id("containment_core")).orElseThrow());
 		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
 		doReturn(true).when(server).isSameThread();

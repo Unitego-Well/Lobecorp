@@ -1,4 +1,4 @@
-package org.unitego.lobecorp.world.entity.combat;
+package org.unitego.lobecorp.events;
 
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;

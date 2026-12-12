@@ -4,6 +4,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.item.component.curio.ICurioComponent;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -69,7 +70,8 @@ public class EgoCurioUtil {
 		for (var component : components(entity)) {
 			amount = component.weaponDamage(entity, weapon, amount);
 		}
-		return amount;
+		var mods = ModContributions.active();
+		return mods == null ? amount : mods.equipmentDamage(entity, weapon, amount);
 	}
 
 	public static void refreshEquipment(LivingEntity entity) {

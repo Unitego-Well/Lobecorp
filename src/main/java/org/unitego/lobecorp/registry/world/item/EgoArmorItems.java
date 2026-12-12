@@ -885,6 +885,9 @@ public interface EgoArmorItems {
 	}
 
 	static void init(IEventBus bus) {
+		EquipmentLinks.PINK_SUIT.bind((wearer, weapon) -> PINK_SUIT.matches(wearer));
+		EquipmentLinks.DA_CAPO_SUIT.bind((wearer, weapon) -> DA_CAPO_SUIT.matches(wearer));
+		EquipmentLinks.NOISE_SUIT.bind((wearer, weapon) -> NOISE_SUIT.matches(wearer));
 		REGISTER.register(bus);
 		SUITS.register(bus);
 	}

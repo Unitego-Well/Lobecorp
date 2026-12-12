@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.registry.world.entity;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
@@ -7,14 +8,24 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.world.containment.AbnormalityCatalog;
+import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.training_rabbits.TrainingRabbits;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 
 public interface AbnormalitieEntityTypes {
 	DeferredRegister.Entities REGISTER = DeferredRegister.createEntities(Lobecorp.NAMESPACE);
+
+	DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>> STAND_IN_ABNORMALITY = register(
+			"stand_in_abnormality", "Abnormality", "异想体", StandInAbnormalityEntity::new, MobCategory.MISC,
+			builder -> builder.sized(0.6F, 1.4F));
 
 	//region ZAYIN
 
@@ -61,6 +72,25 @@ public interface AbnormalitieEntityTypes {
 	//region ALEPH
 
 	//endregion
+
+	Map<String, DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>>> CATALOG_STAND_INS =
+			registerCatalogStandIns();
+
+	private static Map<String, DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>>> registerCatalogStandIns() {
+		var existing = new HashSet<Identifier>();
+		for (var registered : REGISTER.getEntries()) {
+			existing.add(registered.getId());
+		}
+		var standIns = new LinkedHashMap<String, DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>>>();
+		for (var entry : AbnormalityCatalog.builtIn().entries()) {
+			if (existing.contains(Lobecorp.id(entry.id()))) {
+				continue;
+			}
+			standIns.put(entry.id(), register(entry.id(), entry.english(), entry.chinese(),
+					StandInAbnormalityEntity::new, MobCategory.CREATURE, builder -> builder.sized(0.6F, 1.4F)));
+		}
+		return Collections.unmodifiableMap(standIns);
+	}
 
 	private static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> register(
 			String name, String enUs, String zhCn, EntityType.EntityFactory<T> factory,

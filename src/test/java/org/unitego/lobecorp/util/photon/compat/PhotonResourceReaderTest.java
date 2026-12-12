@@ -3,6 +3,10 @@ package org.unitego.lobecorp.util.photon.compat;
 import net.minecraft.nbt.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 
 import java.io.ByteArrayOutputStream;
@@ -494,6 +498,30 @@ public class PhotonResourceReaderTest {
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 	}
 
+
+	@Test
+	public void registryNamesAndUnknownIdentifiersDoNotBecomeMissingDependencies() throws Exception {
+		var input = new CompoundTag();
+		input.putString("type", "probe:registered_type");
+		input.putString("name", "probe:display_name");
+		input.putString("extension", "probe:custom");
+		input.putString("source", "PROJECT");
+		input.putString("fxLocation", "probe:inactive");
+		var root = "assets/probe/fx/subject.fx";
+		var file = directory.resolve("subject.fx");
+		var source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		var result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertTrue(result.closed());
+		assertTrue(result.edges().isEmpty());
+		assertEquals("probe:custom", result.unclassified().getFirst().reference());
+		input.putString("source", "FX");
+		source = PhotonResourceReader.read(Files.write(file, nbt(input, true)));
+		result = PhotonResourceDependencyUtil.resolve(PhotonResourceDependencyUtil.sources(source, root),
+				List.of(root), PhotonResourceLimits.DEFAULT);
+		assertFalse(result.closed());
+		assertEquals("probe:inactive", result.edges().getFirst().reference());
+	}
 
 	@Test
 	public void unsafeDependencyReferencesStayUnresolvedWithoutHidingSafeEdges() throws Exception {

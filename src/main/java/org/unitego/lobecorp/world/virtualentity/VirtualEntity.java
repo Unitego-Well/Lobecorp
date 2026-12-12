@@ -14,6 +14,7 @@ import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 
+import java.util.Objects;
 import java.util.UUID;
 
 public abstract class VirtualEntity implements ILcTransformTarget {
@@ -24,6 +25,7 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	private long createdGameTime;
 	private long revision;
 	private long stateRevision;
+	private long appearanceRevision;
 	private int lifetime = -1;
 	private boolean removed;
 	private boolean added;
@@ -151,6 +153,10 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 
 	public long stateRevision() {
 		return stateRevision;
+	}
+
+	public long appearanceRevision() {
+		return appearanceRevision;
 	}
 
 	public Vec3 position() {
@@ -306,8 +312,13 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 	}
 
 	public void setModel(@Nullable UUID animationId, @Nullable Identifier textureId) {
+		if (Objects.equals(animation, animationId) && Objects.equals(texture, textureId)) {
+			return;
+		}
+
 		animation = animationId;
 		texture = textureId;
+		appearanceRevision++;
 		markDirty();
 	}
 
@@ -330,15 +341,16 @@ public abstract class VirtualEntity implements ILcTransformTarget {
 		}
 	}
 
-	public void applySnapshot(LcTransform value, long createdAt, int ticks, @Nullable UUID animationId,
-	                          @Nullable Identifier textureId) {
+	public void applyPoseSnapshot(LcTransform value) {
 		beginPoseTick();
 		transform = value;
 		position = value.position();
+	}
+
+	public void applySnapshot(LcTransform value, long createdAt, int ticks) {
+		applyPoseSnapshot(value);
 		createdGameTime = createdAt;
 		lifetime = ticks;
-		animation = animationId;
-		texture = textureId;
 	}
 
 	public void remove() {

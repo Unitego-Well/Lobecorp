@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -22,6 +21,7 @@ import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.*;
+import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil.Event;
 
@@ -64,7 +64,7 @@ public class LcAnimationInstance {
 	private long freezeUntilTick;
 	private boolean stopped;
 	private boolean visualRetirement;
-	private Set<HumanoidArm> visualItemArms = Set.of();
+	private Set<LcHeldItemTrack> itemTracks = Set.of();
 	private boolean finishPending;
 	private boolean automaticStop = true;
 	private boolean stopAfterFirstPass;
@@ -114,6 +114,29 @@ public class LcAnimationInstance {
 		return new Vec3(axes.contains(LcRootMotion.Axis.X) ? value.x : 0,
 				axes.contains(LcRootMotion.Axis.Y) ? value.y : 0,
 				axes.contains(LcRootMotion.Axis.Z) ? value.z : 0);
+	}
+
+	private static boolean sameActivePolicy(@Nullable LcPlayerAnimationPolicy previous,
+	                                        @Nullable LcPlayerAnimationPolicy next) {
+		if (previous == null || next == null) {
+			return previous == next;
+		}
+
+		var before = previous.transitions();
+		var after = next.transitions();
+		return previous.sources().equals(next.sources())
+				&& previous.bones().equals(next.bones())
+				&& previous.channels().equals(next.channels())
+				&& Double.compare(previous.weight(), next.weight()) == 0
+				&& previous.priority() == next.priority()
+				&& previous.layer().equals(next.layer())
+				&& previous.firstPersonArms() == next.firstPersonArms()
+				&& before.fadeInTicks() == after.fadeInTicks()
+				&& before.fadeInTransitionMode() == after.fadeInTransitionMode()
+				&& before.fadeInRotationTransitionMode() == after.fadeInRotationTransitionMode()
+				&& before.animationTransitionMode() == after.animationTransitionMode()
+				&& before.rotationTransitionMode() == after.rotationTransitionMode()
+				&& before.blendType() == after.blendType();
 	}
 
 	public UUID id() {
@@ -170,9 +193,9 @@ public class LcAnimationInstance {
 		return stopped;
 	}
 
-	public void setVisualItemArms(Set<HumanoidArm> arms) {
+	public void setItemTracks(Set<LcHeldItemTrack> tracks) {
 		if (!isStopped()) {
-			visualItemArms = Set.copyOf(arms);
+			itemTracks = Set.copyOf(tracks);
 		}
 	}
 
@@ -191,8 +214,11 @@ public class LcAnimationInstance {
 		}
 
 		if (!Objects.equals(playerPolicy, policy)) {
+			boolean activeChanged = !sameActivePolicy(playerPolicy, policy);
 			playerPolicy = policy;
-			markVisualRevision();
+			if (activeChanged) {
+				markVisualRevision();
+			}
 			logDebug(Event.SERVER_POLICY);
 		}
 	}
@@ -224,7 +250,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数更新失败，已保留原参数：{}", name, exception);
+			Lobecorp.LOGGER.warn("Failed to update animation parameter; previous value retained: {}", name, exception);
 		}
 	}
 
@@ -250,7 +276,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数删除失败，已保留原参数：{}", name, exception);
+			Lobecorp.LOGGER.warn("Failed to remove animation parameter; previous value retained: {}", name, exception);
 		}
 	}
 
@@ -294,7 +320,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画参数批量更新失败，已保留原参数", exception);
+			Lobecorp.LOGGER.warn("Failed to update animation parameters in bulk; previous values retained", exception);
 		}
 	}
 
@@ -367,7 +393,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画跳转失败，已保留原播放位置", exception);
+			Lobecorp.LOGGER.warn("Failed to seek animation; previous playback position retained", exception);
 		}
 	}
 
@@ -403,7 +429,7 @@ public class LcAnimationInstance {
 			if (exception instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画内容修改失败，已保留原内容", exception);
+			Lobecorp.LOGGER.warn("Failed to change animation content; previous content retained", exception);
 		}
 	}
 
@@ -487,7 +513,7 @@ public class LcAnimationInstance {
 			advanceInternal();
 		} catch (RuntimeException failure) {
 			stop(LcAnimationTermination.UNAVAILABLE);
-			Lobecorp.LOGGER.warn("动画更新失败，已终止该次播放：{}", id, failure);
+			Lobecorp.LOGGER.warn("Animation update failed; playback stopped: {}", id, failure);
 		}
 	}
 
@@ -610,7 +636,7 @@ public class LcAnimationInstance {
 			try {
 				action.accept(this);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画终止回调失败：{}", id, exception);
+				Lobecorp.LOGGER.warn("Animation stop callback failed: {}", id, exception);
 			}
 		}
 
@@ -620,7 +646,7 @@ public class LcAnimationInstance {
 			try {
 				behavior.onStop(this);
 			} catch (RuntimeException exception) {
-				Lobecorp.LOGGER.warn("动画行为终止失败：{}", id, exception);
+				Lobecorp.LOGGER.warn("Failed to stop animation behavior: {}", id, exception);
 			}
 		}
 	}
@@ -638,7 +664,8 @@ public class LcAnimationInstance {
 				definition.animationName(), timeSeconds, speed, clockPaused(), stopped, pose, context().snapshotParameters(),
 				ownerTarget.transform(), root == null ? null : root.bone(),
 				root == null ? Set.of() : root.axes(), playerPolicy, level.getGameTime(), playbackRevision,
-				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, visualItemArms);
+				startedTick, stoppedTick, termination, poseOverrides, visualRetirement, visualRetirementTick, itemTracks,
+				sourceEntity != null && ownerTarget.getClass() == EntityAnimationTarget.class && ownerTarget.identity() == sourceEntity);
 	}
 
 	private void installContent(LcAnimationContent next) {

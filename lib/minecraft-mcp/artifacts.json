@@ -1,6 +1,6 @@
 {
   "repository": "../minecraft-mcp",
-  "commit": "22d8412c7b9cb84213a4d9c630bc8a421dd9d808",
+  "commit": "9a8f9d80b0a37845cfd2c51e293fc72c4beba69b",
   "version": "0.3.0",
   "minecraft": "26.1.2",
   "neoforge": "26.1.2.100",
@@ -8,11 +8,7 @@
   "artifacts": [
     {
       "path": "lib/minecraft-mcp-0.3.0.jar",
-      "sha256": "796ae27b5b334c2698ac70b10e0591618425af331f4e54222c8ba69f1cdd9e8c"
-    },
-    {
-      "path": "lib/minecraft-mcp/bridge/dist/chunk-2N3LQOVT.js",
-      "sha256": "9b1c6a9d683a513ca0d721cb530797fdc8a26808182f11b2980d97e2530c7e73"
+      "sha256": "3bf5563c018a771658c602de69f50bb5e922390609ab6e3a12d0a8487cc4e081"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/chunk-4DNIJZ7D.js",
@@ -27,6 +23,10 @@
       "sha256": "1b8982aa3608a01fde7588cc5808a3aa30d8ad56121f16504ecffa46aa4f09e8"
     },
     {
+      "path": "lib/minecraft-mcp/bridge/dist/chunk-NCYACZ4U.js",
+      "sha256": "fcbd6d2f60ee17428300c96d542a9ab8944e63d4102107e9fe10f0d3e3fe43e3"
+    },
+    {
       "path": "lib/minecraft-mcp/bridge/dist/chunk-TPCBWG4X.js",
       "sha256": "f9714e65788905556bddd8865ed3e9c6028495b8ebe3467c3115d8a2f40d9f38"
     },
@@ -36,7 +36,7 @@
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/cli.js",
-      "sha256": "5a68f8cfac9cad6231c78f845d3b77b819d8aaa6a557fde5b164c2a22858cac8"
+      "sha256": "5abd0131b6d35aadbac418cf8777c891b86aba8f45906c97fae23753e9f9f149"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/consts-SUU5BEZB.js",
@@ -44,11 +44,11 @@
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/index.js",
-      "sha256": "de50791ad7e8e05ba5c28d53aaf2d91493ecccd6195dd0f6ebe7d6dea87b5430"
+      "sha256": "c3178589aaae58a7e249bfe8f04ec4423f43317e987d9841ddea8b54ddf04ab0"
     },
     {
-      "path": "lib/minecraft-mcp/bridge/dist/scanner-5QQNCZUK.js",
-      "sha256": "b6f204ba879db53762711bde00ea66e49539ca3298df830e7b0c5dd24033480c"
+      "path": "lib/minecraft-mcp/bridge/dist/scanner-WAHD5CJW.js",
+      "sha256": "70b2d3ee3101d08078d9a1456cc62d9bf1111e533c8199b735cdecd7236d793c"
     },
     {
       "path": "lib/minecraft-mcp/bridge/dist/server-A4GIZH75.js",
@@ -76,20 +76,20 @@
     },
     {
       "path": "lib/minecraft-mcp/bridge/scripts/check-effect-tools.mjs",
-      "sha256": "9d259f4bb5d78351aec0a66445f1d6c1a14a31c1abb75b62eb8dd3ace788f4e8"
+      "sha256": "683f8ae4d93a84016b94b25225f4eab1511ede81141c267dabc95785bfd88527"
     },
     {
       "path": "lib/minecraft-mcp/bridge/scripts/check-resource-round-trips.mjs",
-      "sha256": "5f16c050eaec7237284fde35df23b2ba094572c8a4ac02fac00b01da5ad9d468"
+      "sha256": "65c86fc3469d00b78b14b48b1a857cfd3e82ff42199fa764bbc2c0cbb4a23928"
     },
     {
       "path": "lib/minecraft-mcp/bridge/scripts/create-reference-effects.mjs",
-      "sha256": "10c8b5a4ee344bec1ee10b0daae1b78f0f6c55ebdb2da9b02a240b4b2134e69b"
+      "sha256": "6c7bbe2497407fa4e32e398fde81202a252a45555f69f4f67dc291069c305eb7"
     },
     {
       "path": "lib/minecraft-mcp/bridge/scripts/report-resource-acceptance.mjs",
       "sha256": "9a468d83ba9407c5ab83afb166b2b5721c8321b6a5dcefda9917b0b67ac548a0"
     }
   ],
-  "sourceWorkingTreeModified": true
+  "sourceWorkingTreeModified": false
 }

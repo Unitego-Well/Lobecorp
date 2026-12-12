@@ -2,6 +2,7 @@ package org.unitego.lobecorp.client.render.pit;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.client.render.IrisRenderBridge;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL30C;
@@ -17,19 +18,45 @@ public class PitTerrainMask {
 	private static final int BUCKETS = 256;
 	private static final int MAX_HOLES = 300;
 	private static final int BUFFER_BYTES = 32 + BUCKETS * Integer.BYTES + MAX_HOLES * 48;
-	private static Frame frame = new Frame(Vec3.ZERO, List.of());
+	private static final Frame EMPTY = new Frame(Vec3.ZERO, List.of());
+	private static Frame frame = EMPTY;
 	private static Frame uploaded;
+	private static Frame colorPass;
 	private static int buffer;
 	private static int binding;
 
-	public static void frame(Vec3 camera, List<Cell> cells) {
+	public static List<Cell> frame(Vec3 camera, List<Cell> cells) {
+		if (cells.isEmpty()) {
+			clearFrame();
+			return List.of();
+		}
+
 		var ordered = new ArrayList<>(cells);
-		ordered.sort(Comparator.comparingDouble(cell -> cell.relative.lengthSqr()));
-		frame = new Frame(camera, List.copyOf(ordered));
+		ordered.sort(Comparator.comparingDouble((Cell cell) -> cell.relative.lengthSqr()).thenComparing(Cell::pos));
+		var selected = new ArrayList<Cell>();
+		int remaining = MAX_HOLES;
+		for (var cell : ordered) {
+			int count = Math.min(remaining, cell.bores.size());
+			if (count > 0) {
+				selected.add(count == cell.bores.size() ? cell : new Cell(cell.pos, cell.relative, List.copyOf(cell.bores.subList(0, count))));
+				remaining -= count;
+			}
+			if (remaining == 0) {
+				break;
+			}
+		}
+
+		frame = new Frame(camera, List.copyOf(selected));
+		return frame.cells;
 	}
 
 	public static void clearFrame() {
-		frame = new Frame(Vec3.ZERO, List.of());
+		frame = EMPTY;
+		colorPass = null;
+	}
+
+	public static boolean drewMaskedTerrain() {
+		return colorPass == frame;
 	}
 
 	public static void close() {
@@ -38,6 +65,7 @@ public class PitTerrainMask {
 			buffer = 0;
 		}
 		uploaded = null;
+		colorPass = null;
 	}
 
 	public static void bind(int program) {
@@ -58,6 +86,9 @@ public class PitTerrainMask {
 		GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, binding, buffer);
 		GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, previous);
 		uploaded = current;
+		if (colorPass != current && !current.cells.isEmpty() && !IrisRenderBridge.shadowPass()) {
+			colorPass = current;
+		}
 	}
 
 	private static void upload(Frame current) {
@@ -72,9 +103,6 @@ public class PitTerrainMask {
 			var grid = cell.pos.subtract(cameraBlock);
 			var group = groups.get(hash(grid));
 			for (var bore : cell.bores) {
-				if (count == MAX_HOLES) {
-					break;
-				}
 				group.add(new Entry(grid, cell.relative, bore));
 				count++;
 			}

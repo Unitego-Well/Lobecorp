@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Parameter;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.ParameterType;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,14 +66,15 @@ public class PhotonNamedCodecTest {
 	public void adaptsAllExistingControllerLibrariesWithoutChangingFiles() throws Exception {
 		var root = Path.of("").toAbsolutePath();
 
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		var totals = new LinkedHashMap<String, Integer>();
 
-		for (var folder : List.of("src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks")) {
+		for (var folder : List.of("src/main/resources/assets/lobecorp/fx", packFixtures)) {
 			try (var paths = Files.walk(root.resolve(folder))) {
 				for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
 					var original = Files.readAllBytes(path);

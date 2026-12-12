@@ -62,7 +62,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 	public Sweeper30RenderScenario(boolean noAi) {
 		this.noAi = noAi;
 		id = noAi ? LobecorpBenchConfig.SWEEPER30_NOAI_SCENARIO : LobecorpBenchConfig.SWEEPER30_AI_SCENARIO;
-		sparkArtifact = (noAi ? "sweeper30-noai" : "sweeper30-ai") + "-profile.txt";
+		sparkArtifact = (noAi ? "sweeper30-noai" : "sweeper30-ai") + ".sparkprofile";
 	}
 
 	@Override
@@ -177,7 +177,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}

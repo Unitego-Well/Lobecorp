@@ -12,6 +12,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.resource.PhotonAcceptancePackResourcesUtil;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;

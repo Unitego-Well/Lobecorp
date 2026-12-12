@@ -4,7 +4,7 @@ import org.unitego.lobecorp.api.client.render.volume.ISdfVolumeSubmitter;
 import org.unitego.lobecorp.api.client.render.volume.SdfPlacement;
 import org.unitego.lobecorp.api.client.render.volume.SdfProgram;
 import org.unitego.lobecorp.client.virtualentity.SdfVirtualEntityRenderer;
-import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderer;
+import org.unitego.lobecorp.client.virtualentity.IVirtualEntityRenderer;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
 import java.util.Objects;
@@ -13,8 +13,8 @@ import java.util.Optional;
 /// 可选的虚拟实体渲染适配入口；两侧核心不保存对方的状态或生命周期。
 public class VirtualEntitySdfAdapter {
 	/// 包装后仍由原注册所有者登记一次，保留基础模型与实时事件处理。
-	public static <T extends VirtualEntity> VirtualEntityRenderer<T> decorate(
-			VirtualEntityRenderer<? super T> base, ILocalVolumeProvider<? super T> provider,
+	public static <T extends VirtualEntity> IVirtualEntityRenderer<T> decorate(
+			IVirtualEntityRenderer<? super T> base, ILocalVolumeProvider<? super T> provider,
 			ISdfVolumeSubmitter submitter) {
 		return new SdfVirtualEntityRenderer<>(base, provider, submitter);
 	}

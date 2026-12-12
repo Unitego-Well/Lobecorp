@@ -1,11 +1,11 @@
 package org.unitego.lobecorp.network.tc.attachment;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -75,7 +75,7 @@ public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAtt
 	private static void writeSnapshot(RegistryFriendlyByteBuf buffer, LcAttachmentSnapshot snapshot) {
 		buffer.writeUUID(snapshot.id());
 		var anchor = snapshot.anchor();
-		buffer.writeEnum(anchor.kind());
+		LcWireEnums.ANCHOR.write(buffer, anchor.kind());
 		writeUuid(buffer, anchor.sourceId());
 		buffer.writeVarInt(anchor.entityId());
 		writeString(buffer, anchor.bone());
@@ -98,7 +98,7 @@ public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAtt
 
 	private static LcAttachmentSnapshot readSnapshot(RegistryFriendlyByteBuf buffer) {
 		var id = buffer.readUUID();
-		var anchor = new LcAnchorReference(buffer.readEnum(LcAnchorReference.Kind.class), readUuid(buffer),
+		var anchor = new LcAnchorReference(LcWireEnums.ANCHOR.read(buffer), readUuid(buffer),
 				buffer.readVarInt(), readString(buffer), readString(buffer));
 		var offset = readTransform(buffer);
 		var world = readTransform(buffer);
@@ -111,7 +111,7 @@ public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAtt
 	private static void writeItem(RegistryFriendlyByteBuf buffer, LcAttachedItemSnapshot item) {
 		buffer.writeUUID(item.bindingId());
 		ItemStack.STREAM_CODEC.encode(buffer, item.stack());
-		buffer.writeEnum(item.displayContext());
+		LcWireEnums.ITEM_DISPLAY.write(buffer, item.displayContext());
 		writeUuid(buffer, item.animationId());
 		writeString(buffer, item.bone());
 		LcAnimationTransitionSettings.STREAM_CODEC.encode(buffer, item.transitions());
@@ -122,7 +122,7 @@ public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAtt
 
 	private static LcAttachedItemSnapshot readItem(RegistryFriendlyByteBuf buffer) {
 		return new LcAttachedItemSnapshot(buffer.readUUID(), ItemStack.STREAM_CODEC.decode(buffer),
-				buffer.readEnum(ItemDisplayContext.class), readUuid(buffer), readString(buffer),
+				LcWireEnums.ITEM_DISPLAY.read(buffer), readUuid(buffer), readString(buffer),
 				LcAnimationTransitionSettings.STREAM_CODEC.decode(buffer), buffer.readLong(), buffer.readLong(),
 				buffer.readLong());
 	}

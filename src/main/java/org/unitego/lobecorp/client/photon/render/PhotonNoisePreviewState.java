@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /// 无纹理的网格预览渲染状态；每格颜色与 tint 相乘后按行列顺序提交顶点。
 @NullMarked
-public record PhotonNoisePreviewState(Matrix3x2fc pose, float x, float y, float cellHeight,
+public record PhotonNoisePreviewState(Matrix3x2fc pose, float x, float y, float cellWidth, float cellHeight,
                                       int columns, int rows, int[] colors, int tint,
                                       @Nullable ScreenRectangle scissorArea) implements GuiElementRenderState {
 	@Override
@@ -29,7 +29,7 @@ public record PhotonNoisePreviewState(Matrix3x2fc pose, float x, float y, float 
 
 	@Override
 	public @Nullable ScreenRectangle bounds() {
-		return FloatBlitRenderState.getBounds(x, y, x + columns, y + rows * cellHeight, pose, scissorArea);
+		return FloatBlitRenderState.getBounds(x, y, x + columns * cellWidth, y + rows * cellHeight, pose, scissorArea);
 	}
 
 	@Override
@@ -39,7 +39,7 @@ public record PhotonNoisePreviewState(Matrix3x2fc pose, float x, float y, float 
 
 			for (int column = 0; column < columns; column++) {
 				int color = ColorUtils.mulColor(colors[row * columns + column], tint);
-				float left = x + column, right = left + 1;
+				float left = x + column * cellWidth, right = x + (column + 1) * cellWidth;
 				consumer.addVertexWith2DPose(pose, left, top).setColor(color);
 				consumer.addVertexWith2DPose(pose, left, bottom).setColor(color);
 				consumer.addVertexWith2DPose(pose, right, bottom).setColor(color);

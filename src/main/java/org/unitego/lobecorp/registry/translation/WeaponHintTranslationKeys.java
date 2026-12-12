@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.registry.translation;
 
 import java.util.Map;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellMotion;
 
 public interface WeaponHintTranslationKeys {
 	String SKILLS = TranslationRegistry.register("hud.lobecorp.weapon.skills", "Skills", "技能");

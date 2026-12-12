@@ -8,7 +8,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.unitego.lobecorp.world.item.component.equipment.TargetFilterComponent;
+import org.unitego.lobecorp.world.item.component.weapon.TargetFilterComponent;
 
 @Mixin(ServerPlayer.class)
 public class ServerPlayerFriendlyFireMixin {

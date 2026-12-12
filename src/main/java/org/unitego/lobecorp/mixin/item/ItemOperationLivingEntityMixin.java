@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.item.ItemHands;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 
 @Mixin(LivingEntity.class)
 public abstract class ItemOperationLivingEntityMixin {
@@ -71,13 +70,6 @@ public abstract class ItemOperationLivingEntityMixin {
 				|| !((Object) this instanceof Player player)) {
 			return;
 		}
-		var previous = player.getItemBySlot(slot);
-		var identity = previous.get(LcDataComponents.WEAPON_SOURCE_ID);
-		if (previous == next || !previous.isEmpty() && !next.isEmpty() && previous.getItem() == next.getItem()
-				&& identity != null && identity.equals(next.get(LcDataComponents.WEAPON_SOURCE_ID))) {
-			return;
-		}
-		ItemOperations.invalidateSource(player, slot == EquipmentSlot.MAINHAND
-				? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
+		ItemOperations.replacingStack(player, slot == EquipmentSlot.MAINHAND ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, next);
 	}
 }

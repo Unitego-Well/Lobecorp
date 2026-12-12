@@ -229,8 +229,8 @@ public class HitboxDebugRenderer implements DebugRenderer.SimpleDebugRenderer {
 		}
 
 		var byPose = new LinkedHashMap<HitboxGeometry.Pose, HitboxSnapshot>();
-		for (HitboxSnapshot snapshot : minecraft.level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA)
-				.clientSnapshots(partialTicks, binding -> {
+		for (HitboxSnapshot snapshot : ClientHitboxSnapshots.resolve(
+				minecraft.level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA), partialTicks, binding -> {
 					var animation = LcClientAnimations.snapshot(binding.animationId());
 					return animation == null || !(binding.size() instanceof BoxSize)
 							|| !animation.definitionId().equals(EgoCurioAnimationDefinitions.COMPREHENSION_BACK.id());

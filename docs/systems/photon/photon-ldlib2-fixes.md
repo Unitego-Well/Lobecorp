@@ -2,7 +2,7 @@
 
 ## 现行功能矩阵
 
-核对日期为 2026-11-20。适用于 Minecraft 26.1.2 下的当前 Lobecorp 源码和锁定依赖。
+核对日期为 2026-11-28。适用于 Minecraft 26.1.2 下的当前 Lobecorp 源码和锁定依赖。
 
 | 归属 | 功能 | 现行行为与入口 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 | Lobecorp 扩展 | 嵌套 FX 与发射器 | 嵌套 FX 引用并运行子特效。发射器发射器以发射器为生成单元。 [发射器发射器](photon-emitter-spawner.md) |
 | Lobecorp 扩展 | 命名动画 | 命名播放实例各自接收参数并可并行运行，共享目标由混合规则解析，子轨驱动子动画。工程预览轨道随工程保存，发布时排除。 [命名动画](photon-named-animations.md) |
 | Photon 原生与项目扩展 | 材质 | 使用原生材质与 ShaderGraph 资源，内置默认图按需准备，材质诊断可独立开启。 [性能工具](../../tooling/photon/photon-performance-tool.md#诊断开关与-bench) |
-| Lobecorp 扩展 | 特效库 | 特效库面板管理可复用 FX，命名动画面板管理工程内的动画定义。 [编辑器](photon-editor.md#现行入口与菜单) |
+| Lobecorp 扩展 | 编辑器扩展与隔离 | 原生 `/photon_editor` 隐藏项目扩展对象与轨道；扩展编辑器移除旧激光组合与 `.mfxlib` 特效库面板，重组菜单、检视器、批量修改、模块预设与激活轨道入口。 [编辑器](photon-editor.md#现行入口与菜单) |
 | Photon 原生与项目扩展 | 渲染与运行时 | 原生粒子运行时负责粒子更新与绘制提交；项目接入自定义播放、实例归属和渲染适配。 [粒子渲染](../client/particle-rendering.md) |
 | KilaGraph | 图材质与管线 | 为 ShaderGraph 材质提供图与渲染管线支持。KilaGraph 材质和管线诊断随材质开关加载。 [KilaGraph 制品](https://api.modrinth.com/v2/version/9VASTARQ) |
 
@@ -30,10 +30,10 @@
 
 ## 待重制资源
 
-本轮完成特效库与编辑器整理，各版本原素材保留。盘点了 31 份 FX、25 份工程和 10 个 FXPack。[散装特效与工程](../../../src/main/resources/assets/lobecorp/fx) · [发行包目录](../../../src/main/resources/fxpacks)
+当时盘点了 31 份 FX、25 份工程和 10 个 FXPack。2026-11-24 已从主资源目录移除这 10 个发行包。[散装特效与工程](../../../src/main/resources/assets/lobecorp/fx) · [移除记录](../../records/changes.md#2026-11-24-photon-发行资源调整)
 
 - 六对同名定义与工程纳入重制清单。技能子效果为 `laser`、`light_ball`、`star_beam_spell_ball`、`star_beam_spell_beam`，两份 `queen_arcana_beam`、`queen_star_beam` 聚合包目前仅确认发行。六份散装定义共含 40 个旧模型发射器和 21 条旧模型动画轨。[资源目录](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred) · [激光工程](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fxproj)
-- 涉及八个包，包括上述六个同名包及 `laser_spell`、`star_beam_spell`。10 个命中包成员的 NBT 与对应散装资源有差异，重制时逐版比对并保留差异。[laser_spell.fxpack](../../../src/main/resources/fxpacks/laser_spell.fxpack) · [star_beam_spell.fxpack](../../../src/main/resources/fxpacks/star_beam_spell.fxpack)
+- 历史比对涉及八个包，包括上述六个同名包及 `laser_spell`、`star_beam_spell`。10 个命中包成员的 NBT 与对应散装资源有差异，重制时可与[测试样本](../../../src/test/resources/fxpacks)比对。
 - 几何按原网格和各段偏移逐项重建，材质按实际工程的槽位和绑定逐项复原。原生 glTF `GltfMeshParser` 忽略 morph targets 和 `weights` 动画，依赖形变的效果需重制该段动画并核对外观。
 
 ## 历史修复记录

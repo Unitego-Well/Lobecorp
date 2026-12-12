@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.registry.world.entity.skill;
 
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -10,16 +11,16 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffects;
-import org.unitego.lobecorp.world.entity.skill.effect.equipment.WeaponSkillEffects;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
+import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponSkillEffects;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellMotion;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
@@ -132,9 +133,9 @@ public interface SkillEffects {
 				var source = runtime.weaponSource();
 				var template = new HitboxTemplate(
 						new SphereSize(3),
-						target -> target instanceof LivingEntity living && EgoEquipmentUtil.accepts(player, living, source.weapon()),
+						target -> target instanceof LivingEntity living && EgoWeaponUtil.accepts(player, living, source.weapon()),
 						hit -> hit.target() instanceof LivingEntity target
-								&& EgoEquipmentUtil.damage(player, target, source.weapon(), (float) amount, true));
+								&& EgoWeaponUtil.damageOnContact(player, target, source.weapon(), (float) amount, true, source.stack(), hit));
 				var box = HitboxManager.create(template,
 						(ServerLevel) player.level(), fact.position(), 1, runtime);
 				box.setSource(player);
@@ -149,9 +150,11 @@ public interface SkillEffects {
 		if (runtime.owner().level() instanceof ServerLevel level && fact.target() instanceof LivingEntity target) {
 			var source = runtime.weaponSource();
 			if (source != null) {
-				return EgoEquipmentUtil.damage(runtime.owner(), target, source.weapon(), (float) amount, true);
+				return EgoWeaponUtil.damageOnContact(runtime.owner(), target, source.weapon(), (float) amount, true, source.stack(), fact.contact());
 			} else {
-				return target.hurtServer(level, runtime.owner().damageSources().mobAttack(runtime.owner()), (float) amount);
+				var owner = runtime.owner();
+				var damageSource = LcDamageTypes.source(level, LcDamageTypes.IMPLICIT_RED_SKILL, owner, owner);
+				return target.hurtServer(level, fact.damageSource(damageSource), (float) amount);
 			}
 		}
 		return false;

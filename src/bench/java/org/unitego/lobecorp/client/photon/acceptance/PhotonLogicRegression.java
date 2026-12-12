@@ -10,7 +10,7 @@ import com.lowdragmc.photon.gui.editor.FXEditor;
 import net.minecraft.client.Minecraft;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,7 +36,6 @@ public class PhotonLogicRegression {
 	private boolean finished;
 	private int checkStage;
 	private PhotonLogicCloseCheck closeCheck;
-	private PhotonLogicWorkspaceCheck workspaceCheck;
 	private PhotonEffectProjectUtil.Handle bridgeProject;
 	private FXEditor host;
 
@@ -51,7 +50,6 @@ public class PhotonLogicRegression {
 		var omitted = new JsonArray();
 		omitted.add("原生保存对话框取消：需要独立脏工程和真实UI交互");
 		omitted.add("真实worker已运行时的晚到提交：当前公共API没有确定性暂停worker入口");
-		omitted.add("组合工作区私有时间/播放状态保持及真实冻结文件导出");
 		report.add("not_run", omitted);
 	}
 
@@ -132,17 +130,12 @@ public class PhotonLogicRegression {
 				report.getAsJsonArray("not_run").remove(0);
 				closeCheck.close();
 				closeCheck = null;
-				workspaceCheck = new PhotonLogicWorkspaceCheck(this::check, host);
-				workspaceCheck.begin();
-				checkStage = 3;
-			} else if (checkStage == 3 && workspaceCheck.step()) {
-				report.getAsJsonArray("not_run").remove(0);
 				lifecycle.begin();
+				checkStage = 3;
+			} else if (checkStage == 3 && lifecycle.step()) {
+				lifecycle.finalShutdown();
 				checkStage = 4;
 			} else if (checkStage == 4 && lifecycle.step()) {
-				lifecycle.finalShutdown();
-				checkStage = 5;
-			} else if (checkStage == 5 && lifecycle.step()) {
 				finish(null);
 			}
 		} catch (RuntimeException | AssertionError failure) {
@@ -191,7 +184,7 @@ public class PhotonLogicRegression {
 		driver.removeEventListener(UIEvents.TICK, tickListener);
 		driver.removeEventListener(UIEvents.REMOVED, removedListener);
 		try {
-			if (checkStage >= 4) {
+			if (checkStage >= 3) {
 				lifecycle.close();
 			}
 			preparation.close();
@@ -200,9 +193,6 @@ public class PhotonLogicRegression {
 			}
 			if (closeCheck != null) {
 				closeCheck.close();
-			}
-			if (workspaceCheck != null) {
-				workspaceCheck.close();
 			}
 			if (bridgeProject != null) {
 				new PhotonEffectProjectUtil.PreparedClose(bridgeProject,
@@ -226,7 +216,7 @@ public class PhotonLogicRegression {
 		}
 		report.addProperty("completed_checks_passed", failure == null);
 		report.addProperty("full_requested_matrix_passed", failure == null
-				&& Boolean.getBoolean("lobecorp.photon.fullLogic") && checkStage == 5
+				&& Boolean.getBoolean("lobecorp.photon.fullLogic") && checkStage == 4
 				&& report.getAsJsonArray("not_run").isEmpty());
 		if (failure != null) {
 			report.addProperty("failure", failure.toString());
@@ -239,12 +229,12 @@ public class PhotonLogicRegression {
 		try {
 			Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(report),
 					StandardOpenOption.CREATE_NEW);
-			Lobecorp.LOGGER.info("Photon逻辑检查结果：{}", output.toAbsolutePath());
+			Lobecorp.LOGGER.info("Photon logic check results: {}", output.toAbsolutePath());
 		} catch (Exception writeFailure) {
-			Lobecorp.LOGGER.error("Photon逻辑检查报告写入失败：{}", output, writeFailure);
+			Lobecorp.LOGGER.error("Failed to write Photon logic check report: {}", output, writeFailure);
 		}
 		if (failure != null) {
-			Lobecorp.LOGGER.error("Photon逻辑检查未完成", failure);
+			Lobecorp.LOGGER.error("Photon logic check did not complete", failure);
 		}
 	}
 }

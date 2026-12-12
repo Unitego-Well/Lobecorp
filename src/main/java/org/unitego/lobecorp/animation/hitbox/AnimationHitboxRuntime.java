@@ -2,9 +2,6 @@ package org.unitego.lobecorp.animation.hitbox;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
@@ -13,12 +10,9 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
-import org.unitego.lobecorp.network.tc.HitboxUpdatePayload;
-import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
-import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
-import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 
 import java.util.*;
@@ -60,11 +54,10 @@ public class AnimationHitboxRuntime {
 			spatial.update();
 			var binding = new AnimationHitboxBinding(animation, hitbox, spatial, startSeconds, endSeconds, scaled);
 			binding.update();
-			hitbox.setClientResolved(true);
-			var payload = new HitboxBindingPayload(hitbox.id(), animation.id(),
+			var payload = new HitboxBindingPayload(hitbox.level().dimension(), hitbox.id(), animation.id(),
 					bone, locator, offset, baseSize, hitbox.template().purpose(), startSeconds, endSeconds, scaled);
-			binding.setClientBinding(payload);
-			HitboxManager.send(hitbox, payload);
+			hitbox.setClientBinding(payload);
+
 			LEVELS.computeIfAbsent(animation.level(), _ -> new ArrayList<>()).add(binding);
 			return binding;
 		} catch (RuntimeException | Error failure) {
@@ -75,7 +68,7 @@ public class AnimationHitboxRuntime {
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("动画命中框绑定失败，已取消本次绑定：播放={}，命中框={}，骨骼={}，定位点={}",
+			Lobecorp.LOGGER.warn("Animation hitbox binding failed and was canceled: playback={}, hitbox={}, bone={}, locator={}",
 					animation.id(), hitbox.id(), bone, locator, failure);
 			return AnimationHitboxBinding.inactive(animation, hitbox);
 		}
@@ -94,7 +87,7 @@ public class AnimationHitboxRuntime {
 				binding.update(sampledPoses);
 			} catch (RuntimeException failure) {
 				binding.close();
-				Lobecorp.LOGGER.warn("动画命中框更新失败，已释放绑定", failure);
+				Lobecorp.LOGGER.warn("Animation hitbox update failed; binding released", failure);
 			}
 		}
 		bindings.removeIf(AnimationHitboxBinding::isClosed);
@@ -110,30 +103,8 @@ public class AnimationHitboxRuntime {
 		}
 	}
 
-	public static void syncTracking(Entity entity, boolean tracking, Consumer<CustomPacketPayload> send) {
-		if (!(entity.level() instanceof ServerLevel level)) {
-			return;
-		}
-		for (var binding : LEVELS.getOrDefault(level, List.of())) {
-			var payload = binding.clientBinding();
-			var hitbox = binding.hitbox();
-			if (binding.isClosed() || hitbox.isRemoved() || hitbox.source() != entity || payload == null) {
-				continue;
-			}
-			if (tracking) {
-				send.accept(payload);
-				send.accept(new HitboxUpdatePayload(HitboxSnapshot.of(hitbox, hitbox.publishedActive())));
-			} else {
-				send.accept(new HitboxRemovePayload(hitbox.id()));
-			}
-		}
-	}
-
 	public static void prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level))
-				.toList().forEach(AnimationHitboxRuntime::clear);
+		ServerLevelUtil.unloadedLevels(server, LEVELS.keySet()).forEach(AnimationHitboxRuntime::clear);
 	}
 
 	public static void clear(MinecraftServer server) {

@@ -57,10 +57,12 @@ public class ItemModelProvider extends ModelProvider {
 	protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
 		ItemModelOutput itemModelOutput = itemModels.itemModelOutput;
 		BiConsumer<Identifier, ModelInstance> modelOutput = itemModels.modelOutput;
-		EquipmentModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
-		CurioModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
+		ArmorModelGenerator.generate(itemModelOutput, modelOutput);
+		WeaponModelGenerator.generate(itemModelOutput, modelOutput);
+		CurioModelGenerator.generate(itemModelOutput, modelOutput);
 		FoodModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		WarpModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		SpawnEggModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
+		ContainmentModelGenerator.generate(blockModels, itemModelOutput);
 	}
 }

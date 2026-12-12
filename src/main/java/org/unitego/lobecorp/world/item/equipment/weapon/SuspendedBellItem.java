@@ -1,9 +1,12 @@
 package org.unitego.lobecorp.world.item.equipment.weapon;
 
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.RawAnimation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
 import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SuspendedBellSkills;
@@ -14,12 +17,12 @@ import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillEffectEntry;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellMotion;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellParameters;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellMotion;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
-import org.unitego.lobecorp.world.item.component.equipment.IWeaponComponent;
+import org.unitego.lobecorp.world.item.component.weapon.IWeaponComponent;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
 import org.unitego.lobecorp.world.item.operation.ItemOperationHint;
@@ -34,6 +37,17 @@ public class SuspendedBellItem extends EgoWeaponItem {
 
 	public SuspendedBellItem(Properties properties, List<IWeaponComponent> components) {
 		super(properties.component(LcDataComponents.ITEM_SKILLS, skills()), components);
+	}
+
+	@Override
+	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+		var controller = new LcAnimationControllerBuilder<SuspendedBellItem>("weapon", 0,
+				state -> state.setAndContinue(RawAnimation.begin().thenLoop("idle")));
+		for (var clip : List.of("a1", "a2", "c1", "charge", "spin", "fold", "throw", "ground_cast",
+				"brace", "reel", "recall", "dive", "land", "kick", "air_swing")) {
+			controller.triggerableAnim(clip, RawAnimation.begin().thenPlay(clip));
+		}
+		controllers.add(controller.build());
 	}
 
 	public static ItemSkills skills() {

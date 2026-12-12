@@ -18,6 +18,8 @@
 | 部分 | 内容 |
 |---|---|
 | DamageSourceSpec | Minecraft伤害类型ResourceKey、明确的四色通道列表、可选施加者UUID、是否绕过无敌帧 |
+
+新建的内置武器持续伤害以 `lobecorp:continuous_damage` 为基础键，触发时按通道构造带静态颜色标签的独立来源。既有实例和外部定义保留原有伤害类型键。旧的多色列表按首次出现顺序去重后同刻派发，空列表仍发送一次无显式颜色的伤害。一次触发共用一份次数预算。
 | Lifetime | 剩余实体tick，-1不限时，0到期 |
 | TriggerBudget | 剩余次数，-1不限次；ATTEMPT触发消耗，ACTUAL_DAMAGE实际资源损失才消耗 |
 | TriggerSchedule | 间隔（至少1tick）、行为条件、共享或按行为类型独立冷却、剩余冷却 |

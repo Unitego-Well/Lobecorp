@@ -33,9 +33,8 @@ public class TextParticleClient {
 			retained.add(snapshot.id());
 			var particle = PARTICLES.get(snapshot.id());
 			if (particle == null || !particle.isAlive()) {
-				particle = new TextParticle(currentLevel, snapshot);
+				particle = spawnLocal(currentLevel, snapshot);
 				PARTICLES.put(snapshot.id(), particle);
-				minecraft.particleEngine.add(particle);
 			} else {
 				particle.update(snapshot);
 			}
@@ -48,6 +47,12 @@ public class TextParticleClient {
 				}
 			}
 		}
+	}
+
+	public static TextParticle spawnLocal(ClientLevel level, TextParticleSnapshot snapshot) {
+		var particle = new TextParticle(level, snapshot);
+		Minecraft.getInstance().particleEngine.add(particle);
+		return particle;
 	}
 
 	private static void remove(UUID id) {

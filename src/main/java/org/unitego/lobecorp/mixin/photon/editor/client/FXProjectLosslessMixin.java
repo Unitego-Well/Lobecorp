@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.unitego.lobecorp.client.photon.editor.PhotonCompositionProjectAccess;
 import org.unitego.lobecorp.client.photon.editor.PhotonProjectRawAccess;
 import org.unitego.lobecorp.client.photon.playback.PhotonProjectPreviewAccess;
 import org.unitego.lobecorp.util.photon.compat.PhotonLosslessNbtUtil;
@@ -92,10 +91,6 @@ public abstract class FXProjectLosslessMixin implements IProject, PhotonProjectR
 		project.getKnownAs().forEach(id -> knownAs.add(StringTag.valueOf(id.toString())));
 		if (!knownAs.isEmpty()) {
 			result.put("knownAs", knownAs);
-		}
-		var composition = ((PhotonCompositionProjectAccess) this).lobecorp$composition();
-		if (composition != null) {
-			result.put("lobecorp_owned_composition", composition);
 		}
 		var preview = ((PhotonProjectPreviewAccess) this).lobecorp$projectPreview();
 		if (preview != null) {

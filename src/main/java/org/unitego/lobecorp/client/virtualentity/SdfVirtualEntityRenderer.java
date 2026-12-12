@@ -16,12 +16,12 @@ import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 
 import java.util.Objects;
 
-public class SdfVirtualEntityRenderer<T extends VirtualEntity> implements VirtualEntityRenderer<T> {
-	private final VirtualEntityRenderer<? super T> base;
+public class SdfVirtualEntityRenderer<T extends VirtualEntity> implements IVirtualEntityRenderer<T> {
+	private final IVirtualEntityRenderer<? super T> base;
 	private final ILocalVolumeProvider<? super T> provider;
 	private final ISdfVolumeSubmitter submitter;
 
-	public SdfVirtualEntityRenderer(VirtualEntityRenderer<? super T> base,
+	public SdfVirtualEntityRenderer(IVirtualEntityRenderer<? super T> base,
 	                                ILocalVolumeProvider<? super T> provider, ISdfVolumeSubmitter submitter) {
 		this.base = Objects.requireNonNull(base);
 		this.provider = Objects.requireNonNull(provider);

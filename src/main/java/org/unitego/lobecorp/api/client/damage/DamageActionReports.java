@@ -8,7 +8,8 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
-import org.unitego.lobecorp.util.item.equipment.EgoEquipmentUtil;
+import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 
@@ -32,7 +33,7 @@ public class DamageActionReports {
 		var minecraft = Minecraft.getInstance();
 		if (minecraft.player != null && minecraft.screen == null && minecraft.options.keyAttack.isDown()
 				&& minecraft.hitResult instanceof BlockHitResult
-				&& !EgoEquipmentUtil.attackReplacesMining(minecraft.player)
+				&& !EgoWeaponUtil.attackReplacesMining(minecraft.player)
 				&& !StunMobEffect.preventsActions(minecraft.player)) {
 			report(DamageActions.DIG, "", 1);
 		}
@@ -43,7 +44,11 @@ public class DamageActionReports {
 		if (attack && minecraft.player != null && minecraft.hitResult != null
 				&& minecraft.hitResult.getType() == HitResult.Type.MISS
 				&& !StunMobEffect.preventsActions(minecraft.player)) {
-			report(DamageActions.ATTACK, "", 1);
+			if (MeleeControlUtil.usesNativeMelee(minecraft.player)) {
+				ClientPacketDistributor.sendToServer(new DamageActionPayload(DamageActions.ATTACK.getId(), "", 1));
+			} else {
+				report(DamageActions.ATTACK, "", 1);
+			}
 		}
 	}
 

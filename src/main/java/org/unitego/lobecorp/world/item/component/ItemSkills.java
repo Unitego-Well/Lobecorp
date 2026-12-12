@@ -6,6 +6,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
 
@@ -14,6 +15,9 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 public record ItemSkills(List<ItemSkillEntry> innate, List<ItemSkillEntry> regular) {
+	public static final Identifier PRIMARY = Lobecorp.id("primary");
+	public static final Identifier SECONDARY = Lobecorp.id("secondary");
+	public static final Identifier AIM = Lobecorp.id("aim");
 	public static final ItemSkills EMPTY = new ItemSkills(List.of(), List.of());
 	public static final Codec<ItemSkills> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			ItemSkillEntry.CODEC.listOf().fieldOf("innate").forGetter(ItemSkills::innate),

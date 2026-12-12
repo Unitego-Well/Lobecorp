@@ -3,7 +3,7 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
-import org.unitego.lobecorp.particle.QueenMagicCircleParticleOptions;
+import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect.QueenStarfallEffect;
@@ -40,7 +40,7 @@ public class StarfallSkill extends EntitySkill<TheQueenOfHatred> {
 			return;
 		}
 		SkillVirtualEntities.add(new QueenStarfallEffect(level, position, queen, queen.isPhaseTwo()));
-		QueenMagicCircleParticleOptions.send(level, position, RADIUS, EFFECT_TICKS, false);
+		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.STARFALL_CANOPY, position, queen.getYRot(), 1.0F);
 		runtime.markSuccessful();
 	}
 

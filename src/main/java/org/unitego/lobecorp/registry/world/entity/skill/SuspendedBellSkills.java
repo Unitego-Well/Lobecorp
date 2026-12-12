@@ -12,7 +12,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
-import org.unitego.lobecorp.world.entity.skill.equipment.SuspendedBellSkill;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
 
 public interface SuspendedBellSkills {
 	DeferredRegister<IEntitySkill<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.ENTITY_SKILL);

@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.conductor.ConductorClient;
 import org.unitego.lobecorp.client.conductor.ConductorControls;
+import org.unitego.lobecorp.client.conductor.ConductorHud;
 import org.unitego.lobecorp.client.conductor.render.ConductorCamera;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
 import org.unitego.lobecorp.conductor.ability.IConductorAbility;
@@ -42,7 +43,7 @@ public class ConductorHudTooltip {
 	private List<Component> preparedLines = List.of();
 	private List<EffectIcon> preparedEffects = List.of();
 
-	private static void appendSkillStatus(List<Component> lines, Mob mob, IConductorAbility ability, int remaining) {
+	public static void appendSkillStatus(List<Component> lines, Mob mob, IConductorAbility ability, int remaining) {
 		boolean casting = ability instanceof EntitySkillConductorAbility entitySkill && !entitySkill.canBeginCast(mob);
 		boolean available = ability.isAvailable(mob);
 
@@ -112,12 +113,14 @@ public class ConductorHudTooltip {
 		x = Math.max(0, Math.min(x, graphics.guiWidth() - width));
 		y = Math.max(0, Math.min(y, graphics.guiHeight() - height));
 		graphics.nextStratum();
-		graphics.fill(x, y, x + width, y + height, TOOLTIP_BACKGROUND);
-		graphics.outline(x, y, width, height, TOOLTIP_BORDER);
+		Palette palette = ConductorHud.INSTANCE.palette();
+		graphics.fill(x, y, x + width, y + height, palette.tooltipBg);
+		graphics.outline(x, y, width, height, palette.outerInk);
+		ConductorHudStyle.cornerBrackets(graphics, x, y, width, height, 4, palette.gold);
 
 		for (int index = 0; index < wrapped.size(); index++) {
 			graphics.text(minecraft.font, wrapped.get(index), x + HOVER_PADDING,
-					y + HOVER_PADDING + effectsHeight + index * lineHeight, TEXT_COLOR, false);
+					y + HOVER_PADDING + effectsHeight + index * lineHeight, palette.textPrimary, false);
 		}
 
 		graphics.enableScissor(x + BORDER, y + BORDER, x + width - BORDER, y + height - BORDER);
@@ -144,7 +147,7 @@ public class ConductorHudTooltip {
 		graphics.fill(x, barY, x + Math.round(barWidth * icon.remaining()), barY + EFFECT_BAR_HEIGHT, ORE_GREEN);
 	}
 
-	private static void drawTextFit(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
+	static void drawTextFit(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
 		if (width <= 0) {
 			return;
 		}
@@ -159,36 +162,39 @@ public class ConductorHudTooltip {
 		graphics.text(font, Component.literal(value), x, y, color, false);
 	}
 
-	private static Component memberDistance(UUID member) {
+	static Component memberDistance(UUID member) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
 		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_DISTANCE, entity == null ? UNKNOWN_MARK
 				: String.format(Locale.ROOT, DECIMAL_FORMAT, entity.position().distanceTo(ConductorCamera.center())));
 	}
 
-	private static Component memberDimension(UUID member) {
+	static Component memberDimension(UUID member) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-		ConductorData.Unit unit = ConductorClient.unit(member);
+		ConductorData.Unit unit = entity == null ? ConductorClient.unit(member) : null;
 		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_DIMENSION, entity != null ? entity.level().dimension().identifier().toString()
 				: unit == null ? UNKNOWN_MARK : unit.dimension());
 	}
 
-	private static Component memberType(UUID member) {
+	static Component memberType(UUID member) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
-		ConductorData.MemberInfo info = ConductorClient.snapshot().memberInfo(member);
-		return Component.literal(entity != null ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
-				: info == null ? UNKNOWN_MARK : info.type());
+		if (entity != null) {
+			return Component.literal(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+		}
+
+		var info = ConductorClient.snapshot().memberInfo(member);
+		return Component.literal(info == null ? UNKNOWN_MARK : info.type());
 	}
 
-	private static Component attributes(LivingEntity living) {
+	static Component attributes(LivingEntity living) {
 		String attack = living.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
 				? String.format(Locale.ROOT, DECIMAL_FORMAT, living.getAttributeValue(Attributes.ATTACK_DAMAGE)) : UNKNOWN_MARK;
 		return Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_ATTRIBUTES, attack, living.getArmorValue());
 	}
 
-	private static Component memberName(UUID member) {
+	static Component memberName(UUID member) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Entity entity = minecraft.level == null ? null : minecraft.level.getEntity(member);
 
@@ -265,7 +271,7 @@ public class ConductorHudTooltip {
 		} else if (model.hints().containsKey(id)) {
 			lines.add(model.hints().get(id));
 
-			if (isDisabled(id, cards, model)) {
+			if (cards.isDisabled(id)) {
 				lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_NO_SELECTION));
 			}
 		} else if (ConductorHudLayout.ROSTER_SEARCH.equals(id) || ConductorHudLayout.SKILL_SEARCH.equals(id)) {
@@ -292,26 +298,6 @@ public class ConductorHudTooltip {
 		if (!preparedLines.isEmpty()) {
 			drawLines(graphics, preparedLines, preparedEffects);
 		}
-	}
-
-	private boolean isDisabled(String id, ConductorHudCards cards, ConductorHudModel model) {
-		if (ConductorHudLayout.ASSIGN.equals(id)) {
-			return ConductorControls.selected().isEmpty();
-		}
-
-		if (List.of(ConductorHudLayout.MOVE, ConductorHudLayout.ATTACK, ConductorHudLayout.STOP,
-				ConductorHudLayout.RELEASE).contains(id)) {
-			return ConductorControls.controlledSelection().isEmpty();
-		}
-
-		if (ConductorHudLayout.ATTACK_MODE.equals(id) || ConductorHudLayout.BEHAVIOR_MODE.equals(id)
-				|| ConductorHudLayout.ACTIVITY_MODE.equals(id)) {
-			return ConductorControls.controlledSelection().isEmpty();
-		}
-
-		String skill = cards.skillIds().get(id);
-		return skill != null && ConductorControls.skillUnits(model.focused()).stream().noneMatch(member ->
-				ConductorClient.hasAbility(member, Identifier.parse(skill)));
 	}
 
 	/// 生成成员属性、队伍及命令状态提示，并返回需要绘制的效果图标。
@@ -424,9 +410,7 @@ public class ConductorHudTooltip {
 				ability.totalCooldownTicks(mob));
 		int remaining = ConductorClient.abilityCooldownTicks(mob.getUUID(), ability.id());
 		List<Component> lines = List.of(
-				Component.translatableWithFallback(ability instanceof EntitySkillConductorAbility
-								? ConductorTranslationKeys.skillName(ability.id()) : ConductorTranslationKeys.abilityName(ability.id()),
-						ability.id().getPath()),
+				ConductorHudLayout.abilityName(ability),
 				Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_DAMAGE, damage),
 				Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_TYPE, Component.translatable(typeKey)),
 				Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_TARGET, Component.translatable(targetKey)),

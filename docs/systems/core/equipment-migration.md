@@ -12,9 +12,27 @@
 
 `ItemOperations` 以来源会话和有序输入处理左右键、客户端短长按、释放、重复及续报。服务端验证当前来源、窗口与实际条件，按实体 tick 推进旧动作后处理请求；每次转换完成即时效果才处理下一请求。控制当前动作与替换动作分开，拒绝替换保留旧动作；切换、移槽与换手清理原会话，冷却和独立飞行对象保留。库存选择及手持替换钩子捕获同 tick 换走再换回。
 
+容器同步初始库存或槽位变化时，先给实际库存中的可操作装备分配来源 UUID，再复制物品栈。创造模式直接创建物品时，本地实际槽位和提交给服务端的副本使用同一 UUID。一次按压绑定手位、槽位、物品类型和来源 UUID。同槽位同身份的同步副本可以延续按压。身份尚未分配时，客户端暂存按下、短按或长按及释放边沿，同时保留按下时的操作来源。只有原栈取得身份时才按顺序发送这些边沿。换槽、换手、替换来源或等待超时会丢弃未发送的输入。普通与创造模式的首次同步和实际多人操作仍需联机验证。
+
+短按和长按由客户端按实际按键时长分类。一次按压已经触发长按时，松手只提交释放。服务端按输入序号校验会话、手位、槽位、来源身份和动作资格，按自己的技能时钟结算蓄力收益。详见[网络契约](network.md#方向与入口)。禁用副手的武器只在允许的手位授予装备技能，实体自身的技能仍由其默认定义和技能附件管理。
+
+静态输入使用武器定义的条目 ID。按已注册技能查询时，从物品原型解析唯一默认条目，同逻辑的多个默认条目需要显式指定条目 ID。缓存保存本次动作所选条目，控制已运行的动作时核对手位、来源及安装身份。HUD 根据技能的普攻语义及这把武器实际声明的主动作过滤技能行，其他命名空间下名为 `primary` 的非普攻条目可以正常显示冷却。
+
+远程射击先复制本次来源栈，用这份副本构建攻击计划，再传递实际手位、同一份栈和已选通道。`IWeaponShot.shoot(level, owner, weapon, hand, plan)` 保留五参函数式接口，已有实现和方法引用继续收到原手位和计划。需要来源快照的扩展可实现 `IWeaponShot.WithSource.shootFrom`。若直接用旧五参入口调用这类实现，它会在发射时复制指定手上的物品；需要跨越计划与发射间隔的调用方应在构建计划时保留副本，并传给 `shootFrom`。
+
+失乐园尖刺在第 8 刻使用发射时的来源栈和已选通道结算。固定伤害、减速和恢复规则沿用技能定义。魔弹穿透时使用本发计划中的通道，默认武器提供侵蚀伤害。普通多段伤害也将首段的来源栈和通道传给后续段。五参扩展的双手调用、显式来源与计划共用快照，以及旧入口发射时取栈的回归见 [WeaponShotContractTest](../../../src/test/java/org/unitego/lobecorp/world/item/component/weapon/WeaponShotContractTest.java)。
+
 `TestItems.SUSPENDED_BELL` 注册 `lobecorp:suspended_bell_weapon`，在工具创造栏提供。悬钟作为测试物品验证逐次出招、前摇替换、中途折摆、蓄摆释放和虚拟飞锤；其数据不作为正式武器平衡依据。模型与动作在 `geckolib/.../suspended_bell`，飞锤模型在服务端动画资源中，使用原版金块纹理。原有武器资源缺口继续单列。
 
 左下 `WeaponSkillHintsHud` 显示技能和冷却，右下显示操作/连招与悬钟当前分支。使用实际键位标签；开关位于客户端配置 `weaponHints.skills` 和 `weaponHints.combos`，默认均开启，独立控制显示，不改变服务端规则。客户端视觉与多人实际表现需单独验收。
+
+## 拟态
+
+[Blockbench 动画工程](../../../resources/item/mimicry_weapon_animations.bbmodel)与[运行时动画](../../../src/main/resources/data/lobecorp/geckolib/animations/entity/player/mimicry_weapon.animation.json)使用统一的英文片段名。`spin` 和带 `unused_` 前缀的历史片段保存在工程中。运行时动画由 [转换工具](../../../tools/animation/convert_mimicry_bbmodel.py)生成。
+
+主手左键按下开始蓄力。短按松开打轻击，续段走通用输入缓存和窗口。`heavy_attack` 第 12 帧满蓄，跳到第 21 帧维持，松手从第 21 帧起以两倍标准伤害出招。轻击、重击、推反和推反续段使用服务端持物骨骼命中，同一动作对同一目标最多命中一次。蓄力、攻击、格挡沿用近战半速与自由转向。
+
+右键可用时立即取消当前攻击或蓄力并开始格挡。单次格挡最多 20 刻，初始冷却 60 刻。前 10 刻按盾牌规则完全格挡并清除冷却，同时开放本次推反。后 10 刻减伤一半。左键触发推或推反后立即结束格挡。推在前方、玩家碰撞箱外扩 0.3 格的查询范围内立即结算 0.25 倍标准伤害。推反按通常近战命中结算 2.5 倍标准伤害，期间再按左键可接续轻二，再短按可接轻三。击退随原版受击流程产生。
 
 ## 以爱与恨之名
 
@@ -39,7 +57,7 @@
 
 - `EgoWeaponItem.Builder` 必须显式声明等级、伤害、攻速、需求、伤害类型，使用 `attack` 声明独立攻击定义；伤害计划、目标筛选与表现仍使用各自定义。缺项或重复核心声明在构建时报错。2026-11-14 接入的通用输入、技能与虚拟实体见[当前执行契约](../entities/virtual-entities.md)。
 - `HandAttackAttributeUtil` 统一读取各手攻击属性。伤害与攻速分别采用原版实体属性当前值加对应手的附加实体属性当前值，四项附加属性默认值均为 0。武器加成按来源手装备槽应用。只有圣宣声明双手可用。双持瞄准采用两手较慢的倍率，射击动画和开火时序采用两手倍率的算术平均，各次射击独立读取来源手伤害。
-- 主手持仅支持主手的 EGO 武器时，副手仍可存放、取出和交换物品。副手操作、物品 tick、装备属性和附魔效果暂停，已开始的副手使用中断。主手切换后，装备更新会按副手可用性重新应用属性和位置类附魔。
+- 武器使用规则只有主手与双手两种。任一手都能放置武器；主手型武器位于副手时，隐藏持物模型并暂停操作、物品 tick、装备属性和附魔。双手型武器在任一手都能生效。
 - `SuitBuilder` 必须声明等级和四项抗性；具名 `Resistance` 构造原版属性，不再经原始数组传递。护甲只直接保存套装身份与部位，等级不重复保存在字段中。
 - `CurioBuilder` 必须声明栏位与 `enderMask`，具名 `Bonus` 构造Curios修饰符；未声明属性不增加修饰符，说明文字可以省略。
 
@@ -50,7 +68,6 @@
 以下依据当前注册、组件及渲染源码核对；按用户“不需要兼容性 不需要兼容之前的”维护现行契约，不保留旧参数格式、旧包别名或错误 ID 别名。主代码和 Bench 编译、资源处理及 Data 通过；已只读核对两套 GEO 护甲图标及普通铁护甲占位生成输出，游戏及视觉未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
 
 - 饰品装备条件通过 `Supplier<? extends Item>` 与 `IArmorSuit` 引用武器和套装，避免以字符串反查。
-- 两套 GEO 护甲在注册时显式声明 `ArmorVisuals.GEO`，替代套装白名单；渲染与图标生成使用同一策略。`WeaponVisuals.textureOverride` 可显式覆盖纹理，悬钟声明原版 `textures/block/gold_block.png`。
 - `WeaponAttackSkill` 消费 `IWeaponAttackAnimation` 组件，由 `FixedWeaponAnimation`／`PairedWeaponAnimation` 选择动画；成对武器复用共享组件对象，不在通用技能内按具体武器集中分支。
 - `EgoWeaponSkills` 的注册基名用于自身命名，前后缀拼接留在注册辅助内部；Builder 保存类型化技能引用，不为命名反向依赖武器注册。
 - 动态条目按 logic 的配置能力严格解码，悬钟仅接受嵌套 timing、motion、range；参数缺省与类型错误分别处理，详见[实体技能](../entities/entity-skills.md#2026-11-14-动作逻辑与动态包装)。
@@ -69,9 +86,19 @@
 | `ProjectileShotComponent`、`HitscanShotComponent`、`ParadiseLostAttack` | 由技能调用的飞行、射线和地面尖刺算法 |
 | 命中与条件组件 | 持续伤害、减速、吸血、狩猎延长、受损回复、概率增益及当日击杀奖励分别包含执行方法 |
 | `ToolActionComponent` | 剑的原版挖掘规则及剑／斧动作与附魔能力；不引入铁制耐久。旧斧负挖掘速度仍标待适配 |
-| `WeaponVisuals` | 仅保存资源选择和动画片段名，不持有客户端渲染器 |
 
-装备组件位于 `world.item.component.equipment`；饰品组件位于 `world.item.component.curio`。组件是不可变功能定义，不能保存具体穿戴者的可变状态。`WeaponAttackPlan`、`EgoWeaponDamageContext` 和持续伤害来源 `DamageSourceSpec` 仍是职责单一的运行结果／值对象，不是装备配置总包。
+武器组件位于 `world.item.component.weapon`，饰品组件位于 `world.item.component.curio`。组件是不可变功能定义，不能保存具体穿戴者的可变状态。`WeaponAttackPlan`、`EgoWeaponDamageContext` 和持续伤害来源 `DamageSourceSpec` 分别保存各自的运行结果。盔甲和武器的客户端渲染分别在 `client.item.armor` 和 `client.item.weapon`，通用物品操作在 `client.item.operation`，盔甲与饰品共享 `client.animation.LcEquipmentPose`。
+
+武器、护甲和饰品通过 `ItemModelProvider` 按物品 ID 生成平面模型，分别放在 `models/item/weapon/`、`models/item/armor/` 和 `models/item/curio/`。物品定义位于 `assets/lobecorp/items/`，按物品 ID 关联模型。
+
+### 装备资源接入
+
+- 武器 GUI 统一使用 `textures/item/weapon/<物品ID>.png`。内置资源有 `models/item/weapon/<物品ID>_special.json` 时，非 GUI 场景用该文件的变换和 GeckoLib 模型；缺省时全场景使用原版平面手持模型。Geo 的模型、纹理和动画在 `geckolib/` 对应资源目录的 `weapon/` 下按完整物品 ID 查找。红眼狩猎独立切换图标和纹理，并保留发光层。悬钟的纹理和武器动画由悬钟专用逻辑提供。
+- 护甲图标统一使用 `textures/item/armor/<部位物品ID>.png`。穿戴模型由客户端的 `EgoArmorRenderProvider` 按套装手动绑定，资源使用 `geckolib/models/armor/<套装ID>.geo.json` 和 `geckolib/textures/armor/<套装ID>.png`。
+- 饰品图标统一使用 `textures/item/curio/<物品ID>.png`。`CurioRenderers` 按完整物品 ID 查找内置的 `geckolib/models/curio/<物品ID>.geo.json`，存在时自动绑定，纹理从 `geckolib/textures/curio/<物品ID>.png` 加载。理解背饰由专用渲染器处理。
+- 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。新增武器变换或修改物品模型生成规则后，运行 `runData` 更新物品定义。
+- `/lobecorp player_model export <名称>` 输出 Blockbench `4.10 / free` 工程。公共玩家骨架按 Bedrock 原生导入规则转换，保留可编辑方块、枢轴和 UV。左右手读取第三人称物品图层，使用原版或 GeckoLib 烘焙面及贴图，挂到 `left_item` 与 `right_item`。空手和失效手位保持空节点。
+- 持武器的待机、移动和双持组合集中声明在 `EgoWeaponHeldAnimations`。爱与恨星弹从发射者包围盒持武器侧的中点出发，使用锁定的身体偏航和瞄准俯仰，近战命中继续绑定物品骨骼。
 
 ## 运行状态与同步
 
@@ -134,10 +161,10 @@ Pink增伤15%、Magic伤害+3、Green伤害+5、Noise精神上限-10与攻速+0.
 来源模块共有13个几何文件：10个武器、2个护甲、1个失乐园尖刺。当前文件均已迁入且与来源SHA-256一致；文件存在与实际渲染接入分别核对。
 
 - 以爱与恨之名、魔弹两套完整护甲模型与纹理已接入 `EgoArmorRenderer`／`EgoArmorRenderProvider`，胸甲、护腿、靴子按部位提交，并适配粗细手臂及 `armorPants`。此前两套文件虽已复制，`EgoArmorItem` 未提供Geo穿戴渲染，不能算资源接入完成。
-- 护甲来源没有动画，两份空 `animations` JSON只用于资源格式适配，不是新增或迁移出的动作。其余61套没有对应来源几何，维持明确的原版外观占位。
-- 7件已注册武器具有完整Geo与纹理。pink、paradise_lost缺对应Geo纹理，继续标记；detonating_baton是未注册的独立来源资源，不因此新增物品。
+- 魔弹、以爱与恨之名各有胸甲、护腿、靴子三张 GUI 图标。其余 61 套共缺 183 张部位图标。穿戴几何独立选择，两套通过 `EgoArmorRenderProvider` 绑定专用模型，其余使用默认穿戴提供器。
+- 镇暴棍已注册，有 GUI 图标、Geo 模型、Geo 纹理和 `_special.json`。粉红军备有 Geo 模型及 `_special.json`，缺 GUI 图标和武器 Geo 纹理。失乐园有 GUI 图标和 Geo 模型，缺武器 Geo 纹理及 `_special.json`，物品定义选择平面模型。
 - 旧项目7份手持模型的 `display` 配置已逐项保留，补入遗漏的pink；现代special基础模型不继承通用 `item/handheld`，避免来源未声明的视角被额外套用铁剑变换。没有原始display的资源使用空基础模型，不自行编排姿态。
-- 有Geo但无二维图标的割腕者，GUI直接使用已有Geo渲染，不再使用铁剑图标替代。来源存在的8个武器普通图标、1个狩猎变体及6个护甲图标保持原图；其余缺少来源图标的物品继续占位，不自动补画。
+- 割腕者的 GUI 使用 `textures/item/weapon/wrist_cutter_weapon.png`，其他视角使用其 `_special.json`。装备 GUI 模型总是引用自己的图标路径，后续补入原图或安装资源包即可生效。当前各类别缺图数与完整路径的复算方法见[装备图标缺口](resources-datagen.md#装备图标缺口)。
 
 ## 提示规则
 

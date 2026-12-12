@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.syncdata.accessor.direct.PrimitiveAccessor;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.SkipPersistedValue;
 import com.lowdragmc.lowdraglib2.utils.PersistedParser;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
@@ -19,8 +20,11 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
 import org.objectweb.asm.*;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.SimpleRemapper;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -44,13 +48,15 @@ public class PhotonPersistedMetadataRegressionTest {
 			AccessorRegistries.registerAccessor(PrimitiveAccessor.of(Codec.INT, ByteBufCodecs.INT, int.class, Integer.class), -1);
 		}
 
-		var parser = new ParserLoader(true).loadClass(PersistedParser.class.getName());
-		var nativeParser = new ParserLoader(false).loadClass(PersistedParser.class.getName());
+		var parser = new ParserProbe(true).define();
+		var nativeParser = new ParserProbe(false).define();
 		cachedSerialize = parser.getMethod("serialize", DynamicOps.class, Object.class, HolderLookup.Provider.class);
 		nativeSerialize = nativeParser.getMethod("serialize", DynamicOps.class, Object.class, HolderLookup.Provider.class);
 		nativeDeserialize = nativeParser.getMethod("deserialize", DynamicOps.class, Object.class, Object.class, HolderLookup.Provider.class);
 		cachedDeserialize = parser.getMethod("deserialize", DynamicOps.class, Object.class, Object.class, HolderLookup.Provider.class);
 		assertNotSame(PersistedParser.class, parser);
+		assertNotSame(parser, nativeParser);
+		assertSame(PersistedParser.class.getClassLoader(), parser.getClassLoader());
 	}
 
 	@Test
@@ -63,7 +69,7 @@ public class PhotonPersistedMetadataRegressionTest {
 		assertRestored(reference);
 		var referenceEvents = List.copyOf(reference.events);
 
-		for (var i = 0; i < 2; i++) {
+		for (var iteration = 0; iteration < 2; iteration++) {
 			var cached = new ChildFixture();
 			var nestedIdentity = cached.nested;
 			var configurableIdentity = cached.configured;
@@ -283,10 +289,20 @@ public class PhotonPersistedMetadataRegressionTest {
 			}
 
 			var targets = new ArrayList<String>();
+			var delegates = new ArrayList<String>();
 			new ClassReader(input).accept(new ClassVisitor(Opcodes.ASM9) {
 				@Override
 				public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
 					return new MethodVisitor(Opcodes.ASM9) {
+						@Override
+						public void visitMethodInsn(int opcode, String owner, String called, String signature, boolean isInterface) {
+							if (name.equals("lobecorp$cachedDeclaredMethods") || name.equals("lobecorp$cachedDeclaredFields")) {
+								assertEquals(Opcodes.INVOKESTATIC, opcode);
+								assertEquals(Type.getInternalName(PhotonPersistedMetadataUtil.class), owner);
+								delegates.add(name + ":" + called + signature);
+							}
+						}
+
 						@Override
 						public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
 							if (!descriptor.equals("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;")) {
@@ -349,9 +365,12 @@ public class PhotonPersistedMetadataRegressionTest {
 						}
 					};
 				}
-			}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+			}, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 			assertEquals(List.of("Ljava/lang/Class;getDeclaredMethods()[Ljava/lang/reflect/Method;",
 					"Ljava/lang/Class;getDeclaredFields()[Ljava/lang/reflect/Field;"), targets);
+			var arguments = "(Ljava/lang/Class;" + Type.getDescriptor(Operation.class) + ")";
+			assertEquals(List.of("lobecorp$cachedDeclaredMethods:declaredMethods" + arguments + Type.getDescriptor(Method[].class),
+					"lobecorp$cachedDeclaredFields:declaredFields" + arguments + Type.getDescriptor(Field[].class)), delegates);
 		}
 	}
 
@@ -599,37 +618,16 @@ public class PhotonPersistedMetadataRegressionTest {
 		private int flatValue;
 	}
 
-	/// 两种独立加载器使用同一原生算法，分别计数直接枚举和生产 helper 的实际冷加载。
-	private static class ParserLoader extends ClassLoader {
+	/// 同一测试类加载器中的两份重命名解析器分别计数直接枚举与缓存加载。
+	private static final class ParserProbe {
 		private final boolean cached;
 
-		private ParserLoader(boolean cached) {
-			super(PhotonPersistedMetadataRegressionTest.class.getClassLoader());
+		private ParserProbe(boolean cached) {
 			this.cached = cached;
 		}
 
-		@Override
-		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-			if (!name.equals(PersistedParser.class.getName())) {
-				return super.loadClass(name, resolve);
-			}
-
-			synchronized (getClassLoadingLock(name)) {
-				var loaded = findLoadedClass(name);
-				if (loaded == null) {
-					try {
-						var bytes = parserBytes();
-						loaded = defineClass(name, bytes, 0, bytes.length);
-					} catch (IOException exception) {
-						throw new ClassNotFoundException(name, exception);
-					}
-				}
-
-				if (resolve) {
-					resolveClass(loaded);
-				}
-				return loaded;
-			}
+		private Class<?> define() throws IOException, IllegalAccessException {
+			return MethodHandles.lookup().defineClass(parserBytes());
 		}
 
 		private String bridge(int direction, String kind) {
@@ -645,8 +643,11 @@ public class PhotonPersistedMetadataRegressionTest {
 
 				var reader = new ClassReader(input);
 				var writer = new ClassWriter(0);
+				var name = Type.getInternalName(PhotonPersistedMetadataRegressionTest.class)
+						+ (cached ? "$CachedParserProbe" : "$UncachedParserProbe");
+				var remapper = new ClassRemapper(writer, new SimpleRemapper(reader.getClassName(), name));
 				var replacements = new int[2][2];
-				reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+				reader.accept(new ClassVisitor(Opcodes.ASM9, remapper) {
 					@Override
 					public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
 						var delegate = super.visitMethod(access, name, descriptor, signature, exceptions);

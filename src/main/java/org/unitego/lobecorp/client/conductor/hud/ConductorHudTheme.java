@@ -143,58 +143,223 @@ public interface ConductorHudTheme {
 	float FULL_ROTATION = 360.0F;
 	/// 肖像旋转速度，单位为度每游戏 tick。
 	float PORTRAIT_ROTATION_PER_TICK = 1.0F;
-	/// 最深背景层的 ARGB 颜色。
-	int BG_0 = 0xFF101214;
-	/// 基础面板背景的 ARGB 颜色。
-	int BG_1 = 0xFF17191C;
-	/// 次级控件背景的 ARGB 颜色。
-	int BG_2 = 0xFF1F2226;
-	/// 高亮背景层的 ARGB 颜色。
-	int BG_3 = 0xFF2A2E33;
+	/// 最深背景层的 ARGB 颜色（Obsidian Blueprint v3.2 外墨）。
+	int BG_0 = 0xFF1B1F29;
+	/// 基础面板背景的 ARGB 颜色（Obsidian Blueprint v3.2 停靠栏）。
+	int BG_1 = 0xFF272D39;
+	/// 次级控件背景的 ARGB 颜色（Obsidian Blueprint v3.2 抬升卡片）。
+	int BG_2 = 0xFF313847;
+	/// 高亮背景层的 ARGB 颜色（Obsidian Blueprint v3.2 按钮面）。
+	int BG_3 = 0xFF414A5C;
 	/// 外侧边缘的 ARGB 颜色。
-	int LINE_OUTER = 0xFF0A0A0A;
+	int LINE_OUTER = 0xFF14171E;
 	/// 内侧边缘的 ARGB 颜色。
-	int LINE_INNER = 0xFF3A3F45;
+	int LINE_INNER = 0xFF465064;
 	/// 立体边缘亮面的 ARGB 颜色。
-	int EDGE_LIGHT = 0xFF454B52;
+	int EDGE_LIGHT = 0x1CF2EFE9;
 	/// 启用状态的绿色 ARGB 颜色。
-	int ORE_GREEN = 0xFF3C8527;
+	int ORE_GREEN = 0xFF2E7D32;
 	/// 启用状态高亮的绿色 ARGB 颜色。
-	int ORE_GREEN_HI = 0xFF54A83C;
-	/// 强调状态的金色 ARGB 颜色。
-	int GOLD = 0xFFFCEE4B;
+	int ORE_GREEN_HI = 0xFF56DB8B;
+	/// 强调状态的 084 暗金色 ARGB 颜色。
+	int GOLD = 0xFFE8B94E;
 	/// 主题强调的紫色 ARGB 颜色。
-	int AMETHYST = 0xFF8B5CF6;
-	/// 危险提示的 ARGB 颜色。
-	int DANGER = 0xFFFF3B3B;
-	/// 信息提示的 ARGB 颜色。
-	int INFO = 0xFF3B82F6;
+	int AMETHYST = 0xFFC8ABFF;
+	/// 危险提示的 084 猩红色 ARGB 颜色。
+	int DANGER = 0xFFE0535A;
+	/// 信息提示的天空蓝 ARGB 颜色。
+	int INFO = 0xFF63BCFC;
 	/// HUD 正文的 ARGB 颜色。
-	int TEXT_COLOR = 0xFFFFFFFF;
+	int TEXT_COLOR = 0xFFF2EFE9;
 	/// 次要文字的 ARGB 颜色。
-	int MUTED_COLOR = 0xFFAAAAAA;
+	int MUTED_COLOR = 0xFF94A1B5;
 	/// 禁用文字的 ARGB 颜色。
-	int DISABLED_COLOR = 0xFF6E6E6E;
+	int DISABLED_COLOR = 0xFF646E80;
 	/// 悬浮提示背景的 ARGB 颜色。
-	int TOOLTIP_BACKGROUND = 0xF3101214;
+	int TOOLTIP_BACKGROUND = 0xF514171E;
 	/// 悬浮提示边框的 ARGB 颜色。
-	int TOOLTIP_BORDER = AMETHYST;
+	int TOOLTIP_BORDER = GOLD;
 	/// 技能冷却遮罩的 ARGB 颜色。
-	int SKILL_COOLDOWN_MASK = 0xA6000000;
+	int SKILL_COOLDOWN_MASK = 0xA614171E;
 	/// 禁用控件遮罩的 ARGB 颜色。
-	int DISABLED_MASK = 0x99000000;
+	int DISABLED_MASK = 0x9914171E;
 	/// 高生命值条的绿色 ARGB 颜色。
-	int HP_GREEN = 0xFF3FBF3F;
+	int HP_GREEN = 0xFF56DB8B;
 	/// 高生命值条亮面的绿色 ARGB 颜色。
-	int HP_GREEN_HI = 0xFF6FDF6F;
+	int HP_GREEN_HI = 0xFF7BE8A6;
 	/// 中等生命值条的黄色 ARGB 颜色。
-	int HP_YELLOW = 0xFFDDDD33;
+	int HP_YELLOW = 0xFFE8B94E;
 	/// 中等生命值条亮面的黄色 ARGB 颜色。
-	int HP_YELLOW_HI = 0xFFF2F26A;
+	int HP_YELLOW_HI = 0xFFF4CF78;
 	/// 低生命值条的红色 ARGB 颜色。
-	int HP_RED = 0xFFCC3333;
+	int HP_RED = 0xFFE0535A;
 	/// 低生命值条亮面的红色 ARGB 颜色。
-	int HP_RED_HI = 0xFFE85C5C;
+	int HP_RED_HI = 0xFFFF858E;
+	/// 顶部状态栏高度，单位为 GUI 像素。
+	int TOP_BAR_HEIGHT = 20;
+	/// 底部战术台默认高度，单位为 GUI 像素。
+	int COMPACT_DOCK_HEIGHT = 64;
+	/// 底部战术台最大宽度，单位为 GUI 像素。
+	int COMPACT_DOCK_MAX_WIDTH = 560;
+	/// 底栏快捷技能槽位数量。
+	int QUICK_SKILL_COUNT = 5;
+	/// 底栏快捷技能槽位边长，单位为 GUI 像素。
+	int QUICK_SKILL_SIZE = 24;
+	/// 悬浮面板最小宽度，单位为 GUI 像素。
+	int PANEL_MIN_WIDTH = 160;
+	/// 悬浮面板最小高度，单位为 GUI 像素。
+	int PANEL_MIN_HEIGHT = 120;
+	/// 悬浮面板标题栏高度，单位为 GUI 像素。
+	int PANEL_HEADER_HEIGHT = 18;
+	/// 悬浮面板右下角缩放柄尺寸，单位为 GUI 像素。
+	int RESIZE_GRIP_SIZE = 10;
+	/// 技能总览默认宽度，单位为 GUI 像素。
+	int DEFAULT_SKILL_PANEL_WIDTH = 280;
+	/// 技能总览默认高度，单位为 GUI 像素。
+	int DEFAULT_SKILL_PANEL_HEIGHT = 190;
+	/// 花名册默认宽度，单位为 GUI 像素。
+	int DEFAULT_ROSTER_PANEL_WIDTH = 176;
+	/// 花名册默认高度，单位为 GUI 像素。
+	int DEFAULT_ROSTER_PANEL_HEIGHT = 210;
+	/// 主题切换选项的节点标识。
+	String THEME_TOGGLE = "theme-toggle";
+	/// 顶部状态栏的节点标识。
+	String TOP_BAR = "top-bar";
+	/// 顶部取消当前指令按钮的节点标识。
+	String CANCEL_MODE = "cancel-mode";
+	/// 顶部退出指挥模式按钮的节点标识。
+	String EXIT_CONDUCTOR = "exit-conductor";
+	/// 技能面板钉住按钮的节点标识。
+	String SKILL_PIN = "skill-pin";
+	/// 技能面板复位按钮的节点标识。
+	String SKILL_RESET = "skill-reset";
+	/// 花名册面板复位按钮的节点标识。
+	String ROSTER_RESET = "roster-reset";
+	/// 技能快捷条上一页按钮的节点标识。
+	String SKILL_PREV_PAGE = "skill-prev-page";
+	/// 技能快捷条下一页按钮的节点标识。
+	String SKILL_NEXT_PAGE = "skill-next-page";
+	/// 战术配置浮层开关按钮的节点标识。
+	String TACTICAL_TOGGLE = "tactical-toggle";
+	/// 战术配置浮层面板的节点标识。
+	String TACTICAL_PANEL = "tactical-panel";
+	/// 已选编队浮层面板的节点标识。
+	String SQUAD_PANEL = "squad-panel";
+	/// 技能分类筛选：全部。
+	String SKILL_CAT_ALL = "skill-cat-all";
+	/// 技能分类筛选：普攻。
+	String SKILL_CAT_BASIC = "skill-cat-basic";
+	/// 技能分类筛选：攻击。
+	String SKILL_CAT_ATTACK = "skill-cat-attack";
+	/// 技能分类筛选：支援。
+	String SKILL_CAT_SUPPORT = "skill-cat-support";
+	/// 底栏快捷技能槽位前缀。
+	String QUICK_SKILL_PREFIX = "quick-skill-";
+	/// 暗色 Obsidian Blueprint v3.2 融合 084 色板。
+	Palette OBSIDIAN_BLUEPRINT = new Palette(
+			0xFF14171E, 0xFF1B1F29, 0xFF202531, 0xFF242A36, 0xFF272D39, 0xFF313847, 0xFF3A4254, 0xFF394457,
+			0xFF414A5C, 0xFF4E586D, 0x1CF2EFE9, 0xFF12151C, 0xFF1F2530,
+			0xFFE8B94E, 0xFFE0535A, 0xFF5AD0F5, 0xFF56DB8B, 0xFFC8ABFF, 0xFF63BCFC, 0xFFAABBD0,
+			0xFF2E7D32, 0xFF388E3C, 0xFF56A85A, 0xFF1A4A1D,
+			0xFFAD2B34, 0xFFC4353F, 0xFFE0636B, 0xFF66161C,
+			0xFFF2EFE9, 0xFFC9D0E0, 0xFF94A1B5, 0xFF646E80,
+			0x2EE8B94E, 0x3DE0535A, 0xF514171E);
+	/// 亮色 Atelier Stone v3.2 融合 084 色板。
+	Palette ATELIER_STONE = new Palette(
+			0xFF4A4E57, 0xFFCFD2D7, 0xFFF8F7F4, 0xFFB4B7BC, 0xFFDBDCD8, 0xFFECEBE8, 0xFFF4F3F0, 0xFFFFFFFF,
+			0xFFEAE9E5, 0xFFF5F4F0, 0xD9FFFFFF, 0xFF8C9099, 0xFFC2C5CA,
+			0xFF9A6408, 0xFFB52831, 0xFF166778, 0xFF1D7340, 0xFF644791, 0xFF2D3138, 0xFF404650,
+			0xFF2E7D32, 0xFF388E3C, 0xFF56A85A, 0xFF1D5220,
+			0xFFB52831, 0xFFC9333D, 0xFFDF5A62, 0xFF75181E,
+			0xFF1B1D20, 0xFF3A3E45, 0xFF565B64, 0xFF7B808A,
+			0x229A6408, 0x29B52831, 0xF5ECEBE8);
+
+	static Palette palette(boolean lightTheme) {
+		return lightTheme ? ATELIER_STONE : OBSIDIAN_BLUEPRINT;
+	}
+
+	/// 指挥家 HUD 与管理面板共用的 Ore UI × 084 主题色板。
+	final class Palette {
+		public final int outerInk;
+		public final int canvasVoid;
+		public final int inputWell;
+		public final int slotCavity;
+		public final int dockPanel;
+		public final int cardRaised;
+		public final int cardHover;
+		public final int selectedBg;
+		public final int buttonUp;
+		public final int buttonHover;
+		public final int rimTop;
+		public final int rimBottom;
+		public final int divider;
+		public final int gold;
+		public final int crimson;
+		public final int waitCyan;
+		public final int readyEmerald;
+		public final int stepsAmethyst;
+		public final int focusSky;
+		public final int edgeInk;
+		public final int btnGreen;
+		public final int btnGreenHover;
+		public final int btnGreenTop;
+		public final int btnGreenBot;
+		public final int btnRed;
+		public final int btnRedHover;
+		public final int btnRedTop;
+		public final int btnRedBot;
+		public final int textPrimary;
+		public final int textSecondary;
+		public final int textMuted;
+		public final int textDisabled;
+		public final int hazardStripe;
+		public final int hazardRed;
+		public final int tooltipBg;
+
+		public Palette(int outerInk, int canvasVoid, int inputWell, int slotCavity, int dockPanel,
+		               int cardRaised, int cardHover, int selectedBg, int buttonUp, int buttonHover,
+		               int rimTop, int rimBottom, int divider, int gold, int crimson, int waitCyan,
+		               int readyEmerald, int stepsAmethyst, int focusSky, int edgeInk, int btnGreen,
+		               int btnGreenHover, int btnGreenTop, int btnGreenBot, int btnRed, int btnRedHover,
+		               int btnRedTop, int btnRedBot, int textPrimary, int textSecondary, int textMuted,
+		               int textDisabled, int hazardStripe, int hazardRed, int tooltipBg) {
+			this.outerInk = outerInk;
+			this.canvasVoid = canvasVoid;
+			this.inputWell = inputWell;
+			this.slotCavity = slotCavity;
+			this.dockPanel = dockPanel;
+			this.cardRaised = cardRaised;
+			this.cardHover = cardHover;
+			this.selectedBg = selectedBg;
+			this.buttonUp = buttonUp;
+			this.buttonHover = buttonHover;
+			this.rimTop = rimTop;
+			this.rimBottom = rimBottom;
+			this.divider = divider;
+			this.gold = gold;
+			this.crimson = crimson;
+			this.waitCyan = waitCyan;
+			this.readyEmerald = readyEmerald;
+			this.stepsAmethyst = stepsAmethyst;
+			this.focusSky = focusSky;
+			this.edgeInk = edgeInk;
+			this.btnGreen = btnGreen;
+			this.btnGreenHover = btnGreenHover;
+			this.btnGreenTop = btnGreenTop;
+			this.btnGreenBot = btnGreenBot;
+			this.btnRed = btnRed;
+			this.btnRedHover = btnRedHover;
+			this.btnRedTop = btnRedTop;
+			this.btnRedBot = btnRedBot;
+			this.textPrimary = textPrimary;
+			this.textSecondary = textSecondary;
+			this.textMuted = textMuted;
+			this.textDisabled = textDisabled;
+			this.hazardStripe = hazardStripe;
+			this.hazardRed = hazardRed;
+			this.tooltipBg = tooltipBg;
+		}
+	}
 	/// 清除成员搜索按钮的节点标识。
 	String ROSTER_CLEAR = "roster-clear";
 	/// 清除技能搜索按钮的节点标识。

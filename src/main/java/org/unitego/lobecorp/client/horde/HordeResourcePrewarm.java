@@ -52,7 +52,7 @@ public class HordeResourcePrewarm implements PreparableReloadListener {
 			}
 
 			if (System.nanoTime() - started >= TIMEOUT_NS) {
-				Lobecorp.LOGGER.warn("Horde 菜单预热达到等待上限，公共几何尚未就绪，继续加载菜单");
+				Lobecorp.LOGGER.warn("Horde menu prewarm timed out before shared geometry was ready; continuing to load the menu");
 				completion.complete(null);
 				return;
 			}
@@ -70,7 +70,7 @@ public class HordeResourcePrewarm implements PreparableReloadListener {
 	}
 
 	private static void fail(CompletableFuture<Void> completion, Throwable exception) {
-		Lobecorp.LOGGER.error("Horde 菜单公共资源预热失败，继续加载菜单", exception);
+		Lobecorp.LOGGER.error("Failed to prewarm shared horde menu resources; continuing to load the menu", exception);
 		completion.complete(null);
 	}
 }

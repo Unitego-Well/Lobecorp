@@ -118,4 +118,4 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 
-独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。独立版不含完整背部虚拟实体、原工程的全部连段与切割特效。独立档案终端支持查询，未移植原 Horde 档案挑战及开班考验。野生槽、复活中或转移中的标本、门体耐久和在途遭遇不在旧账本自动转换范围内。保留旧项目，独立运行和旧项目联合运行分别验证。
+独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。独立版不含完整背部虚拟实体、原工程的全部连段与切割特效，不接管在途旧遭遇。保留旧项目，独立运行和旧项目联合运行分别验证。

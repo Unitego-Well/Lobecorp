@@ -3,10 +3,13 @@ param(
     [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds')]
     [string] $Suite = 'All',
     [string] $LegacyWorldCopy,
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+\+neoforge$')]
+    [string] $LegacyJadeVersion,
     [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
+if ($LegacyJadeVersion -and !$LegacyWorldCopy) { throw 'LegacyJadeVersion requires -LegacyWorldCopy' }
 if ($LegacyWorldCopy) {
     if ($Suite -ne 'Worlds') { throw 'LegacyWorldCopy requires -Suite Worlds' }
     $LegacyWorldCopy = (Resolve-Path -LiteralPath $LegacyWorldCopy).Path
@@ -48,6 +51,7 @@ try {
             $tasks = @('-PheadlessGame=true')
             if ($mode -eq 'full') {
                 $coordinates = foreach ($name in $providers) { "org.unitego:${name}:$($versions[$name])" }
+                if ($LegacyJadeVersion) { $coordinates += "maven.modrinth:jade:$LegacyJadeVersion" }
                 $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
                 if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
             }
@@ -64,7 +68,7 @@ try {
             $expected = if ($mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
             if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) { throw "Incomplete world tests: $mode" }
             $log = Join-Path $destination.FullName 'latest.log'
-            $issues = Select-String -LiteralPath $log -Pattern 'Skipping Entity with id lobecorp:|attachment lobecorp:|Unknown registry key .*: lobecorp:|Failed to get element lobecorp:|Failed to decode .*lobecorp:'
+            $issues = Select-String -LiteralPath $log -Pattern '/(ERROR|FATAL)\]|Serialization errors:|Skipping Entity with id |Failed to decode .*lobecorp:'
             if ($issues) { throw "Unresolved save data in $mode, see $log" }
         }
     }

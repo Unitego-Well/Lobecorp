@@ -12,6 +12,7 @@
 		"lobecorp.native-hand-combat": {"world": "isolated", "metric": "lobecorp.native_hand_combat.verified"}
 	},
 	"client": {
+		"lobecorp.queen-windows": {"solo": true, "metric": "lobecorp.queen_windows.owners", "artifacts": ["artifacts/custom/queen-windows.json"]},
 		"lobecorp.sweeper-render": {"default": true, "metric": "lobecorp.sweeper_render.loaded_entities", "artifacts": ["artifacts/screenshots/sweeper-render.png"]},
 		"lobecorp.horde-encounter-performance": {"solo": true, "artifacts": ["artifacts/horde-encounter-performance.json"]},
 		"lobecorp.horde-tide-acceptance": {"default": true, "artifacts": ["artifacts/tide-acceptance/acceptance.json"]},

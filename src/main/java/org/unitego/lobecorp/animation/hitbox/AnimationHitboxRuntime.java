@@ -10,6 +10,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
@@ -103,10 +104,7 @@ public class AnimationHitboxRuntime {
 	}
 
 	public static void prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level))
-				.toList().forEach(AnimationHitboxRuntime::clear);
+		ServerLevelUtil.unloadedLevels(server, LEVELS.keySet()).forEach(AnimationHitboxRuntime::clear);
 	}
 
 	public static void clear(MinecraftServer server) {

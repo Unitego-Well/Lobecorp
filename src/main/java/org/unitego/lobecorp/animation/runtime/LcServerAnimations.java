@@ -16,6 +16,7 @@ import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -249,9 +250,7 @@ public class LcServerAnimations {
 	}
 
 	public static List<ServerLevel> prune(MinecraftServer server) {
-		var active = new ArrayList<ServerLevel>();
-		server.getAllLevels().forEach(active::add);
-		var unloaded = LEVELS.keySet().stream().filter(level -> level.getServer() == server && !active.contains(level)).toList();
+		var unloaded = ServerLevelUtil.unloadedLevels(server, LEVELS.keySet());
 		cleanAll(unloaded, LcServerAnimations::clear);
 		return unloaded;
 	}

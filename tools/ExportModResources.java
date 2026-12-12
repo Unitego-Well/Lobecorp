@@ -222,6 +222,7 @@ public final class ExportModResources {
 				{"trace", "以痕迹载体兑换休眠卵", "Exchange a trace carrier for an egg"},
 				{"egg", "休眠卵 · %s", "Dormant egg • %s"}, {"history", "已解锁档案阶段 %s", "Unlocked stages: %s"},
 				{"challenge_started", "挑战 %s 已开始，持续 %s 秒。", "Challenge %s started for %s seconds."},
+				{"recovering", "等待旧标本恢复。请保持房间封闭，等待关联实体加载。", "Waiting for the previous specimen. Keep the room sealed and allow linked entities to load."},
 				{"roster", "队员 %s/%s · 点击全选", "Squad %s/%s • All"},
 				{"camera_help", "WASD 平移 · Q/E 旋转 · F 跟随 · 滚轮缩放 · 空格复位", "WASD pan • Q/E turn • F follow • Scroll zoom • Space reset"},
 				{"rejected", "指令未执行，请检查成员、距离和视线", "Check squad, distance and visibility"},

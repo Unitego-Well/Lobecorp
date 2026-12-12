@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "org.unitego.lobecorp.mixin.bench",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BenchWindowPreservationMixin",
+		"ClientAutomationNoScreenshotMixin",
+		"QueenWindowTimingMixin",
+		"QueenWindowLayoutMixin",
+		"QueenWindowVisibilityMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

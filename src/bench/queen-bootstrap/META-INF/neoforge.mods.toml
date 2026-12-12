@@ -1,0 +1,11 @@
+modLoader = "lowcodefml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "lobecorp_queen_bench"
+version = "1"
+displayName = "Lobecorp Queen Window Bench"
+
+[[mixins]]
+config = "META-INF/lobecorp.queen-windows.mixins.json"

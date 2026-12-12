@@ -138,13 +138,13 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void onAddClientReloadListeners(AddClientReloadListenersEvent event) {
 		TextParticleRegistration.registerReload(event);
+		TextShaderRegistry.registerReload(event);
 		QueenCalloutPlayback.registerReload(event);
 		ScreenParticleRegistration.registerReload(event);
 		PhotonEffectResourceRegistration.registerReload(event);
 		MidnightCleanupResources.registerReload(event);
 		LcClientAnimationResourceRegistration.registerReload(event);
 		HordeResourceRegistration.registerReload(event);
-		TextShaderRegistry.registerReload(event);
 	}
 
 	@SubscribeEvent

@@ -1,5 +1,9 @@
 # 实体技能
 
+## 独立模组技能边界
+
+光之种 `CommandSkills` 暴露服务端可用技能和执行入口。独立收容的 `ConductorPanel` 校验一次性会话、队伍归属、单选、目标与冷却；实体仍拥有执行状态。异想体的 `QueenSkill`、`QueenCombat`、`QueenEffects` 分别负责 22 项技能的阶段与时序、选择与施放、服务端效果；`QueenLines` 复用原 DataGen 台词。独立模式不加载下面的旧宿主控制器，近似的粒子和范围判定不视为骨骼级等价。
+
 ## 女皇二阶段目标选择
 
 主目标固定在首位，次目标按距离升序填入剩余两个位置。每个候选只求一次距离，相同距离保留原遍历顺序，不改变服务端资格判定。[稳定排序对照](../../../src/test/java/org/unitego/lobecorp/util/entity/skill/QueenSkillUtilTest.java)

@@ -1,4 +1,5 @@
 
+#define HORDE_NEAR_TERRAIN
 #moj_import <lobecorp:horde_motion.glsl>
 #moj_import <lobecorp:horde_flow.glsl>
 

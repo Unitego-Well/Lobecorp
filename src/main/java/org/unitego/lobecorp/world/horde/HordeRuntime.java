@@ -41,7 +41,7 @@ public class HordeRuntime {
 	private final Map<String, SpawnRequest> requests = new LinkedHashMap<>();
 	private final Map<UUID, Long> blockedSince = new HashMap<>();
 	private final Map<String, HordeTargetSpatialState> spatial = new HashMap<>();
-	private final List<List<HordeTargetAssignment>> regionGroups = new ArrayList<>();
+	private List<HordeRegionGroup> regionGroups = List.of();
 	private final HordeSync sync = new HordeSync();
 	private boolean regionsDirty;
 	private boolean stopping;
@@ -807,62 +807,11 @@ public class HordeRuntime {
 
 	private void updateRegions(HordeSavedData data) {
 		if (regionsDirty) {
-			rebuildRegionGroups(data);
+			regionGroups = HordeRegionGroup.partition(data.targets().values());
 			regionsDirty = false;
 		}
 		for (var group : regionGroups) {
-			var start = group.getFirst();
-			UUID leader = group.stream().map(target -> target.target).min(UUID::compareTo).orElse(start.target);
-			UUID region = HordeTargetAssignment.regionId(start.domain, leader);
-			for (var member : group) {
-				boolean merging = group.stream().anyMatch(other -> other.region.equals(region));
-				if (member.region.equals(region) || merging) {
-					member.region = region;
-					member.splitSince = -1;
-				} else if (member.splitSince < 0) {
-					member.splitSince = data.clock();
-				} else if (data.clock() - member.splitSince >= member.rules.splitTicks()) {
-					member.region = region;
-					member.splitSince = -1;
-				}
-			}
-		}
-	}
-
-	private void rebuildRegionGroups(HordeSavedData data) {
-		regionGroups.clear();
-		var targets = new ArrayList<>(data.targets().values());
-		var byCell = new HashMap<String, List<HordeTargetAssignment>>();
-		double cellSize = 32;
-		for (var target : targets) {
-			String cell = target.domain + ":" + (int) Math.floor(target.position.x / cellSize)
-					+ ":" + (int) Math.floor(target.position.z / cellSize);
-			byCell.computeIfAbsent(cell, _ -> new ArrayList<>()).add(target);
-		}
-		var visited = new HashSet<String>();
-		for (var start : targets) {
-			if (!visited.add(start.key)) {
-				continue;
-			}
-			var group = new ArrayList<HordeTargetAssignment>();
-			group.add(start);
-			for (int i = 0; i < group.size(); i++) {
-				var current = group.get(i);
-				int x = (int) Math.floor(current.position.x / cellSize);
-				int z = (int) Math.floor(current.position.z / cellSize);
-				for (int dx = -1; dx <= 1; dx++) {
-					for (int dz = -1; dz <= 1; dz++) {
-						for (var other : byCell.getOrDefault(current.domain + ":" + (x + dx) + ":" + (z + dz), List.of())) {
-							double radius = current.rules.regionMargin() + other.rules.regionMargin() + 2;
-							if (!visited.contains(other.key) && current.position.distanceToSqr(other.position) <= radius * radius) {
-								visited.add(other.key);
-								group.add(other);
-							}
-						}
-					}
-				}
-			}
-			regionGroups.add(group);
+			group.update(data.clock());
 		}
 	}
 
@@ -893,6 +842,7 @@ public class HordeRuntime {
 			return data.clock() - target.outsideSince >= target.rules.outsideTicks();
 		});
 		if (removed) {
+			regionsDirty = true;
 			data.setDirty();
 		}
 	}

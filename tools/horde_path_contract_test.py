@@ -68,17 +68,18 @@ def scalar_functions(source, java=False):
     return scope
 
 
-def actual_target_function(scope):
+def compile_split_target():
     # 只转译生产控制函数的循环和分支；输入为固定平面及实际割圆表，不复制控制公式。
-    source = (SHADERS.parent / "core/horde_avoidance.fsh").read_text(encoding="utf-8")
-    start = source.index("avoidanceTarget(")
+    source = (SHADERS / "horde_avoidance_solve.glsl").read_text(encoding="utf-8")
+    signature = "vec3 avoidanceSplitTarget("
+    start = source.index(signature) + len(signature)
     opening = source.index("{", start)
     depth = 1
     end = opening + 1
     while depth:
         depth += (source[end] == "{") - (source[end] == "}")
         end += 1
-    parameters = re.sub(r"\b(?:float|int|vec2|vec3)\s+", "", source[start + len("avoidanceTarget("):opening]
+    parameters = re.sub(r"\b(?:float|int|vec2|vec3)\s+", "", source[start:opening]
                         .strip().removesuffix(")").strip())
     body = re.sub(r"//[^\n]*", "", source[opening + 1:end - 1])
     tokens, current, parentheses = [], [], 0
@@ -93,7 +94,7 @@ def actual_target_function(scope):
             current = []
         else:
             current.append(char)
-    lines, indent = [f"def avoidanceTarget({parameters}):"], 1
+    lines, indent = [f"def avoidanceSplitTarget({parameters}):"], 1
     for token in tokens:
         if token == "{":
             indent += 1
@@ -118,13 +119,13 @@ def actual_target_function(scope):
         else:
             token = re.sub(r"^(?:float|int|bool|vec2|vec3)\s+", "", token)
         lines.append("    " * indent + token)
-    exec(compile("\n".join(lines), "<actual GLSL avoidanceTarget>", "exec"), scope)
-    return scope["avoidanceTarget"]
+    return compile("\n".join(lines), "<actual GLSL avoidanceSplitTarget>", "exec")
 
 
 class HordePathContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.split_target = compile_split_target()
         cls.control = scalar_functions((SHADERS / "horde_split.glsl").read_text(encoding="utf-8"))
         cls.motion = scalar_functions((SHADERS / "horde_motion.glsl").read_text(encoding="utf-8"))
         cls.cpu = scalar_functions((ROOT / "src/main/java/org/unitego/lobecorp/client/horde/HordeTide.java")
@@ -230,7 +231,16 @@ class HordePathContractTest(unittest.TestCase):
                      SplitInfo=SimpleNamespace(x=len(circles), z=9.2),
                      SplitShape=SimpleNamespace(z=16.0, w=0.75),
                      LightRoute=SimpleNamespace(w=2.0))
-        return actual_target_function(scope)
+        exec(self.split_target, scope)
+        return scope["avoidanceSplitTarget"]
+
+    def test_active_shader_routes_split_before_terrain(self):
+        fragment = (SHADERS.parent / "core/horde_avoidance.fsh").read_text(encoding="utf-8")
+        solve = (SHADERS / "horde_avoidance_solve.glsl").read_text(encoding="utf-8")
+        self.assertIn("#moj_import <lobecorp:horde_avoidance_solve.glsl>", fragment)
+        self.assertIn("avoidanceSolve(unit)", fragment)
+        self.assertRegex(solve, r"vec3 avoidanceTarget\([^)]*\)\s*\{\s*vec3 control = avoidanceSplitTarget\(")
+        self.assertIn("vec3 control = avoidanceTarget(", solve)
 
     def test_soft_targets_keep_base_columns_distinct_even_with_overlapping_circles(self):
         for count in (1, 4, 16, 64):

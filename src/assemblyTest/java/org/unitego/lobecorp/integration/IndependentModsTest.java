@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -14,16 +15,18 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
+import org.unitego.seedoflight.api.containment.FacilityService;
 import org.unitego.seedoflight.api.containment.GatherAbnormalitiesEvent;
 import org.unitego.seedoflight.api.containment.GatherBlueprintsEvent;
+import org.unitego.seedoflight.api.containment.GatherWorkProgramsEvent;
 import org.unitego.seedoflight.api.containment.GatherWorkRewardsEvent;
 import org.unitego.seedoflight.api.containment.WorkReward;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -40,6 +43,7 @@ class IndependentModsTest {
 		assertInstanceOf(IndependentMods.class, ModContributions.active());
 		boolean catalog = ENABLED.contains("EGO-Abnormalities");
 		assertEquals(catalog ? 85 : 0, GatherAbnormalitiesEvent.collect().size());
+		assertEquals(catalog ? 68 : 0, NeoForge.EVENT_BUS.post(new GatherWorkProgramsEvent()).defaults().size());
 		var rewards = NeoForge.EVENT_BUS.post(new GatherWorkRewardsEvent()).defaults();
 		assertEquals(catalog && ENABLED.contains("EGO-Curios") ? 66 : 0, rewards.size());
 		if (!rewards.isEmpty()) {
@@ -51,6 +55,13 @@ class IndependentModsTest {
 		var blueprints = NeoForge.EVENT_BUS.post(new GatherBlueprintsEvent()).defaults();
 		assertEquals(catalog && ENABLED.contains("EGO-Equipment") ? 129 : 0, blueprints.size());
 		if (!blueprints.isEmpty()) assertEquals(48, blueprints.get(EgoWeaponItems.MAGIC_BULLET.getId()).energy());
+	}
+
+	@Test
+	void legacyHostRemainsTheOnlyFacilityOwner() {
+		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
+		doReturn(true).when(server).isSameThread();
+		assertTrue(FacilityService.find(server).isEmpty());
 	}
 
 	@Test

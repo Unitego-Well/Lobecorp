@@ -139,7 +139,9 @@ version = modVersion
 group = "org.unitego.lobecorp"
 val generatedResources = layout.projectDirectory.dir("src/generated/resources")
 val independentMods = providers.gradleProperty("independentMods").orNull.toBoolean()
-val contentProjects = listOf("EGO-Abnormalities", "EGO-Curios", "EGO-Equipment", "Containment")
+val contentVersions = mapOf("EGO-Abnormalities" to "0.1.1", "EGO-Curios" to "0.1.0",
+    "EGO-Equipment" to "0.1.0", "Containment" to "0.1.1")
+val contentProjects = contentVersions.keys.toList()
 val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
     ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects
 require(selectedProjects.all { it in contentProjects }) { "未知内容仓库，可选：$contentProjects" }
@@ -209,8 +211,8 @@ repositories {
 
 dependencies {
     if (independentMods) {
-        implementation("org.unitego:SeedOfLight:0.1.0")
-        selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:0.1.0") }
+        implementation("org.unitego:SeedOfLight:0.1.1")
+        selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
     }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {

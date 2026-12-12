@@ -140,7 +140,7 @@ group = "org.unitego.lobecorp"
 val generatedResources = layout.projectDirectory.dir("src/generated/resources")
 val independentMods = providers.gradleProperty("independentMods").orNull.toBoolean()
 val contentVersions = mapOf("EGO-Abnormalities" to "0.1.1", "EGO-Curios" to "0.1.0",
-    "EGO-Equipment" to "0.1.0", "Containment" to "0.1.1")
+    "EGO-Equipment" to "0.1.0", "Containment" to "0.1.2")
 val contentProjects = contentVersions.keys.toList()
 val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
     ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects

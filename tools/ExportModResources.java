@@ -17,6 +17,8 @@ public final class ExportModResources {
 	private static final Path SLOT = Path.of("data/lobecorp/curios/slots");
 	private static final Path TAG = Path.of("data/curios/tags/item");
 	private static final String SUIT = "ego_curios_suit.json";
+	private static final List<String> STATIONS = List.of("containment_core", "work_terminal", "facility_console",
+			"ego_research_bench", "airtight_door");
 
 	public static void main(String[] args) throws IOException {
 		if (args.length != 1) throw new IllegalArgumentException("Expected an empty output directory");
@@ -25,6 +27,21 @@ public final class ExportModResources {
 		var equipment = output.resolve("EGO-Equipment");
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
+		var containment = output.resolve("Containment");
+		for (var block : STATIONS) {
+			for (var folder : List.of("items", "blockstates")) {
+				var path = ASSETS.resolve(folder).resolve(block + ".json");
+				copy(GENERATED.resolve(path), containment.resolve(path));
+			}
+		}
+		var linker = ASSETS.resolve("items/facility_linker.json");
+		copy(GENERATED.resolve(linker), containment.resolve(linker));
+		for (var tag : List.of("doors", "mineable/pickaxe")) {
+			var path = Path.of("data/minecraft/tags/block/" + tag + ".json");
+			var definition = read(path);
+			definition.getAsJsonArray("values").asList().removeIf(value -> !STATIONS.contains(value.getAsString().replace("lobecorp:", "")));
+			write(containment.resolve(path), definition);
+		}
 		var catalog = Path.of("data/lobecorp/catalog/abnormalities.json");
 		copy(GENERATED.resolve(catalog), abnormalities.resolve("data/ego_abnormalities/catalog/abnormalities.json"));
 		var profiles = new LinkedHashSet<String>();
@@ -88,6 +105,7 @@ public final class ExportModResources {
 		for (var locale : List.of("zh_cn", "en_us")) {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
+			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
@@ -95,6 +113,44 @@ public final class ExportModResources {
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
+	}
+
+	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
+		var entries = new JsonObject();
+		for (var block : STATIONS) {
+			var key = "block.lobecorp." + block;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		for (var work : List.of("instinct", "insight", "attachment", "repression")) {
+			var key = "screen.lobecorp.containment." + work;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		entries.addProperty("item.lobecorp.facility_linker", source.get("item.lobecorp.facility_linker").getAsString());
+		String[][] labels = {
+				{"denied", "仅主管可操作。请检查核心连接与距离。", "Supervisor only. Check the core link and distance."},
+				{"selected", "已选核心。右击 32 格内的站点或尚未启用的核心。", "Core selected. Use a station or unused core within 32 blocks."},
+				{"unlinked", "未连接。请先选核心，再选择有效的目标。", "No link made. Select the source core and then a valid target."},
+				{"linked", "已连接设施。", "Facility connected."},
+				{"failed", "操作未完成。请核对房间、标本与资源，重新打开面板。", "Action failed. Check the room, specimen and resources, then reopen the panel."},
+				{"success", "操作完成。", "Done."},
+				{"energy", "本班能源 %s / %s　可用能源 %s", "Shift energy %s / %s • Balance %s"},
+				{"specimen", "标本 %s　研究点 %s", "Specimen %s • Research %s"},
+				{"empty", "关好气密门，确保室内只有一个可工作的标本，再在核心登记。", "Close the airlock with exactly one eligible specimen inside, then register it at the core."},
+				{"register", "登记标本", "Register specimen"}, {"registered", "已登记标本。", "Specimen registered."},
+				{"release", "取消工作并解除登记", "Cancel work and release specimen"},
+				{"target", "能源目标", "Energy target"}, {"begin", "开班", "Start shift"}, {"settle", "结算本班", "Settle shift"},
+				{"confirm", "紧急结束需输入 STOP", "Type STOP to abort"}, {"terminate", "紧急结束并放弃本班能源", "Abort and discard shift energy"},
+				{"no_recipes", "尚无可用蓝图。", "No blueprints available."}, {"craft", "制作 %s", "Make %s"},
+				{"cost", "%s　消耗 %s 能源　%s", "%s • %s energy • %s"}, {"stage", "下一阶段 %s　需要 %s 研究点", "Next stage %s • %s research required"},
+				{"unlock", "解锁研究阶段", "Unlock next stage"}, {"unavailable", "标本没有可用工作方案。", "No work program for this specimen."},
+				{"idle", "请先在总控台开班。", "Start a shift at the console first."}, {"cancel", "取消工作", "Cancel work"},
+				{"left", "已提前离室，只结算已产出的箱格。", "Left early. Only processed boxes count."},
+				{"stopped", "预约或工作已失效。", "Reservation or work invalidated."},
+				{"enter", "在门外 6 格内预约，30 秒内入室关门后开始工作。", "Reserve within 6 blocks of the airlock. Enter and close the door within 30 seconds."},
+				{"paused", "暂停中　正 %s　负 %s　共 %s", "Paused • +%s / −%s of %s"}, {"working", "工作中　正 %s　负 %s　共 %s", "Working • +%s / −%s of %s"}
+		};
+		for (var label : labels) entries.addProperty("station.containment." + label[0], label[locale.equals("zh_cn") ? 1 : 2]);
+		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 
 	private static Path asset(String folder, String id, String extension) {

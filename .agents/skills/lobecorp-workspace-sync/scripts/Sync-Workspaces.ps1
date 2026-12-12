@@ -119,7 +119,10 @@ function Worktree-Stamp
         $full = Join-Path $Root $path
         if (Test-Path -LiteralPath $full -PathType Leaf)
         {
-            $parts.Add($path + ':' + (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash)
+            $stream = [IO.File]::OpenRead($full)
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $parts.Add($path + ':' + [BitConverter]::ToString($sha.ComputeHash($stream))) }
+            finally { $sha.Dispose(); $stream.Dispose() }
         }
     }
     return Hash-Text ($parts -join $Lf)
@@ -246,6 +249,18 @@ function Merge-LocalConfig
 {
     param([string]$Root, [string]$Base, [string]$Source, [string]$Directory)
     $path = Join-Path $Root $ConfigPath
+    if ((Git $Root @('diff', '--cached', '--name-only', '--', $ConfigPath)).Text)
+    {
+        throw 'Staged MCP configuration needs manual review.'
+    }
+    if (-not (Git $Root @('ls-tree', $Source, '--', $ConfigPath)).Text)
+    {
+        if ((Git $Root @('ls-tree', 'HEAD', '--', $ConfigPath)).Text)
+        {
+            throw 'Removal of tracked MCP configuration needs manual review.'
+        }
+        return $null
+    }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf))
     {
         throw 'Missing isolated MCP configuration.'
@@ -260,10 +275,6 @@ function Merge-LocalConfig
     if ($port -lt 1 -or $port -gt 65535)
     {
         throw 'Invalid local MCP port.'
-    }
-    if ((Git $Root @('diff', '--cached', '--name-only', '--', $ConfigPath)).Text)
-    {
-        throw 'Staged MCP configuration needs manual review.'
     }
     $baseText = (Git $Root @('show', "$( $Base ):$ConfigPath")).Text
     $sourceText = (Git $Root @('show', "$( $Source ):$ConfigPath")).Text
@@ -284,6 +295,42 @@ function Merge-LocalConfig
         $text = $text.Replace($Lf, $CrLf); $ending = $CrLf
     }
     return [pscustomobject]@{ Text = $text + $ending; Port = $port }
+}
+function Install-SyncHook
+{
+    if ($SourceRef -ne 'dev' -or -not (Test-Path -LiteralPath (Join-Path $SourceRoot '.git') -PathType Container))
+    {
+        throw 'Install the hook only in the primary dev checkout.'
+    }
+    if ((Git $SourceRoot @('config', '--get', 'core.hooksPath') -AllowFailure).Text)
+    {
+        throw 'Custom core.hooksPath exists; integrate manually without overwriting it.'
+    }
+    $relativeScript = '.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1'
+    if (-not (Test-Path -LiteralPath (Join-Path $SourceRoot $relativeScript) -PathType Leaf))
+    {
+        throw 'Sync script missing from foundation checkout.'
+    }
+    $hook = Join-Path $common 'hooks/post-commit'
+    $marker = '# lobecorp-workspace-sync'
+    $command = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File'
+    $body = @('#!/bin/sh', $marker, 'test -d .git || exit 0',
+        'test "$(git symbolic-ref --quiet --short HEAD)" = dev || exit 0',
+        'mkdir -p .git/workspace-sync || exit 1',
+        "$command './$relativeScript' -Apply -FromHook >> .git/workspace-sync/hook.log 2>&1",
+        'exit 0', '') -join $Lf
+    if (Test-Path -LiteralPath $hook)
+    {
+        $existing = [IO.File]::ReadAllText($hook).Replace($CrLf, $Lf)
+        if ($existing -ceq $body) { return }
+        $prefix = [regex]::Escape("#!/bin/sh$Lf$marker$Lf$command ")
+        $legacy = "'[^'\r\n]+' -SourceRoot '[^'\r\n]+' -Apply -FromHook >> '[^'\r\n]+/hook\.log' 2>&1"
+        if ($existing -cnotmatch "\A$prefix$legacy${Lf}exit 0$Lf\z")
+        {
+            throw 'Existing post-commit hook retained; manual integration required.'
+        }
+    }
+    [IO.File]::WriteAllText($hook, $body, $Utf8)
 }
 if (-not $SourceRoot)
 {
@@ -347,6 +394,7 @@ $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString
 $results = [Collections.Generic.List[object]]::new()
 try
 {
+    if ($InstallHook) { Install-SyncHook }
     foreach ($target in $TargetRoots)
     {
         $target = [IO.Path]::GetFullPath($target).TrimEnd('\', '/')
@@ -354,7 +402,7 @@ try
         $statePath = Join-Path $dataRoot "state/$key.json"
         if ((Test-Path -LiteralPath $statePath) -and -not $Resume)
         {
-            $old = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+            $old = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($old.Status -ne 'Synced')
             {
                 $results.Add([pscustomobject]@{ Target = $target; Status = 'Paused'; Reason = 'Existing pause; inspect state and use -Resume after resolution.' })
@@ -374,7 +422,11 @@ try
                 throw 'Different Git repository.'
             }
             $record.Before = (Git $target @('rev-parse', 'HEAD')).Text
-            Git $target @('symbolic-ref', '--quiet', 'HEAD') | Out-Null
+            if ($FromHook -and (Git $target @('symbolic-ref', '--quiet', 'HEAD') -AllowFailure).Code -ne 0 -and
+                -not (Test-Path -LiteralPath $statePath))
+            {
+                throw 'Detached checkout requires initial manual synchronization.'
+            }
             if ((Git $target @('ls-files', '-u')).Text)
             {
                 throw 'Existing unresolved index entries.'
@@ -410,15 +462,22 @@ try
                 }
                 $workingFiles = @(Save-WorkingFiles $target $directory)
                 $config = Merge-LocalConfig $target $base $source $directory
-                [IO.File]::WriteAllBytes((Join-Path $directory 'local-config.backup'),[IO.File]::ReadAllBytes((Join-Path $target $ConfigPath)))
+                if ($config)
+                {
+                    [IO.File]::WriteAllBytes((Join-Path $directory 'local-config.backup'),[IO.File]::ReadAllBytes((Join-Path $target $ConfigPath)))
+                }
                 $record.BackupRef = "refs/backups/workspace-sync/$runId/$key/head"
                 Git $target @('update-ref', $record.BackupRef, $record.Before) | Out-Null
                 $wip = (Git $target @('stash', 'create', "workspace-sync-preflight-$runId")).Text
                 if ($wip)
                 {
                     Git $target @('update-ref', "refs/backups/workspace-sync/$runId/$key/wip", $wip) | Out-Null
-                    $tree = Mask-ConfigTree $target $wip $source $directory
-                    $preview = (Git $target @('commit-tree', $tree, '-p', $record.Before, '-m', "workspace-sync preflight $runId")).Text
+                    $preview = $wip
+                    if ($config)
+                    {
+                        $tree = Mask-ConfigTree $target $wip $source $directory
+                        $preview = (Git $target @('commit-tree', $tree, '-p', $record.Before, '-m', "workspace-sync preflight $runId")).Text
+                    }
                 }
                 else
                 {
@@ -435,12 +494,19 @@ try
                 {
                     $record.Detail = $check.Lines; throw 'Committed branch conflict; original worktree unchanged.'
                 }
-                $sourceFiles = (Git $target @('ls-tree', '-r', '--name-only', $source)).Lines
-                foreach ($file in (Git $target @('ls-files', '--others', '--exclude-standard')).Lines)
+                $added = (Git $target @('diff', '--name-only', '--no-renames', '--diff-filter=A', $record.Before, $check.Lines[0])).Lines
+                foreach ($file in $added)
                 {
-                    if ($sourceFiles -contains $file -or @($sourceFiles | Where-Object { $_.StartsWith($file + '/') -or $file.StartsWith($_ + '/') }).Count)
+                    $path = Join-Path $target $file
+                    if ([IO.File]::Exists($path) -or [IO.Directory]::Exists($path))
                     {
-                        throw "Untracked incoming collision: $file"
+                        throw "Incoming path already exists, including ignored files: $file"
+                    }
+                    $parent = [IO.Path]::GetDirectoryName($path)
+                    while ($parent -and $parent -ne $target -and -not [IO.Directory]::Exists($parent))
+                    {
+                        if ([IO.File]::Exists($parent)) { throw "Incoming directory blocked by file: $file" }
+                        $parent = [IO.Path]::GetDirectoryName($parent)
                     }
                 }
                 if ((Worktree-Stamp $target) -ne $stamp)
@@ -463,20 +529,24 @@ try
                         Git $target @('stash', 'apply', '--index', $stash) | Out-Null
                         throw 'Workspace changed before stash; restored and skipped.'
                     }
-                    $restoreTree = Mask-ConfigTree $target $stash $record.Before $directory
-                    $indexTree = Mask-ConfigTree $target "$stash^2" $record.Before $directory
-                    $indexCommit = (Git $target @('commit-tree', $indexTree, '-p', $record.Before, '-m', "workspace-sync index $runId")).Text
-                    $restore = (Git $target @('commit-tree', $restoreTree, '-p', $record.Before, '-p', $indexCommit, '-m', "workspace-sync restore $runId")).Text
+                    $restore = $stash
+                    if ($config)
+                    {
+                        $restoreTree = Mask-ConfigTree $target $stash $record.Before $directory
+                        $indexTree = Mask-ConfigTree $target "$stash^2" $record.Before $directory
+                        $indexCommit = (Git $target @('commit-tree', $indexTree, '-p', $record.Before, '-m', "workspace-sync index $runId")).Text
+                        $restore = (Git $target @('commit-tree', $restoreTree, '-p', $record.Before, '-p', $indexCommit, '-m', "workspace-sync restore $runId")).Text
+                    }
                     Git $target @('update-ref', "refs/backups/workspace-sync/$runId/$key/restore", $restore) | Out-Null
                 }
                 Save-Json (Join-Path $directory 'before-merge.json') $record
-                $merge = Git $target @('merge', '--no-edit', '--no-ff', '-m', $MergeMessage, $source) -AllowFailure
+                $merge = Git $target @('merge', '--no-edit', '--no-ff', '--no-overwrite-ignore', '-m', $MergeMessage, $source) -AllowFailure
                 if ($merge.Code -ne 0)
                 {
                     $record.Detail = $merge.Lines; throw 'Merge stopped; local changes remain in backup stash.'
                 }
                 $mergeCompleted = $true
-                [IO.File]::WriteAllText((Join-Path $target $ConfigPath), $config.Text, $Utf8)
+                if ($config) { [IO.File]::WriteAllText((Join-Path $target $ConfigPath), $config.Text, $Utf8) }
                 if ($wip)
                 {
                     $restored = Git $target @('stash', 'apply', '--index', $restore) -AllowFailure
@@ -486,7 +556,7 @@ try
                     }
                 }
                 Restore-WorkingFormat $target $workingFiles
-                $record.Status = 'Synced'; $record.Reason = 'Source merged; local index/worktree restored; local MCP port retained.'
+                $record.Status = 'Synced'; $record.Reason = 'Source merged; local index/worktree restored.'
             }
         }
         catch
@@ -495,7 +565,7 @@ try
         }
         finally
         {
-            if ($savedTracked -and -not $mergeCompleted)
+            if ($config -and $savedTracked -and -not $mergeCompleted)
             {
                 [IO.File]::WriteAllBytes((Join-Path $target $ConfigPath),[IO.File]::ReadAllBytes((Join-Path $directory 'local-config.backup')))
             }
@@ -503,34 +573,6 @@ try
         Save-Json $statePath $record
         Save-Json (Join-Path $directory 'result.json') $record
         $results.Add([pscustomobject]$record)
-    }
-    if ($InstallHook)
-    {
-        if ((Git $SourceRoot @('config', '--get', 'core.hooksPath') -AllowFailure).Text)
-        {
-            throw 'Custom core.hooksPath exists; integrate manually without overwriting it.'
-        }
-        $hook = Join-Path $common 'hooks/post-commit'
-        $marker = '# lobecorp-workspace-sync'
-        if (Test-Path -LiteralPath $hook)
-        {
-            if (-not [IO.File]::ReadAllText($hook).Contains($marker))
-            {
-                throw 'Existing post-commit hook retained; manual integration required.'
-            }
-        }
-        else
-        {
-            $scriptPath = $PSCommandPath.Replace('\', '/')
-            if ($scriptPath.Contains("'") -or $SourceRoot.Contains("'"))
-            {
-                throw 'Hook paths containing apostrophes require manual installation.'
-            }
-            $body = @("#!/bin/sh", $marker,
-            "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$scriptPath' -SourceRoot '$($SourceRoot.Replace('\', '/') )' -Apply -FromHook >> '$($dataRoot.Replace('\', '/') )/hook.log' 2>&1",
-            'exit 0') -join $Lf
-            [IO.File]::WriteAllText($hook, $body + $Lf, $Utf8)
-        }
     }
     Save-Json (Join-Path $dataRoot 'latest.json') @($results)
     $results | ConvertTo-Json -Depth 8

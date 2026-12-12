@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -34,7 +35,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 		public @NonNull ConductorEntityDataSyncPayload decode(@NonNull RegistryFriendlyByteBuf buffer) {
 			int entityId = buffer.readVarInt();
 			UUID entityUuid = buffer.readUUID();
-			ChangeType changeType = buffer.readEnum(ChangeType.class);
+			ChangeType changeType = LcWireEnums.CONDUCTOR_CHANGE.read(buffer);
 			ConductorUnitData unit = null;
 			List<UnitField> fields = List.of();
 			ConductorAbilityState abilities = ConductorAbilityState.empty();
@@ -55,7 +56,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 					int count = buffer.readVarInt();
 
 					for (int index = 0; index < count; index++) {
-						UnitField field = buffer.readEnum(UnitField.class);
+						UnitField field = LcWireEnums.CONDUCTOR_FIELD.read(buffer);
 						field.read(buffer, unit);
 						changed.add(field);
 					}
@@ -85,7 +86,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 		public void encode(@NonNull RegistryFriendlyByteBuf buffer, @NonNull ConductorEntityDataSyncPayload payload) {
 			buffer.writeVarInt(payload.entityId);
 			buffer.writeUUID(payload.entityUuid);
-			buffer.writeEnum(payload.changeType);
+			LcWireEnums.CONDUCTOR_CHANGE.write(buffer, payload.changeType);
 
 			switch (payload.changeType) {
 				case FULL -> {
@@ -103,7 +104,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 					buffer.writeVarInt(payload.fields.size());
 
 					for (UnitField field : payload.fields) {
-						buffer.writeEnum(field);
+						LcWireEnums.CONDUCTOR_FIELD.write(buffer, field);
 						field.write(buffer, data);
 					}
 				}
@@ -209,17 +210,17 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 		private void read(RegistryFriendlyByteBuf buffer, ConductorUnitData data) {
 			switch (this) {
 				case TEAM -> data.team = buffer.readUtf();
-				case BEHAVIOR -> data.behavior = buffer.readEnum(ConductorData.CombatBehavior.class);
-				case ACTIVITY -> data.activity = buffer.readEnum(ConductorData.BehaviorState.class);
-				case ATTACK -> data.attack = buffer.readEnum(ConductorData.AttackState.class);
-				case ORDER -> data.order = buffer.readEnum(ConductorData.OrderType.class);
+				case BEHAVIOR -> data.behavior = LcWireEnums.COMBAT_BEHAVIOR.read(buffer);
+				case ACTIVITY -> data.activity = LcWireEnums.BEHAVIOR_STATE.read(buffer);
+				case ATTACK -> data.attack = LcWireEnums.ATTACK_STATE.read(buffer);
+				case ORDER -> data.order = LcWireEnums.ORDER.read(buffer);
 				case TARGET -> data.target = buffer.readBoolean() ? buffer.readUUID() : null;
 				case DESTINATION ->
 						data.destination = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
 				case ORIGIN -> data.origin = buffer.readBoolean()
 						? new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()) : null;
 				case COMMANDED_SKILL -> data.commandedSkill = buffer.readBoolean() ? buffer.readIdentifier() : null;
-				case MOVE_RESULT -> data.moveResult = buffer.readEnum(ConductorData.MoveResult.class);
+				case MOVE_RESULT -> data.moveResult = LcWireEnums.MOVE_RESULT.read(buffer);
 				case MOVEMENT_SPEED -> data.movementSpeed = buffer.readDouble();
 			}
 		}
@@ -227,10 +228,10 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 		private void write(RegistryFriendlyByteBuf buffer, ConductorUnitData data) {
 			switch (this) {
 				case TEAM -> buffer.writeUtf(data.team);
-				case BEHAVIOR -> buffer.writeEnum(data.behavior);
-				case ACTIVITY -> buffer.writeEnum(data.activity);
-				case ATTACK -> buffer.writeEnum(data.attack);
-				case ORDER -> buffer.writeEnum(data.order);
+				case BEHAVIOR -> LcWireEnums.COMBAT_BEHAVIOR.write(buffer, data.behavior);
+				case ACTIVITY -> LcWireEnums.BEHAVIOR_STATE.write(buffer, data.activity);
+				case ATTACK -> LcWireEnums.ATTACK_STATE.write(buffer, data.attack);
+				case ORDER -> LcWireEnums.ORDER.write(buffer, data.order);
 				case TARGET -> {
 					buffer.writeBoolean(data.target != null);
 
@@ -259,7 +260,7 @@ public record ConductorEntityDataSyncPayload(int entityId, UUID entityUuid, Chan
 						buffer.writeIdentifier(data.commandedSkill);
 					}
 				}
-				case MOVE_RESULT -> buffer.writeEnum(data.moveResult);
+				case MOVE_RESULT -> LcWireEnums.MOVE_RESULT.write(buffer, data.moveResult);
 				case MOVEMENT_SPEED -> buffer.writeDouble(data.movementSpeed);
 			}
 		}

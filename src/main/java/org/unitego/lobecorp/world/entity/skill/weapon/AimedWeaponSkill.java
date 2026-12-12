@@ -2,10 +2,12 @@ package org.unitego.lobecorp.world.entity.skill.weapon;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -28,9 +30,8 @@ public abstract class AimedWeaponSkill extends EntitySkill<Player> {
 		if (weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 			EgoWeaponUtil.beginCombat(player, weapon);
 			var stack = player.getItemInHand(source.hand());
-			var plan = weapon.plan(player, HandAttackAttributeUtil.damage(player, source.hand()), stack);
-			ranged.shot().shoot(level, player, weapon, source.hand(), plan);
-			level.playSound(null, player.blockPosition(), ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
+			ranged.shoot(level, player, weapon, source.hand(), stack, HandAttackAttributeUtil.damage(player, source.hand()));
+			CombatPresentationPayload.send(level, Kind.RANGED_FIRE, player.blockPosition().getCenter(), Item.getId(stack.getItem()));
 		}
 	}
 

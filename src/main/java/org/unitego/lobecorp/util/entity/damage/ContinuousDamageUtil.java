@@ -4,24 +4,30 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
-import org.unitego.lobecorp.api.LcDamageType;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.event.damage.ContinuousDamageEvent;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.tag.ContinuousDamageTags;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageTypeStack;
+import org.unitego.lobecorp.world.entity.damage.continuous.DamageSourceSpec;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 
 import java.util.Map;
 
 public class ContinuousDamageUtil {
+	private static final int MAX_CLIENT_UNITS = 256;
+
 	public static void apply(LivingEntity entity, Identifier key, DamageTypeStack stack) {
 		if (entity.level().isClientSide() || !entity.isAlive()) {
 			return;
@@ -159,6 +165,33 @@ public class ContinuousDamageUtil {
 		report(entity, action.unwrapKey().orElseThrow().identifier(), detail, units);
 	}
 
+	public static boolean reportClient(ServerPlayer player, Identifier action, String detail, int units) {
+		if (!player.isAlive()) {
+			return false;
+		}
+
+		var actionType = LcRegistries.DAMAGE_ACTION_TYPE.get(action).orElse(null);
+		if (actionType == null) {
+			return false;
+		}
+
+		int count = clientUnits(actionType.value(), units);
+		if (count == 0) {
+			return false;
+		}
+
+		report(player, actionType, detail, count);
+		return true;
+	}
+
+	public static int clientUnits(DamageActionType action, int units) {
+		if (!action.clientReportable() || units <= 0 || action.countedCharacters() && units > MAX_CLIENT_UNITS) {
+			return 0;
+		}
+
+		return action.countedCharacters() ? units : 1;
+	}
+
 	public static void report(LivingEntity entity, Identifier action, String detail, int units) {
 		if (entity.level().isClientSide() || !entity.isAlive() || units < 1 || !LcRegistries.DAMAGE_ACTION_TYPE.containsKey(action)) {
 			return;
@@ -211,24 +244,10 @@ public class ContinuousDamageUtil {
 
 		var spec = stack.damageSource();
 		var owner = spec.source().map(level::getEntity).orElse(null);
-		var source = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
-				.getOrThrow(spec.damageType()), owner, owner);
-		// 实例给出的四色列表是权威值，不能继承基础DamageType意外携带的其他通道。
-		for (var type : LcDamageType.values()) {
-			source.lobecorp$removeLcDamageType(type);
-		}
-		spec.channels().forEach(source::lobecorp$addLcDamageType);
-		source.lobecorp$add(ContinuousDamageTags.CONTINUOUS);
-		if (spec.bypassCooldown()) {
-			source.addBypassesCooldow();
-		} else {
-			source.lobecorp$remove(DamageTypeTags.BYPASSES_COOLDOWN);
-		}
-
 		float amount = (float) Math.min(Float.MAX_VALUE, (double) stack.damagePerTrigger() * units);
 		var before = pools(entity);
 		if (amount > 0) {
-			entity.hurtServer(level, source, amount);
+			dispatchDamage(level, entity, spec, owner, amount);
 		}
 
 		var after = pools(entity);
@@ -239,6 +258,30 @@ public class ContinuousDamageUtil {
 		}
 
 		return false;
+	}
+
+	public static boolean dispatchDamage(ServerLevel level, LivingEntity entity, DamageSourceSpec spec,
+	                                     @Nullable Entity owner, float amount) {
+		var parts = MultiDamageUtil.parts(spec.channels(), amount);
+		if (spec.damageType().equals(LcDamageTypes.CONTINUOUS_DAMAGE)) {
+			return MultiDamageUtil.dispatchRegistered(level, entity, color -> {
+				var key = color == null ? LcDamageTypes.CONTINUOUS_DAMAGE : LcDamageTypes.CONTINUOUS.key(color);
+				return applyContinuousTags(LcDamageTypes.source(level, key, owner, owner), spec);
+			}, parts, false);
+		}
+
+		var source = applyContinuousTags(LcDamageTypes.source(level, spec.damageType(), owner, owner), spec);
+		return MultiDamageUtil.dispatch(level, entity, source, parts);
+	}
+
+	private static DamageSource applyContinuousTags(DamageSource source, DamageSourceSpec spec) {
+		source.lobecorp$add(ContinuousDamageTags.CONTINUOUS);
+		if (spec.bypassCooldown()) {
+			source.addBypassesCooldow();
+		} else {
+			source.lobecorp$remove(DamageTypeTags.BYPASSES_COOLDOWN);
+		}
+		return source;
 	}
 
 	private static float[] pools(LivingEntity entity) {

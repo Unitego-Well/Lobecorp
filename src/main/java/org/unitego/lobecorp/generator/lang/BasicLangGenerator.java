@@ -1,7 +1,8 @@
 package org.unitego.lobecorp.generator.lang;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.data.PackOutput;
@@ -19,21 +20,45 @@ import net.neoforged.neoforge.common.data.LanguageProvider;
 import org.unitego.lobecorp.mixin.generator.lang.LanguageProviderAccessor;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 
-import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
 public class BasicLangGenerator extends LanguageProvider {
 	protected final String modId;
 	private final LangHandler.LangSet langSet;
+	private final Path manualFile;
 
 	public BasicLangGenerator(PackOutput output, String modId, String locale) {
 		super(output, modId, locale);
 		this.modId = modId;
 		this.langSet = LangHandler.getLang(modId, locale);
+		this.manualFile = manualLangDirectory(output.getOutputFolder()).resolve(locale + ".json");
+	}
+
+	private static Path manualLangDirectory(Path output) {
+		var configured = System.getProperty("lobecorp.manualLangDirectory");
+		if (configured != null) {
+			var directory = Path.of(configured).toAbsolutePath().normalize();
+			if (!Files.isDirectory(directory)) {
+				throw new IllegalStateException("手写语言目录不存在：" + directory);
+			}
+
+			return directory;
+		}
+
+		for (var directory = output.toAbsolutePath().normalize(); directory != null; directory = directory.getParent()) {
+			if (Files.isRegularFile(directory.resolve("settings.gradle.kts"))) {
+				return directory.resolve("lang");
+			}
+		}
+
+		throw new IllegalStateException("Data 输出位于工程外，请通过 -Dlobecorp.manualLangDirectory 指定手写语言目录：" + output);
 	}
 
 	public static String getFormattedKey(String namespace, String... key) {
@@ -80,23 +105,35 @@ public class BasicLangGenerator extends LanguageProvider {
 		return langSet;
 	}
 
-	/// 读取并合并现有的手动维护的 json 条目。
-	/// 这样手动文件只需保留到下次 datagen 运行，之后可安全删除。
 	public void mergeManualEntries() {
-		String locale = getLocale();
-		Path manualPath = Paths.get(System.getProperty("user.dir")).getParent()
-				.resolve("lang/" + locale + ".json");
+		var entries = new LinkedHashMap<String, String>();
+		try (var reader = new JsonReader(Files.newBufferedReader(manualFile))) {
+			reader.setStrictness(Strictness.STRICT);
+			reader.beginObject();
+			while (reader.hasNext()) {
+				var key = reader.nextName();
+				if (reader.peek() != JsonToken.STRING) {
+					throw new IllegalStateException("翻译值必须是字符串：" + key);
+				}
 
-		if (!Files.isRegularFile(manualPath)) {
+				if (entries.putIfAbsent(key, reader.nextString()) != null) {
+					throw new IllegalStateException("翻译键重复：" + key);
+				}
+			}
+
+			reader.endObject();
+			if (reader.peek() != JsonToken.END_DOCUMENT) {
+				throw new IllegalStateException("语言对象后存在多余内容");
+			}
+		} catch (NoSuchFileException ignored) {
 			return;
+		} catch (IOException exception) {
+			throw new UncheckedIOException("读取手写翻译失败：" + manualFile, exception);
+		} catch (IllegalStateException exception) {
+			throw new IllegalStateException(manualFile + "：" + exception.getMessage(), exception);
 		}
 
-		try (BufferedReader reader = Files.newBufferedReader(manualPath)) {
-			JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-			json.entrySet().forEach(entry -> add(entry.getKey(), entry.getValue().getAsString()));
-		} catch (Exception e) {
-			LOGGER.warn("无法合并手动 {} 翻译文件: {}", locale, e.getMessage());
-		}
+		entries.forEach(this::add);
 	}
 
 	public String getLocale() {

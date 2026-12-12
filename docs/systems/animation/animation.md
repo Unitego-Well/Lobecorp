@@ -1,5 +1,11 @@
 # 实体动画与视觉同步
 
+## 2026-11-27 统一动画过渡与单通道触发标准
+
+- **单一触发通道**：禁止对同一动作同时走“服务端 GeckoLib 触发包 + 客户端 `EntitySkillSyncPayload` 本地触发”。由技能同步驱动的实体动作统一只在客户端技能回调中本地触发与停止；无技能同步的纯服务端 AI 动作（如女皇待机 `REST` / `TOSS`）与服务端光束起手清理使用独立的服务端广播入口（`TheQueenOfHatred#playServerActionAnimation` / `stopServerActionAnimation`）。
+- **全阶段统一旋转过渡**：`AnimationControllerMaskMixin` 的默认 `fadeInRotationTransitionMode` 修正为与淡出一致的 `SHORTEST_PATH`；`LcAnimationControllerBuilder#shortestRotationTransitions()` 提供与玩家侧 `LcPlayerAnimationPolicy#withShortestRotationTransitions()` 对齐的三段（淡入、淡出、层内切换）统一配置入口，已统一接入女皇、清道夫与理解的果实控制器。仅在动画明确要求按原始 Euler 多圈插值时显式声明 `NORMAL`。
+- **战斗动作层切换模式**：战斗/连段类动作控制器（如女皇 `action`）统一使用 `OVERLAP`，避免连段与衔接期间暂停时间线并走“淡出回待机 → 再淡入”的顿挫路径；清道夫仍保留其按动作区分 `OVERLAP` / `SEQUENTIAL` 的既有策略。
+
 ## 2026-11-16 注册引用与客户端边界
 
 本节依据当前注册与客户端源码核对，主代码和 Bench 编译、资源处理及 Data 通过；已核对编译后七个原版目标均具有 `interfaces.json` 声明的对应接口，并只读核对两种语言的新增 UI 文案。Data 日志记录了 CommonHooksDamage、Incoming、Pre、Post Mixin 加载，未逐条验证 DamageContainerMixin 及客户端入口实际加载；游戏、视觉与性能未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
@@ -110,9 +116,7 @@ Mixin 的其他依赖版本控制器。
 移动层由原生状态处理器根据移动和实体状态选择待机、行走、跑动或坐姿。动作层默认停止，使用注册的可触发动作；具体动作的开始、结束和取消由技能回调配合处理。不能用每
 tick 重播来维持当前动作。
 
-清道夫的 `playActionAnimation` 和 `stopActionAnimation` 有客户端守卫，技能同步后的客户端生命周期回调调用表现。女皇同名入口没有该守卫，直接复用
-GeckoLib 触发接口；运行回调会在服务端及同步客户端执行。两者不能概括为同一种触发路径。女皇与 GeckoLib
-触发同步的交互和去重尚需核对，不应再叠加独立生命周期广播。清道夫清理与飞扑动作采用 OVERLAP，其他攻击动作仍采用 SEQUENTIAL。
+清道夫、理解的果实与女皇的技能动作入口均带客户端守卫，由技能同步后的客户端生命周期回调本地触发与停止；女皇纯服务端 AI 待机动作（`REST` / `TOSS`）与服务端光束起手清理通过独立的 `playServerActionAnimation` / `stopServerActionAnimation` 走 GeckoLib 触发同步，不再与技能同步双重驱动。女皇 `action` 控制器采用 `OVERLAP`；清道夫清理与飞扑动作采用 `OVERLAP`，其他攻击动作仍采用 `SEQUENTIAL`。
 
 清道夫、女皇、理解的果实和玩家手持物品共用 [LcMovementAnimationController](../../../src/main/java/org/unitego/lobecorp/animation/LcMovementAnimationController.java)。移动资格按最新游戏刻的实际水平位移判断，不等待渲染插值或播放倍率衰减。普通减速仍播移动；进入低速区且相邻刻明显减速时提前开始退场，持续减速的余速不反复触发起步。明显加速或稳定的低速移动可恢复。实体的动态倍率仍读取 `walkAnimation.speed(partialTick)`；手持播放倍率独立平滑并按部分刻插值。
 

@@ -20,6 +20,7 @@ import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 @Mixin(Mob.class)
@@ -38,7 +39,8 @@ public abstract class MobMixin extends LivingEntity implements Targeting, Equipm
 	@WrapOperation(method = "doHurtTarget", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z"))
 	private boolean lobecorp$captureShieldBlock(Entity target, ServerLevel level, DamageSource source, float damage,
 	                                            Operation<Boolean> original, @Share("shieldBlocked") LocalBooleanRef blocked) {
-		return LcDamageUtil.captureShieldBlock(target, () -> original.call(target, level, source, damage), blocked);
+		var resolved = (Object) this instanceof Sweeper sweeper ? sweeper.consumeMeleeContact(target, source) : source;
+		return LcDamageUtil.captureShieldBlock(target, () -> original.call(target, level, resolved, damage), blocked);
 	}
 
 	@WrapOperation(method = "doHurtTarget", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Mob;causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;)V"))

@@ -31,7 +31,7 @@ public final class TranslationLookupDiagnostics {
 			Files.createDirectories(logFile.getParent());
 			Files.writeString(logFile, "", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
 		} catch (IOException exception) {
-			Lobecorp.LOGGER.warn("无法清空翻译查询日志：{}", logFile, exception);
+			Lobecorp.LOGGER.warn("Failed to clear translation lookup log: {}", logFile, exception);
 		}
 	}
 
@@ -51,7 +51,7 @@ public final class TranslationLookupDiagnostics {
 							+ " missing_key=" + key + System.lineSeparator(),
 					StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 		} catch (IOException exception) {
-			Lobecorp.LOGGER.warn("无法写入翻译查询日志：{}", logFile, exception);
+			Lobecorp.LOGGER.warn("Failed to write translation lookup log: {}", logFile, exception);
 		}
 	}
 

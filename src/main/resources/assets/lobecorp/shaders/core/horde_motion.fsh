@@ -1,5 +1,6 @@
 #version 330
 
+#define HORDE_NEAR_TERRAIN
 #moj_import <lobecorp:horde_motion.glsl>
 
 uniform sampler2D HordePose;

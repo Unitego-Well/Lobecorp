@@ -3,7 +3,7 @@ package org.unitego.lobecorp.util.photon.performance;
 import com.google.gson.JsonObject;
 import org.jetbrains.annotations.Nullable;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceReportUtil.Frames;
-import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceTraceUtil.Capture;
+import org.unitego.lobecorp.client.photon.performance.PhotonPerformanceTraceUtil.Capture;
 import org.unitego.lobecorp.util.photon.performance.PhotonPerformanceWindowUtil.Result;
 
 import java.util.List;

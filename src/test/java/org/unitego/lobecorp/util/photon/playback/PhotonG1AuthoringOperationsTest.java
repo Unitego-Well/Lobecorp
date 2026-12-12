@@ -7,6 +7,8 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
 import org.unitego.lobecorp.util.photon.compat.*;
 import org.unitego.lobecorp.util.photon.runtime.PhotonLifetimeCycleUtil;
 

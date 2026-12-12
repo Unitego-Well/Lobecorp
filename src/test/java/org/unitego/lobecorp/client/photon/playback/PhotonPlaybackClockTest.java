@@ -55,13 +55,17 @@ public class PhotonPlaybackClockTest {
 	}
 
 	@Test
-	public void rejectsInvalidTimesAndKeepsZeroDurationNonLoopCompletion() {
-		assertThrows(IllegalArgumentException.class, () -> new PhotonPlaybackClock(0, true));
+	public void ignoresInvalidTimesAndKeepsZeroDurationNonLoopCompletion() {
+		var loop = new PhotonPlaybackClock(0, true);
+		assertEquals(1, loop.duration());
+		loop.duration(Double.NaN);
+		assertEquals(1, loop.duration());
+		loop.seek(0.5);
+		loop.seek(-1);
+		assertEquals(0.5, loop.position(0));
 		var clock = new PhotonPlaybackClock(0, false);
 		clock.advance(0);
 		assertTrue(clock.takeCompletion());
 		assertEquals(1, clock.progress(0));
-		assertThrows(IllegalArgumentException.class, () -> clock.duration(Double.NaN));
-		assertThrows(IllegalArgumentException.class, () -> clock.seek(-1));
 	}
 }

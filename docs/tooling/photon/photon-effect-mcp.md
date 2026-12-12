@@ -2,6 +2,12 @@
 
 当前任务从[Photon 技能](../../../.agents/skills/lobecorp-photon/SKILL.md)进入。接口参数与事务见[当前 API 索引](photon-effect-mcp-api.md)，连接、输入、截图与 Debug 见[游戏操控技能](../../../.agents/skills/lobecorp-game-control/SKILL.md)。以下维护记录中的旧路径只用于追溯。
 
+## 现行边界与使用顺序
+
+- MCP 新建、打开和枚举工程仅使用 `/lobecorp photon_editor` 对应的扩展窗口身份，原生 `/photon_editor` 工程不进入此接口；界面与文件拦截边界见[光子编辑器](../../systems/photon/photon-editor.md#现行入口与菜单)。
+- 连接前先调用 `effect_capabilities` 与 `effect_state` 核对当前能力、工程身份和 `revision`；写入遵循 [API 使用顺序](photon-effect-mcp-api.md#使用顺序)（暂停 → 读取状态与修订 → 批量编辑 → 校验 → 保存或导出）。
+- 保存、导出、运行时加载与实机视觉验收分别核对，不把保存成功等同于游戏内表现正确。
+
 ## 2026-10-28 命名与文件事务维护
 
 PhotonEffectNamedUtil.Prepared.commit 在 dry-run 时验证草稿，实际提交直接复用 PhotonNamedAuthoringSession.commit 的内部校验；准备到提交之间的版本、控制器与原树保护继续存在。有变化才新增一条历史，无变化不新增历史，不增加跨阶段缓存。

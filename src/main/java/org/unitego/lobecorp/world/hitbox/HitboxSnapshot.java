@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
@@ -24,11 +25,11 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 		@Override
 		public @NonNull HitboxSnapshot decode(@NonNull RegistryFriendlyByteBuf buffer) {
 			int id = buffer.readVarInt();
-			HitboxShapeType shapeType = HitboxShapeType.values()[buffer.readVarInt()];
+			HitboxShapeType shapeType = LcWireEnums.HITBOX_SHAPE.read(buffer);
 			IHitboxSize size = decodeSize(buffer, shapeType);
 			Vec3 position = Vec3.STREAM_CODEC.decode(buffer);
 			Vec3 rotation = Vec3.STREAM_CODEC.decode(buffer);
-			HitboxPurpose purpose = HitboxPurpose.values()[buffer.readVarInt()];
+			HitboxPurpose purpose = LcWireEnums.HITBOX_PURPOSE.read(buffer);
 			boolean active = buffer.readBoolean();
 			int remainingTicks = buffer.readVarInt();
 			EntitySkillEffectDebugInfo entitySkillEffectDebugInfo = buffer.readBoolean()
@@ -41,11 +42,11 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 		@Override
 		public void encode(@NonNull RegistryFriendlyByteBuf buffer, @NonNull HitboxSnapshot snapshot) {
 			buffer.writeVarInt(snapshot.id);
-			buffer.writeVarInt(snapshot.size.type().ordinal());
+			LcWireEnums.HITBOX_SHAPE.write(buffer, snapshot.size.type());
 			encodeSize(buffer, snapshot.size);
 			Vec3.STREAM_CODEC.encode(buffer, snapshot.position);
 			Vec3.STREAM_CODEC.encode(buffer, snapshot.rotation);
-			buffer.writeVarInt(snapshot.purpose.ordinal());
+			LcWireEnums.HITBOX_PURPOSE.write(buffer, snapshot.purpose);
 			buffer.writeBoolean(snapshot.active);
 			buffer.writeVarInt(snapshot.remainingTicks);
 			buffer.writeBoolean(snapshot.entitySkillEffectDebugInfo != null);
@@ -69,9 +70,17 @@ public record HitboxSnapshot(int id, IHitboxSize size, Vec3 position, Vec3 rotat
 	}
 
 	public static HitboxSnapshot of(HitboxInstance instance, boolean active) {
+		return of(instance, active, instance.remainingTicks());
+	}
+
+	protected static HitboxSnapshot published(HitboxInstance instance) {
+		return of(instance, instance.publishedActive(), instance.publishedRemainingTicks());
+	}
+
+	private static HitboxSnapshot of(HitboxInstance instance, boolean active, int remainingTicks) {
 		return new HitboxSnapshot(instance.id(), instance.size(), instance.position(), instance.rotation(),
 				instance.template().purpose(),
-				active, instance.remainingTicks(), instance.entitySkillEffectDebugInfo());
+				active, remainingTicks, instance.entitySkillEffectDebugInfo());
 	}
 
 	public static IHitboxSize decodeSize(RegistryFriendlyByteBuf buffer, HitboxShapeType type) {

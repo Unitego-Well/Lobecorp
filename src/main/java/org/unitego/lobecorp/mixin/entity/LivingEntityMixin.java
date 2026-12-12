@@ -7,11 +7,16 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.WaypointTransmitter;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
@@ -29,16 +34,25 @@ import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.lobecorp.world.containment.room.ContainmentSight;
+import org.unitego.lobecorp.world.entity.state.EntityStateTags;
+import org.unitego.lobecorp.world.entity.state.EntityStateTags.Lease;
 import org.unitego.lobecorp.world.entity.state.EntityStateTypes;
-import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 
 import java.util.Stack;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements Attackable, WaypointTransmitter, ILivingEntityExtension, ILivingEntityExpand {
+	@WrapOperation(method = "hasLineOfSight(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/ClipContext$Block;Lnet/minecraft/world/level/ClipContext$Fluid;D)Z",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"))
+	private BlockHitResult lobecorp$containmentSight(Level level, ClipContext context, Operation<BlockHitResult> original) {
+		return ContainmentSight.clip(level, context);
+	}
 	@Shadow
 	public float zza;
 	@Shadow
@@ -55,6 +69,8 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 	private boolean lobecorp$capturingShieldBlock;
 	@Unique
 	private @Nullable DamageParticleHitContext lobecorp$damageParticleHit;
+	@Unique
+	private @Nullable Lease lobecorp$damageColorLease;
 
 	public LivingEntityMixin(EntityType<?> type, Level level) {
 		super(type, level);
@@ -106,16 +122,49 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 	private boolean lobecorp$withShieldFeedback(ServerLevel level, DamageSource source, float damage, Operation<Boolean> original) {
 		boolean previousBlocked = lobecorp$shieldBlocked;
 		boolean captureThis = lobecorp$capturingShieldBlock;
+		var previousLease = lobecorp$damageColorLease;
+		lobecorp$damageColorLease = null;
 		lobecorp$capturingShieldBlock = false;
 		lobecorp$shieldBlocked = false;
 		try {
-			return HitboxEffectContext.applyDamage(this, source, resolved -> original.call(level, resolved, damage));
+			if (!EgoWeaponEventUtil.isNativeCandidate(source)) {
+				return original.call(level, source, damage);
+			}
+
+			var target = lobecorp$getLivingEntity();
+			var isolated = source.lobecorp$copyDamageSource();
+			isolated.lobecorp$clearEquipmentAttack();
+			var hit = DamageParticleHitContext.resolve(target, source);
+			try (var ignored = DamageParticleHitContext.at(target, isolated, hit.position(), hit.melee())) {
+				return MultiDamageUtil.mergeFollowUp(isolated, original.call(level, isolated, damage));
+			} finally {
+				isolated.lobecorp$setDamageBatch(null, false);
+			}
 		} finally {
+			var lease = lobecorp$damageColorLease;
+			lobecorp$damageColorLease = previousLease;
+			if (lease != null) {
+				lease.close();
+			}
 			lobecorp$capturingShieldBlock = captureThis;
 			if (!captureThis) {
 				lobecorp$shieldBlocked = previousBlocked;
 			}
 		}
+	}
+
+	@WrapOperation(method = "applyItemBlocking", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/item/component/BlocksAttacks;hurtBlockingItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;FI)V"))
+	private void lobecorp$limitBatchShieldWear(BlocksAttacks blocking, Level level, ItemStack stack, LivingEntity user,
+	                                          InteractionHand hand, float blocked, int durability, Operation<Void> original) {
+		var container = lobecorp$getDamageContainer();
+		var batch = container == null ? null : container.getSource().lobecorp$getDamageBatch();
+		if (batch != null && blocked > 0 && user instanceof Player && stack.isDamageableItem()) {
+			int wear = durability < 0 ? blocking.itemDamage().apply(blocked) : durability;
+			durability = batch.shieldDamage(wear);
+		}
+
+		original.call(blocking, level, stack, user, hand, blocked, durability);
 	}
 
 	@WrapOperation(method = "hurtServer", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;hurtTime:I", opcode = 181))
@@ -146,21 +195,23 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		}
 	}
 
-	@WrapOperation(
-			method = "hurtServer",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F")
-	)
-	private float lobecorp$blockHealthChannels(LivingEntity entity, ServerLevel level, DamageSource source,
-	                                           float damage, Operation<Float> original) {
-		var context = LcDamageUtil.context(lobecorp$getDamageContainer());
-		if (context == null || !context.hasIndependentResources()) {
-			return original.call(entity, level, source, damage);
+	@WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
+			target = "Lnet/neoforged/neoforge/common/CommonHooks;onEntityIncomingDamage(Lnet/minecraft/world/entity/LivingEntity;Lnet/neoforged/neoforge/common/damagesource/DamageContainer;)Z",
+			remap = false))
+	private boolean lobecorp$retainDamageColor(LivingEntity entity, DamageContainer container, Operation<Boolean> original) {
+		boolean canceled = original.call(entity, container);
+		var context = LcDamageUtil.context(container);
+		if (!canceled && context != null) {
+			var key = EntityStateTags.key(switch (context.color()) {
+				case PHYSICS -> "damage.color.red";
+				case SPIRIT -> "damage.color.white";
+				case EROSION -> "damage.color.black";
+				case THE_SOUL -> "damage.color.blue";
+			});
+			lobecorp$damageColorLease = EntityStateTags.retain(entity, key);
 		}
 
-		context.setShieldReduction(original.call(entity, level, source, damage));
-
-		// 精神与灵魂保留本次命中的无敌帧和受击反馈，盾牌扣除额只应用于生命通道。
-		return 0.0F;
+		return canceled;
 	}
 
 	@WrapMethod(method = "actuallyHurt")
@@ -168,17 +219,17 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		LcDamageUtil.actuallyHurt(lobecorp$getLivingEntity(), level, source, dmg, original);
 	}
 
-	@WrapMethod(method = "getDamageAfterArmorAbsorb")
-	private float lobecorp$applyPhysicsArmor(DamageSource damageSource, float damage, Operation<Float> original) {
-		var context = LcDamageUtil.context(lobecorp$getDamageContainer());
-		if (context == null || !context.isPrepared()) {
-			return original.call(damageSource, damage);
-		}
+	@WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"))
+	private void lobecorp$measureCompensation(LivingEntity entity, float health, Operation<Void> original) {
+		LcDamageUtil.applyHealthDamage(entity, health, original);
+	}
 
-		float physics = context.getPhysicsDamage();
-		float remainingPhysics = physics > 0.0F ? original.call(damageSource, physics) : 0.0F;
-		context.setPhysicsAfterArmor(remainingPhysics);
-		return remainingPhysics + context.getErosionDamage() + context.getResourceHealthDamage();
+	@WrapMethod(method = "getDamageAfterMagicAbsorb")
+	private float lobecorp$skipResourceHealthReduction(DamageSource damageSource, float damage, Operation<Float> original) {
+		var context = LcDamageUtil.context(lobecorp$getDamageContainer());
+		return context != null && context.isPrepared() && context.resourceOnly()
+				? damage : original.call(damageSource, damage);
 	}
 
 	@Inject(method = "stabAttack", at = @At("HEAD"), cancellable = true)

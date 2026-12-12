@@ -10,7 +10,7 @@ import net.minecraft.server.packs.resources.ReloadInstance;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import org.unitego.lobecorp.registry.translation.VisualTranslationKeys;
-import org.unitego.lobecorp.util.resource.AnimationDataPackProjection;
+import org.unitego.lobecorp.animation.resource.AnimationDataPackProjection;
 
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;

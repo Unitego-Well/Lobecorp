@@ -34,8 +34,8 @@ import org.unitego.lobecorp.client.photon.runtime.creation.PhotonRuntimeFactory.
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
-import org.unitego.lobecorp.util.photon.creation.PhotonIndexedObjectMap;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonFrozenTag;
+import org.unitego.lobecorp.client.photon.runtime.creation.PhotonIndexedObjectMap;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -52,11 +52,10 @@ public class PhotonCreationNativeCheck {
 	private static final int EXPECTED_OBJECTS = 80;
 	private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(30);
 	private static final List<String> RESOURCES = List.of(
-			"lobecorp:the_queen_of_hatred/laser", "lobecorp:the_queen_of_hatred/light_ball",
+			"lobecorp:the_queen_of_hatred/queen_arcana_beam", "lobecorp:the_queen_of_hatred/queen_star_beam",
 			"lobecorp:the_queen_of_hatred/magic_circle", "lobecorp:the_queen_of_hatred/magic_circle2",
 			"lobecorp:the_queen_of_hatred/magic_circle3", "lobecorp:the_queen_of_hatred/accumulate_particle",
 			"lobecorp:the_queen_of_hatred/laser_spell", "lobecorp:the_queen_of_hatred/star_beam_spell",
-			"lobecorp:the_queen_of_hatred/star_beam_spell_ball", "lobecorp:the_queen_of_hatred/star_beam_spell_beam",
 			PhotonRepeatedEffectConfig.NATIVE_FX);
 	private static final Map<String, PhotonCreationNativeCheck> RUNS = new LinkedHashMap<>();
 	private final JsonObject report = new JsonObject();
@@ -509,7 +508,11 @@ public class PhotonCreationNativeCheck {
 			}
 			if (a instanceof Emitter x && b instanceof Emitter y) {
 				require(x.rendererRuntime() != y.rendererRuntime(), "renderer runtime shared");
-				equal(x.getMemRandom(), y.getMemRandom());
+				var expectedRandom = x.getMemRandom();
+				var actualRandom = y.getMemRandom();
+				require(expectedRandom != actualRandom, "emitter random cache shared");
+				equal(expectedRandom.size(), actualRandom.size());
+				equal(expectedRandom.get("creation_dirty"), actualRandom.get("creation_dirty"));
 				equal(x.getAge(), y.getAge());
 			}
 			if (a instanceof ParticleEmitter x && b instanceof ParticleEmitter y) {
@@ -578,7 +581,7 @@ public class PhotonCreationNativeCheck {
 				});
 			}
 			if (object instanceof Emitter emitter) {
-				emitter.getMemRandom().put("creation_dirty", 0.75f);
+				equal(0.75f, emitter.getMemRandom().computeIfAbsent("creation_dirty", key -> 0.75f));
 				emitter.setAge(31);
 			}
 			if (object instanceof ParticleEmitter emitter) {

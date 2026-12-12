@@ -24,6 +24,11 @@ public class LcPlayerAnimationMixer {
 	private final Map<Identifier, LayerState> history = new HashMap<>();
 
 	public LcPlayerModelPose mix(LcPlayerModelPose base, LcPlayerModelPose reference, List<Input> inputs, double tick) {
+		return mix(base, reference, inputs, tick, Set.of());
+	}
+
+	protected LcPlayerModelPose mix(LcPlayerModelPose base, LcPlayerModelPose reference, List<Input> inputs,
+	                                double tick, Set<String> changedItemBones) {
 		var groups = new TreeMap<Identifier, List<Input>>(LAYER_ORDER);
 		for (var input : inputs) {
 			groups.computeIfAbsent(input.policy().layer(), _ -> new ArrayList<>()).add(input);
@@ -35,7 +40,7 @@ public class LcPlayerAnimationMixer {
 		var pose = base;
 		for (var entry : groups.entrySet()) {
 			var layer = entry.getKey();
-			var result = mixLayer(pose, reference, entry.getValue(), history.get(layer), tick);
+			var result = mixLayer(pose, reference, entry.getValue(), history.get(layer), tick, changedItemBones);
 			if (result == null) {
 				history.remove(layer);
 			} else {
@@ -67,13 +72,16 @@ public class LcPlayerAnimationMixer {
 	}
 
 	private static @Nullable LayerState mixLayer(LcPlayerModelPose base, LcPlayerModelPose reference, List<Input> inputs,
-	                                             @Nullable LayerState previous, double tick) {
+	                                             @Nullable LayerState previous, double tick, Set<String> changedItemBones) {
 		var live = inputs.stream().filter(input -> !input.stopped() && input.policy().weight() > 0).toList();
 		var playbacks = live.stream().map(Input::playback).toList();
-		boolean same = previous != null && previous.playbacks().equals(playbacks);
+		boolean same = previous != null && samePlaybacks(previous.playbacks(), playbacks);
 		var transition = same ? previous.transition() : begin(reference, inputs, playbacks, previous, tick);
 		if (transition == null) {
 			return null;
+		}
+		if (previous != null && !changedItemBones.isEmpty()) {
+			transition = transition.withoutBones(changedItemBones);
 		}
 
 		double progress = transition.progress(tick);
@@ -87,7 +95,7 @@ public class LcPlayerAnimationMixer {
 		var targets = new ArrayList<LcPlayerPoseContribution>(live.size());
 		for (int index = 0; index < live.size(); index++) {
 			var input = live.get(index);
-			var last = same ? previous.displayed().targetAt(index) : null;
+			var last = same && previous.progress() > 0 ? previous.displayed().targetAt(index) : null;
 			targets.add(input.contribution(input.policy(), last));
 		}
 		var target = LcPlayerPoseContribution.stack(targets);
@@ -101,13 +109,22 @@ public class LcPlayerAnimationMixer {
 
 	private static @Nullable LayerTransition begin(LcPlayerModelPose reference, List<Input> inputs, List<Playback> next,
 	                                               @Nullable LayerState previous, double tick) {
-		if (previous == null && next.isEmpty()) {
-			return lateTail(inputs, tick);
+		if (previous == null) {
+			var tail = lateTail(inputs, tick);
+			if (next.isEmpty()) {
+				return tail;
+			}
+			if (tail != null) {
+				var settings = next.getLast().settings();
+				int entering = next.stream().mapToInt(playback -> playback.settings().fadeInTicks()).max().orElse(0);
+				return new LayerTransition(tail.origin(), tail.startedTick(), Math.max(tail.ticks(), entering),
+						settings.animationTransitionMode(), settings.rotationTransitionMode(), tail.firstPersonOrigin());
+			}
 		}
 
 		var before = previous == null ? List.<Playback>of() : previous.playbacks();
-		var entries = next.stream().filter(playback -> !before.contains(playback)).toList();
-		var exits = before.stream().filter(playback -> !next.contains(playback)).toList();
+		var entries = next.stream().filter(playback -> !containsActive(before, playback)).toList();
+		var exits = before.stream().filter(playback -> !containsActive(next, playback)).toList();
 		var origin = previous == null ? LcPlayerPoseContribution.identity()
 				: previous.displayed().freezeDisplayed(previous.base(), previous.pose(), reference);
 		boolean arms = previous != null && previous.firstPerson();
@@ -143,6 +160,28 @@ public class LcPlayerAnimationMixer {
 				tails.stream().anyMatch(input -> input.playback().firstPerson()));
 	}
 
+	private static boolean samePlaybacks(List<Playback> previous, List<Playback> current) {
+		if (previous.size() != current.size()) {
+			return false;
+		}
+
+		for (int index = 0; index < previous.size(); index++) {
+			if (!previous.get(index).sameActive(current.get(index))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean containsActive(List<Playback> playbacks, Playback target) {
+		for (var playback : playbacks) {
+			if (playback.sameActive(target)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public record Input(UUID id, long revision, boolean stopped, double fadeInProgress, double fadeOutProgress,
 	                    LcPlayerModelPose pose, LcPlayerAnimationPolicy policy, Map<String, Set<Channel>> channels,
 	                    Map<String, Double> boneWeights) {
@@ -157,11 +196,27 @@ public class LcPlayerAnimationMixer {
 
 	private record Playback(UUID id, long revision, LcAnimationTransitionSettings settings,
 	                        Map<String, Set<Channel>> channels, boolean firstPerson) {
+		private boolean sameActive(Playback other) {
+			return id.equals(other.id)
+					&& revision == other.revision
+					&& firstPerson == other.firstPerson
+					&& channels.equals(other.channels)
+					&& settings.fadeInTicks() == other.settings.fadeInTicks()
+					&& settings.fadeInTransitionMode() == other.settings.fadeInTransitionMode()
+					&& settings.fadeInRotationTransitionMode() == other.settings.fadeInRotationTransitionMode()
+					&& settings.animationTransitionMode() == other.settings.animationTransitionMode()
+					&& settings.rotationTransitionMode() == other.settings.rotationTransitionMode()
+					&& settings.blendType() == other.settings.blendType();
+		}
 	}
 
 	private record LayerTransition(LcPlayerPoseContribution origin, double startedTick, int ticks,
 	                               LcTransitionMode mode,
 	                               LcRotationTransitionMode rotation, boolean firstPersonOrigin) {
+		private LayerTransition withoutBones(Set<String> bones) {
+			return new LayerTransition(origin.withoutBones(bones), startedTick, ticks, mode, rotation, firstPersonOrigin);
+		}
+
 		private double progress(double tick) {
 			return ticks == 0 ? 1 : Math.clamp((tick - startedTick) / ticks, 0, 1);
 		}

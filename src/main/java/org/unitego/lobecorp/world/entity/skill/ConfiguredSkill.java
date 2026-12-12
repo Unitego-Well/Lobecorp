@@ -56,6 +56,11 @@ public class ConfiguredSkill<T extends LivingEntity> implements IEntitySkill<T> 
 		return settings;
 	}
 
+	@Override
+	public @Nullable String descriptionKey() {
+		return settings.descriptionKey();
+	}
+
 	public SkillParameters parameters() {
 		return parameters;
 	}

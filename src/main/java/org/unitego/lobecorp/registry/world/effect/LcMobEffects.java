@@ -51,6 +51,28 @@ public interface LcMobEffects {
 	DeferredHolder<MobEffect, BasicMobEffect> SOUL_ABSORPTION_SHIELD = register(
 			"soul_absorption_shield", "Soul Shield", "灵魂护盾", MobEffectCategory.BENEFICIAL, 0x55FFFF, UnaryOperator.identity());
 
+	DeferredHolder<MobEffect, BasicMobEffect> SKIN_PROPHECY = register("skin_prophecy", "Skin Prophecy", "人皮启示录",
+			MobEffectCategory.NEUTRAL, 0xA57565, effect -> effect
+					.addAttributeModifier(LcAttributes.MAX_RATIONALITY, Lobecorp.id("effect.skin_prophecy_rationality"),
+							Operation.ADD_VALUE, _ -> 10)
+					.addAttributeModifier(LcAttributes.SPIRIT_VULNERABLE, Lobecorp.id("effect.skin_prophecy_spirit"),
+							Operation.ADD_VALUE, _ -> 0.25));
+	DeferredHolder<MobEffect, BasicMobEffect> MUST_BE_HAPPY = register("must_be_happy", "You Must Be Happy", "你必须要幸福",
+			MobEffectCategory.BENEFICIAL, 0xF5D76E, effect -> effect
+					.addAttributeModifier(Attributes.MAX_HEALTH, Lobecorp.id("effect.must_be_happy_health"), Operation.ADD_VALUE, _ -> 4)
+					.addAttributeModifier(LcAttributes.MAX_RATIONALITY, Lobecorp.id("effect.must_be_happy_rationality"),
+							Operation.ADD_VALUE, _ -> 4));
+	DeferredHolder<MobEffect, BasicMobEffect> HAPPINESS_EXHAUSTION = register("happiness_exhaustion", "Happiness Exhaustion", "幸福透支",
+			MobEffectCategory.HARMFUL, 0x8C7759, effect -> effect
+					.addAttributeModifier(LcAttributes.MAX_RATIONALITY, Lobecorp.id("effect.happiness_exhaustion_rationality"),
+							Operation.ADD_VALUE, _ -> -4));
+	DeferredHolder<MobEffect, BasicMobEffect> BEHAVIOR_ADJUSTMENT = register("behavior_adjustment", "Behavior Adjustment", "行为矫正",
+			MobEffectCategory.BENEFICIAL, 0x78A8C8, effect -> effect
+					.addAttributeModifier(Attributes.MOVEMENT_SPEED, Lobecorp.id("effect.behavior_adjustment_movement"),
+							Operation.ADD_MULTIPLIED_TOTAL, _ -> 0.15)
+					.addAttributeModifier(Attributes.ATTACK_SPEED, Lobecorp.id("effect.behavior_adjustment_attack"),
+							Operation.ADD_MULTIPLIED_TOTAL, _ -> 0.15));
+
 	private static <T extends MobEffect> DeferredHolder<MobEffect, T> register(
 			String id, String en, String zh,
 			MobEffectCategory category, int color,

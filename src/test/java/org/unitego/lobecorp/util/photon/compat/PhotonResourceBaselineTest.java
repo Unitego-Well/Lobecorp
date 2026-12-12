@@ -4,6 +4,10 @@ import com.google.gson.Gson;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInventory;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,11 +19,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonResourceBaselineTest {
+	private static final String PACK_FIXTURES = "src/test/resources/fxpacks";
+
 	@Test
 	public void inventoriesCurrentSourceContainersWithoutRewriting() throws Exception {
 		var root = projectRoot();
 		var folders = List.of("src/main/resources/assets/lobecorp/fx",
-				"src/main/resources/assets/lobecorp/models/photon", "src/main/resources/fxpacks");
+				"src/main/resources/assets/lobecorp/models/photon", PACK_FIXTURES);
 		var sources = new ArrayList<Source>();
 		int packageEntries = 0;
 
@@ -40,33 +46,26 @@ public class PhotonResourceBaselineTest {
 			}
 		}
 
-		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("counterattack.mfxproj")));
-		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("laser_spell.fxproj")));
+		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("counterattack.lcmodel.json")));
+		assertTrue(sources.stream().anyMatch(source -> source.path().endsWith("spacetime_rift.fxproj")));
 		assertTrue(packageEntries > 0);
 		System.out.println("R0_SOURCE_BASELINE=" + new Gson().toJson(sources));
 	}
 
 	@Test
-	public void keepsDifferentCounterattackAssetsAndExistingMorphsDistinct() throws Exception {
+	public void inventoriesCounterattackModelAndArchivedEffectMorphs() throws Exception {
 		var root = projectRoot().resolve("src/main/resources/assets/lobecorp");
 		var model = PhotonResourceInspection.inspect(PhotonResourceReader.read(
 				root.resolve("models/photon/the_queen_of_hatred/counterattack.lcmodel.json"))).models().getFirst();
-		var project = PhotonResourceInspection.inspect(PhotonResourceReader.read(
-				root.resolve("models/photon/the_queen_of_hatred/counterattack.mfxproj"))).models().getFirst();
 		assertEquals(242, model.vertices());
 		assertEquals(128, model.faces());
 		assertEquals(2, model.parts());
 		assertEquals(3, model.materials());
-		assertEquals(121, project.vertices());
-		assertEquals(224, project.faces());
-		assertEquals(1, project.parts());
 
 		for (var name : List.of("light_ball", "queen_star_beam")) {
 			var report = PhotonResourceInspection.inspect(PhotonResourceReader.read(
-					root.resolve("fx/the_queen_of_hatred/" + name + ".fxproj")));
-			assertTrue(report.models().stream().anyMatch(value -> value.morphs() > 0), name);
-			assertTrue(report.types().keySet().stream().anyMatch(PhotonResourceInspection::isLegacyType));
-			assertFalse(report.legacyFields().isEmpty());
+					projectRoot().resolve(PACK_FIXTURES).resolve(name + ".fxpack")));
+			assertTrue(report.entries().stream().anyMatch(entry -> entry.models().stream().anyMatch(value -> value.morphs() > 0)), name);
 		}
 	}
 
@@ -75,7 +74,7 @@ public class PhotonResourceBaselineTest {
 	public void recordsCompleteSourceAndPackageEntries(String source) throws Exception {
 		var path = switch (source) {
 			case "source_assets" -> "src/main/resources/assets";
-			case "source_packs" -> "src/main/resources/fxpacks";
+			case "source_packs" -> PACK_FIXTURES;
 			case "development_assets" -> "run/client/ldlib2/assets";
 			case "development_packs" -> "run/client/photon/fxpacks";
 			case "pack_cache" -> "run/client/photon/fxpack_cache";
@@ -106,7 +105,7 @@ public class PhotonResourceBaselineTest {
 	private static Path projectRoot() {
 		var current = Path.of("").toAbsolutePath();
 
-		while (current != null && !Files.isDirectory(current.resolve("src/main/resources/fxpacks"))) {
+		while (current != null && !Files.isDirectory(current.resolve(PACK_FIXTURES))) {
 			current = current.getParent();
 		}
 

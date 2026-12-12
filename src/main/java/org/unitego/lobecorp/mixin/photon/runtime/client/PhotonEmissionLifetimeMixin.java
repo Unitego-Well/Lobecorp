@@ -8,7 +8,7 @@ import org.unitego.lobecorp.client.photon.playback.PhotonEmissionAccess;
 
 @Mixin(Emitter.class)
 public abstract class PhotonEmissionLifetimeMixin {
-	@ModifyReturnValue(method = "isEmitting", at = @At("RETURN"))
+	@ModifyReturnValue(method = "isEmitting()Z", at = @At("RETURN"))
 	private boolean lobecorp$stoppedEmission(boolean original) {
 		return original && (!(this instanceof PhotonEmissionAccess emission && emission.lobecorp$emissionStopped())
 				|| ((Emitter) (Object) this).getParticleAmount() != 0);

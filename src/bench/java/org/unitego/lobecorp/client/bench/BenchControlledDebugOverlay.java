@@ -15,7 +15,7 @@ public class BenchControlledDebugOverlay {
 		blockedRequests++;
 		if (blockedRequests <= 4) {
 			LogUtils.getLogger().info("event=benchmark-debug-overlay-opening-blocked count={}", blockedRequests,
-					new Throwable("基准调试覆盖层开启来源"));
+					new Throwable("Benchmark debug overlay open request origin"));
 		}
 		return true;
 	}

@@ -14,8 +14,10 @@ import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LcPlayerChannelOwnershipTest {
 	@Test
@@ -47,6 +49,26 @@ public class LcPlayerChannelOwnershipTest {
 	@Test
 	public void existingRotationRegressions() {
 		LcPlayerRotationRegression.main(new String[0]);
+	}
+
+	@Test
+	public void replacingOneWeaponDuringFadeDropsOnlyItsFrozenItemTrack() {
+		var mixer = new LcPlayerAnimationMixer();
+		var rest = new PartPose(0, 0, 0, 0, 0, 0, 1, 1, 1);
+		var raised = new PartPose(4, 0, 0, 0, 0, 0, 1, 1, 1);
+		var base = new LcPlayerModelPose(Map.of("left_item", rest, "right_item", rest, "left_arm", rest));
+		var weapon = new LcPlayerModelPose(Map.of("left_item", raised, "right_item", raised, "left_arm", raised));
+		var position = Set.of(Channel.TRANSLATION);
+		var attack = input(weapon, LcPlayerAnimationPolicy.fullOverride().withFadeTicks(0, 4),
+				Map.of("left_item", position, "right_item", position, "left_arm", position));
+		mixer.mix(base, base, List.of(attack), 0);
+		var first = mixer.mix(base, base, List.of(), 1);
+		assertEquals(4, first.parts().get("left_item").x(), 0.00001);
+		var changed = mixer.mix(base, base, List.of(), 3, Set.of("left_item"));
+		assertEquals(0, changed.parts().get("left_item").x(), 0.00001);
+		assertEquals(2, changed.parts().get("right_item").x(), 0.00001);
+		assertEquals(2, changed.parts().get("left_arm").x(), 0.00001);
+		assertEquals(0, mixer.mix(base, base, List.of(), 4).parts().get("left_item").x(), 0.00001);
 	}
 
 	@Test
@@ -125,6 +147,69 @@ public class LcPlayerChannelOwnershipTest {
 		var halfway = mixer.mix(base, base, List.of(moving), 6);
 		assertEquals(.9, halfway.parts().get("right_arm").xRot(), .00001);
 		assertEquals(.6, mixer.mix(base, base, List.of(moving), 8).parts().get("right_arm").xRot(), .00001);
+	}
+
+	@Test
+	public void firstTrackingDuringSolemnLowerUsesTheRemainingPostureCrossfade() {
+		var held = EgoWeaponAnimationDefinitions.SOLEMN_DOUBLE_AIM.resolve().playerPolicy();
+		var lower = EgoWeaponAnimationDefinitions.SOLEMN_DOUBLE_END.resolve().playerPolicy();
+		var base = dualGunPosture(0);
+		var translation = Set.of(Channel.TRANSLATION);
+		var tracks = Map.of("right_arm", translation, "right_item", translation, "left_item", translation);
+		var aiming = input(dualGunPosture(4), held, tracks);
+		var lowering = input(dualGunPosture(12), lower, tracks);
+		var observer = new LcPlayerAnimationMixer();
+		observer.mix(base, base, List.of(aiming), 0);
+		observer.mix(base, base, List.of(aiming), 4);
+		observer.mix(base, base, List.of(lowering), 10);
+		for (int elapsed = 0; elapsed < 4; elapsed++) {
+			var stopped = new LcPlayerAnimationMixer.Input(aiming.id(), 0, true, 1, elapsed / 4.0, aiming.pose(), held, tracks, Map.of());
+			var live = new LcPlayerAnimationMixer.Input(lowering.id(), 0, false, Math.min(1, elapsed / 2.0), 0, lowering.pose(), lower, tracks, Map.of());
+			var inputs = List.of(stopped, live);
+			var late = new LcPlayerAnimationMixer();
+			var pose = late.mix(base, base, inputs, 10 + elapsed);
+			assertEquals(4 + 2 * elapsed, pose.parts().get("right_arm").x(), 0.00001);
+			var expected = observer.mix(base, base, inputs, 10 + elapsed);
+			for (var bone : tracks.keySet()) {
+				var transform = LcPlayerModelPose.transform(pose.parts().get(bone));
+				assertTrue(transform.matrix().equals(LcPlayerModelPose.transform(expected.parts().get(bone)).matrix(), 0.00001), bone);
+			}
+			assertEquals(12, late.mix(base, base, List.of(live), 14).parts().get("right_arm").x(), 0.00001);
+		}
+	}
+
+	@Test
+	public void updatingFadeOutTicksDoesNotTriggerSelfReplacementAndUsesUpdatedFadeOut() {
+		var mixer = new LcPlayerAnimationMixer();
+		var base = pose(0, 0, 0, 0);
+		var arm = Map.of("right_arm", Set.of(Channel.ROTATION));
+		var initialPolicy = LcPlayerAnimationPolicy.fullOverride()
+				.withLayer(PlayerAnimationLayers.ACTION)
+				.withFadeTicks(1, 2)
+				.withShortestRotationTransitions();
+		var retiringPolicy = initialPolicy.withFadeTicks(1, 4);
+		var id = UUID.randomUUID();
+		mixer.mix(base, base, List.of(new LcPlayerAnimationMixer.Input(id, 0, false, 1, 0,
+				pose(0, .5F, 0, 0), initialPolicy, arm, Map.of())), 0);
+		var midSwing = mixer.mix(base, base, List.of(new LcPlayerAnimationMixer.Input(id, 0, false, 1, 0,
+				pose(0, 1.0F, 0, 0), initialPolicy, arm, Map.of())), 9);
+		assertEquals(1.0F, midSwing.parts().get("right_arm").xRot(), 0.00001);
+		var endPose = mixer.mix(base, base, List.of(new LcPlayerAnimationMixer.Input(id, 0, false, 1, 0,
+				pose(0, 1.6F, 0, 0), retiringPolicy, arm, Map.of())), 10);
+		assertEquals(1.0, mixer.progress(PlayerAnimationLayers.ACTION), 0.00001);
+		assertEquals(1.6F, endPose.parts().get("right_arm").xRot(), 0.00001);
+		var fadeStart = mixer.mix(base, base, List.of(new LcPlayerAnimationMixer.Input(id, 0, true, 1, 0,
+				pose(0, 1.6F, 0, 0), retiringPolicy, arm, Map.of())), 12);
+		assertEquals(1.6F, fadeStart.parts().get("right_arm").xRot(), 0.00001);
+		var halfway = mixer.mix(base, base, List.of(), 14);
+		assertEquals(0.8F, halfway.parts().get("right_arm").xRot(), 0.0001);
+		var finished = mixer.mix(base, base, List.of(), 16);
+		assertEquals(0.0F, finished.parts().get("right_arm").xRot(), 0.00001);
+	}
+
+	private static LcPlayerModelPose dualGunPosture(float offset) {
+		return new LcPlayerModelPose(Map.of("right_arm", PartPose.offset(offset, 0, 0),
+				"right_item", PartPose.offset(0, offset, 0), "left_item", PartPose.offset(0, -offset, 0)));
 	}
 
 	private static LcPlayerAnimationMixer.Input input(LcPlayerModelPose pose, LcPlayerAnimationPolicy policy,

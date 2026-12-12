@@ -3,7 +3,7 @@ package org.unitego.lobecorp.conductor.the_queen_of_hatred.ability;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.conductor.ability.EntitySkillConductorAbility;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 
 import java.util.List;

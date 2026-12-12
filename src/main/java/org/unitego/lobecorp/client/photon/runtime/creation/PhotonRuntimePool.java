@@ -159,7 +159,7 @@ public class PhotonRuntimePool {
 		if (hostTick < tick || completedFrame < frame) {
 			if (!clockWarning) {
 				clockWarning = true;
-				Lobecorp.LOGGER.warn("忽略特效运行池倒退时钟：tick={}，frame={}，当前tick={}，当前frame={}",
+				Lobecorp.LOGGER.warn("Ignoring backward clock update in effect runtime pool: tick={}, frame={}, currentTick={}, currentFrame={}",
 						hostTick, completedFrame, tick, frame);
 			}
 			return;
@@ -242,7 +242,7 @@ public class PhotonRuntimePool {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			Lobecorp.LOGGER.warn("特效运行池清理失败，已清除全部分组", exception);
+			Lobecorp.LOGGER.warn("Effect runtime pool cleanup failed; all groups cleared", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;
@@ -285,6 +285,14 @@ public class PhotonRuntimePool {
 
 		public long id() {
 			return id;
+		}
+
+		public void stopForReuse() {
+			owner.lifecycle.stop(runtime(), true);
+		}
+
+		public void releaseStopped() {
+			pool.releaseStopped(delegate);
 		}
 
 		public boolean current() {

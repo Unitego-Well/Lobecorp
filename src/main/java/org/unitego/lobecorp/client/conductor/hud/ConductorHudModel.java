@@ -45,6 +45,18 @@ public class ConductorHudModel {
 	private String appliedRosterSearch = "";
 	private String appliedSkillSearch = "";
 	private String previousSearch = "";
+	private SkillCategory skillCategory = SkillCategory.ALL;
+	private int skillPage;
+	private boolean tacticalOpen;
+	private boolean squadOpen;
+	private PanelDragKind panelDragKind = PanelDragKind.NONE;
+	private String panelDragId = "";
+	private double panelDragStartX;
+	private double panelDragStartY;
+	private int panelOriginX;
+	private int panelOriginY;
+	private int panelOriginWidth;
+	private int panelOriginHeight;
 
 	public ConductorHudModel(ConductorHudPreferences preferences) {
 		this.preferences = preferences;
@@ -295,6 +307,113 @@ public class ConductorHudModel {
 		preferences.save();
 	}
 
+	public boolean lightTheme() {
+		return preferences.lightTheme;
+	}
+
+	public void toggleLightTheme() {
+		preferences.lightTheme = !preferences.lightTheme;
+		preferences.save();
+	}
+
+	public ConductorHudTheme.Palette palette() {
+		return ConductorHudTheme.palette(preferences.lightTheme);
+	}
+
+	public boolean skillsPinned() {
+		return preferences.skillsPinned;
+	}
+
+	public void toggleSkillsPinned() {
+		preferences.skillsPinned = !preferences.skillsPinned;
+		preferences.save();
+	}
+
+	public SkillCategory skillCategory() {
+		return skillCategory;
+	}
+
+	public void setSkillCategory(SkillCategory category) {
+		skillCategory = category;
+	}
+
+	public int skillPage() {
+		return skillPage;
+	}
+
+	public void setSkillPage(int page) {
+		skillPage = Math.max(0, page);
+	}
+
+	public boolean tacticalOpen() {
+		return tacticalOpen;
+	}
+
+	public void setTacticalOpen(boolean open) {
+		tacticalOpen = open;
+	}
+
+	public boolean squadOpen() {
+		return squadOpen;
+	}
+
+	public void setSquadOpen(boolean open) {
+		squadOpen = open;
+	}
+
+	public PanelDragKind panelDragKind() {
+		return panelDragKind;
+	}
+
+	public String panelDragId() {
+		return panelDragId;
+	}
+
+	public double panelDragStartX() {
+		return panelDragStartX;
+	}
+
+	public double panelDragStartY() {
+		return panelDragStartY;
+	}
+
+	public int panelOriginX() {
+		return panelOriginX;
+	}
+
+	public int panelOriginY() {
+		return panelOriginY;
+	}
+
+	public int panelOriginWidth() {
+		return panelOriginWidth;
+	}
+
+	public int panelOriginHeight() {
+		return panelOriginHeight;
+	}
+
+	public boolean isDraggingPanel() {
+		return panelDragKind != PanelDragKind.NONE;
+	}
+
+	public void beginPanelDrag(PanelDragKind kind, String id, double startX, double startY,
+	                           int originX, int originY, int originWidth, int originHeight) {
+		panelDragKind = kind;
+		panelDragId = id;
+		panelDragStartX = startX;
+		panelDragStartY = startY;
+		panelOriginX = originX;
+		panelOriginY = originY;
+		panelOriginWidth = originWidth;
+		panelOriginHeight = originHeight;
+	}
+
+	public void endPanelDrag() {
+		panelDragKind = PanelDragKind.NONE;
+		panelDragId = "";
+	}
+
 	/// 清除会话内的显示状态，保留用户偏好与折叠设置。
 	public void clearTransient() {
 		hints.clear();
@@ -325,5 +444,23 @@ public class ConductorHudModel {
 		clickX = 0;
 		clickY = 0;
 		selectionAnchor = null;
+		skillCategory = SkillCategory.ALL;
+		skillPage = 0;
+		tacticalOpen = false;
+		squadOpen = false;
+		endPanelDrag();
+	}
+
+	public enum SkillCategory {
+		ALL,
+		BASIC,
+		ATTACK,
+		SUPPORT
+	}
+
+	public enum PanelDragKind {
+		NONE,
+		MOVE,
+		RESIZE
 	}
 }

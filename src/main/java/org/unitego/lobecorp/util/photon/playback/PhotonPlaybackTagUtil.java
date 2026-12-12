@@ -9,6 +9,53 @@ import java.util.UUID;
 
 /// 扩展轨道在交给原生宽松读取器前校验已知字段，未知字段仍保留在原树。
 public class PhotonPlaybackTagUtil {
+	public static UUID stableReference(CompoundTag source, String key) {
+		text(source, key);
+		var reference = source.getStringOr(key, "");
+		var id = UUID.fromString(reference);
+		if (!id.toString().equalsIgnoreCase(reference)) {
+			throw new IllegalArgumentException("阶段引用不是完整的 UUID：" + key);
+		}
+		return id;
+	}
+
+	public static void validateStage(CompoundTag source) {
+		for (var key : new String[]{"enter", "loop", "exit"}) {
+			if (source.contains(key)) {
+				stableReference(source, key);
+			}
+		}
+		if (source.contains("bloom") && !(source.get("bloom") instanceof CompoundTag)) {
+			throw new IllegalArgumentException("阶段泛光不是复合数据。");
+		}
+		if (source.get("bloom") instanceof CompoundTag bloom) {
+			stableReference(bloom, "target");
+			for (var key : new String[]{"enter", "loop", "exit"}) {
+				if (!bloom.contains(key)) {
+					continue;
+				}
+				if (!(bloom.get(key) instanceof CompoundTag curve)) {
+					throw new IllegalArgumentException("阶段泛光曲线不是复合数据：" + key);
+				}
+				if (curve.contains("parameter")) {
+					stableReference(curve, "parameter");
+				}
+				double previous = -1;
+				for (var value : list(curve, "keys")) {
+					if (!(value instanceof CompoundTag point) || !point.contains("time") || !point.contains("value")) {
+						throw new IllegalArgumentException("阶段泛光关键帧数据不完整。");
+					}
+					number(point, "time");
+					number(point, "value");
+					double time = point.getDoubleOr("time", -1);
+					if (time < 0 || time > 1 || time <= previous) {
+						throw new IllegalArgumentException("阶段泛光关键帧需要在 0 至 1 内严格递增。");
+					}
+					previous = time;
+				}
+			}
+		}
+	}
 	public static void validateChildTrack(CompoundTag source) {
 		uuid(source, "target");
 		text(source, "name");

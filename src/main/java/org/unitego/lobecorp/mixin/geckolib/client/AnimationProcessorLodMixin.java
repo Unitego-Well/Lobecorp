@@ -4,14 +4,14 @@ import com.geckolib.animation.AnimationProcessor;
 import com.geckolib.animation.state.ControllerState;
 import com.geckolib.animation.state.BoneSnapshot;
 import net.minecraft.util.Mth;
-import org.unitego.lobecorp.client.animation.LcBoneMaskState;
+import org.unitego.lobecorp.animation.LcBoneMaskState;
 import java.util.HashMap;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.unitego.lobecorp.client.animation.LcAnimationLodStateAccess;
+import org.unitego.lobecorp.animation.LcAnimationLodStateAccess;
 
 @Mixin(AnimationProcessor.class)
 public abstract class AnimationProcessorLodMixin {

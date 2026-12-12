@@ -188,10 +188,13 @@ class Runner:
             offset, limit = req.get("offset", 0), req.get("limit", 20)
             if not isinstance(offset, int) or offset < 0 or not isinstance(limit, int) or not 1 <= limit <= 500:
                 raise Failure("INVALID_PAGE", "offset >= 0 and limit 1..500 required")
+            write_result = self.applies_changes(req)
+            if write_result and offset:
+                raise Failure("INVALID_PAGE", "Applied operations return one complete response; paging would repeat the operation")
             items, backend, notes = self.dispatch(op, req)
             total = len(items)
-            page = items[offset:offset + limit]
-            truncated = offset + limit < total
+            page = items if write_result else items[offset:offset + limit]
+            truncated = not write_result and offset + limit < total
             result = {"ok": True, "operation": op, "backend": backend, "items": page, "total": total,
                       "truncated": truncated, "continuation": {"offset": offset + limit} if truncated else None,
                       "warnings": notes, "elapsed_ms": round((time.monotonic() - started) * 1000)}
@@ -205,6 +208,14 @@ class Runner:
             return {"ok": False, "operation": op, "items": [], "total": None, "truncated": False,
                     "continuation": None, "warnings": [], "error": {"code": getattr(e, "code", "INVALID_REQUEST"),
                     "message": str(e), "details": getattr(e, "details", None)}}
+
+    @staticmethod
+    def applies_changes(req):
+        if req.get("op") == "batch":
+            entries = req.get("requests")
+            return isinstance(entries, list) and any(isinstance(entry, dict) and entry.get("apply")
+                                                     and entry.get("op") in WRITES | REFACTOR for entry in entries)
+        return bool(req.get("apply") and req.get("op") in WRITES | REFACTOR)
 
     def dispatch(self, op, req):
         args = req.get("args", {})
@@ -490,7 +501,7 @@ def main():
     parser.add_argument("--request", help="UTF-8 JSON request, or - for stdin")
     parser.add_argument("--args", default="{}", help="Small JSON args; prefer request file for code")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--offset", type=int)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--format", choices=["summary", "json", "full"], default="summary")
     opts = parser.parse_args()
@@ -514,7 +525,9 @@ def main():
         if not isinstance(req, dict):
             raise Failure("INVALID_REQUEST", "Top-level request must be an object")
         req.setdefault("limit", opts.limit if opts.limit is not None else (500 if opts.format == "full" else 20))
-        req.setdefault("offset", opts.offset)
+        if opts.offset is not None and "offset" in req and req["offset"] != opts.offset:
+            raise Failure("INVALID_PAGE", "Request offset and --offset disagree")
+        req.setdefault("offset", opts.offset or 0)
         if opts.apply:
             req["apply"] = True
         runner = Runner(root, opts.endpoint, opts.timeout)
@@ -522,7 +535,7 @@ def main():
         if result["ok"] and result["operation"] == "batch":
             if any(not item.get("ok", False) for item in result["items"]):
                 result["ok"] = False
-        if opts.format == "summary":
+        if opts.format == "summary" and not runner.applies_changes(req):
             # Bound console output while making omitted content visible and recoverable.
             budget = 10000
             encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"))

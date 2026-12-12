@@ -39,7 +39,7 @@ import java.util.function.Consumer;
 @SuppressWarnings("resource")
 public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	public static final String ID = "lobecorp.horde-tide-acceptance";
-	// 运行器另有 3600 tick 硬限制；此超时包含截图排队和 Spark 上传等待。
+	// 运行器另有 3600 tick 硬限制；此超时包含截图排队和 Spark 本地保存等待。
 	public static final Duration PHASE_TIMEOUT = Duration.ofMinutes(3);
 	private static final int SEGMENT_TICKS = 320;
 	// 截图至少间隔 5 秒，每段仅保留低频画面证据。
@@ -89,7 +89,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	private boolean sparkStarted;
 	private boolean stopped;
 	private boolean complete;
-	private long sequence;
+	private final Map<UUID, Long> sequences = new HashMap<>();
 	private long firstFrame;
 	private long requestTick;
 	private long measureStart;
@@ -294,9 +294,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 	}
 
 	private BenchClientStepResult waitForFailedSpark(BenchClientContext context) throws Exception {
-		// 此状态不读取或恢复焦点、不再取证；仅保留客户端等待本次异步上传。
+		// 此状态不读取或恢复焦点、不再取证；仅保留客户端等待本次异步保存。
 		try {
-			BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+			BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 		} catch (Throwable failure) {
 			if (!captureFailureAttached) {
 				pendingFailure.addSuppressed(failure);
@@ -307,7 +307,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw pendingException();
 		}
 		if (++failureSparkWait >= SPARK_TIMEOUT) {
-			pendingFailure.addSuppressed(new IllegalStateException("原始验收失败后，Spark 上传在 600 tick 内未返回链接"));
+			pendingFailure.addSuppressed(new IllegalStateException("原始验收失败后，Spark 本地采样在 600 tick 内未完成"));
 			throw pendingException();
 		}
 		return BenchClientStepResult.CONTINUE;
@@ -333,7 +333,7 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 			throw new AssertionError("采集超出保留给运行器的 tick 预算");
 		}
 		finishScreenshot(context);
-		BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+		BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 		if (segment >= SEGMENTS.length) {
 			return waitForSpark();
 		}
@@ -408,22 +408,16 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		if (!route.prepareDeferred(rules, point -> new Vec3(point.x, center.y, point.z))) {
 			throw new IllegalStateException("受控路线准备未完成");
 		}
-		var definition = new MidnightCleanupEncounter();
-		var visual = definition.visuals();
 		var header = new CompoundTag();
-		header.putInt("format", 1);
+		header.putInt("format", 2);
 		header.putString("dimension", context.level().dimension().identifier().toString());
+		header.putString("profile", MidnightCleanupEncounter.ID.toString());
 		header.put("rules", rules.save());
 		header.putLong("stop", segment == 4 ? 120 : 6000);
 		header.putDouble("length", route.length());
 		header.putDouble("speed", 0.75);
 		header.putInt("node_count", route.size());
-		header.putString("model", visual.model().toString());
-		header.putString("animation", visual.animation().toString());
-		header.putString("run", visual.runAnimation());
-		header.putString("texture", visual.texture().toString());
-		header.putDouble("light_probe_height", definition.dimensions().eyeHeight());
-		header.putDouble("entity_height", definition.dimensions().height());
+		header.put("overview", route.overview(8));
 		header.putLong("tick", segment == 4 ? 290 : 700);
 		header.putBoolean("reset", true);
 		ownedEvents.add(id);
@@ -456,7 +450,10 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		var packet = new CompoundTag();
 		packet.putString("id", id.toString());
 		packet.putString("kind", kind);
-		packet.putLong("sequence", ++sequence);
+		packet.putLong("sequence", sequences.merge(id, 1L, Long::sum));
+		if (kind.equals("remove")) {
+			sequences.remove(id);
+		}
 		packet.put("body", body.copy());
 		HordeClient.apply(packet);
 	}
@@ -747,9 +744,9 @@ public class HordeTideAcceptanceScenario implements BenchClientScenario {
 		failure = cleanup(failure, () -> {
 			if (sparkStarted) {
 				BenchSpark.stop();
-				BenchSpark.capture(context, "horde-tide-acceptance-profile.txt");
+				BenchSpark.capture(context, "horde-tide-acceptance.sparkprofile");
 				if (!BenchSpark.saved() && pendingFailure == null) {
-					throw new IllegalStateException("客户端结束前未保存 Spark；需保持本客户端并补收链接");
+					throw new IllegalStateException("客户端结束前未保存 Spark 本地采样");
 				}
 			}
 		});

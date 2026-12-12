@@ -11,11 +11,9 @@ import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
-import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachmentAnchors;
@@ -24,7 +22,7 @@ import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
-import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
@@ -33,7 +31,6 @@ import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHost;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
-import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 import top.theillusivec4.curios.api.SlotContext;
 
@@ -48,12 +45,10 @@ public class ComprehensionBack extends StaticVirtualEntity {
 	private static final BoxSize TIP_HITBOX = new BoxSize(.15, .15, .15);
 	private static final double DAMAGE_MULTIPLIER = .25;
 	private static final int COOLDOWN_TICKS = 20;
-	private int ownerId = -1;
 	private String slot = "";
 	private int slotIndex;
 	private boolean left;
 	private boolean cosmetic;
-	private long modelId;
 	private long lastEquipped;
 	private long lastTargetScan = Long.MIN_VALUE;
 	private final long[] cooldowns = new long[ComprehensionTentacle.values().length];
@@ -73,7 +68,6 @@ public class ComprehensionBack extends StaticVirtualEntity {
 	public ComprehensionBack(SlotContext context) {
 		this(VirtualEntityTypes.COMPREHENSION_BACK.get(), context.entity().level());
 		var owner = context.entity();
-		ownerId = owner.getId();
 		slot = context.identifier();
 		slotIndex = context.index();
 		cosmetic = context.cosmetic();
@@ -104,12 +98,8 @@ public class ComprehensionBack extends StaticVirtualEntity {
 		lastEquipped = level().getGameTime();
 	}
 
-	public @Nullable VirtualEntity modelEntity() {
-		return VirtualEntities.find(level(), modelId, isMirror());
-	}
-
 	private @Nullable LivingEntity owner() {
-		return level().getEntity(ownerId) instanceof LivingEntity living ? living : null;
+		return source() instanceof LivingEntity living ? living : null;
 	}
 
 	@Override
@@ -131,12 +121,8 @@ public class ComprehensionBack extends StaticVirtualEntity {
 			animation.setParameter(tentacle.started(), -1);
 		}
 		model = ComprehensionBackModel.of(animation.snapshot().content());
-		var display = new StaticVirtualEntity(VirtualEntityTypes.STATIC.get(), level());
-		display.mount(this, LcTransform.identity());
-		display.setModel(animation.id(), Lobecorp.id("geckolib/textures/curio/comprehension_back.png"));
-		display.setWorldRendered(false);
-		modelId = VirtualEntities.add(display).id();
-		markDirty();
+		setModel(animation.id(), null);
+		setWorldRendered(false);
 	}
 
 	@Override
@@ -235,11 +221,8 @@ public class ComprehensionBack extends StaticVirtualEntity {
 						if (attribute == null || attribute.getValue() <= 0) {
 							return false;
 						}
-						var source = owner.damageSources().playerAttack(owner);
-						source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-						source.addBypassesCooldow();
-						source.lobecorp$setLcDamageType(LcDamageType.EROSION);
-						return selected.hurtServer(level, source,
+						var source = LcDamageTypes.source(level, LcDamageTypes.PLAYER_SKILL_EROSION, owner, owner);
+						return selected.hurtServer(level, context.damageSource(source),
 								(float) (attribute.getValue() * DAMAGE_MULTIPLIER));
 					}, HitboxPurpose.MELEE);
 			var hitbox = HitboxManager.create(template, level, position(),
@@ -334,19 +317,15 @@ public class ComprehensionBack extends StaticVirtualEntity {
 
 	@Override
 	public void writeAdditionalState(RegistryFriendlyByteBuf buffer) {
-		buffer.writeVarInt(ownerId);
 		buffer.writeUtf(slot);
 		buffer.writeVarInt(slotIndex);
 		buffer.writeBoolean(cosmetic);
-		buffer.writeVarLong(modelId);
 	}
 
 	@Override
 	public void readAdditionalState(RegistryFriendlyByteBuf buffer) {
-		ownerId = buffer.readVarInt();
 		slot = buffer.readUtf();
 		slotIndex = buffer.readVarInt();
 		cosmetic = buffer.readBoolean();
-		modelId = buffer.readVarLong();
 	}
 }

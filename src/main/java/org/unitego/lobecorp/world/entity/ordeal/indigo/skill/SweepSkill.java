@@ -1,15 +1,14 @@
 package org.unitego.lobecorp.world.entity.ordeal.indigo.skill;
 
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.phys.AABB;
-import org.unitego.lobecorp.registry.particle.LcParticleTypes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.ai.LcMemoryModuleTypes;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -30,32 +29,13 @@ public class SweepSkill extends EntitySkill<Sweeper> {
 	private static final float CORPSE_PROCESS_HEALTH = 5.0F;
 	/// 清扫物品时允许的最大距离平方
 	private static final double ITEM_DISPOSE_DISTANCE_SQUARED = 4.0;
-	/// 每 tick 在目标上生成的粒子数量
-	private static final int PARTICLE_COUNT = 4;
-	/// 粒子的最大水平飞溅速度范围
-	private static final double PARTICLE_HORIZONTAL_SPEED = 0.16;
-	/// 粒子的最小向上速度
-	private static final double PARTICLE_MIN_VERTICAL_SPEED = 0.08;
-	/// 粒子额外随机向上速度的范围
-	private static final double PARTICLE_RANDOM_VERTICAL_SPEED = 0.12;
 
 	public SweepSkill(Properties properties) {
 		super(properties);
 	}
 
 	protected static void spawnBlood(ServerLevel level, Sweeper entity, LivingEntity corpse) {
-		RandomSource random = entity.getRandom();
-		AABB bounds = corpse.getBoundingBox();
-		for (int i = 0; i < PARTICLE_COUNT; i++) {
-			double x = bounds.minX + random.nextDouble() * bounds.getXsize();
-			double y = bounds.minY + random.nextDouble() * bounds.getYsize();
-			double z = bounds.minZ + random.nextDouble() * bounds.getZsize();
-			double velocityX = (random.nextDouble() - 0.5) * PARTICLE_HORIZONTAL_SPEED;
-			double velocityY = PARTICLE_MIN_VERTICAL_SPEED + random.nextDouble() * PARTICLE_RANDOM_VERTICAL_SPEED;
-			double velocityZ = (random.nextDouble() - 0.5) * PARTICLE_HORIZONTAL_SPEED;
-			level.sendParticles(LcParticleTypes.BLOOD.get(), x, y, z, 0,
-					velocityX, velocityY, velocityZ, 1.0);
-		}
+		sendSweep(level, corpse, Kind.SWEEPER_SWEEP_BLOOD, 0);
 	}
 
 	public static boolean isWithinRange(Sweeper entity, Entity target) {
@@ -144,7 +124,7 @@ public class SweepSkill extends EntitySkill<Sweeper> {
 			return;
 		}
 
-		spawnItemParticles(level, entity, itemEntity);
+		sendSweep(level, itemEntity, Kind.SWEEPER_SWEEP_ITEM, Item.getId(itemEntity.getItem().getItem()));
 		itemEntity.getItem().shrink(1);
 		entity.heal(ITEM_HEALTH);
 		if (itemEntity.getItem().isEmpty()) {
@@ -153,19 +133,10 @@ public class SweepSkill extends EntitySkill<Sweeper> {
 		}
 	}
 
-	private void spawnItemParticles(ServerLevel level, Sweeper entity, ItemEntity itemEntity) {
-		RandomSource random = entity.getRandom();
-		AABB bounds = itemEntity.getBoundingBox();
-		var particle = new ItemParticleOption(ParticleTypes.ITEM, itemEntity.getItem().getItem());
-		for (int i = 0; i < PARTICLE_COUNT; i++) {
-			double x = bounds.minX + random.nextDouble() * bounds.getXsize();
-			double y = bounds.minY + random.nextDouble() * bounds.getYsize();
-			double z = bounds.minZ + random.nextDouble() * bounds.getZsize();
-			double velocityX = (random.nextDouble() - 0.5) * PARTICLE_HORIZONTAL_SPEED;
-			double velocityY = PARTICLE_MIN_VERTICAL_SPEED + random.nextDouble() * PARTICLE_RANDOM_VERTICAL_SPEED;
-			double velocityZ = (random.nextDouble() - 0.5) * PARTICLE_HORIZONTAL_SPEED;
-			level.sendParticles(particle, x, y, z, 0, velocityX, velocityY, velocityZ, 1.0);
-		}
+	private static void sendSweep(ServerLevel level, Entity target, Kind kind, int itemId) {
+		var bounds = target.getBoundingBox();
+		CombatPresentationPayload.send(level, kind, new Vec3(bounds.minX, bounds.minY, bounds.minZ),
+				new Vec3(bounds.getXsize(), bounds.getYsize(), bounds.getZsize()), itemId);
 	}
 
 	@Override

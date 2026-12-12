@@ -22,6 +22,8 @@ import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.sound.LcSoundEvents;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
+import org.unitego.lobecorp.registry.world.block.LcBlockEntities;
+import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.damage.ContinuousDamageTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
@@ -47,6 +49,7 @@ public class Lobecorp {
 		modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.specification(), ClientConfig.FILE_NAME);
 		modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.specification(), ServerConfig.FILE_NAME);
 		LcEncounters.init(iEventBus);
+		LcAbnormalities.init(iEventBus);
 
 		ContinuousDamageTypes.init(iEventBus);
 		DamageActions.init(iEventBus);
@@ -72,6 +75,7 @@ public class Lobecorp {
 		LcEntityTypes.init(iEventBus);
 		LcEntitySkills.init(iEventBus);
 		LcBlocks.init(iEventBus);
+		LcBlockEntities.init(iEventBus);
 		LcItems.init(iEventBus);
 		LcCreativeModeTabs.init(iEventBus);
 	}

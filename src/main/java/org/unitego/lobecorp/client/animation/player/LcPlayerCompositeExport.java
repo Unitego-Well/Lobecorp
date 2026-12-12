@@ -22,12 +22,11 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4d;
+import org.joml.Vector2d;
 import org.joml.Vector3d;
 import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.api.item.ItemHands;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.mixin.minecraft.client.ItemRenderLayerAccessor;
 import org.unitego.lobecorp.mixin.minecraft.client.ItemStackRenderStateAccessor;
 
@@ -38,7 +37,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 public class LcPlayerCompositeExport {
@@ -76,15 +75,7 @@ public class LcPlayerCompositeExport {
 		var outliner = new JsonArray();
 		var textures = new JsonArray();
 		int skin = addTexture(textures, player.getSkin().body().texturePath());
-		var playerGeometry = playerJson.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
-		for (var entry : playerGeometry.getAsJsonArray("bones")) {
-			var bone = entry.getAsJsonObject();
-			String boneName = bone.get("name").getAsString();
-			if (boneName.equals("left_item") || boneName.equals("right_item")) {
-				bone.remove("cubes");
-			}
-		}
-		var groups = appendModel(playerJson, "", new Matrix4d(), skin, elements, outliner);
+		var groups = LcBlockbenchGeometry.appendPlayer(playerJson, skin, elements, outliner);
 		appendHand(player, player.getMainArm(), rig, groups, elements, textures);
 		appendHand(player, player.getMainArm().getOpposite(), rig, groups, elements, textures);
 		for (var part : extraParts) {
@@ -94,17 +85,16 @@ public class LcPlayerCompositeExport {
 			}
 
 			var pivot = vector(parent.getAsJsonArray("origin"));
-			var transform = new Matrix4d().translation(pivot);
-			if (part.context().startsWith("thirdperson_")) {
-				transform.scale(16, -16, -16).mul(rig.grip(part.context().endsWith("lefthand")));
-				transform.mul(display(part.displayModel(), part.context())).translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
-			} else {
-				transform.scale(16).mul(display(part.displayModel(), part.context())).translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
+			var transform = part.context().startsWith("thirdperson_")
+					? handPlacement(pivot, rig, part.context().endsWith("lefthand"))
+					: new Matrix4d().translation(pivot).scale(16);
+			transform.mul(display(part.displayModel(), part.context()));
+			try {
+				appendGeo(part.model(), part.texture(), "part_" + textures.size() + "_", transform,
+						elements, textures, parent.getAsJsonArray("children"));
+			} catch (IllegalArgumentException failure) {
+				throw new IllegalArgumentException("无法导出附加模型 " + part.model() + "：" + failure.getMessage(), failure);
 			}
-
-			int texture = addTexture(textures, part.texture());
-			appendModel(readModel(part.model()), "part_" + textures.size() + "_", transform, texture,
-					elements, parent.getAsJsonArray("children"));
 		}
 
 		document.add("elements", elements);
@@ -113,9 +103,19 @@ public class LcPlayerCompositeExport {
 		var directory = Minecraft.getInstance().gameDirectory.toPath().resolve("exports/lobecorp/player");
 		Files.createDirectories(directory);
 		var path = directory.resolve(name + ".bbmodel");
-		try (var writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
-				StandardOpenOption.CREATE_NEW)) {
-			new GsonBuilder().setPrettyPrinting().create().toJson(document, writer);
+		var temporary = Files.createTempFile(directory, name + "-", ".tmp");
+		try {
+			try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+				new GsonBuilder().setPrettyPrinting().create().toJson(document, writer);
+			}
+			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		} catch (IOException | RuntimeException | Error failure) {
+			try {
+				Files.deleteIfExists(temporary);
+			} catch (IOException cleanupFailure) {
+				failure.addSuppressed(cleanupFailure);
+			}
+			throw failure;
 		}
 		return path;
 	}
@@ -136,8 +136,7 @@ public class LcPlayerCompositeExport {
 		var layers = (ItemStackRenderStateAccessor) renderState;
 		var armGroup = groups.get(side + "_arm");
 		var children = groups.get(side + "_item").getAsJsonArray("children");
-		var grip = new Matrix4d().translation(vector(armGroup.getAsJsonArray("origin")))
-				.scale(16, -16, -16).mul(rig.grip(left));
+		var grip = handPlacement(vector(armGroup.getAsJsonArray("origin")), rig, left);
 		var spriteTextures = new IdentityHashMap<TextureAtlasSprite, Integer>();
 		for (int index = 0; index < layers.lobecorp$getActiveLayerCount(); index++) {
 			var layer = layers.lobecorp$getLayers()[index];
@@ -146,32 +145,38 @@ public class LcPlayerCompositeExport {
 			access.lobecorp$applyTransform(poses.last());
 			var placement = new Matrix4d(grip).mul(poses.last().pose());
 			String prefix = side + "_item_" + index + "_";
-			if (access.lobecorp$getSpecialArgument() instanceof GeckolibItemSpecialRenderer.RenderData<?> geo) {
-				var model = geo.renderer().getGeoModel().getModelResource(geo.renderState());
-				var texture = geo.renderer().getTextureLocation(geo.renderState());
-				int textureIndex = addTexture(textures, texture);
-				placement.translate(0.5, 0.51, 0.5).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
-				appendModel(readModel(model), prefix, placement, textureIndex, elements, children);
-			} else if (access.lobecorp$getSpecialRenderer() == null) {
-				appendQuads(layer.prepareQuadList(), prefix, placement, elements, children, textures, spriteTextures);
-			} else {
-				throw new IllegalArgumentException("当前特殊渲染器无法导出：" + BuiltInRegistries.ITEM.getKey(stack.getItem()));
+			try {
+				if (access.lobecorp$getSpecialArgument() instanceof GeckolibItemSpecialRenderer.RenderData<?> geo) {
+					var model = geo.renderer().getGeoModel().getModelResource(geo.renderState());
+					var texture = geo.renderer().getTextureLocation(geo.renderState());
+					appendGeo(model, texture, prefix, placement, elements, textures, children);
+				} else if (access.lobecorp$getSpecialRenderer() == null) {
+					appendQuads(layer.prepareQuadList(), prefix, placement, elements, children, textures, spriteTextures);
+				} else {
+					throw new IllegalArgumentException("当前特殊渲染器无法导出。");
+				}
+			} catch (IllegalArgumentException failure) {
+				throw new IllegalArgumentException("无法导出物品 " + BuiltInRegistries.ITEM.getKey(stack.getItem())
+						+ "：" + failure.getMessage(), failure);
 			}
 		}
 	}
 
+	private static Matrix4d handPlacement(Vector3d armPivot, LcPlayerRig rig, boolean left) {
+		return LcBlockbenchGeometry.renderToPlayer(armPivot).mul(rig.grip(left));
+	}
+
+	private static void appendGeo(Identifier model, Identifier texture, String prefix, Matrix4d placement,
+	                              JsonArray elements, JsonArray textures, JsonArray children) throws IOException {
+		int textureIndex = addTexture(textures, texture);
+		var image = textures.get(textureIndex).getAsJsonObject();
+		LcBlockbenchGeometry.appendGeo(LcGeckoResources.model(model), prefix, placement.translate(0.5, 0.51, 0.5),
+				textureIndex, image.get("uv_width").getAsDouble(), image.get("uv_height").getAsDouble(),
+				elements, children);
+	}
+
 	private static void appendQuads(List<BakedQuad> quads, String prefix, Matrix4d placement, JsonArray elements,
 	                                JsonArray children, JsonArray textures, Map<TextureAtlasSprite, Integer> spriteTextures) throws IOException {
-		if (quads.isEmpty()) {
-			return;
-		}
-		var mesh = new JsonObject();
-		mesh.addProperty("name", prefix + "mesh");
-		mesh.addProperty("type", "mesh");
-		mesh.addProperty("uuid", UUID.randomUUID().toString());
-		mesh.add("origin", array(new Vector3d()));
-		var vertices = new JsonObject();
-		var faces = new JsonObject();
 		for (int index = 0; index < quads.size(); index++) {
 			var quad = quads.get(index);
 			var sprite = quad.materialInfo().sprite();
@@ -182,28 +187,20 @@ public class LcPlayerCompositeExport {
 						contents.getOriginalImage().getWidth(), contents.getOriginalImage().getHeight());
 				spriteTextures.put(sprite, textureIndex);
 			}
-			var face = new JsonObject();
-			var order = new JsonArray();
-			var uv = new JsonObject();
+			var positions = new Vector3d[BakedQuad.VERTEX_COUNT];
+			var uv = new Vector2d[BakedQuad.VERTEX_COUNT];
 			for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
-				String key = "v" + (index * BakedQuad.VERTEX_COUNT + vertex);
-				vertices.add(key, array(placement.transformPosition(new Vector3d(quad.position(vertex)))));
-				order.add(key);
+				positions[vertex] = new Vector3d(quad.position(vertex));
 				long packed = quad.packedUV(vertex);
-				var point = new JsonArray();
-				point.add((UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width());
-				point.add((UVPair.unpackV(packed) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * contents.height());
-				uv.add(key, point);
+				uv[vertex] = new Vector2d(
+						(UVPair.unpackU(packed) - sprite.getU0()) / (sprite.getU1() - sprite.getU0()) * contents.width(),
+						(UVPair.unpackV(packed) - sprite.getV0()) / (sprite.getV1() - sprite.getV0()) * contents.height());
 			}
-			face.add("vertices", order);
-			face.add("uv", uv);
-			face.addProperty("texture", textureIndex);
-			faces.add("f" + index, face);
+			var face = new LcBlockbenchGeometry.CubeFace(quad.direction().getName(), positions, uv, textureIndex);
+			var element = LcBlockbenchGeometry.editableCube(prefix + index, placement, new Vector3d(), List.of(face));
+			elements.add(element);
+			children.add(element.get("uuid"));
 		}
-		mesh.add("vertices", vertices);
-		mesh.add("faces", faces);
-		elements.add(mesh);
-		children.add(mesh.get("uuid"));
 	}
 
 	private static Matrix4d display(Identifier model, String context) throws IOException {
@@ -286,145 +283,8 @@ public class LcPlayerCompositeExport {
 		return textures.size() - 1;
 	}
 
-	private static Map<String, JsonObject> appendModel(JsonObject model, String prefix, Matrix4d placement,
-	                                                   int texture, JsonArray elements, JsonArray outliner) {
-		var skeleton = LcSkeleton.parse(model.toString());
-		var groups = new LinkedHashMap<String, JsonObject>();
-		var bones = model.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones");
-		for (var entry : bones) {
-			var bone = entry.getAsJsonObject();
-			var name = bone.get("name").getAsString();
-			var group = new JsonObject();
-			group.addProperty("name", prefix + name);
-			group.addProperty("uuid", UUID.randomUUID().toString());
-			group.add("origin", array(placement.transformPosition(bone.has("pivot") ? vector(bone.getAsJsonArray("pivot")) : new Vector3d())));
-			group.add("children", new JsonArray());
-			groups.put(name, group);
-		}
-
-		for (var entry : bones) {
-			var bone = entry.getAsJsonObject();
-			var name = bone.get("name").getAsString();
-			var children = groups.get(name).getAsJsonArray("children");
-			if (bone.has("parent")) {
-				groups.get(bone.get("parent").getAsString()).getAsJsonArray("children").add(groups.get(name));
-			} else {
-				outliner.add(groups.get(name));
-			}
-			if (!bone.has("cubes")) {
-				continue;
-			}
-
-			var pivot = skeleton.bones().get(name).pivot();
-			var matrix = new Matrix4d(placement).scale(16, 16, -16)
-					.mul(skeleton.boneMatrix(LcSkeletalPose.empty(), name, LcTransform.identity()))
-					.translate(-pivot.x, -pivot.y, -pivot.z).scale(1.0 / 16, 1.0 / 16, -1.0 / 16);
-			for (var cube : bone.getAsJsonArray("cubes")) {
-				var mesh = mesh(cube.getAsJsonObject(), matrix, texture);
-				elements.add(mesh);
-				children.add(mesh.get("uuid"));
-			}
-		}
-		return groups;
-	}
-
-	private static JsonObject mesh(JsonObject cube, Matrix4d bone, int texture) {
-		var origin = vector(cube.getAsJsonArray("origin"));
-		var size = vector(cube.getAsJsonArray("size"));
-		double inflate = cube.has("inflate") ? cube.get("inflate").getAsDouble() : 0;
-		var matrix = new Matrix4d(bone);
-		if (cube.has("rotation")) {
-			var pivot = vector(cube.getAsJsonArray("pivot"));
-			var rotation = vector(cube.getAsJsonArray("rotation")).mul(Math.PI / 180);
-			matrix.translate(pivot).rotateZYX(rotation.z, rotation.y, rotation.x).translate(pivot.negate());
-		}
-		var mesh = new JsonObject();
-		mesh.addProperty("name", "cube");
-		mesh.addProperty("type", "mesh");
-		mesh.addProperty("uuid", UUID.randomUUID().toString());
-		mesh.add("origin", array(new Vector3d()));
-		var vertices = new JsonObject();
-		for (int index = 0; index < 8; index++) {
-			var point = new Vector3d(origin).add((index & 1) == 0 ? -inflate : size.x + inflate,
-					(index & 2) == 0 ? -inflate : size.y + inflate,
-					(index & 4) == 0 ? -inflate : size.z + inflate);
-			vertices.add("v" + index, array(matrix.transformPosition(point)));
-		}
-		mesh.add("vertices", vertices);
-		var faces = new JsonObject();
-		String[] names = {"north", "east", "south", "west", "up", "down"};
-		int[][] corners = {{0, 2, 3, 1}, {1, 3, 7, 5}, {5, 7, 6, 4}, {4, 6, 2, 0}, {2, 6, 7, 3}, {4, 0, 1, 5}};
-		for (int index = 0; index < names.length; index++) {
-			var face = new JsonObject();
-			var order = new JsonArray();
-			var uv = new JsonObject();
-			double[] rectangle = uv(cube, names[index], size);
-			for (int corner = 0; corner < 4; corner++) {
-				var key = "v" + corners[index][corner];
-				order.add(key);
-				var point = new JsonArray();
-				point.add(rectangle[corner >= 2 ? 2 : 0]);
-				point.add(rectangle[corner == 0 || corner == 3 ? 3 : 1]);
-				uv.add(key, point);
-			}
-			face.add("vertices", order);
-			face.add("uv", uv);
-			if (texture >= 0) {
-				face.addProperty("texture", texture);
-			}
-			faces.add(names[index], face);
-		}
-		mesh.add("faces", faces);
-		return mesh;
-	}
-
-	private static double[] uv(JsonObject cube, String face, Vector3d size) {
-		if (!cube.has("uv")) {
-			return new double[]{0, 0, 0, 0};
-		}
-		var definition = cube.get("uv");
-		if (definition.isJsonObject()) {
-			var entry = definition.getAsJsonObject().getAsJsonObject(face);
-			if (entry == null) {
-				return new double[]{0, 0, 0, 0};
-			}
-			var start = entry.getAsJsonArray("uv");
-			var extent = entry.getAsJsonArray("uv_size");
-			return new double[]{start.get(0).getAsDouble(), start.get(1).getAsDouble(),
-					start.get(0).getAsDouble() + extent.get(0).getAsDouble(),
-					start.get(1).getAsDouble() + extent.get(1).getAsDouble()};
-		}
-		double startU = definition.getAsJsonArray().get(0).getAsDouble();
-		double startV = definition.getAsJsonArray().get(1).getAsDouble();
-		double[] rectangle = switch (face) {
-			case "west" -> new double[]{0, size.z, size.z, size.z + size.y};
-			case "north" -> new double[]{size.z, size.z, size.z + size.x, size.z + size.y};
-			case "east" -> new double[]{size.z + size.x, size.z, 2 * size.z + size.x, size.z + size.y};
-			case "south" -> new double[]{2 * size.z + size.x, size.z, 2 * (size.z + size.x), size.z + size.y};
-			case "up" -> new double[]{size.z, 0, size.z + size.x, size.z};
-			default -> new double[]{size.z + size.x, size.z, size.z + 2 * size.x, 0};
-		};
-		for (int index = 0; index < 4; index++) {
-			rectangle[index] += index % 2 == 0 ? startU : startV;
-		}
-		if (cube.has("mirror") && cube.get("mirror").getAsBoolean()) {
-			double previous = rectangle[0];
-			rectangle[0] = rectangle[2];
-			rectangle[2] = previous;
-		}
-		return rectangle;
-	}
-
 	private static Vector3d vector(JsonArray values) {
 		return new Vector3d(values.get(0).getAsDouble(), values.get(1).getAsDouble(), values.get(2).getAsDouble());
-	}
-
-	private static JsonArray array(Vector3d value) {
-		var result = new JsonArray();
-		result.add(value.x);
-		result.add(value.y);
-		result.add(value.z);
-		return result;
 	}
 
 	public record Part(String bone, Identifier model, Identifier displayModel, Identifier texture, String context) {

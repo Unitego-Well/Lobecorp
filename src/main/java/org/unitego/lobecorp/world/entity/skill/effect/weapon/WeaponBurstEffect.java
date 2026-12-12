@@ -1,12 +1,15 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
@@ -16,7 +19,10 @@ public class WeaponBurstEffect extends SkillVirtualEntity {
 	private final LivingEntity owner;
 	private final LivingEntity target;
 	private final IEgoWeapon weapon;
-	private final float[] damages;
+	private final ItemStack sourceStack;
+	private final InteractionHand hand;
+	private final boolean alreadyDifficultyScaled;
+	private final List<Float> damages;
 	private final List<LcDamageType> channels;
 
 	public WeaponBurstEffect(VirtualEntityType<?> type,
@@ -25,29 +31,41 @@ public class WeaponBurstEffect extends SkillVirtualEntity {
 		owner = null;
 		target = null;
 		weapon = null;
-		damages = new float[0];
+		sourceStack = ItemStack.EMPTY;
+		hand = InteractionHand.MAIN_HAND;
+		alreadyDifficultyScaled = false;
+		damages = List.of();
 		channels = List.of();
 	}
 
-	public WeaponBurstEffect(ServerLevel level, LivingEntity owner, LivingEntity target, IEgoWeapon weapon, float[] damages, List<LcDamageType> channels) {
+	public WeaponBurstEffect(ServerLevel level, LivingEntity owner, LivingEntity target, IEgoWeapon weapon,
+	                         WeaponAttackPlan plan, ItemStack sourceStack, InteractionHand hand) {
+		this(level, owner, target, weapon, plan, sourceStack, hand, false);
+	}
+
+	public WeaponBurstEffect(ServerLevel level, LivingEntity owner, LivingEntity target, IEgoWeapon weapon,
+	                         WeaponAttackPlan plan, ItemStack sourceStack, InteractionHand hand, boolean alreadyDifficultyScaled) {
 		super(VirtualEntityTypes.WEAPON_BURST.get(),
-				level, owner.position(), damages.length + 1, owner, true, null, false);
+				level, owner.position(), plan.damage().size() + 1, owner, true, null, false);
 		this.owner = owner;
 		this.target = target;
 		this.weapon = weapon;
-		this.damages = damages.clone();
-		this.channels = List.copyOf(channels);
+		this.sourceStack = sourceStack.copy();
+		this.hand = hand;
+		this.alreadyDifficultyScaled = alreadyDifficultyScaled;
+		this.damages = plan.damage();
+		this.channels = plan.channels();
 	}
 
 	@Override
 	protected void tickEffect() {
-		if (!target.isAlive() || target.level() != level() || owner.getMainHandItem().getItem() != weapon) {
+		if (!target.isAlive() || target.level() != level() || owner.getItemInHand(hand).getItem() != weapon) {
 			remove();
 			return;
 		}
 		int index = (int) (level().getGameTime() - createdGameTime());
-		if (index > 0 && index < damages.length) {
-			EgoWeaponUtil.strike(owner, target, weapon, damages[index], true, channels);
+		if (index > 0 && index < damages.size()) {
+			EgoWeaponUtil.strike(owner, target, weapon, damages.get(index), true, channels, sourceStack, alreadyDifficultyScaled);
 		}
 	}
 }

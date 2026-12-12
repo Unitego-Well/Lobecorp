@@ -522,7 +522,7 @@ settings.gradle.kts 映射 com.zhongbai233.minecraft-bench 到 JitPack 插件模
 
 测试源码只在 src/bench，按 config／registry／world.entity／client 分包。ServiceLoader 文件注册 LobecorpBenchProvider，显式 targetMod=lobecorp，expectedProviderCount=1。生产源码不依赖 bench；插件的 verifyProductionJarHasNoBenchContent 用于检查生产包隔离。
 
-所有测试运行目录位于当前工作区 build/modBench/runs/default，报告位于 build/modBench/raw-results/default/server 或 client。不会复用 run/client 的用户世界、账号或 MCP 端口，也不复制其他工作区构建产物。普通 Client 的开发调试 JVM 标志不注入 bench 运行。
+普通场景在 `build/modBench/runs/default/<端>` 运行，报告写入 `build/modBench/raw-results/default/<端>`，归档位于 `build/modBench/bundles/default/<端>`。有独立服务端世界的场景使用 `build/modBench/<场景短名>/{server,report,bundle}`，监听临时端口。灵魂溢出额外关闭服务器的无人暂停。裂缝矩阵由 `riftBenchCase` 选择 `build/modBench/rift/<批次>/<场景>/{game,report,bundle}`，`full` 档要求 JFR。Photon 预览通过工作区 MCP 端口运行，资源预览和独立裂缝采样分别启动。
 
 Gradle／IDEA 入口：
 
@@ -534,11 +534,44 @@ Gradle／IDEA 入口：
 
 这些运行说明不代表任务已经执行。真实 Server／Client 基准须取得当次运行授权。插件每次运行会清理对应旧报告；做版本对比前先保存完整结果目录。普通 check 不等于已经运行真实基准。
 
+### 选择场景与校验已有报告
+
+#### 独立后台客户端
+
+在已获窗口化运行授权的 Windows 开发环境，用 JDK 25 执行 `./gradlew verifyBenchClient -PbackgroundBench=<新批次名> -PbenchWindowWidth=1280 -PbenchWindowHeight=720 -PmodBench.scenarios=lobecorp.sweeper-render,lobecorp.corpse-render`。批次名只用字母、数字、下划线或短横线。`build/modBench/background/<批次名>` 下的 `game`、`report`、`bundle` 分开保存，已有报告不允许覆盖；不要指向日常游戏目录。与裂缝专项互斥。
+
+后台模式关闭早期加载窗口、全屏、声音和焦点门禁，创建受测窗口时不请求聚焦或最大化，阻止游戏抓取鼠标。它不是无窗口模式，也不阻止系统或用户改变焦点。核对 `event=background-window`、`event=background-focus`、实例 PID、实际尺寸及各场景数据。不要从一次焦点读数推断全程状态。
+
+- Photon：将场景参数换成 `-PphotonBench=true`，默认场景 `lobecorp.photon-11-global-contracts` 在清单中声明 `requiresHybrid`，在启动前选择 `lobecorp.photon.creation.mode=hybrid`。普通客户端和未要求此模式的批次保持原默认。核对 `photon_global_contracts.json` 中三个分组和 `program_contract` 的七个子项。
+- 已发布特效：新后台批次使用 `-PphotonBench=true -PphotonPreviewFx=lobecorp:prototypes/spacetime_rift -PphotonShader=false -PphotonSpark=false`，通过游戏内部夹具播放，无须额外 MCP 服务。先确认区块已加载、没有界面或叠加层并等待稳定，再分别采集两次播放。检查 `report/artifacts/photon-preview/top-020.png` 与 `oblique-030.png` 的实际内容；此处验证的是指定发布资源，不是默认激光矩阵，也不把逐帧截图开销计为正常游戏表现。
+- Horde：`-PmodBench.scenarios=lobecorp.horde-tide-acceptance` 是七段视觉采集，不是正式遭遇压力矩阵。检查 `acceptance.json` 的负载、绘制失败、截图与清理，`capture_status=COMPLETE` 不代表视觉行为验收通过。
+- 尸体：纯客户端入口仅创建模板不会触发网络追踪。夹具使用原生生成包写入和回读来建立外观代理，仍逐刻验证实体身份、代理存在与绘制统计。
+- Spark：通用客户端采样与正式遭遇共用本地保存校验。正常停止和失败收尾均不得使用默认上传命令；等待 `--save-to-file` 完成回执、唯一新增文件和有效非零线程样本，保存 `report/artifacts/spark/*.sparkprofile`。旧文中的在线链接流程仅作历史记录。实际 `MEASURE` 可能包含等待保存的时间，须与独立 GPU 捕获窗口区分。
+
+`server`、`benchServer` 和 `benchPairedServer` 使用独立运行类路径，复用对应源码输出，排除本地 IMBlocker、Iris、Sodium、Minecraft MCP 及仅客户端依赖 Photon、LDLib2、KilaGraph。基准提供者仍加载 Bench 运行时。核对真实专服 `logs/latest.log` 的模组列表和场景 ID，不能以编译通过代替启动。
+
+当前场景 ID、适用端、默认组、独占条件和验收项见[场景清单](../../src/bench/resources/META-INF/lobecorp-bench-scenarios.json)。[Provider](../../src/bench/java/org/unitego/lobecorp/registry/bench/LobecorpBenchProvider.java) 绑定实际工厂。新增场景时，两者的条目在该端注册时逐项核对。Gradle 使用同一份清单确定本次运行、报告和归档的对象。
+
+- `-PmodBench.scenarios` 优先，其次是 Photon 模式下的 `-PphotonScenarios`，再其次是 `-PbenchScenarios`。筛选支持精确 ID、末尾星号和逗号列表，每个表达式都必须匹配当前端的场景。Gradle 将解析后的完整 ID 传给游戏与启动期 Mixin。
+- 普通模式不传筛选时，服务端运行 `lobecorp.sweeper-ai`。客户端默认组包含清道夫渲染、七段浪潮视觉、尸体渲染、30 名清道夫有 AI 和无 AI 两组，以及 100 具随机尸体，共六项。`lobecorp.sweeper30-*` 只选择两组 30 名清道夫。正式浪潮性能场景 `lobecorp.horde-encounter-performance` 使用[专项入口](../../tools/horde-standard-test/README.md)单独运行，与其他场景混选会在启动前报错。
+- 只传 `-PphotonBench=true` 时，客户端运行 `lobecorp.photon-11-global-contracts`，自动核对命名执行、动画资源和运行程序契约，并输出 `artifacts/custom/photon_global_contracts.json`。该场景使用普通客户端环境，默认关闭光影和 Spark 后台分析，可在没有个人 MCP 端口或本地光影包的检出中启动。显式选择 `lobecorp.photon-*` 会匹配多个独占夹具，需缩小选择。外部 MCP、发布特效预览和裂缝矩阵仍使用各自的运行配置。指定 `photonPreviewFx` 时只接受视觉预览场景，并核查俯视、斜视两张指定帧图。
+- Gecko 客户端用服务端先生成的 `build/gecko-evaluation/server.json` 做数值对照。动画对齐与 Gecko 服务端可以同轮运行。带独立世界的 `animation-tracking` 必须单独启动，因此服务端的 `lobecorp.animation-*` 会报告冲突。
+- `validateBenchServerSelection` 和 `validateBenchClientSelection` 只解析并显示当前选择。`verifyBenchSelectionContracts` 在独立 JVM 中调用真实 Provider，检查普通两端和 Photon 默认组、尾星、逗号、参数优先级、正式浪潮独占和拒绝条件。检查只收集工厂登记，不创建游戏场景。`verifyBenchServerReport`、`verifyBenchClientReport` 检查当前运行目录已有的报告，归档回放用 `verifyArchivedBenchServerReport` 或 `verifyArchivedBenchClientReport` 并传 `-PbenchReport=<项目相对路径>`。归档中须保留 `summary.json` 旁的 `artifacts/`。
+- 校验逐项检查实际执行的场景、状态、指标，以及登记并落盘的制品。旧报告可列出筛选时跳过的条目。所选场景必须实际通过，其他场景的指标不能代替。归档按报告记载的 Bench JFR 开关核对 JFR 文件，裂缝则同时核对所选采样档位。正式浪潮由专项入口另行验收进程级 `run.jfr`。
+
+以下命令直接复核既有动画对齐归档。
+
+```powershell
+.\gradlew.bat verifyArchivedBenchServerReport "-PmodBench.scenarios=lobecorp.animation-alignment" "-PbenchReport=build/modBench/bundles/default/server/report/summary.json"
+```
+
+2026-11-26 在不含 Minecraft MCP 的类路径上直接调用两端 Provider，12 组登记断言通过，覆盖普通客户端六项、Photon 默认单项、尾星、逗号和独占冲突。另逐项核对动画对齐、五个独立服务端场景、Photon 预览和正式浪潮的既有报告与制品。正式浪潮样本实际通过一项，另有七项被筛选跳过。这些证据用于核对登记与报告，工作负载没有重新运行。
+
 ## 首批场景
 
 参数集中在 LobecorpBenchConfig：固定 seed=7，默认64个普通清道夫，8×8网格、间隔3格，稳定40tick、预热至少60tick、测量620tick（约31秒）；每阶段超时120秒。客户端另等待20个稳定帧，截图后再留恢复窗口。没有预设“5000单位60FPS通过”等结论或性能门槛。
 
-- lobecorp.sweeper-ai：在服务端通过真实注册类型创建64个清道夫，保留AI，使用确定性UUID、随机种子与外观变种；只新增所需区块的强制加载票据。记录server.tick.duration、实体数量和实体tick累计值，检查实体身份不变且测量期间确实参与tick。未主动布置玩家、战斗目标或清道夫事件负载；没有更改自然生成规则，比较时仍需保持隔离世界初始状态一致。不能等同于实战、群体事件或5000单位结果。
+- `lobecorp.sweeper-ai`：先等待出生网格及相邻区块进入实体更新状态，再创建 64 个真实清道夫，保持 AI、确定性 UUID、种子和外观变种。首次进入新块时预加载相邻九格，结束只释放本次新增的票据。稳定计时从实体入场后开始。逐刻校验身份和每个实体的 `tickCount`，620 刻必须推进 39,680 个实体刻；连续计数样本差值必须为 64。只有 `loaded_entities=64` 不足以证明负载有效。未主动布置玩家、战斗目标或清道夫事件，不等同于实战、群体事件或客户端性能。旧版只有出生区票据的报告不得直接与该口径比较。
 - lobecorp.sweeper-render：仅在客户端创建64个本地清道夫渲染实体，关闭AI与重力，使用保留的负数实体ID并在占用时失败。使用原有SweeperRenderer／GeckoLib渲染路径与固定相机；预热阶段取得sweeper-render.png，再测量真实client.frame.interval和帧样本数量。它不测网络同步或服务端AI，帧间隔也不是GPU执行时间。实体数量检查不等于图像内全部可见，首次运行仍需复核截图。
 - lobecorp.horde-render：客户端构造固定线路GPU快照，10000个实例、宽128；测量1200tick（约60秒），首个测量tick开始sparkc 30秒采样。检查全程实例数量、事件资源失败、截图与Spark链接；报告登记horde-render.png、JSONL、JFR和artifacts/spark/horde-profile.txt。原有客户端配置、相机和本场景事件在清理时恢复；不测真实参战或网络。运行窗口默认2560×1494，支持benchWindowWidth/benchWindowHeight启动尺寸属性；场景开始前最大化并激活窗口，测量中不更改窗口状态。
 - 清理仅移除各场景拥有的实体、释放本次新加的强制区块票据或相机保持句柄；不会清空世界实体或移除既有强制加载票据。客户端生命周期不阻塞等待future，截图通过后续tick检查。

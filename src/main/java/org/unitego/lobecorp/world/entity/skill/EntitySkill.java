@@ -2,6 +2,7 @@ package org.unitego.lobecorp.world.entity.skill;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 
 import java.util.List;
@@ -23,6 +24,7 @@ public abstract class EntitySkill<T extends LivingEntity> implements ISkillActio
 	/// 每次注册应创建独立实例；构造出的 [EntitySkill] 会复制配置值，后续不再读取本对象。
 	public static class Properties {
 		private Identifier id;
+		private @Nullable String descriptionKey;
 		private int windupTicks;
 		private int durationTicks;
 		private int recoveryTicks;
@@ -44,7 +46,13 @@ public abstract class EntitySkill<T extends LivingEntity> implements ISkillActio
 					new SkillParameters(windupTicks, durationTicks, recoveryTicks, cooldownTicks),
 					group == null ? LcEntitySkillGroups.CURRENT : group,
 					mutuallyExclusive, overridable, interruptsSkills, locksNavigation, locksMovement,
-					interruptibleBySkillsDuring, completionCooldown, cancellationCooldown, effects, sequenceCooldown));
+					interruptibleBySkillsDuring, completionCooldown, cancellationCooldown, effects, sequenceCooldown,
+					descriptionKey));
+		}
+
+		public Properties description(String translationKey) {
+			descriptionKey = translationKey;
+			return this;
 		}
 
 		public Properties sequenceCooldown(int ticks) {

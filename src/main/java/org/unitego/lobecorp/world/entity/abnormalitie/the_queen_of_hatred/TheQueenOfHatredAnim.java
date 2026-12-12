@@ -29,7 +29,13 @@ public enum TheQueenOfHatredAnim {
 	TELEPORT(RawAnimation.begin().then("teleport", LoopType.HOLD_ON_LAST_FRAME)),
 	AIM(RawAnimation.begin().then("aim", LoopType.HOLD_ON_LAST_FRAME)),
 	AIM_2(RawAnimation.begin().then("aim2", LoopType.HOLD_ON_LAST_FRAME)),
-	SPELL(RawAnimation.begin().then("spell", LoopType.HOLD_ON_LAST_FRAME));
+	SPELL(RawAnimation.begin().then("spell", LoopType.HOLD_ON_LAST_FRAME)),
+	SNAKE_IDLE(RawAnimation.begin().thenLoop("idle")),
+	SNAKE_IDLE_ALT(RawAnimation.begin().thenLoop("idle_alt")),
+	SNAKE_MOVE(RawAnimation.begin().thenLoop("move")),
+	SNAKE_SLEEP(RawAnimation.begin().thenLoop("sleep")),
+	SNAKE_CHARGE(RawAnimation.begin().then("charge", LoopType.HOLD_ON_LAST_FRAME)),
+	SNAKE_LASER(RawAnimation.begin().then("laser", LoopType.HOLD_ON_LAST_FRAME));
 
 	private final RawAnimation animation;
 

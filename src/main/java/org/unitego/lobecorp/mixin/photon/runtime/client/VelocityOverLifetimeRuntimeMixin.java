@@ -28,7 +28,7 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 	@Shadow
 	public abstract boolean isEnable();
 
-	@WrapOperation(method = "getVelocityAddition", at = @At(value = "INVOKE",
+	@WrapOperation(method = "getVelocityAddition(Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;F)Lorg/joml/Vector3f;", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 0))
 	private Vector3f lobecorp$offsetLinear(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                       TileParticle particle) {
@@ -41,7 +41,7 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 				Component.X, Component.Y, Component.Z);
 	}
 
-	@WrapOperation(method = "getVelocityAddition", at = @At(value = "INVOKE",
+	@WrapOperation(method = "getVelocityAddition(Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;F)Lorg/joml/Vector3f;", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 1))
 	private Vector3f lobecorp$offsetOrbital(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                        TileParticle particle) {
@@ -54,7 +54,7 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 				Component.ORBITAL_X, Component.ORBITAL_Y, Component.ORBITAL_Z);
 	}
 
-	@WrapOperation(method = "getVelocityAddition", at = @At(value = "INVOKE",
+	@WrapOperation(method = "getVelocityAddition(Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;F)Lorg/joml/Vector3f;", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction3;get(FLjava/util/function/Supplier;)Lorg/joml/Vector3f;", ordinal = 2))
 	private Vector3f lobecorp$offsetCenter(NumberFunction3 function, float t, Supplier<Float> lerp, Operation<Vector3f> original,
 	                                       TileParticle particle) {
@@ -67,19 +67,19 @@ public abstract class VelocityOverLifetimeRuntimeMixin {
 				Component.CENTER_X, Component.CENTER_Y, Component.CENTER_Z);
 	}
 
-	@WrapOperation(method = "getVelocityAddition", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;get(FLjava/util/function/Supplier;)Ljava/lang/Number;"))
-	private Number lobecorp$offsetRadial(NumberFunction function, float time, Supplier<Float> random, Operation<Number> original, TileParticle particle) {
+	@WrapOperation(method = "getVelocityAddition(Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;F)Lorg/joml/Vector3f;", at = @At(value = "INVOKE",
+			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;getFloat(FLjava/util/function/Supplier;)F"))
+	private float lobecorp$offsetRadial(NumberFunction function, float time, Supplier<Float> random, Operation<Float> original, TileParticle particle) {
 		return original.call(function, PhotonLifetimeCycleUtil.sampleComponent(time, particle, 0, this.config, isEnable(), Component.RADIAL), random);
 	}
 
 	@WrapOperation(method = "getVelocityMultiplier", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;get(FLjava/util/function/Supplier;)Ljava/lang/Number;"))
-	private Number lobecorp$offsetMultiplier(NumberFunction function, float time, Supplier<Float> random, Operation<Number> original, IParticle particle) {
+			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/data/number/NumberFunction;getFloat(FLjava/util/function/Supplier;)F"))
+	private float lobecorp$offsetMultiplier(NumberFunction function, float time, Supplier<Float> random, Operation<Float> original, IParticle particle) {
 		return original.call(function, PhotonLifetimeCycleUtil.sampleComponent(time, particle, 0, this.config, isEnable(), Component.MULTIPLIER), random);
 	}
 
-	@ModifyExpressionValue(method = "getVelocityAddition", at = @At(value = "INVOKE",
+	@ModifyExpressionValue(method = "getVelocityAddition(Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;F)Lorg/joml/Vector3f;", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/gameobject/particle/TileParticle;getT()F"))
 	private float lobecorp$sampleVelocity(float original, TileParticle particle) {
 		return PhotonLifetimeCycleUtil.sample(original, particle, 0, this.config, isEnable());

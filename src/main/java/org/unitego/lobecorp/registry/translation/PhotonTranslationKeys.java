@@ -5,7 +5,6 @@ public interface PhotonTranslationKeys {
 	String PHOTON_EDITOR_TEXT = PhotonEditorTranslationKeys.PREFIX;
 	String PHOTON_PERFORMANCE_TEXT = PhotonPerformanceTranslationKeys.PREFIX;
 	String PHOTON_EMITTER_SPAWNER_TEXT = PhotonEmitterSpawnerTranslationKeys.PREFIX;
-	String PHOTON_EFFECT_LIBRARY_TEXT = PhotonEffectLibraryTranslationKeys.TYPE;
 	/// 循环采样的时间偏移；单位 tick。
 	String PHOTON_CYCLE_TIME_OFFSET_AXES_KEY = "photon.lobecorp.cycle_time_offset.axes";
 	String PHOTON_CYCLE_TIME_OFFSET_AXES = TranslationRegistry.register(PHOTON_CYCLE_TIME_OFFSET_AXES_KEY, "Time offset (ticks)", "时间偏移（tick）");

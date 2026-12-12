@@ -15,7 +15,8 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException;
 import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectCommandException.Code;
-import org.unitego.lobecorp.util.photon.editor.automation.PhotonEffectProjectUtil.Handle;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil;
+import org.unitego.lobecorp.client.photon.editor.automation.PhotonEffectProjectUtil.Handle;
 
 import java.util.List;
 

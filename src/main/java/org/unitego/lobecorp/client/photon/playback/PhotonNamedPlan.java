@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonCallTrack;
 import org.unitego.lobecorp.client.photon.playback.timeline.PhotonChildTrack;
+import org.unitego.lobecorp.client.photon.playback.timeline.PhotonParticleStormTimelineTrack;
 import org.unitego.lobecorp.client.photon.runtime.creation.PhotonTimelineProgram;
 import org.unitego.lobecorp.config.photon.playback.PhotonActivationOptions;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary;
@@ -31,6 +32,7 @@ public class PhotonNamedPlan {
 	final Timeline timeline;
 	final List<Track> leaves;
 	final List<Property> properties;
+	private final Map<Property, String> autoEnablePaths;
 	final double authoredDuration;
 	final int unusedBindings;
 	private final List<PhotonChildTrack> childTracks;
@@ -69,49 +71,9 @@ public class PhotonNamedPlan {
 			}
 
 			if (track instanceof AnimationTrack animation) {
-				if (!(runtime.objects.get(track.targetId()) instanceof FXObject target)) {
-					throw new IllegalArgumentException("命名属性轨道目标不存在：" + track.targetId());
-				}
-
-				for (var property : animation.properties()) {
-					List<Binding> bindings = null;
-
-					if (staticDescriptions) {
-						bindings = template.contributions.get(new PropertyKey(track.targetId(), property.type().key(),
-								isDiscrete(property.type())));
-						if (bindings == null) {
-							staticDescriptions = false;
-						}
-					}
-
-					if (bindings != null) {
-						new PhotonPropertyTarget(target, property.type());
-						if (!target.id().equals(track.targetId())) {
-							staticDescriptions = false;
-						}
-
-						for (var binding : bindings) {
-							prepared.add(new Property(target, property, binding));
-						}
-						continue;
-					}
-
-					bindings = selectBindings(definition, animation, property, template);
-					if (bindings.isEmpty()) {
-						bindings = List.of(new Binding(track.targetId(), property.type().key(), Blend.OVERRIDE, ValueSource.CURVE, "",
-								-1, 1, 0, "", ""));
-					}
-
-					new PhotonPropertyTarget(target, property.type());
-					boolean discrete = isDiscrete(property.type());
-					for (var binding : bindings) {
-						if (!discrete || binding.blend() == Blend.OVERRIDE) {
-							prepared.add(new Property(target, property, binding));
-						}
-					}
-				}
+				staticDescriptions = collectAnimationProperties(runtime, definition, template, animation, staticDescriptions, prepared);
 			} else if (track instanceof PhotonCallTrack && !projectPreview || !(track instanceof ActivatorTrack || track instanceof ControlTrack
-					|| track instanceof PhotonChildTrack
+					|| track instanceof PhotonChildTrack || track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SpeedTrack || track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack)) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			} else if (track instanceof PhotonChildTrack child) {
@@ -128,26 +90,126 @@ public class PhotonNamedPlan {
 		}
 
 		properties = List.copyOf(prepared);
+		autoEnablePaths = definition.autoEnableModules() ? indexAutoEnablePaths(properties) : Map.of();
 		childTracks = List.copyOf(preparedChildTracks);
 		speedTracks = List.copyOf(preparedSpeedTracks);
 		signalTracks = List.copyOf(preparedSignalTracks);
 		hasAudio = audio;
 		hasPostProcess = postProcess;
-
-		int unused = 0;
 		boolean staticUsed = template != null && template.staticContributions && staticDescriptions;
+		unusedBindings = countUnusedBindings(runtime, definition, template, properties, staticUsed);
+		authoredDuration = computeAuthoredDuration(timeline, definition);
+	}
+
+	public static long trackDecodeCount() {
+		return TRACK_DECODES.get();
+	}
+
+	@Nullable String autoEnablePath(Property property) {
+		return autoEnablePaths.isEmpty() ? null : autoEnablePaths.get(property);
+	}
+
+	private static Map<Property, String> indexAutoEnablePaths(List<Property> properties) {
+		var explicit = new IdentityHashMap<FXObject, Set<String>>();
+		for (var property : properties) {
+			String path = property.value().type().path();
+			if (path.endsWith(".enable")) {
+				explicit.computeIfAbsent(property.target(), _ -> new HashSet<>()).add(path);
+			}
+		}
+
+		var paths = new IdentityHashMap<Property, String>();
+		for (var property : properties) {
+			var path = moduleEnablePath(property.value().type().path(), explicit.getOrDefault(property.target(), Set.of()));
+			if (path != null) {
+				paths.put(property, path);
+			}
+		}
+		return paths;
+	}
+
+	static @Nullable String moduleEnablePath(String path, Set<String> explicit) {
+		if (!path.startsWith("config.") || path.endsWith(".enable")) {
+			return null;
+		}
+
+		int end = path.indexOf('.', "config.".length());
+		if (end < 0) {
+			return null;
+		}
+
+		String enable = path.substring(0, end) + ".enable";
+		return explicit.contains(enable) ? null : enable;
+	}
+
+	private static boolean collectAnimationProperties(FXRuntime runtime, Definition definition, @Nullable Template template,
+	                                                  AnimationTrack animation, boolean staticDescriptions,
+	                                                  List<Property> prepared) {
+		if (!(runtime.objects.get(animation.targetId()) instanceof FXObject target)) {
+			throw new IllegalArgumentException("命名属性轨道目标不存在：" + animation.targetId());
+		}
+
+		for (var property : animation.properties()) {
+			List<Binding> bindings = null;
+
+			if (staticDescriptions) {
+				bindings = template.contributions.get(new PropertyKey(animation.targetId(), property.type().key(),
+						isDiscrete(property.type())));
+				if (bindings == null) {
+					staticDescriptions = false;
+				}
+			}
+
+			if (bindings != null) {
+				new PhotonPropertyTarget(target, property.type());
+				if (!target.id().equals(animation.targetId())) {
+					staticDescriptions = false;
+				}
+
+				for (var binding : bindings) {
+					prepared.add(new Property(target, property, binding));
+				}
+				continue;
+			}
+
+			bindings = selectBindings(definition, animation, property, template);
+			if (bindings.isEmpty()) {
+				bindings = List.of(new Binding(animation.targetId(), property.type().key(), Blend.OVERRIDE, ValueSource.CURVE, "",
+						-1, 1, 0, "", ""));
+			}
+
+			new PhotonPropertyTarget(target, property.type());
+			boolean discrete = isDiscrete(property.type());
+			for (var binding : bindings) {
+				if (!discrete || binding.blend() == Blend.OVERRIDE) {
+					prepared.add(new Property(target, property, binding));
+				}
+			}
+		}
+
+		return staticDescriptions;
+	}
+
+	private static int countUnusedBindings(FXRuntime runtime, Definition definition, @Nullable Template template,
+	                                       List<Property> properties, boolean staticUsed) {
+		if (definition.bindings().isEmpty()) {
+			return 0;
+		}
+
+		var usedKeys = staticUsed ? template.usedKeys : new HashSet<BindingKey>();
+		if (!staticUsed) {
+			for (var property : properties) {
+				usedKeys.add(new BindingKey(property.target().id(), property.value().type().key()));
+			}
+		}
+		int unused = 0;
 
 		for (var binding : definition.bindings()) {
 			if (!(runtime.objects.get(binding.target()) instanceof FXObject target)) {
 				throw new IllegalArgumentException("命名绑定对象引用失效：" + binding.target());
 			}
 
-			boolean used = staticUsed
-					? template.usedKeys.contains(new BindingKey(binding.target(), binding.property()))
-					: properties.stream().anyMatch(property -> property.target().id().equals(binding.target())
-					&& property.value().type().key().equals(binding.property()));
-
-			if (!used) {
+			if (!usedKeys.contains(new BindingKey(binding.target(), binding.property()))) {
 				boolean known = target.getFXObjectType().animatableProperties(target).stream()
 						.anyMatch(type -> type.key().equals(binding.property()));
 
@@ -164,19 +226,17 @@ public class PhotonNamedPlan {
 			}
 		}
 
-		unusedBindings = unused;
+		return unused;
+	}
 
+	private static double computeAuthoredDuration(Timeline timeline, Definition definition) {
 		double duration = timeline.getDuration();
 
 		for (var marker : definition.markers()) {
 			duration = Math.max(duration, marker.time());
 		}
 
-		authoredDuration = duration == 0 ? PhotonNamedLibrary.DEFAULT_DURATION : duration;
-	}
-
-	public static long trackDecodeCount() {
-		return TRACK_DECODES.get();
+		return duration == 0 ? PhotonNamedLibrary.DEFAULT_DURATION : duration;
 	}
 
 	private static boolean isDiscrete(AnimatedPropertyType type) {
@@ -214,6 +274,7 @@ public class PhotonNamedPlan {
 		for (var track : timeline.leafTracks(false)) {
 			if (!track.mute() && (track instanceof PhotonCallTrack || !(track instanceof AnimationTrack || track instanceof ActivatorTrack
 					|| track instanceof ControlTrack || track instanceof SpeedTrack || track instanceof PhotonChildTrack
+					|| track instanceof PhotonParticleStormTimelineTrack
 					|| track instanceof SignalTrack || track instanceof AudioTrack || track instanceof PostProcessTrack))) {
 				throw new IllegalArgumentException("命名播放尚未支持该轨道：" + track.name());
 			}

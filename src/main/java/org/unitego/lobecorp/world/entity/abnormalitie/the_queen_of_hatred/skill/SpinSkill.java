@@ -2,12 +2,12 @@ package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
@@ -39,14 +39,13 @@ public class SpinSkill extends EntitySkill<TheQueenOfHatred> {
 	}
 
 	@Override
-	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.lockSkillFacing();
-		queen.playActionAnimation(TheQueenOfHatredAnim.SPIN);
+	public boolean usesMeleeControls() {
+		return true;
 	}
 
 	@Override
-	public void onWindupTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
+	public void onWindupStart(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
+		queen.playActionAnimation(TheQueenOfHatredAnim.SPIN);
 	}
 
 	@Override
@@ -65,15 +64,9 @@ public class SpinSkill extends EntitySkill<TheQueenOfHatred> {
 			Vec3 direction = forward.yRot((float) Math.toRadians(FULL_CIRCLE_DEGREES * index / count));
 			Vec3 origin = queen.position().add(0.0, STAR_SPAWN_HEIGHT, 0.0)
 					.add(direction.scale(STAR_SPAWN_OFFSET));
-			var star = new MagicStarProjectile(AbnormalitieEntityTypes.MAGIC_HOMING_STAR.get(), level);
-			star.configure(queen, MagicStarProjectile.StarSize.MEDIUM, MagicStarProjectile.StarVariant.A, origin, direction);
-			level.addFreshEntity(star);
+			MagicStarVirtualEntity.fireQueenStar(level, queen, MagicStarVirtualEntity.Mode.QUEEN_HOMING,
+					MagicStarProjectile.StarSize.MEDIUM, origin, direction);
 		}
-	}
-
-	@Override
-	public void onTick(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
-		queen.restoreSkillFacing();
 	}
 
 	@Override

@@ -63,5 +63,6 @@ public class ItemModelProvider extends ModelProvider {
 		FoodModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		WarpModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
 		SpawnEggModelGenerator.generate(itemModelOutput, itemModels, modelOutput);
+		ContainmentModelGenerator.generate(blockModels, itemModelOutput);
 	}
 }

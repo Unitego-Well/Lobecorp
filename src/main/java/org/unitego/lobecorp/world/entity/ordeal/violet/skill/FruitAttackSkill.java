@@ -32,6 +32,11 @@ public class FruitAttackSkill extends EntitySkill<FruitOfUnderstanding> {
 	}
 
 	@Override
+	public boolean usesMeleeControls() {
+		return true;
+	}
+
+	@Override
 	public boolean prepareAim(FruitOfUnderstanding fruit, EntitySkillRuntime<FruitOfUnderstanding> runtime) {
 		var target = runtime.target(LivingEntity.class);
 		return target != null && EntityFacingUtil.aim(fruit, target.getBoundingBox().getCenter(), false);

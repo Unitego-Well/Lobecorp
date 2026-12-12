@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,8 +18,8 @@ public record ItemOperationResultPayload(long inputId, Result result) implements
 	public static final StreamCodec<RegistryFriendlyByteBuf, ItemOperationResultPayload> STREAM_CODEC = StreamCodec.of(
 			(buffer, value) -> {
 				buffer.writeVarLong(value.inputId);
-				buffer.writeEnum(value.result);
-			}, buffer -> new ItemOperationResultPayload(buffer.readVarLong(), buffer.readEnum(Result.class)));
+				LcWireEnums.ITEM_RESULT.write(buffer, value.result);
+			}, buffer -> new ItemOperationResultPayload(buffer.readVarLong(), LcWireEnums.ITEM_RESULT.read(buffer)));
 
 	public static void send(Player player, long inputId, Result result) {
 		if (player instanceof ServerPlayer server && inputId > 0) {

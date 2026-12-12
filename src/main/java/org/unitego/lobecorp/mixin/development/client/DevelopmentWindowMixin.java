@@ -33,6 +33,12 @@ public abstract class DevelopmentWindowMixin {
 
 	@Unique
 	private DevelopmentWindowPolicy lobecorp$windowPolicy;
+	@Unique
+	private boolean lobecorp$verifyBackground;
+	@Unique
+	private boolean lobecorp$observeFocus;
+	@Unique
+	private boolean lobecorp$lastFocused;
 
 	@Inject(method = "createGlfwWindow", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
 	private static void lobecorp$creationHints(int width, int height, String title, long monitor, GpuBackend backend, CallbackInfoReturnable<Long> cir) {
@@ -59,12 +65,25 @@ public abstract class DevelopmentWindowMixin {
 	private void lobecorp$traceWindowCall(String method) {
 		if (Boolean.getBoolean("lobecorp.developmentWindowTrace")) {
 			LogUtils.getLogger().info("event=window-call method={} actual={}x{} position={},{}", method,
-					width, height, x, y, new Throwable("测试窗口调用来源"));
+					width, height, x, y, new Throwable("Development window call origin"));
 		}
 	}
 
 	@Inject(method = "updateFullscreenIfChanged", at = @At("RETURN"))
 	private void lobecorp$verifyVisible(CallbackInfo ci) {
+		if (lobecorp$verifyBackground) {
+			var handle = ((Window) (Object) this).handle();
+			if (GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_VISIBLE) == GLFW.GLFW_TRUE) {
+				DevelopmentWindowPolicy.verifyBackground(handle);
+				lobecorp$verifyBackground = false;
+				lobecorp$observeFocus = true;
+				lobecorp$lastFocused = focused;
+			}
+		}
+		if (lobecorp$observeFocus && focused != lobecorp$lastFocused) {
+			lobecorp$lastFocused = focused;
+			LogUtils.getLogger().info("event=background-focus focused={} pid={}", focused, ProcessHandle.current().pid());
+		}
 		if (lobecorp$windowPolicy != null) {
 			lobecorp$windowPolicy.verifyVisible(((Window) (Object) this).handle());
 		}
@@ -74,6 +93,7 @@ public abstract class DevelopmentWindowMixin {
 	private void lobecorp$initializeWindow(CallbackInfo ci) {
 		if (!FMLEnvironment.isProduction()) {
 			var window = (Window) (Object) this;
+			lobecorp$verifyBackground = DevelopmentWindowPolicy.backgroundMode();
 			lobecorp$windowPolicy = DevelopmentWindowPolicy.install(window.handle(), window.isFullscreen());
 			if (DevelopmentWindowPolicy.nativeCreated(window.handle())) {
 				try (var stack = MemoryStack.stackPush()) {

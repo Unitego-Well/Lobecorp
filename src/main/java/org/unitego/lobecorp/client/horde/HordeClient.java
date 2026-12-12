@@ -11,11 +11,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
 import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
+import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
+import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
@@ -48,7 +52,7 @@ public class HordeClient {
 		try {
 			id = UUID.fromString(packet.getStringOr("id", ""));
 		} catch (IllegalArgumentException exception) {
-			Lobecorp.LOGGER.warn("忽略无效群体事件标识", exception);
+			Lobecorp.LOGGER.warn("Ignoring invalid horde event ID", exception);
 			return;
 		}
 		try {
@@ -86,7 +90,7 @@ public class HordeClient {
 			event.sequence = sequence;
 		} catch (IllegalArgumentException exception) {
 			requestSnapshot(id);
-			Lobecorp.LOGGER.warn("忽略无效群体事件快照 {}", id, exception);
+			Lobecorp.LOGGER.warn("Ignoring invalid horde event snapshot {}", id, exception);
 		}
 	}
 
@@ -130,7 +134,7 @@ public class HordeClient {
 			}
 		}
 		for (var event : EVENTS.values()) {
-			if (event.ready && !event.failed) {
+			if (event.ready && !event.failed && event.visual != null) {
 				event.updateGaps(targets, members, player);
 			}
 		}
@@ -203,7 +207,7 @@ public class HordeClient {
 		var batches = new ArrayList<Batch>();
 		double range = HordeVisualConfig.rangeBlocks();
 		for (var event : EVENTS.values()) {
-			if (!event.ready || event.failed) {
+			if (!event.ready || event.failed || event.visual == null) {
 				continue;
 			}
 			double now = event.time(partialTick);
@@ -256,7 +260,7 @@ public class HordeClient {
 	/// 读取与 GPU 同源的平滑圆，供粒子候选筛选；不代表实际单位占据。
 	public static boolean ambientGapClear(Vec3 point) {
 		for (var event : EVENTS.values()) {
-			if (!event.ready || event.failed) {
+			if (!event.ready || event.failed || event.visual == null) {
 				continue;
 			}
 			if (!HordeParticleFlow.clear(event.split.circles(), event.origin, point, 0)) {
@@ -320,7 +324,10 @@ public class HordeClient {
 		HordeMeshCache.clear();
 		generation = next;
 		meshSettings = settings;
-		EVENTS.values().forEach(event -> event.failed = false);
+		EVENTS.values().forEach(event -> {
+			event.failed = false;
+			event.resolveVisual();
+		});
 	}
 
 	public static void clear() {
@@ -360,7 +367,7 @@ public class HordeClient {
 		private final HordeRenderClock clock = new HordeRenderClock();
 		public Identifier profile;
 		public HordeRules rules;
-		public HordeVisualDefinition visual;
+		public @Nullable HordeVisualDefinition visual;
 		public HordeRoute.Node[] nodes;
 		public Vec3 origin;
 		public float[] routeData;
@@ -386,6 +393,7 @@ public class HordeClient {
 		public int columns;
 		public boolean ready;
 		public boolean presentationEnabled;
+		public @Nullable Identifier encounter;
 		public int spawnCutoffTicks;
 		public boolean failed;
 		/// 本地显示间距在接收事件头时固定，不参与服务端规则或同步。
@@ -418,6 +426,30 @@ public class HordeClient {
 			return clock.time(level == null ? 0 : level.getGameTime() + partial);
 		}
 
+		private void resolveVisual() {
+			var localProfile = Hordes.profile(profile);
+			var fallback = localProfile == null
+					? Objects.requireNonNullElseGet(Hordes.profile(MidnightCleanupEncounter.ID), MidnightCleanupEncounter::new)
+					: localProfile;
+			var defaults = fallback.visuals();
+			visual = localProfile == null ? unregisteredProfileVisual(profile, defaults) : defaults;
+			var dimensions = fallback.dimensions();
+			lightProbeHeight = dimensions.eyeHeight();
+			entityHeight = dimensions.height();
+		}
+
+		private static HordeVisualDefinition unregisteredProfileVisual(Identifier profile, HordeVisualDefinition fallback) {
+			var models = GeckoLibResources.getBakedModels().cache();
+			var animations = GeckoLibResources.getBakedAnimations().cache().get(profile);
+			var texture = profile.withPath(path -> "geckolib/textures/" + path + ".png");
+			if (models.containsKey(profile) && animations != null && animations.getAnimation(fallback.runAnimation()) != null
+					&& Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()) {
+				return new HordeVisualDefinition(profile, profile, fallback.runAnimation(), texture);
+			}
+
+			return fallback;
+		}
+
 		private void header(CompoundTag tag) {
 			var level = Minecraft.getInstance().level;
 			if (level == null || tag.getIntOr("format", 0) != 2) {
@@ -434,36 +466,30 @@ public class HordeClient {
 					|| nextSpeed <= 0 || nextNodeCount < 2 || nextNodeCount > 8192) {
 				throw new IllegalArgumentException("群体事件线路或速度无效");
 			}
-			var nextVisual = new HordeVisualDefinition(Identifier.parse(tag.getStringOr("model", "")),
-					Identifier.parse(tag.getStringOr("animation", "")), tag.getStringOr("run", "run"),
-					Identifier.parse(tag.getStringOr("texture", "")));
+			var nextProfile = Identifier.parse(tag.getStringOr("profile", ""));
 			if (ready && (nextNodeCount != nodeCount || nextLength != length || !nextRules.equals(rules)
-					|| !nextVisual.equals(visual))) {
-				throw new IllegalArgumentException("固定线路或资源变更必须提供完整快照");
+					|| !nextProfile.equals(profile))) {
+				throw new IllegalArgumentException("固定线路或浪潮定义变更必须提供完整快照");
 			}
 			if (!ready) {
 				rowSpacing = HordeVisualConfig.ROW_SPACING.get();
 				columnSpacing = HordeVisualConfig.COLUMN_SPACING.get();
 			}
-			profile = Identifier.parse(tag.getStringOr("profile", ""));
-			presentationEnabled = tag.getBooleanOr("presentation", false);
+			profile = nextProfile;
+			encounter = HordeInstance.readEncounter(tag, profile);
+			presentationEnabled = encounter != null;
 			spawnCutoffTicks = tag.getIntOr("spawn_cutoff", 0);
 			rules = nextRules;
 			clock.synchronize(tag.getLongOr("tick", 0), level.getGameTime());
 			stop = tag.getLongOr("stop", nextRules.duration());
 			length = nextLength;
 			speed = nextSpeed;
-			lightProbeHeight = (float) tag.getDoubleOr("light_probe_height", 1);
-			entityHeight = (float) tag.getDoubleOr("entity_height", lightProbeHeight);
-			if (!Float.isFinite(entityHeight) || entityHeight <= 0) {
-				throw new IllegalArgumentException("群体实体高度无效");
-			}
 			nodeCount = nextNodeCount;
-			visual = nextVisual;
-			HordeGpuRenderer.requestResources(nextVisual);
 			columns = Math.max(1, (int) Math.floor(rules.width() / columnSpacing()));
 			if (!ready) {
 				prepareOverview(tag.getCompoundOrEmpty("overview"));
+				resolveVisual();
+				HordeGpuRenderer.requestResources(visual);
 			}
 		}
 

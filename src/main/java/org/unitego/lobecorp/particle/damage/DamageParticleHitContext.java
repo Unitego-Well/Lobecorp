@@ -114,7 +114,7 @@ public class DamageParticleHitContext implements AutoCloseable {
 
 		var current = target.lobecorp$getDamageParticleHit();
 		if (current != this) {
-			Lobecorp.LOGGER.warn("伤害命中上下文乱序关闭，已标记失效并保留当前作用域：目标={}，来源={}",
+			Lobecorp.LOGGER.warn("Damage hit context closed out of order and was invalidated; current scope retained: target={}, source={}",
 					target.getUUID(), source);
 		}
 		closed = true;

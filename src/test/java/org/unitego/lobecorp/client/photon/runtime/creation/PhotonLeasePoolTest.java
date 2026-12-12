@@ -9,6 +9,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class PhotonLeasePoolTest {
 	@Test
+	public void alreadyStoppedLeaseStillDrainsAndCanBeReused() {
+		var lifecycle = new FakeLifecycle();
+		var pool = new PhotonLeasePool<>(lifecycle);
+		var first = pool.acquire("fx", Fake::new, Fake::reset);
+		var runtime = first.runtime();
+		lifecycle.stop(runtime, true);
+		pool.releaseStopped(first);
+		assertFalse(first.current());
+		assertEquals(1, runtime.stops);
+		pool.pulse(1, 1);
+		assertEquals(0, pool.statistics().idle());
+		pool.pulse(2, 2);
+		var second = pool.acquire("fx", Fake::new, Fake::reset);
+		assertSame(runtime, second.runtime());
+		pool.release(second, true);
+		assertEquals(2, runtime.stops);
+	}
+
+	@Test
 	public void quarantineRequiresDrainedThenBothRealClocksAndInvalidatesOldLease() {
 		var lifecycle = new FakeLifecycle();
 		var pool = new PhotonLeasePool<>(lifecycle);

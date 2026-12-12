@@ -14,6 +14,8 @@ import net.minecraft.world.level.Level;
 import org.joml.Vector4f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.spawn.SpacetimeRiftRimShape;
+import org.unitego.lobecorp.client.photon.playback.section.SectionedEffectHandle;
+import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
 import org.unitego.lobecorp.mixin.photon.runtime.client.ParticleRuntimeEmissionAccessor;
 import org.unitego.lobecorp.network.tc.SpacetimeRiftPayload;
 
@@ -22,7 +24,8 @@ import java.util.ArrayList;
 /// 分段时钟驱动裂岸开度，粒子模拟和洞内动效始终按游戏刻推进。
 public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 	protected static final Identifier RESOURCE = Lobecorp.id("prototypes/spacetime_rift");
-	private final SpacetimeRiftPayload timing;
+	protected final SectionedEffectHandle sections = new SectionedEffectHandle(() -> runtime, this::sectionState,
+			() -> runtime.destroy(false), () -> { if (runtime != null) runtime.destroy(true); });
 	private final SpacetimeRiftPhases phases;
 	private final long startedAt;
 	private final Vector4f surfaceColor = new Vector4f(1);
@@ -33,25 +36,30 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 
 	protected SpacetimeRiftPlayback(FX definition, Level level, SpacetimeRiftPayload timing, long startedAt) {
 		super(SpacetimeRiftEffect.acquire(definition), level, timing.pos());
-		this.timing = timing;
 		this.startedAt = startedAt;
-		phases = new SpacetimeRiftPhases(timing.openTicks(), timing.holdTicks(), timing.closeTicks());
-		phases.configure(fx.getFxData().timeline());
+		var timeline = fx.getFxData().timeline();
+		var authored = SpacetimeRiftPhases.authored(timeline);
+		phases = timing.usesAssetTiming() ? authored : new SpacetimeRiftPhases(timing.openTicks(), timing.holdTicks(), timing.closeTicks());
+		if (!timing.usesAssetTiming()) {
+			phases.configure(timeline);
+		}
 		setAllowMulti(true);
 	}
 
-	public static void registerPreload() {
-		FXHelper.keepPreloaded(RESOURCE);
+	public static Identifier resource() {
+		return RESOURCE;
 	}
 
-	public static void prepareFirstPlayback() {
-		SpacetimeRiftEffect.prepare(FXHelper.getCachedFX(RESOURCE));
+	public static boolean prepareFirstPlayback() {
+		var definition = FXHelper.getCachedFX(RESOURCE);
+		SpacetimeRiftEffect.prepare(definition);
+		return definition != null;
 	}
 
 	public static void play(Level level, SpacetimeRiftPayload timing) {
 		var definition = FXHelper.getFX(RESOURCE);
 		if (definition == null) {
-			Lobecorp.LOGGER.warn("缺少时空裂缝资源 {}", RESOURCE);
+			Lobecorp.LOGGER.warn("Missing spacetime rift resource {}", RESOURCE);
 			return;
 		}
 		new SpacetimeRiftPlayback(definition, level, timing, level.getGameTime()).start();
@@ -69,7 +77,7 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 			}
 		}
 		if (plane == null) {
-			Lobecorp.LOGGER.warn("时空裂缝资源 {} 缺少裂面发射器", RESOURCE);
+			Lobecorp.LOGGER.warn("Spacetime rift resource {} is missing its rift surface emitter", RESOURCE);
 			return;
 		}
 		super.start();
@@ -91,7 +99,7 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 		surface = (ParticleEmitter) runtime.objects.get(plane.id());
 		material = bindSurfaceMaterial();
 		runtime.timelinePlayer.setClockListener(phases::jumped);
-		double elapsed = Math.clamp(level.getGameTime() - startedAt, 0L, timing.openTicks());
+		double elapsed = Math.clamp(level.getGameTime() - startedAt, 0, phases.openingTicks());
 		if (elapsed > 0) {
 			runtime.timelinePlayer.tick((float) elapsed);
 		}
@@ -124,7 +132,7 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 		var materials = new ArrayList<>(renderer.getMaterials());
 		var authored = materials.getFirst();
 		var instance = (CustomShaderMaterial) authored.getMaterial().copy();
-		instance.setUniformValue("RiftOpeningRate", timing.openTicks() == 0 ? 0 : 26.88f / timing.openTicks());
+		instance.setUniformValue("RiftOpeningRate", phases.openingTicks() == 0 ? 0 : (float) (26.88 / phases.openingTicks()));
 		var slot = new MaterialSetting(instance).setRenderStateSource(authored.getRenderStateSource())
 				.setCull(authored.isCull()).setDepthTest(authored.isDepthTest()).setDepthMask(authored.isDepthMask());
 		slot.setBlend(authored.getBlendMode());
@@ -135,11 +143,22 @@ public class SpacetimeRiftPlayback extends BlockEffectExecutor {
 
 	/// 用服务端结算时的开度进入释放段；粒子依旧按原生寿命收尾。
 	protected void releaseAtOpeningTick(double tick) {
-		if (runtime != null && runtime.sections().release()) {
-			double from = Math.clamp(tick, 0, timing.openTicks());
+		if (sections.canAcceptCommands()) {
+			double from = Math.clamp(tick, 0, phases.openingTicks());
 			runtime.timelinePlayer.setClockListener((ignored, to) -> phases.jumped(from, to));
 			applyTime(from);
+			sections.requestExit();
 		}
+	}
+
+	private PhotonGeoEffect.State sectionState() {
+		if (runtime == null || runtime.isFinished() || !runtime.isTracked()) {
+			return PhotonGeoEffect.State.FINISHED;
+		}
+		if (runtime.isReleasing()) {
+			return PhotonGeoEffect.State.EXITING;
+		}
+		return runtime.isValid() ? PhotonGeoEffect.State.ACTIVE : PhotonGeoEffect.State.DRAINING;
 	}
 
 	private void applyTime(double time) {

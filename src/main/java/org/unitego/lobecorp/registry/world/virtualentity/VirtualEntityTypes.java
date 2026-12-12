@@ -6,12 +6,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.RepelSkill.RepelWaveEffect;
+import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect.QueenHelixBeamEffect;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.effect.QueenStarfallEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.ParadiseSpikeEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponBurstEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponShotEffect;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
@@ -41,6 +43,10 @@ public interface VirtualEntityTypes {
 			register("queen_starfall", () -> new VirtualEntityType<>(QueenStarfallEffect::new, 96));
 	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<RepelWaveEffect>> QUEEN_REPEL =
 			register("queen_repel", () -> new VirtualEntityType<>(RepelWaveEffect::new, 96));
+	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<QueenHelixBeamEffect>> QUEEN_HELIX_BEAM =
+			register("queen_helix_beam", () -> new VirtualEntityType<>(QueenHelixBeamEffect::new, 128));
+	DeferredHolder<VirtualEntityType<?>, VirtualEntityType<MagicStarVirtualEntity>> MAGIC_STAR =
+			register("magic_star", () -> new VirtualEntityType<>(MagicStarVirtualEntity::new, 96));
 
 	private static <T extends VirtualEntity> DeferredHolder<VirtualEntityType<?>, VirtualEntityType<T>> register(
 			String name, Supplier<VirtualEntityType<T>> factory) {

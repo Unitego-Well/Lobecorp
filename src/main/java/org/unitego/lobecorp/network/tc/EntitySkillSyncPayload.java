@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
+import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -8,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -61,14 +61,14 @@ public record EntitySkillSyncPayload(
 					buffer.readVarInt(),
 					buffer.readVarLong(),
 					Identifier.STREAM_CODEC.decode(buffer),
-					Callback.values()[buffer.readVarInt()],
-					EntitySkillRuntime.SkillState.values()[buffer.readVarInt()],
+					LcWireEnums.SKILL_CALLBACK.read(buffer),
+					LcWireEnums.SKILL_STATE.read(buffer),
 					buffer.readVarInt(),
 					buffer.readVarInt(),
 					buffer.readVarInt(),
 					buffer.readBoolean(),
 					buffer.readVarInt(),
-					buffer.readVarInt(),
+					readSourceHand(buffer),
 					buffer.readVarInt(),
 					buffer.readVarLong(),
 					ByteBufCodecs.fromCodecWithRegistries(ItemSkillEntry.CODEC).apply(ByteBufCodecs::optional).decode(buffer),
@@ -83,8 +83,8 @@ public record EntitySkillSyncPayload(
 			buffer.writeVarInt(payload.ownerId);
 			buffer.writeVarLong(payload.runtimeId);
 			Identifier.STREAM_CODEC.encode(buffer, payload.skillId);
-			buffer.writeVarInt(payload.callback.ordinal());
-			buffer.writeVarInt(payload.state.ordinal());
+			LcWireEnums.SKILL_CALLBACK.write(buffer, payload.callback);
+			LcWireEnums.SKILL_STATE.write(buffer, payload.state);
 			buffer.writeVarInt(payload.ticksLeft);
 			buffer.writeVarInt(payload.activeTicks);
 			buffer.writeVarInt(payload.sequenceStage);
@@ -124,7 +124,7 @@ public record EntitySkillSyncPayload(
 				runtime.sequenceStage(),
 				runtime.isSuccessful(),
 				target == null ? NO_TARGET : target.getId(),
-				source == null ? -1 : source.hand().ordinal(),
+				source == null ? -1 : LcWireEnums.HAND.id(source.hand()),
 				source == null ? -1 : BuiltInRegistries.ITEM.getId(source.weapon().asItem()),
 				runtime.inputId(),
 				runtime.skill() instanceof ConfiguredSkill<?> configured ? Optional.ofNullable(configured.entry()) : Optional.empty(),
@@ -160,8 +160,8 @@ public record EntitySkillSyncPayload(
 	@SuppressWarnings("unchecked")
 	private <T extends LivingEntity> void runCallback(T owner, IEntitySkill<?> skill) {
 		if (owner == Minecraft.getInstance().player && sourceHand >= 0
-				&& sourceHand < InteractionHand.values().length && sourceIdentity.isPresent()
-				&& !sourceIdentity.get().equals(owner.getItemInHand(InteractionHand.values()[sourceHand])
+				&& sourceIdentity.isPresent()
+				&& !sourceIdentity.get().equals(owner.getItemInHand(LcWireEnums.HAND.requireId(sourceHand))
 				.get(LcDataComponents.WEAPON_SOURCE_ID))) {
 			return;
 		}
@@ -196,9 +196,9 @@ public record EntitySkillSyncPayload(
 		runtime.setInputId(inputId);
 		runtime.setElapsedTicks(elapsedTicks);
 		runtime.setSequenceStage(sequenceStage);
-		if (sourceHand >= 0 && sourceHand < InteractionHand.values().length
+		if (sourceHand >= 0
 				&& BuiltInRegistries.ITEM.byId(sourceItem) instanceof IEgoWeapon weapon) {
-			var hand = InteractionHand.values()[sourceHand];
+			var hand = LcWireEnums.HAND.requireId(sourceHand);
 			runtime.setWeaponSource(new WeaponSkillSource(
 					weapon, hand, owner.getItemInHand(hand), sourceIdentity.orElse(null)));
 		}
@@ -229,6 +229,14 @@ public record EntitySkillSyncPayload(
 		if (callback == Callback.RECOVERY_END || callback == Callback.CANCEL) {
 			data.active.remove(runtime);
 		}
+	}
+
+	private static int readSourceHand(RegistryFriendlyByteBuf buffer) {
+		int id = buffer.readVarInt();
+		if (id != -1) {
+			LcWireEnums.HAND.requireId(id);
+		}
+		return id;
 	}
 
 	public enum Callback {

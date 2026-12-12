@@ -35,6 +35,8 @@ public class MarkSkill extends EntitySkill<TheQueenOfHatred> {
 				runtime.markSuccessful();
 			}
 		}
+		if (runtime.isSuccessful()) {
+		}
 	}
 
 	@Override

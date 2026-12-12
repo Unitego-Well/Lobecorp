@@ -217,20 +217,15 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 				nodes.add(route.node(index).save());
 			}
 			header = new CompoundTag();
-			header.putInt("format", 1);
+			header.putInt("format", 2);
 			header.putString("dimension", context.level().dimension().identifier().toString());
+			header.putString("profile", MidnightCleanupEncounter.ID.toString());
 			header.put("rules", rules.save());
 			header.putLong("stop", 6000);
 			header.putDouble("length", route.length());
 			header.putDouble("speed", speed);
 			header.putInt("node_count", route.size());
-			var visual = new MidnightCleanupEncounter().visuals();
-			header.putString("model", visual.model().toString());
-			header.putString("animation", visual.animation().toString());
-			header.putString("run", visual.runAnimation());
-			header.putString("texture", visual.texture().toString());
-			header.putDouble("light_probe_height", new MidnightCleanupEncounter().dimensions().eyeHeight());
-			header.putDouble("entity_height", new MidnightCleanupEncounter().dimensions().height());
+			header.put("overview", route.overview(8));
 			baseTick = (long) Math.ceil(route.length() / speed) + 40;
 			header.putLong("tick", baseTick);
 			header.putBoolean("reset", true);
@@ -493,7 +488,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (wardenWorkload != null) {
 			wardenWorkload.audit(context);
 		}
-		BenchSpark.capture(context, "horde-profile.txt");
+		BenchSpark.capture(context, "horde.sparkprofile");
 		advance();
 		if (phaseTicks == 0) {
 			firstFrame = context.frames().sampleCount();
@@ -539,7 +534,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		if (measureComplete) {
 			if (!BenchSpark.saved()) {
 				if (++sparkWaitTicks > LobecorpBenchConfig.sparkSaveTimeoutTicks()) {
-					throw new AssertionError("Spark 未在停止后返回上传链接，不能结束客户端");
+					BenchSpark.requireSaved();
 				}
 				return BenchClientStepResult.CONTINUE;
 			}
@@ -800,7 +795,7 @@ public abstract class HordeRenderScenario implements BenchClientScenario {
 		value.addProperty("horde_player_mode", wardens > 0 ? "spectator" : "fixed");
 		value.addProperty("horde_workload_expected", expectedWorkload());
 		value.addProperty("measure_complete", measureComplete);
-		value.addProperty("spark_artifact", "artifacts/spark/horde-profile.txt");
+		value.addProperty("spark_artifact", "artifacts/spark/horde.sparkprofile");
 		value.addProperty("avoidance_pass_a", passAPath == null ? null : passAPath.toString());
 		value.addProperty("avoidance_pass_b", passBPath == null ? null : passBPath.toString());
 		if (wardenWorkload != null) {

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.registry.animation;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
@@ -24,6 +25,28 @@ public interface EgoWeaponAnimationDefinitions {
 	Identifier PLAYER_MODEL = LcPlayerRig.MODEL_ID;
 	String SUSPENDED_BELL = "suspended_bell";
 	String LIFE_FOR_A_DAREDEVIL = "life_for_a_daredevil";
+	String MIMICRY = "mimicry_weapon";
+	Identifier MIMICRY_ANIMATION = Lobecorp.id("entity/player/mimicry_weapon");
+	LcAnimationDefinitionRef MIMICRY_IDLE = registerHeld("equipment/mimicry_weapon/combat_idle", MIMICRY_ANIMATION, "combat_idle");
+	LcAnimationDefinitionRef MIMICRY_GUARD_START = registerMimicry("guard_start");
+	LcAnimationDefinitionRef MIMICRY_GUARD_HOLD = registerMimicry("guard_hold");
+	LcAnimationDefinitionRef MIMICRY_PUSH = registerMimicry("push");
+	LcAnimationDefinitionRef MIMICRY_COUNTER = registerMimicry("counter");
+	LcAnimationDefinitionRef MIMICRY_COUNTER_FOLLOW_UP = registerMimicry("counter_follow_up");
+	LcAnimationDefinitionRef MIMICRY_HEAVY = registerMimicry("heavy_attack");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_1 = registerMimicry("light_attack_1");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_2 = registerMimicry("light_attack_2");
+	LcAnimationDefinitionRef MIMICRY_LIGHT_3 = registerMimicry("light_attack_3");
+	LcAnimationDefinitionRef MIMICRY_IDLE_LEFT = mirrorMimicry("combat_idle_left", MIMICRY_IDLE);
+	LcAnimationDefinitionRef MIMICRY_GUARD_START_LEFT = mirrorMimicry("guard_start_left", MIMICRY_GUARD_START);
+	LcAnimationDefinitionRef MIMICRY_GUARD_HOLD_LEFT = mirrorMimicry("guard_hold_left", MIMICRY_GUARD_HOLD);
+	LcAnimationDefinitionRef MIMICRY_PUSH_LEFT = mirrorMimicry("push_left", MIMICRY_PUSH);
+	LcAnimationDefinitionRef MIMICRY_COUNTER_LEFT = mirrorMimicry("counter_left", MIMICRY_COUNTER);
+	LcAnimationDefinitionRef MIMICRY_COUNTER_FOLLOW_UP_LEFT = mirrorMimicry("counter_follow_up_left", MIMICRY_COUNTER_FOLLOW_UP);
+	LcAnimationDefinitionRef MIMICRY_HEAVY_LEFT = mirrorMimicry("heavy_attack_left", MIMICRY_HEAVY);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_1_LEFT = mirrorMimicry("light_attack_1_left", MIMICRY_LIGHT_1);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_2_LEFT = mirrorMimicry("light_attack_2_left", MIMICRY_LIGHT_2);
+	LcAnimationDefinitionRef MIMICRY_LIGHT_3_LEFT = mirrorMimicry("light_attack_3_left", MIMICRY_LIGHT_3);
 	String ENTITY_PLAYER_PREFIX = "entity/player/";
 	String EQUIPMENT_PREFIX = "equipment/";
 	/// 爱与恨单次出招固定使用的瞄准俯仰，单位为度。
@@ -96,9 +119,15 @@ public interface EgoWeaponAnimationDefinitions {
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_3 = registerLifeAnimation("3", "attack3", 3, 10);
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_4 = registerLifeAnimation("4", "attack4", 3, 20);
 
-	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = List.of(
-			LIFE_FOR_A_DAREDEVIL_ATTACK_0, LIFE_FOR_A_DAREDEVIL_ATTACK_1, LIFE_FOR_A_DAREDEVIL_ATTACK_2,
-			LIFE_FOR_A_DAREDEVIL_ATTACK_3, LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+	HandedMotion DAREDEVIL_OPENING = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_0);
+	HandedMotion DAREDEVIL_SECOND = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_1);
+	HandedMotion DAREDEVIL_THIRD = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_2);
+	HandedMotion DAREDEVIL_FOURTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_3);
+	HandedMotion DAREDEVIL_FIFTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+	HandedMotion DAREDEVIL_SPECIAL = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_SPECIAL);
+	List<HandedMotion> DAREDEVIL_COMBO = List.of(DAREDEVIL_OPENING, DAREDEVIL_SECOND, DAREDEVIL_THIRD,
+			DAREDEVIL_FOURTH, DAREDEVIL_FIFTH);
+	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = DAREDEVIL_COMBO.stream().map(HandedMotion::right).toList();
 
 	LcAnimationDefinitionRef SUSPENDED_BELL_A1 = registerBellAnimation("a1", Set.of("right_arm"));
 	LcAnimationDefinitionRef SUSPENDED_BELL_A2 = registerBellAnimation("a2", Set.of("right_arm"));
@@ -166,6 +195,18 @@ public interface EgoWeaponAnimationDefinitions {
 						.build());
 	}
 
+	private static LcAnimationDefinitionRef registerMimicry(String clip) {
+		return LcAnimationDefinitions.register(Lobecorp.id("equipment/" + MIMICRY + "/" + clip), () ->
+				LcAnimationDefinition.wrap(PLAYER_MODEL, MIMICRY_ANIMATION, clip)
+						.playerAnimation(weaponPose(PlayerAnimationLayers.ACTION, 1, 2))
+						.build());
+	}
+
+	private static LcAnimationDefinitionRef mirrorMimicry(String clip, LcAnimationDefinitionRef source) {
+		return LcAnimationDefinitions.registerMirrored(Lobecorp.id("equipment/" + MIMICRY + "/" + clip), source,
+				LcAnimationMirrors.PLAYER);
+	}
+
 	private static LcAnimationDefinitionRef registerBellAnimation(String clip, Set<String> bones) {
 		return LcAnimationDefinitions.register(Lobecorp.id("equipment/suspended_bell/player/" + clip), () ->
 				LcAnimationDefinition.wrap(PLAYER_MODEL, Lobecorp.id("entity/player/suspended_bell_player"), clip)
@@ -189,6 +230,11 @@ public interface EgoWeaponAnimationDefinitions {
 						.onStop(LcRootMotion::stopVelocity).build());
 	}
 
+	private static HandedMotion mirrorLifeAnimation(LcAnimationDefinitionRef right) {
+		var left = LcAnimationDefinitions.registerMirrored(right.id().withSuffix("_left"), right, LcAnimationMirrors.PLAYER);
+		return new HandedMotion(right, left);
+	}
+
 	private static LcPlayerAnimationPolicy weaponPose(Identifier layer, int fadeIn, int fadeOut) {
 		return LcPlayerAnimationPolicy.fullOverride()
 				.withLayer(layer)
@@ -196,6 +242,12 @@ public interface EgoWeaponAnimationDefinitions {
 				.withFadeTicks(fadeIn, fadeOut)
 				.withShortestRotationTransitions()
 				.withFirstPersonArms(true);
+	}
+
+	public record HandedMotion(LcAnimationDefinitionRef right, LcAnimationDefinitionRef left) {
+		public LcAnimationDefinitionRef forArm(HumanoidArm arm) {
+			return arm == HumanoidArm.LEFT ? left : right;
+		}
 	}
 
 }

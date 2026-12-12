@@ -28,8 +28,6 @@ public interface SweeperSkills {
 	DeferredHolder<IEntitySkill<?>, ConfiguredSkill<Sweeper>> ATTACK = register(
 			"sweeper_attack", "Normal Attack", "普通攻击",
 			AttackSkill::new, p -> p
-					.locksNavigation()
-					.locksMovement()
 					.windupTicks(6)
 					.durationTicks(0)
 					.recoveryTicks(14)

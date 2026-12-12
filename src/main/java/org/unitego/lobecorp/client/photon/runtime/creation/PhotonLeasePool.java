@@ -51,7 +51,7 @@ public class PhotonLeasePool<T> {
 				if (failure instanceof Error error) {
 					throw error;
 				}
-				Lobecorp.LOGGER.warn("特效池实例重置失败，已丢弃并尝试创建新实例：key={}", key, failure);
+				Lobecorp.LOGGER.warn("Pooled effect reset failed; discarding the instance and attempting to create a replacement: key={}", key, failure);
 				candidate = null;
 			}
 
@@ -88,6 +88,14 @@ public class PhotonLeasePool<T> {
 	}
 
 	public void release(Lease<T> lease, boolean force) {
+		release(lease, value -> lifecycle.stop(value, force));
+	}
+
+	public void releaseStopped(Lease<T> lease) {
+		release(lease, _ -> {});
+	}
+
+	private void release(Lease<T> lease, Consumer<T> stop) {
 		if (lease == null || lease.owner != this || !lease.current()) {
 			return;
 		}
@@ -97,14 +105,14 @@ public class PhotonLeasePool<T> {
 		active.computeIfPresent(slot.key, (_, count) -> count > 1 ? count - 1 : null);
 		boolean reusable;
 		try {
-			lifecycle.stop(slot.value, force);
+			stop.accept(slot.value);
 			reusable = lifecycle.reusable(slot.value);
 		} catch (RuntimeException | Error failure) {
 			discard(slot, failure);
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("特效池停止失败，已丢弃实例：key={}", slot.key, failure);
+			Lobecorp.LOGGER.warn("Failed to stop pooled effect; instance discarded: key={}", slot.key, failure);
 			return;
 		}
 
@@ -121,7 +129,7 @@ public class PhotonLeasePool<T> {
 		if (hostTick < tick || completedFrame < frame) {
 			if (!clockWarning) {
 				clockWarning = true;
-				Lobecorp.LOGGER.warn("忽略特效池倒退时钟：tick={}，frame={}，当前tick={}，当前frame={}",
+				Lobecorp.LOGGER.warn("Ignoring backward clock update in effect pool: tick={}, frame={}, currentTick={}, currentFrame={}",
 						hostTick, completedFrame, tick, frame);
 			}
 			return;
@@ -144,7 +152,7 @@ public class PhotonLeasePool<T> {
 					if (failure instanceof Error error) {
 						throw error;
 					}
-					Lobecorp.LOGGER.warn("特效池排空检查失败，已丢弃实例：key={}", slot.key, failure);
+					Lobecorp.LOGGER.warn("Effect pool drain check failed; instance discarded: key={}", slot.key, failure);
 					continue;
 				}
 
@@ -178,7 +186,7 @@ public class PhotonLeasePool<T> {
 			if (failure instanceof Error error) {
 				throw error;
 			}
-			Lobecorp.LOGGER.warn("特效池回收失败，已丢弃实例：key={}", slot.key, failure);
+			Lobecorp.LOGGER.warn("Failed to return effect to the pool; instance discarded: key={}", slot.key, failure);
 			return;
 		}
 
@@ -237,7 +245,7 @@ public class PhotonLeasePool<T> {
 		}
 
 		if (failure instanceof RuntimeException exception) {
-			Lobecorp.LOGGER.warn("特效池清理失败，已释放全部租约引用", exception);
+			Lobecorp.LOGGER.warn("Effect pool cleanup failed; all lease references released", exception);
 		}
 		if (failure instanceof Error error) {
 			throw error;
@@ -300,7 +308,7 @@ public class PhotonLeasePool<T> {
 				if (failure instanceof Error error) {
 					throw error;
 				}
-				Lobecorp.LOGGER.warn("特效池销毁失败，已移除实例：key={}", slot.key, failure);
+				Lobecorp.LOGGER.warn("Failed to destroy pooled effect; instance removed: key={}", slot.key, failure);
 				return;
 			}
 			if (failure instanceof Error error && !(original instanceof Error)) {

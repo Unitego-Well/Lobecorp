@@ -46,6 +46,26 @@ public class PhotonSpawnScheduleTest {
 	}
 
 	@Test
+	public void rateCarriesFractionAcrossLoopBoundariesAndResetsOnRestart() {
+		var schedule = new PhotonSpawnSchedule();
+		var count = new AtomicInteger();
+		Runnable burst = () -> fail("速率模式不应触发爆发");
+		schedule.advance(0, 1, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		assertEquals(0, count.get());
+		schedule.advance(1, 4, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		assertEquals(2, count.get());
+		schedule.reset();
+		schedule.advance(0, 1, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		assertEquals(2, count.get());
+		schedule.advance(1, 1, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		assertEquals(3, count.get());
+		schedule.advance(2, 1, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		schedule.advance(3, 1, 1, 0, true, Mode.ONE_SHOT, 1, 0, () -> {}, count::addAndGet);
+		schedule.advance(4, 1, 1, 0, true, Mode.RATE, 1, 0.5, burst, count::addAndGet);
+		assertEquals(3, count.get());
+	}
+
+	@Test
 	public void accumulatesRateWithoutInventingDebtAfterWindowEnd() {
 		var schedule = new PhotonSpawnSchedule();
 		var total = new AtomicInteger();

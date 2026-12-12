@@ -11,6 +11,7 @@ import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
+import org.unitego.lobecorp.util.world.ServerLevelUtil;
 
 import java.util.*;
 
@@ -110,10 +111,7 @@ public class LcAttachedItems {
 	}
 
 	public static synchronized void prune(MinecraftServer server) {
-		var active = new ArrayList<Level>();
-		server.getAllLevels().forEach(active::add);
-		LEVELS.keySet().removeIf(level -> level instanceof ServerLevel serverLevel
-				&& serverLevel.getServer() == server && !active.contains(level));
+		ServerLevelUtil.unloadedLevels(server, LEVELS.keySet()).forEach(LcAttachedItems::clear);
 	}
 
 	public static synchronized void clearClientWorlds() {

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.photon.material;
 
 import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.client.photon.material.LazyBuiltinContents;
 
 import java.util.LinkedHashMap;
 import java.util.List;

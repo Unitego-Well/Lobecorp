@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.lowdragmc.photon.client.postfx.runtime.PostEffectStack;
 import com.lowdragmc.photon.client.render.PhotonBufferCache;
+import com.lowdragmc.photon.client.render.PhotonDrawOrder;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState;
 import com.lowdragmc.photon.client.render.PhotonWorldRenderState.DrawJob;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -21,11 +22,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.unitego.lobecorp.util.photon.render.PhotonOcclusionDrawUtil;
-import org.unitego.lobecorp.util.photon.render.PhotonOcclusionUtil;
-import org.unitego.lobecorp.util.photon.render.PhotonViewDepthSortUtil;
+import org.unitego.lobecorp.client.photon.render.PhotonOcclusionUtil;
+import org.unitego.lobecorp.client.photon.render.PhotonViewDepthSortUtil;
 
-import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 @Mixin(PhotonWorldRenderState.class)
 public abstract class PhotonWorldRenderStateMixin {
@@ -42,15 +43,17 @@ public abstract class PhotonWorldRenderStateMixin {
 		PhotonOcclusionDrawUtil.draw(jobs, cache, color, depth);
 	}
 
-	@WrapOperation(method = "lambda$drawRun$0", at = @At(value = "INVOKE",
+	@WrapOperation(method = "lambda$drawRun$1", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/render/PhotonMaterialUniforms;sliceFor(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
 	private static GpuBufferSlice lobecorp$sourceMaterial(RenderType type, Operation<GpuBufferSlice> original) {
 		return original.call(PhotonOcclusionUtil.source(type));
 	}
 
-	@WrapOperation(method = LOBECORP_DRAIN, at = @At(value = "INVOKE", target = "Ljava/util/List;sort(Ljava/util/Comparator;)V"))
-	private static void lobecorp$sortByViewDepth(List<DrawJob> jobs, Comparator<DrawJob> comparator, Operation<Void> original) {
-		original.call(jobs, comparator);
+	@WrapOperation(method = LOBECORP_DRAIN, at = @At(value = "INVOKE",
+			target = "Lcom/lowdragmc/photon/client/render/PhotonDrawOrder;sort(Ljava/util/List;Ljava/util/function/Function;Ljava/util/function/Function;)V"))
+	private static void lobecorp$sortByViewDepth(List<DrawJob> jobs, Function<? super DrawJob, PhotonDrawOrder> order,
+	                                            Function<? super DrawJob, Object> batch, Operation<Void> original) {
+		original.call(jobs, order, batch);
 		PhotonViewDepthSortUtil.reorder(jobs);
 	}
 

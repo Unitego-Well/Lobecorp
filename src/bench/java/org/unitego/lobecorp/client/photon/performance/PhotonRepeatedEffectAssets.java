@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.client.photon.runtime.PhotonGeoEffect;
 import org.unitego.lobecorp.config.photon.PhotonRepeatedEffectConfig;
 import org.unitego.lobecorp.util.photon.compat.PhotonInactiveLegacyFieldUtil;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceInspection;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceInspection;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.registry.world;
 
+import org.unitego.lobecorp.world.containment.PortraitBond;
+import java.util.Optional;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
@@ -12,7 +14,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.conductor.ability.ConductorAbilityState;
 import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
-import org.unitego.lobecorp.network.continuous.ContinuousDamageAttachmentSync;
+import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.particle.text.TextParticleLevelData;
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -35,9 +37,9 @@ import org.unitego.lobecorp.world.item.equipment.weapon.DailyKillState;
 import org.unitego.lobecorp.world.item.equipment.EquipmentSynergyState;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponUseState;
 import org.unitego.lobecorp.world.item.operation.ItemOperationState;
+import org.unitego.lobecorp.world.item.component.curio.PeriodicHealingComponent;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityLevelData;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -63,6 +65,8 @@ public interface LcAttachmentTypes {
 
 	DeferredHolder<AttachmentType<?>, AttachmentType<Long>> HARMONY_SPEED_UNTIL = register(
 			"harmony_speed_until", () -> AttachmentType.builder(() -> 0L).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<PeriodicHealingComponent.State>> CURIO_HEALING = register(
+			"curio_healing", () -> AttachmentType.builder(PeriodicHealingComponent.State::new).build());
 
 	/// 保存剩余时间与冷却，死亡不复制；状态变化显式标脏，倒计时推进不发包。
 	DeferredHolder<AttachmentType<?>, AttachmentType<ContinuousDamageState>> CONTINUOUS_DAMAGE = register(
@@ -169,6 +173,10 @@ public interface LcAttachmentTypes {
 			"horde_participant", () -> AttachmentType.builder(() -> HordeParticipant.EMPTY)
 					.serialize(HordeParticipant.CODEC.fieldOf("participant"))
 					.sync(HordeParticipant.STREAM_CODEC).build());
+
+	DeferredHolder<AttachmentType<?>, AttachmentType<Optional<PortraitBond>>> PORTRAIT_BOND = register(
+			"portrait_bond", () -> AttachmentType.builder(Optional::<PortraitBond>empty)
+					.serialize(PortraitBond.CODEC.optionalFieldOf("bond")).build());
 
 	private static <T> DeferredHolder<AttachmentType<?>, AttachmentType<T>> register(
 			String name, Supplier<AttachmentType<T>> factory) {

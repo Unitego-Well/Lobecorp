@@ -1,6 +1,8 @@
 package org.unitego.lobecorp.util.photon.compat;
 
 import net.minecraft.nbt.*;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 
 import java.io.IOException;
 import java.nio.file.Files;

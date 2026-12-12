@@ -1,38 +1,24 @@
 package org.unitego.lobecorp.world.hitbox;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.network.tc.HitboxCreatePayload;
-import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
-import org.unitego.lobecorp.network.tc.HitboxUpdatePayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /// Level 判断框实例的创建、命中处理、同步和移除入口。
 public final class HitboxManager {
 	/// 单次当前 tick 生命周期。
 	public static final int CURRENT_TICK_DURATION = 1;
-	/// 无来源固定判断框的客户端同步半径。
-	private static final double FIXED_HITBOX_SYNC_RANGE = 64.0;
 
 	private HitboxManager() {
 	}
 
-	/// 创建并立即同步一个非激活实例。
+	/// 创建非激活实例。首次推进时同步调用方已配置的来源、几何与动画绑定。
 	///
 	/// @param template      共享模板
 	/// @param level         所在服务端维度
@@ -43,7 +29,6 @@ public final class HitboxManager {
 	                                    int durationTicks) {
 		var instance = new HitboxInstance(template, level, position, durationTicks);
 		level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).add(instance);
-		send(instance, new HitboxCreatePayload(HitboxSnapshot.of(instance)));
 		return instance;
 	}
 
@@ -76,7 +61,7 @@ public final class HitboxManager {
 		return level.getData(LcAttachmentTypes.HITBOX_LEVEL_DATA).get(id);
 	}
 
-	/// 立即移除实例并向当前观察者发送移除载荷。
+	/// 立即移除服务端实例。
 	///
 	/// @param level 所在服务端维度
 	/// @param id    Level 内实例编号
@@ -88,7 +73,6 @@ public final class HitboxManager {
 		}
 
 		instance.markRemoved();
-		send(instance, new HitboxRemovePayload(id));
 		return true;
 	}
 
@@ -109,9 +93,8 @@ public final class HitboxManager {
 				continue;
 			}
 
-			instance.updateFollowTransform();
-			boolean active = instance.isActive() && !instance.isExhausted() && !instance.reachedTotalMaximum();
-			boolean changed = instance.updatePublishedActive(active);
+			boolean active = instance.prepareWindow();
+			instance.updatePublishedActive(active);
 			if (instance.isActive() && !instance.isExhausted()) {
 				processHits(instance);
 			}
@@ -121,113 +104,26 @@ public final class HitboxManager {
 				continue;
 			}
 
-			if (!instance.clientResolved() || changed) {
-				send(instance, new HitboxUpdatePayload(HitboxSnapshot.of(instance, active)));
-			}
+			instance.markPublished();
 			instance.advanceLifetime();
 		}
+
+		HitboxDebugSync.tick(level);
 	}
 
-	private static void processHits(HitboxInstance instance) {
+	static void processHits(HitboxInstance instance) {
 		if (instance.reachedTotalMaximum()) {
-			handleExhausted(instance);
+			instance.finishHits();
 			return;
 		}
 
-		ServerLevel level = instance.level();
-		var currentPose = HitboxGeometry.Pose.of(instance);
-		var previousPose = instance.isSwept() ? instance.sweepHistory() : null;
-		var samples = instance.sampledSweep();
-		var sweep = HitboxSweep.prepare(previousPose, currentPose, samples, instance.isContinuousSampledSweep());
-		List<Entity> candidates = level.getEntities(instance.source(), sweep.bounds(), instance::accepts);
-		candidates.sort(Comparator.comparingDouble(target -> target.getBoundingBox().getCenter()
-				.distanceToSqr(instance.position())));
-
-		for (Entity target : candidates) {
-			if (!instance.canAttempt(target, level.getGameTime())) {
-				continue;
-			}
-
-			var contact = sweep.contact(target.getBoundingBox());
-			if (contact == null) {
-				continue;
-			}
-
-			if (!hasLineOfSight(instance, target)) {
-				continue;
-			}
-
-			boolean successful = new HitboxEffectContext(level, instance, instance.source(), target, contact).apply();
-			if (!successful) {
-				continue;
-			}
-
-			instance.recordSuccess(target, level.getGameTime());
-			if (instance.reachedTotalMaximum()) {
-				handleExhausted(instance);
+		var query = new HitboxQuery(instance);
+		for (Entity target : query.candidates()) {
+			var contact = query.contact(target);
+			if (contact != null && instance.applyContactAndFinishIfExhausted(contact)) {
 				return;
 			}
 		}
 	}
 
-	private static void handleExhausted(HitboxInstance instance) {
-		instance.exhaust();
-		if (instance.source() == null) {
-			instance.setRemainingTicks(1);
-		}
-	}
-
-	private static boolean hasLineOfSight(HitboxInstance instance, Entity target) {
-		if (instance.lineOfSightMode() == HitboxLineOfSightMode.UNRESTRICTED) {
-			return true;
-		}
-
-		List<Vec3> starts;
-		Entity source = instance.source();
-		if (instance.lineOfSightMode() == HitboxLineOfSightMode.ENTITY_TO_ENTITY && source != null) {
-			starts = samplePoints(source.getBoundingBox());
-		} else {
-			starts = List.of(instance.position());
-		}
-
-		List<Vec3> ends = samplePoints(target.getBoundingBox());
-		var collision = source == null ? CollisionContext.empty() : CollisionContext.of(source);
-		for (Vec3 start : starts) {
-			for (Vec3 end : ends) {
-				HitResult result = instance.level().clip(new ClipContext(start, end,
-						ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, collision));
-				if (result.getType() == HitResult.Type.MISS) {
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-
-	private static List<Vec3> samplePoints(AABB bounds) {
-		Vec3 center = bounds.getCenter();
-		return List.of(
-				center,
-				new Vec3(bounds.minX, center.y, center.z),
-				new Vec3(bounds.maxX, center.y, center.z),
-				new Vec3(center.x, bounds.minY, center.z),
-				new Vec3(center.x, bounds.maxY, center.z),
-				new Vec3(center.x, center.y, bounds.minZ),
-				new Vec3(center.x, center.y, bounds.maxZ)
-		);
-	}
-
-	public static void send(HitboxInstance instance,
-	                        CustomPacketPayload payload) {
-		Entity source = instance.source();
-		if (source != null) {
-			PacketDistributor.sendToPlayersTrackingEntityAndSelf(source, payload);
-			return;
-		}
-
-		Vec3 position = instance.position();
-		PacketDistributor.sendToPlayersNear(instance.level(), null, position.x, position.y, position.z,
-				FIXED_HITBOX_SYNC_RANGE, payload);
-	}
 }

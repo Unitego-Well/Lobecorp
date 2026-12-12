@@ -1,14 +1,16 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.Item;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
@@ -41,8 +43,8 @@ public interface WeaponSkillEffects {
 			case "contact" -> {
 				if (!player.level().isClientSide() && fact.target() instanceof LivingEntity target) {
 					var source = runtime.weaponSource();
-					return EgoWeaponUtil.damage(player, target, source.weapon(),
-							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true);
+					return EgoWeaponUtil.damageOnContact(player, target, source.weapon(),
+							(float) (HandAttackAttributeUtil.damage(player, source.hand()) * amount), true, source.stack(), fact.contact());
 				}
 				return false;
 			}
@@ -60,7 +62,7 @@ public interface WeaponSkillEffects {
 		} else {
 			runtime.setTicksLeft(0);
 			if (!player.level().isClientSide()) {
-				if (runtime.getData(MOVE_LOCK) == null) {
+				if (!runtime.usesMeleeControls() && runtime.getData(MOVE_LOCK) == null) {
 					runtime.setData(MOVE_LOCK, EntityStates.push(player, EntityStateTypes.BLOCK_MOVE_INPUT, true));
 				}
 				if (runtime.getData(SLOT_LOCK) == null) {
@@ -86,9 +88,9 @@ public interface WeaponSkillEffects {
 		if (weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 			EgoWeaponUtil.beginCombat(player, weapon);
 			ContinuousDamages.report(player, DamageActions.ATTACK, "", 1);
-			var plan = weapon.plan(player, HandAttackAttributeUtil.damage(player, source.hand()), source.stack());
-			ranged.shot().shoot(level, player, weapon, source.hand(), plan);
-			level.playSound(null, player.blockPosition(), ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
+			ranged.shoot(level, player, weapon, source.hand(), source.stack(), HandAttackAttributeUtil.damage(player, source.hand()));
+			CombatPresentationPayload.send(level, Kind.RANGED_FIRE, player.blockPosition().getCenter(),
+					Item.getId(source.stack().getItem()));
 			for (var active : EntitySkillUtil.getActiveSkills(player)) {
 				if (active.skill().logic() instanceof WeaponAimSkill && active.weaponSource() != null
 						&& active.weaponSource().hand() == source.hand()) {
@@ -105,7 +107,7 @@ public interface WeaponSkillEffects {
 				entity -> entity instanceof LivingEntity target && EgoWeaponUtil.accepts(player, target, weapon),
 				range * range);
 		if (hit == null) {
-			EgoWeaponUtil.performMelee(player, null, weapon);
+			EgoWeaponUtil.performMelee(player, null, weapon, source.hand(), source.stack());
 		} else {
 			WeaponNativeAttack.run(player, hit.getEntity());
 		}

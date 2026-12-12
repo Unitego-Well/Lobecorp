@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.item.tooltip;
 
+import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup.Provider;
@@ -49,6 +50,51 @@ public class ItemAttributeTooltip implements Consumer<Component> {
 
 	private final List<Component> lines = new ArrayList<>();
 	private final Map<Component, AttributeValue> values = new IdentityHashMap<>();
+
+	public static Multimap<Holder<Attribute>, AttributeModifier> displayModifiers(
+			Multimap<Holder<Attribute>, AttributeModifier> modifiers) {
+		var aliases = new IdentityHashMap<Holder<Attribute>, Holder<Attribute>>();
+		addAttackAlias(modifiers, aliases, Attributes.ATTACK_DAMAGE,
+				HandAttackAttributeUtil.damageAttribute(InteractionHand.MAIN_HAND),
+				HandAttackAttributeUtil.damageAttribute(InteractionHand.OFF_HAND));
+		addAttackAlias(modifiers, aliases, Attributes.ATTACK_SPEED,
+				HandAttackAttributeUtil.speedAttribute(InteractionHand.MAIN_HAND),
+				HandAttackAttributeUtil.speedAttribute(InteractionHand.OFF_HAND));
+		if (aliases.isEmpty()) {
+			return modifiers;
+		}
+
+		var display = LinkedListMultimap.<Holder<Attribute>, AttributeModifier>create();
+		modifiers.forEach((attribute, modifier) -> display.put(aliases.getOrDefault(attribute, attribute), modifier));
+		return display;
+	}
+
+	private static void addAttackAlias(Multimap<Holder<Attribute>, AttributeModifier> modifiers,
+	                                   Map<Holder<Attribute>, Holder<Attribute>> aliases,
+	                                   Holder<Attribute> vanilla, Holder<Attribute> main, Holder<Attribute> off) {
+		var baseId = vanilla.value().getBaseId();
+		Holder<Attribute> hand = null;
+		for (var attribute : modifiers.keySet()) {
+			var type = attribute.value();
+			if (type == vanilla.value()) {
+				return;
+			}
+			if (main.isBound() && type == main.value() || off.isBound() && type == off.value()) {
+				if (hand != null) {
+					return;
+				}
+				hand = attribute;
+			}
+		}
+		if (hand == null) {
+			return;
+		}
+
+		if (modifiers.get(hand).stream().anyMatch(modifier -> modifier.operation() == Operation.ADD_VALUE
+				&& modifier.id().equals(baseId))) {
+			aliases.put(hand, vanilla);
+		}
+	}
 
 	private static Map<String, EquipmentSlotGroup> equipmentHeaders() {
 		var headers = new HashMap<String, EquipmentSlotGroup>();

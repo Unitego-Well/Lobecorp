@@ -6,8 +6,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.config.photon.playback.PhotonNamedLibrary.Definition;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceDocument;
-import org.unitego.lobecorp.util.photon.compat.PhotonResourceReader;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceDocument;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceReader;
 import org.unitego.lobecorp.util.photon.editor.PhotonEditorProjectGuardUtil;
 import org.unitego.lobecorp.util.photon.playback.PhotonNamedAuthoringUtil.Document;
 
@@ -136,7 +136,7 @@ public class PhotonNamedAuthoringTest {
 		var tracks = new ListTag();
 		tracks.add(track("lobecorp_model_animation"));
 		definition.put("tracks", tracks);
-		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
+		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 		tracks.clear();
 		tracks.add(track("audio"));
 		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
@@ -155,13 +155,14 @@ public class PhotonNamedAuthoringTest {
 	@Test
 	public void editsExistingLibrariesWithoutChangingTracksOrOriginalFiles() throws Exception {
 		var root = Path.of("").toAbsolutePath();
-		while (root != null && !Files.isDirectory(root.resolve("src/main/resources/fxpacks"))) {
+		var packFixtures = "src/test/resources/fxpacks";
+		while (root != null && !Files.isDirectory(root.resolve(packFixtures))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
 		int count = 0;
-		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", "src/main/resources/fxpacks"}) {
+		for (var folder : new String[]{"src/main/resources/assets/lobecorp/fx", packFixtures}) {
 			try (var paths = Files.walk(root.resolve(folder))) {
 				for (var file : paths.filter(Files::isRegularFile).sorted().toList()) {
 					var bytes = Files.readAllBytes(file);

@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.unitego.lobecorp.conductor.config.ConductorRules;
+import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.network.tc.ConductorSnapshotPayload;
 import org.unitego.lobecorp.registry.conductor.ConductorTicketControllers;
@@ -32,8 +32,13 @@ public class ConductorChunkLoading {
 
 	public static void update(MinecraftServer server, ConductorData data) {
 		Map<UUID, Location> active = data.runtime.tickets;
+		var units = data.units();
+		if (units.isEmpty() && active.isEmpty()) {
+			return;
+		}
+
 		Map<UUID, Location> wanted = new HashMap<>();
-		for (Map.Entry<String, ConductorData.Unit> entry : data.units().entrySet()) {
+		for (Map.Entry<String, ConductorData.Unit> entry : units.entrySet()) {
 			UUID uuid = UUID.fromString(entry.getKey());
 			ConductorData.Unit unit = entry.getValue();
 			ServerLevel level = level(server, unit.dimension());
@@ -44,6 +49,10 @@ public class ConductorChunkLoading {
 			Entity entity = level.getEntity(uuid);
 			if (entity == null) {
 				for (ServerLevel candidate : server.getAllLevels()) {
+					if (candidate == level) {
+						continue;
+					}
+
 					entity = candidate.getEntity(uuid);
 					if (entity != null) {
 						break;
@@ -59,8 +68,7 @@ public class ConductorChunkLoading {
 				unit = data.unit(uuid);
 			}
 
-			ConductorData.Team team = data.team(unit.team());
-			if (team != null && team.forceLoad()) {
+			if (data.forceLoadsChunks(unit.team())) {
 				wanted.put(uuid, new Location(unit.dimension(), unit.chunkX(), unit.chunkZ()));
 			}
 		}

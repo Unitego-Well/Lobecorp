@@ -4,12 +4,10 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -18,6 +16,7 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -30,25 +29,32 @@ public class DamageParticles {
 	@SuppressWarnings("resource")
 	public static void onDamage(LivingDamageEvent.Post event) {
 		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
-		if (context != null && (context.hasSoulChannel() || !context.hasHealthFeedback(event.getEntity())
-				|| context.hasPendingHealing())) {
+		if (event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
+			if (context != null && context.healthLoss() > 0) {
+				send(event.getEntity(), event.getSource(), context.healthLoss(), DamageParticlePayload.DAMAGE,
+						LcDamageType.THE_SOUL);
+			}
+			return;
+		}
+
+		if (context != null && (context.resourceOnly() || context.hasPendingHealing())) {
 			return;
 		}
 
 		send(event.getEntity(), event.getSource(), healthAndAbsorption(event), DamageParticlePayload.DAMAGE,
-				context == null ? null : context.healthFeedbackType());
+				context == null ? null : context.color());
 	}
 
-	public static void soulHit(LivingEntity entity, DamageSource source, @Nullable LcDamageType healthChannel,
-	                           float healthLoss, float soulChange, boolean recoveredHealth) {
+	public static void soulHit(LivingEntity entity, DamageSource source,
+	                           float healthLoss, float soulChange, boolean showZeroDamage) {
 		if (soulChange != 0.0F) {
 			int kind = soulChange > 0.0F ? DamageParticlePayload.RECOVERY_SOUL : DamageParticlePayload.DAMAGE_SOUL;
 			send(entity, source, Math.abs(soulChange), kind, LcDamageType.THE_SOUL);
 		}
 
 		if (healthLoss > 0.0F) {
-			send(entity, source, healthLoss, DamageParticlePayload.DAMAGE, healthChannel);
-		} else if (soulChange == 0.0F && !recoveredHealth) {
+			send(entity, source, healthLoss, DamageParticlePayload.DAMAGE, LcDamageType.THE_SOUL);
+		} else if (soulChange == 0.0F && showZeroDamage) {
 			send(entity, source, 0.0F, DamageParticlePayload.DAMAGE_SOUL, LcDamageType.THE_SOUL);
 		}
 	}
@@ -93,23 +99,12 @@ public class DamageParticles {
 		var displayChannel = channel == null ? channel(source) : channel;
 		var payload = new DamageParticlePayload(level.dimension(), target.getUUID(), attacker,
 				damageType, position, amount, target.getMaxHealth(), hit.melee(), kind,
-				displayChannel == null ? -1 : displayChannel.ordinal(), level.getGameTime());
+				displayChannel == null ? LcDamageType.NO_CHANNEL : displayChannel.wireId(), level.getGameTime());
 		PacketDistributor.sendToPlayersNear(level, null, position.x, position.y, position.z, SYNC_RANGE, payload);
 	}
 
 	private static @Nullable LcDamageType channel(DamageSource source) {
-		if (source.is(LcDamageType.EROSION.getTag())) {
-			return LcDamageType.EROSION;
-		}
-
-		for (var type : LcDamageType.values()) {
-			if (source.is(type.getTag())) {
-				return type;
-			}
-		}
-
-		return source.is(DamageTypeTags.BYPASSES_ARMOR) && !source.is(Tags.DamageTypes.IS_PHYSICAL)
-				? null : LcDamageType.PHYSICS;
+		return LcDamageType.resolve(source);
 	}
 
 	/// 为自定义命中传入碰撞点和近战语义；作用域覆盖同步伤害调用，并在所有退出路径释放。

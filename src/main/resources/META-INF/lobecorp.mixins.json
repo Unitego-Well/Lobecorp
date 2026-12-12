@@ -64,6 +64,7 @@
 		"minecraft.client.CloudRendererMixin",
 		"minecraft.client.TranslationClientLanguageMixin",
 		"minecraft.client.TranslationLanguageManagerMixin",
+		"minecraft.client.SubWindowPositionMixin",
 		"development.client.DevelopmentWindowMixin",
 		"development.client.DevelopmentThrottleMixin",
 		"development.client.DevelopmentPauseMixin",

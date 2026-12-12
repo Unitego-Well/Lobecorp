@@ -2,7 +2,7 @@
 
 本文记录 M4、M5 和收容占位内容的操作与结算契约。玩法规划见[异想体管理与收容系统策划案](../../design/containment/abnormality-management-system.md)。
 
-以下内容针对原宿主。独立 `Containment` 的玩家与员工站点、四类互动、工具方案和指挥家面板见[独立收容站点](../../architecture/independent-mods.md#独立收容站点)。两套服务不会同时注册。原存档、互锁门组与专属技能不可按独立版流程直接迁移。
+以下内容针对原宿主。独立 `Containment` 的门组、员工站点、工具方案、俯视指挥和旧设施导入见[独立收容站点](../../architecture/independent-mods.md#独立收容站点)。两套服务不会同时注册。旧存档仅支持部分状态导入，应在备份副本上验证。
 
 ## 绑定与开班
 

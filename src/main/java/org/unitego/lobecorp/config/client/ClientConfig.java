@@ -13,6 +13,9 @@ public class ClientConfig {
 	public static final ModConfigSpec.BooleanValue MERGE_ATTRIBUTE_TOOLTIPS = BUILDER
 			.translation(ClientConfigTranslationKeys.MERGE_ATTRIBUTE_TOOLTIPS)
 			.define("mergeAttributeTooltips", true);
+	public static final ModConfigSpec.EnumValue<QueenCalloutPlacement> QUEEN_CALLOUT_PLACEMENT = BUILDER
+			.translation(ClientConfigTranslationKeys.QUEEN_CALLOUT_PLACEMENT)
+			.defineEnum("queenCalloutPlacement", QueenCalloutPlacement.FREE);
 
 	/// 调用方在同一监视器内完成整组定义，防止并行类初始化交错push/pop。
 	public static ModConfigSpec.Builder section(String key, String translationKey) {

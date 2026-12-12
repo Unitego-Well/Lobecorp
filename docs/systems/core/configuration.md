@@ -11,6 +11,7 @@ Lobecorp仅注册一个CLIENT与一个SERVER ModConfig。ClientConfig管理lobec
 ## 客户端
 
 - 根corpseBatch：批量绘制冻结尸体，默认true，供CorpseBatchRenderer使用。
+- 根 `queenCalloutPlacement`：[憎恶女皇台词显示方式](../../sub-windows.md#憎恶女皇台词)，默认 `FREE`（自由溢出），可切换 `FIT`（完整显示）。
 - events/midnight_cleanup/wave：浪潮启用。
   - display：数量、范围、Iris、动画/片距离、rowSpacing、columnSpacing。
   - sound：聚合清道夫七类音效；sound/soundVoices沿用，soundRange=256、soundMaxActive基础值4（当前按数量×3及频率×10得到逻辑并发120）；eventShake/landingShake默认true，eventShakeRange=64、landingShakeRange=24、shakeStrength=1。声音和震动分别可关闭，真实落地震动不要求存在浪潮。完整频率/距离及未验收边界见音效契约（历史引用：`docs/systems/encounters/sweeper-sounds.md#2026-11-07-接入契约`；本检出无此章节）。

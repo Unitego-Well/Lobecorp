@@ -1,22 +1,28 @@
 package org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred;
 
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.resources.VanillaClientListeners;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.particle.text.TextParticle;
+import org.unitego.lobecorp.api.client.window.SubWindowLayer;
+import org.unitego.lobecorp.api.client.window.SubWindowOptions;
+import org.unitego.lobecorp.api.client.window.SubWindowRenderContext.Frame;
+import org.unitego.lobecorp.api.client.window.WindowRect;
 import org.unitego.lobecorp.client.particle.text.TextParticleClient;
-import org.unitego.lobecorp.particle.text.TextGlyphAnimation;
-import org.unitego.lobecorp.particle.text.TextGlyphKeyframe;
-import org.unitego.lobecorp.particle.text.TextParticleSnapshot;
-import org.unitego.lobecorp.particle.text.TextRevealMode;
+import org.unitego.lobecorp.client.particle.text.TextParticleLayout;
+import org.unitego.lobecorp.client.window.SubWindowManager;
+import org.unitego.lobecorp.config.client.ClientConfig;
+import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
+import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 import org.unitego.lobecorp.text.TextEffects;
 import org.unitego.lobecorp.text.TextLayer;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
@@ -27,22 +33,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.UUID;
 
-public class QueenCalloutPlayback {
+public final class QueenCalloutPlayback implements SubWindowLayer {
 	private static final int DEFAULT_DURATION_TICKS = 80;
 	private static final int PRIORITY_DURATION_TICKS = 110;
 	private static final int MAX_CONCURRENT_CALLOUTS = 7;
-
-	private static final float PHASE_ONE_TEXT_SIZE = 0.65F;
-	private static final float PHASE_TWO_TEXT_SIZE = 0.78F;
-	private static final float PHASE_THREE_TEXT_SIZE = 0.92F;
-	private static final float PHASE_ONE_MAJOR_SIZE = 1.10F;
-	private static final float PHASE_TWO_MAJOR_SIZE = 1.22F;
-	private static final float PHASE_THREE_MAJOR_SIZE = 1.32F;
 
 	private static final int PHASE_ONE_COLOR = 0xFFFFC4EC;
 	private static final int PHASE_ONE_OUTLINE = 0xFF3A0D2E;
@@ -51,41 +50,64 @@ public class QueenCalloutPlayback {
 	private static final int PHASE_THREE_COLOR = 0xFFE6192E;
 	private static final int PHASE_THREE_OUTLINE = 0xFF140004;
 
-	private static final TextGlyphAnimation PHASE_ONE_ANIMATION = new TextGlyphAnimation(List.of(
-			new TextGlyphKeyframe(0, Vec3.ZERO, new Vec3(0.35, 0.35, 0.35)),
-			new TextGlyphKeyframe(6, Vec3.ZERO, new Vec3(1.06, 1.06, 1.06)),
-			new TextGlyphKeyframe(10, Vec3.ZERO, new Vec3(1.0, 1.0, 1.0))
-	), false);
-
-	private static final TextGlyphAnimation PHASE_TWO_ANIMATION = new TextGlyphAnimation(List.of(
-			new TextGlyphKeyframe(0, new Vec3(0.0, 0.0, -4.0), new Vec3(1.0, 1.0, 1.0)),
-			new TextGlyphKeyframe(3, new Vec3(0.0, 0.0, 4.0), new Vec3(1.07, 0.95, 1.0)),
-			new TextGlyphKeyframe(6, new Vec3(0.0, 0.0, -4.0), new Vec3(1.0, 1.0, 1.0))
-	), true);
-
-	private static final TextGlyphAnimation PHASE_THREE_ANIMATION = new TextGlyphAnimation(List.of(
-			new TextGlyphKeyframe(0, new Vec3(0.0, 0.0, -7.5), new Vec3(1.1, 0.9, 1.0)),
-			new TextGlyphKeyframe(2, new Vec3(0.0, 0.0, 7.5), new Vec3(0.9, 1.14, 1.0)),
-			new TextGlyphKeyframe(4, new Vec3(0.0, 0.0, -7.5), new Vec3(1.1, 0.9, 1.0))
-	), true);
-
 	private static final Codec<Map<String, List<String>>> POOLS_CODEC = Codec.unboundedMap(Codec.STRING, Codec.STRING.listOf());
 	private static final Map<TheQueenOfHatred, QueenCalloutPlayback> ACTIVE = new IdentityHashMap<>();
 	private static final Random RANDOM = new Random();
 	private static Map<String, List<String>> pools = Map.of();
+	private static final CalloutEvent[] WARMUP = {CalloutEvent.ENGAGE, CalloutEvent.PHASE_TWO_TRANSITION,
+			CalloutEvent.PHASE_THREE_TRANSITION};
+	private static final int CACHE_LIMIT = 32;
+	private static final LinkedHashMap<Phrase, QueenCalloutRenderer.Line> TEMPLATES = new LinkedHashMap<>();
+	private static Language language;
+	private static long layoutEpoch;
+	private static boolean unicode;
+	private static boolean japanese;
+	private static int guiWidth;
+	private static int guiHeight;
+	private static SubWindowOptions area;
 
+	private final TheQueenOfHatred queen;
 	private final List<ActiveCallout> activeCallouts = new ArrayList<>();
-	private int slotCursor;
+	private final QueenCalloutRenderer renderer = new QueenCalloutRenderer();
+	private double angle = RANDOM.nextDouble(Math.TAU);
+	private boolean dirty = true;
+	private boolean changed;
+	private double lastTime;
+	private QueenCalloutPlacement placement = QueenCalloutPlacement.FREE;
+	private QueenCalloutRenderer.Canvas previous;
+
+	private QueenCalloutPlayback(TheQueenOfHatred queen) {
+		this.queen = queen;
+	}
 
 	public static void registerReload(AddClientReloadListenersEvent event) {
-		event.addListener(Lobecorp.id("queen_callout_pools"), (ResourceManagerReloadListener) manager -> {
+		var reload = Lobecorp.id("queen_callout_pools");
+		event.addListener(reload, (ResourceManagerReloadListener) manager -> {
 			try (var reader = manager.openAsReader(TheQueenOfHatredCallouts.POOLS_FILE)) {
 				pools = POOLS_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
 			} catch (IOException | RuntimeException exception) {
 				Lobecorp.LOGGER.warn("Failed to load Queen of Hatred callout pools", exception);
 			}
 			clear();
+			TEMPLATES.clear();
+			try {
+				var client = Minecraft.getInstance();
+				refreshFonts(client);
+				updateArea(client);
+				SubWindowManager.prepareBackend();
+				for (var style : WARMUP) {
+					var keys = pools.getOrDefault(style.serializedName(), List.of());
+					for (int index = 0; index < Math.min(keys.size(), CACHE_LIMIT / WARMUP.length); index++) {
+						new Phrase(style.stylePhase(TheQueenOfHatred.PHASE_ONE), keys.get(index), true).template();
+					}
+				}
+			} catch (RuntimeException failure) {
+				Lobecorp.LOGGER.warn("Cannot prepare queen callouts during reload", failure);
+			}
 		});
+		event.addDependency(TextParticleRegistration.RELOAD_ID, reload);
+		event.addDependency(VanillaClientListeners.SHADERS, reload);
+		event.addDependency(Lobecorp.id("text_shader_stack"), reload);
 	}
 
 	public static void play(Player player, int entityId, int poolId) {
@@ -106,27 +128,24 @@ public class QueenCalloutPlayback {
 		Collections.shuffle(pool, RANDOM);
 		int count = Math.min(event.volleyCount(), pool.size());
 		boolean major = event.major() || CalloutEvent.isPriorityPool(poolId);
-		var playback = ACTIVE.computeIfAbsent(queen, _ -> new QueenCalloutPlayback());
+		var playback = ACTIVE.computeIfAbsent(queen, QueenCalloutPlayback::new);
+		int phase = event.stylePhase(queen.getPhase());
+		double spawnDistance = player.distanceTo(queen);
 		for (int index = 0; index < count; index++) {
-			playback.spawnSingle(level, queen, event, pool.get(index), major, index, count);
+			playback.spawnSingle(level.getGameTime(), phase, pool.get(index), major, spawnDistance);
 		}
 	}
 
-	private void spawnSingle(ClientLevel level, TheQueenOfHatred queen, CalloutEvent event, String translationKey,
-	                         boolean major, int volleyIndex, int volleyCount) {
-		while (activeCallouts.size() >= MAX_CONCURRENT_CALLOUTS) {
-			ActiveCallout oldest = activeCallouts.removeFirst();
-			oldest.particle.remove();
-		}
+	private void spawnSingle(long gameTime, int phase, String translationKey, boolean major, double spawnDistance) {
+		dirty = true;
+		if (activeCallouts.size() >= MAX_CONCURRENT_CALLOUTS) activeCallouts.removeFirst();
+		var motion = QueenCalloutMotion.create(RANDOM, angle, phase, spawnDistance);
+		angle = (angle + Math.PI * (3 - Math.sqrt(5))) % Math.TAU;
+		int duration = major ? PRIORITY_DURATION_TICKS : DEFAULT_DURATION_TICKS;
+		activeCallouts.add(new ActiveCallout(new Phrase(phase, translationKey, major), motion, gameTime, duration));
+	}
 
-		int phase = event.stylePhase(queen.getPhase());
-		float baseSize = switch (phase) {
-			case TheQueenOfHatred.PHASE_TWO -> major ? PHASE_TWO_MAJOR_SIZE : PHASE_TWO_TEXT_SIZE;
-			case TheQueenOfHatred.PHASE_THREE -> major ? PHASE_THREE_MAJOR_SIZE : PHASE_THREE_TEXT_SIZE;
-			default -> major ? PHASE_ONE_MAJOR_SIZE : PHASE_ONE_TEXT_SIZE;
-		};
-		float size = volleyIndex == 0 ? baseSize : baseSize * 0.84F;
-
+	private static Component styledText(int phase, String translationKey, boolean major) {
 		int textColor = switch (phase) {
 			case TheQueenOfHatred.PHASE_TWO -> PHASE_TWO_COLOR;
 			case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_COLOR;
@@ -138,33 +157,8 @@ public class QueenCalloutPlayback {
 			default -> PHASE_ONE_OUTLINE;
 		};
 
-		int slot = (slotCursor++) % 6;
-		double angle = Math.toRadians(slot * 60.0 + volleyIndex * (360.0 / Math.max(1, volleyCount))
-				+ RANDOM.nextDouble() * 28.0);
-		double radius = major ? 3.2 + volleyIndex * 0.9 : 2.4 + RANDOM.nextDouble() * 2.6;
-		double heightOffset = queen.getBbHeight() + 1.4 + (slot % 3) * 1.15 + volleyIndex * 0.95;
-		Vec3 spawnPos = queen.position().add(Math.cos(angle) * radius, heightOffset, Math.sin(angle) * radius);
-
 		Component component = Component.translatable(translationKey).withStyle(style -> style.withColor(textColor).withBold(major));
-		var styled = TextEffects.layers(component, new TextLayer.Outline(outlineColor & 0xffffff, true));
-		var rotation = new Vec3(0, 0, RANDOM.nextFloat() * 90.0F - 45.0F);
-		var reveal = switch (phase) {
-			case TheQueenOfHatred.PHASE_TWO -> TextRevealMode.CENTER_OUT;
-			case TheQueenOfHatred.PHASE_THREE -> TextRevealMode.DIRECT;
-			default -> TextRevealMode.LEFT_TO_RIGHT;
-		};
-		var animation = switch (phase) {
-			case TheQueenOfHatred.PHASE_TWO -> PHASE_TWO_ANIMATION;
-			case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_ANIMATION;
-			default -> PHASE_ONE_ANIMATION;
-		};
-
-		long gameTime = level.getGameTime();
-		var snapshot = new TextParticleSnapshot(UUID.randomUUID(), 0, gameTime, styled, spawnPos, rotation, size,
-				reveal, 1, animation, Map.of(), 0xff181820, true, 5, true);
-		var particle = TextParticleClient.spawnLocal(level, snapshot);
-		int duration = major ? PRIORITY_DURATION_TICKS : DEFAULT_DURATION_TICKS;
-		activeCallouts.add(new ActiveCallout(particle, gameTime + duration));
+		return TextEffects.layers(component, new TextLayer.Outline(outlineColor & 0xffffff, true));
 	}
 
 	public static void tick() {
@@ -175,42 +169,126 @@ public class QueenCalloutPlayback {
 			var queen = entry.getKey();
 			var playback = entry.getValue();
 			if (level == null || queen.level() != level || level.getEntity(queen.getId()) != queen || !queen.isAlive()) {
-				playback.removeParticles();
+				playback.close();
 				iterator.remove();
 			} else {
-				playback.expire(level.getGameTime());
+				long now = level.getGameTime();
+				playback.dirty |= playback.activeCallouts.removeIf(line -> now - line.started >= line.duration);
+				if (playback.activeCallouts.isEmpty()) playback.renderer.hide();
 			}
 		}
 	}
 
-	private void expire(long gameTime) {
-		activeCallouts.removeIf(callout -> {
-			if (gameTime >= callout.expireGameTime) {
-				callout.particle.remove();
+	private static void refreshFonts(Minecraft client) {
+		if (language != Language.getInstance() || layoutEpoch != TextParticleClient.layoutEpoch()
+				|| unicode != client.options.forceUnicodeFont().get() || japanese != client.options.japaneseGlyphVariants().get()) {
+			language = Language.getInstance();
+			layoutEpoch = TextParticleClient.layoutEpoch();
+			unicode = client.options.forceUnicodeFont().get();
+			japanese = client.options.japaneseGlyphVariants().get();
+			TEMPLATES.clear();
+			for (var playback : ACTIVE.values()) {
+				playback.dirty = true;
+				for (var line : playback.activeCallouts) line.layout = null;
 			}
-			return !callout.particle.isAlive();
-		});
+		}
+	}
+
+	private static void updateArea(Minecraft client) {
+		var main = client.getWindow();
+		int width = main.getGuiScaledWidth();
+		int height = main.getGuiScaledHeight();
+		if (guiWidth == width && guiHeight == height) return;
+		area = width > 0 && height > 0 ? QueenCalloutRenderer.area(width, height) : null;
+		guiWidth = width;
+		guiHeight = height;
+	}
+
+	public static void syncWindows() {
+		if (ACTIVE.isEmpty()) return;
+		var client = Minecraft.getInstance();
+		refreshFonts(client);
+		updateArea(client);
+		if (area == null) return;
+		var placement = ClientConfig.QUEEN_CALLOUT_PLACEMENT.get();
+		for (var playback : ACTIVE.values()) {
+			playback.placement = placement;
+			if (!playback.activeCallouts.isEmpty()) playback.renderer.show(area, playback);
+		}
+	}
+
+	@Override
+	public boolean extendToWorkArea() {
+		return placement == QueenCalloutPlacement.FREE;
+	}
+
+	@Override
+	public WindowRect prepare(Frame frame, WindowRect game, WindowRect area) {
+		var client = Minecraft.getInstance();
+		if (client.player == null || client.level != queen.level() || !queen.isAlive()) {
+			dirty = true;
+			renderer.reset();
+			return WindowRect.EMPTY;
+		}
+		var canvas = new QueenCalloutRenderer.Canvas(area, game, frame.guiScale(), placement);
+		double time = client.level.getGameTime() + (double) frame.partialTick();
+		changed = dirty || time != lastTime || !canvas.equals(previous);
+		if (!changed) return renderer.overflow();
+		dirty = false;
+		lastTime = time;
+		previous = canvas;
+		renderer.reset();
+		for (var line : activeCallouts) {
+			if (line.layout == null) line.layout = line.phrase.template().instantiate();
+			renderer.add(canvas, line.layout, line.motion, time - line.started, line.duration);
+		}
+		return renderer.overflow();
+	}
+
+	@Override
+	public boolean changed() {
+		return changed;
+	}
+
+	@Override
+	public void draw(RenderTarget target, WindowRect viewport, boolean overflow) {
+		renderer.flush(target, viewport, overflow);
 	}
 
 	public static void clear() {
-		ACTIVE.values().forEach(QueenCalloutPlayback::removeParticles);
+		ACTIVE.values().forEach(QueenCalloutPlayback::close);
 		ACTIVE.clear();
 	}
 
-	private void removeParticles() {
-		for (ActiveCallout callout : activeCallouts) {
-			callout.particle.remove();
-		}
+	private void close() {
+		renderer.close();
 		activeCallouts.clear();
 	}
 
-	private static final class ActiveCallout {
-		private final TextParticle particle;
-		private final long expireGameTime;
+	private record Phrase(int phase, String key, boolean major) {
+		QueenCalloutRenderer.Line template() {
+			var template = TEMPLATES.get(this);
+			if (template != null) return template;
+			var text = styledText(phase, key, major);
+			template = QueenCalloutRenderer.prepare(TextParticleLayout.create(Minecraft.getInstance().font, text, 0));
+			if (TEMPLATES.size() >= CACHE_LIMIT) TEMPLATES.pollFirstEntry();
+			TEMPLATES.put(this, template);
+			return template;
+		}
+	}
 
-		private ActiveCallout(TextParticle particle, long expireGameTime) {
-			this.particle = particle;
-			this.expireGameTime = expireGameTime;
+	private static final class ActiveCallout {
+		private final Phrase phrase;
+		private final QueenCalloutMotion motion;
+		private final long started;
+		private final int duration;
+		private QueenCalloutRenderer.Line layout;
+
+		private ActiveCallout(Phrase phrase, QueenCalloutMotion motion, long started, int duration) {
+			this.phrase = phrase;
+			this.motion = motion;
+			this.started = started;
+			this.duration = duration;
 		}
 	}
 

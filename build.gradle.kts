@@ -146,8 +146,8 @@ version = modVersion
 group = "org.unitego.lobecorp"
 val generatedResources = layout.projectDirectory.dir("src/generated/resources")
 val independentMods = providers.gradleProperty("independentMods").orNull.toBoolean()
-val contentVersions = mapOf("EGO-Abnormalities" to "0.1.4", "EGO-Curios" to "0.1.2",
-    "EGO-Equipment" to "0.1.2", "Containment" to "0.1.6")
+val contentVersions = mapOf("EGO-Abnormalities" to "0.1.5", "EGO-Curios" to "0.1.3",
+    "EGO-Equipment" to "0.1.3", "Containment" to "0.1.7")
 val contentProjects = contentVersions.keys.toList()
 val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
     ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects
@@ -218,7 +218,7 @@ repositories {
 
 dependencies {
     if (independentMods) {
-        implementation("org.unitego:SeedOfLight:0.1.4")
+        implementation("org.unitego:SeedOfLight:0.1.5")
         selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
     }
     compileOnly(minecraftMcpJar)

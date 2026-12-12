@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.events.LivingEntityEvents;
+import org.unitego.lobecorp.integration.CurioFixture;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
@@ -110,7 +111,7 @@ class CurioSpecialEffectsTest {
 			var wearer = server.createPlayer("HarmonyWearer");
 			server.loadTickingChunk(BlockPos.ZERO);
 			var item = EgoCuriosItems.HARMONY.get();
-			HeadlessTestServer.equipCurio(wearer, item, true);
+			CurioFixture.equip(wearer, item, true);
 			var level = server.overworld();
 			var speed = wearer.getAttribute(Attributes.ATTACK_SPEED);
 			double baseline = speed.getValue();
@@ -155,7 +156,7 @@ class CurioSpecialEffectsTest {
 	void understandingEyeBoostsEachMainHandWeaponOnceIncludingNativeCopies(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			var wearer = server.createPlayer("EyeWearer");
-			HeadlessTestServer.equipCurio(wearer, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
+			CurioFixture.equip(wearer, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
 			for (var weapon : List.of(EgoWeaponItems.COMPREHENSION_TETH.get(), EgoWeaponItems.COMPREHENSION_HE.get())) {
 				var main = new ItemStack(weapon);
 				var offhand = new ItemStack(weapon);
@@ -219,7 +220,7 @@ class CurioSpecialEffectsTest {
 			var random = mock(RandomSource.class);
 			when(random.nextFloat()).thenReturn(0.079F, 0.08F, 0.079F, 0.079F);
 			var wearer = server.createPlayer("DiscordWearer", random);
-			HeadlessTestServer.equipCurio(wearer, EgoCuriosItems.DISCORD.get(), true);
+			CurioFixture.equip(wearer, EgoCuriosItems.DISCORD.get(), true);
 			float max = LcDamageUtil.getMaxRationality(wearer);
 			LcDamageUtil.setRationality(wearer, -max + 4);
 			clearInvocations(random);

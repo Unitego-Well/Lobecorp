@@ -13,7 +13,8 @@ public record SkillSettings(Identifier id, SkillParameters parameters, Supplier<
                             boolean locksNavigation, boolean locksMovement,
                             Set<EntitySkillRuntime.SkillState> interruptible,
                             @Nullable ToIntFunction<EntitySkillRuntime<?>> completionCooldown,
-                            int cancellationCooldown, List<SkillEffectEntry> effects, int sequenceCooldown) {
+                            int cancellationCooldown, List<SkillEffectEntry> effects, int sequenceCooldown,
+                            @Nullable String descriptionKey) {
 	public SkillSettings {
 		interruptible = Set.copyOf(interruptible);
 		effects = List.copyOf(effects);
@@ -24,6 +25,7 @@ public record SkillSettings(Identifier id, SkillParameters parameters, Supplier<
 			return configured.settings();
 		}
 		return new SkillSettings(skill.id(), SkillParameters.of(skill), skill::group, skill.mutuallyExclusive(),
-				true, skill.interruptsSkills(), skill.locksNavigation(), skill.locksMovement(), Set.of(), null, -1, List.of(), 0);
+				true, skill.interruptsSkills(), skill.locksNavigation(), skill.locksMovement(), Set.of(), null, -1, List.of(), 0,
+				skill.descriptionKey());
 	}
 }

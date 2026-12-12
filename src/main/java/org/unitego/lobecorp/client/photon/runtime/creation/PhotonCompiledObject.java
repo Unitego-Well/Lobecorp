@@ -19,7 +19,6 @@ import org.joml.Vector3f;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedController;
 import org.unitego.lobecorp.client.photon.playback.spawn.PhotonChildSpawner;
 import org.unitego.lobecorp.config.photon.playback.PhotonSpawnConfig;
-import org.unitego.lobecorp.util.photon.creation.PhotonFrozenTag;
 import org.unitego.lobecorp.util.photon.creation.PhotonStatePlanUtil;
 import org.unitego.lobecorp.util.photon.creation.PhotonStatePlanUtil.IStatePlan;
 

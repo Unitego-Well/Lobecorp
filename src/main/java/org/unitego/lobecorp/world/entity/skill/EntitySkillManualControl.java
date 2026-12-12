@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 
 /// 单次施放的手动控制状态；资格、实际接管与恢复生物目标分别处理，不改变技能生命周期。
 public class EntitySkillManualControl {

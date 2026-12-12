@@ -213,7 +213,7 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 		float rate = owner.paused() || !owner.isActive() ? 0 : speed * owner.timeScale();
 
 		if (!Float.isFinite(rate)) {
-			Lobecorp.LOGGER.warn("子特效继承倍率无效，已终止实例：实例={}，来源={}", id, owner.id());
+			Lobecorp.LOGGER.warn("Child effect has an invalid inherited multiplier; instance stopped: instance={}, source={}", id, owner.id());
 			stop(true);
 			return;
 		}
@@ -234,11 +234,13 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 	}
 
 	public void stop(boolean force) {
-		if (!disposed && (lease == null || lease.current())) {
-			runtime.destroy(force);
-			if (force) {
-				release(true);
-			}
+		if (disposed) {
+			return;
+		}
+		if (force) {
+			release(true);
+		} else if (lease == null || lease.current()) {
+			runtime.destroy(false);
 		}
 	}
 
@@ -258,7 +260,6 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 
 		if (root.getTickHost() != null && root.getTickHost().generation() != generation) {
 			stop(true);
-			release(true);
 			return true;
 		}
 
@@ -270,9 +271,14 @@ public class PhotonSpawnInstance implements IEffectExecutor {
 	}
 
 	private void release(boolean force) {
+		if (disposed) {
+			return;
+		}
 		disposed = true;
 		if (lease != null) {
 			lease.close(force);
+		} else if (force) {
+			runtime.destroy(true);
 		}
 	}
 

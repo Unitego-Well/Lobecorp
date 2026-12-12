@@ -22,7 +22,9 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.tag.EgoEquipmentTags;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,7 +39,6 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 	/// 固定飞行速度，单位为格每刻。
 	private static final double SPEED = 0.6;
 	private static final ItemStack APPEARANCE = new ItemStack(Items.NETHER_STAR);
-	private static final LcDamageType[] CHANNELS = LcDamageType.values();
 	private final Set<UUID> healed = new HashSet<>();
 	private int remainingTicks = LIFETIME;
 	private float damage;
@@ -47,14 +48,9 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 		super(type, level);
 	}
 
-	public static void fire(ServerLevel level, Player player, Vec3 origin, Vec3 direction, float damage) {
-		var star = new LoveAndHateStar(LcEntityTypes.LOVE_AND_HATE_STAR.get(), level);
-		star.setOwner(player);
-		star.setPos(origin.subtract(0, SIZE * 0.5, 0));
-		star.setDeltaMovement(direction.scale(SPEED));
-		star.damage = damage;
-		star.channel = CHANNELS[player.getRandom().nextInt(CHANNELS.length)];
-		level.addFreshEntity(star);
+	public static void fire(ServerLevel level, Player player, Vec3 origin, Vec3 direction, float damage, LcDamageType color,
+	                        ItemStack weapon) {
+		MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, direction, damage, color, weapon);
 	}
 
 	@Override
@@ -118,10 +114,8 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 				continue;
 			}
 
-			var source = damageSources().thrown(this, owner);
-			source.lobecorp$setLcDamageType(channel);
+			var source = LcDamageTypes.source(level, LcDamageTypes.THROWN_STAR.key(channel), this, owner);
 			source.lobecorp$add(EgoEquipmentTags.MANAGED_ATTACK);
-			source.addBypassesCooldow();
 			DamageParticles.hurtAt(level, target, source.lobecorp$forHitbox(hit.getLocation(), false),
 					damage, hit.getLocation(), false);
 			discard();
@@ -147,7 +141,7 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 		super.addAdditionalSaveData(output);
 		output.putInt("remaining", remainingTicks);
 		output.putFloat("damage", damage);
-		output.putInt("channel", channel.ordinal());
+		output.putInt("channel", channel.wireId());
 		output.store("healed", UUIDUtil.CODEC.listOf(), List.copyOf(healed));
 	}
 
@@ -156,7 +150,7 @@ public class LoveAndHateStar extends Projectile implements ItemSupplier {
 		super.readAdditionalSaveData(input);
 		remainingTicks = input.getIntOr("remaining", LIFETIME);
 		damage = input.getFloatOr("damage", 0);
-		channel = CHANNELS[Math.clamp(input.getIntOr("channel", 0), 0, CHANNELS.length - 1)];
+		channel = LcDamageType.byClampedLegacyId(input.getIntOr("channel", LcDamageType.PHYSICS.wireId()));
 		healed.clear();
 		input.read("healed", UUIDUtil.CODEC.listOf()).ifPresent(healed::addAll);
 	}

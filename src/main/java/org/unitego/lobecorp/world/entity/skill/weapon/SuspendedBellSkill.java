@@ -12,7 +12,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
@@ -233,10 +233,12 @@ public class SuspendedBellSkill extends EntitySkill<Player> implements IConfigur
 		if (player.level() instanceof ServerLevel) {
 			stopPlayerAnimation(runtime);
 			var definition = motion(runtime).animation();
+			var source = runtime.weaponSource();
 			if (definition == null) {
 				return;
 			}
-			var animation = LcServerAnimations.play(player, definition);
+			var animation = source == null ? LcServerAnimations.play(player, definition)
+					: LcServerAnimations.playHeld(player, definition, source.hand(), source.stack());
 			if (animation != null && !animation.isStopped()) {
 				animation.setSpeed(WeaponTimeScaleUtil.attackSpeed(player, runtime));
 				runtime.setData(PLAYER_ANIMATION, animation);

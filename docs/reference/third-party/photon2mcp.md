@@ -8,7 +8,7 @@
 
 对应改写文件：
 
-- `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectProjectUtil.java`
+- `src/main/java/org/unitego/lobecorp/client/photon/editor/automation/PhotonEffectProjectUtil.java`
 - `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectViewUtil.java`
 - `src/main/java/org/unitego/lobecorp/util/photon/editor/automation/PhotonEffectResourceUtil.java`
 - 历史桥接源码 `modules/minecraft-mcp/packages/common/src/main/java/xyz/langyo/minecraft/mcp/common/ScreenshotHelper.java`；当前项目按[外部制品模式](../../tooling/minecraft-mcp/minecraft-mcp-artifacts.md)消费，不将该旧模块路径作为本检出入口。

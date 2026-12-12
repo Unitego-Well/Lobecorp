@@ -9,7 +9,6 @@ import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Pre
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.Readiness;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKey;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources.SourceKind;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.Kind;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedPreparationScheduler.State;
@@ -36,6 +35,8 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 	private SourceKey published;
 	private SourceKey other;
 	private CompletableFuture<SourceKey> replacement;
+	private CompletableFuture<SourceKey> invalidDefinition;
+	private final Set<SourceKey> retryNotifications = new HashSet<>();
 	private Task device;
 	private int stage;
 	private boolean initialized;
@@ -77,6 +78,17 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		for (var key : List.of(author, published, other)) {
 			initial.put(key, queue(key));
 		}
+		var otherWorkspace = new SourceKey(author.effectId(), author.kind(), author.revision(), UUID.randomUUID());
+		var rejected = PhotonOwnedEffectResources.queueSnapshot(otherWorkspace, Map.of());
+		expect("prepare.invalid_workspace_gets_own_failure", rejected.isCompletedExceptionally() && !rejected.isCancelled()
+				&& initial.values().stream().noneMatch(CompletableFuture::isDone));
+		boolean syncRejected = false;
+		try {
+			PhotonOwnedEffectResources.publishAuthoring(otherWorkspace, Map.of());
+		} catch (IllegalArgumentException invalid) {
+			syncRejected = true;
+		}
+		expect("prepare.invalid_synchronous_publication_throws", syncRejected);
 	}
 
 	private SourceKey source(Identifier effect, SourceKind kind, long revision) {
@@ -88,7 +100,11 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 	private CompletableFuture<SourceKey> queue(SourceKey key) {
 		var tag = new FX().serializeNBT(Platform.getFrozenRegistry());
 		tag.putLong("logic_revision", key.revision());
-		var completion = PhotonOwnedEffectResources.queueSnapshot(key, Map.of("fixture", tag));
+		var completion = PhotonOwnedEffectResources.queueSnapshot(key, Map.of("fixture", tag), reason -> {
+			if (!reason.isBlank()) {
+				retryNotifications.add(key);
+			}
+		});
 		completions.add(completion);
 		return completion;
 	}
@@ -99,9 +115,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 			case 1 -> replacementStep();
 			case 2 -> deviceFailureStep();
 			case 3 -> deviceReadyStep();
-			case 4 -> {
-				return exportedStep();
-			}
 			default -> {
 				return true;
 			}
@@ -122,6 +135,7 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 			return;
 		}
 		for (var entry : initial.entrySet()) {
+			expect("prepare.ui_reported_retry." + label(entry.getKey()), retryNotifications.contains(entry.getKey()));
 			expect("prepare.completed." + label(entry.getKey()), entry.getValue().join().equals(entry.getKey()));
 			expectReady(entry.getKey());
 		}
@@ -129,16 +143,20 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		var old = queue(source(FIRST, SourceKind.AUTHORING, 2));
 		var next = source(FIRST, SourceKind.AUTHORING, 3);
 		replacement = queue(next);
+		invalidDefinition = PhotonOwnedEffectResources.queueSnapshot(source(SECOND, SourceKind.AUTHORING, 2), Map.of());
+		completions.add(invalidDefinition);
 		expect("prepare.replacement_cancels_old_completion", old.isCancelled());
 		author = next;
 		stage = 1;
 	}
 
 	private void replacementStep() {
-		if (!replacement.isDone()) {
+		if (!replacement.isDone() || !invalidDefinition.isDone()) {
 			return;
 		}
 		expect("prepare.latest_revision_completed", replacement.join().equals(author));
+		expect("prepare.invalid_input_finishes", invalidDefinition.isCompletedExceptionally() && !invalidDefinition.isCancelled());
+		expectReady(other);
 		expectReady(author);
 		var old = new SourceKey(FIRST, SourceKind.AUTHORING, 1);
 		expect("prepare.old_revision_not_published", PhotonOwnedEffectResources.lookup(old).readiness() != Readiness.READY);
@@ -195,22 +213,6 @@ public class PhotonLogicPreparationCheck implements AutoCloseable {
 		expectReady(author);
 		expect("device.retry_completed_without_reset", !PhotonOwnedPreparationScheduler.current(device, author.revision()));
 		stage = 4;
-	}
-
-	private boolean exportedStep() {
-		var revision = PhotonOwnedEffectResources.resourceRevision();
-		var key = new SourceKey(PhotonOwnedLaser.ID, SourceKind.EXPORTED_FX, revision);
-		var result = PhotonOwnedEffectResources.lookup(key);
-		if (result.readiness() != Readiness.READY) {
-			return false;
-		}
-		var prepared = Objects.requireNonNull(result.prepared(), "READY缺少导出成果");
-		expect("exported.real_resource_source_kind", prepared.source().kind() == SourceKind.EXPORTED_FX);
-		expect("exported.real_resource_revision", prepared.source().revision() == revision);
-		expect("exported.wrong_revision_rejected", PhotonOwnedEffectResources.lookup(
-				new SourceKey(PhotonOwnedLaser.ID, SourceKind.EXPORTED_FX, revision + 1)).readiness() != Readiness.READY);
-		stage = 5;
-		return true;
 	}
 
 	private void observeFailure(SourceKey key, Kind kind) {

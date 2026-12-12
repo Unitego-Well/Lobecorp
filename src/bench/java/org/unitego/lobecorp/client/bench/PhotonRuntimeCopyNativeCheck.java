@@ -92,8 +92,8 @@ public class PhotonRuntimeCopyNativeCheck {
 		runCase("raw_codec_enum_version_resource_guards", this::rawGuards);
 		runCase("subclass_callbacks_use_native_parse", this::subclasses);
 		// 真实资源在主窗口之后读取；不把配置 fixture 的成本伪装成真实 FX 成本。
-		for (var id : List.of(PhotonRepeatedEffectConfig.NATIVE_FX, "lobecorp:the_queen_of_hatred/laser",
-				"lobecorp:the_queen_of_hatred/light_ball")) {
+		for (var id : List.of(PhotonRepeatedEffectConfig.NATIVE_FX, "lobecorp:the_queen_of_hatred/laser_spell",
+				"lobecorp:the_queen_of_hatred/queen_arcana_cast")) {
 			runCase("real_fx:" + id, () -> realFx(Identifier.parse(id)));
 		}
 	}

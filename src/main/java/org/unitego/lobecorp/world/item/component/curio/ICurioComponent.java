@@ -47,7 +47,15 @@ public interface ICurioComponent {
 	default void tick(LivingEntity wearer) {
 	}
 
+	default void tick(SlotContext context, ItemStack stack) {
+		tick(context.entity());
+	}
+
 	default void unequip(LivingEntity wearer) {
+	}
+
+	default void unequip(SlotContext context, ItemStack stack) {
+		unequip(context.entity());
 	}
 
 	default void appendTooltip(Consumer<Component> tooltip) {

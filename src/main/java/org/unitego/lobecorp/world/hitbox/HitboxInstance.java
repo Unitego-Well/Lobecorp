@@ -5,7 +5,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.util.TypedDataKey;
+import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
@@ -41,14 +42,17 @@ public class HitboxInstance {
 	private boolean followsSource;
 	private boolean inheritsSourceRotation;
 	private boolean followsHeadYaw;
+	private boolean followsOnlyYaw;
 	private boolean active;
 	private boolean swept;
 	private boolean continuousSampledSweep;
 	@Nullable
 	private Pose sweepHistory;
 	private List<Pose> sampledSweep = List.of();
-	private boolean clientResolved;
+	private @Nullable HitboxBindingPayload clientBinding;
+	private boolean published;
 	private boolean publishedActive;
+	private int publishedRemainingTicks;
 	private boolean exhausted;
 	private boolean removed;
 	@Nullable
@@ -161,11 +165,20 @@ public class HitboxInstance {
 	/// @param localOffset     随来源朝向旋转的局部偏移
 	/// @param inheritRotation 是否把来源俯仰和偏航加入实例旋转
 	public void follow(Entity source, Vec3 localOffset, boolean inheritRotation) {
+		follow(source, localOffset, inheritRotation, false, false);
+	}
+
+	public void followYaw(LivingEntity source, Vec3 localOffset) {
+		follow(source, localOffset, true, false, true);
+	}
+
+	private void follow(Entity source, Vec3 localOffset, boolean inheritRotation, boolean headYaw, boolean onlyYaw) {
 		this.source = source;
 		this.localOffset = localOffset;
 		this.followsSource = true;
 		this.inheritsSourceRotation = inheritRotation;
-		this.followsHeadYaw = false;
+		this.followsHeadYaw = headYaw;
+		this.followsOnlyYaw = onlyYaw;
 		updateFollowTransform();
 	}
 
@@ -174,9 +187,7 @@ public class HitboxInstance {
 	/// @param source      来源生物
 	/// @param localOffset 随来源身体朝向旋转的局部偏移
 	public void followHead(LivingEntity source, Vec3 localOffset) {
-		follow(source, localOffset, true);
-		followsHeadYaw = true;
-		updateFollowTransform();
+		follow(source, localOffset, true, true, false);
 	}
 
 	/// 解除来源变换跟随，保留当前世界姿态、来源、寿命和命中记录。
@@ -184,6 +195,7 @@ public class HitboxInstance {
 		followsSource = false;
 		inheritsSourceRotation = false;
 		followsHeadYaw = false;
+		followsOnlyYaw = false;
 	}
 
 	/// 仅设置来源，用于生命周期和实体到实体遮挡判断，不自动移动实例。
@@ -273,18 +285,29 @@ public class HitboxInstance {
 		return continuousSampledSweep;
 	}
 
-	public void setClientResolved(boolean value) {
-		clientResolved = value;
+	public void setClientBinding(HitboxBindingPayload binding) {
+		clientBinding = binding;
 	}
 
-	public boolean clientResolved() {
-		return clientResolved;
+	public @Nullable HitboxBindingPayload clientBinding() {
+		return clientBinding;
 	}
 
-	protected boolean updatePublishedActive(boolean active) {
-		boolean changed = publishedActive != active;
+	public boolean isPublished() {
+		return published;
+	}
+
+	protected void markPublished() {
+		published = true;
+		publishedRemainingTicks = remainingTicks;
+	}
+
+	protected int publishedRemainingTicks() {
+		return publishedRemainingTicks;
+	}
+
+	protected void updatePublishedActive(boolean active) {
 		publishedActive = active;
-		return changed;
 	}
 
 	public boolean publishedActive() {
@@ -350,24 +373,30 @@ public class HitboxInstance {
 		return remainingTicks <= 0;
 	}
 
+	boolean prepareWindow() {
+		updateFollowTransform();
+		return isActive() && !isExhausted() && !reachedTotalMaximum();
+	}
+
 	protected void updateFollowTransform() {
 		if (!followsSource || source == null) {
 			return;
 		}
 
 		Vec3 sourceCenter = source.getBoundingBox().getCenter();
+		float sourcePitch = followsOnlyYaw ? 0.0F : source.getXRot();
 		Vec3 sourceRotationOffset = HitboxGeometry.rotate(localOffset,
-				source.getXRot(), -source.getYRot(), 0.0);
+				sourcePitch, -source.getYRot(), 0.0);
 		Vec3 basePosition = source.position().add(sourceRotationOffset);
 		Vec3 pivot = sourceCenter.add(HitboxGeometry.rotate(rotationPivot,
-				source.getXRot(), -source.getYRot(), 0.0));
+				sourcePitch, -source.getYRot(), 0.0));
 		position = pivot.add(HitboxGeometry.rotate(basePosition.subtract(pivot),
 				localRotation.x, localRotation.y, localRotation.z));
 		if (inheritsSourceRotation) {
 			float sourceYaw = followsHeadYaw && source instanceof LivingEntity livingEntity
 					? livingEntity.getYHeadRot() : source.getYRot();
 			rotation = new Vec3(
-					localRotation.x + source.getXRot(),
+					localRotation.x + sourcePitch,
 					localRotation.y - sourceYaw,
 					localRotation.z
 			);
@@ -405,6 +434,27 @@ public class HitboxInstance {
 		int successful = previous == null ? 1 : previous.successfulHits() + 1;
 		hitRecords.put(target.getUUID(), new HitRecord(successful, gameTime));
 		successfulHits++;
+	}
+
+	boolean applyContactAndFinishIfExhausted(HitboxEffectContext contact) {
+		if (!contact.apply()) {
+			return false;
+		}
+
+		recordSuccess(contact.target(), level.getGameTime());
+		if (!reachedTotalMaximum()) {
+			return false;
+		}
+
+		finishHits();
+		return true;
+	}
+
+	void finishHits() {
+		exhaust();
+		if (source() == null) {
+			setRemainingTicks(1);
+		}
 	}
 
 	protected boolean reachedTotalMaximum() {
@@ -452,6 +502,21 @@ public class HitboxInstance {
 		removed = true;
 	}
 
-	private record HitRecord(int successfulHits, long lastSuccessfulGameTime) {
+	private static final class HitRecord {
+		private final int successfulHits;
+		private final long lastSuccessfulGameTime;
+
+		private HitRecord(int successfulHits, long lastSuccessfulGameTime) {
+			this.successfulHits = successfulHits;
+			this.lastSuccessfulGameTime = lastSuccessfulGameTime;
+		}
+
+		private int successfulHits() {
+			return successfulHits;
+		}
+
+		private long lastSuccessfulGameTime() {
+			return lastSuccessfulGameTime;
+		}
 	}
 }

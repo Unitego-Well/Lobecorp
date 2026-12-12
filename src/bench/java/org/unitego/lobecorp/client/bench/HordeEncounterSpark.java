@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/// 正式遭遇专用本地采样会话；完成回执、新文件和非空线程数据共同构成保存门禁。
+/// 本地采样会话；完成回执、新文件和非空线程数据共同构成保存门禁。
 public class HordeEncounterSpark {
 	public static final String LOCAL_PATH = "artifacts/spark/horde-encounter.sparkprofile";
 	private final Path directory = Path.of("config/spark").toAbsolutePath().normalize();
@@ -27,7 +27,7 @@ public class HordeEncounterSpark {
 
 	public void start(BenchClientContext context) throws IOException {
 		before = profiles();
-		if (!ClientCommandHandler.runCommand("sparkc profiler start --timeout 600")) {
+		if (!ClientCommandHandler.runCommand("sparkc profiler start")) {
 			throw new IllegalStateException("Spark client profiler command is unavailable");
 		}
 	}
@@ -44,6 +44,10 @@ public class HordeEncounterSpark {
 	}
 
 	public boolean capture(BenchClientContext context) throws IOException {
+		return capture(context, LOCAL_PATH);
+	}
+
+	boolean capture(BenchClientContext context, String artifact) throws IOException {
 		if (saved || !stopped) {
 			return saved;
 		}
@@ -71,10 +75,11 @@ public class HordeEncounterSpark {
 		if (!data.hasMetadata() || data.getThreadsCount() == 0 || !sampled) {
 			throw new IllegalStateException("Spark 本地采样缺少元数据、线程或有效非零采样：" + fresh.getFirst());
 		}
-		var target = context.resultDirectory().resolve(LOCAL_PATH);
+		var target = context.resultDirectory().resolve(artifact);
 		Files.createDirectories(target.getParent());
 		Files.write(target, bytes);
 		context.artifacts().register(target, "application/octet-stream");
+		previousMessages.clear();
 		saved = true;
 		return true;
 	}

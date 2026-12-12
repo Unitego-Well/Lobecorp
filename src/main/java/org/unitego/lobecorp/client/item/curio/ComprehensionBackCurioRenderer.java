@@ -7,6 +7,7 @@ import com.geckolib.renderer.layer.GeoRenderLayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.registry.client.entity.LcDebugEntries;
@@ -28,8 +29,8 @@ import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 
 public class ComprehensionBackCurioRenderer extends GeoCurioRenderer {
-	public ComprehensionBackCurioRenderer() {
-		super("comprehension_back");
+	public ComprehensionBackCurioRenderer(String itemPath) {
+		super(itemPath);
 		withRenderLayer(new GeoRenderLayer<EgoCurioItem, RenderData, HumanoidRenderState>(this) {
 			@Override
 			public void addPerBoneRender(RenderPassInfo<HumanoidRenderState> pass,
@@ -108,12 +109,15 @@ public class ComprehensionBackCurioRenderer extends GeoCurioRenderer {
 		return EgoCurioSlots.identifier(EgoCurioSlots.LEFT_BACK).equals(slot) ? "left" : "right";
 	}
 
+	@Override
+	protected boolean hasResources(ResourceManager resources) {
+		return true;
+	}
 
 	@Override
 	protected void addCurioRenderData(SlotContext context, HumanoidRenderState state) {
 		var back = ComprehensionBack.find(context);
-		var model = back == null ? null : back.modelEntity();
-		var animation = model == null ? null : model.animation();
+		var animation = back == null ? null : back.animation();
 		if (animation != null) {
 			state.addGeckolibData(LcDataTickets.CURIO_ANIMATION, animation);
 		}

@@ -5,10 +5,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IServerDataProvider;
 
@@ -26,11 +26,7 @@ public enum LcEntityDataProvider implements IServerDataProvider<EntityAccessor> 
 				? DangerLevelUtil.get(item.getItem()) : DangerLevelUtil.get(entity);
 		dangerLevel.ifPresent(level -> data.putInt("danger_level", level.getId()));
 		if (entity instanceof LivingEntity living) {
-			for (var type : LcDamageType.values()) {
-				var attribute = living.getAttribute(type.getVulnerable());
-				data.putDouble(type.name(), attribute == null
-						? type.getVulnerable().value().getDefaultValue() : attribute.getValue());
-			}
+			LcDamageContext.effectiveResistance(living).forEach((type, value) -> data.putDouble(type.name(), value));
 
 			if (living.getAttributes().hasAttribute(LcAttributes.MAX_RATIONALITY)) {
 				data.putFloat("rationality", LcDamageUtil.getRationality(living));

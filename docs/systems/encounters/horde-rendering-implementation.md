@@ -1,6 +1,12 @@
 # 深夜清扫：固定线路 GPU 三维浪潮
 
+## 当前离线路径测试入口
+
+`python -B tools/horde_path_contract_test.py` 从生产共享文件 `horde_avoidance_solve.glsl` 提取 `avoidanceSplitTarget`，每套测试只编译一次，按样例独立绑定割圆输入。入口用例检查片元着色器导入及 `avoidanceSolve → avoidanceTarget → avoidanceSplitTarget` 的接线。下文直接从片元函数取数的记录属于旧实现。双精度公式测试不覆盖真实 GPU 地形走廊或画面。
+
 ## 运行时诊断与 Bench 采集
+
+`HORDE_NEAR_TERRAIN` 由 `horde_motion.fsh`、`horde_motion_words.glsl` 和 `horde_avoidance_solve.glsl` 在导入共享运动代码前声明。仅这些路径需要近场高度采样器、参数块和相关函数。消费已计算运动数据的绘制阶段不绑定这个块，不应通过补空绑定或过滤日志消除告警。
 
 普通绘制直接准备并提交浪潮批次。批次、上传、粒子和各渲染阶段的计数由正式路径移除。一次准备内，各批次共享所属事件的分割、地形和避让资源。
 

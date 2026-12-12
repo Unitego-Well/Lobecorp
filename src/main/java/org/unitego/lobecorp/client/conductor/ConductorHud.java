@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.client.conductor;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -47,39 +46,6 @@ public class ConductorHud implements GuiLayer {
 		tooltip = new ConductorHudTooltip();
 	}
 
-	private static void appendSkillStatus(List<Component> lines, Mob mob, IConductorAbility ability, int remaining) {
-		boolean casting = ability instanceof EntitySkillConductorAbility entitySkill && !entitySkill.canBeginCast(mob);
-		boolean available = ability.isAvailable(mob);
-
-		if (remaining > 0) {
-			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILL_UNAVAILABLE_COOLDOWN).withStyle(ChatFormatting.RED));
-		}
-
-		if (casting) {
-			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILL_UNAVAILABLE_CASTING).withStyle(ChatFormatting.RED));
-		}
-
-		if (!available) {
-			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILL_UNAVAILABLE_CONDITION).withStyle(ChatFormatting.RED));
-		}
-
-		if (!ConductorControls.isPendingSkill(ability.id().toString(), mob.getUUID())) {
-			return;
-		}
-
-		ConductorControls.AimPreview aim = ConductorControls.aimPreview(Minecraft.getInstance());
-
-		if (aim == null || aim.caster() != mob) {
-			return;
-		}
-
-		if (aim.rangeLimited()) {
-			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILL_OUT_OF_RANGE).withStyle(ChatFormatting.YELLOW));
-		} else if (!aim.valid() && remaining == 0 && available && !casting) {
-			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_SKILL_UNAVAILABLE_TARGET).withStyle(ChatFormatting.RED));
-		}
-	}
-
 	/// 向统一管理器注册宿主工厂与会话清理；重复注册由管理器拒绝。
 	public void register() {
 		HudLayerManager.INSTANCE.register(ID, this::visible, this::createHost, model::clearTransient);
@@ -111,6 +77,18 @@ public class ConductorHud implements GuiLayer {
 
 	public void toggleReducedMotion() {
 		model.toggleReducedMotion();
+	}
+
+	public boolean lightTheme() {
+		return model.lightTheme();
+	}
+
+	public void toggleLightTheme() {
+		model.toggleLightTheme();
+	}
+
+	public ConductorHudTheme.Palette palette() {
+		return model.palette();
 	}
 
 	public UUID focusedMember() {
@@ -239,7 +217,7 @@ public class ConductorHud implements GuiLayer {
 			lines.add(Component.translatable(ConductorTranslationKeys.SCREEN_LOBECORP_CONDUCTOR_RANGE,
 					String.format(Locale.ROOT, RANGE_INTERVAL_FORMAT, LaserSkill.MINIMUM_RANGE, LaserSkill.RANGE)));
 		}
-		appendSkillStatus(lines, mob, ability, remaining);
+		ConductorHudTooltip.appendSkillStatus(lines, mob, ability, remaining);
 		tooltip.draw(graphics, lines);
 	}
 

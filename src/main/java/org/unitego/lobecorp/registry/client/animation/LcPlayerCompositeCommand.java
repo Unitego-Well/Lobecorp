@@ -36,7 +36,7 @@ public interface LcPlayerCompositeCommand {
 			source.sendSuccess(() -> Component.translatable(CommandTranslationKeys.PLAYER_MODEL_EXPORTED, path.toString()), false);
 			return 1;
 		} catch (Exception exception) {
-			Lobecorp.LOGGER.error("玩家混合模型导出失败", exception);
+			Lobecorp.LOGGER.error("Failed to export composite player model", exception);
 			source.sendFailure(Component.translatable(CommandTranslationKeys.PLAYER_MODEL_EXPORT_FAILED, exception.getMessage()));
 			return 0;
 		}

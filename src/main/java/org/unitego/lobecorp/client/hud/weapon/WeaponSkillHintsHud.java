@@ -15,12 +15,14 @@ import org.unitego.lobecorp.config.client.WeaponHintConfig;
 import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
+import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.MultiStageSkill;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationHint;
@@ -68,10 +70,10 @@ public class WeaponSkillHintsHud extends AbstractHud {
 		}, keys).append(" ").append(label);
 		if (skill != null && skill.logic() instanceof MultiStageSkill<?> sequence && sequence.stageCount() > 1) {
 			int total = sequence.stageCount();
-			var runtime = EntitySkillUtil.getActiveSkills(player).stream()
-					.filter(active -> active.skill().definition() == skill.definition()
-							&& active.weaponSource() != null && active.weaponSource().hand() == hand)
-					.findFirst().orElse(null);
+			var item = player.getItemInHand(hand).getItem();
+			var entry = item instanceof IEgoWeapon weapon ? WeaponSkillUtil.boundEntry(weapon, skill) : null;
+			var runtime = entry != null && item instanceof IEgoWeapon weapon
+					? WeaponSkillUtil.activeEntry(player, weapon, hand, entry.id()) : null;
 			var stages = runtime == null
 					? Component.translatable(WeaponHintTranslationKeys.STAGE_COUNT, total)
 					: Component.translatable(WeaponHintTranslationKeys.NEXT, Math.min(total, runtime.sequenceStage() + 2), total);
@@ -114,7 +116,9 @@ public class WeaponSkillHintsHud extends AbstractHud {
 				var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
 				data.entries().forEach(entry -> entry.resolve(itemId).ifPresent(skill -> {
 					int cooldown = EntitySkillUtil.cooldownTicks(player, skill);
-					if (skill.isBasicAttack() || entry.id().getPath().equals("primary")
+					boolean primary = entry.id().equals(ItemSkills.PRIMARY) && stack.getItem() instanceof IEgoWeapon weapon
+							&& skill.definition() == weapon.attackSkill().definition();
+					if (skill.isBasicAttack() || primary
 							|| configuredCooldown(skill) <= 0 && cooldown <= 0) {
 						return;
 					}
@@ -147,12 +151,11 @@ public class WeaponSkillHintsHud extends AbstractHud {
 				return Component.translatable(key.get());
 			}
 		}
-		var fallback = Component.translatable(switch (entry.id().getPath()) {
-			case "primary" -> WeaponHintTranslationKeys.PRIMARY;
-			case "secondary" -> WeaponHintTranslationKeys.SECONDARY;
-			case "aim" -> WeaponHintTranslationKeys.AIM;
-			default -> WeaponHintTranslationKeys.UNKNOWN;
-		}, entry.id().getPath());
+		var id = entry.id();
+		var label = id.equals(ItemSkills.PRIMARY) ? WeaponHintTranslationKeys.PRIMARY
+				: id.equals(ItemSkills.SECONDARY) ? WeaponHintTranslationKeys.SECONDARY
+				: id.equals(ItemSkills.AIM) ? WeaponHintTranslationKeys.AIM : WeaponHintTranslationKeys.UNKNOWN;
+		var fallback = Component.translatable(label, id.toString());
 		return registeredName(skill, fallback);
 	}
 

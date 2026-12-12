@@ -25,6 +25,7 @@ public class ClientAutomationNoScreenshotMixin {
 	                                       CallbackInfoReturnable<CompletableFuture<Path>> callback) {
 		String scenario = System.getProperty("modBench.scenarios", "");
 		if (!LobecorpBenchConfig.PHOTON_FIRST_CAST_PERFORMANCE_SCENARIO.equals(scenario)
+				&& !LobecorpBenchConfig.PHOTON_RIFT_SAMPLING_SCENARIO.equals(scenario)
 				&& !"lobecorp.horde-encounter-performance".equals(scenario)) {
 			return;
 		}

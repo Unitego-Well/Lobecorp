@@ -61,19 +61,15 @@ public class PhotonTrackCompatibilityTest {
 	}
 
 	@Test
-	public void modelTrackRejectsUnknownCompletionAndNonBooleanLoop() {
+	public void removedModelTrackIsRejectedEvenWithValidLegacyData() {
 		var wrapper = track("lobecorp_model_animation");
 		var clips = new ListTag();
 		var clip = new CompoundTag();
 		clip.putDouble("duration", 20);
 		clip.putString("completion", "HOLD");
+		clip.putBoolean("loop", true);
 		clips.add(clip);
 		wrapper.getCompoundOrEmpty("data").put("clips", clips);
-		assertFalse(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-		clip.putInt("loop", 1);
-		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
-		clip.putBoolean("loop", true);
-		clip.putString("completion", "future_completion");
 		assertTrue(PhotonEditorProjectGuardUtil.containsTag(wrapper));
 	}
 

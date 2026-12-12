@@ -11,6 +11,7 @@ import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
 import org.unitego.lobecorp.animation.LcMovementAnimationController;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
@@ -33,18 +34,31 @@ public class LcHeldWeaponAnimations {
 			return;
 		}
 
-		var main = configuration(player, InteractionHand.MAIN_HAND);
-		var off = configuration(player, InteractionHand.OFF_HAND);
-		var configuration = main == null ? off : main;
-		if (configuration == null) {
+		var binding = binding(player);
+		if (binding == null) {
 			clear(player);
 			return;
 		}
 
 		var session = SESSIONS.computeIfAbsent(player, _ -> new Session(player));
-		boolean paired = main != null && main == off;
-		var arm = main != null ? player.getMainArm() : player.getMainArm().getOpposite();
-		session.update(player, configuration, paired, arm);
+		session.update(player, binding);
+	}
+
+	public static @Nullable Binding binding(Player player) {
+		var main = configuration(player, InteractionHand.MAIN_HAND);
+		var off = configuration(player, InteractionHand.OFF_HAND);
+		var configuration = main != null ? main : off;
+		if (configuration == null) {
+			return null;
+		}
+
+		var hand = main != null ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+		var arm = LcHeldItemTrack.arm(player, hand);
+		var primary = LcHeldItemTrack.capture(arm, player.getItemInHand(hand));
+		boolean paired = configuration.usesPaired(main != null && main == off);
+		var tracks = paired ? Set.of(primary, LcHeldItemTrack.capture(arm.getOpposite(), player.getOffhandItem()))
+				: Set.of(primary);
+		return new Binding(configuration, paired, arm, tracks);
 	}
 
 	public static void clear(Player player) {
@@ -69,6 +83,12 @@ public class LcHeldWeaponAnimations {
 				? weapon.component(WeaponHeldAnimations.class).orElse(null) : null;
 	}
 
+	public record Binding(WeaponHeldAnimations configuration, boolean paired, HumanoidArm arm, Set<LcHeldItemTrack> tracks) {
+		public Binding {
+			tracks = Set.copyOf(tracks);
+		}
+	}
+
 	private static class Session {
 		private Vec3 previousPosition;
 		private long previousTick;
@@ -76,7 +96,7 @@ public class LcHeldWeaponAnimations {
 		private final LcMovementAnimationController movement = new LcMovementAnimationController();
 		private final List<Retiring> retiring = new ArrayList<>();
 		private @Nullable LcAnimationDefinitionRef selected;
-		private Set<HumanoidArm> selectedArms = Set.of();
+		private Set<LcHeldItemTrack> selectedTracks = Set.of();
 		private @Nullable LcAnimationInstance animation;
 
 		private Session(Player player) {
@@ -84,7 +104,7 @@ public class LcHeldWeaponAnimations {
 			previousTick = player.level().getGameTime();
 		}
 
-		private void update(Player player, WeaponHeldAnimations configuration, boolean paired, HumanoidArm arm) {
+		private void update(Player player, Binding binding) {
 			long tick = player.level().getGameTime();
 			if (tick == updatedTick) {
 				return;
@@ -104,11 +124,10 @@ public class LcHeldWeaponAnimations {
 			}
 
 			retireExpired(tick);
-			var next = configuration.select(paired, arm, movement.moving());
-			var nextArms = configuration.usesPaired(paired)
-					? Set.of(HumanoidArm.RIGHT, HumanoidArm.LEFT) : Set.of(arm);
+			var configuration = binding.configuration();
+			var next = configuration.select(binding.paired(), binding.arm(), movement.moving());
 			if (next != null && next.equals(selected) && animation != null
-					&& nextArms.equals(selectedArms) && !animation.isStopped() && animation.level() == player.level()) {
+					&& binding.tracks().equals(selectedTracks) && !animation.isStopped() && animation.level() == player.level()) {
 				updateSpeed(configuration);
 				return;
 			}
@@ -124,11 +143,8 @@ public class LcHeldWeaponAnimations {
 				retiring.add(new Retiring(animation, tick + LcMovementAnimationController.TRANSITION_TICKS));
 			}
 			selected = next;
-			selectedArms = nextArms;
-			animation = LcServerAnimations.play(player, next);
-			if (animation != null) {
-				animation.setVisualItemArms(nextArms);
-			}
+			selectedTracks = binding.tracks();
+			animation = LcServerAnimations.playHeld(player, next, selectedTracks);
 			if (animation != null && animation.playerPolicy() != null) {
 				var policy = animation.playerPolicy();
 				var transitions = policy.transitions();
@@ -169,7 +185,7 @@ public class LcHeldWeaponAnimations {
 				animation = null;
 			}
 			selected = null;
-			selectedArms = Set.of();
+			selectedTracks = Set.of();
 		}
 
 		private void stop() {

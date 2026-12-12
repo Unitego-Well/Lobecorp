@@ -10,7 +10,7 @@
 |------------------|----------------------------------------------------------------------------------------------------|
 | 可编辑工程       | src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/queen_star_beam.fxproj                   |
 | 运行定义         | src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/queen_star_beam.fx                       |
-| 独立依赖包       | src/main/resources/fxpacks/queen_star_beam.fxpack                                                  |
+| 独立依赖包样本   | [queen_star_beam.fxpack](../../../src/test/resources/fxpacks/queen_star_beam.fxpack)                 |
 | 9 份蓄力／持续图 | src/main/resources/assets/lobecorp/shaders/photon/queen_star_beam/charge                           |
 | 7 份激光／首爆图 | src/main/resources/assets/lobecorp/shaders/photon/queen_star_beam/beam                             |
 | 火花图           | src/main/resources/assets/lobecorp/shaders/photon/queen_star_beam/particles/spark.shader_graph.nbt |
@@ -29,7 +29,7 @@
 
 - 用户女皇 .fxproj 保存在 assets/lobecorp/fx/the_queen_of_hatred；counterattack 模型工程、OBJ 和 JSON 保存在 assets/lobecorp/models/photon/the_queen_of_hatred。
 - 13 份用户材质包装与对应 PNG 并排保存在 assets/lobecorp/textures/particle/the_queen_of_hatred；17 张原始纹理继续复用原文件。目录约定见[资源说明](../core/resources-datagen.md#源资源包装与原始文件同目录2026-10-16)。
-- 三份 conductor GUI 文件保存在 assets/lobecorp/gui；两个独立 reference 特效的工程／定义保留在 assets/lobecorp/fx，相应包及模型验收包保留在 fxpacks。
+- 三份 conductor GUI 文件保存在 assets/lobecorp/gui；两个独立 reference 特效的工程／定义保留在 assets/lobecorp/fx，相应包样本见[测试资源目录](../../../src/test/resources/fxpacks)。
 - 本机布局、最近项目、窗口位置仍留在 run，根 resources/ 的历史参考输入未清理。旧 tutorial_shockwave、refined、v3 的活动文件已移除；历史文档仍保留当时路径作证据。
 
 ## 实际检查

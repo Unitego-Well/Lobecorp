@@ -33,7 +33,6 @@
 		"photon.material.client.ResourceInstanceMixin",
 		"photon.performance.client.PhotonPersistedMetadataMixin",
 		"photon.profile.client.ModularUIMixin",
-		"photon.editor.client.WorldSceneRendererProjectionAccessor",
 		"photon.editor.client.ResourceProviderContainerMixin",
 		"photon.editor.client.AssetBrowserMixin"
 	],

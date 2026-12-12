@@ -74,7 +74,7 @@ public class SoulOverflowScenario implements BenchServerScenario {
 
 	@Override
 	public void verify(BenchServerContext context) {
-		Lobecorp.LOGGER.info("灵魂无头测试完成，共 {} 项断言，其中溢出 {} 项，易伤与恢复 {} 项",
+		Lobecorp.LOGGER.info("Headless soul tests complete: {} assertions, {} for overflow and {} for vulnerability and recovery",
 				checks + recovery.checks(), checks, recovery.checks());
 	}
 
@@ -98,43 +98,43 @@ public class SoulOverflowScenario implements BenchServerScenario {
 
 	private void checkAcceptedDamage(ServerLevel level, LivingEntity target) {
 		reset(target, 8);
-		require(target.hurtServer(level, source(target, false), 4), "恰好打空：命中被接受");
-		near(0, LcDamageUtil.getTheSoul(target), "恰好打空：灵魂归零");
-		near(90, target.getHealth(), "恰好打空：仅压低生命上限");
-		require(ResourceBreakUtil.state(target).soulBroken(), "恰好打空：进入耗尽");
+		require(target.hurtServer(level, source(target, false), 4), "Exact depletion: hit accepted");
+		near(0, LcDamageUtil.getTheSoul(target), "Exact depletion: soul reaches zero");
+		near(90, target.getHealth(), "Exact depletion: health is reduced only by the lower maximum");
+		require(ResourceBreakUtil.state(target).soulBroken(), "Exact depletion: soul depletion state entered");
 
 		reset(target, 3);
 		target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 4));
 		target.setAbsorptionAmount(10);
 		target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 4));
-		require(target.hurtServer(level, source(target, false), 4), "首次溢出：命中被接受");
-		near(0, LcDamageUtil.getTheSoul(target), "首次溢出：扣完剩余 3 点灵魂");
-		near(90, target.getMaxHealth(), "首次溢出：采用破防后生命上限");
-		near(67.5F, target.getHealth(), "首次溢出：5 / 20 × 90");
-		near(10, target.getAbsorptionAmount(), "首次溢出：黄心不扣");
+		require(target.hurtServer(level, source(target, false), 4), "First overflow: hit accepted");
+		near(0, LcDamageUtil.getTheSoul(target), "First overflow: remaining 3 soul consumed");
+		near(90, target.getMaxHealth(), "First overflow: uses the max health after depletion");
+		near(67.5F, target.getHealth(), "First overflow: 5 / 20 * 90");
+		near(10, target.getAbsorptionAmount(), "First overflow: absorption hearts unchanged");
 
 		target.invulnerableTime = 0;
 		LcDamageUtil.setTheSoul(target, 10);
 		target.setHealth(80);
-		require(target.hurtServer(level, source(target, false), 4), "耗尽后：命中被接受");
-		near(1.2F, LcDamageUtil.getTheSoul(target), "耗尽后：先扣恢复的灵魂，承伤提高 10%");
-		near(80, target.getHealth(), "耗尽后：恢复的灵魂足以承受本次伤害");
-		near(10, target.getAbsorptionAmount(), "耗尽后：黄心不扣");
+		require(target.hurtServer(level, source(target, false), 4), "After depletion: hit accepted");
+		near(1.2F, LcDamageUtil.getTheSoul(target), "After depletion: recovered soul takes the damage first, with 10% increased damage taken");
+		near(80, target.getHealth(), "After depletion: recovered soul covers all damage from this hit");
+		near(10, target.getAbsorptionAmount(), "After depletion: absorption hearts unchanged");
 
 		reset(target, 3);
-		require(!ShieldConfig.ENABLE_SHIELD_DAMAGE_IMMUNITY.get(), "独立测试使用默认破盾规则");
+		require(!ShieldConfig.ENABLE_SHIELD_DAMAGE_IMMUNITY.get(), "Isolated test uses the default shield break rules");
 		target.addEffect(new MobEffectInstance(LcMobEffects.SOUL_ABSORPTION_SHIELD, 200));
 		var shields = target.getData(LcAttachmentTypes.LC_SHIELDS);
 		target.setData(LcAttachmentTypes.LC_SHIELDS, shields.with(LcDamageType.THE_SOUL, new LcShieldState.Pool(2, 10)));
-		require(target.hurtServer(level, source(target, false), 4), "灵魂护盾：命中被接受");
-		near(0, LcDamageUtil.getTheSoul(target), "灵魂护盾：扣完剩余灵魂");
-		near(76.5F, target.getHealth(), "灵魂护盾：只换算 8 − 2 − 3，未重复减伤");
+		require(target.hurtServer(level, source(target, false), 4), "Soul shield: hit accepted");
+		near(0, LcDamageUtil.getTheSoul(target), "Soul shield: remaining soul consumed");
+		near(76.5F, target.getHealth(), "Soul shield: only 8 - 2 - 3 converts to health damage, with no double mitigation");
 
 		reset(target, 0);
 		target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
 		target.setHealth(90);
-		require(target.hurtServer(level, source(target, true), 5), "混合：命中被接受");
-		near(36.1F, target.getHealth(), "混合：物理 5.5 × 80%，灵魂 11 / 20 × 90");
+		require(target.hurtServer(level, source(target, true), 5), "Mixed damage: hit accepted");
+		near(36.1F, target.getHealth(), "Mixed damage: physical 5.5 * 80%, soul 11 / 20 * 90");
 	}
 
 	private void checkRejectedDamage(ServerLevel level, LivingEntity target) {
@@ -147,29 +147,29 @@ public class SoulOverflowScenario implements BenchServerScenario {
 		};
 		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LivingIncomingDamageEvent.class, cancel);
 		try {
-			assertRejected(level, target, canceled, "入站取消");
+			assertRejected(level, target, canceled, "Inbound damage cancellation");
 		} finally {
 			NeoForge.EVENT_BUS.unregister(cancel);
 		}
 
 		target.setInvulnerable(true);
 		try {
-			assertRejected(level, target, source(target, false), "无敌免疫");
+			assertRejected(level, target, source(target, false), "Invulnerability");
 		} finally {
 			target.setInvulnerable(false);
 		}
 
 		reset(target, 20);
-		require(target.hurtServer(level, source(target, false), 4), "无敌帧：先建立一次受击");
-		assertRejected(level, target, source(target, false), "无敌帧");
+		require(target.hurtServer(level, source(target, false), 4), "Invulnerability frames: initial hit accepted");
+		assertRejected(level, target, source(target, false), "Invulnerability frames");
 	}
 
 	private void assertRejected(ServerLevel level, LivingEntity target, DamageSource source, String label) {
 		float health = target.getHealth();
 		float soul = LcDamageUtil.getTheSoul(target);
-		require(!target.hurtServer(level, source, 4), label + "：命中被拒绝");
-		near(health, target.getHealth(), label + "：生命不变");
-		near(soul, LcDamageUtil.getTheSoul(target), label + "：灵魂不变");
+		require(!target.hurtServer(level, source, 4), label + ": hit rejected");
+		near(health, target.getHealth(), label + ": health unchanged");
+		near(soul, LcDamageUtil.getTheSoul(target), label + ": soul unchanged");
 	}
 
 	private static DamageSource source(LivingEntity target, boolean mixed) {
@@ -190,8 +190,8 @@ public class SoulOverflowScenario implements BenchServerScenario {
 	}
 
 	private void near(float expected, float actual, String label) {
-		require(Math.abs(expected - actual) < EPSILON, label + "：预期=" + expected + "，实际=" + actual);
-		Lobecorp.LOGGER.info("灵魂溢出测试：{}，实际={}", label, actual);
+		require(Math.abs(expected - actual) < EPSILON, label + ": expected=" + expected + ", actual=" + actual);
+		Lobecorp.LOGGER.info("Soul overflow check: {}, actual={}", label, actual);
 	}
 
 	private void require(boolean condition, String label) {

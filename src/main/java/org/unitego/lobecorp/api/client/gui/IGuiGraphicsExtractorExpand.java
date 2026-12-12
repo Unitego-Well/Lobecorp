@@ -288,189 +288,112 @@ public interface IGuiGraphicsExtractorExpand {
 		if (width == nineSlice.width() && height == nineSlice.height()) {
 			this.lobecorp$blitSprite(renderPipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, height, color);
 		} else if (height == nineSlice.height()) {
-			this.lobecorp$blitSprite(renderPipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, borderLeft, height, color);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x + borderLeft,
-					y,
-					width - borderRight - borderLeft,
-					height,
-					borderLeft,
-					0,
-					nineSlice.width() - borderRight - borderLeft,
-					nineSlice.height(),
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.lobecorp$blitSprite(
-					renderPipeline,
-					sprite,
-					nineSlice.width(),
-					nineSlice.height(),
-					nineSlice.width() - borderRight,
-					0,
-					x + width - borderRight,
-					y,
-					borderRight,
-					height,
-					color
-			);
+			this.blitNineSliceHorizontal(renderPipeline, sprite, nineSlice, x, y, width, height, borderLeft, borderRight, color);
 		} else if (width == nineSlice.width()) {
-			this.lobecorp$blitSprite(renderPipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, borderTop, color);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x,
-					y + borderTop,
-					width,
-					height - borderBottom - borderTop,
-					0,
-					borderTop,
-					nineSlice.width(),
-					nineSlice.height() - borderBottom - borderTop,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.lobecorp$blitSprite(
-					renderPipeline,
-					sprite,
-					nineSlice.width(),
-					nineSlice.height(),
-					0,
-					nineSlice.height() - borderBottom,
-					x,
-					y + height - borderBottom,
-					width,
-					borderBottom,
-					color
-			);
+			this.blitNineSliceVertical(renderPipeline, sprite, nineSlice, x, y, width, height, borderTop, borderBottom, color);
 		} else {
-			this.lobecorp$blitSprite(renderPipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, borderLeft, borderTop, color);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x + borderLeft,
-					y,
-					width - borderRight - borderLeft,
-					borderTop,
-					borderLeft,
-					0,
-					nineSlice.width() - borderRight - borderLeft,
-					borderTop,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.lobecorp$blitSprite(
-					renderPipeline,
-					sprite,
-					nineSlice.width(),
-					nineSlice.height(),
-					nineSlice.width() - borderRight,
-					0,
-					x + width - borderRight,
-					y,
-					borderRight,
-					borderTop,
-					color
-			);
-			this.lobecorp$blitSprite(
-					renderPipeline,
-					sprite,
-					nineSlice.width(),
-					nineSlice.height(),
-					0,
-					nineSlice.height() - borderBottom,
-					x,
-					y + height - borderBottom,
-					borderLeft,
-					borderBottom,
-					color
-			);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x + borderLeft,
-					y + height - borderBottom,
-					width - borderRight - borderLeft,
-					borderBottom,
-					borderLeft,
-					nineSlice.height() - borderBottom,
-					nineSlice.width() - borderRight - borderLeft,
-					borderBottom,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.lobecorp$blitSprite(
-					renderPipeline,
-					sprite,
-					nineSlice.width(),
-					nineSlice.height(),
-					nineSlice.width() - borderRight,
-					nineSlice.height() - borderBottom,
-					x + width - borderRight,
-					y + height - borderBottom,
-					borderRight,
-					borderBottom,
-					color
-			);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x,
-					y + borderTop,
-					borderLeft,
-					height - borderBottom - borderTop,
-					0,
-					borderTop,
-					borderLeft,
-					nineSlice.height() - borderBottom - borderTop,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x + borderLeft,
-					y + borderTop,
-					width - borderRight - borderLeft,
-					height - borderBottom - borderTop,
-					borderLeft,
-					borderTop,
-					nineSlice.width() - borderRight - borderLeft,
-					nineSlice.height() - borderBottom - borderTop,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
-			this.blitNineSliceInnerSegment(
-					renderPipeline,
-					nineSlice,
-					sprite,
-					x + width - borderRight,
-					y + borderTop,
-					borderRight,
-					height - borderBottom - borderTop,
-					nineSlice.width() - borderRight,
-					borderTop,
-					borderRight,
-					nineSlice.height() - borderBottom - borderTop,
-					nineSlice.width(),
-					nineSlice.height(),
-					color
-			);
+			this.blitNineSliceTopAndBottom(renderPipeline, sprite, nineSlice, x, y, width, height, borderLeft, borderRight, borderTop, borderBottom, color);
+			this.blitNineSliceMiddle(renderPipeline, sprite, nineSlice, x, y, width, height, borderLeft, borderRight, borderTop, borderBottom, color);
 		}
+	}
+
+	private void blitNineSliceHorizontal(
+			RenderPipeline renderPipeline, TextureAtlasSprite sprite, GuiSpriteScaling.NineSlice nineSlice,
+			float x, float y, float width, float height, int borderLeft, int borderRight, int color
+	) {
+		int sliceWidth = nineSlice.width();
+		int sliceHeight = nineSlice.height();
+		this.lobecorp$blitSprite(renderPipeline, sprite, sliceWidth, sliceHeight, 0, 0, x, y, borderLeft, height, color);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x + borderLeft, y, width - borderRight - borderLeft, height,
+				borderLeft, 0, sliceWidth - borderRight - borderLeft, sliceHeight,
+				sliceWidth, sliceHeight, color
+		);
+		this.lobecorp$blitSprite(
+				renderPipeline, sprite, sliceWidth, sliceHeight,
+				sliceWidth - borderRight, 0, x + width - borderRight, y, borderRight, height, color
+		);
+	}
+
+	private void blitNineSliceVertical(
+			RenderPipeline renderPipeline, TextureAtlasSprite sprite, GuiSpriteScaling.NineSlice nineSlice,
+			float x, float y, float width, float height, int borderTop, int borderBottom, int color
+	) {
+		int sliceWidth = nineSlice.width();
+		int sliceHeight = nineSlice.height();
+		this.lobecorp$blitSprite(renderPipeline, sprite, sliceWidth, sliceHeight, 0, 0, x, y, width, borderTop, color);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x, y + borderTop, width, height - borderBottom - borderTop,
+				0, borderTop, sliceWidth, sliceHeight - borderBottom - borderTop,
+				sliceWidth, sliceHeight, color
+		);
+		this.lobecorp$blitSprite(
+				renderPipeline, sprite, sliceWidth, sliceHeight,
+				0, sliceHeight - borderBottom, x, y + height - borderBottom, width, borderBottom, color
+		);
+	}
+
+	private void blitNineSliceTopAndBottom(
+			RenderPipeline renderPipeline, TextureAtlasSprite sprite, GuiSpriteScaling.NineSlice nineSlice,
+			float x, float y, float width, float height,
+			int borderLeft, int borderRight, int borderTop, int borderBottom, int color
+	) {
+		int sliceWidth = nineSlice.width();
+		int sliceHeight = nineSlice.height();
+		float innerWidth = width - borderRight - borderLeft;
+		int innerTexWidth = sliceWidth - borderRight - borderLeft;
+		this.lobecorp$blitSprite(renderPipeline, sprite, sliceWidth, sliceHeight, 0, 0, x, y, borderLeft, borderTop, color);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x + borderLeft, y, innerWidth, borderTop,
+				borderLeft, 0, innerTexWidth, borderTop, sliceWidth, sliceHeight, color
+		);
+		this.lobecorp$blitSprite(
+				renderPipeline, sprite, sliceWidth, sliceHeight,
+				sliceWidth - borderRight, 0, x + width - borderRight, y, borderRight, borderTop, color
+		);
+		this.lobecorp$blitSprite(
+				renderPipeline, sprite, sliceWidth, sliceHeight,
+				0, sliceHeight - borderBottom, x, y + height - borderBottom, borderLeft, borderBottom, color
+		);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x + borderLeft, y + height - borderBottom, innerWidth, borderBottom,
+				borderLeft, sliceHeight - borderBottom, innerTexWidth, borderBottom, sliceWidth, sliceHeight, color
+		);
+		this.lobecorp$blitSprite(
+				renderPipeline, sprite, sliceWidth, sliceHeight,
+				sliceWidth - borderRight, sliceHeight - borderBottom,
+				x + width - borderRight, y + height - borderBottom, borderRight, borderBottom, color
+		);
+	}
+
+	private void blitNineSliceMiddle(
+			RenderPipeline renderPipeline, TextureAtlasSprite sprite, GuiSpriteScaling.NineSlice nineSlice,
+			float x, float y, float width, float height,
+			int borderLeft, int borderRight, int borderTop, int borderBottom, int color
+	) {
+		int sliceWidth = nineSlice.width();
+		int sliceHeight = nineSlice.height();
+		float innerHeight = height - borderBottom - borderTop;
+		int innerTexHeight = sliceHeight - borderBottom - borderTop;
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x, y + borderTop, borderLeft, innerHeight,
+				0, borderTop, borderLeft, innerTexHeight, sliceWidth, sliceHeight, color
+		);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x + borderLeft, y + borderTop, width - borderRight - borderLeft, innerHeight,
+				borderLeft, borderTop, sliceWidth - borderRight - borderLeft, innerTexHeight, sliceWidth, sliceHeight, color
+		);
+		this.blitNineSliceInnerSegment(
+				renderPipeline, nineSlice, sprite,
+				x + width - borderRight, y + borderTop, borderRight, innerHeight,
+				sliceWidth - borderRight, borderTop, borderRight, innerTexHeight, sliceWidth, sliceHeight, color
+		);
 	}
 
 	private void blitNineSliceInnerSegment(

@@ -54,7 +54,7 @@ public class MidnightCleanupSky {
 	/// 复用现有资源准备节奏，不在首次非零强度的绘制调用中编译或分配。
 	public static void prepare() {
 		if (prepared || failed || !HordeVisualConfig.ENABLED.get()
-				|| MidnightCleanupDisplay.instances().stream().noneMatch(event -> event.ready && !event.failed && MidnightCleanupEncounter.ID.equals(event.profile))) {
+				|| MidnightCleanupDisplay.instances().stream().noneMatch(event -> event.ready && !event.failed)) {
 			return;
 		}
 
@@ -71,7 +71,7 @@ public class MidnightCleanupSky {
 			MidnightCleanupAtmosphere.prepare();
 		} catch (RuntimeException failure) {
 			failed = true;
-			Lobecorp.LOGGER.error("停止本代际深夜清扫天空表现，其它事件表现继续", failure);
+			Lobecorp.LOGGER.error("Disabling Midnight Cleanup sky effects for this generation; other event effects remain active", failure);
 		}
 	}
 
@@ -145,7 +145,7 @@ public class MidnightCleanupSky {
 			return true;
 		} catch (RuntimeException exception) {
 			HordeCloudRim.clear();
-			Lobecorp.LOGGER.error("停止本代际事件云缘，原云继续绘制", exception);
+			Lobecorp.LOGGER.error("Disabling the event cloud rim for this generation; regular clouds will still render", exception);
 			return false;
 		}
 	}
@@ -155,7 +155,7 @@ public class MidnightCleanupSky {
 			HordeCloudRim.draw(pass, baseVertex, firstIndex, indexCount, instanceCount);
 		} catch (RuntimeException exception) {
 			HordeCloudRim.clear();
-			Lobecorp.LOGGER.error("停止本代际事件云缘，原云继续绘制", exception);
+			Lobecorp.LOGGER.error("Disabling the event cloud rim for this generation; regular clouds will still render", exception);
 		}
 	}
 

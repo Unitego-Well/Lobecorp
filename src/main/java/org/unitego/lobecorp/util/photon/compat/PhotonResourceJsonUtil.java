@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
+import org.unitego.lobecorp.client.photon.resource.PhotonResourceLimits;
 
 import java.io.IOException;
 import java.io.StringReader;

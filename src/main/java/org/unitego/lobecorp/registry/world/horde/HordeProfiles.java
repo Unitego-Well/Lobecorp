@@ -13,7 +13,8 @@ public class HordeProfiles {
 	private static final Map<Identifier, IHordeProfile> profiles = new LinkedHashMap<>();
 
 	public static void register(IHordeProfile profile) {
-		if (profiles.putIfAbsent(profile.id(), profile) != null) {
+		var previous = profiles.putIfAbsent(profile.id(), profile);
+		if (previous != null && previous != profile) {
 			throw new IllegalArgumentException("重复的浪潮定义：" + profile.id());
 		}
 	}

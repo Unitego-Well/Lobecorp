@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.photon.playback;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /// 仅显式启用时连接已进入接管模式的客户端；普通单元测试不操作游戏。
 @EnabledIfEnvironmentVariable(named = "LOBECORP_MCP_LIVE", matches = "true")
+@Tag("external-runtime")
 public class PhotonNamedMcpIntegrationTest {
 	@Test
 	public void exercisesTheRealStdioAnimationTools() throws Exception {

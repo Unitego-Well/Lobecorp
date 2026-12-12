@@ -67,6 +67,14 @@ public class LcAnimationControllerBuilder<T extends GeoAnimatable> {
 		return this;
 	}
 
+	/// 将淡入、淡出与层内动画切换的旋转过渡统一设为最短路径。
+	public LcAnimationControllerBuilder<T> shortestRotationTransitions() {
+		this.transitions.lobecorp$setFadeInRotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH);
+		this.transitions.lobecorp$setFadeOutRotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH);
+		this.transitions.lobecorp$setRotationTransitionMode(LcRotationTransitionMode.SHORTEST_PATH);
+		return this;
+	}
+
 	public LcAnimationControllerBuilder<T> triggerableAnim(String name, RawAnimation animation) {
 		this.controller.triggerableAnim(name, animation);
 		return this;

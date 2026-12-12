@@ -17,6 +17,7 @@ public class LobecorpBenchConfig {
 	public static final String SWEEPER30_NOAI_SCENARIO = "lobecorp.sweeper30-noai";
 	public static final String CORPSE_RANDOM100_SCENARIO = "lobecorp.corpse-random100";
 	public static final String PHOTON_FIRST_CAST_PERFORMANCE_SCENARIO = "lobecorp.photon-02-first-cast-performance";
+	public static final String PHOTON_RIFT_SAMPLING_SCENARIO = "lobecorp.photon-rift-sampling";
 	public static final String PHOTON_CONTROL_FX_PROPERTY = "lobecorp.photon.bench.controlFx";
 	public static final String PHOTON_CONTROL_FX = PhotonRepeatedEffectConfig.NATIVE_FX;
 	public static final String PHOTON_CONTROL_LABEL = "photon-02-native-data-control";

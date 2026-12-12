@@ -138,7 +138,7 @@ public final class HudHost implements IHudHost, ModularHudLayer {
 		}
 
 		if (failure != null) {
-			Lobecorp.LOGGER.warn("HUD 释放失败", failure);
+			Lobecorp.LOGGER.warn("Failed to release HUD", failure);
 		}
 	}
 

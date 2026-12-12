@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
@@ -41,6 +41,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 	private final List<Set<UUID>> struck = new ArrayList<>();
 	private double remaining;
 	private final ItemStack sourceStack;
+	private @Nullable Vec3 finalSegmentStart;
 
 	public WeaponShotEffect(VirtualEntityType<?> type, Level level) {
 		super(type, level);
@@ -52,6 +53,11 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 	}
 
 	public WeaponShotEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, InteractionHand hand,
+	                        WeaponAttackPlan plan, ProjectileShotComponent projectile) {
+		this(level, owner, weapon, owner.getItemInHand(hand), plan, projectile);
+	}
+
+	public WeaponShotEffect(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack sourceStack,
 	                        WeaponAttackPlan plan, ProjectileShotComponent projectile) {
 		super(VirtualEntityTypes.WEAPON_SHOT.get(), level);
 		setPosition(owner.getEyePosition());
@@ -66,9 +72,25 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 		this.damage = plan.amounts();
 		this.channels = List.copyOf(plan.channels());
 		this.finished = new boolean[damage.length];
-		this.sourceStack = owner.getItemInHand(hand).copy();
+		this.sourceStack = sourceStack.copy();
 		for (int index = 0; index < damage.length; index++) {
 			struck.add(new HashSet<>());
+		}
+	}
+
+	@Override
+	protected void onAdded() {
+		if (level() instanceof ServerLevel level) {
+			finalSegmentStart = position();
+			CombatPresentationPayload.sendShotBoundary(level, id(), position(), position(), false);
+		}
+	}
+
+	@Override
+	protected void onRemoved() {
+		var start = finalSegmentStart;
+		if (start != null && level() instanceof ServerLevel level) {
+			CombatPresentationPayload.sendShotBoundary(level, id(), start, position(), true);
 		}
 	}
 
@@ -81,6 +103,9 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			return;
 		}
 		Vec3 from = position();
+		if (level instanceof ServerLevel) {
+			finalSegmentStart = from;
+		}
 		double step = Math.min(velocity().length(), remaining);
 		Vec3 to = from.add(velocity().normalize().scale(step));
 		if (!throughBlocks) {
@@ -107,9 +132,6 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 				}
 			}
 			any |= !finished[index];
-		}
-		if (level instanceof ServerLevel server) {
-			server.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 1, 0, 0, 0, 0);
 		}
 		boolean blocked = from.distanceTo(to) < step - 0.0001;
 		remaining -= step;
@@ -157,7 +179,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 			if (level instanceof ServerLevel server) {
 				float amount = damage * (float) Math.pow(falloff, count);
 				var template = new HitboxTemplate(new SphereSize(.2), entity -> entity == target,
-						context -> EgoWeaponUtil.damage(owner, target, weapon, amount, true, channels, sourceStack));
+						context -> EgoWeaponUtil.damageOnContact(owner, target, weapon, amount, true, channels, sourceStack, context));
 				var hitbox = HitboxManager.create(template, server, hit.getLocation(), 1);
 				hitbox.setSource(owner);
 				hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);

@@ -1,0 +1,11 @@
+modLoader = "lowcodefml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "lobecorp_rift_bench"
+version = "1"
+displayName = "Lobecorp Rift Bench Setup"
+
+[[mixins]]
+config = "META-INF/lobecorp.rift-bench.mixins.json"

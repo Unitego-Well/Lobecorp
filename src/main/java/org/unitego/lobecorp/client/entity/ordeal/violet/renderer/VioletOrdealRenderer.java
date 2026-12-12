@@ -10,7 +10,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.client.conductor.render.ConductorGeoOutlineLayer;
-import org.unitego.lobecorp.client.renderer.AutoGlowingRenderLayer;
+import org.unitego.lobecorp.client.render.layer.AutoGlowingRenderLayer;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 
 public class VioletOrdealRenderer<T extends PathfinderMob & GeoEntity> extends GeoEntityRenderer<@NonNull T, LivingEntityRenderState> {

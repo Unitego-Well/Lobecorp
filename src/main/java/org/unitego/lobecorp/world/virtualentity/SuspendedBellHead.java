@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.world.virtualentity;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -85,7 +84,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		if (level() instanceof ServerLevel level) {
 			animation = LcServerAnimations.play(level, this, EgoWeaponAnimationDefinitions.SUSPENDED_BELL_HEAD);
 			if (animation != null) {
-				setModel(animation.id(), Identifier.withDefaultNamespace("textures/block/gold_block.png"));
+				setModel(animation.id(), null);
 			}
 		}
 	}
@@ -132,7 +131,7 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 						: types.select(living.getRandom());
 				var template = new HitboxTemplate(new SphereSize(.6), target -> target == hit.getEntity(),
 						context -> context.target() instanceof LivingEntity target
-								&& EgoWeaponUtil.damage(living, target, weapon, (float) amount, true, channels, sourceStack));
+								&& EgoWeaponUtil.damageOnContact(living, target, weapon, (float) amount, true, channels, sourceStack, context));
 				var box = HitboxManager.create(template, server, hit.getEntity().getBoundingBox().getCenter(), 1);
 				box.setSource(living);
 				box.activate();

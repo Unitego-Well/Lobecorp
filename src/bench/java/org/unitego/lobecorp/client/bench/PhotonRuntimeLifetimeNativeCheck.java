@@ -112,7 +112,7 @@ public class PhotonRuntimeLifetimeNativeCheck {
 
 
 	private static FX effect() {
-		return Objects.requireNonNull(FXHelper.getFX(Identifier.parse("lobecorp:the_queen_of_hatred/laser")),
+		return Objects.requireNonNull(FXHelper.getFX(Identifier.parse("lobecorp:the_queen_of_hatred/laser_spell")),
 				"real laser FX unavailable");
 	}
 

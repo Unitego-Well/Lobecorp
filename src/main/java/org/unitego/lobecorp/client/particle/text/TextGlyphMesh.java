@@ -6,7 +6,6 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4fc;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -14,43 +13,9 @@ import java.util.function.Supplier;
 public record TextGlyphMesh(Supplier<RenderType> material, float[] vertices, int[] colors, double radius) {
 
 	private static final int VERTEX_STRIDE = 5;
-	/// 与原版八方向描边一致，偏移以字体像素为单位。
-	private static final int OUTLINE_RADIUS = 1;
 
 	public RenderType renderType() {
 		return material.get();
-	}
-
-	/// 描边与正文共用一次选出的字形，避免混淆样式重新随机选字后轮廓错位。
-	public TextGlyphMesh createOutline(Supplier<RenderType> type, int color) {
-		int diameter = OUTLINE_RADIUS * 2 + 1;
-		int directionCount = diameter * diameter - 1;
-		var coordinates = new float[vertices.length * directionCount];
-		var packedColors = new int[colors.length * directionCount];
-		Arrays.fill(packedColors, color);
-		int targetOffset = 0;
-		double outlineRadius = 0;
-
-		for (int x = -OUTLINE_RADIUS; x <= OUTLINE_RADIUS; x++) {
-			for (int y = -OUTLINE_RADIUS; y <= OUTLINE_RADIUS; y++) {
-				if (x == 0 && y == 0) {
-					continue;
-				}
-
-				for (int sourceOffset = 0; sourceOffset < vertices.length; sourceOffset += VERTEX_STRIDE) {
-					System.arraycopy(vertices, sourceOffset, coordinates, targetOffset, VERTEX_STRIDE);
-					float shiftedX = vertices[sourceOffset] + x;
-					float shiftedY = vertices[sourceOffset + 1] + y;
-					float z = vertices[sourceOffset + 2];
-					coordinates[targetOffset] = shiftedX;
-					coordinates[targetOffset + 1] = shiftedY;
-					outlineRadius = Math.max(outlineRadius, Math.sqrt(shiftedX * shiftedX + shiftedY * shiftedY + z * z));
-					targetOffset += VERTEX_STRIDE;
-				}
-			}
-		}
-
-		return new TextGlyphMesh(type, coordinates, packedColors, outlineRadius);
 	}
 
 	public void render(Matrix4fc pose, VertexConsumer buffer, int light) {

@@ -79,6 +79,10 @@ public class PitRendering {
 	}
 
 	public static void extractEntity(Entity entity, EntityRenderState state) {
+		if (ENTITIES.isEmpty()) {
+			return;
+		}
+
 		var holes = ENTITIES.get(entity.getId());
 		if (state instanceof LivingEntityRenderState living && holes != null && !state.isInvisible) {
 			state.setRenderData(ENTITY_BORES, new EntityBores(List.copyOf(holes), living.bodyRot * Mth.DEG_TO_RAD,
@@ -94,34 +98,18 @@ public class PitRendering {
 	}
 
 	public static void extract(ExtractLevelRenderStateEvent event) {
-		var level = event.getLevel();
-		double now = level.getGameTime() + partialTick();
-		var camera = event.getCamera().position();
-		var masks = new ArrayList<PitTerrainMask.Cell>();
-		var frames = new ArrayList<BlockFrame>();
-		for (var entry : BLOCKS.entrySet()) {
-			var pos = entry.getKey();
-			if (!level.hasChunkAt(pos)) {
-				continue;
-			}
-			var state = level.getBlockState(pos);
-			var bores = entry.getValue().stream().filter(pit -> pit.state == state && pit.hole.expiresAt > now)
-					.map(pit -> pit.hole.bore(now, pit.hole.origin, pit.hole.axis)).toList();
-			if (bores.isEmpty()) {
-				continue;
-			}
-			var relative = Vec3.atLowerCornerOf(pos).subtract(camera);
-			masks.add(new PitTerrainMask.Cell(pos, relative, bores));
-			var offset = state.getOffset(pos);
-			var walls = new ArrayList<PitBore.Wall>();
-			for (var bounds : state.getShape(level, pos).toAabbs()) {
-				for (var bore : bores) {
-					walls.addAll(bore.walls(bounds.move(offset), bores));
-				}
-			}
-			frames.add(new BlockFrame(relative, walls));
+		if (BLOCKS.isEmpty() || !IrisRenderBridge.supportsTerrainPitMask()) {
+			PitTerrainMask.clearFrame();
+			blockFrames = List.of();
+		} else {
+			blockFrames = extractBlocks(event);
 		}
-		blockFrames = List.copyOf(frames);
+
+		if (ENTITIES.isEmpty()) {
+			entityFrames = List.of();
+			return;
+		}
+
 		var entities = new ArrayList<EntityBores>();
 		for (var state : event.getRenderState().entityRenderStates) {
 			var cuts = state.getRenderData(ENTITY_BORES);
@@ -130,15 +118,52 @@ public class PitRendering {
 			}
 		}
 		entityFrames = List.copyOf(entities);
-		PitTerrainMask.frame(camera, masks);
+	}
+
+	private static List<BlockFrame> extractBlocks(ExtractLevelRenderStateEvent event) {
+		var level = event.getLevel();
+		double now = level.getGameTime() + partialTick();
+		var camera = event.getCamera().position();
+		var masks = new ArrayList<PitTerrainMask.Cell>();
+		for (var entry : BLOCKS.entrySet()) {
+			var pos = entry.getKey();
+			if (!level.hasChunkAt(pos)) {
+				continue;
+			}
+
+			var state = level.getBlockState(pos);
+			var bores = entry.getValue().stream().filter(pit -> pit.state == state && pit.hole.expiresAt > now)
+					.map(pit -> pit.hole.bore(now, pit.hole.origin, pit.hole.axis)).toList();
+			if (!bores.isEmpty()) {
+				var relative = Vec3.atLowerCornerOf(pos).subtract(camera);
+				masks.add(new PitTerrainMask.Cell(pos, relative, bores));
+			}
+		}
+
+		var frames = new ArrayList<BlockFrame>();
+		for (var cell : PitTerrainMask.frame(camera, masks)) {
+			var pos = cell.pos();
+			var state = level.getBlockState(pos);
+			var offset = state.getOffset(pos);
+			var walls = new ArrayList<PitBore.Wall>();
+			for (var bounds : state.getShape(level, pos).toAabbs()) {
+				var adjusted = bounds.move(offset);
+				for (var bore : cell.bores()) {
+					walls.addAll(bore.walls(adjusted, cell.bores()));
+				}
+			}
+			frames.add(new BlockFrame(cell.relative(), walls));
+		}
+		return List.copyOf(frames);
 	}
 
 	public static void render(@Nullable Matrix4fc view) {
-		if (IrisRenderBridge.shadowPass() || blockFrames.isEmpty() && entityFrames.isEmpty()) {
+		var blocks = PitTerrainMask.drewMaskedTerrain() ? blockFrames : List.<BlockFrame>of();
+		if (IrisRenderBridge.shadowPass() || blocks.isEmpty() && entityFrames.isEmpty()) {
 			return;
 		}
 		WorldEffectGeometry.draw(view, false, output -> {
-			for (var frame : blockFrames) {
+			for (var frame : blocks) {
 				drawWalls(output, frame.walls, frame.relative);
 			}
 			for (var cuts : entityFrames) {

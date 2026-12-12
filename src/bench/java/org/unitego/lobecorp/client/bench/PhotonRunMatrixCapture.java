@@ -20,9 +20,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.lwjgl.glfw.GLFW;
-import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedLaser;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
-import org.unitego.lobecorp.client.photon.runtime.QueenOwnedLaserEffects;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.LaserSkill;
@@ -231,8 +229,6 @@ public class PhotonRunMatrixCapture {
 		private int completedCasts;
 		private JsonObject currentCast;
 		private boolean laserActive;
-		private final QueenOwnedLaserEffects.Statistics ownedBefore = QueenOwnedLaserEffects.statistics();
-		private QueenOwnedLaserEffects.Statistics ownedAfter;
 		private boolean tailsFinished;
 		private JsonObject environment;
 		private static final int MAX_FRAMES = 131072;
@@ -325,9 +321,7 @@ public class PhotonRunMatrixCapture {
 				scheduled++;
 			}
 			if (elapsed >= variant.seconds) {
-				ownedAfter = QueenOwnedLaserEffects.statistics();
-				tailsFinished = ownedAfter.started() - ownedBefore.started() == 3
-						&& ownedAfter.playing() == 0 && ownedAfter.tails() == 0
+				tailsFinished = completedCasts == 3
 						&& QueenBeamEffects.retentionStatistics().playing() == 0;
 				stop = now;
 				finished = true;
@@ -476,16 +470,7 @@ public class PhotonRunMatrixCapture {
 				}
 				if (variant == Variant.LASER3) {
 					require(completedCasts == 3 && !laserActive, "run_server_lasers_incomplete");
-					require(ownedAfter != null && tailsFinished, "run_tails_unfinished");
-					require(ownedAfter.started() - ownedBefore.started() == 3
-							&& ownedAfter.errors() == ownedBefore.errors()
-							&& ownedAfter.fallbacks() == ownedBefore.fallbacks()
-							&& ownedAfter.overlaps() == ownedBefore.overlaps(), "run_owned_failures");
-					var components = ownedAfter.components().stream()
-							.filter(value -> value.ordinal() > ownedBefore.started()).toList();
-					require(components.size() == 3 && components.stream().allMatch(value ->
-							value.created().containsAll(PhotonOwnedLaser.COMPONENTS)
-									&& value.activeObserved().containsAll(PhotonOwnedLaser.COMPONENTS)), "run_components_incomplete");
+					require(tailsFinished, "run_tails_unfinished");
 				}
 			}
 			var csv = new StringBuilder("head_ns,interval_ns,width,height,focused,iconified,maximized\n");
@@ -528,8 +513,6 @@ public class PhotonRunMatrixCapture {
 			report.add("server_laser_transitions", laserTransitions.deepCopy());
 			report.addProperty("server_completed_casts", completedCasts);
 			report.addProperty("tails_finished", tailsFinished);
-			report.add("owned_before", new Gson().toJsonTree(ownedBefore));
-			report.add("owned_after", new Gson().toJsonTree(ownedAfter));
 			report.add("environment", environment);
 			report.addProperty("loaded_class", PhotonRunMatrixCapture.class.getProtectionDomain().getCodeSource().getLocation().toString());
 			var mods = new JsonArray();

@@ -42,13 +42,13 @@ public class DevelopmentWindowPolicy {
 		} catch (RuntimeException | LinkageError failure) {
 			callback.free();
 			released = true;
-			LOGGER.warn("开发窗口消息链安装失败，跳过窗口辅助", failure);
+			LOGGER.warn("Failed to install the development window message hook; skipping window assistance", failure);
 			return;
 		}
 		if (replaced == 0) {
 			callback.free();
 			released = true;
-			LOGGER.warn("无法安装开发窗口消息链，跳过窗口辅助");
+			LOGGER.warn("Could not install the development window message hook; skipping window assistance");
 			return;
 		}
 
@@ -63,7 +63,7 @@ public class DevelopmentWindowPolicy {
 				try (var stack = MemoryStack.stackPush()) {
 					var info = MONITORINFOEX.calloc(stack).cbSize(MONITORINFOEX.SIZEOF);
 					if (!User32.GetMonitorInfo(User32.MonitorFromWindow(hwnd, User32.MONITOR_DEFAULTTONEAREST), info)) {
-						LOGGER.warn("无法读取开发窗口工作区，跳过铺满");
+						LOGGER.warn("Could not read the development window work area; skipping resize to fill");
 						return;
 					}
 
@@ -72,25 +72,25 @@ public class DevelopmentWindowPolicy {
 					if (!User32.SetWindowPos(null, hwnd, 0, work.left(), work.top(),
 							work.right() - work.left(), work.bottom() - work.top(),
 							User32.SWP_NOACTIVATE | User32.SWP_NOZORDER | User32.SWP_FRAMECHANGED)) {
-						LOGGER.warn("开发窗口工作区铺满失败；不重试、不激活窗口");
+						LOGGER.warn("Failed to resize the development window to fill the work area; no retry or window activation");
 					}
 				}
 			}
 		} catch (RuntimeException | LinkageError failure) {
 			// 已安装的回调继续由 Window 生命周期持有，到窗口销毁后统一释放。
-			LOGGER.warn("开发窗口辅助初始化未完成，跳过剩余窗口操作", failure);
+			LOGGER.warn("Development window assistance did not finish initializing; skipping remaining window operations", failure);
 		}
 	}
 
 	public static DevelopmentWindowPolicy install(long handle, boolean fullscreen) {
-		if (!enabled()) {
+		if (!enabled() || backgroundMode()) {
 			return null;
 		}
 
 		try {
 			return new DevelopmentWindowPolicy(handle, fullscreen);
 		} catch (RuntimeException | LinkageError failure) {
-			LOGGER.warn("开发窗口辅助不可用，跳过窗口操作", failure);
+			LOGGER.warn("Development window assistance is unavailable; skipping window operations", failure);
 			return null;
 		}
 	}
@@ -104,18 +104,37 @@ public class DevelopmentWindowPolicy {
 		return "native".equals(System.getProperty(MODE_PROPERTY, "native"));
 	}
 
+	public static boolean backgroundMode() {
+		return enabled() && "background".equals(System.getProperty(MODE_PROPERTY));
+	}
+
 	public static void prepareCreation(long monitor) {
 		creationHintsApplied = false;
-		if (!enabled() || !nativeMode() || monitor != 0L) {
+		boolean background = backgroundMode();
+		if (background && monitor != 0L) {
+			throw new IllegalStateException("Background benchmark requires a windowed client");
+		}
+		if (!enabled() || !nativeMode() && !background || monitor != 0L) {
 			return;
 		}
 		foregroundBefore = foregroundWindow();
-		GLFW.glfwWindowHint(GLFW.GLFW_MAXIMIZED, GLFW.GLFW_TRUE);
+		GLFW.glfwWindowHint(GLFW.GLFW_MAXIMIZED, background ? GLFW.GLFW_FALSE : GLFW.GLFW_TRUE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_CENTER_CURSOR, GLFW.GLFW_FALSE);
 		creationHintsApplied = true;
-		LOGGER.info("event=creation-hints mode=native foregroundBefore={} pid={}", foregroundBefore, ProcessHandle.current().pid());
+		LOGGER.info("event=creation-hints mode={} foregroundBefore={} pid={}", background ? "background" : "native",
+				foregroundBefore, ProcessHandle.current().pid());
+	}
+
+	public static void verifyBackground(long handle) {
+		if (!creationHintsApplied) {
+			throw new IllegalStateException("Background window hints were not applied");
+		}
+		LOGGER.info("event=background-window pid={} foregroundUnchanged={} focused={} focusOnShow={} maximized={}",
+				ProcessHandle.current().pid(), foregroundBefore == foregroundWindow(),
+				GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUSED), GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUS_ON_SHOW),
+				GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_MAXIMIZED));
 	}
 
 	public static boolean nativeCreated(long handle) {

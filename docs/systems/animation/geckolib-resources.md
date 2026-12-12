@@ -1,6 +1,6 @@
 # GeckoLib 动画资源
 
-范围：Lobecorp 动画资源的客户端与服务端入口、镜像和生命周期。状态：统一与迁移进行中；依据当前源码，更新于 2026-11-17。相关系统见[服务端动画](animation-runtime.md)和[玩家动画](player-animation.md)。
+本文记录 Lobecorp 动画资源在客户端、服务端的加载、镜像和生命周期，更新于 2026-11-26。[服务端动画](animation-runtime.md) · [玩家动画](player-animation.md)
 
 ## 两侧资源入口
 
@@ -25,6 +25,10 @@
 [`LcClientAnimationResourceReloadListener`](../../../src/main/java/org/unitego/lobecorp/client/animation/LcClientAnimationResourceReloadListener.java) 只准备 CPU 资源索引，不创建 GPU 资源或预播放动画。监听器声明依赖 GeckoLib 重载；准备失败保留上一代索引，过期请求不发布。缓存对象代次变化会使本地索引与相关懒缓存失效；连接内容清理与本地资源代次分别管理。
 
 [`LcPlayerAnimationSampler`](../../../src/main/java/org/unitego/lobecorp/client/animation/player/LcPlayerAnimationSampler.java) 使用服务端快照时间和 GeckoLib 时间线采样，不推进独立时钟或重放关键帧事件。片段按内容版本与动画名缓存，并随原生动画缓存或本地索引代次变化清除。采样优先视觉片段，缺失时使用服务器内容片段；查询结合快照参数与 GeckoLib 原生 actor 查询，未知查询返回零。
+
+客户端分别记录等待内容传输和等待可用视觉资源的实例。远程分块传输停滞时限频请求重发。内容已通过版本校验后，即使指定片段或模型准备失败也保留该版本与最新播放状态。同版本、同片段的参数更新不会重复解析。切换到另一个片段或内容版本时重新检查，成功发布本地资源代次后也重新检查，包括镜像覆盖。等待期间停止且已过淡出时限的实例会被清除。[客户端安装与重试](../../../src/main/java/org/unitego/lobecorp/client/animation/LcClientAnimations.java)
+
+GeckoLib 烘焙整份动画文件时可能跳过单个失败片段。资源索引对照声明的片段名登记失败项，同文件里成功烘焙的其他片段仍能播放。2026-11-26 的资源索引回归 14 项、内容分块回归 9 项均通过。[资源索引回归](../../../src/test/java/org/unitego/lobecorp/client/animation/LcClientAnimationResourceIndexTest.java) · [分块回归](../../../src/test/java/org/unitego/lobecorp/client/animation/LcClientAnimationContentsTest.java)
 
 ## Molang 兼容
 

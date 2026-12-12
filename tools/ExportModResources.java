@@ -47,6 +47,8 @@ public final class ExportModResources {
 		var hysterical = gecko.resolve("textures/entity/the_queen_of_hatred_hysterical.png");
 		copy(Path.of("src/main/resources").resolve(hysterical), abnormalities.resolve(hysterical));
 		var containment = output.resolve("Containment");
+		var clock = Path.of("data/lobecorp/world_clock/city/backstreets/midnight_cleanup.json");
+		copy(GENERATED.resolve(clock), containment.resolve(clock));
 		for (var block : STATIONS) {
 			for (var folder : List.of("items", "blockstates")) {
 				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
@@ -146,6 +148,7 @@ public final class ExportModResources {
 		for (var locale : List.of("zh_cn", "en_us")) {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
+			entries.addProperty("attribute.name.lobecorp.damage_taken_multiplier", locale.equals("zh_cn") ? "承伤倍率" : "Damage Taken Multiplier");
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.") || key.endsWith(".ego_curios_suit"));

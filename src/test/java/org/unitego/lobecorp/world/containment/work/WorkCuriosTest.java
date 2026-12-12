@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
+import org.unitego.lobecorp.integration.CurioFixture;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
@@ -36,19 +37,19 @@ class WorkCuriosTest {
 			var bear = AbnormalityCatalogEntries.HAPPY_TEDDY_BEAR;
 			var oneSin = AbnormalityCatalogEntries.ONE_SIN;
 			var ordinary = species("training_rabbits");
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.BEAR_PAWS.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.BEAR_PAWS.get(), true);
 			assertEquals(10, WorkCurios.success(player, WorkType.ATTACHMENT, bear));
 			assertEquals(0, WorkCurios.success(player, WorkType.ATTACHMENT, ordinary));
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.BEAR_PAWS.get(), false);
+			CurioFixture.equip(player, EgoCuriosItems.BEAR_PAWS.get(), false);
 			assertEquals(0, WorkCurios.success(player, WorkType.ATTACHMENT, bear));
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.PENITENCE.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.PENITENCE.get(), true);
 			assertEquals(10, WorkCurios.success(player, WorkType.ATTACHMENT, oneSin));
 			assertEquals(0, WorkCurios.success(player, WorkType.ATTACHMENT, bear));
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.PENITENCE.get(), false);
+			CurioFixture.equip(player, EgoCuriosItems.PENITENCE.get(), false);
 			assertBonus(player, EgoCuriosItems.GRINDER_MK4.get(), WorkType.INSIGHT, 3, ordinary);
 			assertBonus(player, EgoCuriosItems.JUSTITIA.get(), WorkType.REPRESSION, 6, ordinary);
 			assertBonus(player, EgoCuriosItems.GOLD_RUSH.get(), WorkType.INSTINCT, 6, ordinary);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.SANGUINE_DESIRE.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.SANGUINE_DESIRE.get(), true);
 			player.getInventory().setItem(0, new ItemStack(EgoWeaponItems.SANGUINE_DESIRE.get()));
 			assertEquals(-10, WorkCurios.speed(player));
 			assertEquals(-10, WorkCurios.success(player, WorkType.ATTACHMENT, ordinary));
@@ -66,13 +67,13 @@ class WorkCuriosTest {
 			var profile = new PlayerWorkerProfile(player);
 			Virtues.setPoints(player, VirtueType.TEMPERANCE, 10);
 			assertWorkAttributes(player, 5, 10);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.FAINT_AROMA.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.FAINT_AROMA.get(), true);
 			assertWorkAttributes(player, 5, 12);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
 			assertWorkAttributes(player, 6, 14);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.FAINT_AROMA.get(), false);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.COMPREHENSION_EYE.get(), false);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.PLEASURE.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.FAINT_AROMA.get(), false);
+			CurioFixture.equip(player, EgoCuriosItems.COMPREHENSION_EYE.get(), false);
+			CurioFixture.equip(player, EgoCuriosItems.PLEASURE.get(), true);
 			assertWorkAttributes(player, 2, 4);
 			assertEquals(10, Virtues.basePoints(player, VirtueType.TEMPERANCE));
 			player.getAttribute(LcAttributes.WORK_SPEED).setBaseValue(100);
@@ -89,9 +90,9 @@ class WorkCuriosTest {
 			server.loadTickingChunk(BlockPos.ZERO);
 			var profile = new PlayerWorkerProfile(player);
 			var species = species("training_rabbits");
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.GOLD_RUSH.get(), true);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.SANGUINE_DESIRE.get(), true);
-			HeadlessTestServer.equipCurio(player, EgoCuriosItems.FAINT_AROMA.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.GOLD_RUSH.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.SANGUINE_DESIRE.get(), true);
+			CurioFixture.equip(player, EgoCuriosItems.FAINT_AROMA.get(), true);
 			player.getInventory().setItem(0, new ItemStack(EgoWeaponItems.SANGUINE_DESIRE.get()));
 			assertWorkAttributes(player, 0, 2);
 
@@ -118,10 +119,10 @@ class WorkCuriosTest {
 
 	private static void assertBonus(ServerPlayer player, EgoCurioItem curio,
 	                               WorkType work, double bonus, ResourceKey<AbnormalityDefinition> species) {
-		HeadlessTestServer.equipCurio(player, curio, true);
+		CurioFixture.equip(player, curio, true);
 		assertEquals(bonus, WorkCurios.success(player, work, species));
 		assertEquals(0, WorkCurios.success(player, WorkType.ATTACHMENT, species));
-		HeadlessTestServer.equipCurio(player, curio, false);
+		CurioFixture.equip(player, curio, false);
 		assertEquals(0, WorkCurios.success(player, work, species));
 	}
 

@@ -481,8 +481,8 @@ class HeadlessRuntimeIntegrationTest {
 		freezeSpecimen(ledger, facility, teddy);
 		var teddyData = ledger.specimen(facility, teddy).orElseThrow();
 		var definition = ledger.definition(teddyData).orElseThrow();
-		HeadlessTestServer.equipCurio(player, EgoCuriosItems.BEAR_PAWS.get(), true);
-		HeadlessTestServer.equipCurio(player, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
+		CurioFixture.equip(player, EgoCuriosItems.BEAR_PAWS.get(), true);
+		CurioFixture.equip(player, EgoCuriosItems.COMPREHENSION_EYE.get(), true);
 		assertEquals(1, player.getAttributeValue(LcAttributes.WORK_SUCCESS_RATE), 0.001);
 		assertEquals(2, player.getAttributeValue(LcAttributes.WORK_SPEED), 0.001);
 		var profile = new PlayerWorkerProfile(player);

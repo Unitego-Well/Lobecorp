@@ -18,7 +18,10 @@ public final class ExportModResources {
 	private static final Path TAG = Path.of("data/curios/tags/item");
 	private static final String SUIT = "ego_curios_suit.json";
 	private static final List<String> STATIONS = List.of("containment_core", "work_terminal", "facility_console",
-			"ego_research_bench", "airtight_door");
+			"ego_research_bench", "airtight_door", "heavy_blast_door", "qliphoth_energy_gate", "qliphoth_suppressor",
+			"blast_observation_window", "containment_gate_part", "custom_door_node", "containment_alarm_lamp", "special_archive_terminal");
+	private static final List<String> TOOLS = List.of("facility_linker", "dormant_egg", "echo_shard", "anomaly_trace_carrier",
+			"repression_suppressor", "relocation_sealer", "borrowed_abnormality_tool");
 
 	public static void main(String[] args) throws IOException {
 		if (args.length != 1) throw new IllegalArgumentException("Expected an empty output directory");
@@ -27,15 +30,36 @@ public final class ExportModResources {
 		var equipment = output.resolve("EGO-Equipment");
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
+		var gecko = ASSETS.resolve("geckolib");
+		for (var armor : List.of("in_the_name_of_love_and_hate", "magic_bullet")) {
+			if (!geometry(equipment, "armor", armor)) throw new IOException("Missing suit geometry: " + armor);
+		}
+		for (var gift : List.of("in_the_name_of_love_and_hate_curios", "magic_bullet_curios", "paradise_lost_curios", "comprehension_back_curios")) {
+			if (!geometry(gifts, "curio", gift)) throw new IOException("Missing gift geometry: " + gift);
+		}
+		for (var entity : List.of("training_rabbits", "the_queen_of_hatred", "the_queen_of_hatred_snake")) {
+			for (var path : List.of("models/entity/" + entity + ".geo.json", "animations/entity/" + entity + ".animation.json")) {
+				copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), abnormalities.resolve(gecko).resolve(path));
+			}
+			var texture = gecko.resolve("textures/entity/" + entity + ".png");
+			copy(Path.of("src/main/resources").resolve(texture), abnormalities.resolve(texture));
+		}
+		var hysterical = gecko.resolve("textures/entity/the_queen_of_hatred_hysterical.png");
+		copy(Path.of("src/main/resources").resolve(hysterical), abnormalities.resolve(hysterical));
 		var containment = output.resolve("Containment");
 		for (var block : STATIONS) {
 			for (var folder : List.of("items", "blockstates")) {
+				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
 				var path = ASSETS.resolve(folder).resolve(block + ".json");
 				copy(GENERATED.resolve(path), containment.resolve(path));
 			}
 		}
-		var linker = ASSETS.resolve("items/facility_linker.json");
-		copy(GENERATED.resolve(linker), containment.resolve(linker));
+		for (var tool : TOOLS) {
+			var path = ASSETS.resolve("items").resolve(tool + ".json");
+			copy(GENERATED.resolve(path), containment.resolve(path));
+		}
+		var carrier = Path.of("data/lobecorp/recipe/anomaly_trace_carrier.json");
+		copy(GENERATED.resolve(carrier), containment.resolve(carrier));
 		for (var tag : List.of("doors", "mineable/pickaxe")) {
 			var path = Path.of("data/minecraft/tags/block/" + tag + ".json");
 			var definition = read(path);
@@ -53,13 +77,7 @@ public final class ExportModResources {
 				boolean suit = name.toString().equals(SUIT);
 				var owner = suit ? equipment : gifts;
 				copy(GENERATED.resolve(TAG).resolve(name), owner.resolve(TAG).resolve(name));
-				if (suit) {
-					var definition = read(SLOT.resolve(name));
-					definition.getAsJsonArray("entities").asList().removeIf(id -> id.getAsString().equals("lobecorp:facility_employee"));
-					write(owner.resolve(SLOT).resolve(name), definition);
-				} else {
-					copy(slot, owner.resolve(SLOT).resolve(name));
-				}
+				copy(slot, owner.resolve(SLOT).resolve(name));
 			}
 		}
 
@@ -69,7 +87,7 @@ public final class ExportModResources {
 		try (var items = Files.list(GENERATED.resolve(ASSETS).resolve("items"))) {
 			for (var item : items.sorted().toList()) {
 				var name = item.getFileName().toString();
-				if (!name.matches("[a-z0-9_]+_(weapon|curios|suit)\\.json") || name.equals("suspended_bell_weapon.json")) continue;
+				if (!name.matches("[a-z0-9_]+_(weapon|curios|suit|chestplate|leggings|boots)\\.json") || name.equals("suspended_bell_weapon.json")) continue;
 				var id = name.substring(0, name.length() - 5);
 				boolean gift = id.endsWith("_curios");
 				var owner = gift ? gifts : equipment;
@@ -78,13 +96,18 @@ public final class ExportModResources {
 				var definition = read(itemPath);
 				var model = definition.getAsJsonObject("model");
 				if (model.get("type").getAsString().equals("minecraft:select")) {
+					var special = model.getAsJsonObject("fallback");
 					var gui = model.getAsJsonArray("cases").asList().stream().map(value -> value.getAsJsonObject())
 							.filter(value -> value.get("when").getAsString().equals("gui")).findFirst().orElseThrow();
 					model = gui.getAsJsonObject("model");
 					if (model.get("type").getAsString().equals("minecraft:condition")) {
 						model = model.getAsJsonObject("on_false");
 					}
-					definition.add("model", model);
+					if (id.endsWith("_weapon") && special != null && special.has("base") && geometry(owner, "weapon", id)) {
+						gui.add("model", model);
+						var transform = asset("models", special.get("base").getAsString(), ".json");
+						copy(Path.of("src/main/resources").resolve(transform), owner.resolve(transform));
+					} else definition.add("model", model);
 					write(owner.resolve(itemPath), definition);
 				} else {
 					copy(item, owner.resolve(itemPath));
@@ -99,11 +122,20 @@ public final class ExportModResources {
 				if (!layer.startsWith("minecraft:")) {
 					var texture = asset("textures", layer, ".png");
 					var source = Path.of("src/main/resources").resolve(texture);
-					if (Files.isRegularFile(source)) copy(source, owner.resolve(texture));
+					if (Files.isRegularFile(source)) {
+						if (!Files.exists(owner.resolve(texture))) copy(source, owner.resolve(texture));
+					}
 					else {
 						missing.add(id);
-						textures.addProperty("layer0", gift ? "minecraft:item/amethyst_shard"
-								: id.endsWith("_suit") ? "minecraft:item/iron_chestplate" : "minecraft:item/iron_sword");
+						var fallback = switch (id.substring(id.lastIndexOf('_') + 1)) {
+							case "curios" -> "amethyst_shard";
+							case "boots" -> "iron_boots";
+							case "leggings" -> "iron_leggings";
+							case "suit", "chestplate" -> "iron_chestplate";
+							case "weapon" -> "iron_sword";
+							default -> throw new IllegalArgumentException(id);
+						};
+						textures.addProperty("layer0", "minecraft:item/" + fallback);
 						write(owner.resolve(modelPath), icon);
 						continue;
 					}
@@ -124,6 +156,23 @@ public final class ExportModResources {
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
 	}
 
+	private static boolean geometry(Path owner, String group, String id) throws IOException {
+		var root = Path.of("src/main/resources");
+		var path = ASSETS.resolve("geckolib");
+		var texture = path.resolve("textures/" + group + "/" + id + ".png");
+		var model = path.resolve("models/" + group + "/" + id + ".geo.json");
+		var source = root.resolve(model);
+		if (!Files.isRegularFile(source)) source = root.resolve("data/lobecorp/geckolib/models/" + group + "/" + id + ".geo.json");
+		if (!Files.isRegularFile(source) || !Files.isRegularFile(root.resolve(texture))) return false;
+		copy(source, owner.resolve(model));
+		copy(root.resolve(texture), owner.resolve(texture));
+		var motion = path.resolve("animations/" + group + "/" + id + ".animation.json");
+		var animation = root.resolve(motion);
+		if (!Files.isRegularFile(animation)) animation = root.resolve("data/lobecorp/geckolib/animations/" + group + "/" + id + ".animation.json");
+		if (Files.isRegularFile(animation)) copy(animation, owner.resolve(motion));
+		return true;
+	}
+
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
 		for (var block : STATIONS) {
@@ -134,7 +183,10 @@ public final class ExportModResources {
 			var key = "screen.lobecorp.containment." + work;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		entries.addProperty("item.lobecorp.facility_linker", source.get("item.lobecorp.facility_linker").getAsString());
+		for (var tool : TOOLS) {
+			var key = "item.lobecorp." + tool;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
 		entries.addProperty("entity.lobecorp.facility_employee", source.get("entity.lobecorp.facility_employee").getAsString());
 		for (var key : List.of("key.category.lobecorp.containment", "key.lobecorp.containment.work", "hud.lobecorp.containment.instinct",
 				"hud.lobecorp.containment.insight", "hud.lobecorp.containment.attachment", "hud.lobecorp.containment.repression")) {
@@ -148,7 +200,22 @@ public final class ExportModResources {
 			entries.addProperty(key, source.get(key).getAsString());
 		}
 		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.lobecorp.notes_from_a_crazed_researcher").getAsString());
+		for (var key : List.of("key.category.lobecorp.conductor", "key.lobecorp.conductor.rotate_left", "key.lobecorp.conductor.rotate_right",
+				"key.lobecorp.conductor.follow")) entries.addProperty(key, source.get(key).getAsString());
 		String[][] labels = {
+				{"hire", "招募员工（%s 颗绿宝石）", "Hire employee (%s emeralds)"},
+				{"extract", "消耗 %s 能源抽取候选，再次打开后选择", "Spend %s energy; reopen to select"},
+				{"exchange", "%s 颗绿宝石兑换休眠卵", "Exchange %s emeralds for an egg"},
+				{"trace", "以痕迹载体兑换休眠卵", "Exchange a trace carrier for an egg"},
+				{"egg", "休眠卵 · %s", "Dormant egg • %s"}, {"history", "已解锁档案阶段 %s", "Unlocked stages: %s"},
+				{"roster", "队员 %s/%s · 点击全选", "Squad %s/%s • All"},
+				{"camera_help", "WASD 平移 · Q/E 旋转 · F 跟随 · 滚轮缩放 · 空格复位", "WASD pan • Q/E turn • F follow • Scroll zoom • Space reset"},
+				{"rejected", "指令未执行，请检查成员、距离和视线", "Check squad, distance and visibility"},
+				{"command_move", "移动", "Move"}, {"command_attack", "攻击", "Attack"}, {"command_stop", "停止", "Stop"},
+				{"command_return", "返回", "Return"}, {"command_join", "编入", "Join"}, {"command_release", "释放", "Free"},
+				{"select_door", "再选同核心的门建立互锁，或重复选中以解绑。", "Select another door on the same core to interlock, or select again to unlink."},
+				{"unsealed", "房间不完整或区块未加载", "Room incomplete or chunks unavailable"},
+				{"stability", "稳定度 %s%% · 所需等级 %s", "Stability %s%% • Required rating %s"},
 				{"meltdown", "%s 融毁剩余 %s 秒", "%s meltdown in %s seconds"},
 				{"tool_mode", "工具 %s · 时限 %s 刻", "Tool %s • Limit %s ticks"},
 				{"tool_use", "使用工具", "Use tool"}, {"tool_return", "结束使用并归还", "Finish and return tool"},

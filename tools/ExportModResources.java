@@ -31,6 +31,14 @@ public final class ExportModResources {
 		var equipment = output.resolve("EGO-Equipment");
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
+		var seed = output.resolve("SeedOfLight");
+		for (var folder : List.of("data/lobecorp/damage_type", "data/minecraft/tags/damage_type")) {
+			try (var definitions = Files.list(GENERATED.resolve(folder))) {
+				for (var file : definitions.filter(path -> path.toString().endsWith(".json")).toList()) {
+					copy(file, seed.resolve(GENERATED.relativize(file)));
+				}
+			}
+		}
 		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
 		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
 		var gecko = ASSETS.resolve("geckolib");
@@ -161,11 +169,12 @@ public final class ExportModResources {
 			entries.addProperty("attribute.name.lobecorp.damage_taken_multiplier", locale.equals("zh_cn") ? "承伤倍率" : "Damage Taken Multiplier");
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
-			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.") || key.endsWith(".ego_curios_suit"));
+			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
+					|| key.startsWith("effect.lobecorp.ego_") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
-			language(output.resolve("SeedOfLight"), locale, entries, key -> key.startsWith("attribute.name.lobecorp.")
+			language(seed, locale, entries, key -> key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",

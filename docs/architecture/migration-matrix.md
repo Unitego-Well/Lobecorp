@@ -1,0 +1,59 @@
+# 独立 Mod 迁移矩阵
+
+基准为联调仓 `87813d47`，对应光之种 `7987236`、异想体 `966c9ba`、装备 `a519ddb`、饰品 `1a39cde`、收容 `907f7de`。审计范围包括旧宿主生产 Java、独立工程生产 Java 与测试入口。资源另由[导出检查](independent-mods.md#迁移边界)覆盖。`bench`、`headless` 和 `clientSmoke` 是验证夹具，不计入生产覆盖率。
+
+在联调仓用 JDK 25 运行 `java tools/MigrationAudit.java`。脚本按最长路径前缀将旧源码展开至 `build/migration-audit/sources.tsv`，检查所有权、代表实现、测试入口与跨仓导入。新增未分类路径、悬空规则、缺失实现和非法依赖均报错。分类只表示责任归属，不把类名相同、接入事件或编译成功视为玩法等价。
+
+状态针对表内描述的能力。**通过**有具体回归证据，**差异**已有实现但边界不同，**简化**使用替代机制，**缺失**没有对应实现，**留宿主**为联调或开发工具。没有用户确认废弃的功能。首个路径相对 `src/main/java/org/unitego/lobecorp`，多个前缀用空格分隔；目标列为独立仓类名，测试列可引用联调夹具。每次迁移同步更新状态、证据和缺口。
+
+| 编号 | 旧源码前缀 | 责任仓 | 状态 | 代表实现 | 验证入口 | 已核实范围与下一项验收 |
+|---|---|---|---|---|---|---|
+| L01 | world/entity/combat | SeedOfLight | 通过 | CombatData | CombatDataTest | 阵营、记忆与战斗策略；旧包兼容，联调时排除重复包 |
+| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色资源与旧附件能重进，护盾和崩溃的完整结算未验收 |
+| L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，不等于原技能运行时、冲突和阶段锁 |
+| L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
+| L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
+| L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | BoneChain | GiftItemsTest | 六条触手末端接触；通用命中实体管理与调试显示待迁 |
+| L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 缺失 | - | - | 业务附件未替代可注册的虚拟实体、父子生命周期和追踪协议 |
+| L08 | api/client/render/volume util/client/render/volume | SeedOfLight | 通过 | SdfOutline | CutEventTest | 表达式、空间快照、打包和一次接管；地形切洞不在此项 |
+| L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
+| L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 可选原生 FX 与缺装回退；编辑器、命名时间轴和对象池待迁 |
+| L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、重载和撤场；近场地形、Iris、极限负载未测 |
+| L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 简化 | Remains | IndependentWorldTest | 按需保存和显示尸体，未覆盖原批次与全局死亡策略 |
+| L13 | client/entity/player | SeedOfLight | 差异 | PlayerPoses | ClientSmoke | 第三人称持物换栈清理，第一人称自定义全身视角缺失 |
+| L14 | client/hud client/gui client/visual client/window text mixin/text particle/text util/visual | SeedOfLight | 缺失 | - | - | 文本效果、HUD、子窗口与演出；业务面板不等价于公共 API |
+| L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
+| L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
+| L17 | jade client/jade registry/jade | SeedOfLight | 缺失 | - | - | 旧档测试加载 Jade 不证明自定义提示已迁移 |
+| L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 事件由各自业务入口订阅，需要比对顺序、优先级和取消语义 |
+| L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
+| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 原客户端和服务端配置项未逐键核对 |
+| L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 额外注入点按物理侧和可选依赖逐个复核 |
+| L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
+| A01 | world/entity/abnormalitie/training_rabbits | EGO-Abnormalities | 通过 | AnimatedSpecimen | CatalogEntitiesTest | 训练兔兔模型、受击片段和资源完整性 |
+| A02 | world/entity/abnormalitie/the_queen_of_hatred client/entity/abnormalitie | EGO-Abnormalities | 差异 | QueenCombat | IndependentWorldTest | 22 技能、阶段、悬浮和守护；特效和命中仍有差异 |
+| A03 | world/entity/abnormalitie registry/world/entity/AbnormalitieEntityTypes.java world/containment/AbnormalityCatalog.java world/containment/AbnormalityDefinition.java | EGO-Abnormalities | 差异 | CatalogEntities | CatalogEntitiesTest | 85 档案，83 代理；逐项区分原本即为代理的内容 |
+| E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性、24 个主动入口、两套连段；核验其他专属动作、切手与冷却 |
+| E02 | world/item/equipment/armor registry/world/item/EgoArmorItems.java client/item/armor | EGO-Equipment | 差异 | ArmorSuits | EquipmentTest | 63 套与 189 旧分件；原材质缺口独立计数 |
+| E03 | world/entity/projectile client/entity/projectile world/virtualentity/MagicStarVirtualEntity.java | EGO-Equipment | 简化 | Skills | IndependentWorldTest | 逻辑弹道不等于旧持久化投射物与跨区追踪 |
+| E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 物品动作、旧组件和属性；需拆开业务和通用物品操作 |
+| G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽及魔弹穿脱；不以注册数代替全部专属效果 |
+| G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重；跨维度重追踪待测 |
+| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究和奖励；数据包与 Java 覆盖顺序、旧状态逐项验证 |
+| C02 | world/entity/employee | Containment | 简化 | Employee | IndependentWorldTest | 招募和派遣；成长、装备与多主管授权需分开验收 |
+| C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；多人竞争和技能扩展待测 |
+| C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |
+| C05 | world/entity/ordeal/violet conductor/violet | Containment | 缺失 | - | - | 已注册的理解的果实、请给我们爱及对应指挥能力 |
+| C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫已注册，其他颜色先查旧注册表，不把占位类算作已发布内容 |
+| C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java | Containment | 缺失 | - | - | 后巷深宵维度、两个迁跃锚、世界保护与回程；仅保留组件不能保证旧档可用 |
+| C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java | Containment | 缺失 | - | - | 罐装脑啡肽、补给与动作；需要确认独立归属 |
+| H01 | generator registry/translation | Lobecorp | 差异 | ModGenerator | ResourceDataGenPolicyTest | 旧 DataGen 为历史来源，按仓接管生成器，逐项核对资源 |
+| H02 | Lobecorp.java LobecorpClient.java integration launch client/development mixin/development mixin/debug registry/command | Lobecorp | 留宿主 | Lobecorp | - | 联调、调试、基准和入口；生产命令需按调用方复核 |
+
+## 验收顺序
+
+1. 60–61：移交源码所有权，封闭业务仓之间的编译依赖，保留联调旧包兼容。以不检出旧仓也能单独构建为准。
+2. 62–66：虚拟实体生命周期、战斗与动作、第一人称、异想体、收容数据包和 Java 扩展。每项记录缺装、失效和清理行为。
+3. 67–68：渲染器和旧档分开验证。旧档只测副本；缺失 UUID、版本冲突和旧活动不得猜测恢复。
+4. 69–70：专用服、两名玩家、缺装矩阵、稳定性及同负载性能对照。隐藏单人集成服不能替代多人，绘制次数不能替代帧时间。
+5. 71：按引用与回归证据清理。未验收或没有明确弃用决定的旧功能不得删除。未完成项保留在表内，不用文件覆盖率表示完成度。

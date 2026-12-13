@@ -263,9 +263,25 @@ dependencies {
 }
 
 if (independentMods) {
+    val migrationTools = sourceSets.create("migrationTools") {
+        java.srcDir("tools")
+        java.include("MigrationAudit.java", "ExportModResources.java", "VerifyModExports.java")
+    }
+    dependencies.add(migrationTools.implementationConfigurationName, "com.google.code.gson:gson:2.13.2")
+    val migrationChecks = listOf("MigrationAudit", "VerifyModExports").map { entry ->
+        tasks.register<JavaExec>("run$entry") {
+            group = "verification"
+            classpath = migrationTools.runtimeClasspath
+            javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+            mainClass.set(entry)
+        }
+    }
+    val allProjects = contentProjects + "SeedOfLight"
+    val availableProjects = gradle.includedBuilds.map { it.name }.toSet()
     tasks.register("verifyModProjects") {
         group = "verification"
         dependsOn(tasks.named("compileJava"))
+        if (availableProjects.containsAll(allProjects)) dependsOn(migrationChecks)
         for (build in gradle.includedBuilds) {
             dependsOn(build.task(":classes"), build.task(":test"))
         }

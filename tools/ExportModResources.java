@@ -182,6 +182,7 @@ public final class ExportModResources {
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
 					|| key.startsWith("effect.lobecorp.ego_") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
+					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			language(seed, locale, entries, key -> key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")

@@ -21,7 +21,7 @@
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、双批次共享、重载和撤场；近场地形、Iris、极限负载未测 |
 | L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 简化 | Remains | IndependentWorldTest | 按需保存和显示尸体，未覆盖原批次与全局死亡策略 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
-| L14 | client/hud client/gui client/visual client/window text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；原生子窗口、文字着色器和完整演出未接管 |
+| L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
@@ -30,6 +30,7 @@
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 原客户端和服务端配置项未逐键核对 |
 | L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 额外注入点按物理侧和可选依赖逐个复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
+| L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；未做可见跨窗验收，女皇调用仍由旧宿主持有 |
 | A01 | world/entity/abnormalitie/training_rabbits | EGO-Abnormalities | 通过 | AnimatedSpecimen | CatalogEntitiesTest | 训练兔兔模型、受击片段和资源完整性 |
 | A02 | world/entity/abnormalitie/the_queen_of_hatred client/entity/abnormalitie | EGO-Abnormalities | 差异 | QueenCombat | IndependentWorldTest | 22 技能、阶段、悬浮和守护；特效和命中仍有差异 |
 | A03 | world/entity/abnormalitie registry/world/entity/AbnormalitieEntityTypes.java world/containment/AbnormalityCatalog.java world/containment/AbnormalityDefinition.java | EGO-Abnormalities | 差异 | CatalogEntities | CatalogEntitiesTest | 85 档案含 83 个原代理；旧通用代理按 definition 恢复外观，未覆盖所有旧身份迁移 |

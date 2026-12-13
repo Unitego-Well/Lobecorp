@@ -2,11 +2,9 @@ package org.unitego.lobecorp.integration;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.yggdrasil.ServicesKeySet;
-import com.mojang.serialization.Lifecycle;
 import net.minecraft.SystemReport;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gizmos.GizmoCollector;
 import net.minecraft.gizmos.Gizmos;
@@ -42,7 +40,6 @@ import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -124,7 +121,7 @@ public final class HeadlessTestServer extends MinecraftServer {
 					}
 					var dimensions = context.datapackWorldgen().lookupOrThrow(Registries.WORLD_PRESET)
 							.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
-					var complete = dimensions.bake(new MappedRegistry<LevelStem>(Registries.LEVEL_STEM, Lifecycle.stable()).freeze());
+					var complete = dimensions.bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
 					var levelSettings = new LevelSettings("Headless integration", GameType.CREATIVE,
 							LevelSettings.DifficultySettings.DEFAULT, true, context.dataConfiguration());
 					var levelData = new PrimaryLevelData(levelSettings, complete.specialWorldProperty(), complete.lifecycle());

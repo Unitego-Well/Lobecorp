@@ -46,8 +46,8 @@
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |
 | C05 | world/entity/ordeal/violet conductor/violet | Containment | 缺失 | - | - | 已注册的理解的果实、请给我们爱及对应指挥能力 |
 | C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫已注册，其他颜色先查旧注册表，不把占位类算作已发布内容 |
-| C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java | Containment | 缺失 | - | - | 后巷深宵维度、两个迁跃锚、世界保护与回程；仅保留组件不能保证旧档可用 |
-| C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java | Containment | 缺失 | - | - | 罐装脑啡肽、补给与动作；需要确认独立归属 |
+| C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java registry/world/LcLevels.java events/CityDimensionEvents.java | Containment | 差异 | WarpAnchorItem | IndependentWorldTest | 后巷维度、双锚、保护与回程；已测固定锚、消耗、移动取消与重启，裂缝特效暂用原版粒子 |
+| C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java registry/sound/EnkephalinSoundEvents.java world/item/animation/CannedEnkephalinAnimation.java registry/animation/CannedEnkephalinAnimationDefinitions.java | Containment | 差异 | CannedEnkephalin | ClientSmoke | 迁跃燃料、84 刻饮用、声音和手部动画，最小组合回退原版；未验收双手外观与音画同步 |
 | H01 | generator registry/translation | Lobecorp | 差异 | ModGenerator | ResourceDataGenPolicyTest | 旧 DataGen 为历史来源，按仓接管生成器，逐项核对资源 |
 | H02 | Lobecorp.java LobecorpClient.java integration launch client/development mixin/development mixin/debug registry/command | Lobecorp | 留宿主 | Lobecorp | - | 联调、调试、基准和入口；生产命令需按调用方复核 |
 

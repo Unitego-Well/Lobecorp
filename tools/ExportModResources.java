@@ -75,8 +75,30 @@ public final class ExportModResources {
 			var texture = gecko.resolve("textures/entity").resolve(path);
 			copy(Path.of("src/main/resources").resolve(texture), containment.resolve(texture));
 		}
-		var clock = Path.of("data/lobecorp/world_clock/city/backstreets/midnight_cleanup.json");
-		copy(GENERATED.resolve(clock), containment.resolve(clock));
+		for (var folder : List.of("world_clock", "dimension", "dimension_type", "worldgen/biome")) {
+			var path = Path.of("data/lobecorp", folder, "city/backstreets/midnight_cleanup.json");
+			copy(GENERATED.resolve(path), containment.resolve(path));
+		}
+		for (var clock : List.of("day", "moon", "villager_schedule")) {
+			var path = Path.of("data/lobecorp/timeline/city/backstreets/midnight_cleanup", clock + ".json");
+			copy(GENERATED.resolve(path), containment.resolve(path));
+		}
+		for (var name : List.of("items/canned_enkephalin", "items/warp_anchor", "items/warp_anchor_backstreets_midnight",
+				"models/item/warp_anchor", "models/item/canned_enkephalin_gui")) {
+			var path = ASSETS.resolve(name + ".json");
+			copy(GENERATED.resolve(path), containment.resolve(path));
+		}
+		for (var name : List.of("models/item/canned_enkephalin_3d.json", "textures/item/warp_anchor.png",
+				"textures/item/canned_enkephalin.png", "textures/item/canned_enkephalin_gui.png", "sounds/enkephalin/open.ogg",
+				"sounds/enkephalin/drink.ogg", "sounds/enkephalin/drink1.ogg", "sounds/enkephalin/drink_up.ogg")) {
+			var path = ASSETS.resolve(name);
+			copy(Path.of("src/main/resources").resolve(path), containment.resolve(path));
+		}
+		var sounds = read(ASSETS.resolve("sounds.json"));
+		sounds.keySet().removeIf(key -> !key.startsWith("enkephalin."));
+		write(containment.resolve(ASSETS).resolve("sounds.json"), sounds);
+		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
+				containment.resolve("data/containment/animations/player/canned_enkephalin.animation.json"));
 		for (var block : STATIONS) {
 			for (var folder : List.of("items", "blockstates")) {
 				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
@@ -212,6 +234,12 @@ public final class ExportModResources {
 
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
+		for (var key : source.keySet()) {
+			if (key.startsWith("item.lobecorp.warp_anchor") || key.equals("item.lobecorp.canned_enkephalin")
+					|| key.startsWith("sound.lobecorp.enkephalin.") || key.equals("dimension.lobecorp.city.backstreets.midnight_cleanup")) {
+				entries.add(key, source.get(key));
+			}
+		}
 		for (var block : STATIONS) {
 			var key = "block.lobecorp." + block;
 			entries.addProperty(key, source.get(key).getAsString());

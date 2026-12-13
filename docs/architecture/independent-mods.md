@@ -116,7 +116,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 ## 迁移边界
 
-在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑三种导出，检查目标缺项、内容偏差、重复归属和光之种生成源码目录的残留文件。只对源码、JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
+光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。旧宿主保留兼容实现，不再反向生成 Lib Java。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 

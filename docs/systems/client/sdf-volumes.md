@@ -2,7 +2,7 @@
 
 ## 独立光之种接口
 
-`java tools/ExportSpatialApi.java build/<新目录>` 将本仓库的体积表达式、查询、GPU 打包、`LcTransform` 和骨架采样源码按包重定位到光之种的 `api.volume`、`api.volume.util`、`api.transform` 和 `api.animation`。审核导出结果后同步到 `SeedOfLight/src/generated/spatial`，独立工程构建不要求检出旧宿主。两套 Java 类型不混用。`ExportModResources` 将 GLSL 头文件导出至光之种，独立客户端使用 `#moj_import <seed_of_light:sdf_volume.glsl>`；下文的 `lobecorp` 命名空间用于旧宿主。
+独立版体积表达式、查询、GPU 打包、变换与骨架采样由光之种 `src/main/java` 的 `api.volume`、`api.volume.util`、`api.transform` 和 `api.animation` 维护。独立工程构建不要求检出旧宿主。不再用本仓源码覆盖 Lib，两套 Java 类型不混用。独立客户端使用 `#moj_import <seed_of_light:sdf_volume.glsl>`；下文的 `lobecorp` 命名空间用于旧宿主。
 
 独立装备在动作进入命中窗口时向跟踪者发送一次空间快照。客户端首次使用时将球差与薄盒交集编译成局部弧形，光之种 `SdfOutline.arc` 缓存形状内采样点。`CutRenderer.show` 分发 `CutEvent`，监听器可通过 `submit` 接管，同一事件只允许提交一次。没有接管者时尝试播放资源包的 `ego_equipment:slash` 或 `ego_equipment:heavy_slash`，缺少 Photon 或资源时使用原版粒子显示轮廓。该表现不更改方块或替代服务端判定。
 

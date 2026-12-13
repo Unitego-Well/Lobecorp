@@ -2,7 +2,7 @@
 
 ## 独立光之种接口
 
-`java tools/ExportHordeApi.java build/<新目录>` 从本仓库导出 `spatial` 与 `spatialTest`，按相对路径核对并合入 `SeedOfLight/src/generated`。仅导出通用渲染算法和回归，不引入旧宿主的网络、配置或遭遇注册。`RegionBox` 从旧客户端中独立出来，分裂圆表直接接受区域映射、事件原点和时间。`ExportModResources` 负责 `seed_of_light:horde_data.glsl` 与 `seed_of_light:horde_split.glsl`。
+光之种的 `src/main/java` 和 `src/test/java` 直接维护群体算法与回归，不再从联调仓生成 Java。独立实现不引入旧宿主的网络、配置或遭遇注册。`RegionBox` 从旧客户端中独立出来，分裂圆表直接接受区域映射、事件原点和时间。独立着色器使用 `seed_of_light:horde_data.glsl` 与 `seed_of_light:horde_split.glsl`。
 
 `HordeMeshCache` 通过 GeckoLib 烘焙模型与动画，沿用原工程的隐藏面裁剪和准备队列。独立光之种 `HordeBatch` 使用自有的 `seed_of_light:core/horde_batch` 管线，逐批绑定网格和共享动画纹理，按实例编号采样动作与折线路径。收容的 `ChallengeWaves` 每秒更新附近玩家的私有路线快照。`ChallengeDisplay` 仅在原生渲染且有 GeckoLib 时接入，遇到 Iris 保留真实成员。碰撞、寻路、掉落与实际参战名额仍由服务端管理。
 

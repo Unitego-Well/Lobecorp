@@ -43,12 +43,16 @@ public final class MigrationAudit {
 		var names = new HashSet<String>();
 		classes.put(project, names);
 		var root = Path.of("..", project, "src");
-		for (var sourceSet : List.of("main/java", "test/java", "headless/java", "clientSmoke/java", "generated/spatial", "generated/spatialTest")) {
+		for (var obsolete : List.of("generated/spatial", "generated/spatialTest")) {
+			var old = root.resolve(obsolete);
+			if (Files.isDirectory(old) && !sources(old).isEmpty()) errors.add("Obsolete generated sources: " + old);
+		}
+		for (var sourceSet : List.of("main/java", "test/java", "headless/java", "clientSmoke/java")) {
 			var directory = root.resolve(sourceSet);
 			if (!Files.isDirectory(directory)) continue;
 			for (var file : sources(directory)) {
 				var name = file.getFileName().toString().replaceFirst("\\.java$", "");
-				if (!sourceSet.equals("main/java") && !sourceSet.equals("generated/spatial")) {
+				if (!sourceSet.equals("main/java")) {
 					tests.add(name);
 					continue;
 				}
@@ -99,17 +103,13 @@ public final class MigrationAudit {
 		if (!unused.isEmpty()) errors.add("Unused paths: " + unused);
 		for (var project : PROJECTS) {
 			if (project.equals("Lobecorp")) continue;
-			for (var folder : List.of("src/main/java", "src/generated/spatial")) {
-				var directory = Path.of("..", project, folder);
-				if (!Files.isDirectory(directory)) continue;
-				for (var file : sources(directory)) {
-					var matcher = IMPORT.matcher(Files.readString(file));
-					while (matcher.find()) {
-						var reference = matcher.group(1);
-						while (!packages.containsKey(reference) && reference.contains(".")) reference = reference.substring(0, reference.lastIndexOf('.'));
-						var owner = packages.get(reference);
-						if (!project.equals(owner) && !"SeedOfLight".equals(owner)) errors.add(file + " -> " + matcher.group(1));
-					}
+			for (var file : sources(Path.of("..", project, "src/main/java"))) {
+				var matcher = IMPORT.matcher(Files.readString(file));
+				while (matcher.find()) {
+					var reference = matcher.group(1);
+					while (!packages.containsKey(reference) && reference.contains(".")) reference = reference.substring(0, reference.lastIndexOf('.'));
+					var owner = packages.get(reference);
+					if (!project.equals(owner) && !"SeedOfLight".equals(owner)) errors.add(file + " -> " + matcher.group(1));
 				}
 			}
 		}

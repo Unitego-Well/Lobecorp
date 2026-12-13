@@ -1,5 +1,11 @@
 # 深夜清扫：固定线路 GPU 三维浪潮
 
+## 独立光之种接口
+
+`java tools/ExportHordeApi.java build/<新目录>` 从本仓库导出 `spatial` 与 `spatialTest`，按相对路径核对并合入 `SeedOfLight/src/generated`。仅导出通用渲染算法和回归，不引入旧宿主的网络、配置或遭遇注册。`RegionBox` 从旧客户端中独立出来，分裂圆表直接接受区域映射、事件原点和时间。`ExportModResources` 负责 `seed_of_light:horde_data.glsl` 与 `seed_of_light:horde_split.glsl`。
+
+独立客户端冒烟在真实渲染线程上传十二个成员圆，检查纹理扩容、平滑退场和视图释放。此项不验证下文的完整批次绘制、光影、遮挡和吞吐量。收容挑战当前仍使用普通实体。
+
 ## 当前离线路径测试入口
 
 `python -B tools/horde_path_contract_test.py` 从生产共享文件 `horde_avoidance_solve.glsl` 提取 `avoidanceSplitTarget`，每套测试只编译一次，按样例独立绑定割圆输入。入口用例检查片元着色器导入及 `avoidanceSolve → avoidanceTarget → avoidanceSplitTarget` 的接线。下文直接从片元函数取数的记录属于旧实现。双精度公式测试不覆盖真实 GPU 地形走廊或画面。

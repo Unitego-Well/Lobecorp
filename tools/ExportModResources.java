@@ -32,6 +32,12 @@ public final class ExportModResources {
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
 		var seed = output.resolve("SeedOfLight");
+		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
+		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
+		for (var action : List.of("mimicry_weapon", "love_and_hate")) {
+			var file = action + ".animation.json";
+			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
+		}
 		for (var name : List.of("sdf_volume", "horde_data", "horde_split")) {
 			var shader = Path.of("shaders/include/" + name + ".glsl");
 			copy(Path.of("src/main/resources").resolve(ASSETS).resolve(shader), seed.resolve("assets/seed_of_light").resolve(shader));

@@ -11,9 +11,10 @@ public final class ExportSpatialApi {
 	private static final Map<String, String> PACKAGES = Map.of(
 			"api.client.render.volume", "volume", "util.client.render.volume", "volume.util", "attachment", "transform",
 			"animation.pose", "animation.pose", "animation.player", "animation.player",
-			"animation.adapter.geckolib", "animation.adapter.geckolib");
+			"animation.adapter.geckolib", "animation.adapter.geckolib", "animation.resource", "animation.resource");
 	private static final Map<String, List<String>> SELECTED = Map.of(
-			"attachment", List.of("LcTransform.java"), "animation.player", List.of("LcPlayerRig.java"));
+			"attachment", List.of("LcTransform.java"), "animation.player", List.of("LcPlayerRig.java", "LcPlayerItemTransform.java"),
+			"animation.resource", List.of("LcAnimationMirror.java"));
 
 	private static String relocate(String name, String text) {
 		if (name.equals("LcPlayerRig.java")) {

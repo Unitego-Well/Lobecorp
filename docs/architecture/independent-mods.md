@@ -13,12 +13,12 @@
 ## 构建与运行
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
-- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.6`。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置的可选客户端适配器仅编译期引用两者；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.7`。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
 - 若副本含 `jade:max_position_deviation`，可额外传 `-LegacyJadeVersion '26.1.12+neoforge'`，只作用于五模组测试 classpath。旧 Jade 26.1.8 在该无头重载环境报告 `Registry minecraft:loot_table not found`。脚本保留失败日志，不忽略第三方错误，也不修改原规则或生产依赖。
-- `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`。
+- `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
 
 ## 数据包和 Java API
@@ -100,13 +100,13 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 手工复核时从整合仓库运行以下任务。第一条以 `Containment` 为测试宿主，第二条以 `EGO-Curios` 为测试宿主，均不加载 `lobecorp`。`testModCoordinates` 和 `pairEquipment` 只接入测试运行类路径，不是生产依赖。删除某个坐标可复核缺少该提供者时的行为；去掉整个属性即为前置加收容的独立测试。
 
 ```powershell
-./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.6,org.unitego:EGO-Curios:0.1.4,org.unitego:EGO-Equipment:0.1.4' :Containment:test
+./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.7,org.unitego:EGO-Curios:0.1.5,org.unitego:EGO-Equipment:0.1.5' :Containment:test
 ./gradlew.bat -PindependentMods=true -PpairEquipment=true :EGO-Curios:test
 ```
 
 ## 独立收容站点
 
-`Containment 0.1.8` 复用原注册 ID，独立提供收容核心、气密门、两种大型门组、单向观测窗、门控节点、抑止器、报警灯、连接器、工作终端、总控台、档案终端和研发台。各站点使用 `FacilityService`。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
+`Containment 0.1.9` 复用原注册 ID，独立提供收容核心、气密门、两种大型门组、单向观测窗、门控节点、抑止器、报警灯、连接器、工作终端、总控台、档案终端和研发台。各站点使用 `FacilityService`。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
 
 按 `Containment` 仓库 README 的玩家操作在新世界验证。独立房间以核心朝向为入口，检查封闭空间、气密门上下半部与内外通路。房间内的活体按真实实体类型 ID 匹配工作方案。门外预约最多保留 600 刻，等待和开门暂停期间不推进。岗位绑定只读取已加载区块。拆除最后一个核心会失去站点访问账本的入口。
 
@@ -115,6 +115,8 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 独立模式只读原 `lobecorp:containment_facilities`，方块首次加载时按位置和身份导入空核心、已登记活体、主管与余额、研究和蓝图、计数与融毁、可核实的休眠卵和提取候选。已经存在的独立账户优先。终端绑定单元，设施级站点匹配范围内唯一核心，否则由主管手动重新绑定。必须先在完整世界副本上验证，不能把 NBT 单测当作原世界可安全移除宿主的证据。
 
 ## 迁移边界
+
+在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑三种导出，检查目标缺项、内容偏差、重复归属和光之种生成源码目录的残留文件。只对源码、JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 

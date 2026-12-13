@@ -32,6 +32,8 @@ public final class ExportModResources {
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
 		var seed = output.resolve("SeedOfLight");
+		var shader = Path.of("shaders/include/sdf_volume.glsl");
+		copy(Path.of("src/main/resources").resolve(ASSETS).resolve(shader), seed.resolve("assets/seed_of_light").resolve(shader));
 		for (var folder : List.of("data/lobecorp/damage_type", "data/minecraft/tags/damage_type")) {
 			try (var definitions = Files.list(GENERATED.resolve(folder))) {
 				for (var file : definitions.filter(path -> path.toString().endsWith(".json")).toList()) {

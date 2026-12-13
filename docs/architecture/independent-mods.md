@@ -120,4 +120,6 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验，不接管在途旧遭遇。
 
+Rendering 属于光之种 Lib，不单独建立 Mod、仓库或业务依赖。通用动画采样、玩家骨架、空间计算和着色器接口由 Lib 提供。业务仓维护专属素材、动作、目标和结算。需要 GeckoLib 的采样入口由安装它的消费者主动调用，客户端适配器不由服务端注册。
+
 独立背饰通过佩戴者附件驱动六条触手。装备以原主手物品栈绑定逐刻追击，拟态和以爱与恨之名采用服务端连段时钟。[切割体](../systems/client/sdf-volumes.md#独立光之种接口)可由外部渲染器接管，默认显示采样轮廓。这些实现没有移植旧工程完整的逐骨骼 IK、Photon 和 Horde GPU 后端。保留旧项目，独立运行和旧项目联合运行分别验证。

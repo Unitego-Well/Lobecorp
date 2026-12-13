@@ -21,7 +21,7 @@
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、双批次共享、重载和撤场；近场地形、Iris、极限负载未测 |
 | L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 简化 | Remains | IndependentWorldTest | 按需保存和显示尸体，未覆盖原批次与全局死亡策略 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
-| L14 | client/hud client/gui client/visual client/window text mixin/text particle/text util/visual | SeedOfLight | 缺失 | - | - | 文本效果、HUD、子窗口与演出；业务面板不等价于公共 API |
+| L14 | client/hud client/gui client/visual client/window text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；原生子窗口、文字着色器和完整演出未接管 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |

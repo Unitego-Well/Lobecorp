@@ -99,7 +99,23 @@ public final class ExportModResources {
 			copy(Path.of("src/main/resources").resolve(path), containment.resolve(path));
 		}
 		var sounds = read(ASSETS.resolve("sounds.json"));
-		sounds.keySet().removeIf(key -> !key.startsWith("enkephalin."));
+		sounds.keySet().removeIf(key -> !key.startsWith("enkephalin.") && !key.startsWith("entity.violet."));
+		for (var key : sounds.keySet()) {
+			if (!key.startsWith("entity.violet.")) continue;
+			var file = ASSETS.resolve("sounds/" + key + ".ogg");
+			copy(Path.of("src/main/resources").resolve(file), containment.resolve(file));
+		}
+		for (var entity : List.of("fruit_of_understanding", "grant_us_love")) {
+			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
+			for (var folder : List.of("items", "models/item")) {
+				var file = ASSETS.resolve(folder + "/" + entity + "_spawn_egg.json");
+				copy(GENERATED.resolve(file), containment.resolve(file));
+			}
+			for (var file : List.of(ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png"),
+					gecko.resolve("textures/entity/" + entity + "_glowmask.png"))) {
+				copy(Path.of("src/main/resources").resolve(file), containment.resolve(file));
+			}
+		}
 		write(containment.resolve(ASSETS).resolve("sounds.json"), sounds);
 		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
 				containment.resolve("data/containment/animations/player/canned_enkephalin.animation.json"));
@@ -240,6 +256,8 @@ public final class ExportModResources {
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
 		for (var key : source.keySet()) {
+			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
+					|| key.matches("(entity|item)\\.lobecorp\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) entries.add(key, source.get(key));
 			if (key.startsWith("item.lobecorp.warp_anchor") || key.equals("item.lobecorp.canned_enkephalin")
 					|| key.startsWith("sound.lobecorp.enkephalin.") || key.equals("dimension.lobecorp.city.backstreets.midnight_cleanup")) {
 				entries.add(key, source.get(key));

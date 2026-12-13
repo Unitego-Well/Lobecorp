@@ -42,7 +42,7 @@
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重；跨维度重追踪待测 |
 | C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |
 | C02 | world/entity/employee | Containment | 简化 | Employee | IndependentWorldTest | 招募和派遣；成长、装备与多主管授权需分开验收 |
-| C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；多人竞争和技能扩展待测 |
+| C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；最小及完整专用服双人名单、班次隔离通过，同目标并发指令和技能扩展待测 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |
 | C05 | world/entity/ordeal/violet conductor/violet | Containment | 缺失 | - | - | 已注册的理解的果实、请给我们爱及对应指挥能力 |
 | C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫已注册，其他颜色先查旧注册表，不把占位类算作已发布内容 |

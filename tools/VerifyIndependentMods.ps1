@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients', 'Photon')]
+    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients', 'Photon', 'Peers')]
     [string] $Suite = 'All',
     [string] $LegacyWorldCopy,
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+\+neoforge$')]
@@ -42,7 +42,7 @@ function Invoke-Checks([string[]] $Tasks) {
 Push-Location -LiteralPath $root
 try {
     $providers = @('EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipment')
-    if ($Suite -in 'Worlds', 'Clients', 'Photon') {
+    if ($Suite -in 'Worlds', 'Clients', 'Photon', 'Peers') {
         $id = [guid]::NewGuid()
         $batch = Join-Path $root "build/independent-worlds/$id"
         $build = Join-Path $workspace 'Containment/build'
@@ -54,6 +54,18 @@ try {
                 if ($LegacyJadeVersion) { $coordinates += "maven.modrinth:jade:$LegacyJadeVersion" }
                 $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
                 if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
+            }
+            if ($Suite -eq 'Peers') {
+                $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+                try {
+                    $listener.Start()
+                    $port = $listener.LocalEndpoint.Port
+                    Invoke-Checks ($tasks + @("-PserverSmokeBatch=$id-$mode", "-PserverSmokePort=$port", ':Containment:preparePeerSmoke'))
+                } finally {
+                    $listener.Stop()
+                }
+                & "$PSScriptRoot/RunLocalPeers.ps1" -Batch "$id-$mode" -Port $port
+                continue
             }
             if ($Suite -in 'Clients', 'Photon') {
                 if ($Suite -eq 'Photon') { $tasks += '-PsmokePhoton=true' }

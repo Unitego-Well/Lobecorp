@@ -14,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.WorldStem;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.progress.LoggingLevelLoadListener;
 import net.minecraft.server.notifications.EmptyNotificationService;
@@ -320,7 +321,11 @@ public final class HeadlessTestServer extends MinecraftServer {
 	}
 
 	public void loadTickingChunk(BlockPos position) {
-		var level = overworld();
+		loadTickingChunk(overworld(), position);
+	}
+
+	public void loadTickingChunk(ServerLevel level, BlockPos position) {
+		if (level.getServer() != this) throw new IllegalArgumentException("Different test server");
 		var chunk = ChunkPos.containing(position);
 		level.setChunkForced(chunk.x(), chunk.z(), true);
 		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);

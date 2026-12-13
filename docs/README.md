@@ -4,6 +4,7 @@
 
 | 分类 | 入口 |
 |---|---|
+| 入门 | [版本、开发配置与联调](getting-started.md) |
 | 规则 | [项目规范](standards/README.md) |
 | 结构 | [项目架构](architecture/README.md) |
 | 功能 | [系统契约](systems/README.md) |

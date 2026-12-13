@@ -32,6 +32,10 @@ public final class ExportModResources {
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
 		var seed = output.resolve("SeedOfLight");
+		for (var channel : List.of("physics", "spirit", "erosion", "the_soul")) {
+			var icon = ASSETS.resolve("textures/gui/sprites/jade/" + channel + ".png");
+			copy(Path.of("src/main/resources").resolve(icon), seed.resolve(icon));
+		}
 		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
 		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
 		for (var action : List.of("mimicry_weapon", "love_and_hate")) {
@@ -208,6 +212,7 @@ public final class ExportModResources {
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			language(seed, locale, entries, key -> key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
+					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}

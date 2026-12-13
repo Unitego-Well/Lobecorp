@@ -24,7 +24,7 @@
 | L14 | client/hud client/gui client/visual client/window text mixin/text particle/text util/visual | SeedOfLight | 缺失 | - | - | 文本效果、HUD、子窗口与演出；业务面板不等价于公共 API |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
-| L17 | jade client/jade registry/jade | SeedOfLight | 缺失 | - | - | 旧档测试加载 Jade 不证明自定义提示已迁移 |
+| L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 事件由各自业务入口订阅，需要比对顺序、优先级和取消语义 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 原客户端和服务端配置项未逐键核对 |

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients')]
+    [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients', 'Photon')]
     [string] $Suite = 'All',
     [string] $LegacyWorldCopy,
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+\+neoforge$')]
@@ -42,19 +42,21 @@ function Invoke-Checks([string[]] $Tasks) {
 Push-Location -LiteralPath $root
 try {
     $providers = @('EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipment')
-    if ($Suite -in 'Worlds', 'Clients') {
+    if ($Suite -in 'Worlds', 'Clients', 'Photon') {
         $id = [guid]::NewGuid()
         $batch = Join-Path $root "build/independent-worlds/$id"
         $build = Join-Path $workspace 'Containment/build'
-        foreach ($mode in 'minimal', 'full') {
+        $modes = if ($Suite -eq 'Photon') { 'photon' } else { 'minimal', 'full' }
+        foreach ($mode in $modes) {
             $tasks = @()
-            if ($mode -eq 'full') {
+            if ($mode -ne 'minimal') {
                 $coordinates = foreach ($name in $providers) { "org.unitego:${name}:$($versions[$name])" }
                 if ($LegacyJadeVersion) { $coordinates += "maven.modrinth:jade:$LegacyJadeVersion" }
                 $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
                 if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
             }
-            if ($Suite -eq 'Clients') {
+            if ($Suite -in 'Clients', 'Photon') {
+                if ($Suite -eq 'Photon') { $tasks += '-PsmokePhoton=true' }
                 Write-Host "Client logs: $build/client-smoke/$id-$mode/game/logs"
                 Invoke-Checks ($tasks + @("-PclientSmokeBatch=$id-$mode", ':Containment:runSmokeClient'))
                 continue

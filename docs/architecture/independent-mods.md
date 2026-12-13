@@ -4,7 +4,7 @@
 
 | 仓库 | Mod ID | 首次迁移提交 | 当前范围 |
 |---|---|---|---|
-| `SeedOfLight` | `seed_of_light` | `038fefc` | 四色承伤、阵营与战斗记忆、联动事件、可选设施服务及客户端穿戴适配 |
+| `SeedOfLight` | `seed_of_light` | `038fefc` | 四色承伤、阵营与战斗记忆、联动事件、可选设施服务、骨架采样、渲染和可选 Photon 后端 |
 | `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案及实体、68 个常规工作方案、17 个工具方案，训练兔兔和憎恶皇后使用原模型 |
 | `EGO-Curios` | `ego_curios` | `a29501d` | 72 件饰品、14 种槽位、工作与治疗效果、条件属性及装备联动 |
 | `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲、189 件旧分件及研发蓝图 |
@@ -122,4 +122,6 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 Rendering 属于光之种 Lib，不单独建立 Mod、仓库或业务依赖。通用动画采样、玩家骨架、空间计算和着色器接口由 Lib 提供。业务仓维护专属素材、动作、目标和结算。需要 GeckoLib 的采样入口由安装它的消费者主动调用，客户端适配器不由服务端注册。
 
-独立背饰通过佩戴者附件驱动六条触手。装备以原主手物品栈绑定逐刻追击，拟态和以爱与恨之名采用服务端连段时钟。[切割体](../systems/client/sdf-volumes.md#独立光之种接口)可由外部渲染器接管，默认显示采样轮廓。这些实现没有移植旧工程完整的逐骨骼 IK、Photon 和 Horde GPU 后端。保留旧项目，独立运行和旧项目联合运行分别验证。
+独立背饰通过佩戴者附件驱动六条触手。客户端和服务端共用光之种的骨架和 CCD 解算。服务端仅在第 12–15 刻结算，每刻最多四段扫掠，使用 0.15 格宽的末端，不以索敌距离直接判定命中。装备以原主手物品栈绑定逐刻追击，拟态和以爱与恨之名采用服务端连段时钟。
+
+[切割体](../systems/client/sdf-volumes.md#独立光之种接口)可由外部渲染器接管。未接管时按资源包特效、基础轮廓的顺序回退。`./tools/VerifyIndependentMods.ps1 -Suite Photon -Offline` 使用独立隐藏客户端验证 Photon 26.1.2.12、LDLib2 26.1.2.49 和 KilaGraph 26.1.0.18 的原生特效入口。此入口不等于迁入全部编辑器、旧命名时间轴或 Horde GPU 管线。保留旧项目，独立运行和旧项目联合运行分别验证。

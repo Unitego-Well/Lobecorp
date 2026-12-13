@@ -4,7 +4,9 @@
 
 `java tools/ExportHordeApi.java build/<新目录>` 从本仓库导出 `spatial` 与 `spatialTest`，按相对路径核对并合入 `SeedOfLight/src/generated`。仅导出通用渲染算法和回归，不引入旧宿主的网络、配置或遭遇注册。`RegionBox` 从旧客户端中独立出来，分裂圆表直接接受区域映射、事件原点和时间。`ExportModResources` 负责 `seed_of_light:horde_data.glsl` 与 `seed_of_light:horde_split.glsl`。
 
-独立客户端冒烟在真实渲染线程上传十二个成员圆，检查纹理扩容、平滑退场和视图释放。此项不验证下文的完整批次绘制、光影、遮挡和吞吐量。收容挑战当前仍使用普通实体。
+`HordeMeshCache` 通过 GeckoLib 烘焙模型与动画，沿用原工程的隐藏面裁剪和准备队列。独立光之种 `HordeBatch` 使用自有的 `seed_of_light:core/horde_batch` 管线，逐批绑定网格和共享动画纹理，按实例编号采样动作与折线路径。收容的 `ChallengeWaves` 每秒更新附近玩家的私有路线快照。`ChallengeDisplay` 仅在原生渲染且有 GeckoLib 时接入，遇到 Iris 保留真实成员。碰撞、寻路、掉落与实际参战名额仍由服务端管理。
+
+隐藏客户端验证十二个成员圆的上传、扩容与退场，并通过服务端同步 4 列 6 行的折线场景，复核资源重载前后各提交 24 个实例，撤销后归零。该检查是绘制调用证据，不代表像素对比或性能验收。独立管线目前使用路线高度和途经点光照，未覆盖下文旧宿主的近场地形细化、Iris 阴影与多级遮挡路径。
 
 ## 当前离线路径测试入口
 

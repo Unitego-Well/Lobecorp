@@ -13,7 +13,7 @@
 ## 构建与运行
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
-- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.7`。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.8`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
@@ -100,13 +100,13 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 手工复核时从整合仓库运行以下任务。第一条以 `Containment` 为测试宿主，第二条以 `EGO-Curios` 为测试宿主，均不加载 `lobecorp`。`testModCoordinates` 和 `pairEquipment` 只接入测试运行类路径，不是生产依赖。删除某个坐标可复核缺少该提供者时的行为；去掉整个属性即为前置加收容的独立测试。
 
 ```powershell
-./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.7,org.unitego:EGO-Curios:0.1.5,org.unitego:EGO-Equipment:0.1.5' :Containment:test
+./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.8,org.unitego:EGO-Curios:0.1.6,org.unitego:EGO-Equipment:0.1.6' :Containment:test
 ./gradlew.bat -PindependentMods=true -PpairEquipment=true :EGO-Curios:test
 ```
 
 ## 独立收容站点
 
-`Containment 0.1.9` 复用原注册 ID，独立提供收容核心、气密门、两种大型门组、单向观测窗、门控节点、抑止器、报警灯、连接器、工作终端、总控台、档案终端和研发台。各站点使用 `FacilityService`。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
+`Containment 0.1.10` 复用原注册 ID，独立提供收容核心、气密门、两种大型门组、单向观测窗、门控节点、抑止器、报警灯、连接器、工作终端、总控台、档案终端和研发台。各站点使用 `FacilityService`。服务端按主管、距离、方块身份、连接与标本版本、班次和当前报价校验。成功重载会丢弃旧面板与工作队列。
 
 按 `Containment` 仓库 README 的玩家操作在新世界验证。独立房间以核心朝向为入口，检查封闭空间、气密门上下半部与内外通路。房间内的活体按真实实体类型 ID 匹配工作方案。门外预约最多保留 600 刻，等待和开门暂停期间不推进。岗位绑定只读取已加载区块。拆除最后一个核心会失去站点访问账本的入口。
 

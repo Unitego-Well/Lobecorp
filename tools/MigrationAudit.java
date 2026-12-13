@@ -109,7 +109,9 @@ public final class MigrationAudit {
 					var reference = matcher.group(1);
 					while (!packages.containsKey(reference) && reference.contains(".")) reference = reference.substring(0, reference.lastIndexOf('.'));
 					var owner = packages.get(reference);
-					if (!project.equals(owner) && !"SeedOfLight".equals(owner)) errors.add(file + " -> " + matcher.group(1));
+					if (!project.equals(owner) && !("SeedOfLight".equals(owner) && reference.startsWith("org.unitego.seedoflight.api."))) {
+						errors.add(file + " -> " + matcher.group(1));
+					}
 				}
 			}
 		}

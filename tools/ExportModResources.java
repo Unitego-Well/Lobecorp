@@ -185,6 +185,7 @@ public final class ExportModResources {
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			language(seed, locale, entries, key -> key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
+					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",

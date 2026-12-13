@@ -10,3 +10,4 @@
 | [流程与工作区](workflow-and-workspace.md) | 任务准备、IDEA Git/MCP 优先、每阶段自动提交与工作区保护 |
 | [验证与测试](validation-and-testing.md) | 静态检查、编译、Data、游戏实机控制与视觉验收分层 |
 | [项目文档规范](documentation.md) | 文档归属、变更记录、问题清单与提交脱敏红线 |
+| [Rift Bench 协作与派单](collaboration/README.md) | 工作区接续与 DS 项目专项 |

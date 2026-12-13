@@ -15,3 +15,8 @@
 - [文档维护](.agents/skills/lobecorp-documentation/SKILL.md)用于项目资料、变更记录及代理材料。
 - [工作区同步](.agents/skills/lobecorp-workspace-sync/SKILL.md)用于工作树准备、接续和同步。
 - [技能索引](.agents/README.md)选择游戏、Photon 等专项流程。[系统索引](docs/systems/README.md)定位当前契约，[问题清单](docs/issues.md)和[变更记录](docs/records/changes.md)用于追溯。
+
+## Rift Bench 工作区
+
+- 大范围修改前按[流程与工作区](docs/standards/workflow-and-workspace.md)核对工作树并备份受影响的已提交和本地内容。任务接续及 DeepSeek-Harness 专项见[协作入口](docs/standards/collaboration/README.md)。
+- 裂缝基准遵循[性能对照与采样开销](docs/standards/validation-and-testing.md#rift-bench-性能对照与采样开销)。

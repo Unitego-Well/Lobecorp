@@ -20,7 +20,7 @@
 | L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | WorldEffectsTest | 可选原生 FX 与缺装回退。已测刀光回退、退出段、资源重载和换世界释放。客户端实机、编辑器、命名时间轴和对象池待迁 |
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | HordeBatchTransformTest | 24 实例、双批次共享、重载和撤场。已测折线距离、近场三点地形、原点与模型朝向。逐实例分流地形、独立光照、Iris 及极限负载待验证 |
 | L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，世界重进、出生数据回读及死亡遗骸重组已测。客户端批量显示待验证 |
-| L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
+| L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | FirstPersonHandsTest | 第一人称动作接管与恢复、第三人称换栈有前序验收。背饰、持图、双持、瞄准和隐身分支已编译，实际视觉待验收 |
 | L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | PlayerStatusHud | PlayerStatusHudTest | 浮点布局、裁剪和文字关键帧。已测生命、正负理智、灵魂灰度头像与四色护盾布局，状态栏配置、穿甲错位和会话清理。滤镜、文字着色器和实机显示仍待核对 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
@@ -40,7 +40,7 @@
 | E03 | world/entity/projectile/LoveAndHateStar.java | EGO-Equipment | 差异 | LoveAndHateStar | SkillFlightTest | 旧实体 ID 与存档字段往返，新发射走虚拟弹道，队友擦边恢复与去重。跨区重追踪和实机渲染待验收 |
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 武器读取旧四德条件组件，支持评级、原值和有效值。其余物品动作与旧组件待核对 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽、魔弹穿脱、不和恐慌边界、谐奏放射器与被删节按实际损失返还。小小银河按栈计时及谐奏攻速到期已测。Da Capo、Pink、Noise 复核整甲主槽与当前四德。逐件校验 14 槽和 5 件末影面具，同刻换装、停槽、左右背饰互斥与旧系数清理已测。实际佩戴外观和其余专属效果待核对 |
-| G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重。换维度事件已测试清理动作与命中状态，客户端重追踪待实测 |
+| G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重。换维度事件已测试清理动作与命中状态，第一人称已接左右背槽和展示槽，客户端重追踪待实测 |
 | C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，离线旧档副本两次重进核对核心、主管和能源。已接跨维度容量计数、转化、出逃和延迟释放。拆除回收、休眠卵核销、重启重试与手动释放已测。旧独立核心按加载补账，首次升级期间未加载的独立核心仍有计数缺口 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | EmployeeDutyTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。无头世界已测双主管隔离、整甲重进、指挥互斥、奖励溢出和自定义站点复核。多人实际交互待验收 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ConductorPanelTest | K、单选技能、令牌和冷却。已测双主管同刻编入、旧令牌拒绝、技能失败恢复移动、跨维度取消与重进归属。最小及全装专用服双人名单和班次隔离有前序记录，双人同目标实机和技能选地待验证 |

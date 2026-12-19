@@ -137,7 +137,7 @@ tick 重播来维持当前动作。
 
 已确认的源码原因：旧 `leap` 长 1 秒，下蹲／起身关键段在约 0.5／0.75 秒，与 0.25 秒前摇不匹配；资源中 6.1 像素的 root 上移也会叠加真实实体位移。现已拆分动作并去掉腾空保持和落地开头的虚假上移。维护时应分别核对技能边沿、动画时间线和碰撞落地，不能用固定资源时间代替实际落地。
 
-本次仅修改 [运行资产](../../../src/main/resources/assets/lobecorp/geckolib/animations/entity/sweeper_a.animation.json) 的飞扑段；`resources/entity/sweeper` 下的源素材及 `.bbmodel` 保留。后续从旧素材重导出时，必须同步保留 `leap`、`leap_flight`、`leap2` 分段与新时序，避免覆盖运行资产。本次编译、Data 和编辑器结果见[修改记录](../../records/changes.md)；未进行游戏视觉验收。
+本次仅修改 [运行资产](../../../src/main/resources/data/lobecorp/geckolib/animations/entity/sweeper_a.animation.json) 的飞扑段；`resources/entity/sweeper` 下的源素材及 `.bbmodel` 保留。后续从旧素材重导出时，必须同步保留 `leap`、`leap_flight`、`leap2` 分段与新时序，避免覆盖运行资产。本次编译、Data 和编辑器结果见[修改记录](../../records/changes.md)；未进行游戏视觉验收。
 
 ## 状态、设置与粒子的同步分工
 
@@ -161,10 +161,10 @@ ticket 选择纹理；清道夫模型保留当前变体映射和尸体处理。
 
 当前运行资源入口：
 
-- [女皇动画](../../../src/main/resources/assets/lobecorp/geckolib/animations/entity/the_queen_of_hatred.animation.json)。
-- [清道夫 A 动画](../../../src/main/resources/assets/lobecorp/geckolib/animations/entity/sweeper_a.animation.json)。
-- [女皇模型](../../../src/main/resources/assets/lobecorp/geckolib/models/entity/the_queen_of_hatred.geo.json)。
-- [清道夫 A 模型](../../../src/main/resources/assets/lobecorp/geckolib/models/entity/sweeper_a.geo.json)。
+- [女皇动画](../../../src/main/resources/data/lobecorp/geckolib/animations/entity/the_queen_of_hatred.animation.json)。
+- [清道夫 A 动画](../../../src/main/resources/data/lobecorp/geckolib/animations/entity/sweeper_a.animation.json)。
+- [女皇模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/the_queen_of_hatred.geo.json)。
+- [清道夫 A 模型](../../../src/main/resources/data/lobecorp/geckolib/models/entity/sweeper_a.geo.json)。
 
 控制器触发名称、动画枚举、资源动画名称、骨骼名、定位器和粒子资源引用需要一起检查。存在 A/B/C/D
 等变体不代表每个变体都有独立模型或动画；当前模型映射以源码为准。

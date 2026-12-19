@@ -25,7 +25,7 @@
 | 任务 | 优先入口 |
 |---|---|
 | 文件、文本、Git 和普通补丁 | CLI；需要批量有界查询时使用[通用开发脚本](dev-scripts.md) |
-| 类型、引用、调用关系、语义重构、IDE 诊断或未保存文档 | IDEA MCP；按智能路由（`~/.agents/skills/windows-jvm-smart-routing/SKILL.md`）选具体能力 |
+| 类型、引用、调用关系、语义重构、IDE 诊断或未保存文档 | 使用当前工程的 IDEA MCP；按 `java-jvm-index` 选择已启用能力，不从其他宿主补载禁用项 |
 | 架构模块、依赖分析和图谱维护 | [Normify 技能](../../.agents/skills/lobecorp-normify/SKILL.md)；先确认当前仓库已有结构数据，缺失时不能将空结果当成架构结论。生成或更新数据按实际任务范围执行 |
 | 运行、截图和交互 | [游戏操控技能](../../.agents/skills/lobecorp-game-control/SKILL.md) |
 | 游戏场景验证、性能或调试 | 分别选择 [BenchMod](benchmod.md)、spark、IDEA Debug；仅在相应场景和验证范围需要时使用 |

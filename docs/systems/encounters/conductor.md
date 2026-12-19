@@ -1,6 +1,6 @@
 # 指挥家系统
 
-> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [ConductorTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/ConductorTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
+> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [ConductorTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/ConductorTranslationKeys.java)；类型翻译登记规则见[Java 与架构规范](../../standards/java-and-architecture.md)。未执行业务或运行验收。
 
 ## 2026-10-29 非法能力 ID 的解析契约修正
 
@@ -178,9 +178,7 @@ resetLayout只重置瞬态，不清当前视图引用；宿主释放通过ViewSl
 | 业务文本与视觉规则                      | ConductorTexts（历史引用：`src/main/java/org/unitego/lobecorp/registry/translation/conductor/ConductorTexts.java`；本检出无此文件或目录）、[ConductorHudTheme](../../../src/main/java/org/unitego/lobecorp/client/conductor/hud/ConductorHudTheme.java)                                                                                                                                                                                                     |
 | 资产参考                                | [resources/ldlib2](../../../resources/ldlib2) 下 conductor XML/UI NBT；当前 HUD 与面板 `createLayout` 使用 Java 构建，不能只改参考资产推断运行界面变化                                                                                                                                                                                                                                                                |
 
-持久化使用 `lobecorp:conductor_directory`，不是旧 `lobecorp:conductor` SavedData；当前代码不执行旧目录导入或删除。指挥单位附件为
-`conductor_unit`，运行附件为 `conductor_runtime`，资格增删修正为 `conductor_ability_patch`
-，见 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/LcAttachmentTypes.java)。附件跟踪同步与远程目录
+历史键 `lobecorp:conductor`、`lobecorp:conductor_directory` 和 `conductor_unit` 不再是现行入口。当前目录键为 `conductor_control`，指挥单位附件为 `conductor_control_unit`，运行附件为 `conductor_runtime`，资格增删修正为 `conductor_ability_patch`。见 [ConductorData](../../../src/main/java/org/unitego/lobecorp/conductor/data/ConductorData.java) 和 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/LcAttachmentTypes.java)。附件跟踪同步与远程目录
 Payload 具有不同覆盖范围，不能用重复网络载荷代替既有同步。
 
 ## 修改前检查点

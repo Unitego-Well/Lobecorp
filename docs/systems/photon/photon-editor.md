@@ -2,6 +2,8 @@
 
 ## 现行入口与菜单
 
+阅读顺序：先按本节与修复对照表确认当前入口，再按需查下文的编辑事务、生命周期及历史回归。旧自建模型菜单、旧测试入口与已撤销开关仅用于追溯；旧通过数不覆盖后续版本，未关闭的可见性、粘贴与性能问题仍须单独核验。
+
 `/lobecorp photon_editor` 打开扩展编辑器，`/photon_editor` 打开原生编辑器。锁定依赖及功能归属见[修复对照](photon-ldlib2-fixes.md#现行功能矩阵)。
 
 | 入口 | 用法 |
@@ -37,7 +39,7 @@
 
 > 自建模型工程与专用编辑器已于 2026-11-12 移除；下文关于模型标签、模型工作区及其编辑接口的内容仅作历史记录。普通 FX 编辑器和命名动画的实际能力以当前源码及[工具接口](../../tooling/photon/photon-effect-mcp-api.md)为准。
 
-> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [PhotonTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
+> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [PhotonTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonTranslationKeys.java)；类型翻译登记规则见[Java 与架构规范](../../standards/java-and-architecture.md)。未执行业务或运行验收。
 
 ## 归属通知、即时样式与发布刷新（2026-11-01）
 
@@ -395,8 +397,8 @@ presets。预设/批量操作会改变特效配置，区别于临时运行时预
 
 ## 性能、清理和已知边界
 
-当前控件开关同步在构造时登记一次，之后由 Configurator 的 ADDED/REMOVED 事件登记/注销，不再每 tick 遍历整棵编辑器控件树。弱键映射不持有控件；每
-tick 仍检查已登记控件的设置和父级模块，显示状态有变化才调用 setDisplay。LDLib2 .39
+历史实现：控件开关同步在构造时登记一次，之后由 Configurator 的 ADDED/REMOVED 事件登记/注销，不再每 tick 遍历整棵控件树。弱键映射不持有控件；当时每
+tick 仍检查已登记控件的设置和父级模块，显示状态有变化才调用 setDisplay。现行稳态不再逐 tick 扫描登记项，见页首的宿主切换与事件规则。LDLib2 .39
 对嵌套子树递归分发事件，移除时父链仍可用，跨编辑器移动可注销旧登记并加入新登记。
 
 噪声预览已经采用采样像素缓存和一个 GUI 渲染状态提交；详情及仍存在的 NBT
@@ -421,7 +423,7 @@ tick 仍检查已登记控件的设置和父级模块，显示状态有变化才
 
 维护时保留原鼠标坐标、hitTest、悬浮路径 clear/addAll、最后命中目标及 Widget 的 MOUSE_MOVE/LEAVE/ENTER 顺序。当前依赖的 newHoveredElement 局部名称与 removeClass 描述符已通过 IDEA 核对；更新 LDLib2 时重新确认，不能用第二次 hitTest 或简单隐藏提示替代。IDEA 格式化、Java/Mixin 静态诊断、编译和 Data 已完成；中英文各仅新增开关名称及提示，共 749 键，原有 747 项文本保留。实际客户端按钮、菜单、滚动、拖动、浮动及 FPS 对比尚未验收。
 
-后续若仍有短暂卡顿，优先比较该开关开启/关闭的相同面板，并采样 StyleEngine、DrawerHelperClient、Font 及底层渲染。提示缓存仍只是候选，须保留动态提示、语言、屏幕宽度与 NeoForge 事件语义，本轮未改动提示生成/渲染管线。另确认原 refreshHoveredElement 在旧路径非空且新命中为 null 时不会清除旧 hover 类，属于独立既有问题；本次保留原空目标处理，尚未修复。
+旧版曾建议对同一面板切换 `hover_style_delta` 比较；该开关已取消，保留翻译键不表示仍能切换。后续若仍有短暂卡顿，应在相同面板和输入条件下采样 StyleEngine、DrawerHelperClient、Font 及底层渲染。提示缓存仍只是候选，须保留动态提示、语言、屏幕宽度与 NeoForge 事件语义，本轮未改动提示生成/渲染管线。另确认原 refreshHoveredElement 在旧路径非空且新命中为 null 时不会清除旧 hover 类，属于独立既有问题；本次保留原空目标处理，尚未修复。
 
 ## 修改前核对和维护
 

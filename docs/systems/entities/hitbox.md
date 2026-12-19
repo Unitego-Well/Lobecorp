@@ -116,7 +116,7 @@ Level 数据由 [LcAttachmentTypes](../../../src/main/java/org/unitego/lobecorp/
 
 ## Java 25 维护
 
-2026-10-09 的规范整理在 `HitboxSnapshot.encodeSize` 中使用 record 模式绑定已有尺寸分量，保持形状分支及 double 编码字段的原写入顺序，不改变快照协议、几何含义或命中结算。其余注释、常量说明和格式整理遵循 [Java 25 专项规范](../../standards/development/java-25-language-and-comments.md)；实际检查结果见 [修改记录](../../records/changes.md)。
+2026-10-09 的规范整理在 `HitboxSnapshot.encodeSize` 中使用 record 模式绑定已有尺寸分量，保持形状分支及 double 编码字段的原写入顺序，不改变快照协议、几何含义或命中结算。现行代码风格见 [Java 与架构规范](../../standards/java-and-architecture.md)；当时的实际检查结果见 [修改记录](../../records/changes.md)。
 
 
 ## 2026-11-12 动画绑定与扫掠

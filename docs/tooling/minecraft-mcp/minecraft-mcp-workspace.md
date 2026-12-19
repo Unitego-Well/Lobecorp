@@ -1,8 +1,8 @@
 # Minecraft MCP 工作区接入
 
-## Photon 当前接入（2026-10-23）
+## Photon 历史接入（2026-10-23）
 
-真实根为 `E:/xm/mc/mod/Unitego-Well/Lobecorp/.workspace/lobecorp_photon`，分支为 `codex/photon`。当前只消费 [外部制品](minecraft-mcp-artifacts.md)：[清单](../../../lib/minecraft-mcp/artifacts.json)、`lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge`。清单源码提交为 `53084e20743d7dcdb158ee431286147070119f84`，Minecraft 26.1.2、NeoForge 26.1.2.100、Java 25。
+原 `.workspace/lobecorp_photon` 与 `codex/photon` 已退役。以下端口、路径与构建方式仅供追溯，不恢复旧工作树。现行接入见[外部制品](minecraft-mcp-artifacts.md)与[清单](../../../lib/minecraft-mcp/artifacts.json)。当时使用 `lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge`，清单源码提交为 `53084e20743d7dcdb158ee431286147070119f84`，Minecraft 26.1.2、NeoForge 26.1.2.100、Java 25。
 
 项目 `.codex/config.toml` 的 Minecraft CLI 与 cwd 指向本工作区 bridge，MC_MCP_PORT=19877；不恢复 modules 源码快照、不安装 npm、不在此重建桥接。run、build、存档和端口保留各自归属。Normify CLI 复用原始仓库 `tools/lobecorp-normify/dist/src/cli.js`，但 workspace-root 与 cwd 均限定本工作区，输出不跨目录。
 
@@ -12,7 +12,7 @@
 
 以下只保留原接入与备份身份；已由上述外部制品消费替代，不执行旧升级或构建步骤。
 
-2026-10-22：7903 通过 版本锁（历史路径 `../../modules/minecraft-mcp.lock.json`，本工作区不存在） 消费独立仓库 E:/xm/mc/mod/Unitego-Well/minecraft-mcp 的 aa8289a485cfaf2b90eca073f2ce1eb719328b6c。工作区保留自己的 modules/minecraft-mcp 源码快照，不链接共享 build 或 bridge 产物。
+2026-10-22：7903 通过版本锁（历史路径 `../../modules/minecraft-mcp.lock.json`，本工作区不存在）消费独立仓库 `minecraft-mcp` 的 aa8289a485cfaf2b90eca073f2ce1eb719328b6c。当时工作区保留自己的 modules/minecraft-mcp 源码快照，不链接共享 build 或 bridge 产物。
 
 已保留特效 MCP 扩展，合入鼠标输入隔离修复、独立构建入口与来源许可记录。端口 19877、.codex/config.toml、.run、IDEA 运行配置、run、build、node_modules 和 dist 保持工作区归属。consts.ts 原有文案与目标相同，保留为未提交改动；已有 MCP 配置修改不纳入本次提交。
 

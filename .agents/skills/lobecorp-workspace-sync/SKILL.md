@@ -5,9 +5,9 @@ description: 将原始 Lobecorp dev 的已提交工具、规范与业务代码�
 
 # 工作区共同地基同步
 
-工作树准备、接续、验证和提交按需查阅[流程与工作区](../../../docs/standards/workflow-and-workspace.md)和[验证与测试](../../../docs/standards/validation-and-testing.md)。运行问题核对对应场景的完整日志，分别记录编译、Data、游戏行为和视觉证据。已授权的前端热重载、客户端重启和实机取证按游戏操控技能进行。全项目审查复核兼容性、扩展性与文档一致性，协作与模型设置按当前宿主全局协议及 `strict-execution-workflow`。
+工作树准备、接续、验证和提交按需查阅[流程与工作区](../../../docs/standards/workflow-and-workspace.md)和[验证与测试](../../../docs/standards/validation-and-testing.md)。运行问题核对对应场景的完整日志，分别记录编译、Data、游戏行为和视觉证据。已授权的前端热重载、客户端重启和实机取证按游戏操控技能进行。全项目审查复核兼容性、扩展性与文档一致性。协作按宿主全局协议执行，交接不改变原授权和模型设置。
 
-先读 [同步方案](../../../docs/tooling/workspaces/workspace-sync.md) 和 dev-standards。原始 dev 是成果汇合处和地基，仅同步已提交内容；任务成果须审查后合入
+先读 [同步方案](../../../docs/tooling/workspaces/workspace-sync.md) 和当前项目入口。原始 dev 是成果汇合处和地基，仅同步已提交内容；任务成果须审查后合入
 dev，不自动提交任务 WIP 或反向合并所有分支。
 
 通过当前真实工作区的 CLI 运行 [Sync-Workspaces.ps1](scripts/Sync-Workspaces.ps1)。默认只列计划；用户授权同步时加 -Apply，安装提交触发加

@@ -1,12 +1,12 @@
 # Lobecorp 项目入口
 
-本入口适用于当前 Lobecorp 工作树。通用规则使用 Magpie 为当前宿主加载的全局工作协议。开发、编写技能和协作分别按需使用 `dev-standards`、`skill-creator` 和 `strict-execution-workflow`，以当前宿主全局工作协议为准。
+本入口适用于当前 Lobecorp 工作树。遵循当前宿主的全局协议，按 `capability-index` 选择可用技能。接续和协作遵循[流程与工作区](docs/standards/workflow-and-workspace.md)，不从历史任务继承授权。
 
 ## 项目约束
 
-- 有改动的阶段完成最小相关验证后，单独提交 Git，优先使用 IDEA Git/MCP。提交内容使用相对链接或技能名，避免本机绝对路径和隐私内容。
-- 默认验证限于静态检查及无需启动游戏的测试。需要编译时只编译，游戏或无头游戏验证须获授权，视觉效果由用户验收。
-- 项目 Java 诊断使用 IntelliJ IDEA。修改源码前使用下方开发规则技能。
+- 有改动的阶段按风险核对结果后，单独提交 Git，优先使用 IDEA Git/MCP。提交内容使用相对链接或技能名，避免本机绝对路径和隐私内容。
+- 按[验证与测试](docs/standards/validation-and-testing.md)自主选择足够的证据，不逐项跑。默认限于静态检查或无需启动游戏的测试。只需编译时不打包；游戏或无头游戏验证须用户明确要求，视觉效果由用户验收。
+- 需要 Java 编辑器诊断时使用 IntelliJ IDEA。修改源码前使用下方开发规则技能。
 - 目录、语言、标签、配方、战利品、维度、伤害类型、Curios 和常规物品定义等结构化 JSON 以 Java 强类型声明为真源，由 `runData` 生成至 `src/generated/resources`。模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据按资源规范豁免。
 
 ## 按任务进入

@@ -1,6 +1,6 @@
 # 注册、附件与数据契约
 
-> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [LcRegistries](../../../src/main/java/org/unitego/lobecorp/registry/LcRegistries.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
+> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [LcRegistries](../../../src/main/java/org/unitego/lobecorp/registry/LcRegistries.java)；类型翻译登记规则见[Java 与架构规范](../../standards/java-and-architecture.md)。未执行业务或运行验收。
 
 ## 2026-10-28 私有辅助与公开契约整理
 

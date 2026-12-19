@@ -5,7 +5,7 @@
 - 尽量避免滥用 `record` 承载复杂注册或领域模型，优先保证扩展性与可维护性。
 - 能通过参数或现有上下文传递的数据，优先不使用 `ThreadLocal`。
 - 不使用无意义单字母变量名；不添加多余行内注释或版权头。
-- Java 代码静态检查统一连接 IntelliJ IDEA 专属 MCP（`get_file_problems` / `ide_read_file_snapshot`）。
+- 需要 Java 编辑器诊断时用 IntelliJ IDEA 专属 MCP（`get_file_problems` / `ide_read_file_snapshot`）；其他验证按[验证与测试](validation-and-testing.md)选择。
 
 ## 注册与 API 复用
 - 注册模型避免靠字符串判断和引用；声明当前注册项时允许传入自身 ID。

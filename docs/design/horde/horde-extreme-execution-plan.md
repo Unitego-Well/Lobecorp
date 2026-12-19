@@ -1,6 +1,6 @@
 # Horde 极端情况优化 · GPT 执行文档
 
-本页保留 2026-10-25 至 2026-10-26 的工作包、性能目标和实施证据；旧授权与工具要求限于原任务。现行流程见[项目工作流程](../../standards/workflow/README.md)。
+本页保留 2026-10-25 至 2026-10-26 的工作包、性能目标和实施证据；旧授权与工具要求限于原任务。旧帧率、焦点硬门禁及阶段目标不构成今天的执行许可或通过标准。现行流程见[流程与工作区](../../standards/workflow-and-workspace.md)和[验证与测试](../../standards/validation-and-testing.md)。
 
 2026-10-26 第三轮更新（HORDE-RETEST-03）：补回清道夫背后罐子与红色。核对模型 can/biomass 与红刀面 UV，新增 PART_CAN，中景 5 盒=腿脚/躯干/双臂(合并)/头/罐子（136 顶点不变）、远景 2 盒 48，bestFace 只在罐子/上身背面取红色、其余面保持灰色，修复 NativeImage 提前关闭。游戏内 can-A3/B3 截图见 build/agent-backups/20261026-appearance-can/。运行受外部抢焦点与并行 GPU 负载影响：一次场景级世界 GPU 14.620ms，两次 valid 轮 25.472/33.229ms，新构建尚无干净三轮，性能暂引用同顶点档位上一轮数据。Sodium 全程启用直到手动关闭；测试必须截屏；详细记录见 benchmod.md 第三轮节。
 

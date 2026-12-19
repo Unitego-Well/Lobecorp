@@ -39,7 +39,7 @@ MCP 开发客户端、Photon MCP 客户端及探针按环境变量、Gradle 属�
 .\gradlew.bat --console=plain compileJava compileBenchJava compileTestJava
 ```
 
-`compileTestJava` 只编译测试源码，`compileBenchJava` 只编译基准夹具。按影响选择编译任务和无需启动游戏的针对性代码测试。`build`、`check` 或 `verifyBench*` 的依赖任务须先核对。Data、客户端、服务端、无头游戏与运行验收按[项目验证边界](../standards/workflow/validation-and-delivery.md#版本与验证边界)执行。
+`compileTestJava` 只编译测试源码，`compileBenchJava` 只编译基准夹具。按影响选择编译任务和无需启动游戏的针对性代码测试。`build`、`check` 或 `verifyBench*` 的依赖任务须先核对。Data、客户端、服务端、无头游戏与运行验收按[项目验证边界](../standards/validation-and-testing.md)执行。
 
 ## 窗口与日志
 

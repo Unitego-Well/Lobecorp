@@ -1,6 +1,8 @@
 # 原始 dev 与独立工作区同步
 
-## 当前登记状态（2026-11-06）
+当前工作树由 `git worktree list --porcelain` 确认。以下历史状态不构成同步授权；普通文档整理不执行应用、恢复或安装钩子操作。
+
+## 历史登记状态（2026-11-06）
 
 Photon、Horde 成果合入 dev 后，用户已确认撤销两个子工作区及本地分支。当前 Git 仅登记原始 dev，同步脚本按 worktree list 发现目标，因此默认没有子工作区可同步。对应暂停状态和旧最新结果已移入本地归档，不恢复旧目标或创建替代工作树；现有脚本机制保留供未来明确授权使用。下面的接入、暂停和恢复记录均按各自历史日期阅读。
 
@@ -17,8 +19,9 @@ Photon、Horde 成果合入 dev 后，用户已确认撤销两个子工作区及
 脚本为 [.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1](../../../.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1)。从 IDEA 集成终端执行：
 
 ~~~powershell
-$sync = 'E:/xm/mc/mod/Unitego-Well/Lobecorp/.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1'
+$sync = Join-Path (git rev-parse --show-toplevel) '.agents/skills/lobecorp-workspace-sync/scripts/Sync-Workspaces.ps1'
 & $sync
+# 以下仅在同步和安装钩子均获授权后单独运行：
 & $sync -Apply -InstallHook
 ~~~
 
@@ -42,7 +45,7 @@ MCP 配置将旧／本地／源版本中的项目路径、MC_MCP_PORT 和临时�
 
 原始dev的已提交文档会传播到任务分支，因此公共规范使用检出内的跟踪文件及相对链接，不引用原始物理工作树、C盘协议、本地 `.agent/` 或忽略的运行证据作为必要正文。各分支保留同源公共规范快照及清晰标识的专属补充；分支当前任务、问题与验收不能随公共文档更新覆盖为dev状态。
 
-文档也必须经过三方合并与WIP保护。发生公共规范或专属补充冲突时暂停，由负责人审查，不能因“规范同步”自动选择dev整份文件。未提交代理资料不在同步范围，原始资料中心的本地导航不能当作分支独立检出的公共依赖。文档引用与提交边界统一见[代理文档管理](../../standards/documentation/agent-docs.md#提交边界)。
+文档也必须经过三方合并与WIP保护。发生公共规范或专属补充冲突时暂停，由负责人审查，不能因“规范同步”自动选择dev整份文件。未提交代理资料不在同步范围，原始资料中心的本地导航不能当作分支独立检出的公共依赖。文档引用与提交边界统一见[项目文档规范](../../standards/documentation.md#文档归属)。
 
 Git 无法观察 IDEA 未保存的文档，也不能替其他 AI 获取写入锁。同步前负责人必须保存并暂停写入；长期编辑时放置本地 .gradle/workspace-sync.busy。钩子默认不自动处理脏工作区，只有负责人放置 .gradle/workspace-sync.ready 后才允许无人值守恢复 WIP；开始编辑前移除 ready，busy 始终优先。这些本地标记不纳入提交。
 

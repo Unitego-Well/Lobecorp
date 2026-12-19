@@ -14,7 +14,7 @@
 
 接入日期：2026-10-22，原始 dev。上游：[zhongbai2333/BenchMod](https://github.com/zhongbai2333/BenchMod)，固定 JitPack 0.1.5-beta，MIT 许可。采用其 Minecraft 26.1.2／26.1 适配线；本项目保留 NeoForge 26.1.2.100、ModDev 2.0.142、Java 25 与现有 Gradle wrapper，不为安装降级。上游基线为 NeoForge 26.1.2.76，具体本地兼容性以本次实际编译和运行结果为准。
 
-当前测试规则以[后台输入与测试边界](../standards/workflow/game-testing.md#后台输入与测试边界)为准：2026-11-01 用户强调不抢实体鼠标，不强制前置或恢复焦点；仅在开发窗口生命周期初始化一次非激活铺满，后续只读记录焦点和原生窗口状态。具体实现及平台边界见[后台控制](minecraft-mcp/minecraft-mcp-background-control.md#2026-11-01-开发测试窗口与鼠标边界)。Spark覆盖完整测试，输出落盘后关闭客户端，Sodium保持加载，每轮归档截图。以下旧日期的焦点恢复、最大化硬门禁、数据与配置是历史记录，不恢复为当前规则。
+当前测试遵循[后台输入与测试边界](../standards/validation-and-testing.md#后台输入与测试边界)；开发实例与平台限制见[后台控制](minecraft-mcp/minecraft-mcp-background-control.md)。Spark 覆盖完整测试，输出落盘后只关闭本轮专用客户端，Sodium 保持加载，按授权归档场景截图。以下旧日期的抢焦点、最大化硬门禁、数据与配置均属历史记录。
 
 ## 2026-10-26 第六轮：I41 光影性能 A/B（展开着色器微优化，负结果）
 
@@ -245,7 +245,9 @@
 用户要求：关闭光影也要测试；测试期间焦点不能被抢走；测试必须截屏给人看（该规则已写入项目规范）；中远景外观不要过度简化；仍按“先测试、再修改、再测试”执行。本轮先跑当前代码的普通/光影基线，再修改焦点与外观，最后复测两组。
 
 ### 失焦防护（测试夹具）
-- 新增 `src/bench/java/org/unitego/lobecorp/client/bench/BenchWindow.java`：每 tick 检查窗口，最小化则还原并最大化，失焦则重新聚焦，累计 `focus_losses`/`focus_restores`。
+> 下列三条为旧版窗口实验，不再执行。当前 [BenchWindow](../../src/bench/java/org/unitego/lobecorp/client/bench/BenchWindow.java) 只观察焦点，不能用旧门禁否决新结果。
+
+- 旧实现每 tick 检查窗口，最小化则还原并最大化，失焦则重新聚焦，累计 `focus_losses`/`focus_restores`。
 - Horde/Sweeper/Corpse 三个场景的 setup 与每个 STABILIZE/WARMUP/MEASURE tick 调用 `BenchWindow.ensure`；Horde 在 MEASURE 开始时重置计数，只统计测量窗口。
 - Horde verify 增加硬门禁：MEASURE 结束必须 `focused=true`、`iconified=false`、`focus_losses==0`，否则判失败；`horde-environment.json` 新增 `window_focused_at_end`、`window_iconified_at_end`、`focus_losses`、`focus_restores`。
 - 实测：接受的三轮光影与两轮普通均为 0 失焦/0 恢复；另有两轮被拒绝并保留证据——client-1792977705014（本轮门禁捕获 losses=2）、client-1792978004840（BenchMod 环境判定 `client.window.focus_lost` 为 INCONCLUSIVE）。这说明焦点门禁实际生效，外部程序仍可能抢焦点，被拒绝的轮次不作为数据。
@@ -577,7 +579,7 @@ Gradle／IDEA 入口：
 
 - `lobecorp.sweeper-ai`：先等待出生网格及相邻区块进入实体更新状态，再创建 64 个真实清道夫，保持 AI、确定性 UUID、种子和外观变种。首次进入新块时预加载相邻九格，结束只释放本次新增的票据。稳定计时从实体入场后开始。逐刻校验身份和每个实体的 `tickCount`，620 刻必须推进 39,680 个实体刻；连续计数样本差值必须为 64。只有 `loaded_entities=64` 不足以证明负载有效。未主动布置玩家、战斗目标或清道夫事件，不等同于实战、群体事件或客户端性能。旧版只有出生区票据的报告不得直接与该口径比较。
 - lobecorp.sweeper-render：仅在客户端创建64个本地清道夫渲染实体，关闭AI与重力，使用保留的负数实体ID并在占用时失败。使用原有SweeperRenderer／GeckoLib渲染路径与固定相机；预热阶段取得sweeper-render.png，再测量真实client.frame.interval和帧样本数量。它不测网络同步或服务端AI，帧间隔也不是GPU执行时间。实体数量检查不等于图像内全部可见，首次运行仍需复核截图。
-- lobecorp.horde-render：客户端构造固定线路GPU快照，10000个实例、宽128；测量1200tick（约60秒），首个测量tick开始sparkc 30秒采样。检查全程实例数量、事件资源失败、截图与Spark链接；报告登记horde-render.png、JSONL、JFR和artifacts/spark/horde-profile.txt。原有客户端配置、相机和本场景事件在清理时恢复；不测真实参战或网络。运行窗口默认2560×1494，支持benchWindowWidth/benchWindowHeight启动尺寸属性；场景开始前最大化并激活窗口，测量中不更改窗口状态。
+- lobecorp.horde-render 历史口径：客户端构造固定线路 GPU 快照，10000 个实例、宽 128；测量 1200 tick（约 60 秒），首个测量 tick 开始 sparkc 30 秒采样。检查全程实例数量、事件资源失败、截图与 Spark 链接；报告登记 horde-render.png、JSONL、JFR 和 artifacts/spark/horde-profile.txt。原有客户端配置、相机和本场景事件在清理时恢复；不测真实参战或网络。旧窗口默认 2560×1494，支持 benchWindowWidth/benchWindowHeight 启动尺寸属性。旧采样时长及窗口激活步骤不是当前要求，不主动更改窗口状态。
 - 清理仅移除各场景拥有的实体、释放本次新加的强制区块票据或相机保持句柄；不会清空世界实体或移除既有强制加载票据。客户端生命周期不阻塞等待future，截图通过后续tick检查。
 
 客户端保留上游严格环境门禁：失焦、最小化、暂停、界面打开、窗口变化等会使结果不可比，不以降低门禁制造成功。截图、JSONL、JFR必须登记在权威summary.json中；构建成功不代表真实游戏、图形或性能验收成功。

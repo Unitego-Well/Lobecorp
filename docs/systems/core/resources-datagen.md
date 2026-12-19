@@ -44,7 +44,7 @@ LcSoundEvents与SweeperSoundEvents的运行时延迟注册和翻译登记保留�
 
 初始化仍由常量声明调用 TranslationRegistry.register，文案继续经过 LangHandler 的 DataGen 门禁；没有新增客户端启动时的包扫描、反射字段写入或第二份文案来源。类型加载失败保留类名及原异常，生成输出只通过 Data 任务更新。
 
-> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [TranslationRegistry](../../../src/main/java/org/unitego/lobecorp/registry/translation/TranslationRegistry.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。未执行业务或运行验收。
+> 2026-11-10 导航核对：本页旧源码类名按历史保留，当前可定位入口为 [TranslationRegistry](../../../src/main/java/org/unitego/lobecorp/registry/translation/TranslationRegistry.java)；类型翻译登记规则见[Java 与架构规范](../../standards/java-and-architecture.md)。未执行业务或运行验收。
 
 ## 2026-10-28 动态模型翻译核对
 
@@ -137,13 +137,14 @@ foreach ($category in 'weapon', 'armor', 'curio') {
 
 现有 `assets/<namespace>/geckolib/models`、`assets/<namespace>/geckolib/animations` 与纹理资源不迁移。本地相同 ID 的模型／动画可覆盖客户端视觉，不改变服务端位置和命中；纹理仍由客户端资源提供，不加入新增内容传输。仓库、代码包装、独立显示登记与重载边界见[服务端动画、根运动与空间附着](../animation/animation-runtime.md)。本轮未新增对应 Data Provider，不直接写 generated 输出。
 
-独立接入示例使用 ID `lobecorp:example/attachment_draw`，新增三份手写输入：
+独立接入示例使用 ID `lobecorp:example/attachment_draw`，当前检出可确认以下两份手写输入：
 
 - [完整模型](../../../src/main/resources/data/lobecorp/geckolib/models/example/attachment_draw.geo.json)：`data/lobecorp/geckolib/models/example/attachment_draw.geo.json`。
 - [服务端动画](../../../src/main/resources/data/lobecorp/geckolib/animations/example/attachment_draw.animation.json)：`data/lobecorp/geckolib/animations/example/attachment_draw.animation.json`。
-- [客户端动画覆盖](../../../src/main/resources/assets/lobecorp/geckolib/animations/example/attachment_draw.animation.json)：`assets/lobecorp/geckolib/animations/example/attachment_draw.animation.json`。
 
-示例没有同名 assets 模型，客户端直接使用同步模型，并复用原版白混凝土纹理。两份动画均长 6 秒，客户端版本只增加 2.25 秒手部抬高并加倍头部摆动频率，保留 1.5／3 秒交接端点和根运动消费契约；数据包仍可覆盖服务端同 ID 底稿。以上文件不是 Data 输出，未新增纹理传输或 Provider；示例资源契约见 [LcAnimationDemo](../../../src/main/java/org/unitego/lobecorp/animation/demo/LcAnimationDemo.java)，命令与代码包装见[动画接口](../animation/animation-runtime.md)，物品显示与清理见[显式登记独立模型与物品显示](../animation/animation-runtime.md#显式登记独立模型与物品显示)。
+示例没有同名 assets 模型，客户端使用同步模型，并复用原版白混凝土纹理。以上文件不是 Data 输出，未新增纹理传输或 Provider；示例资源契约见 [LcAnimationDemo](../../../src/main/java/org/unitego/lobecorp/animation/demo/LcAnimationDemo.java)，命令与代码包装见[动画接口](../animation/animation-runtime.md)，物品显示与清理见[显式登记独立模型与物品显示](../animation/animation-runtime.md#显式登记独立模型与物品显示)。
+
+历史对照：原第三份输入是 `assets/lobecorp/geckolib/animations/example/attachment_draw.animation.json`，当前检出没有该覆盖文件。原两份动画均长 6 秒，客户端版本增加 2.25 秒手部抬高并加倍头部摆动频率，保留 1.5／3 秒交接端点和根运动消费契约；这些差异不能当作当前客户端视觉验收结果。
 
 ## Photon 内置资源
 
@@ -170,9 +171,9 @@ Mixin 类迁移需要保持 lobecorp.mixins.json 的客户端分组、注入目�
 只读取受版本管理的输入及生成入口，不读取运行世界、日志凭据或环境秘密。本次不新增 Provider，也不手工改写生成目录。修改后登记实际编译/Data
 退出状态和生成差异，不能沿用旧一轮成功结果。
 
-## 开发环境源码资源直读（2026-10-15）
+## 源码资源挂载与本机缓存
 
-[DevelopmentResourceUtil](../../../src/main/java/org/unitego/lobecorp/util/resource/DevelopmentResourceUtil.java) 仅在 Platform.isDevEnv() 为 true 且源码 assets 目录存在时启用。标准 Client／Data 的 run/client／run/data 工作目录向上两级定位 src/main/resources；自定义运行目录可通过 JVM 属性 lobecorp.developmentResources 指定包含 assets 的源码资源根目录。显式配置不存在时抛出异常；发行环境不读取该属性或源码目录。
+开发环境判定、覆盖根、失败条件与发行边界见上文「开发环境源码资源直读」。以下补充标准 Client／Data 使用 `run/client`、`run/data` 时的资源管理器、保存路径和缓存归属。
 
 - LDLib2 可编辑根目录为 src/main/resources/assets；原生 CustomResourcePack 的 ldlib2 挂载根指向 src/main/resources，使 GUI、纹理、模型和 Photon 定义走同一资源管理器。
 - Photon 的开发用 FXPack 目录为 src/main/resources/fxpacks，仍使用原生发现、挂载、导出和缓存；本机 fxpack_cache 仍在 run。

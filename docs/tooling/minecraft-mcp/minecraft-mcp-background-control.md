@@ -5,7 +5,7 @@
 
 ## 2026-11-01 开发测试窗口与鼠标边界
 
-用户明确要求：首要避免抢实体鼠标；测试不得反复前置或恢复焦点，启动仅展开一次，防最小化与后台运行不能通过抢焦点实现。此要求覆盖旧的保持／恢复焦点操作规则，具体规则见[后台输入与测试边界](../../standards/workflow/game-testing.md#后台输入与测试边界)。
+遵循[后台输入与测试边界](../../standards/validation-and-testing.md#后台输入与测试边界)。不得抢实体鼠标或主动恢复焦点；仅对明确授权的专用开发实例执行下述非激活策略。旧版保持焦点实验不再是执行要求。
 
 已确认两类源码路径：项目 BenchWindow 在最小化后每 tick restore/maximize，HordeTideAcceptanceScenario 在失焦时 focus；Photon 所属性能观察器还启动了每 500ms 调用 ShowWindowAsync(3)／SetForegroundWindow 的脚本。Windows 官方定义前者会激活窗口，不能只删除后者；[ShowWindow 文档](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindow)与[SetWindowPos 文档](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)是原生激活副作用的维护依据。
 
@@ -60,8 +60,7 @@ GUI 的鼠标规则处理。不能通过强写 grabbed=true、强制 GLFW 隐藏
 maxFps=260、enableVsync=false、inactivityFpsLimit=afk、pauseOnLostFocus=false。快照仅描述当时配置，不意味着其他工作区相同，也不应覆盖用户后续设置。关闭失焦暂停并不会关闭
 AFK 或最小化限帧。
 
-修复限定在开发环境且 MCP 接管有效时，使 getThrottleReason 返回 NONE；继续保留玩家配置的最大帧率与垂直同步。退出接管后条件自然失效，原版节流立即恢复，不修改或保存
-Options，也不伪造真人输入来刷新时间戳。
+历史桥接实现只在开发环境且 MCP 接管有效时解除节流，退出后恢复。当前 [DevelopmentThrottleMixin](../../../src/main/java/org/unitego/lobecorp/mixin/development/client/DevelopmentThrottleMixin.java) 在非生产环境将 `WINDOW_ICONIFIED`、`LONG_AFK`、`SHORT_AFK` 转为 `NONE`，不以接管状态为条件。不修改或保存 Options，也不伪造真人输入。
 
 对应源码：FramerateLimitTrackerMixin.java（本地或历史定位：`../../../minecraft-mcp/packages/mods/26.1.2/neoforge/src/main/java/xyz/langyo/minecraft/mcp/mod/mixin/client/FramerateLimitTrackerMixin.java`，未随本仓库发布）
 。Mixin 已编译并由重启后的开发客户端加载；接管和退出分支取得运行证据，完整边界见文末。
@@ -99,7 +98,7 @@ exit_control_mode。正常结束先显式退出游戏内接管，再读回 contr
 4. 在接管中检查 AFK 超过 60 秒及最小化场景：原版 getThrottleReason 应为 NONE；不把偶发 FPS 数字当作原因判定。超过 600
    秒的长期场景单独记录，未等待或未验证就标未执行。
 5. 在无 GUI、有 GUI、窗口失焦三种状态显式退出接管，读回 false，检查没有 grab／lock 调用，系统鼠标可离开游戏；用户主动点击后原版操作恢复。
-6. 退出后确认原版 AFK／最小化分支恢复、最大帧率和 VSync 配置保持不变；再区分优化 Mod 是否独立限帧。
+6. 退出后核对最大帧率和 VSync 配置保持不变，分别检查开发环境与优化 Mod 的限帧分支。退出接管不等于退出开发环境，不能要求开发例外随之消失。
 7. 断开并重新连接 stdio，核对仍是同一游戏实例；验证状态恢复流程，不用断开本身充当退出证据。
 
 每项分别记录源码诊断、编译、运行加载、输入结果、鼠标行为和帧率原因。未进入游戏、未满足 AFK
@@ -113,7 +112,7 @@ exit_control_mode。正常结束先显式退出游戏内接管，再读回 contr
 Options。若曾另行手动调节配置，仅恢复有明确备份的对应项，不假定默认值就是用户原值。
 
 升级 Minecraft 或优化 Mod 时重新通过 IDEA 核对 FramerateLimitTracker
-方法、枚举、注入注册和实际第三方节流分支。维护目标是在开发接管期间取消额外不活动节流，保留用户性能选择；生产环境不启用该开发例外。
+方法、枚举、注入注册和实际第三方节流分支。维护目标是在开发环境取消额外不活动节流，保留用户性能选择；生产环境不启用该开发例外。
 
 ## 本文状态
 

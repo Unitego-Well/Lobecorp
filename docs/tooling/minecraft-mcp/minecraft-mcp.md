@@ -35,7 +35,7 @@ JSON-RPC/Streamable HTTP endpoint。
 客户端已经运行时，优先调用 `mcp__minecraft__ping`。收到 `pong` 即按本轮已授权范围继续；需要启动时沿已确认的 IDEA `Debug`
 配置执行，不另用 MCP launcher 或终端启动第二个实例。
 
-进入客户端后按[测试窗口规范](../../standards/workflow/game-testing.md#测试窗口原生最大化)核对 Minecraft 主窗口。常规 Photon 测试默认使用嵌入编辑器。目标工程已经弹出时，直接在所属窗口取图；需要验证停靠行为时再切回游戏。固定连续步骤合并为一次 MCP/API 或批处理，仅在边界、分支和失败时读取必要状态。新测试世界优先使用开发环境的 Create Test World 快速入口，已有目标世界则直接继续。当前入口为 `CreateWorldScreen.testWorld`，它预设测试规则并打开创建界面，还需执行创建动作。
+进入已获授权的客户端后，按[后台输入与测试边界](../../standards/validation-and-testing.md#后台输入与测试边界)核对实例。常规 Photon 测试使用嵌入编辑器。目标工程已经弹出时仅通过所属窗口的后台接口取图，不切换前台。固定连续步骤合并为一次 MCP/API 或批处理，仅在边界、分支和失败时读取必要状态。新测试世界可使用开发环境的 `CreateWorldScreen.testWorld`，它仅预设测试规则并打开创建界面，还需执行创建动作。
 
 IntelliJ Debugger 的 `project_path` 原样使用 `available_projects` 返回的当前项目路径。本轮将正斜杠改为反斜杠后收到 `project_not_found`，恢复返回值后会话可用。
 
@@ -154,7 +154,9 @@ Debug 状态，不为恢复 MCP 擅自继续用户暂停或断开调试器。涉
 
 IDEA 的 `Minecraft MCP Bridge` 配置运行 TypeScript 检查、构建与 stdio 工具发现，数量和能力以当次实际发现为准；`Minecraft MCP Effect Runtime` 只读取运行客户端的能力与工程状态。原图标已导入源码，`Minecraft MCP Import Assets` 仅为一次性迁移任务，拒绝覆盖已有图标，正常构建不依赖原修复工作树。
 
-### Skill 与全局配置维护（2026-10-14）
+### Skill 与全局配置维护（2026-10-14，旧源码布局）
+
+本节记录迁移前的状态，不能按下面的全局配置重复注册服务。当前按[外部制品接入](minecraft-mcp-artifacts.md)核对消费仓库、实例和端口。
 
 全局 `~/.codex/config.toml` 的 Minecraft bridge 已从历史 `.mcp-repair-build` 副本切换到 `modules/minecraft-mcp/packages/minecraft-mod-mcp/dist/cli.js`，并设置同目录 `cwd`；项目覆盖原本已使用该入口，未修改。旧修复目录及其历史证据保留。
 

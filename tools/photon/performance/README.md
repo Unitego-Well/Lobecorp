@@ -16,7 +16,7 @@ python tools/photon/performance/rift_sampling_matrix.py --batch rift-baseline --
 - 帧热路径只向预分配数组写入纳秒时间戳。每 64 帧抽测一次帧回调自身耗时，结果包含自测计钟开销。CSV 在停止采集后导出，另计导出时间。外部采样器造成的整体变化通过同轮、同环境 `light/full - off` 估算，最长帧与 JVM 安全点的重叠从同轮日志计算。
 - 结果写到 `build/modBench/rift/<批次>/`。`report.md` 并列显示每次首放与复放，`summary.json` 包含窗口分位数、最长帧的安全点重叠、配对差值和缺失条件。原始帧、配置及日志按轮保留。帧间隔差包含运行噪声，只有跨轮同方向的结果才用于归因。
 
-[性能对照与采样开销规范](../../../docs/standards/workflow/game-testing.md#性能对照与采样开销)
+[性能对照与采样开销规范](../../../docs/standards/validation-and-testing.md#性能对照与采样开销)
 
 ## 2026-11-06 标准延迟首次施法入口
 

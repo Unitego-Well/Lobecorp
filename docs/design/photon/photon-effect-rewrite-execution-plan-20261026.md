@@ -29,8 +29,8 @@
 
 ## 2. 环境与硬约束
 
-- 工作区：`E:\xm\mc\mod\Unitego-Well\Lobecorp\.workspace\lobecorp_photon`，分支 `codex/photon`；**不推送**，不自动改写历史。
-- IDEA：项目已在 IDEA 打开；**用 `intellij-index` MCP**（所有调用带 `project_path=E:\xm\mc\mod\Unitego-Well\Lobecorp\.workspace\lobecorp_photon`）；项目文件（Java/Markdown/Gradle）只经 IDEA 工具编辑；`ide_build_project`/Gradle 构建均可。2026-10-27 09:02 实测两个 IDEA MCP 均可用（`ide_index_status` 返回 `isDumbMode=false`，`ide_project_status` 列出 Lobecorp/lobecorp_horde/lobecorp_photon 三项目 open）。
+- 历史工作区：`.workspace/lobecorp_photon`，分支 `codex/photon`，现已退役；原约束为不推送、不自动改写历史。
+- 旧轮次仅通过 IDEA 工具编辑，`intellij-index` 显式指向当时的工作树。2026-10-27 09:02 实测两个 IDEA MCP 均可用（`ide_index_status` 返回 `isDumbMode=false`，`ide_project_status` 列出 Lobecorp/lobecorp_horde/lobecorp_photon 三项目 open）。此结果不证明当前连接状态，勿复用旧路径或旧构建授权。
   - 若调用返回 `server is disconnected`：先在 `netstat -ano | grep ':64342' | grep LISTENING` 确认 `idea64.exe` 仍在监听，并用 `curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:64342/stream` 探测（406/404 都表示服务端活着）。**端口活着即为客户端连接断开，不要重启 IDEA**，重连会话 MCP 即可；只有端口无监听才需在 IDEA 的 `Settings → Tools` 启用 MCP Server / Index MCP Server。
   - 若返回 `multiple_projects_open`：服务器正常，补 `project_path`，不要重连。
   - 恢复后按顺序校验：`ide_index_status`（`isDumbMode=false`）→ `ide_project_status`（目标项目 open 且非 closed）→ 读一个已知文件 → 再开始写。

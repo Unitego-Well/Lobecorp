@@ -6,7 +6,7 @@
 
 强制停止时，受管子实例由租约停止并释放，原生独占实例由子发射器直接销毁。清理一组实例时逐个处理，某个实例抛出运行异常会记录该实例和发射器，后续实例继续释放。自然结束仍走尾迹排空流程。[实例生命周期](../../../src/main/java/org/unitego/lobecorp/client/photon/playback/spawn/PhotonSpawnInstance.java)
 
-> 导航入口：[PhotonEmitterSpawnerTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonEmitterSpawnerTranslationKeys.java)；类型翻译登记规则见[Java 与包规范](../../standards/development/java-and-packages.md)。旧源码类名按历史保留。
+> 导航入口：[PhotonEmitterSpawnerTranslationKeys](../../../src/main/java/org/unitego/lobecorp/registry/translation/PhotonEmitterSpawnerTranslationKeys.java)；类型翻译登记规则见[Java 与架构规范](../../standards/java-and-architecture.md)。旧源码类名、接口示例与回归数仅用于历史对照，类型 ID 恢复不代表旧接口或所有旧行为都已恢复。
 
 ## 类型复制契约（2026-10-30）
 

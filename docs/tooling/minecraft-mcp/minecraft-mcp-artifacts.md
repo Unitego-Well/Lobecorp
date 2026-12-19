@@ -2,7 +2,7 @@
 
 更新：2026-10-25（合并迁移资料；未升级制品）。
 
-源码只在独立 Git 仓库 `E:/xm/mc/mod/Unitego-Well/minecraft-mcp` 维护。原始 dev 和任务工作区不再保留 `modules/minecraft-mcp`、Gradle 子项目或源码锁文件。
+源码只在独立 Git 仓库 `minecraft-mcp` 维护；默认布局下它与 Lobecorp 主仓库同级。原始 dev 和任务工作区不再保留 `modules/minecraft-mcp`、Gradle 子项目或源码锁文件。
 
 通过外部仓库的 IDEA 配置 `Minecraft MCP Distribution` 构建 JAR 与桥接制品。原始仓库跟踪 `lib/minecraft-mcp-0.3.0.jar`、`lib/minecraft-mcp/bridge` 与 [artifacts.json](../../../lib/minecraft-mcp/artifacts.json)。清单固定源码提交、Minecraft/NeoForge/Java 版本及每份制品 SHA256；制品升级后重新生成并审查清单，再提交到 dev，通过 Git 分发。不要在消费者安装 npm、编译 MCP 或添加外部源码子项目。
 

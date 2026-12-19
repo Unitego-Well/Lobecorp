@@ -21,13 +21,13 @@
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | HordeBatchTransformTest | 24 实例、双批次共享、重载和撤场。已测折线距离、近场三点地形、原点与模型朝向。逐实例分流地形、独立光照、Iris 及极限负载待验证 |
 | L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，世界重进、出生数据回读及死亡遗骸重组已测。客户端批量显示待验证 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
-| L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |
+| L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | PlayerStatusHud | PlayerStatusHudTest | 浮点布局、裁剪和文字关键帧。已测生命、正负理智、灵魂灰度头像与四色护盾布局，状态栏配置、穿甲错位和会话清理。滤镜、文字着色器和实机显示仍待核对 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级、负理智读数和追踪时余额恢复；客户端提示排版与第三方最终承伤修正待验收 |
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 三级眩晕已覆盖物品使用、右键交互、挖掘和主动中断。其余事件顺序、优先级和取消语义待比对 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
-| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限、房间长宽高上下限、设施与主管容量。其余服务端和客户端配置待逐键核对 |
+| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限、房间长宽高上下限、设施与主管容量。独立玩家状态栏已接生命、理智和护盾样式。其余服务端和客户端配置待逐键核对 |
 | L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 独立模式在 Mob.serverAiStep 入口暂停强眩晕实体决策，保留移动物理。无头世界已测果实强眩晕暂停冷却、保留 AI 标记和解除后近战。其他注入点待复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口已接生命周期，对应业务专属粒子和模型仍待迁移 |
 | L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |

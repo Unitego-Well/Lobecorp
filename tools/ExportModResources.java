@@ -36,6 +36,7 @@ public final class ExportModResources {
 			var icon = ASSETS.resolve("textures/gui/sprites/jade/" + channel + ".png");
 			copy(Path.of("src/main/resources").resolve(icon), seed.resolve(icon));
 		}
+		exportStatusHud(seed);
 		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
 		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
 		for (var action : List.of("mimicry_weapon", "love_and_hate", "life_for_a_daredevil")) {
@@ -233,7 +234,10 @@ public final class ExportModResources {
 					|| key.equals("effect.lobecorp.queen_damage_reduction") || key.equals("effect.lobecorp.hatred_mark")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
-			language(seed, locale, entries, key -> key.startsWith("tooltip.lobecorp.equipment_requirements.")
+			var hud = "lobecorp.configuration.client.hud";
+			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
+					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
+			language(seed, locale, entries, key -> statusKeys.contains(key) || key.startsWith("tooltip.lobecorp.equipment_requirements.")
 					|| key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
@@ -242,6 +246,25 @@ public final class ExportModResources {
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
+	}
+
+	private static void exportStatusHud(Path seed) throws IOException {
+		var source = Path.of("src/main/resources");
+		var sprites = ASSETS.resolve("textures/gui/sprites");
+		for (var folder : List.of("hud/bar", "newhud/bar")) {
+			try (var paths = Files.walk(source.resolve(sprites).resolve(folder))) {
+				for (var file : paths.filter(Files::isRegularFile).toList()) {
+					var name = file.getFileName().toString();
+					if (name.equals("null.png") || name.equals("null.png.mcmeta")) continue;
+					if (name.endsWith(".png") || name.endsWith(".png.mcmeta")) {
+						copy(file, seed.resolve(source.relativize(file)));
+					}
+				}
+			}
+		}
+		for (var path : List.of(sprites.resolve("newhud/avatar_box.png"), ASSETS.resolve("shaders/core/avatar_grayscale.fsh"))) {
+			copy(source.resolve(path), seed.resolve(path));
+		}
 	}
 
 	private static boolean geometry(Path owner, String group, String id) throws IOException {

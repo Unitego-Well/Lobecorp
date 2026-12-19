@@ -25,10 +25,10 @@
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
-| L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 事件由各自业务入口订阅，需要比对顺序、优先级和取消语义 |
+| L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 三级眩晕已覆盖物品使用、右键交互、挖掘和主动中断。其余事件顺序、优先级和取消语义待比对 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。其他配置待逐键核对 |
-| L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 额外注入点按物理侧和可选依赖逐个复核 |
+| L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 独立模式在 Mob.serverAiStep 入口暂停强眩晕实体决策，保留移动物理。世界内恢复和其他注入点待复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
 | L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |
 | A01 | world/entity/abnormalitie/training_rabbits | EGO-Abnormalities | 通过 | AnimatedSpecimen | CatalogEntitiesTest | 训练兔兔模型、受击片段和资源完整性 |

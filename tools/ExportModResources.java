@@ -53,6 +53,8 @@ public final class ExportModResources {
 				}
 			}
 		}
+		var mark = ASSETS.resolve("textures/mob_effect/hatred_mark.png");
+		copy(Path.of("src/main/resources").resolve(mark), abnormalities.resolve(mark));
 		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
 		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
 		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
@@ -228,6 +230,7 @@ public final class ExportModResources {
 					|| key.startsWith("effect.lobecorp.ego_") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
 					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
+					|| key.equals("effect.lobecorp.queen_damage_reduction") || key.equals("effect.lobecorp.hatred_mark")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			language(seed, locale, entries, key -> key.startsWith("tooltip.lobecorp.equipment_requirements.")

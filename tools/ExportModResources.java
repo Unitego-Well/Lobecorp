@@ -230,7 +230,8 @@ public final class ExportModResources {
 					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
-			language(seed, locale, entries, key -> key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
+			language(seed, locale, entries, key -> key.startsWith("tooltip.lobecorp.equipment_requirements.")
+					|| key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
@@ -273,10 +274,6 @@ public final class ExportModResources {
 		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign", "train")) {
 			var key = "screen.lobecorp.containment." + work;
 			entries.addProperty(key, source.get(key).getAsString());
-		}
-		for (var virtue : List.of("fortitude", "prudence", "temperance", "justice")) {
-			var key = "tooltip.lobecorp.equipment_requirements." + virtue;
-			entries.add(key, source.get(key));
 		}
 		for (var tool : TOOLS) {
 			var key = "item.lobecorp." + tool;

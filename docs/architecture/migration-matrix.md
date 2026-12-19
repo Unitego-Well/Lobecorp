@@ -35,10 +35,10 @@
 | A02 | world/entity/abnormalitie/the_queen_of_hatred client/entity/abnormalitie | EGO-Abnormalities | 差异 | QueenCombat | IndependentWorldTest | 22 技能、阶段、悬浮和守护。QueenCalloutTest 覆盖台词载荷、冷却、图层回收、FREE 与 FIT。独立版使用原版字形描边，跨窗视觉、其他特效和命中仍待核对 |
 | A03 | world/entity/abnormalitie registry/world/entity/AbnormalitieEntityTypes.java world/containment/AbnormalityCatalog.java world/containment/AbnormalityDefinition.java | EGO-Abnormalities | 差异 | CatalogEntities | CatalogEntitiesTest | 85 档案含 83 个原代理；旧通用代理按 definition 恢复外观，未覆盖所有旧身份迁移 |
 | A04 | world/entity/projectile/MagicStarProjectile.java client/entity/projectile world/virtualentity/MagicStarVirtualEntity.java | EGO-Abnormalities | 差异 | QueenStars | IndependentWorldTest | 三种魔法星保留原实体 ID，星陨由虚拟对象计时；未复用旧虚拟星体协议 |
-| E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性、24 个主动入口、两套连段；核验其他专属动作、切手与冷却 |
+| E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性和危险等级、43 件使用要求、24 个主动入口、两套连段。核验其他专属动作、切手与冷却 |
 | E02 | world/item/equipment/armor registry/world/item/EgoArmorItems.java client/item/armor | EGO-Equipment | 差异 | ArmorSuits | EquipmentTest | 63 套与 189 旧分件；原材质缺口独立计数 |
 | E03 | world/entity/projectile/LoveAndHateStar.java | EGO-Equipment | 差异 | LoveAndHateStar | SkillFlightTest | 旧实体 ID 与存档字段往返，新发射走虚拟弹道，队友擦边恢复与去重。跨区重追踪和实机渲染待验收 |
-| E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 物品动作、旧组件和属性；需拆开业务和通用物品操作 |
+| E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 武器读取旧四德条件组件，支持评级、原值和有效值。其余物品动作与旧组件待核对 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽及魔弹穿脱；不以注册数代替全部专属效果 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重；跨维度重追踪待测 |
 | C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |

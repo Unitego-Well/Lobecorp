@@ -1,6 +1,6 @@
 # 客户端副窗口
 
-独立版通用框架位于光之种的 `org.unitego.seedoflight.api.client.window`，使用方法见该仓 `docs/rendering.md`。首次实际越界时才检查原生后端。同装旧宿主时，光之种图层只走窗内合成，避免创建第二个桌面副窗。下文的类链接和女皇台词流程指旧宿主，不代表独立异想体已经接入。
+独立版通用框架位于光之种的 `org.unitego.seedoflight.api.client.window`，使用方法见该仓 `docs/rendering.md`。首次实际越界时才检查原生后端。同装旧宿主时，光之种图层只走窗内合成，避免创建第二个桌面副窗。独立异想体已通过 `QueenCalloutPlayback` 接入该框架，同装旧宿主时由旧宿主独占女皇台词。独立版在 `ego_abnormalities-client.toml` 设置 `queenCalloutPlacement`，沿用下文的 `FREE` 与 `FIT` 布局。字形使用原版字体与八向描边，按需缓存模板。下文的源码链接、着色器和预热流程对应旧宿主。
 
 入口为 `org.unitego.lobecorp.api.client.window.SubWindow`。每个句柄代表一个逻辑图层；全客户端最多共用一个原生透明副窗。仅在物理客户端的渲染线程使用。功能结束、界面关闭或所属世界卸载时调用 `close()`。框架不修改玩家的全屏设置或系统任务栏。
 

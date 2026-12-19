@@ -44,13 +44,13 @@
 | C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，离线旧档副本两次重进核对核心、主管和能源。已接跨维度容量计数、转化、出逃和延迟释放。拆除回收、休眠卵核销、重启重试与手动释放已测。旧独立核心按加载补账，首次升级期间未加载的独立核心仍有计数缺口 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | EmployeeDutyTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。无头世界已测双主管隔离、整甲重进、指挥互斥、奖励溢出和自定义站点复核。多人实际交互待验收 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ConductorPanelTest | K、单选技能、令牌和冷却。已测双主管同刻编入、旧令牌拒绝、技能失败恢复移动、跨维度取消与重进归属。最小及全装专用服双人名单和班次隔离有前序记录，已接清道夫单选工作指令与重启重挂，双人同目标实机和技能选地待验证 |
-| C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | ChallengesTest | 档案、增援和考验。独立挑战读档按记录隔离损坏项，复核设施、班次、路线、增援配额和期限。旧在途遭遇缺少关联身份证据，仍未接管 |
+| C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | ChallengesTest | 档案、增援和考验。独立挑战读档按记录隔离损坏项，复核设施、班次、路线、增援配额和期限。已接入管理员的 encounter、horde 列表与计数，运行结果待验收。旧在途遭遇缺少关联身份证据，仍未接管 |
 | C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕。果实使用共用冷却附件，动作占用与技能剩余刻分开检查。普攻与弹幕冷却已测实体序列化往返。已测指挥瞄准、攻击移速、强制中断、目标失效和自爆两刻窗口。动作叠层、弹幕原模型和完整演出待验收 |
 | C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫三段近战按 6 刻前摇、14 刻后摇、10 刻续段和 20 刻冷却运行，扇形最多两名目标。三段时序待实测。保留实损回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。飞扑及清扫、重组的取消冷却接入剩余刻附件。两名普通清道夫在无头世界共用一具遗骸，已测复活原身份、生命与单次扣费。飞扑起跳至着地连续扫掠，窄目标、抓取和落地独立判定已测。清扫与重组已接编队和重进恢复，抢尸与飞扑演出待实测 |
 | C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java registry/world/LcLevels.java events/CityDimensionEvents.java | Containment | 差异 | WarpAnchorItem | IndependentWorldTest | 后巷维度、双锚、保护与回程；已测双锚往返、双人并行、移动与换栈取消、回调重入、维度保护及旧蓄力清理。裂缝特效暂用原版粒子 |
 | C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java registry/sound/EnkephalinSoundEvents.java world/item/animation/CannedEnkephalinAnimation.java registry/animation/CannedEnkephalinAnimationDefinitions.java | Containment | 差异 | CannedEnkephalin | ClientSmoke | 迁跃燃料、84 刻饮用、声音和手部动画，最小组合回退原版。已测饮用完成、提前终止、丢弃和创造豁免，双手外观与音画同步待验收 |
 | H01 | generator registry/translation | Lobecorp | 差异 | ModGenerator | ResourceDataGenPolicyTest | 旧 DataGen 为历史来源，按仓接管生成器，逐项核对资源 |
-| H02 | Lobecorp.java LobecorpClient.java integration launch client/development mixin/development mixin/debug registry/command | Lobecorp | 留宿主 | Lobecorp | - | 联调、调试、基准和入口；生产命令需按调用方复核 |
+| H02 | Lobecorp.java LobecorpClient.java integration launch client/development mixin/development mixin/debug registry/command | Lobecorp | 留宿主 | Lobecorp | - | 联调、调试、基准和入口。活动查询已由收容接管，其他生产命令仍需逐项核实 |
 
 ## 验收顺序
 

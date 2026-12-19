@@ -382,6 +382,10 @@ public final class ExportModResources {
 				{"paused", "暂停中　正 %s　负 %s　共 %s", "Paused • +%s / −%s of %s"}, {"working", "工作中　正 %s　负 %s　共 %s", "Working • +%s / −%s of %s"}
 		};
 		for (var label : labels) entries.addProperty("station.containment." + label[0], label[locale.equals("zh_cn") ? 1 : 2]);
+		entries.addProperty("commands.containment.challenge.empty", chinese ? "当前没有活动挑战。" : "No active challenges.");
+		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
+		entries.addProperty("commands.containment.encounter.stats", chinese ? "活动遭遇共 %s 个。" : "%s active encounters.");
+		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中深夜清扫 %s 个。" : "%s active hordes, including %s midnight cleanups.");
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 

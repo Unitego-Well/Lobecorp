@@ -310,6 +310,14 @@ public final class ExportModResources {
 		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
 		entries.add("entity.lobecorp.abnormality_egg_shell", source.get("entity.lobecorp.abnormality_egg_shell"));
 		boolean chinese = locale.equals("zh_cn");
+		entries.addProperty("containment.configuration.death_attribute_penalty", chinese ? "死亡四德损失比例" : "Virtue loss on death");
+		entries.addProperty("containment.configuration.death_attribute_penalty.tooltip", chinese
+				? "死亡后扣除四德基础值的比例。设为 0 可保留全部基础值。"
+				: "Fraction of base virtue points lost on death. Set to 0 to keep all base points.");
+		entries.addProperty("containment.configuration.emergency_settled_energy_penalty", chinese ? "紧急终止扣除能源" : "Emergency shutdown cost");
+		entries.addProperty("containment.configuration.emergency_settled_energy_penalty.tooltip", chinese
+				? "紧急终止班次时扣除的已结算能源，最多扣至零。"
+				: "Settled energy lost on emergency shutdown, limited to the current balance.");
 		entries.addProperty("challenge.lobecorp.special_archive.memory", chinese ? "回忆档案" : "Memory archive");
 		entries.addProperty("challenge.lobecorp.special_archive.trace", chinese ? "痕迹追踪 · 消耗 1 个痕迹载体" : "Trace archive • 1 trace carrier");
 		entries.addProperty("challenge.lobecorp.special_archive.mirror", chinese ? "镜世界挑战" : "Mirror challenge");

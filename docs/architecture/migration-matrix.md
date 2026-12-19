@@ -45,7 +45,7 @@
 | C02 | world/entity/employee | Containment | 差异 | Employee | FacilityLedgerTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。装备与多主管授权待复核 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；最小及完整专用服双人名单、班次隔离通过，同目标并发指令和技能扩展待测 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |
-| C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕；动作叠层、弹幕原模型和完整演出仍有差异 |
+| C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕。果实使用共用冷却附件，动作占用与技能剩余刻分开检查。存档重进、动作叠层、弹幕原模型和完整演出待验收 |
 | C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫近战回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。实机复活、指挥队伍恢复和飞扑演出待核对 |
 | C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java registry/world/LcLevels.java events/CityDimensionEvents.java | Containment | 差异 | WarpAnchorItem | IndependentWorldTest | 后巷维度、双锚、保护与回程；已测固定锚、消耗、移动取消与重启，裂缝特效暂用原版粒子 |
 | C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java registry/sound/EnkephalinSoundEvents.java world/item/animation/CannedEnkephalinAnimation.java registry/animation/CannedEnkephalinAnimationDefinitions.java | Containment | 差异 | CannedEnkephalin | ClientSmoke | 迁跃燃料、84 刻饮用、声音和手部动画，最小组合回退原版；未验收双手外观与音画同步 |

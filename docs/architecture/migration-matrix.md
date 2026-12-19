@@ -11,7 +11,7 @@
 | L01 | world/entity/combat | SeedOfLight | 通过 | CombatRelations | CombatDataTest | 阵营关系只读查询和原账本 NBT；业务不再导入旧包，联调时排除重复包 |
 | L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。新生非玩家生物首次入场按最大生命的一半初始化，加载和重入保留原值。无头世界复核首次入场和恢复暂停、间隔。已测旧比例与独立绝对余额、耗尽标记、追踪首包和稳定刻去重。第三方类型及多人实机待核对 |
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，实体冷却按剩余刻、速度和小数进度推进。完整运行时、冲突和阶段锁待迁 |
-| L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
+| L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | WeaponMotionTest | 原片段、镜像、骨架与手持校正。已测覆盖片段与回退、中途追踪、换手换栈、收招和活动轨迹隔离。完整叠层及客户端重载画面待验收 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
 | L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | ServerHitbox | ServerHitboxTest | 六条触手末端接触。已接连续命中窗口，复核高速扫掠、遮挡、去重、中断和换维度释放。世界级调度和调试显示待迁 |
 | L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 差异 | VirtualSpace | VirtualSpaceTest | 世界容器、动态挂载父先子后、寿命、范围与区块筛选。已测两名观察者的首次追踪、重入、同速移位、到期和静止去重。旧自定义状态与事件协议待按消费者迁移 |

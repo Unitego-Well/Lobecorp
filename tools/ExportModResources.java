@@ -38,7 +38,7 @@ public final class ExportModResources {
 		}
 		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
 		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
-		for (var action : List.of("mimicry_weapon", "love_and_hate")) {
+		for (var action : List.of("mimicry_weapon", "love_and_hate", "life_for_a_daredevil")) {
 			var file = action + ".animation.json";
 			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
 		}

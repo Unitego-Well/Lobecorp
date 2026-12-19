@@ -222,6 +222,7 @@ public final class ExportModResources {
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
+					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_") || key.endsWith(".ego_curios_suit"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
 					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")

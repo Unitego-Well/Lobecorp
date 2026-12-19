@@ -37,7 +37,7 @@
 | A04 | world/entity/projectile/MagicStarProjectile.java client/entity/projectile world/virtualentity/MagicStarVirtualEntity.java | EGO-Abnormalities | 差异 | QueenStars | IndependentWorldTest | 三种魔法星保留原实体 ID，星陨由虚拟对象计时；未复用旧虚拟星体协议 |
 | E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性、24 个主动入口、两套连段；核验其他专属动作、切手与冷却 |
 | E02 | world/item/equipment/armor registry/world/item/EgoArmorItems.java client/item/armor | EGO-Equipment | 差异 | ArmorSuits | EquipmentTest | 63 套与 189 旧分件；原材质缺口独立计数 |
-| E03 | world/entity/projectile/LoveAndHateStar.java | EGO-Equipment | 简化 | Skills | IndependentWorldTest | 爱恨逻辑弹道不等于旧持久化投射物与跨区追踪 |
+| E03 | world/entity/projectile/LoveAndHateStar.java | EGO-Equipment | 差异 | LoveAndHateStar | SkillFlightTest | 旧实体 ID 与存档字段往返，新发射走虚拟弹道，队友擦边恢复与去重。跨区重追踪和实机渲染待验收 |
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 物品动作、旧组件和属性；需拆开业务和通用物品操作 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽及魔弹穿脱；不以注册数代替全部专属效果 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重；跨维度重追踪待测 |

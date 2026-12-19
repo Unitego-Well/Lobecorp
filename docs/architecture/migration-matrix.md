@@ -27,7 +27,7 @@
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 三级眩晕已覆盖物品使用、右键交互、挖掘和主动中断。其余事件顺序、优先级和取消语义待比对 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
-| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限及房间长宽高上下限。其余服务端和客户端配置待逐键核对 |
+| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限、房间长宽高上下限、设施与主管容量。其余服务端和客户端配置待逐键核对 |
 | L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 独立模式在 Mob.serverAiStep 入口暂停强眩晕实体决策，保留移动物理。无头世界已测果实强眩晕暂停冷却、保留 AI 标记和解除后近战。其他注入点待复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
 | L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |
@@ -41,7 +41,7 @@
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 武器读取旧四德条件组件，支持评级、原值和有效值。其余物品动作与旧组件待核对 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽、魔弹穿脱、不和恐慌边界、谐奏放射器与被删节按实际损失返还。小小银河按栈计时及谐奏攻速到期已测。Da Capo、Pink、Noise 复核整甲主槽与当前四德。其他专属效果待逐项核验 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重。换维度事件已测试清理动作与命中状态，客户端重追踪待实测 |
-| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，离线旧档副本两次重进核对核心、主管和能源。其余旧状态待验收 |
+| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，离线旧档副本两次重进核对核心、主管和能源。已接跨维度容量计数、转化、出逃和延迟释放。旧独立核心按加载补账，首次升级期间未加载的独立核心仍有计数缺口 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | FacilityLedgerTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。装备与多主管授权待复核 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；最小及完整专用服双人名单、班次隔离通过，同目标并发指令和技能扩展待测 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |

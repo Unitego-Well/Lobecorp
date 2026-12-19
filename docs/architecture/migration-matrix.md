@@ -9,7 +9,7 @@
 | 编号 | 旧源码前缀 | 责任仓 | 状态 | 代表实现 | 验证入口 | 已核实范围与下一项验收 |
 |---|---|---|---|---|---|---|
 | L01 | world/entity/combat | SeedOfLight | 通过 | CombatRelations | CombatDataTest | 阵营关系只读查询和原账本 NBT；业务不再导入旧包，联调时排除重复包 |
-| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。新生非玩家生物首次入场按最大生命的一半初始化，加载和重入保留原值。第三方类型和实机 AI 待核对 |
+| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。新生非玩家生物首次入场按最大生命的一半初始化，加载和重入保留原值。无头世界复核首次入场和恢复暂停、间隔。第三方类型与完整同步待核对 |
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，实体冷却按剩余刻、速度和小数进度推进。完整运行时、冲突和阶段锁待迁 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
@@ -19,7 +19,7 @@
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
 | L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 可选原生 FX 与缺装回退；编辑器、命名时间轴和对象池待迁 |
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、双批次共享、重载和撤场；近场地形、Iris、极限负载未测 |
-| L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，批量显示与实机重载待验证 |
+| L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，世界重进、出生数据回读及死亡遗骸重组已测。客户端批量显示待验证 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
 | L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
@@ -28,7 +28,7 @@
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 三级眩晕已覆盖物品使用、右键交互、挖掘和主动中断。其余事件顺序、优先级和取消语义待比对 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限及房间长宽高上下限。其余服务端和客户端配置待逐键核对 |
-| L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 独立模式在 Mob.serverAiStep 入口暂停强眩晕实体决策，保留移动物理。世界内恢复和其他注入点待复核 |
+| L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 独立模式在 Mob.serverAiStep 入口暂停强眩晕实体决策，保留移动物理。无头世界已测果实强眩晕暂停冷却、保留 AI 标记和解除后近战。其他注入点待复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
 | L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |
 | A01 | world/entity/abnormalitie/training_rabbits | EGO-Abnormalities | 通过 | AnimatedSpecimen | CatalogEntitiesTest | 训练兔兔模型、受击片段和资源完整性 |
@@ -41,12 +41,12 @@
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 武器读取旧四德条件组件，支持评级、原值和有效值。其余物品动作与旧组件待核对 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽、魔弹穿脱、不和恐慌边界、谐奏放射器与被删节按实际损失返还。小小银河按栈计时及谐奏攻速到期已测。Da Capo、Pink、Noise 复核整甲主槽与当前四德。其他专属效果待逐项核验 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重。换维度事件已测试清理动作与命中状态，客户端重追踪待实测 |
-| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |
+| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，离线旧档副本两次重进核对核心、主管和能源。其余旧状态待验收 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | FacilityLedgerTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。装备与多主管授权待复核 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；最小及完整专用服双人名单、班次隔离通过，同目标并发指令和技能扩展待测 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |
-| C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕。果实使用共用冷却附件，动作占用与技能剩余刻分开检查。存档重进、动作叠层、弹幕原模型和完整演出待验收 |
-| C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫近战回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。飞扑及清扫、重组的取消冷却接入剩余刻附件。实机复活、指挥队伍恢复和飞扑演出待核对 |
+| C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕。果实使用共用冷却附件，动作占用与技能剩余刻分开检查。普攻与弹幕冷却已测实体序列化往返。动作叠层、弹幕原模型和完整演出待验收 |
+| C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫近战回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。飞扑及清扫、重组的取消冷却接入剩余刻附件。两名普通清道夫在无头世界共用一具遗骸，已测复活原身份、生命与单次扣费。指挥队伍恢复和飞扑演出待核对 |
 | C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java registry/world/LcLevels.java events/CityDimensionEvents.java | Containment | 差异 | WarpAnchorItem | IndependentWorldTest | 后巷维度、双锚、保护与回程；已测固定锚、消耗、移动取消与重启，裂缝特效暂用原版粒子 |
 | C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java registry/sound/EnkephalinSoundEvents.java world/item/animation/CannedEnkephalinAnimation.java registry/animation/CannedEnkephalinAnimationDefinitions.java | Containment | 差异 | CannedEnkephalin | ClientSmoke | 迁跃燃料、84 刻饮用、声音和手部动画，最小组合回退原版；未验收双手外观与音画同步 |
 | H01 | generator registry/translation | Lobecorp | 差异 | ModGenerator | ResourceDataGenPolicyTest | 旧 DataGen 为历史来源，按仓接管生成器，逐项核对资源 |

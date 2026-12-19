@@ -55,6 +55,8 @@ public final class ExportModResources {
 		}
 		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
 		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
+		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
+		copy(GENERATED.resolve(bosses), abnormalities.resolve(bosses));
 		var gecko = ASSETS.resolve("geckolib");
 		for (var armor : List.of("in_the_name_of_love_and_hate", "magic_bullet")) {
 			if (!geometry(equipment, "armor", armor)) throw new IOException("Missing suit geometry: " + armor);

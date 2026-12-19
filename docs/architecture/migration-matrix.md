@@ -30,9 +30,9 @@
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 原客户端和服务端配置项未逐键核对 |
 | L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 额外注入点按物理侧和可选依赖逐个复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
-| L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；未做可见跨窗验收，女皇调用仍由旧宿主持有 |
+| L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |
 | A01 | world/entity/abnormalitie/training_rabbits | EGO-Abnormalities | 通过 | AnimatedSpecimen | CatalogEntitiesTest | 训练兔兔模型、受击片段和资源完整性 |
-| A02 | world/entity/abnormalitie/the_queen_of_hatred client/entity/abnormalitie | EGO-Abnormalities | 差异 | QueenCombat | IndependentWorldTest | 22 技能、阶段、悬浮和守护；特效和命中仍有差异 |
+| A02 | world/entity/abnormalitie/the_queen_of_hatred client/entity/abnormalitie | EGO-Abnormalities | 差异 | QueenCombat | IndependentWorldTest | 22 技能、阶段、悬浮和守护。QueenCalloutTest 覆盖台词载荷、冷却、图层回收、FREE 与 FIT。独立版使用原版字形描边，跨窗视觉、其他特效和命中仍待核对 |
 | A03 | world/entity/abnormalitie registry/world/entity/AbnormalitieEntityTypes.java world/containment/AbnormalityCatalog.java world/containment/AbnormalityDefinition.java | EGO-Abnormalities | 差异 | CatalogEntities | CatalogEntitiesTest | 85 档案含 83 个原代理；旧通用代理按 definition 恢复外观，未覆盖所有旧身份迁移 |
 | A04 | world/entity/projectile/MagicStarProjectile.java client/entity/projectile world/virtualentity/MagicStarVirtualEntity.java | EGO-Abnormalities | 差异 | QueenStars | IndependentWorldTest | 三种魔法星保留原实体 ID，星陨由虚拟对象计时；未复用旧虚拟星体协议 |
 | E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性、24 个主动入口、两套连段；核验其他专属动作、切手与冷却 |

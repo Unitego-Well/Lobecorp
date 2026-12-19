@@ -19,7 +19,7 @@
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
 | L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 可选原生 FX 与缺装回退；编辑器、命名时间轴和对象池待迁 |
 | L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、双批次共享、重载和撤场；近场地形、Iris、极限负载未测 |
-| L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 简化 | Remains | IndependentWorldTest | 按需保存和显示尸体，未覆盖原批次与全局死亡策略 |
+| L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，批量显示与实机重载待验证 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
 | L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |

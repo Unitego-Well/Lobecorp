@@ -9,7 +9,7 @@
 | 编号 | 旧源码前缀 | 责任仓 | 状态 | 代表实现 | 验证入口 | 已核实范围与下一项验收 |
 |---|---|---|---|---|---|---|
 | L01 | world/entity/combat | SeedOfLight | 通过 | CombatRelations | CombatDataTest | 阵营关系只读查询和原账本 NBT；业务不再导入旧包，联调时排除重复包 |
-| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。第三方类型、实机 AI、恢复节奏待核对 |
+| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。第三方类型、出生上限和实机 AI 待核对 |
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，不等于原技能运行时、冲突和阶段锁 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |

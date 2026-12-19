@@ -18,7 +18,7 @@
 | L08 | api/client/render/volume util/client/render/volume | SeedOfLight | 通过 | SdfOutline | CutEventTest | 表达式、空间快照、打包和一次接管；地形切洞不在此项 |
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
 | L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | WorldEffectsTest | 可选原生 FX 与缺装回退。已测刀光回退、退出段、资源重载和换世界释放。客户端实机、编辑器、命名时间轴和对象池待迁 |
-| L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | ClientSmoke | 24 实例、双批次共享、重载和撤场；近场地形、Iris、极限负载未测 |
+| L11 | world/horde api/horde client/horde util/horde | SeedOfLight | 差异 | HordeBatch | HordeBatchTransformTest | 24 实例、双批次共享、重载和撤场。已测折线距离、近场三点地形、原点与模型朝向。逐实例分流地形、独立光照、Iris 及极限负载待验证 |
 | L12 | world/entity/EntityCorpse.java world/entity/CorpseAppearance.java client/entity/corpse | SeedOfLight | 差异 | Remains | FacilityServiceTest | 收容处理死亡离场，卵壳成功接管时跳过遗骸。尺寸、浮力及失效清理已迁，世界重进、出生数据回读及死亡遗骸重组已测。客户端批量显示待验证 |
 | L13 | client/entity/player | SeedOfLight | 差异 | FirstPersonHands | ClientSmoke | 第一人称动作接管与恢复、第三人称换栈通过；背饰、地图和双主手视觉待验收 |
 | L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |

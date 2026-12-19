@@ -287,6 +287,9 @@ public final class ExportModResources {
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
 		for (var key : source.keySet()) {
+			if (key.matches("abnormality\\.lobecorp\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
+				entries.add(key, source.get(key));
+			}
 			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
 					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
 					|| key.matches("(entity|item)\\.lobecorp\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) entries.add(key, source.get(key));
@@ -403,6 +406,8 @@ public final class ExportModResources {
 		entries.addProperty("containment.configuration.ordeal_meltdown_threshold.tooltip", chinese ? "触发考验所需的融毁轮次。" : "Meltdown rounds required to trigger an ordeal.");
 		entries.addProperty("containment.configuration.auto_recontain", chinese ? "镇压后自动回收" : "Automatic recontainment");
 		entries.addProperty("containment.configuration.auto_recontain.tooltip", chinese ? "镇压出逃标本后在有效原核心中等待复活。原核心失效时在死亡位置掉落休眠卵。" : "Revive a suppressed escapee at its original core, or drop a dormant egg at the death site if the core is gone.");
+		entries.addProperty("station.containment.unlock_species", chinese ? "解锁 %s 的下一阶段（%s 研究点）" : "Unlock next stage for %s (%s research points)");
+		entries.addProperty("station.containment.disclosed", chinese ? "已公开档案 · %s" : "Disclosed archive · %s");
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 

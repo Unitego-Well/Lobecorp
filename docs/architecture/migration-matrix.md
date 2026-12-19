@@ -9,7 +9,7 @@
 | 编号 | 旧源码前缀 | 责任仓 | 状态 | 代表实现 | 验证入口 | 已核实范围与下一项验收 |
 |---|---|---|---|---|---|---|
 | L01 | world/entity/combat | SeedOfLight | 通过 | CombatRelations | CombatDataTest | 阵营关系只读查询和原账本 NBT；业务不再导入旧包，联调时排除重复包 |
-| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出；无色攻击、恐慌 AI 与专属惩罚还需核对 |
+| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，已结算通道跳过重复吸收。恐慌 AI 与专属惩罚待核对 |
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，不等于原技能运行时、冲突和阶段锁 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
@@ -27,7 +27,7 @@
 | L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 事件由各自业务入口订阅，需要比对顺序、优先级和取消语义 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
-| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 原客户端和服务端配置项未逐键核对 |
+| L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。其他配置待逐键核对 |
 | L21 | mixin | SeedOfLight | 差异 | ItemInHandLayerMixin | ClientSmoke | 额外注入点按物理侧和可选依赖逐个复核 |
 | L22 | particle client/particle client/LcColors.java client/entity | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 基础回退与原生特效入口；保留业务专属粒子和模型的迁移责任 |
 | L23 | api/client/window client/window mixin/minecraft/client/SubWindowPositionMixin.java | SeedOfLight | 差异 | SubWindowManager | SubWindowFollowTest | 透明共享副窗、主窗跟随、失焦暂停、窗内合成与隐藏 WGL 状态恢复；独立女皇已接入，桌面越界视觉待验收 |

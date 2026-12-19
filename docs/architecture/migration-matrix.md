@@ -36,10 +36,10 @@
 | A03 | world/entity/abnormalitie registry/world/entity/AbnormalitieEntityTypes.java world/containment/AbnormalityCatalog.java world/containment/AbnormalityDefinition.java | EGO-Abnormalities | 差异 | CatalogEntities | CatalogEntitiesTest | 85 档案含 83 个原代理；旧通用代理按 definition 恢复外观，未覆盖所有旧身份迁移 |
 | A04 | world/entity/projectile/MagicStarProjectile.java client/entity/projectile world/virtualentity/MagicStarVirtualEntity.java | EGO-Abnormalities | 差异 | QueenStars | IndependentWorldTest | 三种魔法星保留原实体 ID，星陨由虚拟对象计时；未复用旧虚拟星体协议 |
 | E01 | world/item/equipment/weapon world/entity/skill/weapon world/entity/skill/effect/weapon registry/world/item/EgoWeaponItems.java client/item/weapon | EGO-Equipment | 差异 | Combo | EquipmentTest | 69 件基础属性和危险等级、43 件使用要求、24 个主动入口、两套连段。核验其他专属动作、切手与冷却 |
-| E02 | world/item/equipment/armor registry/world/item/EgoArmorItems.java client/item/armor | EGO-Equipment | 差异 | ArmorSuits | EquipmentTest | 63 套及 189 分件已接危险等级与原说明，整甲按穿戴者核验旧栈条件。穿戴后条件变化与原材质缺口待核对 |
+| E02 | world/item/equipment/armor registry/world/item/EgoArmorItems.java client/item/armor | EGO-Equipment | 差异 | ArmorSuits | EquipmentTest | 63 套及 189 分件已接危险等级与原说明，整甲按穿戴者核验旧栈条件。已测穿戴后失效、达标恢复与卸下清理。原材质缺口待核对 |
 | E03 | world/entity/projectile/LoveAndHateStar.java | EGO-Equipment | 差异 | LoveAndHateStar | SkillFlightTest | 旧实体 ID 与存档字段往返，新发射走虚拟弹道，队友擦边恢复与去重。跨区重追踪和实机渲染待验收 |
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 武器读取旧四德条件组件，支持评级、原值和有效值。其余物品动作与旧组件待核对 |
-| G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽、魔弹穿脱、不和恐慌边界、谐奏放射器与被删节按实际损失返还。小小银河按栈计时及谐奏攻速到期已测。其他专属效果待逐项核验 |
+| G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽、魔弹穿脱、不和恐慌边界、谐奏放射器与被删节按实际损失返还。小小银河按栈计时及谐奏攻速到期已测。Da Capo、Pink、Noise 复核整甲主槽与当前四德。其他专属效果待逐项核验 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重。换维度事件已测试清理动作与命中状态，客户端重追踪待实测 |
 | C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | FacilityLedgerTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。装备与多主管授权待复核 |

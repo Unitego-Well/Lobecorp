@@ -14,7 +14,7 @@
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
 | L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | BoneChain | GiftItemsTest | 六条触手末端接触；通用命中实体管理与调试显示待迁 |
-| L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 差异 | VirtualSpace | VirtualSpaceTest | 世界容器、动态挂载父先子后、寿命、范围与区块筛选；镜像仅含只读轨迹，不等于旧自定义状态与事件协议 |
+| L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 差异 | VirtualSpace | VirtualSpaceTest | 世界容器、动态挂载父先子后、寿命、范围与区块筛选。已测两名观察者的首次追踪、重入、同速移位、到期和静止去重。旧自定义状态与事件协议待按消费者迁移 |
 | L08 | api/client/render/volume util/client/render/volume | SeedOfLight | 通过 | SdfOutline | CutEventTest | 表达式、空间快照、打包和一次接管；地形切洞不在此项 |
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
 | L10 | client/photon util/photon config/photon mixin/photon | SeedOfLight | 简化 | WorldEffects | ClientSmoke | 可选原生 FX 与缺装回退；编辑器、命名时间轴和对象池待迁 |

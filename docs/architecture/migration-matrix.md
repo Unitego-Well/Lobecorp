@@ -13,7 +13,7 @@
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，实体冷却按剩余刻、速度和小数进度推进。果实已接动作互斥、阶段锁和中断，其他消费者与完整运行时待复核 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | WeaponMotionTest | 原片段、镜像、骨架与手持校正。已测覆盖片段与回退、中途追踪、换手换栈、收招和活动轨迹隔离。完整叠层及客户端重载画面待验收 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
-| L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | ServerHitbox | ServerHitboxTest | 六条触手末端接触。已接连续命中窗口，复核高速扫掠、遮挡、去重、中断和换维度释放。世界级调度和调试显示待迁 |
+| L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | ServerHitbox | ServerHitboxTest | 六条触手末端接触。已接连续命中窗口，复核高速扫掠、遮挡、去重、中断和换维度释放。目标复筛和失败回调重新检查窗口及来源，世界级调度和调试显示待迁 |
 | L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 差异 | VirtualSpace | VirtualSpaceTest | 世界容器、动态挂载父先子后、寿命、范围与区块筛选。已测两名观察者的首次追踪、重入、同速移位、到期和静止去重。旧自定义状态与事件协议待按消费者迁移 |
 | L08 | api/client/render/volume util/client/render/volume | SeedOfLight | 通过 | SdfOutline | CutEventTest | 表达式、空间快照、打包和一次接管；地形切洞不在此项 |
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 魔弹已接方块遮罩、坑壁、模型裁剪和深度写入，原版与 Sodium、GeckoLib 注入经静态核对。Iris 后端和实际绘制仍待验收 |

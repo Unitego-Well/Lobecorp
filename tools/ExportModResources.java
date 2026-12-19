@@ -288,6 +288,7 @@ public final class ExportModResources {
 		var entries = new JsonObject();
 		for (var key : source.keySet()) {
 			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
+					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
 					|| key.matches("(entity|item)\\.lobecorp\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) entries.add(key, source.get(key));
 			if (key.startsWith("item.lobecorp.warp_anchor") || key.equals("item.lobecorp.canned_enkephalin")
 					|| key.startsWith("sound.lobecorp.enkephalin.") || key.equals("dimension.lobecorp.city.backstreets.midnight_cleanup")) {

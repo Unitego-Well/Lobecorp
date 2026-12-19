@@ -75,21 +75,26 @@ try {
             }
             $destination = New-Item -ItemType Directory -Path (Join-Path $batch $mode) -Force
             Write-Host "World logs: $($destination.FullName)"
+            $suites = @('IndependentWorldTest', 'EmployeeDutyTest', 'SweeperWorkWorldTest')
             $started = [DateTime]::UtcNow
             try {
                 Invoke-Checks ($tasks + @('-PheadlessGame=true', ':Containment:test'))
             } finally {
-                foreach ($path in 'minecraft-junit/logs/latest.log', 'test-results/test/TEST-org.unitego.containment.IndependentWorldTest.xml',
-                        'test-results/test/TEST-org.unitego.containment.EmployeeDutyTest.xml') {
+                $artifacts = @('minecraft-junit/logs/latest.log')
+                $artifacts += $suites | ForEach-Object { "test-results/test/TEST-org.unitego.containment.$_.xml" }
+                foreach ($path in $artifacts) {
                     $file = Get-Item -LiteralPath (Join-Path $build $path) -ErrorAction SilentlyContinue
                     if ($file -and $file.LastWriteTimeUtc -ge $started) { Copy-Item -LiteralPath $file.FullName -Destination $destination.FullName }
                 }
             }
-            $report = [xml](Get-Content -Raw -LiteralPath (Join-Path $destination.FullName 'TEST-org.unitego.containment.IndependentWorldTest.xml'))
-            $expected = if ($mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
-            if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) { throw "Incomplete world tests: $mode" }
-            $staff = [xml](Get-Content -Raw -LiteralPath (Join-Path $destination.FullName 'TEST-org.unitego.containment.EmployeeDutyTest.xml'))
-            if ([int]$staff.testsuite.tests - [int]$staff.testsuite.skipped -lt 1) { throw "Incomplete employee tests: $mode" }
+            foreach ($suiteName in $suites) {
+                $xml = Join-Path $destination.FullName "TEST-org.unitego.containment.$suiteName.xml"
+                $report = [xml](Get-Content -Raw -LiteralPath $xml)
+                $expected = if ($suiteName -eq 'IndependentWorldTest' -and $mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
+                if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) {
+                    throw "Incomplete $suiteName in $mode"
+                }
+            }
             $log = Join-Path $destination.FullName 'latest.log'
             $issues = Select-String -LiteralPath $log -Pattern '/(ERROR|FATAL)\]|Serialization errors:|Skipping Entity with id |Failed to decode .*lobecorp:'
             if ($issues) { throw "Unresolved save data in $mode, see $log" }

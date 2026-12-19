@@ -41,7 +41,7 @@
 | E04 | world/item client/item | EGO-Equipment | 差异 | EquipmentEffects | EquipmentTest | 物品动作、旧组件和属性；需拆开业务和通用物品操作 |
 | G01 | world/item/curio client/item/curio registry/world/item/EgoCuriosItems.java registry/world/item/EgoCurioSlots.java | EGO-Curios | 差异 | GiftItems | GiftItemsTest | 72 件、14 槽及魔弹穿脱；不以注册数代替全部专属效果 |
 | G02 | world/virtualentity/curio | EGO-Curios | 差异 | BackMotion | ClientSmoke | 原片段、IK、末端、同次去重；跨维度重追踪待测 |
-| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |
+| C01 | world/containment world/item/block world/item/tool registry/world/containment registry/world/block client/containment network/containment | Containment | 差异 | StandaloneFacilities | FacilityServiceTest | 站点、账本、研究、掉落表、定向培训与 Java 覆盖；已测旧身份冲突及跨维度补发，未覆盖所有旧状态 |
 | C02 | world/entity/employee | Containment | 差异 | Employee | FacilityLedgerTest | 招募、派遣和工作历练。四类工作按已结算箱格成长，五级软上限、提前离开、取消与防重放。装备与多主管授权待复核 |
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ClientSmoke | K、单选技能、令牌与冷却；最小及完整专用服双人名单、班次隔离通过，同目标并发指令和技能扩展待测 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | IndependentWorldTest | 档案、增援和考验；旧在途遭遇未接管 |

@@ -270,9 +270,13 @@ public final class ExportModResources {
 			var key = "block.lobecorp." + block;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign")) {
+		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign", "train")) {
 			var key = "screen.lobecorp.containment." + work;
 			entries.addProperty(key, source.get(key).getAsString());
+		}
+		for (var virtue : List.of("fortitude", "prudence", "temperance", "justice")) {
+			var key = "tooltip.lobecorp.equipment_requirements." + virtue;
+			entries.add(key, source.get(key));
 		}
 		for (var tool : TOOLS) {
 			var key = "item.lobecorp." + tool;

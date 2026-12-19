@@ -1,5 +1,10 @@
 # 系统修改记录
 
+## 2026-12-20 独立 Mod 第一百五十五阶段
+
+光之种接回文字效果 API、世界文字粒子状态、材质层组合、网络状态和资源重载清理。当前六仓没有发现 TextEffects、TextParticles 或 ParticleText 的生产调用，资源和 Mixin 配置仍待接线。六仓源码编译、迁移矩阵和资源导出静态核验通过，文字显示待验收。
+
+
 ## 2026-12-20 独立 Mod 第一百五十四阶段
 
 迁跃锚接回裂缝 OPEN、CANCEL、TRANSFER 载荷和客户端状态，沿用 WorldEffects、CutRenderer 与原版粒子回退。当前公共 WorldEffects 仍无提前释放句柄，Photon 提前收回保持差异。六仓源码编译、迁移矩阵和资源导出静态核验通过，视觉表现待验收。

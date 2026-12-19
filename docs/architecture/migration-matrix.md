@@ -9,7 +9,7 @@
 | 编号 | 旧源码前缀 | 责任仓 | 状态 | 代表实现 | 验证入口 | 已核实范围与下一项验收 |
 |---|---|---|---|---|---|---|
 | L01 | world/entity/combat | SeedOfLight | 通过 | CombatRelations | CombatDataTest | 阵营关系只读查询和原账本 NBT；业务不再导入旧包，联调时排除重复包 |
-| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。新生非玩家生物首次入场按最大生命的一半初始化，加载和重入保留原值。无头世界复核首次入场和恢复暂停、间隔。第三方类型与完整同步待核对 |
+| L02 | api/damage api/virtue world/entity/damage world/entity/attribute world/effect event/damage registry/world/damage | SeedOfLight | 差异 | CombatResources | IndependentWorldTest | 四色护盾、负理智与灵魂溢出。普通伤害顺序扣盾，四色结算支持固定防御、负系数恢复和缺属性换算。已接三类恐慌和两类灵魂惩罚。自然恢复按双通道属性和服务端刻推进，区分首领与普通实体。新生非玩家生物首次入场按最大生命的一半初始化，加载和重入保留原值。无头世界复核首次入场和恢复暂停、间隔。已测旧比例与独立绝对余额、耗尽标记、追踪首包和稳定刻去重。第三方类型及多人实机待核对 |
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，实体冷却按剩余刻、速度和小数进度推进。完整运行时、冲突和阶段锁待迁 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
@@ -24,7 +24,7 @@
 | L14 | client/hud client/gui client/visual text mixin/text particle/text util/visual | SeedOfLight | 差异 | ContainerHudRenderer | HudLayoutTest | 浮点布局、裁剪、精灵、矩形、文字关键帧；文字着色器和完整演出未接管 |
 | L15 | network serialization util/serialization | SeedOfLight | 简化 | HordeWave | HordeWaveTest | 单功能编解码，旧协议需要按调用方逐项核对 |
 | L16 | api util world/entity | SeedOfLight | 差异 | SeedOfLight | IndependentWorldTest | 通用接口与工具；查明引用和注册所有者后才能删除旧实现 |
-| L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级和负理智读数；客户端提示排版与第三方最终承伤修正待验收 |
+| L17 | jade client/jade registry/jade | SeedOfLight | 差异 | EntityInformation | IndependentWorldTest | 已验证可选插件加载、目录等级、负理智读数和追踪时余额恢复；客户端提示排版与第三方最终承伤修正待验收 |
 | L18 | event events | SeedOfLight | 差异 | WorkCompletedEvent | FacilityServiceTest | 三级眩晕已覆盖物品使用、右键交互、挖掘和主动中断。其余事件顺序、优先级和取消语义待比对 |
 | L19 | registry | SeedOfLight | 差异 | EquipmentComponents | IndependentWorldTest | 通用注册与序列化，历史 ID 保留不表示行为等价 |
 | L20 | config client/config | SeedOfLight | 简化 | FacilityRules | FacilityLedgerTest | 已接回 combat.shields 的多盾、破盾保护和每级容量。收容已接野外网格、卵壳期限、房间长宽高上下限、设施与主管容量。其余服务端和客户端配置待逐键核对 |

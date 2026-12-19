@@ -386,6 +386,20 @@ public final class ExportModResources {
 		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
 		entries.addProperty("commands.containment.encounter.stats", chinese ? "活动遭遇共 %s 个。" : "%s active encounters.");
 		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中深夜清扫 %s 个。" : "%s active hordes, including %s midnight cleanups.");
+		entries.addProperty("containment.configuration.migration_cooldown", chinese ? "迁移冷却" : "Relocation cooldown");
+		entries.addProperty("containment.configuration.migration_cooldown.tooltip", chinese ? "从封存时起到允许再次封存的游戏刻数。" : "Ticks between sealing a specimen and allowing it to be sealed again.");
+		entries.addProperty("containment.configuration.meltdown_interval_ticks", chinese ? "融毁间隔" : "Meltdown interval");
+		entries.addProperty("containment.configuration.meltdown_interval_ticks.tooltip", chinese ? "两轮融毁之间的游戏刻数。" : "Ticks between meltdowns.");
+		entries.addProperty("containment.configuration.meltdown_duration_ticks", chinese ? "融毁时限" : "Meltdown duration");
+		entries.addProperty("containment.configuration.meltdown_duration_ticks.tooltip", chinese ? "每轮融毁允许处理的游戏刻数。" : "Ticks available to resolve each meltdown.");
+		entries.addProperty("containment.configuration.meltdown_energy_penalty", chinese ? "融毁能源扣罚" : "Meltdown energy penalty");
+		entries.addProperty("containment.configuration.meltdown_energy_penalty.tooltip", chinese ? "融毁处理失败时扣除的能源。" : "Energy lost when a meltdown expires.");
+		entries.addProperty("containment.configuration.extraction_cost", chinese ? "提取费用" : "Extraction cost");
+		entries.addProperty("containment.configuration.extraction_cost.tooltip", chinese ? "提取休眠卵所需的能源。" : "Energy required to extract a dormant egg.");
+		entries.addProperty("containment.configuration.enable_meltdown_ordeals", chinese ? "启用融毁考验" : "Enable meltdown ordeals");
+		entries.addProperty("containment.configuration.enable_meltdown_ordeals.tooltip", chinese ? "融毁达到指定轮次时允许触发考验。" : "Allow an ordeal when the meltdown threshold is reached.");
+		entries.addProperty("containment.configuration.ordeal_meltdown_threshold", chinese ? "考验触发轮次" : "Ordeal threshold");
+		entries.addProperty("containment.configuration.ordeal_meltdown_threshold.tooltip", chinese ? "触发考验所需的融毁轮次。" : "Meltdown rounds required to trigger an ordeal.");
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 

@@ -224,6 +224,8 @@ public final class ExportModResources {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
 			entries.addProperty("attribute.name.lobecorp.damage_taken_multiplier", locale.equals("zh_cn") ? "承伤倍率" : "Damage Taken Multiplier");
+			entries.addProperty("attribute.name.lobecorp.entity_skill_cooldown_multiplier",
+					locale.equals("zh_cn") ? "实体技能冷却倍率" : "Entity Skill Cooldown Multiplier");
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")

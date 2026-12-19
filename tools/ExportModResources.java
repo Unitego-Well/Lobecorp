@@ -234,6 +234,7 @@ public final class ExportModResources {
 					|| key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
+					|| key.equals("effect.lobecorp.stun")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",

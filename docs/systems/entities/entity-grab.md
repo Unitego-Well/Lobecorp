@@ -2,6 +2,10 @@
 
 > 实现日期：2026-10-07。源码与 IDEA 诊断已核对；编译、Data 和游戏表现以 [修改记录](../../records/changes.md) 的实际结果为准。
 
+## 独立模组
+
+光之种 `api.control` 提供临时抓取与离散弹道求解，收容清道夫从 `SweeperLeap` 调用。客户端与服务端由 `EntityGrabMixin` 限制普通移动。同装旧宿主时由旧宿主负责。独立版的飞扑用服务端实体包围盒检查飞行与落地接触，完整命中框框架和动画仍待迁移。
+
 ## 职责与公开入口
 
 [EntityGrabUtil](../../../src/main/java/org/unitego/lobecorp/util/entity/EntityGrabUtil.java) 提供独立的临时抓取能力，不依赖指挥家、具体技能或动画。

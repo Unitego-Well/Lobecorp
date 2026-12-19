@@ -400,6 +400,8 @@ public final class ExportModResources {
 		entries.addProperty("containment.configuration.enable_meltdown_ordeals.tooltip", chinese ? "融毁达到指定轮次时允许触发考验。" : "Allow an ordeal when the meltdown threshold is reached.");
 		entries.addProperty("containment.configuration.ordeal_meltdown_threshold", chinese ? "考验触发轮次" : "Ordeal threshold");
 		entries.addProperty("containment.configuration.ordeal_meltdown_threshold.tooltip", chinese ? "触发考验所需的融毁轮次。" : "Meltdown rounds required to trigger an ordeal.");
+		entries.addProperty("containment.configuration.auto_recontain", chinese ? "镇压后自动回收" : "Automatic recontainment");
+		entries.addProperty("containment.configuration.auto_recontain.tooltip", chinese ? "镇压出逃标本后在有效原核心中等待复活。原核心失效时在死亡位置掉落休眠卵。" : "Revive a suppressed escapee at its original core, or drop a dormant egg at the death site if the core is gone.");
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 

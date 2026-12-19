@@ -79,7 +79,8 @@ try {
             try {
                 Invoke-Checks ($tasks + @('-PheadlessGame=true', ':Containment:test'))
             } finally {
-                foreach ($path in 'minecraft-junit/logs/latest.log', 'test-results/test/TEST-org.unitego.containment.IndependentWorldTest.xml') {
+                foreach ($path in 'minecraft-junit/logs/latest.log', 'test-results/test/TEST-org.unitego.containment.IndependentWorldTest.xml',
+                        'test-results/test/TEST-org.unitego.containment.EmployeeDutyTest.xml') {
                     $file = Get-Item -LiteralPath (Join-Path $build $path) -ErrorAction SilentlyContinue
                     if ($file -and $file.LastWriteTimeUtc -ge $started) { Copy-Item -LiteralPath $file.FullName -Destination $destination.FullName }
                 }
@@ -87,6 +88,8 @@ try {
             $report = [xml](Get-Content -Raw -LiteralPath (Join-Path $destination.FullName 'TEST-org.unitego.containment.IndependentWorldTest.xml'))
             $expected = if ($mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
             if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) { throw "Incomplete world tests: $mode" }
+            $staff = [xml](Get-Content -Raw -LiteralPath (Join-Path $destination.FullName 'TEST-org.unitego.containment.EmployeeDutyTest.xml'))
+            if ([int]$staff.testsuite.tests - [int]$staff.testsuite.skipped -lt 1) { throw "Incomplete employee tests: $mode" }
             $log = Join-Path $destination.FullName 'latest.log'
             $issues = Select-String -LiteralPath $log -Pattern '/(ERROR|FATAL)\]|Serialization errors:|Skipping Entity with id |Failed to decode .*lobecorp:'
             if ($issues) { throw "Unresolved save data in $mode, see $log" }

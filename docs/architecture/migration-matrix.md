@@ -13,7 +13,7 @@
 | L03 | world/entity/skill world/entity/ai world/entity/control world/entity/state world/entity/level util/entity registry/world/entity/skill | SeedOfLight | 简化 | CommandSkills | CommandSkillsTest | 指挥技能查询与调用，实体冷却按剩余刻、速度和小数进度推进。完整运行时、冲突和阶段锁待迁 |
 | L04 | animation attachment client/animation client/attachment util/animation util/attachment registry/animation mixin/geckolib | SeedOfLight | 差异 | PlayerClips | EquipmentTest | 原片段、镜像、骨架与手持校正；完整叠层、热重载与追踪中途加入待测 |
 | L05 | world/hitbox/geometry | SeedOfLight | 通过 | HitboxSweep | EquipmentTest | 九个动作窗口的扫掠、离界和左右手采样，非全部形状穷举 |
-| L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | BoneChain | GiftItemsTest | 六条触手末端接触；通用命中实体管理与调试显示待迁 |
+| L06 | world/hitbox client/hitbox api/hitbox | SeedOfLight | 差异 | ServerHitbox | ServerHitboxTest | 六条触手末端接触。已接连续命中窗口，复核高速扫掠、遮挡、去重、中断和换维度释放。世界级调度和调试显示待迁 |
 | L07 | world/virtualentity client/virtualentity api/virtualentity api/client/virtualentity registry/world/virtualentity | SeedOfLight | 差异 | VirtualSpace | VirtualSpaceTest | 世界容器、动态挂载父先子后、寿命、范围与区块筛选。已测两名观察者的首次追踪、重入、同速移位、到期和静止去重。旧自定义状态与事件协议待按消费者迁移 |
 | L08 | api/client/render/volume util/client/render/volume | SeedOfLight | 通过 | SdfOutline | CutEventTest | 表达式、空间快照、打包和一次接管；地形切洞不在此项 |
 | L09 | client/render | SeedOfLight | 简化 | CutRenderer | ClientSmoke | 资源包或粒子轮廓；坑壁、深度和 Iris 双通道未迁 |
@@ -46,7 +46,7 @@
 | C03 | conductor client/conductor util/conductor mixin/conductor registry/conductor | Containment | 差异 | ConductorPanel | ConductorPanelTest | K、单选技能、令牌和冷却。已测双主管同刻编入、旧令牌拒绝、技能失败恢复移动、跨维度取消与重进归属。最小及全装专用服双人名单和班次隔离有前序记录，双人同目标实机和技能选地待验证 |
 | C04 | world/encounter world/entity/ordeal/indigo client/encounter registry/world/encounter | Containment | 差异 | Challenges | ChallengesTest | 档案、增援和考验。独立挑战读档按记录隔离损坏项，复核设施、班次、路线、增援配额和期限。旧在途遭遇缺少关联身份证据，仍未接管 |
 | C05 | world/entity/ordeal/violet conductor/violet | Containment | 差异 | Violet | IndependentWorldTest | 两个旧实体与刷怪蛋、果实指挥和中断、虚拟弹幕。果实使用共用冷却附件，动作占用与技能剩余刻分开检查。普攻与弹幕冷却已测实体序列化往返。动作叠层、弹幕原模型和完整演出待验收 |
-| C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫近战回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。飞扑及清扫、重组的取消冷却接入剩余刻附件。两名普通清道夫在无头世界共用一具遗骸，已测复活原身份、生命与单次扣费。指挥队伍恢复和飞扑演出待核对 |
+| C06 | world/entity/ordeal client/entity/ordeal registry/world/entity/OrdealEntityTypes.java | Containment | 差异 | Sweeper | IndependentWorldTest | 清道夫近战回血、过量治疗转生物质、抵伤与脱战恢复。已接普通清扫与重组，飞扑已接弹道、接触抓取和落地结算。飞扑及清扫、重组的取消冷却接入剩余刻附件。两名普通清道夫在无头世界共用一具遗骸，已测复活原身份、生命与单次扣费。飞扑起跳至着地连续扫掠，窄目标、抓取和落地独立判定已测。指挥队伍恢复和飞扑演出待核对 |
 | C07 | world/level world/item/tool/WarpAnchorItem.java registry/world/item/WarpItems.java world/item/component/WarpAnchor.java generator/CityDimensionGenerator.java registry/world/LcLevels.java events/CityDimensionEvents.java | Containment | 差异 | WarpAnchorItem | IndependentWorldTest | 后巷维度、双锚、保护与回程；已测固定锚、消耗、移动取消与重启，裂缝特效暂用原版粒子 |
 | C08 | world/item/food registry/world/item/FoodItems.java client/item/CannedEnkephalinSounds.java registry/sound/EnkephalinSoundEvents.java world/item/animation/CannedEnkephalinAnimation.java registry/animation/CannedEnkephalinAnimationDefinitions.java | Containment | 差异 | CannedEnkephalin | ClientSmoke | 迁跃燃料、84 刻饮用、声音和手部动画，最小组合回退原版；未验收双手外观与音画同步 |
 | H01 | generator registry/translation | Lobecorp | 差异 | ModGenerator | ResourceDataGenPolicyTest | 旧 DataGen 为历史来源，按仓接管生成器，逐项核对资源 |

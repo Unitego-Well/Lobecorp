@@ -1,0 +1,32 @@
+{
+  "rules": [
+    {
+      "id": "virtual-entity-no-sdf",
+      "langs": [
+        "java"
+      ],
+      "paths": [
+        "src/main/java/org/unitego/lobecorp/api/virtualentity/**",
+        "src/main/java/org/unitego/lobecorp/world/virtualentity/**"
+      ],
+      "pattern": "^\\s*import\\s+(?:static\\s+)?org\\.unitego\\.lobecorp\\.(?:api|util)\\.client\\.render\\.volume\\.",
+      "severity": "error",
+      "message": "虚拟实体核心不能直接导入 SDF 体积类型，请将渲染连接放入 VirtualEntitySdfAdapter。",
+      "match_comments": false
+    },
+    {
+      "id": "sdf-no-virtual-entity",
+      "langs": [
+        "java"
+      ],
+      "paths": [
+        "src/main/java/org/unitego/lobecorp/api/client/render/volume/**",
+        "src/main/java/org/unitego/lobecorp/util/client/render/volume/**"
+      ],
+      "pattern": "^\\s*import\\s+(?:static\\s+)?org\\.unitego\\.lobecorp\\.(?:api(?:\\.client)?|world|client)\\.virtualentity\\.",
+      "severity": "error",
+      "message": "SDF 体积核心不能依赖虚拟实体，请在 VirtualEntitySdfAdapter 中组合两者。",
+      "match_comments": false
+    }
+  ]
+}

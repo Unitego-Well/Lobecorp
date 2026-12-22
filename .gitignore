@@ -83,3 +83,6 @@ __pycache__/
 *.bbmodel.bak
 *.bbmodel.backup
 *.bbmodel~
+
+# ai-lint private local lists
+.ai-lint/*.local.json

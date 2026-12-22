@@ -1,4 +1,6 @@
 {
+  "scope": "project",
+  "role": "admin",
   "rules": [
     {
       "id": "virtual-entity-no-sdf",

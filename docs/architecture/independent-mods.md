@@ -33,6 +33,7 @@
 | `GatherToolProgramsEvent` | 分别注册工具方案和效果回调。`tool_programs` 数据包覆盖方案，效果只接受约定的工具模式 |
 | `WorkRisk`、`WorkIncidentEvent` | 定义反击值、计数和出逃条件。Java 可取消默认反击，实体提供者响应出逃与重新收容 |
 | `FacilityRules.Configure` | 配置招募、兑换、提取、回响掉落、能源转化、融毁及冷却。`data/lobecorp/containment/facility_rules/default.json` 优先于 Java 默认规则 |
+| `CombatResources.prepare` | 生成一次性 CombatHit。近战使用 applyTo，直接攻击使用 hurt，同一伤害容器进入 Pre 后才扣盾和资源 |
 | `WorkModifiersEvent`、`ResourceDamageEvent` | 按会话修正工作速度与成功率，在扣除理智或灵魂前修正数值 |
 | `EmployeeEquipmentEvent` | 主管潜行与员工交互时由安装的装备提供者处理整甲交换 |
 | `FacilityService.find(server)` | 获取独立设施服务；收容未安装或旧工程在场时返回空，避免重复写账 |

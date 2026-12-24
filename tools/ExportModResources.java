@@ -43,10 +43,7 @@ public final class ExportModResources {
 			var file = action + ".animation.json";
 			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
 		}
-		for (var name : List.of("sdf_volume", "horde_data", "horde_split")) {
-			var shader = Path.of("shaders/include/" + name + ".glsl");
-			copy(Path.of("src/main/resources").resolve(ASSETS).resolve(shader), seed.resolve("assets/seed_of_light").resolve(shader));
-		}
+		exportShaders(seed);
 		for (var folder : List.of("data/lobecorp/damage_type", "data/minecraft/tags/damage_type")) {
 			try (var definitions = Files.list(GENERATED.resolve(folder))) {
 				for (var file : definitions.filter(path -> path.toString().endsWith(".json")).toList()) {
@@ -249,6 +246,16 @@ public final class ExportModResources {
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
+	}
+
+	private static void exportShaders(Path seed) throws IOException {
+		var source = Path.of("src/main/resources").resolve(ASSETS).resolve("shaders");
+		var target = seed.resolve("assets/seed_of_light/shaders");
+		for (var shader : List.of("include/sdf_volume.glsl", "include/horde_data.glsl", "include/horde_split.glsl",
+				"core/text_stack.vsh", "core/text_stack.fsh", "core/text_scanline.vsh", "core/text_scanline.fsh",
+				"text/gradient.glsl", "text/shine.glsl", "text/wave.glsl", "text/scanline.glsl", "text/amber.glsl")) {
+			copy(source.resolve(shader), target.resolve(shader));
+		}
 	}
 
 	private static void exportStatusHud(Path seed) throws IOException {

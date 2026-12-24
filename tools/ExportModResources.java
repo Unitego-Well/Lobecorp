@@ -110,16 +110,17 @@ public final class ExportModResources {
 			var file = ASSETS.resolve("sounds/" + key + ".ogg");
 			copy(Path.of("src/main/resources").resolve(file), containment.resolve(file));
 		}
-		for (var entity : List.of("fruit_of_understanding", "grant_us_love")) {
+		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
 			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
+			var glow = gecko.resolve("textures/entity/" + entity + "_glowmask.png");
+			copy(Path.of("src/main/resources").resolve(glow), containment.resolve(glow));
+			if (entity.equals("fruit_bullet")) continue;
 			for (var folder : List.of("items", "models/item")) {
 				var file = ASSETS.resolve(folder + "/" + entity + "_spawn_egg.json");
 				copy(GENERATED.resolve(file), containment.resolve(file));
 			}
-			for (var file : List.of(ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png"),
-					gecko.resolve("textures/entity/" + entity + "_glowmask.png"))) {
-				copy(Path.of("src/main/resources").resolve(file), containment.resolve(file));
-			}
+			var egg = ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
+			copy(Path.of("src/main/resources").resolve(egg), containment.resolve(egg));
 		}
 		write(containment.resolve(ASSETS).resolve("sounds.json"), sounds);
 		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),

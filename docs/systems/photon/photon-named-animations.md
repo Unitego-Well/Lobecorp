@@ -641,7 +641,7 @@ IDEA 编译 isSuccess=true、problems=[]，正常 Data 退出码 0；19 个输�
   检查形参改型／删除归属、输入数组折叠、原生选择身份、翻译和分量候选；控件不加入当前工作区。
 - 共享时间轴与原生一致性（历史路径：`../../src/main/java/org/unitego/lobecorp/client/photon/animation/validation/PhotonAnimationTimelineRegression.java`；当前 dev 未保留）
   使用隔离模型和播放器检查原生八类轨道、分组静音、函数片段、整数／小数制作时间、原生属性多态、控制／信号顺序、后处理次数、时长及旧版本迁移；另检查录制冻结与真实 SerializableRecordAction 基础快照。真实窗口状态与音频另行验收。
-- [测试菜单](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonEditorTestMenu.java)
+- 旧版测试菜单的检查记录（历史入口已移除）。当前编辑器工具见 [PhotonEditorTools](../../../src/main/java/org/unitego/lobecorp/client/photon/editor/PhotonEditorTools.java)。下述记录不代表现有菜单仍提供这些测试。
   使用各检查自己的模型、FX 和控件，不修改当前特效、播放或游标；失败详情与堆栈写入日志。
   原生对象和控件检查需模组加载完成，独立 IDEA main 只运行不依赖已加载环境的时钟、参数和 GUI 模型部分。
 - 第六版迁移检查（历史路径：`../../src/main/java/org/unitego/lobecorp/client/photon/animation/validation/PhotonAnimationMigrationRegression.java`；当前 dev 未保留）纳入共享时间轴检查：形参 UUID、单 SELF PLAY 转换、不支持旧调用与未引用共享参数的弃用警告、失败调用形参回退，以及未知版本／损坏轨道阻断与原件副本；scanProjects(Path) 只读列出真实工程版本与迁移报告，执行结果按本轮记录确认。

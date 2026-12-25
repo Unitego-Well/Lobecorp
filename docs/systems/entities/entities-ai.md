@@ -43,7 +43,7 @@
 | Brain 构造          | [BrainUtil](../../../src/main/java/org/unitego/lobecorp/util/entity/ai/BrainUtil.java)、[ProviderBuilder](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/memory/ProviderBuilder.java)                                                                                                     |
 | 记忆与传感器注册    | [LcMemoryModuleTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/ai/LcMemoryModuleTypes.java)、[LcSensorTypes](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/ai/LcSensorTypes.java)                                                                                     |
 | 实体事件与离开世界  | [LivingEntityEvents](../../../src/main/java/org/unitego/lobecorp/events/LivingEntityEvents.java)                                                                                                                                                                                                    |
-| 尸体与净化          | [EntityCorpse](../../../src/main/java/org/unitego/lobecorp/world/entity/EntityCorpse.java)、[EntityPurificationUtil](../../../src/main/java/org/unitego/lobecorp/util/entity/EntityPurificationUtil.java)                                                                                              |
+| 尸体与净化          | [EntityCorpse](../../../src/main/java/org/unitego/lobecorp/world/entity/EntityCorpse.java)、[憎恶女皇的净化技能](../../../src/main/java/org/unitego/lobecorp/world/entity/abnormalitie/the_queen_of_hatred/skill/PurificationSkill.java)                                                                                              |
 | 实体状态与属性      | [IEntityStateHolder](../../../src/main/java/org/unitego/lobecorp/world/entity/state/IEntityStateHolder.java)、[EntityState](../../../src/main/java/org/unitego/lobecorp/world/entity/state/EntityState.java)、[LcAttributes](../../../src/main/java/org/unitego/lobecorp/registry/world/entity/LcAttributes.java) |
 | 状态效果清理        | [StunMobEffect](../../../src/main/java/org/unitego/lobecorp/world/effect/StunMobEffect.java)、[MobEffectEvents](../../../src/main/java/org/unitego/lobecorp/events/MobEffectEvents.java)                                                                                                               |
 
@@ -58,16 +58,10 @@
 清道夫先处理生物质恢复；指挥家工作生效时跳过 Brain 及活动选择。技能推进由实体事件入口独立处理，因此修改 AI
 接管时必须同时核对技能与导航，不应把停止 AI 等同于取消当前技能。
 
-复用行为与传感器：
+目标选择与感知
 
-- [WalkToEntity](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/behavior/WalkToEntity.java)
-  通过原版观察、行走目标记忆驱动移动；其生物目标版本清除已经死亡的目标。
-- [AttackEntity](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/behavior/AttackEntity.java)
-  检查攻击目标、距离、可见性和攻击冷却。结果回调收到是否命中的布尔值；不能假定该回调只在命中时运行。
 - [NearestEntitySensor](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/sensing/NearestEntitySensor.java)
   按区域、过滤器、距离及视线选择单个目标。
-- [NearbyEntitiesSensor](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/sensing/NearbyEntitiesSensor.java)
-  生成距离排序的附近目标及可见目标包装。
 - [NearestVisibleEntities](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/memory/NearestVisibleEntities.java)
   缓存本次包装内的视线查询；不要跨生命周期复用其缓存。
 - [OrdealAttackablesSensor](../../../src/main/java/org/unitego/lobecorp/world/entity/ai/sensing/OrdealAttackablesSensor.java)

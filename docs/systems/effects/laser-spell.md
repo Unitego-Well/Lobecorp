@@ -1,13 +1,15 @@
 # 激光法术
 
+> 历史制作记录。2026-12-26 核对 dev，旧版工程和运行定义已不在原资源目录。以下参数、命令与结果仅用于追溯，现行资源范围见[重制记录](../photon/photon-ldlib2-fixes.md#待重制资源)。
+
 核对日期：2026-10-18。`charge_start`、`charge_end`、`laser_start`、`laser_end` 控制蓄力和释放，另提供 `light_ball_start`、`light_ball_end` 与独立 `light_ball_burst`。当前九个对象 UUID、法阵、汇聚粒子、原六条主轨道和用户共用锚点位置保留；光球发射器改名 light_ball 并调用新定义，命名动画库共十五个动画。本文对象序号为当前工程列表的 1 起始位置，实际引用使用 UUID。
 
 2026-10-18 已由女皇 LaserSkill 的同步阶段控制实际播放；技能起点、参数换算、取消清理及独立的精简瞬时星束见[女皇技能特效](queen-beam-skill-effects.md)。资源本身仍可独立编辑与预览。
 
 ## 文件与运行入口
 
-- 可编辑工程：[laser_spell.fxproj](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fxproj)。
-- 运行定义：[laser_spell.fx](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser_spell.fx)。
+- 可编辑工程：旧 `laser_spell.fxproj`。
+- 运行定义：旧 `laser_spell.fx`。
 - 独立依赖包样本见 [laser_spell.fxpack](../../../src/test/resources/fxpacks/laser_spell.fxpack)。
 - 运行 ID：`lobecorp:the_queen_of_hatred/laser_spell`；默认命名动画：`charge_start`，沿用原组合动画 UUID `1c6a9034-45e8-4066-acdf-12c97dd035aa`。laser_spell 现在是工程／定义名。
 - 激光子定义：`lobecorp:the_queen_of_hatred/laser`；调用 laser_start（f16ba3c5-e41d-4df7-ab17-5264908c4e08）和 laser_end（a79046cb-458b-4a3a-8e14-d7bac360bf54）。该定义现在只含光束部分，没有完整 200t 动画。

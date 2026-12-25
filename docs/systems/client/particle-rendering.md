@@ -65,10 +65,8 @@ StreamCodec。原版 sendParticles 已发送粒子数据，不为同一效果再
 
 资源分工：
 
-- [assets/lobecorp/particles](../../../src/main/resources/assets/lobecorp/particles)是原版粒子纹理列表，纹理来自
-  assets/lobecorp/textures。
-- Photon 的 FXHelper.getFX (id) 查找 assets/<namespace>/fx/<path>.fx，调用 ID 不含 fx/ 和 .fx。未在当前手写 assets
-  根目录发现已交付的 fx 目录，不能推断女皇现有粒子已全部改成 Photon。
+- 原版粒子列表按 `assets/<namespace>/particles` 解析，纹理来自对应命名空间的 `textures`。该约定不保证当前包包含相应目录。
+- Photon 的 `FXHelper.getFX(id)` 查找 `assets/<namespace>/fx/<path>.fx`，调用 ID 不含前缀和扩展名。当前[资源目录](../../../src/main/resources/assets/lobecorp/fx)包含原型，不能据此推断女皇技能的旧工程仍在加载。
 - ParticleStorm 的 particle_definitions 与原版 particles 不互换；当前目录存在并不证明每个效果已经有 ParticleStorm 定义。
 - GeckoLib 动画/模型资源位于 assets/lobecorp/geckolib，locator 必须在模型中真实定义。
 - src/generated/resources 是 Data 输出，不能直接写生成 JSON 或语言文件。

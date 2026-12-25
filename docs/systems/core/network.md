@@ -40,9 +40,11 @@
 把处理转入正确线程。network.ts
 的 [IToServerPayload](../../../src/main/java/org/unitego/lobecorp/network/ts/IToServerPayload.java) 校验
 ServerPlayer；network.tc 的 [IToClientPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/IToClientPayload.java)
-面向客户端玩家；network.tsc
-的 [IToServerAndClientPayload](../../../src/main/java/org/unitego/lobecorp/network/tsc/IToServerAndClientPayload.java)
-保留双向接口。本次不另建 Payload 分类。
+面向客户端玩家。双向消息同样经 `IToPayload` 处理。
+
+方向以 [LcPayloads.register](../../../src/main/java/org/unitego/lobecorp/registry/LcPayloads.java) 的 `server`、`client` 和 `clientAndServer` 为准。例如 [HitboxDebugSubscriptionPayload](../../../src/main/java/org/unitego/lobecorp/network/HitboxDebugSubscriptionPayload.java) 在 `clientAndServer` 中以 `playBidirectional` 注册。查具体行为时核对发送点、接收端和权限检查。
+
+以下表格列举部分消息和职责，完整列表以注册代码为准。
 
 | 方向  | 已登记 Payload                                                                                                                                                                                                                                                                                                | 职责                                           |
 |-------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------|
@@ -62,8 +64,6 @@ ServerPlayer；network.tc 的 [IToClientPayload](../../../src/main/java/org/unit
 | S → C | [TextParticleStatePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/text/TextParticleStatePayload.java) | 当前 Level 的文本展示实例全量／更新／移除 |
 | S → C | [DamageParticlePayload](../../../src/main/java/org/unitego/lobecorp/network/tc/damage/DamageParticlePayload.java) | 一次已结算伤害的维度、来源／目标 UUID、类型、固定位置、数值及近战语义 |
 | S → C | [PlayerDamageFilterPayload](../../../src/main/java/org/unitego/lobecorp/network/tc/damage/PlayerDamageFilterPayload.java) | 仅受击玩家接收的一次性四色通道滤镜通知，包含纯资源伤害 |
-
-当前登记为 3 项 C2S、16 项 S2C，不能把存在 tsc 接口解释为已登记双向业务包。
 
 协议22新增群体事件的 `HordeStatePayload`（S2C）和 `HordeSnapshotRequestPayload`（C2S）。仅同步附近事件概要、分段路线和让行区域，客户端按种子计算虚拟位置；不逐个同步虚拟Entity。版本缺口请求当前订阅范围快照，服务端校验维度、距离并限制请求频率。详见[群体事件](../encounters/horde-events.md)。
 

@@ -1,24 +1,15 @@
 ---
 name: lobecorp-development-rules
-description: Lobecorp 项目代码规范统一入口；按必读、条件必读和按需示例定位 Java、注册、翻译及领域约束。
+description: Lobecorp 的 Java、注册、资源与领域约定。按涉及的代码和问题查询。
 ---
 
 # Lobecorp 代码规范技能
 
-范围：Lobecorp 的 Java 开发、代码结构和领域约束。新增或修改项目 Java 源码前使用本技能；代码审查、设计及规范查询按实际范围使用。项目规范只保留一份正文，本技能维护读取顺序和条件。
+Java 修改遵照 [Java 25 与代码风格](../../../docs/standards/java-and-architecture.md#java-25-与代码风格)和[项目 EditorConfig](../../../.editorconfig)。只查涉及的约定，复用仍有效的证据。IDEA 诊断或连接问题见本页专项，Rider 的结果不能替代 IDEA。
 
-## 必读：Java 源码修改
+## 按领域选择
 
-1. 读取[Java 25 与代码风格](../../../docs/standards/java-and-architecture.md#java-25-与代码风格)，按本次代码适用范围执行。格式配置以[项目 EditorConfig](../../../.editorconfig)为准。
-2. 按下表选择与当前工作相关的系统和领域约定。
-3. 已读且未变化的正文不重复读取；本技能、索引和示例不替代规范正文。
-4. 需要 IDE 诊断或排查 IDEA 连接时，按下方 IDEA 专项流程读取对应宿主技能；不得用 Rider 结果替代 IDEA 结果。
-
-## 条件必读
-
-命中场景时，在上述基础上读取对应正文及相关章节；多个场景同时命中时分别读取。
-
-| 任务涉及 | 必须补读 |
+| 任务涉及 | 对应约定 |
 |---|---|
 | 注册声明、注册项引用、延迟包装或定义扩展 | [注册设计与审查](../lobecorp-registration-design/SKILL.md)、[注册与 API 复用](../../../docs/standards/java-and-architecture.md#注册与-api-复用) |
 | 翻译键、名称与 DataGen 翻译 | [项目 DataGen 规则](../../../AGENTS.md)。涉及 Encounter 时另读[领域契约](../../../docs/standards/domain-contracts.md) |
@@ -47,14 +38,4 @@ description: Lobecorp 项目代码规范统一入口；按必读、条件必读�
 
 ## IDEA 代码验证流程
 
-1. 先确认真实 `projectPath`、IDE 类型和当前任务可用的 IDEA 工具；IDEA 与 Rider 的连接、索引和诊断彼此独立。
-2. 需要检查 Java 文件时，优先使用 IDEA 只读诊断工具（例如 `get_file_problems`），并记录文件路径、项目路径、错误/警告范围和工具实际返回；工具不可用时标明“IDE 诊断未执行”。
-3. 对完整限定名规范，先在 Java 源码正文中进行文本筛查，再用 IDEA 类型解析或导入/引用诊断确认是否为可导入类型；不把字符串、资源 ID、`package`/`import`、序列化边界和必要消歧限定名误报为违规。
-4. IDEA 检查通过只表示当前 IDE 诊断未报告问题，不代表规范、编译、运行、Data、视觉或性能验收全部通过。
-5. Java 任务按[验证与测试](../../../docs/standards/validation-and-testing.md)选择证据。需要 IDE 检查或局部格式化时参考[任务收尾](references/idea-validation.md#java-任务收尾)；纯代码检查保持只读。
-
-通用授权与执行按[项目入口](../../../AGENTS.md)所指共享协议执行。
-
-## 输入、输出与边界
-
-输入：真实项目目录、动作和代码领域。输出：必读及条件必读正文、按需示例与系统页；不复制规范正文，不自动构建或启动游戏。
+涉及未保存内容、类型或引用歧义时，核实实际项目与 IDE，再按需查[IDEA 连接与代码检查](references/idea-validation.md)。语义结果与文本匹配分开，排除字符串、资源标识、包和导入声明、序列化边界及必要消歧。只读审查不触发构建、格式化或启动游戏。

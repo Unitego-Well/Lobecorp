@@ -32,7 +32,7 @@
 
 当时盘点了 31 份 FX、25 份工程和 10 个 FXPack。2026-11-24 已从主资源目录移除这 10 个发行包。[散装特效与工程](../../../src/main/resources/assets/lobecorp/fx) · [移除记录](../../records/changes.md#2026-11-24-photon-发行资源调整)
 
-- 六对同名定义与工程纳入重制清单。技能子效果为 `laser`、`light_ball`、`star_beam_spell_ball`、`star_beam_spell_beam`，两份 `queen_arcana_beam`、`queen_star_beam` 聚合包目前仅确认发行。六份散装定义共含 40 个旧模型发射器和 21 条旧模型动画轨。[资源目录](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred) · [激光工程](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fxproj)
+- 六对同名定义与工程纳入重制清单。技能子效果为 `laser`、`light_ball`、`star_beam_spell_ball`、`star_beam_spell_beam`，两份 `queen_arcana_beam`、`queen_star_beam` 聚合包目前仅确认发行。六份散装定义共含 40 个旧模型发射器和 21 条旧模型动画轨。旧版资源目录和激光工程已不在原路径。当前检出可查[散装资源](../../../src/main/resources/assets/lobecorp/fx)及[编辑器工程](../../../resources/ldlib2/assets/lobecorp/the_queen_of_hatred)，没有依据时不把同名相近的素材当作原件。
 - 历史比对涉及八个包，包括上述六个同名包及 `laser_spell`、`star_beam_spell`。10 个命中包成员的 NBT 与对应散装资源有差异，重制时可与[测试样本](../../../src/test/resources/fxpacks)比对。
 - 几何按原网格和各段偏移逐项重建，材质按实际工程的槽位和绑定逐项复原。原生 glTF `GltfMeshParser` 忽略 morph targets 和 `weights` 动画，依赖形变的效果需重制该段动画并核对外观。
 

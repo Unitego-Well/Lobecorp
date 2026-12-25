@@ -1,6 +1,6 @@
 # 任务协作与 DS 专项
 
-现行协作与验证遵循当前宿主全局工作协议。接续时核对[流程与工作区](../workflow-and-workspace.md)及[工作区地图](../../tooling/workspaces/workspace-layout.md)，保留分支专属材料，复用条件仍一致的验证证据。普通文本用 CLI 定位，符号、类型、引用及调用关系用 IDEA 语义 MCP 核对。
+接续按[流程与工作区](../workflow-and-workspace.md)核实现场。工作树历史见[工作区地图](../../tooling/workspaces/workspace-layout.md)。以下只适用于用户明确授权的 DS 任务，不触发自动委派。
 
 ## DS 项目专项
 

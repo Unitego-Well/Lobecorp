@@ -1,13 +1,15 @@
 # 激光
 
+> 历史制作记录。2026-12-26 核对 dev，旧版工程和运行定义已不在原资源目录。以下参数、命令与结果仅用于追溯，现行资源范围见[重制记录](../photon/photon-ldlib2-fixes.md#待重制资源)。
+
 核对日期：2026-10-18。由 `queen_star_beam` 模板复制制作，模板工程、定义、依赖包及 17 份共享图保持原样。参考为[阿卡纳光破斩](https://www.bilibili.com/video/BV1QUghz7ELE/)，本版为拆分后的独立光束，配色以粉色为主；不是视频逐像素复刻验收。
 
 ## 文件与打开方式
 
 | 用途       | 路径                                                                                         |
 | ---------- | -------------------------------------------------------------------------------------------- |
-| 可编辑工程 | [laser.fxproj](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fxproj) |
-| 运行定义   | [laser.fx](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/laser.fx)         |
+| 可编辑工程 | 旧 `laser.fxproj` |
+| 运行定义   | 旧 `laser.fx`         |
 | 依赖包样本 | [laser.fxpack](../../../src/test/resources/fxpacks/laser.fxpack)                                |
 | 专用着色器 | src/main/resources/assets/lobecorp/shaders/photon/queen_arcana_beam/                         |
 

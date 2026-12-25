@@ -1,11 +1,13 @@
 # 光球
 
+> 历史制作记录。2026-12-26 核对 dev，旧版工程和运行定义已不在原资源目录。以下参数、命令与结果仅用于追溯，现行资源范围见[重制记录](../photon/photon-ldlib2-fixes.md#待重制资源)。
+
 核对日期：2026-10-18。从当前 laser 拆出的独立光球工程，与光束共享已有模型和着色器；没有覆写 queen_star_beam 模板、accumulate_light_ball 或用户的法阵资产。
 
 ## 文件与入口
 
-- [可编辑工程](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/light_ball.fxproj)。
-- [运行定义](../../../src/main/resources/assets/lobecorp/fx/the_queen_of_hatred/light_ball.fx)。
+- 旧 `light_ball.fxproj`。
+- 旧 `light_ball.fx`。
 - [独立依赖包样本](../../../src/test/resources/fxpacks/light_ball.fxpack)。
 - 运行 ID：`lobecorp:the_queen_of_hatred/light_ball`。
 

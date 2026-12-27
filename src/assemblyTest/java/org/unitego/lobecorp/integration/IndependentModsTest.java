@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -65,6 +66,7 @@ class IndependentModsTest {
 	@Test
 	void integratedCombatUsesTheSeedContractForExternalParticipantsAndDefense() {
 		var bridge = assertInstanceOf(IndependentMods.class, ModContributions.active());
+		assertTrue(bridge.muzzleVelocities(new Vec3(0, 1, 0), RandomSource.create(571)).size() >= 10);
 		assertEquals(5, bridge.mitigate(4, 2, 3));
 		assertEquals(-2, bridge.mitigate(4, -0.5, 3));
 		assertEquals(0, bridge.mitigate(4, 0, -3));

@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.world.item.component.weapon.HitscanShotComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
@@ -106,6 +107,15 @@ public class SolemnMuzzleParticles {
 	}
 
 	private static void emit(ClientLevel level, SimpleParticleType particle, Vec3 muzzle, Vec3 axis) {
+		var bridge = ModContributions.active();
+		if (bridge != null) {
+			for (var speed : bridge.muzzleVelocities(axis, level.getRandom())) {
+				level.addParticle(particle, muzzle.x, muzzle.y, muzzle.z, speed.x, speed.y, speed.z);
+			}
+			return;
+		}
+
+
 		var side = axis.cross(axis.horizontalDistanceSqr() < 1.0e-8 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
 		var up = side.cross(axis);
 		var random = level.getRandom();

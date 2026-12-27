@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -23,6 +24,7 @@ import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Blueprint;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Ingredient;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
+import org.unitego.seedoflight.api.animation.MuzzleSpray;
 import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.CombatTargeting;
 import org.unitego.seedoflight.api.combat.EquipmentDamageEvent;
@@ -78,6 +80,11 @@ public final class IndependentMods extends ModContributions {
 			logs.add(DevelopmentLog.valueOf(category.name()));
 		}
 		DevelopmentLog.configure(logs);
+	}
+
+	@Override
+	public List<Vec3> muzzleVelocities(Vec3 axis, RandomSource random) {
+		return MuzzleSpray.velocities(axis, random);
 	}
 
 	@Override

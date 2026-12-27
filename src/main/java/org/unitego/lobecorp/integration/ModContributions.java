@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -40,6 +41,8 @@ public abstract class ModContributions {
 	                                                                       FacilityResearch research);
 
 	public abstract void configureDebug(Set<LcDebugUtil.Category> categories);
+
+	public abstract List<Vec3> muzzleVelocities(Vec3 axis, RandomSource random);
 
 	public abstract List<Vec3> waypoints(String text);
 

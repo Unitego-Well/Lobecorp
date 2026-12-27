@@ -107,36 +107,7 @@ public class SolemnMuzzleParticles {
 	}
 
 	private static void emit(ClientLevel level, SimpleParticleType particle, Vec3 muzzle, Vec3 axis) {
-		var bridge = ModContributions.active();
-		if (bridge != null) {
-			for (var speed : bridge.muzzleVelocities(axis, level.getRandom())) {
-				level.addParticle(particle, muzzle.x, muzzle.y, muzzle.z, speed.x, speed.y, speed.z);
-			}
-			return;
-		}
-
-
-		var side = axis.cross(axis.horizontalDistanceSqr() < 1.0e-8 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
-		var up = side.cross(axis);
-		var random = level.getRandom();
-		int count = 10 + random.nextInt(5);
-		int outerCount = count - 2;
-		double spacing = Math.TAU / outerCount;
-		double phase = random.nextDouble() * Math.TAU;
-		double ringSlope = .35 + random.nextDouble() * .15;
-		double ringSpeed = .14 + random.nextDouble() * .08;
-		for (int index = 0; index < count; index++) {
-			Vec3 speed;
-			if (index < outerCount) {
-				double angle = phase + (index + (random.nextDouble() - .5) * .25) * spacing;
-				var radial = side.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-				var direction = axis.add(radial.scale(ringSlope));
-				speed = direction.normalize().scale(ringSpeed * (.94 + random.nextDouble() * .12));
-			} else {
-				var direction = axis.add(up.scale((random.nextDouble() - .5) * .08))
-						.add(side.scale((random.nextDouble() - .5) * .06));
-				speed = direction.normalize().scale(.12 + random.nextDouble() * .12);
-			}
+		for (var speed : ModContributions.active().muzzleVelocities(axis, level.getRandom())) {
 			level.addParticle(particle, muzzle.x, muzzle.y, muzzle.z, speed.x, speed.y, speed.z);
 		}
 	}

@@ -44,11 +44,7 @@ import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 public final class IndependentMods extends ModContributions {
 	@SubscribeEvent
 	public static void setup(FMLCommonSetupEvent event) {
-		event.enqueueWork(() -> {
-			var bridge = new IndependentMods();
-			bridge.install();
-			bridge.configureDebug(LcDebugUtil.snapshot());
-		});
+		event.enqueueWork(() -> active().configureDebug(LcDebugUtil.snapshot()));
 	}
 
 	@Override

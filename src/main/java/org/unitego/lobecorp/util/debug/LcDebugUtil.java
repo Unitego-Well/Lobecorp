@@ -43,10 +43,7 @@ public class LcDebugUtil {
 
 	private static void configure(Set<Category> categories) {
 		enabled = categories;
-		var bridge = ModContributions.active();
-		if (bridge != null) {
-			bridge.configureDebug(categories);
-		}
+		ModContributions.active().configureDebug(categories);
 	}
 
 	/// 读取当前 JVM 的类别快照，供命令反馈使用。

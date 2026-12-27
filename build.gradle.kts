@@ -148,22 +148,17 @@ val internalTestMods = configurations.create("internalTestMods") {
 version = modVersion
 group = "org.unitego.lobecorp"
 val generatedResources = layout.projectDirectory.dir("src/generated/resources")
-val independentMods = providers.gradleProperty("independentMods").orNull.toBoolean()
+val seedVersion = "0.1.9"
 val contentVersions = mapOf("EGO-Abnormalities" to "0.1.8", "EGO-Curios" to "0.1.6",
     "EGO-Equipment" to "0.1.6", "Containment" to "0.1.11")
 val contentProjects = contentVersions.keys.toList()
 val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
     ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects
 require(selectedProjects.all { it in contentProjects }) { "未知内容仓库，可选：$contentProjects" }
-if (independentMods) {
-    sourceSets.test { java.srcDir("src/assemblyTest/java") }
-    tasks.test { systemProperty("lobecorp.test.contentMods", selectedProjects.joinToString(",")) }
-}
+sourceSets.test { java.srcDir("src/assemblyTest/java") }
+tasks.test { systemProperty("lobecorp.test.contentMods", selectedProjects.joinToString(",")) }
 sourceSets.main {
-    if (independentMods) {
-        java.srcDir("src/assembly/java")
-        java.exclude("org/unitego/lobecorp/world/entity/combat/**")
-    }
+    java.srcDir("src/assembly/java")
     resources {
         srcDir(generatedResources)
         exclude(".cache/**")
@@ -220,10 +215,8 @@ repositories {
 }
 
 dependencies {
-    if (independentMods) {
-        implementation("org.unitego:SeedOfLight:0.1.9")
-        selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
-    }
+    implementation("org.unitego:SeedOfLight:$seedVersion")
+    selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {
         isTransitive = false
@@ -265,29 +258,27 @@ dependencies {
     internalTestMods(fileTree("lib") { include("*.jar"); exclude("minecraft-mcp-*.jar") })
 }
 
-if (independentMods) {
-    val migrationTools = sourceSets.create("migrationTools") {
-        java.srcDir("tools")
-        java.include("MigrationAudit.java", "ExportModResources.java", "VerifyModExports.java")
-    }
-    dependencies.add(migrationTools.implementationConfigurationName, "com.google.code.gson:gson:2.13.2")
-    val migrationChecks = listOf("MigrationAudit", "VerifyModExports").map { entry ->
-        tasks.register<JavaExec>("run$entry") {
-            group = "verification"
-            classpath = migrationTools.runtimeClasspath
-            javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
-            mainClass.set(entry)
-        }
-    }
-    val allProjects = contentProjects + "SeedOfLight"
-    val availableProjects = gradle.includedBuilds.map { it.name }.toSet()
-    tasks.register("verifyModProjects") {
+val migrationTools = sourceSets.create("migrationTools") {
+    java.srcDir("tools")
+    java.include("MigrationAudit.java", "ExportModResources.java", "VerifyModExports.java")
+}
+dependencies.add(migrationTools.implementationConfigurationName, "com.google.code.gson:gson:2.13.2")
+val migrationChecks = listOf("MigrationAudit", "VerifyModExports").map { entry ->
+    tasks.register<JavaExec>("run$entry") {
         group = "verification"
-        dependsOn(tasks.named("compileJava"))
-        if (availableProjects.containsAll(allProjects)) dependsOn(migrationChecks)
-        for (build in gradle.includedBuilds) {
-            dependsOn(build.task(":classes"), build.task(":test"))
-        }
+        classpath = migrationTools.runtimeClasspath
+        javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+        mainClass.set(entry)
+    }
+}
+val allProjects = contentProjects + "SeedOfLight"
+val availableProjects = gradle.includedBuilds.map { it.name }.toSet()
+tasks.register("verifyModProjects") {
+    group = "verification"
+    dependsOn(tasks.named("compileJava"))
+    if (availableProjects.containsAll(allProjects)) dependsOn(migrationChecks)
+    for (build in gradle.includedBuilds) {
+        dependsOn(build.task(":classes"), build.task(":test"))
     }
 }
 
@@ -915,6 +906,7 @@ if (isolatedServerScenario != null) {
 tasks.processResources {
     val replaceProperties = mapOf(
         "minecraft_version" to minecraftVersion,
+        "seed_version" to seedVersion,
         "neoforge_version" to neoforgeVersion,
         "geckolib_version" to libs.versions.geckolib.get(),
         "curios_version" to libs.versions.curios.get(),

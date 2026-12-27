@@ -133,24 +133,9 @@ public class LcDamageContext {
 		}
 
 		double coefficient = resistance.coefficient(entity, type) * dangerMultiplier(entity, source, type, resistance);
-		var bridge = ModContributions.active();
-		if (bridge != null) {
-			var fixed = entity.getAttribute(type.getDefense());
-			return bridge.mitigate(amount, coefficient, fixed == null ? type.getDefense().value().getDefaultValue() : fixed.getValue());
-		}
-
-		if (coefficient == 0.0) {
-			return 0.0F;
-		}
-
-		double scaled = amount * coefficient;
-		if (coefficient < 0.0) {
-			return -finiteDamage(-scaled);
-		}
-
-		var defense = entity.getAttribute(type.getDefense());
-		double defenseValue = defense == null ? type.getDefense().value().getDefaultValue() : defense.getValue();
-		return finiteDamage(Math.max(0.0, scaled - defenseValue));
+		var fixed = entity.getAttribute(type.getDefense());
+		double defense = fixed == null ? type.getDefense().value().getDefaultValue() : fixed.getValue();
+		return ModContributions.active().mitigate(amount, coefficient, defense);
 	}
 
 	public static Map<LcDamageType, Double> effectiveResistance(LivingEntity entity) {

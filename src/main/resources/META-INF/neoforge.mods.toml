@@ -36,6 +36,13 @@ config = "META-INF/${mod_id}.kilagraph.mixins.json"
 file = "META-INF/accesstransformer.cfg"
 
 [[dependencies."${mod_id}"]]
+modId = "seed_of_light"
+type = "required"
+versionRange = "[${seed_version},0.2.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft_version}]"

@@ -30,7 +30,7 @@ foreach ($name in 'SeedOfLight', 'EGO-Abnormalities', 'EGO-Curios', 'EGO-Equipme
     }
 }
 
-$options = @('-PindependentMods=true', '--no-configuration-cache', '--max-workers=4', '--console=plain')
+$options = @('--no-configuration-cache', '--max-workers=4', '--console=plain')
 if ($Offline) { $options += '--offline' }
 
 function Invoke-Checks([string[]] $Tasks) {

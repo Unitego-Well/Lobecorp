@@ -4,8 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -23,9 +21,6 @@ import java.util.function.Predicate;
 // 世界由实体持有，查询入口不负责关闭它。
 @SuppressWarnings("resource")
 public class CombatUtil {
-	/// 延续指挥家原有的群体仇恨共享距离，单位为方块。
-	public static final double AGGRO_SHARE_RANGE = 16.0D;
-
 	public static boolean isIndiscriminate(Entity entity) {
 		return entity instanceof ICombatant combatant && combatant.getCombatPolicy() == CombatPolicy.INDISCRIMINATE;
 	}
@@ -48,36 +43,9 @@ public class CombatUtil {
 		return entity.level() instanceof ServerLevel level ? CombatData.get(level.getServer()) : null;
 	}
 
-	private static Entity rootOwner(Entity entity) {
-		if (entity instanceof OwnableEntity ownable && ownable.getRootOwner() instanceof LivingEntity owner) {
-			return owner;
-		}
-
-		return entity;
-	}
-
 	/// 查询归属事实，不因狂暴或控制资格改变；不调用原版 isAlliedTo，避免桥接递归。
 	public static boolean isAllied(Entity first, Entity second) {
-		var bridge = ModContributions.active();
-		if (bridge != null) return bridge.allied(first, second);
-
-		if (first == second) {
-			return true;
-		}
-
-		CombatData data = data(first);
-		if (data != null && data.allied(first.getUUID(), second.getUUID())) {
-			return true;
-		}
-
-		if (first instanceof ICombatant left && left.isNaturalCombatAlly(second)
-				|| second instanceof ICombatant right && right.isNaturalCombatAlly(first)) {
-			return true;
-		}
-
-		Entity left = rootOwner(first);
-		Entity right = rootOwner(second);
-		return left == right || left.getTeam() != null && left.getTeam().isAlliedTo(right.getTeam());
+		return ModContributions.active().allied(first, second);
 	}
 
 	public static boolean canTarget(Entity attacker, Entity target) {
@@ -118,26 +86,7 @@ public class CombatUtil {
 	}
 
 	public static boolean canHarm(LivingEntity attacker, LivingEntity target) {
-		var bridge = ModContributions.active();
-		if (bridge != null) return bridge.canHarm(attacker, target);
-
-		CombatData data = data(attacker);
-		if (attacker == target) {
-			return data == null || data.affiliation(attacker.getUUID()) == null;
-		}
-		if (isIndiscriminate(attacker) || isIndiscriminate(target)) {
-			return true;
-		}
-		if (!participates(attacker) && !participates(target)) {
-			return true;
-		}
-		if (data != null && data.allied(attacker.getUUID(), target.getUUID())
-				|| attacker instanceof ICombatant left && left.isNaturalCombatAlly(target)
-				|| target instanceof ICombatant right && right.isNaturalCombatAlly(attacker)) {
-			return false;
-		}
-
-		return !attacker.isAlliedTo(target) || attacker.getTeam() != null && attacker.getTeam().isAllowFriendlyFire();
+		return ModContributions.active().canHarm(attacker, target);
 	}
 
 	public static boolean isEnemy(Entity first, Entity second) {
@@ -174,37 +123,7 @@ public class CombatUtil {
 	}
 
 	public static @Nullable LivingEntity findSharedTarget(Mob mob, Predicate<LivingEntity> acceptsTarget) {
-		var bridge = ModContributions.active();
-		if (bridge != null) return bridge.sharedTarget(mob, acceptsTarget);
-
-		CombatData data = data(mob);
-		if (data == null) {
-			return null;
-		}
-
-		LivingEntity nearest = null;
-		double nearestDistance = Double.POSITIVE_INFINITY;
-		for (Mob ally : mob.level().getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(AGGRO_SHARE_RANGE),
-				candidate -> candidate != mob && candidate.isAlive()
-						&& mob.distanceToSqr(candidate) <= AGGRO_SHARE_RANGE * AGGRO_SHARE_RANGE
-						&& data.sameGroup(mob.getUUID(), candidate.getUUID()))) {
-			LivingEntity target = ally.getTarget();
-			if ((target == null || !canTarget(mob, target) || !acceptsTarget.test(target))
-					&& ally.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)) {
-				target = ally.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
-			}
-			if (target == null || !canTarget(mob, target) || !acceptsTarget.test(target)) {
-				continue;
-			}
-
-			double distance = mob.distanceToSqr(target);
-			if (distance < nearestDistance) {
-				nearest = target;
-				nearestDistance = distance;
-			}
-		}
-
-		return nearest;
+		return ModContributions.active().sharedTarget(mob, acceptsTarget);
 	}
 
 	public static void clearRuntime(LivingEntity entity) {

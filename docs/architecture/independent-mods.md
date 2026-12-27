@@ -14,8 +14,8 @@
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
 - 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
-- [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 通过光之种的公共 API、工具和事件调用实际能力。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
-- `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew -PindependentMods=true runMigrationAudit runVerifyModExports`。
+- [复合构建](../../settings.gradle.kts)默认纳入已检出的同级工程。整合端必需光之种， [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 通过光之种的公共 API、工具和事件调用实际能力。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项保留整合项目的专属内容。未检出源码时需提供光之种与所选业务模块的对应制品。真正的隔离测试在各独立工程内运行。
+- `./gradlew verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew runMigrationAudit runVerifyModExports`。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
 - 若副本含 `jade:max_position_deviation`，可额外传 `-LegacyJadeVersion '26.1.12+neoforge'`，只作用于五模组测试 classpath。旧 Jade 26.1.8 在该无头重载环境报告 `Registry minecraft:loot_table not found`。脚本保留失败日志，不忽略第三方错误，也不修改原规则或生产依赖。
 - `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。
@@ -24,7 +24,7 @@
 
 ## 整合调用与独立运行
 
-整合项目的 `ModContributions` 仅在复合构建安装 `IndependentMods`。未启用该组合时继续使用整合项目自身实现。合装时光之种提供兼容的战斗数据类型，构建排除同包旧类型，避免两份阵营账本。业务仓库通过光之种约定交换事实，不在彼此的类路径中解析内部类。
+整合项目的 `ModContributions` 固定使用 `IndependentMods`。光之种统一提供战斗数据类型、阵营判定、共享目标、固定防御计算和枪口速度采样。整合端保留等级、套装、模型锚点和受击记忆生命周期。业务仓库通过光之种约定交换事实，不在彼此的类路径中解析内部类。
 
 | 整合调用方 | 光之种公共入口 | 归属 |
 |---|---|---|
@@ -117,8 +117,8 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 手工复核时从整合仓库运行以下任务。第一条以 `Containment` 为测试宿主，第二条以 `EGO-Curios` 为测试宿主，均不加载 `lobecorp`。`testModCoordinates` 和 `pairEquipment` 只接入测试运行类路径，不是生产依赖。删除某个坐标可复核缺少该提供者时的行为；去掉整个属性即为前置加收容的独立测试。
 
 ```powershell
-./gradlew.bat -PindependentMods=true '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.8,org.unitego:EGO-Curios:0.1.6,org.unitego:EGO-Equipment:0.1.6' :Containment:test
-./gradlew.bat -PindependentMods=true -PpairEquipment=true :EGO-Curios:test
+./gradlew.bat '-PtestModCoordinates=org.unitego:EGO-Abnormalities:0.1.8,org.unitego:EGO-Curios:0.1.6,org.unitego:EGO-Equipment:0.1.6' :Containment:test
+./gradlew.bat -PpairEquipment=true :EGO-Curios:test
 ```
 
 ## 独立收容站点
@@ -135,7 +135,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 ## 迁移边界
 
-光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。旧宿主保留兼容实现，不再反向生成 Lib Java。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
+光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。整合端通过正式接口调用已迁移的能力。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 

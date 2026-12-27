@@ -22,15 +22,10 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public abstract class ModContributions {
-	private static volatile @Nullable ModContributions active;
+	private static final ModContributions ACTIVE = new IndependentMods();
 
-	public static @Nullable ModContributions active() {
-		return active;
-	}
-
-	protected final void install() {
-		if (active != null) throw new IllegalStateException("Mod contributions already installed");
-		active = this;
+	public static ModContributions active() {
+		return ACTIVE;
 	}
 
 	public abstract void reward(ServerLevel level, LivingEntity worker, UUID supervisor, Identifier species,

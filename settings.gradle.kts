@@ -22,11 +22,9 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-if (providers.gradleProperty("independentMods").orNull.toBoolean()) {
-    for (name in listOf("SeedOfLight", "EGO-Abnormalities", "EGO-Curios", "EGO-Equipment", "Containment")) {
-        val directory = file("../$name")
-        if (directory.resolve("settings.gradle.kts").isFile) includeBuild(directory)
-    }
+for (name in listOf("SeedOfLight", "EGO-Abnormalities", "EGO-Curios", "EGO-Equipment", "Containment")) {
+    val directory = file("../$name")
+    if (directory.resolve("settings.gradle.kts").isFile) includeBuild(directory)
 }
 
 

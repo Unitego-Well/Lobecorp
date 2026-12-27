@@ -1,6 +1,6 @@
 # 多仓库开发与可选联动
 
-`Lobecorp` 保留原有开发环境、集成测试和 Bench。五个业务仓库各自拥有 Gradle Wrapper、NeoForge 入口、Mod 元数据、版本、测试和 Git 历史。仓库名不是游戏内的注册前缀。已有物品、实体与存档仍使用 `lobecorp` 命名空间。
+`Lobecorp` 提供正式整合内容，负责可选模块之间的专属联动，并保留集成测试和 Bench。五个业务仓库各自拥有 Gradle Wrapper、NeoForge 入口、Mod 元数据、版本、测试和 Git 历史。仓库名不是游戏内的注册前缀。已有物品、实体与存档仍使用 `lobecorp` 命名空间。
 
 | 仓库 | Mod ID | 首次迁移提交 | 当前范围 |
 |---|---|---|---|
@@ -14,13 +14,28 @@
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
 - 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
-- [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 只使用前置的公共事件接口。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
+- [复合构建](../../settings.gradle.kts)通过 `-PindependentMods=true` 开启。联调时 [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 通过光之种的公共 API、工具和事件调用实际能力。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项不移除旧整合项目的内置内容。真正的隔离测试在各独立工程内运行。
 - `./gradlew -PindependentMods=true -PcodeTestsOnly=true verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew -PindependentMods=true runMigrationAudit runVerifyModExports`。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
 - 若副本含 `jade:max_position_deviation`，可额外传 `-LegacyJadeVersion '26.1.12+neoforge'`，只作用于五模组测试 classpath。旧 Jade 26.1.8 在该无头重载环境报告 `Registry minecraft:loot_table not found`。脚本保留失败日志，不忽略第三方错误，也不修改原规则或生产依赖。
 - `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。
 - `./tools/VerifyIndependentMods.ps1 -Suite Peers -Offline` 单独运行双人专用服回归，不在 `All` 中执行。须先接受 Minecraft EULA 并授权隔离服务器和隐藏客户端。Windows PowerShell 7 下以 `JAVA_HOME` 指定 JDK 25。脚本在收容工程的 `build/server-smoke` 下为最小与完整组合分别准备专用服和两个隐藏客户端，检查仅监听本机、独立班次、员工名单与退出。未使用在线服务或正式存档。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
+
+## 整合调用与独立运行
+
+整合项目的 `ModContributions` 仅在复合构建安装 `IndependentMods`。未启用该组合时继续使用整合项目自身实现。合装时光之种提供兼容的战斗数据类型，构建排除同包旧类型，避免两份阵营账本。业务仓库通过光之种约定交换事实，不在彼此的类路径中解析内部类。
+
+| 整合调用方 | 光之种公共入口 | 归属 |
+|---|---|---|
+| `CombatUtil`、`LcDamageContext` | `CombatTargeting`、`CombatResources.mitigate` | 光之种判断盟友、友伤、同组目标及抗性和固定防御。整合项目保留套装、危险等级与受击记忆的原生命周期 |
+| `HordeCommand`、`EncounterCommand`、`SweeperAi`、`HordePresenceUtil` | `HordeSamplingUtil` | 共用折点、地面速度和走廊边界。事件所有权由当前运行路径决定 |
+| `SolemnMuzzleParticles` | `MuzzleSpray.velocities` | 共用喷射方向。整合端使用枪口和枪膛定位点，独立装备按射击手和朝向定位 |
+| `LcDebugUtil` | `DevelopmentLog.configure` | 合装时复用原命令，独立版由光之种注册 `/lobecorp debug`。技能、动画、附着三类日志只在开发进程生效 |
+| 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。整合端负责把旧工作、研发及伤害入口接入这些事件 |
+
+独立收容通过 `CommandSkills.Lookup` 为监守者提供音爆指令，通过 `RemainsRenderer.registerAppearance` 为清道夫注册专属遗骸。光之种不持有具体实体类型、战斗场景或主管状态。指挥令牌、可用性、距离和目标检查留在服务端。
+
 
 ## 数据包和 Java API
 
@@ -124,7 +139,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
 
-独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验，不接管在途旧遭遇。
+独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。独立收容可接管有据的在途旧遭遇，合装时保留原事件账本和专属整合演出。
 
 旧账本明确标记 `pending_shell_spawn` 或 `pending_recovery_drop` 时，由收容写入独立的 `containment:legacy_deliveries` 队列。只在目标区块加载后尝试投放，按原标本、版本、槽位和期限核验。空队列也会保存，重启不重新扫描并补发已处理记录。没有待发标记和可验证实体身份时，不构造替代实体。
 

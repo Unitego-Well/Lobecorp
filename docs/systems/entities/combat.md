@@ -2,6 +2,9 @@
 
 2026-10-18 实现；当前源码与 IDEA 为权威。编译、Data 和运行验收分别见[修改记录](../../records/changes.md)。
 
+独立路径由光之种的 `CombatParticipant` 集中声明天然同盟和无差别攻击，`CombatRelations` 只查询或更新阵营与编组。整合项目的 `CombatUtil` 在组合构建中通过桥接调用 `CombatTargeting`。共享仇恨限 16 格内同组成员，重新核验普通目标和脑记忆候选。无主旧自定义队需管理员选中近处可见成员并明确加入，接管时保留其余成员与敌对关系。
+
+
 ## 系统边界
 
 `affiliations` 在内存中以 UUID 直接查询，读写 `SavedData` 时通过 `UUIDUtil.STRING_CODEC` 保留既有 UUID 字符串键。未归属成员不能凭空成为盟友或敌人，群体关系仍要求同阵营且组名非空，敌对关系仍有方向。[旧格式 NBT 往返测试](../../../src/test/java/org/unitego/lobecorp/integration/combat/CombatDataTest.java)

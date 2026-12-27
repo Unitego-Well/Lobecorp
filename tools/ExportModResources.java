@@ -95,18 +95,14 @@ public final class ExportModResources {
 			copy(GENERATED.resolve(path), containment.resolve(path));
 		}
 		for (var name : List.of("models/item/canned_enkephalin_3d.json", "textures/item/warp_anchor.png",
-				"textures/item/canned_enkephalin.png", "textures/item/canned_enkephalin_gui.png", "sounds/enkephalin/open.ogg",
-				"sounds/enkephalin/drink.ogg", "sounds/enkephalin/drink1.ogg", "sounds/enkephalin/drink_up.ogg")) {
+				"textures/item/canned_enkephalin.png", "textures/item/canned_enkephalin_gui.png")) {
 			var path = ASSETS.resolve(name);
 			copy(Path.of("src/main/resources").resolve(path), containment.resolve(path));
 		}
-		var sounds = read(ASSETS.resolve("sounds.json"));
-		sounds.keySet().removeIf(key -> !key.startsWith("enkephalin.") && !key.startsWith("entity.violet."));
-		for (var key : sounds.keySet()) {
-			if (!key.startsWith("entity.violet.")) continue;
-			var file = ASSETS.resolve("sounds/" + key + ".ogg");
-			copy(Path.of("src/main/resources").resolve(file), containment.resolve(file));
-		}
+		sounds(containment, key -> key.startsWith("enkephalin.") || key.startsWith("entity.violet.")
+				|| key.startsWith("entity.sweeper.") || key.startsWith("event.midnight_cleanup.")
+				|| key.startsWith("encounter.midnight_cleanup."));
+		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon."));
 		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
 			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
 			var glow = gecko.resolve("textures/entity/" + entity + "_glowmask.png");
@@ -119,7 +115,6 @@ public final class ExportModResources {
 			var egg = ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
 			copy(Path.of("src/main/resources").resolve(egg), containment.resolve(egg));
 		}
-		write(containment.resolve(ASSETS).resolve("sounds.json"), sounds);
 		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
 				containment.resolve("data/containment/animations/player/canned_enkephalin.animation.json"));
 		for (var block : STATIONS) {
@@ -145,6 +140,14 @@ public final class ExportModResources {
 		copy(GENERATED.resolve(catalog), abnormalities.resolve("data/ego_abnormalities/catalog/abnormalities.json"));
 		var profiles = new LinkedHashSet<String>();
 		for (var entry : read(catalog).getAsJsonArray("entries")) profiles.add(entry.getAsJsonObject().get("id").getAsString());
+
+		encounterResources(containment);
+		for (var profile : profiles) {
+			spawnEgg(abnormalities, profile);
+		}
+		particles(abnormalities, List.of("queen_laser", "queen_channel_laser", "queen_repel_wave", "queen_magic_circle", "queen_convergent"));
+		particles(equipment, List.of("solemn_lament_butterfly_black", "solemn_lament_butterfly_white"));
+		combatResources(equipment, seed);
 
 		try (var slots = Files.list(GENERATED.resolve(SLOT))) {
 			for (var slot : slots.filter(path -> path.toString().endsWith(".json")).toList()) {
@@ -246,6 +249,105 @@ public final class ExportModResources {
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
+	}
+
+	private static void mainAsset(Path owner, String path) throws IOException {
+		var relative = ASSETS.resolve(path);
+		copy(Path.of("src/main/resources").resolve(relative), owner.resolve(relative));
+	}
+
+	private static void combatResources(Path equipment, Path seed) throws IOException {
+		for (var tag : List.of("can_hurt_allies", "untyped_shield", "physics", "spirit", "erosion", "the_soul")) {
+			var file = Path.of("data/lobecorp/tags/damage_type", tag + ".json");
+			copy(GENERATED.resolve(file), seed.resolve(file));
+		}
+		for (var layer : List.of("rationality", "rationality1", "rationality2", "physics", "spirit", "erosion", "the_soul")) {
+			mainAsset(seed, "textures/gui/filter/" + layer + ".png");
+		}
+		for (var tag : List.of("c/tags/item/tools/crossbow", "lobecorp/tags/item/weapon_type/crossbow",
+				"minecraft/tags/item/enchantable/crossbow", "minecraft/tags/item/chest_armor",
+				"minecraft/tags/item/leg_armor", "minecraft/tags/item/foot_armor")) {
+			var file = Path.of("data", tag + ".json");
+			copy(GENERATED.resolve(file), equipment.resolve(file));
+		}
+	}
+
+	private static void encounterResources(Path containment) throws IOException {
+		spawnEgg(containment, "sweeper");
+		particles(containment, List.of("simple_short_slash", "simple_long_slash", "simple_double_slash", "short_smoke", "blood"));
+		var geometry = Path.of("geckolib/models/entity/sweeper_a_corpse.geo.json");
+		copy(Path.of("src/main/resources/data/lobecorp").resolve(geometry), containment.resolve(ASSETS).resolve(geometry));
+		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse.png");
+		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse_glowmask.png");
+		for (var style : List.of("hud", "newhud")) {
+			var directory = "textures/gui/sprites/" + style + "/event/midnight_cleanup/";
+			mainAsset(containment, directory + "digits.png");
+			mainAsset(containment, directory + (style.equals("hud") ? "timer.png" : "timer_box.png"));
+		}
+		mainAsset(containment, "textures/gui/sprites/hud/event/midnight_cleanup/text_box.png");
+		mainAsset(containment, "textures/gui/sprites/hud/event/midnight_cleanup/text_box.png.mcmeta");
+	}
+
+	private static void spawnEgg(Path owner, String profile) throws IOException {
+		var name = profile + "_spawn_egg.json";
+		var item = ASSETS.resolve("items").resolve(name);
+		var model = ASSETS.resolve("models/item").resolve(name);
+		write(owner.resolve(item), read(item));
+		var definition = read(model);
+		write(owner.resolve(model), definition);
+		var texture = definition.getAsJsonObject("textures").get("layer0").getAsString();
+		if (texture.startsWith("lobecorp:")) {
+			var file = asset("textures", texture, ".png");
+			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
+		}
+	}
+
+	private static void sounds(Path owner, Predicate<String> accepts) throws IOException {
+		var path = ASSETS.resolve("sounds.json");
+		var source = read(path);
+		var catalog = new JsonObject();
+		var files = new LinkedHashSet<Path>();
+		for (var key : source.keySet().stream().filter(accepts).sorted().toList()) {
+			var event = source.getAsJsonObject(key);
+			catalog.add(key, event);
+			for (var entry : event.getAsJsonArray("sounds")) {
+				var id = entry.isJsonObject() ? entry.getAsJsonObject().get("name").getAsString() : entry.getAsString();
+				if (!id.matches("lobecorp:[a-z0-9_]+(?:[./][a-z0-9_]+)*")) throw new IllegalArgumentException(id);
+
+				files.add(ASSETS.resolve("sounds").resolve(id.substring("lobecorp:".length()) + ".ogg"));
+			}
+		}
+		for (var file : files) {
+			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
+		}
+		write(owner.resolve(path), catalog);
+	}
+
+	private static void particles(Path owner, List<String> types) throws IOException {
+		var files = new LinkedHashSet<Path>();
+		for (var type : types) {
+			var path = ASSETS.resolve("particles/" + type + ".json");
+			var definition = read(path);
+			var textures = definition.getAsJsonArray("textures");
+			if (type.equals("queen_convergent")) {
+				// 旧星形图集没有源图，独立版只使用冲击波，星光由原版粒子绘制。
+				if (!textures.get(0).getAsString().equals("lobecorp:queen_convergent_star")) {
+					throw new IOException("Unexpected convergent texture order");
+				}
+				textures.remove(0);
+				write(owner.resolve(path), definition);
+			} else {
+				copy(GENERATED.resolve(path), owner.resolve(path));
+			}
+			for (var entry : textures) {
+				if (entry.getAsString().startsWith("lobecorp:")) {
+					files.add(asset("textures/particle", entry.getAsString(), ".png"));
+				}
+			}
+		}
+		for (var file : files) {
+			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
+		}
 	}
 
 	private static void exportShaders(Path seed) throws IOException {
@@ -418,7 +520,28 @@ public final class ExportModResources {
 		entries.addProperty("containment.configuration.auto_recontain.tooltip", chinese ? "镇压出逃标本后在有效原核心中等待复活。原核心失效时在死亡位置掉落休眠卵。" : "Revive a suppressed escapee at its original core, or drop a dormant egg at the death site if the core is gone.");
 		entries.addProperty("station.containment.unlock_species", chinese ? "解锁 %s 的下一阶段（%s 研究点）" : "Unlock next stage for %s (%s research points)");
 		entries.addProperty("station.containment.disclosed", chinese ? "已公开档案 · %s" : "Disclosed archive · %s");
+		encounterLanguage(entries, source, chinese);
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
+	}
+
+	private static void encounterLanguage(JsonObject entries, JsonObject source, boolean chinese) {
+		String egg = "item.lobecorp.sweeper_spawn_egg";
+		entries.add(egg, source.get(egg));
+		entries.addProperty("commands.containment.challenge.invalid", chinese ? "未知考验或路线无效" : "Unknown challenge or invalid route");
+		entries.addProperty("commands.containment.challenge.launched", chinese ? "已启动考验 %s" : "Started challenge %s");
+		entries.addProperty("commands.containment.challenge.stopped", chinese ? "已停止考验 %s" : "Stopped challenge %s");
+		entries.addProperty("commands.containment.challenge.unknown", chinese ? "找不到该考验" : "Challenge not found");
+		for (var key : List.of("entity_skill.lobecorp.sweeper_attack", "entity_skill.lobecorp.sweeper_leap")) {
+			entries.add(key, source.get(key));
+		}
+		entries.addProperty("entity_skill.lobecorp.warden_sonic_boom", chinese ? "监守者音爆" : "Warden Sonic Boom");
+		appendLanguage(entries, source, key -> key.startsWith("sound.lobecorp.entity.sweeper.")
+				|| key.startsWith("sound.lobecorp.encounter.midnight_cleanup."));
+		appendLanguage(entries, source, key -> key.startsWith("horde.lobecorp.banner."));
+	}
+
+	private static void appendLanguage(JsonObject entries, JsonObject source, Predicate<String> accepts) {
+		source.keySet().stream().filter(accepts).sorted().forEach(key -> entries.add(key, source.get(key)));
 	}
 
 	private static Path asset(String folder, String id, String extension) {
@@ -435,6 +558,13 @@ public final class ExportModResources {
 		entries.entrySet().stream().filter(entry -> accept.test(entry.getKey())).forEach(entry -> result.add(entry.getKey(), entry.getValue()));
 		String namespace = owner.getFileName().toString().equals("SeedOfLight") ? "seed_of_light"
 				: owner.getFileName().toString().toLowerCase(Locale.ROOT).replace('-', '_');
+		switch (namespace) {
+			case "seed_of_light" -> result.addProperty("commands.seed_of_light.debug", locale.equals("zh_cn")
+					? "本进程调试开关  技能=%s  动画=%s  附着=%s" : "Local diagnostics  Skills=%s  Animation=%s  Attachments=%s");
+			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.lobecorp.item.solemn_lament_weapon."));
+			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
+					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
+		}
 		write(owner.resolve("assets").resolve(namespace).resolve("lang").resolve(locale + ".json"), result);
 	}
 

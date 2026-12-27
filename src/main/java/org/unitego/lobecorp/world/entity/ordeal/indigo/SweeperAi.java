@@ -180,11 +180,7 @@ public final class SweeperAi {
 	public static double runningGroundSpeed() {
 		double friction = Blocks.STONE.getFriction();
 		float speed = (float) (Sweeper.createAttributes().build().getBaseValue(Attributes.MOVEMENT_SPEED) * TARGET_WALK_SPEED);
-		var bridge = ModContributions.active();
-		if (bridge != null) return bridge.groundSpeed(speed, friction);
-
-		double acceleration = speed * Math.min(1, speed) * 0.21600002 / (friction * friction * friction);
-		return acceleration / (1 - friction * 0.91);
+		return ModContributions.active().groundSpeed(speed, friction);
 	}
 
 	/// 创建并初始化清道夫的 Brain。

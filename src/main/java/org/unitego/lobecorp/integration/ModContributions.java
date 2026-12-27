@@ -44,6 +44,9 @@ public abstract class ModContributions {
 	public abstract boolean withinCorridor(Vec3 observer, double station, Vec3 center, Vec3 forward,
 	                                      double from, double to, double halfWidth);
 
+	/// 共用有限行军路线的潮头和潮尾时钟。
+	public abstract double marchDistance(double elapsed, double speed, double length);
+
 	public abstract double groundSpeed(float speed, double friction);
 
 	/// 由光之种判定服务端遗骸本刻是否可跳过移动。

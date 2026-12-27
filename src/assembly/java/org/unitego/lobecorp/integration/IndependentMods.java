@@ -40,6 +40,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.unitego.seedoflight.api.debug.DevelopmentLog;
 import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
+import org.unitego.seedoflight.api.horde.HordeFormation;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public final class IndependentMods extends ModContributions {
@@ -93,6 +94,11 @@ public final class IndependentMods extends ModContributions {
 	public boolean withinCorridor(Vec3 observer, double station, Vec3 center, Vec3 forward,
 	                              double from, double to, double halfWidth) {
 		return HordeSamplingUtil.withinCorridor(observer, station, center, forward, from, to, halfWidth);
+	}
+
+	@Override
+	public double marchDistance(double elapsed, double speed, double length) {
+		return HordeFormation.station(elapsed, speed, length);
 	}
 
 	@Override

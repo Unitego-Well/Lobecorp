@@ -84,6 +84,9 @@ class IndependentModsTest {
 		assertThrows(IllegalArgumentException.class, () -> bridge.waypoints("NaN,2,3"));
 		assertFalse(bridge.withinCorridor(new Vec3(-1, 0, 0), 0, Vec3.ZERO, new Vec3(1, 0, 0), 0, 10, 3));
 		assertEquals(1.0487, bridge.groundSpeed(0.69F, 0.6F), 0.001);
+		assertEquals(0, bridge.marchDistance(-10, 0.25, 30));
+		assertEquals(12.5, bridge.marchDistance(50, 0.25, 30));
+		assertEquals(30, bridge.marchDistance(200, 0.25, 30));
 	}
 
 	@Test

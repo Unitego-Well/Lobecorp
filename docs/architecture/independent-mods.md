@@ -13,7 +13,7 @@
 ## 构建与运行
 
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
-- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容仅编译期引用 GeckoLib，运行时可不安装。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
+- 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容客户端需要 GeckoLib，专用服务端不加载模型。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)默认纳入已检出的同级工程。整合端必需光之种， [IndependentMods](../../src/assembly/java/org/unitego/lobecorp/integration/IndependentMods.java) 通过光之种的公共 API、工具和事件调用实际能力。`-PcontentMods=EGO-Curios,Containment` 选择加载的业务项目，空值只追加前置。选项保留整合项目的专属内容。未检出源码时需提供光之种与所选业务模块的对应制品。真正的隔离测试在各独立工程内运行。
 - `./gradlew verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew runMigrationAudit runVerifyModExports`。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
@@ -29,7 +29,7 @@
 | 整合调用方 | 光之种公共入口 | 归属 |
 |---|---|---|
 | `CombatUtil`、`LcDamageContext` | `CombatTargeting`、`CombatResources.mitigate` | 光之种判断盟友、友伤、同组目标及抗性和固定防御。整合项目保留套装、危险等级与受击记忆的原生命周期 |
-| `HordeCommand`、`EncounterCommand`、`SweeperAi`、`HordePresenceUtil` | `HordeSamplingUtil` | 共用折点、地面速度和走廊边界。事件所有权由当前运行路径决定 |
+| `HordeCommand`、`EncounterCommand`、`SweeperAi`、`HordePresenceUtil`、`HordeInstance` | `HordeSamplingUtil`、`HordeFormation` | 共用折点、地面速度、走廊边界和潮头潮尾站程。事件所有权由当前运行路径决定 |
 | `SolemnMuzzleParticles` | `MuzzleSpray.velocities` | 共用喷射方向。整合端使用枪口和枪膛定位点，独立装备按射击手和朝向定位 |
 | `LcDebugUtil` | `DevelopmentLog.configure` | 合装时复用原命令，独立版由光之种注册 `/lobecorp debug`。技能、动画、附着三类日志只在开发进程生效 |
 | 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。整合端负责把旧工作、研发及伤害入口接入这些事件 |

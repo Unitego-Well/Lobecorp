@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.horde.Hordes;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.util.horde.HordeTimingUtil;
 
 import java.util.UUID;
@@ -149,11 +150,11 @@ public class HordeInstance {
 	}
 
 	public double head() {
-		return Math.min(route.length(), tick * speed);
+		return ModContributions.active().marchDistance(tick, speed, route.length());
 	}
 
 	public double tail() {
-		return Math.clamp((tick - stopAt) * speed, 0, route.length());
+		return ModContributions.active().marchDistance(tick - stopAt, speed, route.length());
 	}
 
 	public boolean covers(Vec3 point) {

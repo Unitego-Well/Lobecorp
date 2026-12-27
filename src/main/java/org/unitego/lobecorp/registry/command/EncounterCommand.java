@@ -101,30 +101,15 @@ public interface EncounterCommand {
 	private static int start(CommandContext<CommandSourceStack> context, int depth) {
 		var source = context.getSource();
 		var points = new ArrayList<Vec3>();
-		var bridge = ModContributions.active();
-		if (depth >= 3 && bridge != null) {
+		if (depth >= 3) {
 			try {
-				points.addAll(bridge.waypoints(StringArgumentType.getString(context, "waypoints")));
+				points.addAll(ModContributions.active().waypoints(StringArgumentType.getString(context, "waypoints")));
 			} catch (IllegalArgumentException exception) {
 				source.sendFailure(Component.translatable(EncounterTranslationKeys.INVALID_WAYPOINTS));
 				return 0;
 			}
 		}
-		if (depth >= 3 && bridge == null) {
-			for (String point : StringArgumentType.getString(context, "waypoints").split(";")) {
-				String[] xyz = point.trim().split(",");
-				if (xyz.length != 3 || points.size() >= 126) {
-					source.sendFailure(Component.translatable(EncounterTranslationKeys.INVALID_WAYPOINTS));
-					return 0;
-				}
-				try {
-					points.add(new Vec3(Double.parseDouble(xyz[0]), Double.parseDouble(xyz[1]), Double.parseDouble(xyz[2])));
-				} catch (NumberFormatException exception) {
-					source.sendFailure(Component.translatable(EncounterTranslationKeys.INVALID_WAYPOINTS));
-					return 0;
-				}
-			}
-		}
+
 		Identifier profile = IdentifierArgument.getId(context, "profile");
 		var request = new HordeStartRequest(Vec3Argument.getVec3(context, "from"), Vec3Argument.getVec3(context, "to"),
 				points,

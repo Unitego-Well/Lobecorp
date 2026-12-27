@@ -14,7 +14,7 @@
 
 使用 JDK 25 运行 `./gradlew test`，按类筛选可用 `./gradlew test --tests '*.FacilityResearchTest'`。Windows 入口为 `./gradlew.bat`，缓存完整时可追加 `--offline`。默认排除临时服用例 `headless-game` 和驱动、外部进程或真实连接用例 `external-runtime`。`-PcodeTestsOnly=true` 仍可显式指定纯代码模式。混合测试类按方法标记，漏标时 `HeadlessTestServer.start` 会在创建世界前拒绝启动。其他外部调用仍须主动加标签。
 
-`./gradlew localCheck` 合并 `test`、`verifyGeneratedResources` 和 `verifyBenchSelectionContracts`，适用于已有 Data 输出的工作树。默认不运行 Data、游戏或发行打包，也不读取或递增发行编号。只需编译基准时用 `compileBenchJava` 或 IDEA 的 `BenchMod Compile`。
+`./gradlew localCheck` 合并 `test`、`verifyGeneratedResources` 和 `verifyBenchSelectionContracts`，适用于已有 Data 输出的工作树。默认不运行 Data 或游戏，不组装 Lobecorp 发行 JAR，也不读取或递增发行编号。[同级工程](../architecture/independent-mods.md)仍会按测试类路径需要生成依赖 JAR。只需编译基准时用 `compileBenchJava` 或 IDEA 的 `BenchMod Compile`。
 
 ## 完整验收
 
@@ -24,7 +24,11 @@
 
 ### 干净检出与发行资源
 
-普通 Java 编译不生成 Data。干净检出的 CI 分两次调用 Gradle，先运行 `runData`，再运行 `build`。Data 启动前会处理已有资源，第二次调用才能把新生成的资源作为输入重新处理。CI 的 Data 步骤在 Linux 虚拟显示环境运行，构建使用 Java 25。[CI 工作流](../../.github/workflows/build.yml)
+[CI 工作流](../../.github/workflows/build.yml)在 `push` 和 `pull_request` 时保留 `Build / build` 检查。推送比较上一次提交与当前检出，PR 比较目标分支基线与合并结果。只有非空差异全部属于根目录 `README.md`、`AGENTS.md` 或 `docs/` 下的 Markdown 时才省略构建。重命名同时检查新旧路径。[Photon 基线](../systems/photon-resource-baseline-20261019.json)是测试输入，仍走完整构建。标签、首次推送、缺少基线或空差异也走完整构建。
+
+完整 CI 按工作流中 `Checkout required module revisions` 固定的提交，将 SeedOfLight、EGO-Abnormalities、EGO-Curios、EGO-Equipment 和 Containment 检出到 Lobecorp 的同级目录，供 [Gradle 组合构建](../../settings.gradle.kts)使用。制品版本相同也可能有 API 差异。更新依赖时核对本地联调所用的完整提交号，先让五仓的对应提交在远端可取，再同步主仓。取不到指定提交或目录与模块标识不符时 CI 直接报错，不回退到分支最新版本。
+
+普通 Java 编译不生成 Data。完整 CI 分两次调用 Gradle，先运行 `runData`，再运行 `build`。Data 启动前会处理已有资源，第二次调用才能把新生成的资源作为输入重新处理。CI 的 Data 步骤在 Linux 虚拟显示环境运行，构建使用 Java 25。
 
 本地只校验发行资源可按以下顺序执行。`verifyReleaseResources` 会取得本次发行 JAR，对照 `src/generated/resources/assets` 和 `data` 的每个文件内容，并检查 JAR 根部没有 `.cache/`。`jar` 先按 [Data Provider](../../src/main/java/org/unitego/lobecorp/generator/ModGenerator.java) 的输出类别核对两种语言、声音、粒子、物品定义与模型、城市世界数据、Curios、伤害类型和标签等。即使某一类文件与对应缓存同时缺失，也会按类别报错。有 Data 缓存时再逐条核对其中的文件路径。`build` 和内部测试包 `internalTestBundle` 都包含 `verifyReleaseResources` 和 `verifyProductionJarHasNoBenchContent`。输入内容是否符合最新源码，以本轮 Data 的结果为准。
 

@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.util.horde;
 
 import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.integration.ModContributions;
 
 /// 客户端表现与服务端预警共用的潮空间判定；不包含动画和音效时序。
 public class HordePresenceUtil {
@@ -25,6 +26,9 @@ public class HordePresenceUtil {
 	/// 站程和横向投影共同限制范围，端点外侧不能被投影钳制误判为内部。
 	public static boolean contains(Vec3 observer, double station, Vec3 center, Vec3 forward,
 	                               double from, double to, double halfWidth) {
+		var bridge = ModContributions.active();
+		if (bridge != null) return bridge.withinCorridor(observer, station, center, forward, from, to, halfWidth);
+
 		if (to <= from || station < from - END_EPSILON || station > to + END_EPSILON) {
 			return false;
 		}

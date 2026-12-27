@@ -39,6 +39,9 @@ public abstract class ModContributions {
 
 	public abstract List<Vec3> waypoints(String text);
 
+	public abstract boolean withinCorridor(Vec3 observer, double station, Vec3 center, Vec3 forward,
+	                                      double from, double to, double halfWidth);
+
 	public abstract double groundSpeed(float speed, double friction);
 
 	public abstract float mitigate(float amount, double coefficient, double defense);

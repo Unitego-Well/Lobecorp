@@ -61,6 +61,7 @@ class IndependentModsTest {
 		var bridge = assertInstanceOf(IndependentMods.class, ModContributions.active());
 		assertEquals(List.of(new Vec3(1, 2, 3)), bridge.waypoints("1,2,3"));
 		assertThrows(IllegalArgumentException.class, () -> bridge.waypoints("NaN,2,3"));
+		assertFalse(bridge.withinCorridor(new Vec3(-1, 0, 0), 0, Vec3.ZERO, new Vec3(1, 0, 0), 0, 10, 3));
 		assertEquals(1.0487, bridge.groundSpeed(0.69F, 0.6F), 0.001);
 	}
 

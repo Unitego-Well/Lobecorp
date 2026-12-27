@@ -69,6 +69,12 @@ public final class IndependentMods extends ModContributions {
 	}
 
 	@Override
+	public boolean withinCorridor(Vec3 observer, double station, Vec3 center, Vec3 forward,
+	                              double from, double to, double halfWidth) {
+		return HordeSamplingUtil.withinCorridor(observer, station, center, forward, from, to, halfWidth);
+	}
+
+	@Override
 	public double groundSpeed(float speed, double friction) {
 		return HordeSamplingUtil.groundSpeed(speed, friction);
 	}

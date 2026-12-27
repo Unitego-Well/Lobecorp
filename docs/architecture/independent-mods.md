@@ -133,6 +133,10 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 独立模式只读原 `lobecorp:containment_facilities`，方块首次加载时按位置和身份导入空核心、已登记活体、主管与余额、研究和蓝图、计数与融毁、可核实的休眠卵和提取候选。已经存在的独立账户优先。终端绑定单元，设施级站点匹配范围内唯一核心，否则由主管手动重新绑定。必须先在完整世界副本上验证，不能把 NBT 单测当作原世界可安全移除宿主的证据。
 
+整合服可将 `LOBE_MARCH_WORLD` 设为已有基准档目录，用 `./gradlew -PcodeTestsOnly=false test --tests "*MarchHostTest"` 核对正式桥、两名模拟玩家、目标分配、实体受击、快照和清场。整合服沿用宿主的事件循环，独立收容由 `ChallengeWaves` 提供行军启停和成员归属查询。两个入口分别验收。
+
+已有完整双端开发组可使用 `tools/RunLocalPeers.ps1 -March -Batch <批次> -Port <原端口>`。先编译当前收容主源集和 clientSmoke 源集，确保各依赖 JAR 与开发组的类路径一致。该模式只读取已有启动参数，检查回环监听、隐藏窗口和原有世界，不写启动配置。两端用正式报文各重发一次攻击，共用服务端成员身份，须同时收到同一实体和行军掩码。测试模组放在自己的包中，和正式模组使用同一 Java 包会在模块解析阶段失败。
+
 ## 迁移边界
 
 光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。整合端通过正式接口调用已迁移的能力。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。

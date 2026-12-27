@@ -34,7 +34,7 @@
 | `LcDebugUtil` | `DevelopmentLog.configure` | 合装时复用原命令，独立版由光之种注册 `/lobecorp debug`。技能、动画、附着三类日志只在开发进程生效 |
 | 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。整合端负责把旧工作、研发及伤害入口接入这些事件 |
 
-独立收容通过 `CommandSkills.Lookup` 为监守者提供音爆指令，通过 `RemainsRenderer.registerAppearance` 为清道夫注册专属遗骸。光之种不持有具体实体类型、战斗场景或主管状态。指挥令牌、可用性、距离和目标检查留在服务端。
+独立收容通过 `CommandSkills.Lookup` 为监守者提供音爆指令，通过 `RemainsRenderer.registerModel` 为清道夫注册专属倒卧网格、贴图和发光遮罩。整合端 `EntityCorpse` 通过 `ModContributions.restingRemains` 调用光之种的静止判定。实体类型、战区保护和重组归属由业务模块维护。指挥令牌、可用性、距离和目标检查留在服务端。
 
 
 ## 数据包和 Java API

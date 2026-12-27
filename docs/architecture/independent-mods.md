@@ -92,7 +92,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 });
 ```
 
-魔弹联动使用 `org.unitego.seedoflight.api.combat.EquipmentDamageEvent`。饰品仓库仅在装备 Mod 在场时订阅；检查实际武器 ID 与佩戴情况后提高 3 点。整合模式抑制旧组件的同一加成，[组合测试](../../src/assemblyTest/java/org/unitego/lobecorp/integration/IndependentModsTest.java)同时检查缺席、未佩戴、其他武器和重复加成。
+魔弹联动使用 `org.unitego.seedoflight.api.combat.EquipmentDamageEvent`。饰品仓库仅在装备 Mod 在场时订阅；检查实际武器 ID 与佩戴情况后提高 3 点。整合模式移除了同一加成的本地组件，[组合测试](../../src/assemblyTest/java/org/unitego/lobecorp/integration/IndependentModsTest.java)同时检查缺席、未佩戴、其他武器和重复加成。
 
 ## 独立设施服务与无旧宿主测试
 
@@ -137,7 +137,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。整合端通过正式接口调用已迁移的能力。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
-[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。缺少原图的 28 件武器、60 件饰品和 183 件旧分件使用临时原版图标；补齐源图后重新导出。
+[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 183 件分件尚缺图标，分件也缺 `lobecorp:ego` 穿戴资源。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
 
 独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。独立收容可接管有据的在途旧遭遇，合装时保留原事件账本和专属整合演出。
 

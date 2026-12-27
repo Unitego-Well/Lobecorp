@@ -145,7 +145,7 @@ public final class ExportModResources {
 		for (var profile : profiles) {
 			spawnEgg(abnormalities, profile);
 		}
-		particles(abnormalities, List.of("queen_laser", "queen_channel_laser", "queen_repel_wave", "queen_magic_circle", "queen_convergent"));
+		particles(abnormalities, List.of("queen_laser", "queen_channel_laser", "queen_magic_circle", "queen_convergent"));
 		particles(equipment, List.of("solemn_lament_butterfly_black", "solemn_lament_butterfly_white"));
 		combatResources(equipment, seed);
 
@@ -202,20 +202,8 @@ public final class ExportModResources {
 					var source = Path.of("src/main/resources").resolve(texture);
 					if (Files.isRegularFile(source)) {
 						if (!Files.exists(owner.resolve(texture))) copy(source, owner.resolve(texture));
-					}
-					else {
-						missing.add(id);
-						var fallback = switch (id.substring(id.lastIndexOf('_') + 1)) {
-							case "curios" -> "amethyst_shard";
-							case "boots" -> "iron_boots";
-							case "leggings" -> "iron_leggings";
-							case "suit", "chestplate" -> "iron_chestplate";
-							case "weapon" -> "iron_sword";
-							default -> throw new IllegalArgumentException(id);
-						};
-						textures.addProperty("layer0", "minecraft:item/" + fallback);
-						write(owner.resolve(modelPath), icon);
-						continue;
+					} else {
+						missing.add(texture.toString());
 					}
 				}
 				copy(GENERATED.resolve(modelPath), owner.resolve(modelPath));
@@ -249,6 +237,7 @@ public final class ExportModResources {
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
+		missing.forEach(path -> System.out.println("Missing source icon: " + path));
 	}
 
 	private static void mainAsset(Path owner, String path) throws IOException {
@@ -330,7 +319,7 @@ public final class ExportModResources {
 			var definition = read(path);
 			var textures = definition.getAsJsonArray("textures");
 			if (type.equals("queen_convergent")) {
-				// 旧星形图集没有源图，独立版只使用冲击波，星光由原版粒子绘制。
+				// 汇聚技能只注册冲击波图集。星形源图缺失，不能把冲击波当作星形绘制。
 				if (!textures.get(0).getAsString().equals("lobecorp:queen_convergent_star")) {
 					throw new IOException("Unexpected convergent texture order");
 				}

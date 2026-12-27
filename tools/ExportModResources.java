@@ -102,7 +102,7 @@ public final class ExportModResources {
 		sounds(containment, key -> key.startsWith("enkephalin.") || key.startsWith("entity.violet.")
 				|| key.startsWith("entity.sweeper.") || key.startsWith("event.midnight_cleanup.")
 				|| key.startsWith("encounter.midnight_cleanup."));
-		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon."));
+		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon.attack."));
 		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
 			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
 			var glow = gecko.resolve("textures/entity/" + entity + "_glowmask.png");
@@ -561,7 +561,7 @@ public final class ExportModResources {
 		switch (namespace) {
 			case "seed_of_light" -> result.addProperty("commands.seed_of_light.debug", locale.equals("zh_cn")
 					? "本进程调试开关  技能=%s  动画=%s  附着=%s" : "Local diagnostics  Skills=%s  Animation=%s  Attachments=%s");
-			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.lobecorp.item.solemn_lament_weapon."));
+			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.lobecorp.item.solemn_lament_weapon.attack."));
 			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
 					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
 		}

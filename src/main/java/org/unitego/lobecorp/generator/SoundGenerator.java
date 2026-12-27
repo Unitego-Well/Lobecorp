@@ -26,9 +26,7 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 			add(event, definition().with(sound(event.getId())));
 		}
 		for (var event : List.of(EgoWeaponSoundEvents.SOLEMN_BLACK,
-				EgoWeaponSoundEvents.SOLEMN_WHITE,
-				EgoWeaponSoundEvents.SOLEMN_BLACK_STRONG,
-				EgoWeaponSoundEvents.SOLEMN_WHITE_STRONG)) {
+				EgoWeaponSoundEvents.SOLEMN_WHITE)) {
 			add(event, definition().with(sound(Lobecorp.id("equipment/" + event.getId().getPath()))));
 		}
 		add(EnkephalinSoundEvents.OPEN, definition().with(sound(Lobecorp.id("enkephalin/open")).volume(0.5).pitch(0.5).attenuationDistance(8)));

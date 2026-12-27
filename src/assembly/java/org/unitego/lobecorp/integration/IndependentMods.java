@@ -1,19 +1,25 @@
 package org.unitego.lobecorp.integration;
 
+import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Blueprint;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Ingredient;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
+import org.unitego.seedoflight.api.combat.CombatResources;
+import org.unitego.seedoflight.api.combat.CombatTargeting;
 import org.unitego.seedoflight.api.combat.EquipmentDamageEvent;
 import org.unitego.seedoflight.api.containment.QueryBlueprintsEvent;
 import org.unitego.seedoflight.api.containment.WorkCompletedEvent;
@@ -52,6 +58,26 @@ public final class IndependentMods extends ModContributions {
 					() -> BuiltInRegistries.ITEM.getOptional(recipe.output()).orElseThrow()));
 		});
 		return unlocked;
+	}
+
+	@Override
+	public float mitigate(float amount, double coefficient, double defense) {
+		return CombatResources.mitigate(amount, coefficient, defense);
+	}
+
+	@Override
+	public boolean allied(Entity first, Entity second) {
+		return CombatTargeting.isAllied(first, second);
+	}
+
+	@Override
+	public boolean canHarm(LivingEntity attacker, LivingEntity target) {
+		return CombatTargeting.canHarm(attacker, target);
+	}
+
+	@Override
+	public @Nullable LivingEntity sharedTarget(Mob mob, Predicate<LivingEntity> acceptsTarget) {
+		return CombatTargeting.findSharedTarget(mob, acceptsTarget);
 	}
 
 	@Override

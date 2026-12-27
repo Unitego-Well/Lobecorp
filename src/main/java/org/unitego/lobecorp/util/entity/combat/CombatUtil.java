@@ -10,6 +10,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.entity.combat.CombatData;
 import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
@@ -57,6 +58,9 @@ public class CombatUtil {
 
 	/// 查询归属事实，不因狂暴或控制资格改变；不调用原版 isAlliedTo，避免桥接递归。
 	public static boolean isAllied(Entity first, Entity second) {
+		var bridge = ModContributions.active();
+		if (bridge != null) return bridge.allied(first, second);
+
 		if (first == second) {
 			return true;
 		}
@@ -114,6 +118,9 @@ public class CombatUtil {
 	}
 
 	public static boolean canHarm(LivingEntity attacker, LivingEntity target) {
+		var bridge = ModContributions.active();
+		if (bridge != null) return bridge.canHarm(attacker, target);
+
 		CombatData data = data(attacker);
 		if (attacker == target) {
 			return data == null || data.affiliation(attacker.getUUID()) == null;
@@ -167,6 +174,9 @@ public class CombatUtil {
 	}
 
 	public static @Nullable LivingEntity findSharedTarget(Mob mob, Predicate<LivingEntity> acceptsTarget) {
+		var bridge = ModContributions.active();
+		if (bridge != null) return bridge.sharedTarget(mob, acceptsTarget);
+
 		CombatData data = data(mob);
 		if (data == null) {
 			return null;

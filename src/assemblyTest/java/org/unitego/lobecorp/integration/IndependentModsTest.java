@@ -18,7 +18,9 @@ import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
+import org.unitego.seedoflight.api.combat.CombatParticipant;
 import org.unitego.seedoflight.api.containment.FacilityService;
 import org.unitego.seedoflight.api.containment.GatherAbnormalitiesEvent;
 import org.unitego.seedoflight.api.containment.GatherBlueprintsEvent;
@@ -39,6 +41,19 @@ import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
 	private static final List<String> ENABLED = List.of(System.getProperty("lobecorp.test.contentMods").split(","));
+
+	@Test
+	void integratedCombatUsesTheSeedContractForExternalParticipantsAndDefense() {
+		var bridge = assertInstanceOf(IndependentMods.class, ModContributions.active());
+		assertEquals(5, bridge.mitigate(4, 2, 3));
+		assertEquals(-2, bridge.mitigate(4, -0.5, 3));
+		assertEquals(0, bridge.mitigate(4, 0, -3));
+		var actor = mock(LivingEntity.class, withSettings().extraInterfaces(CombatParticipant.class));
+		var target = mock(LivingEntity.class);
+		when(((CombatParticipant) actor).isNaturalCombatAlly(target)).thenReturn(true);
+		assertTrue(CombatUtil.isAllied(actor, target));
+		assertFalse(CombatUtil.canHarm(actor, target));
+	}
 
 	@Test
 	void registrationsAreAvailableWithoutStartingAWorld() {

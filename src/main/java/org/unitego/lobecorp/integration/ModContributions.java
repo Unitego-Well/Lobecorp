@@ -1,8 +1,11 @@
 package org.unitego.lobecorp.integration;
 
+import java.util.function.Predicate;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
@@ -31,6 +34,14 @@ public abstract class ModContributions {
 	public abstract Map<Identifier, AbnormalityDefinition.Blueprint> recipes(ServerLevel level, Identifier species,
 	                                                                       AbnormalityDefinition definition,
 	                                                                       FacilityResearch research);
+
+	public abstract float mitigate(float amount, double coefficient, double defense);
+
+	public abstract boolean allied(Entity first, Entity second);
+
+	public abstract boolean canHarm(LivingEntity attacker, LivingEntity target);
+
+	public abstract @Nullable LivingEntity sharedTarget(Mob mob, Predicate<LivingEntity> acceptsTarget);
 
 	public abstract float equipmentDamage(LivingEntity wearer, ItemStack weapon, float amount);
 }

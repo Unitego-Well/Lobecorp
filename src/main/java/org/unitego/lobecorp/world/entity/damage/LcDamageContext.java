@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.DangerDamagePolicy;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
@@ -132,6 +133,12 @@ public class LcDamageContext {
 		}
 
 		double coefficient = resistance.coefficient(entity, type) * dangerMultiplier(entity, source, type, resistance);
+		var bridge = ModContributions.active();
+		if (bridge != null) {
+			var fixed = entity.getAttribute(type.getDefense());
+			return bridge.mitigate(amount, coefficient, fixed == null ? type.getDefense().value().getDefaultValue() : fixed.getValue());
+		}
+
 		if (coefficient == 0.0) {
 			return 0.0F;
 		}

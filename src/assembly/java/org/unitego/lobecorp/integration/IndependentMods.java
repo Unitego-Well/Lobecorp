@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.integration;
 
+import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -8,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -30,6 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public final class IndependentMods extends ModContributions {
@@ -58,6 +61,16 @@ public final class IndependentMods extends ModContributions {
 					() -> BuiltInRegistries.ITEM.getOptional(recipe.output()).orElseThrow()));
 		});
 		return unlocked;
+	}
+
+	@Override
+	public List<Vec3> waypoints(String text) {
+		return HordeSamplingUtil.waypoints(text);
+	}
+
+	@Override
+	public double groundSpeed(float speed, double friction) {
+		return HordeSamplingUtil.groundSpeed(speed, friction);
 	}
 
 	@Override

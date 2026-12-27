@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.conductor.control.ConductorMovement;
 import org.unitego.lobecorp.conductor.data.ConductorData;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.world.entity.ai.LcMemoryModuleTypes;
 import org.unitego.lobecorp.registry.world.entity.ai.LcSensorTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
@@ -179,6 +180,9 @@ public final class SweeperAi {
 	public static double runningGroundSpeed() {
 		double friction = Blocks.STONE.getFriction();
 		float speed = (float) (Sweeper.createAttributes().build().getBaseValue(Attributes.MOVEMENT_SPEED) * TARGET_WALK_SPEED);
+		var bridge = ModContributions.active();
+		if (bridge != null) return bridge.groundSpeed(speed, friction);
+
 		double acceleration = speed * Math.min(1, speed) * 0.21600002 / (friction * friction * friction);
 		return acceleration / (1 - friction * 0.91);
 	}

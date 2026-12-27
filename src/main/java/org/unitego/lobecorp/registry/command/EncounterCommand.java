@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.encounter.Encounters;
 import org.unitego.lobecorp.api.horde.Hordes;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.translation.EncounterTranslationKeys;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeStartRequest;
@@ -100,7 +101,16 @@ public interface EncounterCommand {
 	private static int start(CommandContext<CommandSourceStack> context, int depth) {
 		var source = context.getSource();
 		var points = new ArrayList<Vec3>();
-		if (depth >= 3) {
+		var bridge = ModContributions.active();
+		if (depth >= 3 && bridge != null) {
+			try {
+				points.addAll(bridge.waypoints(StringArgumentType.getString(context, "waypoints")));
+			} catch (IllegalArgumentException exception) {
+				source.sendFailure(Component.translatable(EncounterTranslationKeys.INVALID_WAYPOINTS));
+				return 0;
+			}
+		}
+		if (depth >= 3 && bridge == null) {
 			for (String point : StringArgumentType.getString(context, "waypoints").split(";")) {
 				String[] xyz = point.trim().split(",");
 				if (xyz.length != 3 || points.size() >= 126) {

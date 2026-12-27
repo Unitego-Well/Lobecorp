@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.horde.Hordes;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.translation.HordeTranslationKeys;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
 import org.unitego.lobecorp.world.horde.HordeSavedData;
@@ -60,7 +61,16 @@ public interface HordeCommand {
 	private static int start(CommandContext<CommandSourceStack> context, int depth) throws CommandSyntaxException {
 		var source = context.getSource();
 		var points = new ArrayList<Vec3>();
-		if (depth >= 3) {
+		var bridge = ModContributions.active();
+		if (depth >= 3 && bridge != null) {
+			try {
+				points.addAll(bridge.waypoints(StringArgumentType.getString(context, "waypoints")));
+			} catch (IllegalArgumentException exception) {
+				source.sendFailure(Component.translatable(HordeTranslationKeys.INVALID_WAYPOINTS));
+				return 0;
+			}
+		}
+		if (depth >= 3 && bridge == null) {
 			for (String point : StringArgumentType.getString(context, "waypoints").split(";")) {
 				String[] xyz = point.trim().split(",");
 				if (xyz.length != 3 || points.size() >= 126) {

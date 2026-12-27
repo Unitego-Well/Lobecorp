@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,14 @@ class IndependentModsTest {
 		when(((CombatParticipant) actor).isNaturalCombatAlly(target)).thenReturn(true);
 		assertTrue(CombatUtil.isAllied(actor, target));
 		assertFalse(CombatUtil.canHarm(actor, target));
+	}
+
+	@Test
+	void integratedHordeCommandsUseTheIndependentRouteRules() {
+		var bridge = assertInstanceOf(IndependentMods.class, ModContributions.active());
+		assertEquals(List.of(new Vec3(1, 2, 3)), bridge.waypoints("1,2,3"));
+		assertThrows(IllegalArgumentException.class, () -> bridge.waypoints("NaN,2,3"));
+		assertEquals(1.0487, bridge.groundSpeed(0.69F, 0.6F), 0.001);
 	}
 
 	@Test

@@ -87,6 +87,16 @@ class IndependentModsTest {
 	}
 
 	@Test
+	void integratedRemainsWakeUpWhenTheyStartMoving() {
+		var bridge = ModContributions.active();
+		var body = mock(LivingEntity.class);
+		body.tickCount = 2;
+		when(body.isAlive()).thenReturn(true);
+		when(body.getDeltaMovement()).thenReturn(new Vec3(0.2, 0, 0));
+		assertFalse(bridge.restingRemains(body));
+	}
+
+	@Test
 	void registrationsAreAvailableWithoutStartingAWorld() {
 		assertTrue(ModList.get().isLoaded("seed_of_light"));
 		Map.of("EGO-Abnormalities", "ego_abnormalities", "EGO-Curios", "ego_curios",

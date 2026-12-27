@@ -26,6 +26,7 @@ import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
 import org.unitego.seedoflight.api.animation.MuzzleSpray;
 import org.unitego.seedoflight.api.combat.CombatResources;
+import org.unitego.seedoflight.api.combat.Remains;
 import org.unitego.seedoflight.api.combat.CombatTargeting;
 import org.unitego.seedoflight.api.combat.EquipmentDamageEvent;
 import org.unitego.seedoflight.api.containment.QueryBlueprintsEvent;
@@ -97,6 +98,11 @@ public final class IndependentMods extends ModContributions {
 	@Override
 	public double groundSpeed(float speed, double friction) {
 		return HordeSamplingUtil.groundSpeed(speed, friction);
+	}
+
+	@Override
+	public boolean restingRemains(LivingEntity body) {
+		return Remains.resting(body);
 	}
 
 	@Override

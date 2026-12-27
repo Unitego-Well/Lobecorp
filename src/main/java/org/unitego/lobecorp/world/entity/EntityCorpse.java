@@ -26,6 +26,7 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.translation.EntityTranslationKeys;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
@@ -192,7 +193,10 @@ public class EntityCorpse<T extends Entity> extends LivingEntity implements IEnt
 
 	@Override
 	public void tick() {
-		super.tick();
+		boolean resting = level() instanceof ServerLevel && ModContributions.active().restingRemains(this);
+		if (!resting) {
+			super.tick();
+		}
 
 		if (eventCleanupAt < 0 && !level().isClientSide() && HordeParticipant.isEvent(this)) {
 			eventCleanupAt = level().getGameTime() + HordeCleanupUtil.CORPSE_RETENTION_TICKS;
@@ -215,6 +219,7 @@ public class EntityCorpse<T extends Entity> extends LivingEntity implements IEnt
 			return;
 		}
 
+		if (resting) return;
 		if (this.isInWater()) {
 			this.setUnderwaterMovement();
 		} else if (this.isInLava()) {

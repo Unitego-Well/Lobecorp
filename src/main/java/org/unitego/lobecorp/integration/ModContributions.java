@@ -46,6 +46,9 @@ public abstract class ModContributions {
 
 	public abstract double groundSpeed(float speed, double friction);
 
+	/// 由光之种判定服务端遗骸本刻是否可跳过移动。
+	public abstract boolean restingRemains(LivingEntity body);
+
 	public abstract float mitigate(float amount, double coefficient, double defense);
 
 	public abstract boolean allied(Entity first, Entity second);

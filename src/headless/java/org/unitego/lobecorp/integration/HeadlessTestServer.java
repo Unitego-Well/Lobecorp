@@ -55,6 +55,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.Proxy;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -80,16 +81,29 @@ public final class HeadlessTestServer extends MinecraftServer {
 				new Services(null, ServicesKeySet.EMPTY, null, null, null), LoggingLevelLoadListener.forDedicatedServer(), false);
 	}
 
+	/// 只打开调用者指定的现有开发世界。路径错误或数据缺失时不创建测试世界。
+	public static HeadlessTestServer startExisting(Path world) throws Exception {
+		var existing = world.toRealPath();
+		if (!Files.isRegularFile(existing.resolve("level.dat"))) {
+			throw new IOException("Missing level.dat in development world");
+		}
+		return start(existing.getParent(), existing.getFileName().toString(), () -> {});
+	}
+
 	public static HeadlessTestServer start(Path directory) throws Exception {
 		return start(directory, () -> {});
 	}
 
 	static HeadlessTestServer start(Path directory, Runnable backgroundStarted) throws Exception {
+		return start(directory, "test-world", backgroundStarted);
+	}
+
+	private static HeadlessTestServer start(Path directory, String name, Runnable backgroundStarted) throws Exception {
 		if (Boolean.getBoolean("lobecorp.test.codeOnly")) {
 			throw new IllegalStateException("纯代码测试禁止启动游戏，请为该用例添加 headless-game 标签");
 		}
 
-		var storage = LevelStorageSource.createDefault(directory).validateAndCreateAccess("test-world");
+		var storage = LevelStorageSource.createDefault(directory).validateAndCreateAccess(name);
 		var background = Executors.newVirtualThreadPerTaskExecutor();
 		var firstTask = new AtomicBoolean(true);
 		Executor loadingExecutor = task -> background.execute(() -> {

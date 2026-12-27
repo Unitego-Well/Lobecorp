@@ -337,13 +337,7 @@ public class FacilityStations {
 			ResourceKey<AbnormalityDefinition> species, FacilityResearch research) {
 		var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
 		if (definition == null) return Map.of();
-		var mods = ModContributions.active();
-		if (mods != null) return mods.recipes(level, species.identifier(), definition, research);
-		var available = new LinkedHashMap<Identifier, AbnormalityDefinition.Blueprint>();
-		definition.blueprints().forEach((id, recipe) -> {
-			if (research.canManufacture(definition, id)) available.put(id, recipe);
-		});
-		return available;
+		return ModContributions.active().recipes(level, species.identifier(), definition, research);
 	}
 
 	public static boolean research(ServerPlayer player, BlockPos station, ResourceKey<AbnormalityDefinition> species,

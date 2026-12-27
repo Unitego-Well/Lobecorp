@@ -552,7 +552,6 @@ public interface EgoCuriosItems {
 								"Holding the Magic Bullet E.G.O weapon increases both maximum and minimum attack power by 3 points.",
 								"持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。"),
 						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.1", "Magic Bullet weapon damage increases by 3.", "魔弹武器伤害提高3点。"))
-					.component(new WeaponDamageBonusComponent(EquipmentLinks.MAGIC_BULLET, 3, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ECSTASY = LcItems.register(REGISTER, "ecstasy_curios", "Ecstasy", "沉醉",

@@ -8,7 +8,7 @@ import java.util.Objects;
 
 enum EquipmentLinks implements CurioEquipmentCondition {
 	PINK, PINK_SUIT, COMPREHENSION_TETH, COMPREHENSION_HE, DA_CAPO_SUIT, SANGUINE_DESIRE,
-	MAGIC_BULLET, NOISE_SUIT, GREEN_STEM;
+	NOISE_SUIT, GREEN_STEM;
 
 	private volatile CurioEquipmentCondition condition = (wearer, weapon) -> false;
 

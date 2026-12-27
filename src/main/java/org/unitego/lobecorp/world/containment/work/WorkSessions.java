@@ -2,15 +2,12 @@ package org.unitego.lobecorp.world.containment.work;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.network.containment.ContainmentSync;
@@ -23,7 +20,6 @@ import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.containment.AbnormalityTrait;
-import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.ContainmentCoreBlockEntity;
@@ -37,14 +33,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
 public class WorkSessions {
 	private static final double QUEUE_RANGE_SQUARED = 36;
-	private static final double CURIO_GIFT_CHANCE = 0.05;
 	private static final Map<MinecraftServer, Map<UUID, WorkSession>> SERVERS = new HashMap<>();
 
 	public static boolean queue(ServerPlayer player, UUID unitId, WorkType workType) {
@@ -303,14 +297,8 @@ public class WorkSessions {
 						recipient.sendSystemMessage(message);
 					}
 				};
-				var mods = ModContributions.active();
-				if (mods != null) {
-					mods.reward(level, player, session.supervisor, species, session.type, session.positive(),
-							session.definition.boxCount(), deliver);
-				} else {
-					selectCurioGift(phase, settled, session.positive(), session.definition, player.getRandom())
-							.map(ItemStack::new).ifPresent(deliver);
-				}
+				ModContributions.active().reward(level, player, session.supervisor, species, session.type,
+						session.positive(), session.definition.boxCount(), deliver);
 			}
 			if (!settled) {
 				phase = Phase.CANCELLED;
@@ -329,16 +317,6 @@ public class WorkSessions {
 						Component.translatable(ContainmentUiTranslationKeys.employeePhase(phase))));
 			}
 		}
-	}
-
-	static Optional<Item> selectCurioGift(Phase phase, boolean settled, int positiveBoxes,
-	                                      AbnormalityDefinition definition, RandomSource random) {
-		var curios = definition.equipment().curios();
-		if (phase != Phase.COMPLETED || !settled || positiveBoxes * 2L < definition.boxCount()
-				|| curios.isEmpty() || random.nextDouble() >= CURIO_GIFT_CHANCE) {
-			return Optional.empty();
-		}
-		return BuiltInRegistries.ITEM.getOptional(curios.get(random.nextInt(curios.size())));
 	}
 
 	static boolean deliverCurioGift(ServerLevel level, LivingEntity worker, @Nullable ServerPlayer recipient,

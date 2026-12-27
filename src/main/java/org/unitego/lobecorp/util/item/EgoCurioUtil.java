@@ -70,8 +70,7 @@ public class EgoCurioUtil {
 		for (var component : components(entity)) {
 			amount = component.weaponDamage(entity, weapon, amount);
 		}
-		var mods = ModContributions.active();
-		return mods == null ? amount : mods.equipmentDamage(entity, weapon, amount);
+		return ModContributions.active().equipmentDamage(entity, weapon, amount);
 	}
 
 	public static void refreshEquipment(LivingEntity entity) {

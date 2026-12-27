@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.world.containment.work;
 
+import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -25,9 +24,10 @@ import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
+import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
-import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
+import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
@@ -36,7 +36,6 @@ import org.unitego.lobecorp.world.containment.data.SpecimenState;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomSnapshot;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomStatus;
 import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
-import org.unitego.lobecorp.world.containment.work.WorkSnapshot.Phase;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -48,12 +47,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -100,20 +99,20 @@ class EmployeeWorkTest {
 	}
 
 	@Test
-	void giftsRequireSuccessfulCompleteWorkAndAtLeastHalfPositiveBoxes() {
-		var definition = LcRegistries.ABNORMALITY.getValue(Lobecorp.id("training_rabbits"));
-		int half = (definition.boxCount() + 1) / 2;
-		var random = mock(RandomSource.class);
-		assertTrue(WorkSessions.selectCurioGift(Phase.LEFT, true, half, definition, random).isEmpty());
-		assertTrue(WorkSessions.selectCurioGift(Phase.CANCELLED, false, half, definition, random).isEmpty());
-		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, false, half, definition, random).isEmpty());
-		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half - 1, definition, random).isEmpty());
-		verifyNoInteractions(random);
-
-		when(random.nextDouble()).thenReturn(0.05, 0.049);
-		assertTrue(WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).isEmpty());
-		var gift = WorkSessions.selectCurioGift(Phase.COMPLETED, true, half, definition, random).orElseThrow();
-		assertEquals(definition.equipment().curios().getFirst(), BuiltInRegistries.ITEM.getKey(gift));
+	void workRewardsRequireValidYieldAndTheServerThreadBeforeDispatch() {
+		var level = mock(ServerLevel.class);
+		var server = mock(MinecraftServer.class);
+		var player = mock(ServerPlayer.class);
+		var supervisor = UUID.randomUUID();
+		var species = Lobecorp.id("training_rabbits");
+		when(level.getServer()).thenReturn(server);
+		var bridge = ModContributions.active();
+		var delivered = new ArrayList<ItemStack>();
+		assertThrows(IllegalArgumentException.class, () -> bridge.reward(level, player, supervisor, species,
+				WorkType.INSTINCT, 5, 4, delivered::add));
+		assertThrows(IllegalStateException.class, () -> bridge.reward(level, player, supervisor, species,
+				WorkType.INSTINCT, 2, 4, delivered::add));
+		assertTrue(delivered.isEmpty());
 	}
 
 	@Test
@@ -129,10 +128,7 @@ class EmployeeWorkTest {
 			supervisor.setPos(10.5, -59, 8.5);
 			var employee = LcEntityTypes.FACILITY_EMPLOYEE.get().create(level, EntitySpawnReason.COMMAND);
 			employee.setPos(12.5, -59, 8.5);
-			var definition = LcRegistries.ABNORMALITY.getValue(Lobecorp.id("training_rabbits"));
-			var random = mock(RandomSource.class);
-			var gift = new ItemStack(WorkSessions.selectCurioGift(Phase.COMPLETED, true, definition.boxCount(), definition, random)
-					.orElseThrow());
+			var gift = new ItemStack(EgoCuriosItems.MAGIC_BULLET.get());
 			assertTrue(WorkSessions.deliverCurioGift(level, player, player, player.getUUID(), gift.copy()));
 			assertTrue(ItemStack.isSameItem(gift, player.getInventory().getItem(0)));
 			assertTrue(WorkSessions.deliverCurioGift(level, employee, supervisor, supervisor.getUUID(), gift.copy()));

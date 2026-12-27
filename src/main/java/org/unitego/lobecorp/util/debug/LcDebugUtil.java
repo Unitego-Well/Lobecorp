@@ -5,6 +5,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
+import org.unitego.lobecorp.integration.ModContributions;
 
 /// 非 Photon 游戏调试日志的唯一类别开关；默认关闭，生产环境始终关闭。
 public class LcDebugUtil {
@@ -32,12 +33,20 @@ public class LcDebugUtil {
 			next.remove(category);
 		}
 
-		enabled = Collections.unmodifiableSet(next);
+		configure(Collections.unmodifiableSet(next));
 	}
 
 	/// 覆盖当前 JVM 的全部类别开关，不写入配置。
 	public static synchronized void setAllEnabled(boolean value) {
-		enabled = value ? Collections.unmodifiableSet(EnumSet.allOf(Category.class)) : Collections.emptySet();
+		configure(value ? Collections.unmodifiableSet(EnumSet.allOf(Category.class)) : Collections.emptySet());
+	}
+
+	private static void configure(Set<Category> categories) {
+		enabled = categories;
+		var bridge = ModContributions.active();
+		if (bridge != null) {
+			bridge.configureDebug(categories);
+		}
 	}
 
 	/// 读取当前 JVM 的类别快照，供命令反馈使用。

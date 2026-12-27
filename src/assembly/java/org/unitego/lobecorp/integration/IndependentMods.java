@@ -1,6 +1,8 @@
 package org.unitego.lobecorp.integration;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -15,6 +17,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Blueprint;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Ingredient;
@@ -32,13 +35,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.unitego.seedoflight.api.debug.DevelopmentLog;
 import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public final class IndependentMods extends ModContributions {
 	@SubscribeEvent
 	public static void setup(FMLCommonSetupEvent event) {
-		event.enqueueWork(() -> new IndependentMods().install());
+		event.enqueueWork(() -> {
+			var bridge = new IndependentMods();
+			bridge.install();
+			bridge.configureDebug(LcDebugUtil.snapshot());
+		});
 	}
 
 	@Override
@@ -61,6 +69,15 @@ public final class IndependentMods extends ModContributions {
 					() -> BuiltInRegistries.ITEM.getOptional(recipe.output()).orElseThrow()));
 		});
 		return unlocked;
+	}
+
+	@Override
+	public void configureDebug(Set<LcDebugUtil.Category> categories) {
+		var logs = EnumSet.noneOf(DevelopmentLog.class);
+		for (var category : categories) {
+			logs.add(DevelopmentLog.valueOf(category.name()));
+		}
+		DevelopmentLog.configure(logs);
 	}
 
 	@Override

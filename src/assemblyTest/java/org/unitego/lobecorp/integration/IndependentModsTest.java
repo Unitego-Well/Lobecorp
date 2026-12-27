@@ -19,6 +19,7 @@ import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.seedoflight.api.combat.CombatParticipant;
@@ -29,6 +30,7 @@ import org.unitego.seedoflight.api.containment.GatherToolProgramsEvent;
 import org.unitego.seedoflight.api.containment.GatherWorkProgramsEvent;
 import org.unitego.seedoflight.api.containment.GatherWorkRewardsEvent;
 import org.unitego.seedoflight.api.containment.WorkReward;
+import org.unitego.seedoflight.api.debug.DevelopmentLog;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
@@ -42,6 +44,23 @@ import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
 	private static final List<String> ENABLED = List.of(System.getProperty("lobecorp.test.contentMods").split(","));
+
+	@Test
+	void assemblyCommandChangesOnlyTheSelectedSharedDiagnostic() {
+		assertNotNull(ModContributions.active());
+		var previous = LcDebugUtil.snapshot();
+		try {
+			LcDebugUtil.setAllEnabled(false);
+			LcDebugUtil.setEnabled(LcDebugUtil.Category.ANIMATION, true);
+			assertEquals(LcDebugUtil.isEnabled(LcDebugUtil.Category.ANIMATION), DevelopmentLog.ANIMATION.enabled());
+			assertFalse(DevelopmentLog.SKILL.enabled());
+		} finally {
+			LcDebugUtil.setAllEnabled(false);
+			for (var category : previous) {
+				LcDebugUtil.setEnabled(category, true);
+			}
+		}
+	}
 
 	@Test
 	void integratedCombatUsesTheSeedContractForExternalParticipantsAndDefense() {

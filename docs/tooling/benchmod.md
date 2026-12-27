@@ -530,7 +530,7 @@ Gradle／IDEA 入口：
 
 | 入口 | 任务 | 行为 |
 | --- | --- | --- |
-| BenchMod Compile | compileBenchJava、verifyProductionJarHasNoBenchContent | 编译基准代码并检查生产包隔离，不运行场景 |
+| BenchMod Compile | compileBenchJava | 只编译基准代码，不打包或预留编号。生产包隔离由 `check`、`build` 和 `internalTestBundle` 中的 `verifyProductionJarHasNoBenchContent` 检查 |
 | BenchMod Server | verifyBenchServer | 启动真实隔离专服、运行并验收服务端报告 |
 | BenchMod Client | verifyBenchClient | 启动真实隔离客户端、运行并验收渲染报告 |
 

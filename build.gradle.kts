@@ -110,29 +110,32 @@ val modId = property("mod_id").toString()
 val modVersion = property("mod_version").toString()
 val buildDate: String = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
 val buildCounterFile = layout.projectDirectory.file(".gradle/lobecorp-build-counter.properties").asFile
-val previousBuildCounter = Properties().apply {
-    if (buildCounterFile.isFile) {
-        buildCounterFile.inputStream().use(::load)
-    }
+// 仅在需要制品名或预留编号时读取，写回后同一构建的 JAR 和测试包仍共用这个编号。
+val buildCount = objects.property<Int>().apply {
+    set(providers.provider {
+        val previous = Properties()
+        if (buildCounterFile.isFile) buildCounterFile.inputStream().use(previous::load)
+        if (previous.getProperty("date") == buildDate) {
+            previous.getProperty("count")?.toIntOrNull()?.plus(1) ?: 1
+        } else {
+            1
+        }
+    })
+    finalizeValueOnRead()
 }
-val buildCount = if (previousBuildCounter.getProperty("date") == buildDate) {
-    previousBuildCounter.getProperty("count")?.toIntOrNull()?.plus(1) ?: 1
-} else {
-    1
-}
-val buildVersion = "$modVersion-$buildDate-$buildCount"
+val artifactName = buildCount.map { "$modId-$minecraftVersion-$modVersion-$buildDate-$it" }
 val reserveBuildIdentity = tasks.register("reserveBuildIdentity") {
     description = "Reserves the next local daily artifact build number"
     notCompatibleWithConfigurationCache("The daily build number is reserved in local persistent state")
     outputs.upToDateWhen { false }
     val reservedFile = buildCounterFile
     val reservedDate = buildDate
-    val reservedCount = buildCount.toString()
+    val reservedCount = buildCount
     doLast {
         reservedFile.parentFile.mkdirs()
         val currentBuildCounter = Properties().apply {
             setProperty("date", reservedDate)
-            setProperty("count", reservedCount)
+            setProperty("count", reservedCount.get().toString())
         }
         reservedFile.outputStream().use { currentBuildCounter.store(it, null) }
     }
@@ -340,7 +343,7 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
 
 val releaseJar = tasks.named<Jar>("jar") {
     dependsOn(reserveBuildIdentity, verifyGeneratedResources)
-    archiveFileName = "$modId-$minecraftVersion-$buildVersion.jar"
+    archiveFileName.set(artifactName.map { "$it.jar" })
     exclude("fxpacks/**")
     exclude("org/unitego/lobecorp/mixin/bench/**", "org/unitego/lobecorp/bench/**",
         "META-INF/lobecorp.bench.mixins.json", "META-INF/services/com.zhongbai233.bench.api.BenchProvider")
@@ -372,19 +375,44 @@ tasks.check { dependsOn(verifyReleaseResources) }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// test 默认只跑代码。保留显式的完整选择和离屏驱动入口，后者不授权启动临时服。
+val codeTestsOnly = providers.gradleProperty("codeTestsOnly").orNull?.toBooleanStrict()
+val offscreenClientJar = providers.gradleProperty("offscreenClientJar").orNull
+val runtimeTags = if (offscreenClientJar == null) arrayOf("headless-game", "external-runtime") else arrayOf("headless-game")
 tasks.test {
-    val codeTestsOnly = providers.gradleProperty("codeTestsOnly").orNull?.toBooleanStrict() ?: false
     useJUnitPlatform {
-        if (codeTestsOnly) excludeTags("headless-game", "external-runtime")
+        if (codeTestsOnly != false) excludeTags(*runtimeTags)
     }
-    if (codeTestsOnly) systemProperty("lobecorp.test.codeOnly", "true")
-    providers.gradleProperty("offscreenClientJar").orNull?.let { path ->
-        require(!codeTestsOnly) { "离屏驱动测试不能与 codeTestsOnly 同时启用" }
+    if (codeTestsOnly != false) systemProperty("lobecorp.test.codeOnly", "true")
+    offscreenClientJar?.let { path ->
+        require(codeTestsOnly != true) { "离屏驱动测试不能与 codeTestsOnly 同时启用" }
         val clientJar = file(path)
         inputs.file(clientJar).withPropertyName("offscreenClientJar")
         systemProperty("lobecorp.test.offscreenText", "true")
         systemProperty("lobecorp.test.clientJar", clientJar.absolutePath)
     }
+}
+
+val runtimeTest = tasks.register<Test>("runtimeTest") {
+    group = "verification"
+    description = "Runs headless game and external runtime tests excluded from the daily test task"
+    if (codeTestsOnly == true) doFirst { throw GradleException("运行环境测试不能与 codeTestsOnly 同时启用") }
+    // ModDev 只为默认 test 配置 NeoForge 参数文件、模组目录和工作目录。
+    val daily = tasks.test.get()
+    dependsOn("prepareNeoForgeTestFiles")
+    shouldRunAfter(daily)
+    testClassesDirs = daily.testClassesDirs
+    classpath = daily.classpath
+    javaLauncher.set(daily.javaLauncher)
+    workingDir = daily.workingDir
+    systemProperties(daily.systemProperties - "lobecorp.test.codeOnly")
+    setJvmArgs(daily.jvmArgs.orEmpty())
+    jvmArgumentProviders.addAll(daily.jvmArgumentProviders)
+    useJUnitPlatform { includeTags(*runtimeTags) }
+}
+tasks.check {
+    // 显式指定 codeTestsOnly 时沿用原来的 test 选择，避免完整测试重复执行。
+    if (codeTestsOnly == null) dependsOn(runtimeTest)
 }
 
 // 游戏开发运行配置
@@ -588,6 +616,11 @@ val verifyBenchSelections = tasks.register<JavaExec>("verifyBenchSelectionContra
     doFirst { check(failures.isEmpty()) { failures.joinToString("\n") } }
 }
 tasks.check { dependsOn(verifyBenchSelections) }
+tasks.register("localCheck") {
+    group = "verification"
+    description = "Checks code, existing generated resources and Bench selections without assembling a release JAR"
+    dependsOn(tasks.test, verifyGeneratedResources, verifyBenchSelections)
+}
 
 for (side in listOf("server", "client")) {
     val name = side.replaceFirstChar(Char::uppercaseChar)
@@ -924,7 +957,7 @@ tasks.register<org.gradle.api.tasks.bundling.Zip>("internalTestBundle") {
     group = "distribution"
     description = "Builds the internal-test mod bundle with all runtime mod dependencies"
     dependsOn(verifyReleaseResources, tasks.named("verifyProductionJarHasNoBenchContent"))
-    archiveFileName = "$modId-$minecraftVersion-$buildVersion-internal-test.zip"
+    archiveFileName.set(artifactName.map { "$it-internal-test.zip" })
     notCompatibleWithConfigurationCache("The archive name contains a local daily build number")
     destinationDirectory = layout.buildDirectory.dir("distributions")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -980,7 +1013,7 @@ plugins.withType<IdeaExtPlugin> {
     }
 
     listOf(
-        "BenchMod Compile" to listOf("compileBenchJava", "verifyProductionJarHasNoBenchContent"),
+        "BenchMod Compile" to listOf("compileBenchJava"),
         "BenchMod Server" to listOf("verifyBenchServer"),
         "BenchMod Client" to listOf("verifyBenchClient"),
     ).forEach { (name, benchTasks) ->

@@ -1,6 +1,6 @@
 # 测试、Bench与验证入口
 
-维护：2026-12-12；Java 25、Minecraft 26.1.2、NeoForge 26.1.2.130。实际版本以[版本目录](../../gradle/libs.versions.toml)为准。
+维护：2026-12-28；Java 25、Minecraft 26.1.2、NeoForge 26.1.2.130。实际版本以[版本目录](../../gradle/libs.versions.toml)为准。
 
 | 类型 | 位置 | 本轮盘点与职责 |
 |---|---|---|
@@ -12,9 +12,13 @@
 
 ## 不启动游戏的代码回归
 
-使用 JDK 25 运行 `./gradlew test -PcodeTestsOnly=true verifyGeneratedResources verifyBenchSelectionContracts`，Windows 入口为 `./gradlew.bat`。缓存完整时可追加 `--offline`。这条命令检查现有生成文件与 Bench 登记，不执行 Data、游戏场景或发行打包。
+使用 JDK 25 运行 `./gradlew test`，按类筛选可用 `./gradlew test --tests '*.FacilityResearchTest'`。Windows 入口为 `./gradlew.bat`，缓存完整时可追加 `--offline`。默认排除临时服用例 `headless-game` 和驱动、外部进程或真实连接用例 `external-runtime`。`-PcodeTestsOnly=true` 仍可显式指定纯代码模式。混合测试类按方法标记，漏标时 `HeadlessTestServer.start` 会在创建世界前拒绝启动。其他外部调用仍须主动加标签。
 
-`headless-game` 标记依赖测试服务器的用例，`external-runtime` 标记驱动、外部进程或真实连接用例。混合测试类按方法标记。纯代码模式还会在 `HeadlessTestServer.start` 创建世界前拒绝遗漏标签的启动请求。新增外部调用须主动加标签，这不是进程沙箱。未指定 `codeTestsOnly` 的 `test` 仍使用完整测试选择，可能启动游戏。
+`./gradlew localCheck` 合并 `test`、`verifyGeneratedResources` 和 `verifyBenchSelectionContracts`，适用于已有 Data 输出的工作树。默认不运行 Data、游戏或发行打包，也不读取或递增发行编号。只需编译基准时用 `compileBenchJava` 或 IDEA 的 `BenchMod Compile`。
+
+## 完整验收
+
+获准运行游戏后，`./gradlew runtimeTest` 可单独执行默认排除的两类测试。直接运行 `./gradlew test -PcodeTestsOnly=false` 会在同一任务中选择全部测试。默认的 `check` 和 `build` 同时执行 `test` 和 `runtimeTest`，并保留 Bench 登记、生产包隔离和发行资源校验，会打包并预留编号。显式设置 `codeTestsOnly` 时两者沿用指定的 `test` 选择，设为 `true` 会省略运行环境测试，不能作为完整验收。
 
 ## 编译与运行分开
 
@@ -22,7 +26,7 @@
 
 普通 Java 编译不生成 Data。干净检出的 CI 分两次调用 Gradle，先运行 `runData`，再运行 `build`。Data 启动前会处理已有资源，第二次调用才能把新生成的资源作为输入重新处理。CI 的 Data 步骤在 Linux 虚拟显示环境运行，构建使用 Java 25。[CI 工作流](../../.github/workflows/build.yml)
 
-本地发行可按相同顺序执行以下命令。`verifyReleaseResources` 会取得本次发行 JAR，对照 `src/generated/resources/assets` 和 `data` 的每个文件内容，并检查 JAR 根部没有 `.cache/`。`jar` 先按 [12 个 Data Provider](../../src/main/java/org/unitego/lobecorp/generator/ModGenerator.java) 的输出类别核对两种语言、声音、粒子、物品定义与模型、城市世界数据、Curios、伤害类型和四类标签。即使某一类文件与对应缓存同时缺失，也会按类别报错。有 Data 缓存时再逐条核对其中的文件路径。普通 `build` 和内部测试包都包含发行资源校验。输入内容是否符合最新源码，以本轮 Data 的结果为准。
+本地只校验发行资源可按以下顺序执行。`verifyReleaseResources` 会取得本次发行 JAR，对照 `src/generated/resources/assets` 和 `data` 的每个文件内容，并检查 JAR 根部没有 `.cache/`。`jar` 先按 [Data Provider](../../src/main/java/org/unitego/lobecorp/generator/ModGenerator.java) 的输出类别核对两种语言、声音、粒子、物品定义与模型、城市世界数据、Curios、伤害类型和标签等。即使某一类文件与对应缓存同时缺失，也会按类别报错。有 Data 缓存时再逐条核对其中的文件路径。`build` 和内部测试包 `internalTestBundle` 都包含 `verifyReleaseResources` 和 `verifyProductionJarHasNoBenchContent`。输入内容是否符合最新源码，以本轮 Data 的结果为准。
 
 ```powershell
 .\gradlew.bat runData

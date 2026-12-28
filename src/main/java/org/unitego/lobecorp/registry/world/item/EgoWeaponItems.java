@@ -759,7 +759,6 @@ public interface EgoWeaponItems {
 			.attack(new MeleeAttackDefinition(2.0))
 			.component(new RepeatedAttackComponent(3))
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL))
-			.component(new GoldRushComponent(.1F, 240, 2400))
 			.pending(EquipmentMigrationTranslationKeys.WORK_ATTRIBUTES)
 			.pending(EquipmentMigrationTranslationKeys.ACTION_TIMING));
 

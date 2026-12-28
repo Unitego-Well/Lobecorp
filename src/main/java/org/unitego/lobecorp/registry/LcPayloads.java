@@ -85,7 +85,6 @@ public interface LcPayloads {
 		playToClient(registrar, MimicryEffectPayload.TYPE, MimicryEffectPayload.STREAM_CODEC);
 		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
 		playToClient(registrar, CombatPresentationPayload.TYPE, CombatPresentationPayload.STREAM_CODEC);
-		playToClient(registrar, QueenSkillEffectPayload.TYPE, QueenSkillEffectPayload.STREAM_CODEC);
 		playToClient(registrar, QueenCalloutPayload.TYPE, QueenCalloutPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
 		playToClient(registrar, ContainmentStationPayload.TYPE, ContainmentStationPayload.STREAM_CODEC);

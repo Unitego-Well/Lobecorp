@@ -8,7 +8,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
@@ -42,7 +42,7 @@ public class RepelSkill extends EntitySkill<TheQueenOfHatred> {
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		if (queen.level() instanceof ServerLevel level) {
 			SkillVirtualEntities.add(new RepelWaveEffect(queen, level, runtime));
-			QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.REPEL_NOVA, queen.position(), queen.getYRot(), 1.0F);
+			QueenCue.Effect.REPEL.send(level, queen.position(), queen.getYRot(), 1.0F);
 		}
 	}
 

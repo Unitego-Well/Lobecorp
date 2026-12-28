@@ -5,7 +5,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
@@ -38,7 +38,7 @@ public class TailWhipSkill extends EntitySkill<TheQueenOfHatred> {
 				boolean applied = SkillContactUtil.apply(context);
 				if (applied) {
 					target.addEffect(new MobEffectInstance(LcMobEffects.STUN, STUN_TICKS, 0));
-					QueenSkillEffectPayload.send(context.level(), QueenSkillEffectPayload.Kind.HATRED_RUPTURE,
+					QueenCue.Effect.RUPTURE.send(context.level(),
 							target.getBoundingBox().getCenter());
 					Vec3 push = target.position().subtract(queen.position()).multiply(1.0, 0.0, 1.0);
 					Vec3 dir = push.lengthSqr() > 1.0E-4 ? push.normalize()
@@ -81,7 +81,7 @@ public class TailWhipSkill extends EntitySkill<TheQueenOfHatred> {
 		hitbox.setHitPolicy(HitboxHitPolicy.ONCE_PER_TARGET);
 		hitbox.setLineOfSightMode(HitboxLineOfSightMode.UNRESTRICTED);
 		hitbox.activate();
-		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.SERPENT_TAIL_WHIP,
+		QueenCue.Effect.TAIL.send(level,
 				queen.position(), queen.getYRot(), 1.0F);
 	}
 

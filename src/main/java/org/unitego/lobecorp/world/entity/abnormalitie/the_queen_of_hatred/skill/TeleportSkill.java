@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
@@ -58,12 +58,12 @@ public class TeleportSkill extends EntitySkill<TheQueenOfHatred> {
 			return;
 		}
 		Vec3 startCenter = queen.getBoundingBox().getCenter();
-		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.ASTRAL_STEP, startCenter, queen.getYRot(), 1.25F);
+		QueenCue.Effect.STEP.send(level, startCenter, queen.getYRot(), 1.25F);
 		queen.getNavigation().stop();
 		queen.setDeltaMovement(Vec3.ZERO);
 		queen.teleportTo(destination.x, destination.y, destination.z);
 		queen.resetFallDistance();
-		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.ASTRAL_STEP,
+		QueenCue.Effect.STEP.send(level,
 				destination.add(0.0, queen.getBbHeight() * 0.5, 0.0), queen.getYRot(), 1.25F);
 		runtime.markSuccessful();
 	}

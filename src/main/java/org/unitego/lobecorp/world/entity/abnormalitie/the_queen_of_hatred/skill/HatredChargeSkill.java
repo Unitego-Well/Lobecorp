@@ -5,7 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.TypedDataKey;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
@@ -39,7 +39,7 @@ public class HatredChargeSkill extends EntitySkill<TheQueenOfHatred> {
 				}
 				boolean applied = SkillContactUtil.apply(context);
 				if (applied) {
-					QueenSkillEffectPayload.send(context.level(), QueenSkillEffectPayload.Kind.HATRED_RUPTURE,
+					QueenCue.Effect.RUPTURE.send(context.level(),
 							target.getBoundingBox().getCenter());
 					Vec3 forward = Vec3.directionFromRotation(0.0F, queen.getYRot());
 					target.setDeltaMovement(target.getDeltaMovement().add(

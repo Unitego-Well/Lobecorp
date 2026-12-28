@@ -5,7 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
@@ -36,7 +36,7 @@ public class MonsterBiteSkill extends EntitySkill<TheQueenOfHatred> {
 				}
 				boolean applied = SkillContactUtil.apply(context);
 				if (applied) {
-					QueenSkillEffectPayload.send(context.level(), QueenSkillEffectPayload.Kind.HATRED_RUPTURE,
+					QueenCue.Effect.RUPTURE.send(context.level(),
 							target.getBoundingBox().getCenter());
 				}
 				return applied;

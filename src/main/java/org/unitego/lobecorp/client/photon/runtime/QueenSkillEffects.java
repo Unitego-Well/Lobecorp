@@ -19,7 +19,7 @@ import org.unitego.lobecorp.client.photon.playback.PhotonEffectPhasePlan;
 import org.unitego.lobecorp.client.photon.playback.PhotonEffectPlayback;
 import org.unitego.lobecorp.client.photon.playback.PhotonNamedAccess;
 import org.unitego.lobecorp.event.EntitySkillEvent;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
@@ -133,33 +133,33 @@ public class QueenSkillEffects {
 		retireBound(bound);
 	}
 
-	public static void triggerWorldEffect(ClientLevel level, QueenSkillEffectPayload.Kind kind,
+	public static void triggerWorldEffect(ClientLevel level, QueenCue.Effect kind,
 	                                      Vec3 position, float yawDegrees, float scale) {
 		switch (kind) {
-			case ARCANA_CAST -> spawnWorldAt(level, FX_ARCANA_CAST, position, yawDegrees, scale);
-			case ASTRAL_STEP -> spawnWorldAt(level, FX_ASTRAL_STEP, position, yawDegrees, scale);
-			case REPEL_NOVA -> {
+			case ARCANA -> spawnWorldAt(level, FX_ARCANA_CAST, position, yawDegrees, scale);
+			case STEP -> spawnWorldAt(level, FX_ASTRAL_STEP, position, yawDegrees, scale);
+			case REPEL -> {
 				spawnWorldAt(level, FX_REPEL_NOVA, position, yawDegrees, scale);
 				triggerCameraShake(level, position, 0.95F, 10);
 			}
-			case RETRIBUTION_PILLAR -> {
+			case PILLAR -> {
 				spawnWorldAt(level, FX_PILLAR, position, yawDegrees, scale);
 				triggerCameraShake(level, position, 1.15F, 11);
 			}
-			case STARFALL_CANOPY -> spawnWorldAt(level, FX_STARFALL, position, yawDegrees, scale);
-			case PHASE_CORROSION -> {
+			case STARFALL -> spawnWorldAt(level, FX_STARFALL, position, yawDegrees, scale);
+			case PHASE -> {
 				spawnWorldAt(level, FX_PHASE_CORROSION, position, yawDegrees, scale);
 				triggerCameraShake(level, position, 1.85F, 22);
 			}
-			case HATRED_RUPTURE -> {
+			case RUPTURE -> {
 				spawnWorldAt(level, FX_HATRED_RUPTURE, position, yawDegrees, scale);
 				triggerCameraShake(level, position, 0.48F, 6);
 			}
-			case SERPENT_TAIL_WHIP -> {
+			case TAIL -> {
 				spawnWorldAt(level, FX_TAIL_WHIP, position, yawDegrees, scale);
 				triggerCameraShake(level, position, 1.20F, 12);
 			}
-			case CONVERGENT_BURST_SHAKE -> {
+			case COLLAPSE -> {
 				spawnWorldAt(level, FX_REPEL_NOVA, position, yawDegrees, 0.85F);
 				triggerCameraShake(level, position, 1.55F, 16);
 			}

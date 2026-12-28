@@ -17,6 +17,8 @@ import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
+import org.unitego.abnormalities.QueenPresentation;
+import org.unitego.lobecorp.client.photon.runtime.QueenSkillEffects;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.seedoflight.client.visual.text.TextShaderRegistry;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
@@ -62,6 +64,7 @@ public class LobecorpClientEvents {
 		VisualQualityConfigScreens.register();
 		event.enqueueWork(() -> org.unitego.containment.WarpAnchorRiftClient.setPlayback(
 				org.unitego.lobecorp.client.photon.playback.WarpAnchorRiftPlayback::receive));
+		QueenPresentation.bind(QueenSkillEffects::triggerWorldEffect);
 		CurioRenderers.bindGiftRenderers();
 		event.enqueueWork(CurioRenderers::register);
 		event.enqueueWork(VirtualEntityRenderers::registerSuspendedBell);

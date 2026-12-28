@@ -27,8 +27,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.animation.ILcCustomAnimatable;
 import org.unitego.lobecorp.animation.LcAnimationControllerBuilder;
 import org.unitego.lobecorp.animation.LcControllerBlendType;
@@ -77,11 +76,11 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 	private static final String PHASE_SAVE_KEY = "Phase";
 	/// 三阶段相对基础 500 生命的增量修饰符，使最终生命上限为 1400。
 	private static final double PHASE_THREE_MAX_HEALTH_BONUS = PHASE_THREE_MAX_HEALTH - PHASE_ONE_MAX_HEALTH;
-	private static final Identifier PHASE_THREE_MAX_HEALTH_ID = Lobecorp.id("queen_phase_three_max_health");
+	private static final Identifier PHASE_THREE_MAX_HEALTH_ID = Identifier.parse("ego_abnormalities:queen_phase_three_max_health");
 	/// 二阶段起基础攻击属性提升 25%，不重复叠加，存档加载后重建。
 	private static final double PHASE_TWO_ATTACK_DAMAGE_BONUS = 0.25;
-	private static final Identifier PHASE_TWO_ATTACK_DAMAGE_ID = Lobecorp.id("queen_phase_two_attack_damage");
-	private static final Identifier PHASE_THREE_SCALE_ID = Lobecorp.id("queen_phase_three_scale");
+	private static final Identifier PHASE_TWO_ATTACK_DAMAGE_ID = Identifier.parse("ego_abnormalities:queen_phase_two_attack_damage");
+	private static final Identifier PHASE_THREE_SCALE_ID = Identifier.parse("ego_abnormalities:queen_phase_three_scale");
 	/// 坐姿碰撞箱的高度，单位为方块。
 	private static final float SITTING_COLLISION_HEIGHT = 1.4F;
 	/// 三阶段蛇形怪物形态的碰撞箱尺寸，单位为方块。
@@ -262,7 +261,7 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 		refreshDimensions();
 		phaseTransitionInvulnTicks = PHASE_TRANSITION_INVULN_TICKS;
 		EntitySkillUtil.forceCancelSkill(this);
-		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.PHASE_CORROSION,
+		QueenCue.Effect.PHASE.send(level,
 				position(), getYRot(), nextPhase >= PHASE_THREE ? 1.35F : 1.0F);
 		ai.onPhaseChanged(this, level, nextPhase);
 	}

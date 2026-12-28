@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.abnormalities.QueenConvergentParticleOptions;
-import org.unitego.lobecorp.network.tc.QueenSkillEffectPayload;
+import org.unitego.abnormalities.QueenCue;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
@@ -140,7 +140,7 @@ public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {
 			hitbox.setRemainingTicks(HitboxManager.CURRENT_TICK_DURATION);
 		}
 		createHitbox(EXPLOSION, level, queen, runtime, HitboxManager.CURRENT_TICK_DURATION);
-		QueenSkillEffectPayload.send(level, QueenSkillEffectPayload.Kind.CONVERGENT_BURST_SHAKE, queen.position());
+		QueenCue.Effect.COLLAPSE.send(level, queen.position());
 		runtime.markSuccessful();
 	}
 

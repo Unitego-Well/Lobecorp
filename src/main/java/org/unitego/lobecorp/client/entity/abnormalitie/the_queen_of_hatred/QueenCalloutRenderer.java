@@ -20,7 +20,7 @@ import org.unitego.lobecorp.api.client.window.WindowRect;
 import org.unitego.seedoflight.client.particle.text.TextParticleLayout;
 import org.unitego.seedoflight.client.visual.text.FlatGlyphTemplate;
 import org.unitego.seedoflight.client.visual.text.GlyphFrame;
-import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
+import org.unitego.abnormalities.Abnormalities.Placement;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -267,7 +267,7 @@ final class QueenCalloutRenderer implements AutoCloseable {
 		}
 	}
 
-	record Canvas(WindowRect area, WindowRect game, int guiScale, QueenCalloutPlacement placement) {
+	record Canvas(WindowRect area, WindowRect game, int guiScale, Placement placement) {
 		static float fit(float anchor, int start, int end, int gameExtent, float halfLine) {
 			float lower = Math.max(start + halfLine, -halfLine * 0.65F);
 			float upper = Math.min(end - halfLine, gameExtent + halfLine * 0.65F);
@@ -290,7 +290,7 @@ final class QueenCalloutRenderer implements AutoCloseable {
 			float scale = motion.height(canvas.guiScale) / lineHeight;
 			float left = (float) ((motion.horizontal() + 1) * canvas.game.width() * 0.5);
 			float top = (float) ((motion.vertical() + 1) * canvas.game.height() * 0.5);
-			if (canvas.placement == QueenCalloutPlacement.FIT) {
+			if (canvas.placement == Placement.FIT) {
 				float cosine = (float) Math.cos(tilt);
 				float sine = (float) Math.abs(Math.sin(tilt));
 				float swing = 2 * glyphRadius * (float) Math.sin(Math.toRadians(motion.amplitude()) / 2);

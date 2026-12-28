@@ -21,8 +21,8 @@ import org.unitego.lobecorp.api.client.window.WindowRect;
 import org.unitego.seedoflight.client.particle.text.TextParticleClient;
 import org.unitego.seedoflight.client.particle.text.TextParticleLayout;
 import org.unitego.lobecorp.client.window.SubWindowManager;
-import org.unitego.lobecorp.config.client.ClientConfig;
-import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
+import org.unitego.abnormalities.Abnormalities;
+import org.unitego.abnormalities.Abnormalities.Placement;
 import org.unitego.seedoflight.client.particle.text.TextParticleRegistration;
 import org.unitego.seedoflight.api.text.TextEffects;
 import org.unitego.seedoflight.api.text.TextLayer;
@@ -72,7 +72,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 	private boolean dirty = true;
 	private boolean changed;
 	private double lastTime;
-	private QueenCalloutPlacement placement = QueenCalloutPlacement.FREE;
+	private Placement placement = Placement.FREE;
 	private QueenCalloutRenderer.Canvas previous;
 
 	private QueenCalloutPlayback(TheQueenOfHatred queen) {
@@ -209,7 +209,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 		refreshFonts(client);
 		updateArea(client);
 		if (area == null) return;
-		var placement = ClientConfig.QUEEN_CALLOUT_PLACEMENT.get();
+		var placement = Abnormalities.PLACEMENT.get();
 		for (var playback : ACTIVE.values()) {
 			playback.placement = placement;
 			if (!playback.activeCallouts.isEmpty()) playback.renderer.show(area, playback);
@@ -218,7 +218,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 
 	@Override
 	public boolean extendToWorkArea() {
-		return placement == QueenCalloutPlacement.FREE;
+		return placement == Placement.FREE;
 	}
 
 	@Override

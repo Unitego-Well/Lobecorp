@@ -9,7 +9,7 @@ import org.unitego.lobecorp.api.client.window.SubWindowOptions;
 import org.unitego.lobecorp.api.client.window.SubWindowLayer;
 import org.unitego.lobecorp.api.client.window.WindowRect;
 import org.unitego.seedoflight.client.particle.text.TextParticleLayout;
-import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
+import org.unitego.abnormalities.Abnormalities.Placement;
 
 import java.util.List;
 import java.util.Random;
@@ -23,7 +23,7 @@ class QueenCalloutTest {
 		var random = new Random(977);
 		var area = new WindowRect(-100, -60, 600, 360);
 		var game = new WindowRect(0, 0, 400, 240);
-		var canvas = new QueenCalloutRenderer.Canvas(area, game, 1, QueenCalloutPlacement.FREE);
+		var canvas = new QueenCalloutRenderer.Canvas(area, game, 1, Placement.FREE);
 		var bounds = new QueenCalloutRenderer.OverflowBounds();
 		var expected = WindowRect.EMPTY;
 		for (int sample = 0; sample < 10000; sample++) {
@@ -127,7 +127,7 @@ class QueenCalloutTest {
 	@Test
 	void eachGlyphSwingsAroundItsOwnPivotOnAFixedBaseline() {
 		var game = new WindowRect(0, 0, 1920, 1080);
-		var canvas = new QueenCalloutRenderer.Canvas(game, game, 3, QueenCalloutPlacement.FREE);
+		var canvas = new QueenCalloutRenderer.Canvas(game, game, 3, Placement.FREE);
 		var motion = new QueenCalloutMotion(0.8, 0.1, 10, 0, 6, 28, 8);
 		var pose = new Matrix4f();
 		var mesh = new TextParticleLayout.Surface(null, 4, 6);
@@ -164,7 +164,7 @@ class QueenCalloutTest {
 		var line = new QueenCalloutRenderer.Line(200, List.of(), pose, 8, 900, 5, 0);
 		for (var area : List.of(work, clipped, game)) {
 			for (int sign : new int[]{-1, 1}) {
-				var canvas = new QueenCalloutRenderer.Canvas(area, game, 2, QueenCalloutPlacement.FREE);
+				var canvas = new QueenCalloutRenderer.Canvas(area, game, 2, Placement.FREE);
 				line.place(canvas, new QueenCalloutMotion(sign * 1.25, 0, 30, 0, 6, 28, 8));
 				assertEquals(400 + sign * 500, pose.m30(), 0.0001);
 				assertEquals(2, Math.hypot(pose.m00(), pose.m01()), 0.0001);
@@ -186,7 +186,7 @@ class QueenCalloutTest {
 		try (var renderer = new QueenCalloutRenderer()) {
 			for (var area : List.of(work, game, work)) {
 				renderer.reset();
-				renderer.add(new QueenCalloutRenderer.Canvas(area, game, 2, QueenCalloutPlacement.FREE), line, motion, 5, 80);
+				renderer.add(new QueenCalloutRenderer.Canvas(area, game, 2, Placement.FREE), line, motion, 5, 80);
 				assertEquals(-100, line.pose().m30(), 0.0001);
 				assertEquals(area.equals(game) ? WindowRect.EMPTY : new WindowRect(-113, 227, 26, 26), renderer.overflow());
 			}
@@ -198,8 +198,8 @@ class QueenCalloutTest {
 		var area = QueenCalloutRenderer.area(400, 240);
 		assertEquals(SubWindowOptions.gui(-100, -60, 600, 360), area);
 		var game = new WindowRect(0, 0, 800, 480);
-		var expanded = new QueenCalloutRenderer.Canvas(new WindowRect(-200, -120, 1200, 720), game, 2, QueenCalloutPlacement.FIT);
-		var fullscreen = new QueenCalloutRenderer.Canvas(game, game, 2, QueenCalloutPlacement.FIT);
+		var expanded = new QueenCalloutRenderer.Canvas(new WindowRect(-200, -120, 1200, 720), game, 2, Placement.FIT);
+		var fullscreen = new QueenCalloutRenderer.Canvas(game, game, 2, Placement.FIT);
 		var pose = new Matrix4f();
 		var line = new QueenCalloutRenderer.Line(20, List.of(), pose, 8, 50, 5, 0);
 		for (int sign : new int[]{-1, 1}) {

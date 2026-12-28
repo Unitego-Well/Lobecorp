@@ -2,7 +2,7 @@
 
 ## 2026-12-12 统一订阅入口
 
-- `LobecorpClientEvents` 在 `AddLayers` 时先交给装备渲染器取得资源，再执行尸体和第一人称登记。`EgoEquipmentEvents` 以 `LOWEST` 转发饰品属性事件。装备类保留业务处理，不自行订阅。
+- `LobecorpClientEvents` 在 `FMLClientSetupEvent` 排队调用 `CurioRenderers.register`，绑定整甲和饰品外观。`AddLayers` 负责尸体和第一人称登记，并在安装时接入 Photon MCP。`EgoEquipmentEvents` 以 `LOWEST` 转发饰品属性事件。装备类保留业务处理，不自行订阅。
 - `WorldTickEvents` 负责区块载入及服务端刻末入口，先对账待清理门体再处理收容维护。`EntityDataSyncEvents` 在追踪和换维度时分发收容处理。`LivingEntityEvents` 在 `LOWEST` 先记录收容死亡候选，再执行群体死亡处理。`HordeGameplayEvents` 在遭遇结束前清除对应的档案或考验记录。
 - 不同阶段不能按事件名机械合并：实体加入的 `HIGHEST`、普通、`LOWEST` 处理及伤害后的普通处理和最终结算分别保留。客户端专用逻辑不迁入公共订阅类。[入口与卸载回归](../../../src/test/java/org/unitego/lobecorp/events/EventRoutingTest.java)
 

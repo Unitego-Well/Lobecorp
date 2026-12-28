@@ -220,6 +220,10 @@ class IndependentModsTest {
 
 	@Test
 	void registrationsAreAvailableWithoutStartingAWorld() {
+		for (var name : List.of("skin_prophecy", "must_be_happy", "happiness_exhaustion", "behavior_adjustment")) {
+			assertTrue(BuiltInRegistries.MOB_EFFECT.containsKey(Identifier.fromNamespaceAndPath("containment", name)), name);
+			assertFalse(BuiltInRegistries.MOB_EFFECT.containsKey(Lobecorp.id(name)), name);
+		}
 		assertTrue(ModList.get().isLoaded("seed_of_light"));
 		for (var id : List.of("ego_abnormalities", "ego_curios", "ego_equipment", "containment")) {
 			assertTrue(ModList.get().isLoaded(id), id);

@@ -28,7 +28,6 @@ import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.damage.ContinuousDamageTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
 import org.unitego.lobecorp.registry.world.entity.*;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkills;
@@ -63,7 +62,6 @@ public class Lobecorp {
 		EgoWeaponAnimationDefinitions.init();
 		EgoCurioAnimationDefinitions.init();
 		TheQueenOfHatredAnimationDefinitions.init();
-		LcMobEffects.init(iEventBus);
 		EgoEquipmentEffects.init();
 		LcParticleTypes.init(iEventBus);
 		LcSoundEvents.init(iEventBus);

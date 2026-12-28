@@ -20,6 +20,6 @@ public interface ItemHands {
 	}
 
 	private static boolean isMainHandOnly(ItemStack stack) {
-		return !stack.isEmpty() && stack.getItem() instanceof IEgoWeapon weapon && !weapon.attackDefinition().allows(InteractionHand.OFF_HAND);
+		return !stack.isEmpty() && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon && !weapon.attackDefinition().allows(InteractionHand.OFF_HAND);
 	}
 }

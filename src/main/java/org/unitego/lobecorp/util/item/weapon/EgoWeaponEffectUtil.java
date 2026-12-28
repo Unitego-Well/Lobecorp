@@ -29,6 +29,6 @@ public class EgoWeaponEffectUtil {
 		if (stack == null) {
 			stack = source.getWeaponItem();
 		}
-		return stack != null && stack.getItem() instanceof IEgoWeapon item ? item : null;
+		return stack != null && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon item ? item : null;
 	}
 }

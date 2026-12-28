@@ -40,7 +40,7 @@ public interface ItemOperations {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		int key = ItemOperationState.key(hand, operation);
 		var source = state.sources().get(hand);
-		if (source == null || !(source.stack.getItem() instanceof IItemOperations item)) {
+		if (source == null || !(IItemOperations.source(source.stack.getItem()) instanceof IItemOperations item)) {
 			return;
 		}
 		var session = state.sessions().get(key);
@@ -158,7 +158,7 @@ public interface ItemOperations {
 			var hand = InteractionHand.values()[key / ItemOperation.values().length];
 			var operation = ItemOperation.values()[key % ItemOperation.values().length];
 			var session = entry.getValue();
-			var item = (IItemOperations) session.source.stack.getItem();
+			var item = (IItemOperations) IItemOperations.source(session.source.stack.getItem());
 			var binding = session.binding;
 			if (binding == null || !player.isAlive() || player.isSpectator()
 					|| Stun.preventsActions(player)
@@ -207,7 +207,7 @@ public interface ItemOperations {
 			float previousPitch = state.pitch;
 			state.pitch = buffered.pitch();
 			try {
-				if (((IItemOperations) source.stack.getItem()).onOperation(player, entry.getKey(),
+				if (((IItemOperations) IItemOperations.source(source.stack.getItem())).onOperation(player, entry.getKey(),
 						buffered.operation(), buffered.phase(), 0)) {
 					source.buffered = null;
 					ItemOperationResultPayload.send(player, buffered.inputId(), Result.ACCEPTED);
@@ -236,7 +236,7 @@ public interface ItemOperations {
 	}
 
 	static void assignSourceIdentity(ItemStack stack) {
-		if (!stack.isEmpty() && stack.getItem() instanceof IItemOperations && !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
+		if (!stack.isEmpty() && IItemOperations.source(stack.getItem()) instanceof IItemOperations && !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
 			stack.set(LcDataComponents.WEAPON_SOURCE_ID, UUID.randomUUID());
 		}
 	}
@@ -266,7 +266,7 @@ public interface ItemOperations {
 				continue;
 			}
 			invalidateSource(player, hand);
-			if (!stack.isEmpty() && stack.getItem() instanceof IItemOperations) {
+			if (!stack.isEmpty() && IItemOperations.source(stack.getItem()) instanceof IItemOperations) {
 				state.sources().put(hand, new ItemOperationState.Source(stack, slot));
 			}
 		}
@@ -286,7 +286,7 @@ public interface ItemOperations {
 		}
 		for (var operation : ItemOperation.values()) {
 			var session = state.sessions().remove(ItemOperationState.key(hand, operation));
-			if (session != null && previous.stack.getItem() instanceof IItemOperations item) {
+			if (session != null && IItemOperations.source(previous.stack.getItem()) instanceof IItemOperations item) {
 				item.onOperation(player, hand, operation, ItemOperationPhase.CANCEL,
 						player.level().getGameTime() - session.startedAt);
 			}
@@ -312,7 +312,7 @@ public interface ItemOperations {
 		var state = player.getData(LcAttachmentTypes.ITEM_OPERATIONS);
 		state.requestedEntry = null;
 		state.requestedRuntimeId = 0;
-		if (((IItemOperations) source.stack.getItem()).onOperation(player, hand, operation, phase, held)) {
+		if (((IItemOperations) IItemOperations.source(source.stack.getItem())).onOperation(player, hand, operation, phase, held)) {
 			ItemOperationResultPayload.send(player, state.processingInput, Result.ACCEPTED);
 		} else if (binding.bufferTicks() > 0 && source.buffered == null && state.requestedEntry != null) {
 			long runtimeId = state.requestedRuntimeId;

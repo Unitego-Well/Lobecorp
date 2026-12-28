@@ -23,7 +23,7 @@ import java.util.function.BiConsumer;
 public interface WeaponModelGenerator {
 	static void generate(ItemModelOutput itemModelOutput, BiConsumer<Identifier, ModelInstance> modelOutput) {
 		var redEyes = EgoWeaponItems.RED_EYES_TACHI.get();
-		for (var entry : EgoWeaponItems.REGISTER.getEntries()) {
+		for (var entry : EgoWeaponItems.BUILDERS.keySet()) {
 			if (entry.get() != redEyes) {
 				generateWeapon(itemModelOutput, modelOutput, entry.get());
 			}

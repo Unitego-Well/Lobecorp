@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.entity.employee;
 
+import org.unitego.egoequipment.api.SuitSlot;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.containment.work.WorkerProfile;
 import org.unitego.lobecorp.world.entity.employee.EmployeeAi.Route;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 
@@ -115,7 +116,7 @@ public final class FacilityEmployee extends PathfinderMob implements WorkerProfi
 			return InteractionResult.SUCCESS;
 		}
 		var context = new SlotContext(EgoCurioSlots.SUIT_IDENTIFIER, this, 0, false, true);
-		if (!(held.getItem() instanceof EgoArmorSuitItem suit) || !equipped.isEmpty() || !suit.canEquip(context, held)) {
+		if (EgoArmorItems.suit(held) == null || !equipped.isEmpty() || !SuitSlot.canEquip(context, held)) {
 			return InteractionResult.PASS;
 		}
 		slot.setStackInSlot(0, held.copyWithCount(1));

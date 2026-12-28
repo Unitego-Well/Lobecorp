@@ -29,7 +29,7 @@ public class SolemnMuzzleParticles {
 	private static @Nullable Matrix4f firstPersonWorld;
 
 	public static void fired(Player player, HumanoidArm arm, Item gun) {
-		if (gun instanceof IEgoWeapon weapon && weapon.attackDefinition() instanceof RangedAttackDefinition ranged
+		if (IEgoWeapon.provider(gun) instanceof IEgoWeapon weapon && weapon.attackDefinition() instanceof RangedAttackDefinition ranged
 				&& ranged.shot() instanceof HitscanShotComponent shot && shot.impactParticle().isPresent()) {
 			var shots = PENDING.computeIfAbsent(player, _ -> new ArrayList<>());
 			long now = player.level().getGameTime();

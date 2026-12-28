@@ -22,7 +22,7 @@ public abstract class ItemOperationMenuMixin {
 			target = "Lnet/minecraft/world/inventory/Slot;getItem()Lnet/minecraft/world/item/ItemStack;"))
 	private ItemStack lobecorp$identifySourceBeforeSync(Slot slot, Operation<ItemStack> original) {
 		var stack = original.call(slot);
-		if (synchronizer != null && stack.getItem() instanceof IItemOperations && !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
+		if (synchronizer != null && IItemOperations.source(stack.getItem()) instanceof IItemOperations && !stack.has(LcDataComponents.WEAPON_SOURCE_ID)) {
 			int index = slot.getContainerSlot();
 			if (index >= 0 && index < slot.container.getContainerSize() && slot.container.getItem(index) == stack) {
 				ItemOperations.assignSourceIdentity(stack);

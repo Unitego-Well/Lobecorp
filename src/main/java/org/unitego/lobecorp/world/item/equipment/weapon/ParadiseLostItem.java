@@ -18,7 +18,7 @@ import java.util.List;
 /// 失乐园普通尖刺攻击入口；不授予缺少白夜资格系统的强攻能力。
 public class ParadiseLostItem extends EgoWeaponItem {
 	public static final IWeaponShot SHOT = (IWeaponShot.WithSource) (level, owner, weapon, _, stack, plan) ->
-			((ParadiseLostItem) weapon).normalAttack(level, owner, weapon, stack, plan.channels());
+			normalAttack(level, owner, weapon, stack, plan.channels());
 
 	public ParadiseLostItem(Properties properties, List<IWeaponComponent> components) {
 		super(properties, components);
@@ -30,7 +30,7 @@ public class ParadiseLostItem extends EgoWeaponItem {
 		normalAttack(level, owner, weapon, stack, EgoWeaponUtil.channels(owner, stack));
 	}
 
-	private void normalAttack(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack stack, List<LcDamageType> channels) {
+	private static void normalAttack(ServerLevel level, LivingEntity owner, IEgoWeapon weapon, ItemStack stack, List<LcDamageType> channels) {
 		if (!owner.isAlive() || owner.level() != level) {
 			return;
 		}

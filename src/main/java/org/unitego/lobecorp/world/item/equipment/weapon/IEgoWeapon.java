@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.item.equipment.weapon;
 
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +26,18 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public interface IEgoWeapon extends IEquipmentSkillProvider {
+	static IEgoWeapon require(Item item) {
+		if (provider(item) instanceof IEgoWeapon weapon) {
+			return weapon;
+		}
+		throw new IllegalArgumentException("No integrated weapon definition for " + BuiltInRegistries.ITEM.getKey(item));
+	}
+
+	static IEquipmentSkillProvider provider(Item item) {
+		return item instanceof IEquipmentSkillProvider provider ? provider : EgoWeaponItems.BINDINGS.get(item);
+	}
+
+
 	@Override
 	default void collectSkills(LivingEntity owner, InteractionHand hand, ItemStack stack, Consumer<IEntitySkill<?>> collector) {
 		if (canUse(owner, stack)) {

@@ -120,7 +120,7 @@ public class ItemOperationInput {
 			}
 
 			var stack = player.getItemInHand(hand);
-			if (!(stack.getItem() instanceof IItemOperations item)) {
+			if (!(IItemOperations.source(stack.getItem()) instanceof IItemOperations item)) {
 				continue;
 			}
 			var binding = item.operation(stack, operation, hand);

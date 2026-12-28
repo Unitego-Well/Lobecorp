@@ -96,7 +96,7 @@ final class InstantToolEffect {
 
 	private static @Nullable Plan prepareReinforcement(ServerPlayer player) {
 		var stack = player.getMainHandItem();
-		if (!(stack.getItem() instanceof IEgoWeapon)) {
+		if (!(IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon)) {
 			return null;
 		}
 		int level = stack.getOrDefault(LcDataComponents.EGO_REINFORCEMENT.get(), 0);

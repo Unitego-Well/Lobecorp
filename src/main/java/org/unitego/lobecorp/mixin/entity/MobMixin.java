@@ -32,7 +32,7 @@ public abstract class MobMixin extends LivingEntity implements Targeting, Equipm
 	@WrapOperation(method = "doHurtTarget", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/entity/Mob;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
 	private double lobecorp$useMainHandAttackDamage(Mob mob, Holder<Attribute> attribute, Operation<Double> original) {
-		return mob.getWeaponItem().getItem() instanceof IEgoWeapon
+		return IEgoWeapon.provider(mob.getWeaponItem().getItem()) instanceof IEgoWeapon
 				? HandAttackAttributeUtil.damage(mob, InteractionHand.MAIN_HAND) : original.call(mob, attribute);
 	}
 

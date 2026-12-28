@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.hud.weapon;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +16,6 @@ import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.world.item.component.weapon.ProjectileShotComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponUseState;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 public class WeaponChargeHud extends AbstractHud {
 	public static final Identifier CROSSHAIR_ID = Lobecorp.id("weapon_charge_crosshair");
@@ -64,7 +64,7 @@ public class WeaponChargeHud extends AbstractHud {
 				|| stack.is(EgoWeaponItems.SOLEMN_LAMENT_WHITE.get())) {
 			return;
 		}
-		if (!(stack.getItem() instanceof EgoWeaponItem weapon)
+		if (!(IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon)
 				|| !(weapon.attackDefinition() instanceof RangedAttackDefinition ranged) || !ranged.allows(hand)) {
 			return;
 		}
@@ -75,7 +75,7 @@ public class WeaponChargeHud extends AbstractHud {
 		}
 
 		var charge = current.get();
-		if (!charge.weapon().equals(BuiltInRegistries.ITEM.getKey(weapon))
+		if (!charge.weapon().equals(BuiltInRegistries.ITEM.getKey(weapon.asItem()))
 				|| charge.mode() == WeaponUseState.Mode.COOLDOWN) {
 			return;
 		}

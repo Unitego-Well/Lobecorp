@@ -23,7 +23,7 @@ public class MeleeControlUtil {
 
 	public static boolean usesNativeMelee(Player player) {
 		var stack = player.getMainHandItem();
-		return !player.isSpectator() && stack.getItem() instanceof IEgoWeapon weapon
+		return !player.isSpectator() && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon
 				&& weapon.attackDefinition() instanceof MeleeAttackDefinition && weapon.canUse(player, stack)
 				&& (!(weapon instanceof IItemOperations operations)
 				|| operations.operation(stack, ItemOperation.ATTACK, InteractionHand.MAIN_HAND) == null);

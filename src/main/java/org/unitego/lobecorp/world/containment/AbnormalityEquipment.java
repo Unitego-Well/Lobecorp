@@ -1,9 +1,10 @@
 package org.unitego.lobecorp.world.containment;
 
+import org.unitego.egoequipment.WeaponCatalog;
+import org.unitego.egoequipment.api.SuitSlot;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 import java.util.LinkedHashSet;
@@ -38,14 +39,14 @@ public final class AbnormalityEquipment {
 	public Set<String> invalidItems() {
 		var invalid = new LinkedHashSet<String>();
 		check(invalid, "weapons", weapons, IEgoWeapon.class);
-		check(invalid, "armor_suits", armorSuits, EgoArmorSuitItem.class);
+		check(invalid, "armor_suits", armorSuits, SuitSlot.Suit.class);
 		check(invalid, "curios", curios, EgoCurioItem.class);
 		return Set.copyOf(invalid);
 	}
 
 	private static void check(Set<String> invalid, String group, List<Identifier> ids, Class<?> category) {
 		for (var id : ids) {
-			if (BuiltInRegistries.ITEM.getOptional(id).filter(category::isInstance).isEmpty()) {
+			if (BuiltInRegistries.ITEM.getOptional(id).filter(item -> category == IEgoWeapon.class ? WeaponCatalog.find(item.getDefaultInstance()).isPresent() : category.isInstance(item)).isEmpty()) {
 				invalid.add(group + "/" + id);
 			}
 		}

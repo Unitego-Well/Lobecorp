@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.bench;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
@@ -24,7 +25,6 @@ import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 
@@ -76,7 +76,7 @@ public class SolemnFireScenario implements BenchServerScenario {
 		NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, listener);
 	}
 
-	private static ItemStack weapon(EgoWeaponItem weapon) {
+	private static ItemStack weapon(net.minecraft.world.item.Item weapon) {
 		var stack = weapon.getDefaultInstance();
 		stack.set(LcDataComponents.VIRTUE_REQUIREMENTS, VirtueRequirements.NONE);
 		return stack;
@@ -106,7 +106,7 @@ public class SolemnFireScenario implements BenchServerScenario {
 		target.setDeltaMovement(0, 0, 0);
 		target.setPos(8, player.getEyeY() - .3, 11);
 		var gun = EgoWeaponItems.SOLEMN_LAMENT_BLACK.get();
-		double rate = gun.cadence().animationRate(player, InteractionHand.MAIN_HAND);
+		double rate = IEgoWeapon.require(gun).cadence().animationRate(player, InteractionHand.MAIN_HAND);
 		int fire = 2 + (int) Math.ceil(4.3334 / rate);
 		int second = fire + (int) Math.ceil(2 / rate);
 		int end = fire + (int) Math.ceil((paired ? 9.5 : 10) / rate);

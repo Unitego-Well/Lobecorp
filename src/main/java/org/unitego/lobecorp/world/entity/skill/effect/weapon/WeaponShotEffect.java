@@ -216,7 +216,7 @@ public class WeaponShotEffect extends DynamicVirtualEntity {
 
 	@Override
 	public void readAdditionalState(RegistryFriendlyByteBuf buffer) {
-		weapon = Item.byId(buffer.readVarInt()) instanceof IEgoWeapon item ? item : null;
+		weapon = IEgoWeapon.provider(Item.byId(buffer.readVarInt())) instanceof IEgoWeapon item ? item : null;
 		remaining = buffer.readDouble();
 		throughBlocks = buffer.readBoolean();
 		pierce = buffer.readBoolean();

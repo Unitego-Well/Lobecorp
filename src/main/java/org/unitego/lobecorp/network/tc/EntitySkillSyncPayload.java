@@ -197,7 +197,7 @@ public record EntitySkillSyncPayload(
 		runtime.setElapsedTicks(elapsedTicks);
 		runtime.setSequenceStage(sequenceStage);
 		if (sourceHand >= 0
-				&& BuiltInRegistries.ITEM.byId(sourceItem) instanceof IEgoWeapon weapon) {
+				&& IEgoWeapon.provider(BuiltInRegistries.ITEM.byId(sourceItem)) instanceof IEgoWeapon weapon) {
 			var hand = LcWireEnums.HAND.requireId(sourceHand);
 			runtime.setWeaponSource(new WeaponSkillSource(
 					weapon, hand, owner.getItemInHand(hand), sourceIdentity.orElse(null)));

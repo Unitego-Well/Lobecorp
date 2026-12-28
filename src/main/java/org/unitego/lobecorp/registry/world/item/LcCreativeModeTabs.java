@@ -56,10 +56,10 @@ public interface LcCreativeModeTabs {
 
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_WEAPONS = register(REGISTER, "ego_weapons", "E.G.O Weapons", "E.G.O武器",
 			b -> b.withSearchBar().icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(EgoWeaponItems.REGISTER, output));
+			(_, output) -> EgoWeaponItems.BUILDERS.keySet().forEach(item -> output.accept(item.get())));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_ARMOR = register(REGISTER, "ego_armor", "E.G.O Armor", "E.G.O护甲",
 			b -> b.withSearchBar().icon(() -> EgoArmorItems.PENITENCE_SUIT.item().get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(EgoArmorItems.SUITS, output));
+			(_, output) -> EgoArmorItems.entries().forEach(item -> output.accept(item.get())));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> DEV = register(REGISTER, "dev", "Lobecorp Dev", "脑叶公司·开发",
 			b -> b.withSearchBar().icon(() -> TestItems.SUSPENDED_BELL.get().getDefaultInstance()),
 			(_, output) -> addGroupedRegistryItems(TestItems.REGISTER, output));

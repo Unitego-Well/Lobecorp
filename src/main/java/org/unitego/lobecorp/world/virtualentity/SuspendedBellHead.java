@@ -119,13 +119,13 @@ public class SuspendedBellHead extends DynamicVirtualEntity {
 		}
 		var contact = firstContact(end, owner, .4,
 				target -> target instanceof LivingEntity living && owner instanceof LivingEntity livingOwner
-						&& sourceStack.getItem() instanceof IEgoWeapon weapon
+						&& IEgoWeapon.provider(sourceStack.getItem()) instanceof IEgoWeapon weapon
 						&& EgoWeaponUtil.accepts(livingOwner, living, weapon));
 		if (contact instanceof EntityHitResult hit) {
 			attachedTarget = hit.getEntity().getId();
 			advancePosition(hit.getLocation());
 			anchor();
-			if (level instanceof ServerLevel server && owner instanceof LivingEntity living && sourceStack.getItem() instanceof IEgoWeapon weapon) {
+			if (level instanceof ServerLevel server && owner instanceof LivingEntity living && IEgoWeapon.provider(sourceStack.getItem()) instanceof IEgoWeapon weapon) {
 				var types = sourceStack.get(LcDataComponents.WEAPON_DAMAGE_TYPES);
 				var channels = types == null ? List.<LcDamageType>of()
 						: types.select(living.getRandom());

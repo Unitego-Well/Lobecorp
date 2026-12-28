@@ -35,7 +35,6 @@ import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
 import org.unitego.lobecorp.world.item.component.ItemSkillEntry;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.equipment.weapon.SuspendedBellItem;
@@ -102,8 +101,8 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	}
 
 	private void checkWeaponEntries() {
-		var weapon = EgoWeaponItems.SODA.get();
-		var stack = weapon.getDefaultInstance();
+		var weapon = IEgoWeapon.require(EgoWeaponItems.SODA.get());
+		var stack = weapon.asItem().getDefaultInstance();
 		var entries = stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY);
 		var primary = entries.find(ItemSkills.PRIMARY).orElseThrow();
 		var alias = ItemSkillEntry.preset(Lobecorp.id("bench_alias"), primary.logic());
@@ -126,13 +125,13 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	}
 
 	private void registrationAndPersistence() {
-		require(!EgoWeaponItems.REGISTER.getEntries().isEmpty(), "武器注册表含有可验证的装备");
+		require(!EgoWeaponItems.BUILDERS.keySet().isEmpty(), "武器注册表含有可验证的装备");
 		require(!ProjectileWeaponItem.class.isAssignableFrom(EgoWeaponItem.class), "generic weapon inheritance");
-		long crossbows = EgoWeaponItems.REGISTER.getEntries().stream().filter(holder ->
-				holder.get() instanceof EgoCrossbowItem).count();
+		long crossbows = EgoWeaponItems.BUILDERS.keySet().stream().filter(holder ->
+				holder.get() instanceof CrossbowItem).count();
 		require(crossbows == 3, "native crossbow inheritance");
-		for (var holder : EgoWeaponItems.REGISTER.getEntries()) {
-			var weapon = (IEgoWeapon) holder.get();
+		for (var holder : EgoWeaponItems.BUILDERS.keySet()) {
+			var weapon = IEgoWeapon.require(holder.get());
 			var component = holder.get().getDefaultInstance().get(LcDataComponents.ITEM_SKILLS);
 			require(component != null && component.entries().allMatch(entry ->
 					entry.resolve(holder.getId()).isPresent()), "weapon default bindings: " + holder.getId());
@@ -246,7 +245,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 				gesture(ItemOperation.ATTACK, ItemOperationPhase.SHORT_PRESS);
 				require(motion().equals("air_swing"), "airborne short attack");
 				EntitySkillUtil.clearRuntimeState(player);
-				require(WeaponSkillUtil.castEntry(player, (IEgoWeapon) player.getMainHandItem().getItem(),
+				require(WeaponSkillUtil.castEntry(player, IEgoWeapon.require(player.getMainHandItem().getItem()),
 						InteractionHand.MAIN_HAND, Lobecorp.id("bell/dive")), "airborne dive start");
 				var dive = EntitySkillUtil.getActiveSkills(player).getFirst();
 				require(dive.control(SuspendedBellSkill.RELEASE), "dive release control");
@@ -266,7 +265,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	}
 
 	private void dynamicCache() {
-		var weapon = (IEgoWeapon) player.getMainHandItem().getItem();
+		var weapon = IEgoWeapon.require(player.getMainHandItem().getItem());
 		var scope = BuiltInRegistries.ITEM.getKey(weapon.asItem());
 		var first = ItemSkillEntry.preset(Lobecorp.id("first"), SuspendedBellSkills.ACTION.getId())
 				.configure(new SuspendedBellParameters(new SkillParameters(4, 10, 6, 0), SuspendedBellMotion.A1, 3));
@@ -300,7 +299,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 	private void cooldownAcrossSwitch() {
 		EntitySkillUtil.clearRuntimeState(player);
 		var stack = player.getMainHandItem();
-		var weapon = (IEgoWeapon) stack.getItem();
+		var weapon = IEgoWeapon.require(stack.getItem());
 		var entry = stack.get(LcDataComponents.ITEM_SKILLS).find(Lobecorp.id("bell/c1")).orElseThrow();
 		require(WeaponSkillUtil.castEntry(player, weapon, InteractionHand.MAIN_HAND, entry.id()), "cooldown skill start");
 		var definition = entry.resolve(BuiltInRegistries.ITEM.getKey(stack.getItem())).orElseThrow();
@@ -309,7 +308,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		equip(TestItems.SUSPENDED_BELL.get().getDefaultInstance());
 		require(EntitySkillUtil.getActiveSkills(player).isEmpty(), "same-type stack switch cancels");
 		require(EntitySkillUtil.cooldownTicks(player, definition) == cooldown, "switch retains cooldown");
-		require(WeaponSkillUtil.castEntry(player, (IEgoWeapon) player.getMainHandItem().getItem(),
+		require(WeaponSkillUtil.castEntry(player, IEgoWeapon.require(player.getMainHandItem().getItem()),
 				InteractionHand.MAIN_HAND, Lobecorp.id("bell/a1")), "start before same-tick slot swap");
 		int selected = player.getInventory().getSelectedSlot();
 		player.getInventory().setSelectedSlot((selected + 1) % 9);
@@ -322,7 +321,7 @@ public class DynamicWeaponScenario implements BenchServerScenario {
 		var weapon = weapons.get(weaponIndex);
 		if (weaponTicks == 0) {
 			equip(weapon.asItem().getDefaultInstance());
-			if (weapon instanceof EgoCrossbowItem crossbow) {
+			if (weapon.asItem() instanceof CrossbowItem crossbow) {
 				player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 64));
 				crossbow.use(context.level(), player, InteractionHand.MAIN_HAND);
 				crossbow.onUseTick(context.level(), player, player.getMainHandItem(), 0);

@@ -16,7 +16,7 @@ public abstract class CreativeItemOperationSourceMixin {
 	@Inject(method = "handleCreativeModeItemAdd", at = @At("HEAD"))
 	private void lobecorp$identifyCreativeSlot(ItemStack submitted, int slotIndex, CallbackInfo callback) {
 		var player = Minecraft.getInstance().player;
-		if (player == null || !player.hasInfiniteMaterials() || !(submitted.getItem() instanceof IItemOperations)
+		if (player == null || !player.hasInfiniteMaterials() || !(IItemOperations.source(submitted.getItem()) instanceof IItemOperations)
 				|| submitted.has(LcDataComponents.WEAPON_SOURCE_ID) || slotIndex < 0 || slotIndex >= player.inventoryMenu.slots.size()) {
 			return;
 		}

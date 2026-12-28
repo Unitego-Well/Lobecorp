@@ -4,7 +4,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -50,8 +49,8 @@ public class EgoWeaponUtil {
 	public static boolean attackReplacesMining(Player player) {
 		for (var hand : InteractionHand.values()) {
 			var stack = player.getItemInHand(hand);
-			if (ItemHands.canUse(player, hand) && stack.getItem() instanceof IEgoWeapon
-					&& stack.getItem() instanceof IItemOperations operations
+			if (ItemHands.canUse(player, hand) && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon
+					&& IItemOperations.source(stack.getItem()) instanceof IItemOperations operations
 					&& operations.operation(stack, ItemOperation.ATTACK, hand) != null) {
 				return true;
 			}
@@ -293,7 +292,7 @@ public class EgoWeaponUtil {
 				continue;
 			}
 
-			if (owner.getItemInHand(hand).getItem() instanceof IEgoWeapon weapon
+			if (IEgoWeapon.provider(owner.getItemInHand(hand).getItem()) instanceof IEgoWeapon weapon
 					&& weapon.canUse(owner, owner.getItemInHand(hand))) {
 				var candidate = weapon.component(HurtRecoveryComponent.class);
 				if (candidate.isPresent() && (recovery == null || candidate.get().ratio() > recovery.ratio())) {

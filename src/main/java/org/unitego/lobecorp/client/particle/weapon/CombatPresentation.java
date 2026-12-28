@@ -81,7 +81,7 @@ public final class CombatPresentation {
 			}
 			case PARADISE_STRIKE -> burst(level, ParticleTypes.END_ROD, position.add(0, 1.25, 0), 32, .7, 1.2, .05);
 			case SOLEMN_IMPACT -> {
-				if (Item.byId(subject) instanceof IEgoWeapon weapon
+				if (IEgoWeapon.provider(Item.byId(subject)) instanceof IEgoWeapon weapon
 						&& weapon.attackDefinition() instanceof RangedAttackDefinition ranged
 						&& ranged.shot() instanceof HitscanShotComponent shot) {
 					shot.impactParticle().ifPresent(particle -> burst(level, particle.get(), position,
@@ -141,7 +141,7 @@ public final class CombatPresentation {
 				}
 			}
 			case RANGED_FIRE -> {
-				if (Item.byId(subject) instanceof IEgoWeapon weapon && weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
+				if (IEgoWeapon.provider(Item.byId(subject)) instanceof IEgoWeapon weapon && weapon.attackDefinition() instanceof RangedAttackDefinition ranged) {
 					sound(level, position, ranged.sound().get(), SoundSource.PLAYERS, .6F, 1);
 				}
 			}

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.entity.bench;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IntegratedWeaponOperations;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
@@ -53,9 +55,9 @@ public class NativeHandCombatScenario implements BenchServerScenario {
 	public BenchStepResult warmup(BenchServerContext context) {
 		var weapon = EgoWeaponItems.PENITENCE.get();
 		var stack = weapon.getDefaultInstance();
-		require(weapon.operation(stack, ItemOperation.ATTACK, InteractionHand.MAIN_HAND) == null, "未声明攻击回退原版");
+		require(((IntegratedWeaponOperations) IEgoWeapon.require(weapon)).operation(stack, ItemOperation.ATTACK, InteractionHand.MAIN_HAND) == null, "未声明攻击回退原版");
 		var custom = EgoWeaponItems.SOLEMN_LAMENT_BLACK.get();
-		require(custom.operation(custom.getDefaultInstance(), ItemOperation.ATTACK, InteractionHand.MAIN_HAND) != null,
+		require(((IntegratedWeaponOperations) IEgoWeapon.require(custom)).operation(custom.getDefaultInstance(), ItemOperation.ATTACK, InteractionHand.MAIN_HAND) != null,
 				"自定义攻击保留技能绑定");
 		var mainSpeed = Objects.requireNonNull(player.getAttribute(LcAttributes.ATTACK_SPEED_MAIN_HAND));
 		var offSpeed = Objects.requireNonNull(player.getAttribute(LcAttributes.ATTACK_SPEED_OFF_HAND));

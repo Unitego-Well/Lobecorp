@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.entity.skill;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -13,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.api.item.ItemHands;
-import org.unitego.lobecorp.api.item.IEquipmentSkillProvider;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
@@ -59,8 +59,8 @@ public class EntitySkillUtil {
 		var skills = new HashSet<>(EntitySkillDefaults.forType(entity.getType()));
 		for (var hand : InteractionHand.values()) {
 			var stack = entity.getItemInHand(hand);
-			if (ItemHands.canUse(entity, hand) && stack.getItem() instanceof IEquipmentSkillProvider provider) {
-				provider.collectSkills(entity, hand, stack, skills::add);
+			if (ItemHands.canUse(entity, hand) && IEgoWeapon.provider(stack.getItem()) != null) {
+				IEgoWeapon.provider(stack.getItem()).collectSkills(entity, hand, stack, skills::add);
 			}
 		}
 		return entity.getData(LcAttachmentTypes.ENTITY_SKILLS).apply(skills);

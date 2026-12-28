@@ -183,7 +183,7 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 
 	@Override
 	public void readAdditionalState(RegistryFriendlyByteBuf buffer) {
-		weapon = Item.byId(buffer.readVarInt()) instanceof IEgoWeapon item ? item : null;
+		weapon = IEgoWeapon.provider(Item.byId(buffer.readVarInt())) instanceof IEgoWeapon item ? item : null;
 		launch = Vec3.STREAM_CODEC.decode(buffer);
 		direction = Vec3.STREAM_CODEC.decode(buffer);
 		flownTicks = buffer.readVarInt();

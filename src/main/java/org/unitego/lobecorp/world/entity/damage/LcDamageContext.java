@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.egoequipment.api.SuitSlot;
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,7 +22,6 @@ import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
 
 import java.util.EnumMap;
@@ -148,8 +149,8 @@ public class LcDamageContext {
 	private static ArmorResistance armorResistance(LivingEntity entity) {
 		var equipment = EgoArmorSuitUtil.equipped(entity);
 		var equippedStack = equipment.map(result -> result.stack()).orElse(ItemStack.EMPTY);
-		if (equippedStack.getItem() instanceof EgoArmorSuitItem item && item.isActive(entity, equippedStack)) {
-			return new ArmorResistance(equippedStack, item.spec());
+		if (equippedStack.getItem() instanceof SuitSlot.Suit item && item.isActive(entity, equippedStack) && EgoArmorItems.suit(equippedStack) != null) {
+			return new ArmorResistance(equippedStack, EgoArmorItems.suit(equippedStack).spec());
 		}
 		return new ArmorResistance(ItemStack.EMPTY, null);
 	}

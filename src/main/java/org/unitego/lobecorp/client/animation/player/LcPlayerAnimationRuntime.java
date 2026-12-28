@@ -218,7 +218,7 @@ public class LcPlayerAnimationRuntime {
 			for (var arm : HumanoidArm.values()) {
 				var stack = arm == HumanoidArm.LEFT ? state.leftHandItemStack : state.rightHandItemStack;
 				var previous = heldItems.get(arm);
-				var current = !stack.isEmpty() && stack.getItem() instanceof IEgoWeapon ? LcHeldItemTrack.capture(arm, stack) : null;
+				var current = !stack.isEmpty() && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon ? LcHeldItemTrack.capture(arm, stack) : null;
 				if (Objects.equals(previous, current)) {
 					continue;
 				}

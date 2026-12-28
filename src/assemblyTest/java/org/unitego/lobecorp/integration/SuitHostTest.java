@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.egoequipment.SuitCatalog;
+import org.unitego.egoequipment.WeaponCatalog;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -39,6 +44,7 @@ class SuitHostTest {
 	void primarySuitSlotAppliesOneSetAndRestoresBaseAttributes() throws Exception {
 		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_SUIT_WORLD")))) {
 			verifyCatalogEggs();
+			verifyEquipment();
 			var catalyst = new ItemStack(LcItems.HE_CATALYST.get());
 			assertEquals(DangerRating.Grade.HE, DangerRating.get(catalyst).orElseThrow());
 			var wearer = server.createDamageablePlayer("SuitTester");
@@ -72,7 +78,7 @@ class SuitHostTest {
 				assertEquals(0.3, wearer.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 1e-6);
 				var resistance = LcDamageContext.effectiveResistance(wearer);
 				for (var type : LcDamageType.values()) {
-					assertEquals(suit.item().get().spec().multiplier(type), resistance.get(type), 1e-6);
+					assertEquals(suit.spec().multiplier(type), resistance.get(type), 1e-6);
 				}
 			} finally {
 				stacks.setStackInSlot(0, ItemStack.EMPTY);
@@ -83,6 +89,23 @@ class SuitHostTest {
 			assertEquals(0, wearer.getArmorValue());
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
 			verifyGiftLoss(wearer);
+		}
+	}
+
+	private static void verifyEquipment() {
+		assertEquals(WeaponCatalog.values().length, EgoWeaponItems.BUILDERS.size());
+		for (var holder : EgoWeaponItems.BUILDERS.keySet()) {
+			var stack = holder.get().getDefaultInstance();
+			assertEquals(holder.getId().getPath(), WeaponCatalog.find(stack).orElseThrow().path());
+			assertSame(holder.get(), IEgoWeapon.require(holder.get()).asItem());
+			assertNotNull(stack.get(LcDataComponents.ITEM_SKILLS));
+			assertNotNull(IEgoWeapon.require(holder.get()).attackDefinition());
+		}
+		assertEquals(63, EgoArmorItems.SUITS.size());
+		for (var suit : EgoArmorItems.SUITS.values()) {
+			var stack = suit.item().get().getDefaultInstance();
+			assertSame(suit, EgoArmorItems.suit(stack));
+			assertEquals(suit.item().getId().getPath(), SuitCatalog.find(stack).orElseThrow().name() + "_suit");
 		}
 	}
 

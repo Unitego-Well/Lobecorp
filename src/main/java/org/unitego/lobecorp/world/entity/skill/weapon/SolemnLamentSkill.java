@@ -52,7 +52,7 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 	}
 
 	public static boolean matches(ItemStack stack) {
-		return stack.getItem() instanceof IEgoWeapon weapon && weapon.equipment().aimSkill().get().logic() instanceof SolemnLamentSkill;
+		return IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon && weapon.equipment().aimSkill().get().logic() instanceof SolemnLamentSkill;
 	}
 
 	public static boolean primaryInput(Player player, InteractionHand hand) {
@@ -191,7 +191,7 @@ public class SolemnLamentSkill extends AimedWeaponSkill {
 			facing = EntityStates.push(player, EntityStateTypes.ALIGN_BODY_TO_HEAD, true);
 			var off = player.getOffhandItem();
 			other = primary.hand() == InteractionHand.MAIN_HAND && ItemHands.canUse(player, InteractionHand.OFF_HAND)
-					&& matches(off) && off.getItem() instanceof IEgoWeapon weapon && weapon.canUse(player, off)
+					&& matches(off) && IEgoWeapon.provider(off.getItem()) instanceof IEgoWeapon weapon && weapon.canUse(player, off)
 					? new WeaponSkillSource(weapon, InteractionHand.OFF_HAND, off) : null;
 			var arm = LcHeldItemTrack.arm(player, primary.hand());
 			mirrored = arm == HumanoidArm.LEFT;

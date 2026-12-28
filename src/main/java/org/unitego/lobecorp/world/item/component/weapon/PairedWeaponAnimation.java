@@ -34,7 +34,7 @@ public record PairedWeaponAnimation(LcAnimationDefinitionRef single, LcAnimation
 	private @Nullable ItemStack partner(Player player, InteractionHand hand) {
 		var otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 		var other = player.getItemInHand(otherHand);
-		return ItemHands.canUse(player, otherHand) && other.getItem() instanceof IEgoWeapon weapon
+		return ItemHands.canUse(player, otherHand) && IEgoWeapon.provider(other.getItem()) instanceof IEgoWeapon weapon
 				&& weapon.component(IWeaponAttackAnimation.class).filter(animation -> animation == this).isPresent()
 				? other : null;
 	}

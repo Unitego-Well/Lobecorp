@@ -117,9 +117,9 @@ class AbnormalityCatalogTest {
 		assertEquals(66, weapons.size());
 		assertEquals(63, armor.size());
 		assertEquals(70, curios.size());
-		assertEquals(registeredExcept(EgoWeaponItems.REGISTER, Set.of(
+		assertEquals(registeredWeaponsExcept( Set.of(
 				"detonating_baton_weapon", "comprehension_teth_weapon", "comprehension_he_weapon")), weapons);
-		assertEquals(registeredExcept(EgoArmorItems.SUITS, Set.of()), armor);
+		assertEquals(EgoArmorItems.SUITS.keySet(), armor);
 		for (var id : armor) {
 			assertTrue(id.getPath().endsWith("_suit"));
 			for (var suffix : List.of("chestplate", "leggings", "boots")) {
@@ -129,6 +129,11 @@ class AbnormalityCatalogTest {
 		}
 		assertEquals(registeredExcept(EgoCuriosItems.REGISTER, Set.of("comprehension_eye_curios", "comprehension_back_curios")), curios);
 		assertFalse(weapons.contains(TestItems.SUSPENDED_BELL.getId()));
+	}
+
+	private static Set<Identifier> registeredWeaponsExcept(Set<String> excluded) {
+		return EgoWeaponItems.BUILDERS.keySet().stream().map(DeferredHolder::getId)
+				.filter(id -> !excluded.contains(id.getPath())).collect(Collectors.toSet());
 	}
 
 	private static Set<Identifier> registeredExcept(DeferredRegister.Items items, Set<String> excluded) {

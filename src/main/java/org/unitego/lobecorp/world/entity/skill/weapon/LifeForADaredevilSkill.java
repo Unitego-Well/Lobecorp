@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,7 +32,6 @@ import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 import java.util.Set;
 
@@ -60,7 +60,7 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 		var source = runtime.weaponSource();
 		var hand = source == null ? InteractionHand.MAIN_HAND : source.hand();
 		var stack = source == null ? owner.getItemInHand(hand) : source.stack();
-		var weapon = (EgoWeaponItem) stack.getItem();
+		var weapon = IEgoWeapon.require(stack.getItem());
 		double speed = WeaponTimeScaleUtil.attackSpeed(owner, weapon);
 		runtime.setData(SPEED, speed);
 		int fade = (int) Math.ceil(fadeInTicks / speed);
@@ -158,7 +158,7 @@ public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {
 
 	@Override
 	public boolean canUse(Player owner, EntitySkillRuntime<Player> runtime) {
-		return owner.getMainHandItem().getItem() instanceof EgoWeaponItem weapon
+		return IEgoWeapon.provider(owner.getMainHandItem().getItem()) instanceof IEgoWeapon weapon
 				&& weapon.attackDefinition() instanceof SkillAttackDefinition component
 				&& component.owns(this) && weapon.canUse(owner);
 	}

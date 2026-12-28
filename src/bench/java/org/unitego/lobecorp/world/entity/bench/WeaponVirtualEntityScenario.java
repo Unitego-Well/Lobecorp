@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.bench;
 
+import net.minecraft.world.item.CrossbowItem;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
@@ -29,7 +30,6 @@ import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.IItemOperations;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
@@ -67,8 +67,8 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
 		player.setPos(.5, 80, .5);
 		checkDelayedSpike(level);
-		for (var holder : EgoWeaponItems.REGISTER.getEntries()) {
-			if (!(holder.get() instanceof IEgoWeapon weapon) || weapon.attackSkill() == null) {
+		for (var holder : EgoWeaponItems.BUILDERS.keySet()) {
+			if (!(IEgoWeapon.provider(holder.get()) instanceof IEgoWeapon weapon) || weapon.attackSkill() == null) {
 				throw new AssertionError("Unregistered weapon skill");
 			}
 			weapons.add(weapon);
@@ -107,7 +107,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 		owner.setPos(1.5, 80, 2.5);
 		target.setPos(6.5, 80, 2.5);
 		owner.setItemInHand(InteractionHand.MAIN_HAND, original);
-		var spike = new ParadiseSpikeEffect(level, owner, weapon, target.position(), 1, original, List.of(LcDamageType.PHYSICS));
+		var spike = new ParadiseSpikeEffect(level, owner, IEgoWeapon.require(weapon), target.position(), 1, original, List.of(LcDamageType.PHYSICS));
 		try {
 			if (!level.addFreshEntity(owner) || !level.addFreshEntity(target)) {
 				throw new AssertionError("无法生成尖刺来源和目标");
@@ -162,7 +162,7 @@ public class WeaponVirtualEntityScenario implements BenchServerScenario {
 			var hand = InteractionHand.MAIN_HAND;
 			var operation = AimedWeaponSkill.usesAimControls(stack) ? ItemOperation.USE : ItemOperation.ATTACK;
 			var controls = (IItemOperations) weapon;
-			if (weapon instanceof EgoCrossbowItem crossbow) {
+			if (weapon.asItem() instanceof CrossbowItem crossbow) {
 				player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 64));
 				crossbow.use(context.level(), player, hand);
 				crossbow.onUseTick(context.level(), player, stack, 0);

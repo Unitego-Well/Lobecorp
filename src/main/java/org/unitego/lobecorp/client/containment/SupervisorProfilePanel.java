@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.containment;
 
+import org.unitego.egoequipment.api.SuitSlot;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.unitego.lobecorp.api.virtue.VirtueType;
@@ -11,7 +12,6 @@ import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 
 public class SupervisorProfilePanel {
 	public static ContainmentPanel create(LocalPlayer player) {
@@ -22,7 +22,7 @@ public class SupervisorProfilePanel {
 		panel.replaceContent(content -> {
 			content.addChild(ContainmentPanel.label(Component.translatable(ContainmentUiTranslationKeys.PROFILE_BINDINGS,
 					ContainmentKeys.profileKeyText(), ContainmentKeys.workKeyText())));
-			if (suit != null && suit.stack().getItem() instanceof EgoArmorSuitItem item) {
+			if (suit != null && suit.stack().getItem() instanceof SuitSlot.Suit item) {
 				var stack = suit.stack();
 				var status = item.isActive(player, stack) ? ContainmentUiTranslationKeys.SUIT_ACTIVE
 						: ContainmentUiTranslationKeys.SUIT_SUPPRESSED;

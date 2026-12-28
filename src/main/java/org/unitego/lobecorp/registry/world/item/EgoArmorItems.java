@@ -1,21 +1,17 @@
 package org.unitego.lobecorp.registry.world.item;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
+import top.theillusivec4.curios.api.CuriosDataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.egoequipment.SuitCatalog;
-import org.unitego.lobecorp.registry.translation.LangHandler;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.DangerDamagePolicy;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
-import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import org.unitego.lobecorp.world.item.equipment.armor.IArmorSuit;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
 import org.unitego.seedoflight.api.combat.QueryActiveSuitEvent;
 import top.theillusivec4.curios.api.CurioAttributeModifiers;
@@ -24,7 +20,16 @@ import java.util.List;
 import java.util.Map;
 
 public interface EgoArmorItems {
-	DeferredRegister.Items SUITS = SuitCatalog.ITEMS;
+	Map<Identifier, Suit> SUITS = new java.util.LinkedHashMap<>();
+
+	static Suit suit(ItemStack stack) {
+		return SuitCatalog.find(stack).map(definition -> SUITS.get(
+				Identifier.fromNamespaceAndPath("ego_equipment", definition.name() + "_suit"))).orElse(null);
+	}
+
+	static List<DeferredItem<Item>> entries() {
+		return SUITS.values().stream().map(Suit::item).toList();
+	}
 	Suit PENITENCE_SUIT = new Suit("penitence", "Penitence", "忏悔",
 			TranslationRegistry.register("armor_suit.lobecorp.penitence.description",
 					"The thorns sting the wearer awake and shelter those who can still repent.",
@@ -282,25 +287,35 @@ public interface EgoArmorItems {
 	}
 
 	class Suit implements IArmorSuit {
-		private final DeferredItem<EgoArmorSuitItem> item;
+		private final DeferredItem<Item> item;
+		private final EgoArmorSuitSpec spec;
 
 		private Suit(String id, String english, String chinese, String descriptionKey) {
 			var resistance = SuitCatalog.definition(id);
 			var level = DangerLevel.valueOf(resistance.grade().name());
 			var appearance = resistance.modeled() ? new EgoArmorSuitSpec.Appearance(
-					Lobecorp.id("armor/" + id), Lobecorp.id("item/armor/" + id + "_chestplate")) : null;
-			var spec = new EgoArmorSuitSpec(level, Map.of(
+					Identifier.fromNamespaceAndPath("ego_equipment", "armor/" + id), Identifier.fromNamespaceAndPath("ego_equipment", "item/armor/" + id + "_chestplate")) : null;
+			spec = new EgoArmorSuitSpec(level, Map.of(
 					LcDamageType.PHYSICS, resistance.physics(), LcDamageType.SPIRIT, resistance.spirit(),
 					LcDamageType.EROSION, resistance.erosion(), LcDamageType.THE_SOUL, resistance.soul()),
 					DangerDamagePolicy.NEUTRAL, EgoArmorSuitSpec.EquipmentEffect.NONE, appearance, this);
-			item = SuitCatalog.register(id, properties -> {
-				properties.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(descriptionKey))));
-				return new EgoArmorSuitItem(properties.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), VirtueRequirements.NONE), spec);
-			});
-			LangHandler.creates(Lobecorp.NAMESPACE, english, chinese, (lang, text) -> lang.itemText(item, text));
+			item = DeferredItem.createItem(Identifier.fromNamespaceAndPath("ego_equipment", id + "_suit"));
+			if (SUITS.putIfAbsent(item.getId(), this) != null) {
+				throw new IllegalStateException("Duplicate suit " + id);
+			}
+			TranslationRegistry.register(item.getId().toLanguageKey("item"), english, chinese);
 		}
 
-		public DeferredItem<EgoArmorSuitItem> item() {
+		public EgoArmorSuitSpec spec() {
+			return spec;
+		}
+
+		public CurioAttributeModifiers resolveNativeModifiers(ItemStack stack) {
+			var modifiers = CuriosDataComponents.getCurioAttributeModifiersOrEmpty(stack);
+			return modifiers.modifiers().isEmpty() ? nativeModifiers(spec.dangerLevel()) : modifiers;
+		}
+
+		public DeferredItem<Item> item() {
 			return item;
 		}
 

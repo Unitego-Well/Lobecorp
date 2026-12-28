@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.item.operation;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import net.minecraft.world.item.Item;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -11,6 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public interface IItemOperations {
+	static Object source(Item item) {
+		return item instanceof IItemOperations ? item : IEgoWeapon.provider(item);
+	}
+
 	@Nullable ItemOperationBinding operation(ItemOperation operation, InteractionHand hand);
 
 	default @Nullable ItemOperationBinding operation(ItemStack stack,

@@ -28,10 +28,8 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.egoequipment.WeaponCatalog;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.api.entity.skill.SkillControls;
 import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.client.item.weapon.EgoWeaponRenderProvider;
-import org.unitego.lobecorp.registry.translation.WeaponHintTranslationKeys;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
@@ -40,19 +38,15 @@ import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.entity.skill.weapon.AimedWeaponSkill;
 import org.unitego.lobecorp.world.item.component.*;
 import org.unitego.lobecorp.world.item.component.weapon.*;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.NativeCrossbowAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.attack.MeleeAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.RangedAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.WeaponAttackDefinition;
-import org.unitego.lobecorp.world.item.operation.IItemOperations;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
-import org.unitego.lobecorp.world.item.operation.ItemOperationHint;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 import org.unitego.lobecorp.world.item.operation.ItemSkillTrigger;
 
@@ -63,8 +57,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEgoWeapon {
-	private static final ItemOperationBinding SHOOT = new ItemOperationBinding(true, 0, 1, 0);
+public class EgoWeaponItem extends Item implements GeoItem, IntegratedWeaponOperations {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final List<IWeaponComponent> components;
 	private WeaponAttackDefinition attackDefinition;
@@ -117,57 +110,6 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		return List.copyOf(skills);
 	}
 
-	@Override
-	public ItemOperationBinding operation(ItemOperation operation, InteractionHand hand) {
-		if (!attackDefinition().allows(hand)) {
-			return null;
-		}
-		var controls = component(IWeaponOperations.class);
-		if (controls.isPresent()) {
-			return hand == InteractionHand.MAIN_HAND ? controls.get().binding(operation) : null;
-		}
-
-		if (aimSkill.get().logic() instanceof AimedWeaponSkill && operation == ItemOperation.ATTACK) {
-			return ItemOperationBinding.CLICK;
-		}
-		if (triggers.containsKey(operation)) {
-			return triggers.get(operation);
-		}
-		if (operation == ItemOperation.USE && (attackDefinition() instanceof SkillAttackDefinition
-				|| attackDefinition() instanceof RangedAttackDefinition ranged && ranged.aiming() && ranged.allows(hand))) {
-			return ItemOperationBinding.CLICK;
-		}
-		if (operation != ItemOperation.ATTACK
-				|| attackDefinition() instanceof NativeCrossbowAttackDefinition
-				|| attackDefinition() instanceof MeleeAttackDefinition) {
-			return null;
-		}
-		if (attackDefinition() instanceof RangedAttackDefinition ranged) {
-			return ranged.allows(hand) ? SHOOT : null;
-		}
-		return hand == InteractionHand.MAIN_HAND
-				? attackDefinition() instanceof SkillAttackDefinition ? ItemOperationBinding.COMBO : ItemOperationBinding.CLICK : null;
-	}
-
-	@Override
-	public boolean repeatsOnHold(ItemOperation operation) {
-		if (component(IWeaponOperations.class).isPresent()) {
-			return false;
-		}
-		return operation != ItemOperation.USE || !(attackDefinition instanceof RangedAttackDefinition ranged && ranged.aiming());
-	}
-
-	@Override
-	public boolean buffersRelease() {
-		return component(IWeaponOperations.class).isPresent();
-	}
-
-	@Override
-	public ItemOperationBinding operation(ItemStack stack, ItemOperation operation, InteractionHand hand) {
-		var dynamic = dynamicBinding(stack, operation, hand);
-		return dynamic == null ? operation(operation, hand) : dynamic;
-	}
-
 	public static ItemOperationBinding dynamicBinding(ItemStack stack, ItemOperation operation, InteractionHand hand) {
 		if (hand == InteractionHand.MAIN_HAND) {
 			var dynamic = stack.getOrDefault(LcDataComponents.ITEM_SKILLS, ItemSkills.EMPTY).entries()
@@ -178,113 +120,6 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			}
 		}
 		return null;
-	}
-
-	@Override
-	public List<ItemOperationHint> hints(Player player, InteractionHand hand) {
-		if (aimSkill.get().logic() instanceof AimedWeaponSkill) {
-			return List.of(
-					new ItemOperationHint(ItemOperation.USE, ItemOperationPhase.PRESS,
-							Component.translatable(WeaponHintTranslationKeys.AIM), true),
-					new ItemOperationHint(ItemOperation.ATTACK, ItemOperationPhase.PRESS,
-							Component.translatable(WeaponHintTranslationKeys.SHOOT), true, ItemOperation.USE, null));
-		}
-
-		return IItemOperations.super.hints(player, hand).stream().map(this::describeHint).toList();
-	}
-
-	private ItemOperationHint describeHint(ItemOperationHint hint) {
-		var binding = triggeredSkills.get(new Trigger(hint.operation(), hint.phase()));
-		if (binding != null) {
-			return new ItemOperationHint(hint.operation(), hint.phase(), hint.label(), hint.available(), null, binding.skill().get());
-		}
-
-		if (attackDefinition instanceof SkillAttackDefinition custom) {
-			boolean attack = hint.operation() == ItemOperation.ATTACK;
-			var skill = attack ? custom.normal() : custom.special();
-			var label = Component.translatable(attack ? WeaponHintTranslationKeys.PRIMARY : WeaponHintTranslationKeys.SECONDARY);
-			return new ItemOperationHint(hint.operation(), hint.phase(), label, hint.available(), null, skill);
-		}
-
-		if (hint.operation() == ItemOperation.USE && attackDefinition instanceof RangedAttackDefinition ranged && ranged.aiming()) {
-			return new ItemOperationHint(hint.operation(), hint.phase(), Component.translatable(WeaponHintTranslationKeys.AIM), hint.available());
-		}
-
-		return hint;
-	}
-
-	@Override
-	public boolean onOperation(Player player, InteractionHand hand,
-	                           ItemOperation operation, ItemOperationPhase phase, long heldTicks) {
-		if (phase != ItemOperationPhase.CANCEL && !ItemHands.canUse(player, hand)) {
-			return false;
-		}
-
-		if (aimSkill.get().logic() instanceof AimedWeaponSkill aim) {
-			if (!aim.acceptsInput(player, hand)) {
-				return true;
-			}
-			if (operation == ItemOperation.ATTACK) {
-				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM, aim.fireControl());
-			}
-			if (operation == ItemOperation.USE && (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL)) {
-				player.stopUsingItem();
-				return WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM, aim.lowerControl());
-			}
-		}
-		var dynamic = dynamicOperation(this, player, hand, operation, phase);
-		if (dynamic != null) {
-			return dynamic;
-		}
-		var controls = component(IWeaponOperations.class);
-		if (controls.isPresent()) {
-			return controls.get().perform(this, player, hand, operation, phase);
-		}
-		var selected = triggeredSkills.get(new Trigger(operation, phase));
-		if (selected != null) {
-			return selected.control() == null
-					? WeaponSkillUtil.cast(player, this, hand, selected.skill().get())
-					: WeaponSkillUtil.control(player, this, hand, selected.skill().get(), selected.control());
-		}
-		if (triggers.containsKey(operation)) {
-			return true;
-		}
-		if (operation == ItemOperation.USE) {
-			if (attackDefinition() instanceof SkillAttackDefinition) {
-				return phase != ItemOperationPhase.PRESS || WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.SECONDARY);
-			}
-			if (attackDefinition() instanceof RangedAttackDefinition ranged && ranged.aiming()) {
-				if (phase == ItemOperationPhase.PRESS) {
-					player.startUsingItem(hand);
-					if (!WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.AIM)) {
-						player.stopUsingItem();
-						return false;
-					}
-				} else if (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL) {
-					player.stopUsingItem();
-					WeaponSkillUtil.controlEntry(player, this, hand, ItemSkills.AIM,
-							SkillControls.CANCEL);
-				}
-				return true;
-			}
-		}
-		if (phase == ItemOperationPhase.RELEASE || phase == ItemOperationPhase.CANCEL) {
-			return true;
-		}
-		if (attackDefinition() instanceof MeleeAttackDefinition) {
-			return false;
-		}
-		if (!canUse(player, player.getItemInHand(hand))) {
-			return false;
-		}
-		if (attackDefinition() instanceof RangedAttackDefinition ranged && ranged.aiming() && player.isUsingItem()) {
-			var state = player.getData(LcAttachmentTypes.WEAPON_USE);
-			var charge = state.get(hand);
-			if (charge.isEmpty() || !charge.get().ready(player.level().getGameTime())) {
-				return false;
-			}
-		}
-		return WeaponSkillUtil.castEntry(player, this, hand, ItemSkills.PRIMARY);
 	}
 
 	public static Boolean dynamicOperation(IEgoWeapon weapon, Player player, InteractionHand hand,
@@ -548,29 +383,10 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			return this;
 		}
 
-		public Function<Properties, EgoWeaponItem> factory() {
-			return factory(EgoWeaponItem::new);
-		}
+		private record Prepared(EgoWeaponDefinition definition, VirtueRequirements requirements,
+		                        WeaponDamageTypes types, EquipmentPending pending, Supplier<ItemSkills> skills) {}
 
-		public Function<Properties, EgoCrossbowItem> crossbowFactory() {
-			return assemble((properties, _) -> new EgoCrossbowItem(properties), EgoCrossbowItem::configure);
-		}
-
-		public Function<Properties, EgoWeaponItem> factory(
-				BiFunction<Properties, List<IWeaponComponent>, ? extends EgoWeaponItem> constructor) {
-			return assemble(constructor, (item, data) -> {
-				item.definition = data;
-				item.attackSkill = data.attackSkill();
-				item.aimSkill = data.aimSkill();
-				item.attackDefinition = data.attack();
-				item.triggers = data.triggers();
-				item.triggeredSkills = data.triggeredSkills();
-			});
-		}
-
-		private <T extends Item> Function<Properties, T> assemble(
-				BiFunction<Properties, List<IWeaponComponent>, ? extends T> constructor,
-				BiConsumer<T, EgoWeaponDefinition> configure) {
+		private Prepared prepare() {
 			if (level == null || requirements == null || types == null || !Float.isFinite(damage) || damage < 0
 					|| !Double.isFinite(speed) || speed <= 0) {
 				throw new IllegalStateException("Incomplete weapon: " + id);
@@ -583,7 +399,6 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 			var assembled = new ArrayList<>(components);
 			assembled.add(new AttackCadenceComponent(speed, delivery.remote()));
 			var immutable = List.copyOf(assembled);
-			var savedLevel = level;
 			var savedRequirements = requirements;
 			var savedTypes = types;
 			var savedPending = new EquipmentPending(pending);
@@ -610,6 +425,51 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 				}
 				return new ItemSkills(innate, List.of());
 			};
+			return new Prepared(new EgoWeaponDefinition(immutable, delivery, registeredSkill,
+					registeredAim, savedTriggers, savedTriggeredSkills), savedRequirements, savedTypes, savedPending, savedSkills);
+		}
+
+		public EgoWeaponDefinition attach(net.neoforged.neoforge.event.ModifyDefaultComponentsEvent event, Item item) {
+			var data = prepare();
+			event.modify(item, (patch, _, _) -> {
+				patch.set(LcDataComponents.VIRTUE_REQUIREMENTS.get(), data.requirements());
+				patch.set(LcDataComponents.WEAPON_DAMAGE_TYPES.get(), data.types());
+				patch.set(LcDataComponents.EQUIPMENT_PENDING.get(), data.pending());
+				patch.set(LcDataComponents.ITEM_SKILLS.get(), data.skills().get());
+				if (descriptionKey != null) {
+					patch.set(DataComponents.LORE, new ItemLore(List.of(Component.translatable(descriptionKey))));
+				}
+			});
+			return data.definition();
+		}
+
+		public Function<Properties, EgoWeaponItem> factory() {
+			return factory(EgoWeaponItem::new);
+		}
+
+		public Function<Properties, EgoCrossbowItem> crossbowFactory() {
+			return assemble((properties, _) -> new EgoCrossbowItem(properties), EgoCrossbowItem::configure);
+		}
+
+		public Function<Properties, EgoWeaponItem> factory(
+				BiFunction<Properties, List<IWeaponComponent>, ? extends EgoWeaponItem> constructor) {
+			return assemble(constructor, (item, data) -> {
+				item.definition = data;
+				item.attackSkill = data.attackSkill();
+				item.aimSkill = data.aimSkill();
+				item.attackDefinition = data.attack();
+				item.triggers = data.triggers();
+				item.triggeredSkills = data.triggeredSkills();
+			});
+		}
+
+		private <T extends Item> Function<Properties, T> assemble(
+				BiFunction<Properties, List<IWeaponComponent>, ? extends T> constructor,
+				BiConsumer<T, EgoWeaponDefinition> configure) {
+			var data = prepare();
+			var immutable = data.definition().components();
+			var delivery = data.definition().attack();
+			var savedLevel = level;
 			float savedDamage = damage;
 			double savedSpeed = speed;
 			var savedDescription = descriptionKey;
@@ -633,13 +493,12 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 									AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
 				}
 				var item = constructor.apply(DangerLevelUtil.withLevel(properties, savedLevel)
-						.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), savedRequirements)
-						.component(LcDataComponents.WEAPON_DAMAGE_TYPES.get(), savedTypes)
-						.component(LcDataComponents.EQUIPMENT_PENDING.get(), savedPending)
-						.component(LcDataComponents.ITEM_SKILLS.get(), savedSkills.get())
+						.component(LcDataComponents.VIRTUE_REQUIREMENTS.get(), data.requirements())
+						.component(LcDataComponents.WEAPON_DAMAGE_TYPES.get(), data.types())
+						.component(LcDataComponents.EQUIPMENT_PENDING.get(), data.pending())
+						.component(LcDataComponents.ITEM_SKILLS.get(), data.skills().get())
 						.attributes(attributes.build()), immutable);
-				configure.accept(item, new EgoWeaponDefinition(immutable, delivery, registeredSkill,
-						registeredAim, savedTriggers, savedTriggeredSkills));
+				configure.accept(item, data.definition());
 				return item;
 			};
 		}

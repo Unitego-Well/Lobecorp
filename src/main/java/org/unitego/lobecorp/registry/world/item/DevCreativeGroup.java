@@ -1,10 +1,10 @@
 package org.unitego.lobecorp.registry.world.item;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.registry.translation.CreativeTabTranslationKeys;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 /// 开发创造栏的按类型分组定义，新增测试武器/物品/方块时按类型自动归组。
 public enum DevCreativeGroup {
@@ -34,7 +34,7 @@ public enum DevCreativeGroup {
 
 	public static DevCreativeGroup classify(ItemStack stack) {
 		var item = stack.getItem();
-		if (item instanceof EgoWeaponItem) {
+		if (IEgoWeapon.provider(item) instanceof IEgoWeapon) {
 			return TEST_WEAPONS;
 		}
 		if (item instanceof BlockItem) {

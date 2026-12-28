@@ -71,8 +71,8 @@ public class WeaponSkillHintsHud extends AbstractHud {
 		if (skill != null && skill.logic() instanceof MultiStageSkill<?> sequence && sequence.stageCount() > 1) {
 			int total = sequence.stageCount();
 			var item = player.getItemInHand(hand).getItem();
-			var entry = item instanceof IEgoWeapon weapon ? WeaponSkillUtil.boundEntry(weapon, skill) : null;
-			var runtime = entry != null && item instanceof IEgoWeapon weapon
+			var entry = IEgoWeapon.provider(item) instanceof IEgoWeapon weapon ? WeaponSkillUtil.boundEntry(weapon, skill) : null;
+			var runtime = entry != null && IEgoWeapon.provider(item) instanceof IEgoWeapon weapon
 					? WeaponSkillUtil.activeEntry(player, weapon, hand, entry.id()) : null;
 			var stages = runtime == null
 					? Component.translatable(WeaponHintTranslationKeys.STAGE_COUNT, total)
@@ -116,7 +116,7 @@ public class WeaponSkillHintsHud extends AbstractHud {
 				var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
 				data.entries().forEach(entry -> entry.resolve(itemId).ifPresent(skill -> {
 					int cooldown = EntitySkillUtil.cooldownTicks(player, skill);
-					boolean primary = entry.id().equals(ItemSkills.PRIMARY) && stack.getItem() instanceof IEgoWeapon weapon
+					boolean primary = entry.id().equals(ItemSkills.PRIMARY) && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon
 							&& skill.definition() == weapon.attackSkill().definition();
 					if (skill.isBasicAttack() || primary
 							|| configuredCooldown(skill) <= 0 && cooldown <= 0) {
@@ -130,7 +130,7 @@ public class WeaponSkillHintsHud extends AbstractHud {
 				}));
 			}
 
-			if (showCombos && stack.getItem() instanceof IItemOperations item) {
+			if (showCombos && IItemOperations.source(stack.getItem()) instanceof IItemOperations item) {
 				for (var hint : item.hints(player, hand)) {
 					combos.merge(actionText(minecraft, player, hand, hint), hint.available(), Boolean::logicalOr);
 				}

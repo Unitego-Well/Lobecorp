@@ -46,14 +46,14 @@ public class ItemTagGenerator extends TagsProvider<Item> {
 
 	private void addArmorTags() {
 		var armor = tag(EquipmentItemTags.EGO_ARMOUR);
-		EgoArmorItems.SUITS.getEntries().forEach(entry -> armor.add(entry.getKey()));
+		EgoArmorItems.entries().forEach(entry -> armor.add(entry.getKey()));
 		tag(Tags.Items.ARMORS)
 				.addTag(EquipmentItemTags.EGO_ARMOUR);
 	}
 
 	private void addWeaponTags() {
 		var weapons = tag(EquipmentItemTags.EGO_WEAPON);
-		for (var weapon : EgoWeaponItems.REGISTER.getEntries()) {
+		for (var weapon : EgoWeaponItems.BUILDERS.keySet()) {
 			weapons.add(weapon.getKey());
 		}
 		for (var type : EgoWeaponType.values()) {

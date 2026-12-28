@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import net.minecraft.world.entity.player.Player;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -7,7 +8,6 @@ import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
 
 public class LifeForADaredevilSpecialSkill extends EntitySkill<Player> {
 	public LifeForADaredevilSpecialSkill(Properties properties) {
@@ -21,7 +21,7 @@ public class LifeForADaredevilSpecialSkill extends EntitySkill<Player> {
 
 	@Override
 	public boolean canUse(Player player, EntitySkillRuntime<Player> runtime) {
-		return player.getMainHandItem().getItem() instanceof EgoWeaponItem weapon
+		return IEgoWeapon.provider(player.getMainHandItem().getItem()) instanceof IEgoWeapon weapon
 				&& weapon.attackDefinition() instanceof SkillAttackDefinition component
 				&& component.owns(this) && weapon.canUse(player);
 	}

@@ -79,7 +79,7 @@ public class LcHeldWeaponAnimations {
 			return null;
 		}
 
-		return player.getItemInHand(hand).getItem() instanceof IEgoWeapon weapon
+		return IEgoWeapon.provider(player.getItemInHand(hand).getItem()) instanceof IEgoWeapon weapon
 				? weapon.component(WeaponHeldAnimations.class).orElse(null) : null;
 	}
 

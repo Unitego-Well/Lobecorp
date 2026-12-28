@@ -33,7 +33,7 @@ public class ItemInHandLayerMixin {
 		}
 
 		var bone = LcPlayerItemTransform.bone(arm);
-		if (stack.getItem() instanceof IEgoWeapon) {
+		if (IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon) {
 			var pose = avatar.getGeckolibData(LcDataTickets.PLAYER_COMPOSED_POSE);
 			var itemPose = pose == null ? null : pose.parts().get(bone);
 			if (itemPose != null) {

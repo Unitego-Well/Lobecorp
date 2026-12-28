@@ -51,7 +51,7 @@ public class MobEffectEvents {
 
 		var player = event.getEntity();
 		var stack = player.getMainHandItem();
-		if (!event.isCanceled() && !player.level().isClientSide() && stack.getItem() instanceof IEgoWeapon weapon) {
+		if (!event.isCanceled() && !player.level().isClientSide() && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon) {
 			if (!WeaponNativeAttack.active(player) && weapon instanceof IItemOperations operations
 					&& operations.operation(stack, ItemOperation.ATTACK, InteractionHand.MAIN_HAND) != null) {
 				event.setCanceled(true);

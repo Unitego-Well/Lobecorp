@@ -30,7 +30,7 @@ public class EgoWeaponEventUtil {
 		}
 
 		var stack = source.getWeaponItem();
-		return stack != null && stack.getItem() instanceof IEgoWeapon;
+		return stack != null && IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon;
 	}
 
 	public static void incoming(LivingIncomingDamageEvent event) {
@@ -41,7 +41,7 @@ public class EgoWeaponEventUtil {
 
 		var attacker = (LivingEntity) source.getEntity();
 		var stack = source.getWeaponItem();
-		var weapon = (IEgoWeapon) stack.getItem();
+		var weapon = IEgoWeapon.require(stack.getItem());
 		if (!weapon.canUse(attacker, stack)) {
 			event.setCanceled(true);
 			return;

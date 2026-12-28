@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.integration;
 
+import net.minecraft.world.item.CrossbowItem;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import com.google.common.util.concurrent.Uninterruptibles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -69,7 +71,6 @@ import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.StandInAppearance;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoCrossbowItem;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 import org.unitego.lobecorp.world.containment.data.SpecimenData;
@@ -839,7 +840,7 @@ class HeadlessRuntimeIntegrationTest {
 		try {
 			var weapon = EgoWeaponItems.STANDARD_TRAINING_EGO.get();
 			float rationality = LcDamageUtil.getRationality(target);
-			assertTrue(EgoWeaponUtil.damage(attacker, target, weapon,
+			assertTrue(EgoWeaponUtil.damage(attacker, target, IEgoWeapon.require(weapon),
 					HandAttackAttributeUtil.damage(attacker, InteractionHand.MAIN_HAND), false));
 			return rationality - LcDamageUtil.getRationality(target);
 		} finally {
@@ -854,7 +855,7 @@ class HeadlessRuntimeIntegrationTest {
 			attacker.setItemSlot(EquipmentSlot.MAINHAND, stack);
 			server.tick(1);
 			stack.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW))));
-			var crossbow = assertInstanceOf(EgoCrossbowItem.class, stack.getItem());
+			var crossbow = assertInstanceOf(CrossbowItem.class, stack.getItem());
 			crossbow.performShooting(level, attacker, InteractionHand.MAIN_HAND, stack, 3.15F, 0, target);
 			for (int tick = 0; tick < 8 && target.getHealth() == target.getMaxHealth(); tick++) {
 				server.tick(1);

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Holder;
@@ -30,7 +31,6 @@ import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 
@@ -57,10 +57,10 @@ public class EgoEquipmentTooltipEvents {
 				.map(level -> Component.literal(level.name()).withColor(level.rgb()))
 				.orElse(null);
 		var item = stack.getItem();
-		var supportsDetails = item instanceof EgoCurioItem || item instanceof IEgoWeapon
-				|| item instanceof EgoArmorSuitItem;
+		var supportsDetails = item instanceof EgoCurioItem || IEgoWeapon.provider(item) instanceof IEgoWeapon
+				|| EgoArmorItems.suit(stack) != null;
 		if (supportsDetails && ItemTooltipKeyMappings.detailed()) {
-			var details = item instanceof EgoArmorSuitItem suit ? armorSuitLines(stack, suit) : skillLines(stack);
+			var details = EgoArmorItems.suit(stack) != null ? armorSuitLines(stack, EgoArmorItems.suit(stack)) : skillLines(stack);
 			ItemTooltipComposer.detailed(tooltip, tooltip.getFirst(), danger, details,
 					requirementsLines(stack, event.getEntity(), false));
 		} else {
@@ -75,7 +75,7 @@ public class EgoEquipmentTooltipEvents {
 		}
 	}
 
-	private static List<Component> armorSuitLines(ItemStack stack, EgoArmorSuitItem suit) {
+	private static List<Component> armorSuitLines(ItemStack stack, EgoArmorItems.Suit suit) {
 		var lines = new ArrayList<Component>();
 		var totals = new LinkedHashMap<Holder<Attribute>, AttributeModifier>();
 		for (var entry : suit.resolveNativeModifiers(stack).modifiers()) {

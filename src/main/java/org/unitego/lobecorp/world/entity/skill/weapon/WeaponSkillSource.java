@@ -17,7 +17,7 @@ public record WeaponSkillSource(IEgoWeapon weapon, InteractionHand hand, ItemSta
 
 	public boolean valid(Player player) {
 		var current = player.getItemInHand(hand);
-		return player.isAlive() && ItemHands.canUse(player, hand) && current.getItem() == weapon && !current.isEmpty()
+		return player.isAlive() && ItemHands.canUse(player, hand) && current.getItem() == weapon.asItem() && !current.isEmpty()
 				&& (identity != null ? identity.equals(current.get(LcDataComponents.WEAPON_SOURCE_ID))
 				: current == stack) && weapon.canUse(player, current);
 	}

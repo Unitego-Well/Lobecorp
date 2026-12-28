@@ -21,7 +21,7 @@ public abstract class AimedWeaponSkill extends EntitySkill<Player> {
 	}
 
 	public static boolean usesAimControls(ItemStack stack) {
-		return stack.getItem() instanceof IEgoWeapon weapon
+		return IEgoWeapon.provider(stack.getItem()) instanceof IEgoWeapon weapon
 				&& weapon.equipment().aimSkill().get().logic() instanceof AimedWeaponSkill;
 	}
 

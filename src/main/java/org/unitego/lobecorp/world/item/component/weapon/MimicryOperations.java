@@ -7,7 +7,7 @@ import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationBinding;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
@@ -19,7 +19,7 @@ public class MimicryOperations implements IWeaponOperations {
 	}
 
 	@Override
-	public boolean perform(EgoWeaponItem weapon, Player player, InteractionHand hand, ItemOperation operation,
+	public boolean perform(IEgoWeapon weapon, Player player, InteractionHand hand, ItemOperation operation,
 	                       ItemOperationPhase phase) {
 		if (player.level().isClientSide()) {
 			return true;

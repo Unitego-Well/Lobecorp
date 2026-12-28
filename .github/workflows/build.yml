@@ -58,11 +58,11 @@ jobs:
               exit 1
             fi
           }
-          checkout_module SeedOfLight 8d3d8783dbdd0c5c56f338614f27fbfeabd84eae
-          checkout_module EGO-Abnormalities 78dc11320d596c5323a06b079fda796828c67e0c
-          checkout_module EGO-Curios 99ed9dc8749e3666a582a9a553a60ed0eb855c37
-          checkout_module EGO-Equipment d1c6b873b64fa080df95e21694c6f41673c09e96
-          checkout_module Containment 837d5d8611a1fa0f23411ba04d5920b4e1d5abb0
+          checkout_module SeedOfLight ff64c4871214a56b65a3286743dfe3ac482b8a86
+          checkout_module EGO-Abnormalities e38cf8150d5653707f87646df3395960557e8e5c
+          checkout_module EGO-Curios a1264ee4300a81323b353442e7b45c7d4328094c
+          checkout_module EGO-Equipment a669a8bf73a2fa0060a2d7453fe6031a2371ea58
+          checkout_module Containment cb3e719eddfa0539be5873b3e341b5751b840fd0
 
       - name: Setup JDK 25
         if: steps.changes.outputs.docs_only != 'true'

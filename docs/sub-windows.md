@@ -1,8 +1,8 @@
 # 客户端副窗口
 
-独立版通用框架位于光之种的 `org.unitego.seedoflight.api.client.window`，使用方法见该仓 `docs/rendering.md`。首次实际越界时才检查原生后端。同装旧宿主时，光之种图层只走窗内合成，避免创建第二个桌面副窗。独立异想体已通过 `QueenCalloutPlayback` 接入该框架，同装旧宿主时由旧宿主独占女皇台词。独立与整合均在 `ego_abnormalities-client.toml` 设置 `queenCalloutPlacement`，沿用下文的 `FREE` 与 `FIT` 布局。字形使用原版字体与八向描边，按需缓存模板。下文的源码链接、着色器和预热流程对应旧宿主。
+通用窗口由光之种统一管理。整合端加载女皇台词时在渲染线程调用 `SubWindowManager.prepareBackend()`。仅在尚未进入世界且没有已开图层时尝试预检，首次越界和预检共用检查状态。
 
-入口为 `org.unitego.lobecorp.api.client.window.SubWindow`。每个句柄代表一个逻辑图层；全客户端最多共用一个原生透明副窗。仅在物理客户端的渲染线程使用。功能结束、界面关闭或所属世界卸载时调用 `close()`。框架不修改玩家的全屏设置或系统任务栏。
+入口为 `org.unitego.seedoflight.api.client.window.SubWindow`。每个句柄代表一个逻辑图层；全客户端最多共用一个原生透明副窗。仅在物理客户端的渲染线程使用。功能结束、界面关闭或所属世界卸载时调用 `close()`。框架不修改玩家的全屏设置或系统任务栏。
 
 ```java
 SubWindow panel = SubWindow.open(SubWindowOptions.gui(24, 24, 120, 60), context -> {
@@ -15,17 +15,17 @@ SubWindow panel = SubWindow.open(SubWindowOptions.gui(24, 24, 120, 60), context 
 
 ## 共享图层
 
-[管理器](../src/main/java/org/unitego/lobecorp/client/window/SubWindowManager.java)按 `order` 从小到大绘制，同序按创建先后。`SubWindow.open` 使用第 0 层，保留独立纹理和原回调，适合小面板。`SubWindow.layer(order, options, content)` 直接提交[分层绘制](../src/main/java/org/unitego/lobecorp/api/client/window/SubWindowLayer.java)，适合文字等稀疏内容。
+光之种的管理器按 `order` 从小到大绘制，同序按创建先后。`SubWindow.open` 使用第 0 层，保留独立纹理和原回调，适合小面板。`SubWindow.layer(order, options, content)` 直接提交[分层绘制](../src/main/java/org/unitego/lobecorp/api/client/window/SubWindowLayer.java)，适合文字等稀疏内容。
 
 1. `prepare(frame, game, canvas)` 每帧最多一次。`game` 是主帧缓冲矩形；`canvas` 是允许绘制的区域。坐标以游戏内容区左上角为原点，单位为物理像素。默认按图层配置确定画布；`extendToWorkArea()` 返回 `true` 时，画布改用主窗与所选显示器工作区的外接矩形。不能使用原生输出时该画布只含主窗。返回可见越界内容的包围矩形；没有越界返回 `WindowRect.EMPTY`。实际副窗仍按内容分配并裁到工作区。
 2. `draw(target, viewport, overflow)` 先画窗内部分，再按需画共享窗外部分。视口位置可能为负。必须使用传入的视口建立投影，不清空目标，不在绘制阶段推进动画。窗内内容每帧重绘，`changed()` 返回 `false` 且布局未变时复用上次窗外画面。
-3. [共享副窗](../src/main/java/org/unitego/lobecorp/client/window/SharedOverlay.java)合并越界区域。初配按 64 个桌面单位取整，原尺寸能容纳时优先平移；只有不足的轴扩容，按旧尺寸的 25% 预留增长空间，预留增量最多 192 个桌面单位，且不得超出工作区。明显空闲后再延迟缩小。使用无深度颜色目标，每帧最多呈现一次，只复制主窗外侧的色带。无越界时立即隐藏，闲置 5 秒后销毁；最后一个图层关闭时立即释放。
-4. 在 Windows 原生 OpenGL 环境，[Win32Drawable](../src/main/java/org/unitego/lobecorp/client/window/Win32Drawable.java)复用游戏的 WGL 上下文，在同一线程切换绘制目标，呈现后恢复主窗口设备上下文、读写帧缓冲、颜色写入、裁剪和 sRGB 状态。窗口化且无世界和活动图层时，首次资源加载用一个隐藏的 1×1 工具窗检查双缓冲、Alpha 和换帧间隔隔离，随即销毁；不会保留预建业务窗。检查不通过时回退到 GLFW 共享上下文与双向 GPU 同步。常规播放没有 CPU 像素回读。
+3. 光之种的共享副窗合并越界区域。初配按 64 个桌面单位取整，原尺寸能容纳时优先平移；只有不足的轴扩容，按旧尺寸的 25% 预留增长空间，预留增量最多 192 个桌面单位，且不得超出工作区。明显空闲后再延迟缩小。使用无深度颜色目标，每帧最多呈现一次，只复制主窗外侧的色带。无越界时立即隐藏，闲置 5 秒后销毁；最后一个图层关闭时立即释放。
+4. 在 Windows 原生 OpenGL 环境，光之种的Win32Drawable复用游戏的 WGL 上下文，在同一线程切换绘制目标，呈现后恢复主窗口设备上下文、读写帧缓冲、颜色写入、裁剪和 sRGB 状态。窗口化且无世界和活动图层时，首次资源加载用一个隐藏的 1×1 工具窗检查双缓冲、Alpha 和换帧间隔隔离，随即销毁；不会保留预建业务窗。检查不通过时回退到 GLFW 共享上下文与双向 GPU 同步。常规播放没有 CPU 像素回读。
 
 ## 坐标和绘制
 
 - `SubWindowOptions.gui` 相对游戏内容区左上角，以 GUI 单位定位；`desktop` 使用 GLFW 绝对桌面坐标，可为负。共享窗固定透明、鼠标穿透。Windows 上它是游戏拥有的不激活工具窗，不全局置顶。关闭 `floating` 或 `mousePassthrough` 的图层只走窗内合成，不提供输入路由。
-- 以与主窗相交面积最大的显示器工作区为界，四边额外内收一个桌面单位。`Window.onMove` 通过[客户端回调](../src/main/java/org/unitego/lobecorp/mixin/minecraft/client/SubWindowPositionMixin.java)立即平移纯 `gui` 输出。移动后会越过工作区或混有 `desktop` 内容时先隐藏，再按下一帧坐标和 DPI 校准。
+- 以与主窗相交面积最大的显示器工作区为界，四边额外内收一个桌面单位。`Window.onMove` 通过光之种的客户端回调立即平移纯 `gui` 输出。移动后会越过工作区或混有 `desktop` 内容时先隐藏，再按下一帧坐标和 DPI 校准。
 - 每个活动窗口在 `RenderFrameEvent.Post` 至多收到一次回调。同帧共享 `frame()`（序号、单调时钟纳秒值、游戏插值、GUI 比例）。业务逻辑不要用调用次数推进；失焦及最小化期间没有回调，单调时钟仍会前进。
 - `context.target()` 是本次回调借用的离屏目标，使用它的实际像素宽高和颜色、深度视图提交自定义渲染通道。不要缓存、销毁或自行切换 GL 上下文。透明颜色使用预乘 Alpha，例如半透明红色为 `0x80800000`。回调需自行恢复其改变的渲染状态。不要直接绘制到 Minecraft 主目标。
 - 最大化、覆盖工作区、独占全屏及不支持桌面定位时，只在游戏内显示。原生创建或呈现失败时保留窗内部分，下一帧使用窗内画布，5 秒后可重试。`NATIVE` 表示该层参与共享窗外输出，不表示它拥有独立窗口。

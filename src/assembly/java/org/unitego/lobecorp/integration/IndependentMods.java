@@ -2,9 +2,6 @@ package org.unitego.lobecorp.integration;
 
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,52 +9,16 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
-import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Blueprint;
-import org.unitego.lobecorp.world.containment.AbnormalityDefinition.Ingredient;
-import org.unitego.lobecorp.world.containment.WorkType;
-import org.unitego.lobecorp.world.containment.data.FacilityResearch;
 import org.unitego.seedoflight.api.animation.MuzzleSpray;
 import org.unitego.seedoflight.api.combat.CombatResources;
-import org.unitego.seedoflight.api.combat.Remains;
 import org.unitego.seedoflight.api.combat.CombatTargeting;
 import org.unitego.seedoflight.api.combat.EquipmentDamageEvent;
-import org.unitego.seedoflight.api.containment.QueryBlueprintsEvent;
-import org.unitego.seedoflight.api.containment.WorkCompletedEvent;
-import org.unitego.seedoflight.api.containment.WorkContext;
 
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.Consumer;
 import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 import org.unitego.seedoflight.api.horde.HordeFormation;
 
 public final class IndependentMods extends ModContributions {
-	@Override
-	public void reward(ServerLevel level, LivingEntity worker, UUID supervisor, Identifier species,
-	                   WorkType type, int positive, int boxes, Consumer<ItemStack> output) {
-		var workType = Lobecorp.id(type.name().toLowerCase(Locale.ROOT));
-		WorkCompletedEvent.post(new WorkContext(level, worker, supervisor, species, workType, positive, boxes), output);
-	}
-
-	@Override
-	public Map<Identifier, Blueprint> recipes(ServerLevel level, Identifier species, AbnormalityDefinition definition,
-	                                         FacilityResearch research) {
-		var unlocked = new LinkedHashMap<Identifier, Blueprint>();
-		QueryBlueprintsEvent.lookup(level.getServer(), species).forEach((id, recipe) -> {
-			if (!recipe.stage().map(research.archiveStages()::contains).orElseGet(() ->
-					research.blueprints().contains(id) || research.canManufacture(definition, id))) return;
-			var ingredients = recipe.ingredients().stream().map(material -> new Ingredient(
-					() -> BuiltInRegistries.ITEM.getOptional(material.item()).orElseThrow(), material.count())).toList();
-			unlocked.put(id, new Blueprint(recipe.energy(), ingredients,
-					() -> BuiltInRegistries.ITEM.getOptional(recipe.output()).orElseThrow()));
-		});
-		return unlocked;
-	}
-
 	@Override
 	public List<Vec3> muzzleVelocities(Vec3 axis, RandomSource random) {
 		return MuzzleSpray.velocities(axis, random);
@@ -82,11 +43,6 @@ public final class IndependentMods extends ModContributions {
 	@Override
 	public double groundSpeed(float speed, double friction) {
 		return HordeSamplingUtil.groundSpeed(speed, friction);
-	}
-
-	@Override
-	public boolean restingRemains(LivingEntity body) {
-		return Remains.resting(body);
 	}
 
 	@Override

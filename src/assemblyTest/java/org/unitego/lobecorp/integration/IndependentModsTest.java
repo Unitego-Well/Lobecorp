@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.seedoflight.api.combat.Remains;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import java.util.Set;
 import java.util.EnumSet;
@@ -210,12 +211,11 @@ class IndependentModsTest {
 
 	@Test
 	void integratedRemainsWakeUpWhenTheyStartMoving() {
-		var bridge = ModContributions.active();
 		var body = mock(LivingEntity.class);
 		body.tickCount = 2;
 		when(body.isAlive()).thenReturn(true);
 		when(body.getDeltaMovement()).thenReturn(new Vec3(0.2, 0, 0));
-		assertFalse(bridge.restingRemains(body));
+		assertFalse(Remains.resting(body));
 	}
 
 	@Test

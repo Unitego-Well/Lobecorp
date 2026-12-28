@@ -22,7 +22,7 @@
 
 - `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。
 - `./tools/VerifyIndependentMods.ps1 -Suite Peers -Offline` 单独运行双人专用服回归，不在 `All` 中执行。须先接受 Minecraft EULA 并授权隔离服务器和隐藏客户端。Windows PowerShell 7 下以 `JAVA_HOME` 指定 JDK 25。脚本在收容工程的 `build/server-smoke` 下为最小与完整组合分别准备专用服和两个隐藏客户端，检查仅监听本机、独立班次、员工名单与退出。未使用在线服务或正式存档。
-- 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
+- 五个模块均为整合端必需依赖。源码构建使用同级正式工程，缺少源码时须提供匹配版本制品。主仓不注册分仓物品、设施、遗骸和考验实体。
 
 ## 当前设施与世界边界
 
@@ -34,17 +34,17 @@
 
 ## 整合调用与独立运行
 
-整合项目的 `ModContributions` 固定使用 `IndependentMods`。光之种统一提供战斗数据类型、阵营判定、共享目标、固定防御计算和枪口速度采样。整合端保留等级、套装、模型锚点和受击记忆生命周期。业务仓库通过光之种约定交换事实，不在彼此的类路径中解析内部类。
+主仓的 `ModContributions` 使用 `IndependentMods` 对接光之种的战斗、阵营、队形和枪口速度采样接口。后巷维度、入口、深夜清扫编排与虚拟弹道由主仓维护。套装主槽和生效判定由装备维护。
 
 | 整合调用方 | 光之种公共入口 | 归属 |
 |---|---|---|
-| `CombatUtil`、`LcDamageContext` | `CombatTargeting`、`CombatResources.mitigate` | 光之种判断盟友、友伤、同组目标及抗性和固定防御。整合项目保留套装、危险等级与受击记忆的原生命周期 |
-| `HordeCommand`、`EncounterCommand`、`SweeperAi`、`HordePresenceUtil`、`HordeInstance` | `HordeSamplingUtil`、`HordeFormation` | 共用折点、地面速度、走廊边界和潮头潮尾站程。事件所有权由当前运行路径决定 |
+| `CombatUtil`、`LcDamageContext` | `CombatTargeting`、`CombatResources` | 光之种维护资源余额、恢复时钟、破碎状态与抗性。整合端通过 `ResourceLifecycle` 写入共享余额并派发变更，保留技能打断和灵魂补偿的来源 |
+| `HordeCommand`、`EncounterCommand`、`HordePresenceUtil`、`HordeInstance` | `HordeSamplingUtil`、`HordeFormation` | 共用折点、地面速度、走廊边界和潮头潮尾站程。事件所有权由当前运行路径决定 |
 | `SolemnMuzzleParticles` | `MuzzleSpray.velocities` | 共用喷射方向。整合端使用枪口和枪膛定位点，独立装备按射击手和朝向定位 |
 | `DevelopmentLog` | `DevelopmentLog.enabled` | 由光之种统一注册 `/seed_of_light debug`。技能、动画、附着三类日志只在开发进程生效 |
-| 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。整合端负责把旧工作、研发及伤害入口接入这些事件 |
+| 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。工作与研发台统一在收容结算，主仓武器修正使用公共事件 |
 
-独立收容通过 `CommandSkills.Lookup` 为监守者提供音爆指令，通过 `RemainsRenderer.registerModel` 为清道夫注册专属倒卧网格、贴图和发光遮罩。整合端 `EntityCorpse` 通过 `ModContributions.restingRemains` 调用光之种的静止判定。实体类型、战区保护和重组归属由业务模块维护。指挥令牌、可用性、距离和目标检查留在服务端。
+收容注册 K 键指挥界面，统一管理编队、技能、清道夫与遗骸模型。主仓从活动镜头同步观察位置供远程区块和虚拟弹道使用，退出即关闭观察。普通遗骸通过 `Remains.Captured` 复制浪潮归属。外部浪潮清道夫通过 `SweeperHorde.captured` 复制归属，由收容按事件、成员和生命序号去重。拒收重试不得把期限延长到死亡后 200 刻以外，战区保护可延后实际清理。
 
 
 ## 数据包和 Java API
@@ -61,11 +61,11 @@
 | `CombatResources.prepare` | 生成一次性 CombatHit。近战使用 applyTo，直接攻击使用 hurt，同一伤害容器进入 Pre 后才扣盾和资源 |
 | `WorkModifiersEvent`、`ResourceDamageEvent` | 按会话修正工作速度与成功率，在扣除理智或灵魂前修正数值 |
 | `EmployeeEquipmentEvent` | 主管潜行与员工交互时由安装的装备提供者处理整甲交换 |
-| `FacilityService.find(server)` | 获取独立设施服务；收容未安装或旧工程在场时返回空，避免重复写账 |
+| `FacilityService.find(server)` | 收容提供站点服务。可选调用方未安装收容时得到空值，整合服要求收容在场 |
 | `GatherWorkRewardsEvent` | 按 ID 注册 `WorkReward` 或 `Handler`；后者可检查工作实体、维度、类型及结算结果，自定义物品栈 |
 | `WorkCompletedEvent.post` | 工作成功且结算完成后调用，投递由工作发起方负责，不为中途离开或重复结算发奖 |
 | `GatherBlueprintsEvent` | 注册 `ResearchBlueprint`，声明能量、材料、产物、解锁档案阶段 |
-| `QueryBlueprintsEvent.lookup` | 获取服务端当前蓝图快照；[研发台展示](../../src/main/java/org/unitego/lobecorp/network/containment/StationRows.java)和[实际制作](../../src/main/java/org/unitego/lobecorp/world/containment/room/FacilityStations.java)共同通过 `availableBlueprints` 查询 |
+| `QueryBlueprintsEvent.lookup` | 收容研发台使用服务端蓝图快照，按档案阶段、材料和能源判定能否制作 |
 
 `data/ego_abnormalities/containment/work_rewards/der_freischutz.json` 替换对应默认工作礼物，`chance` 为零时关闭同 ID 的 Java 规则。`work_type` 可省略。每个池按剩余有效条目的权重抽取一个，`count` 不能超过物品的堆叠上限。
 
@@ -83,7 +83,7 @@
 ```json
 {
   "abnormality": "ego_abnormalities:der_freischutz",
-  "output": "lobecorp:magic_bullet_weapon",
+  "output": "ego_equipment:magic_bullet_weapon",
   "energy": 48,
   "ingredients": [{"item": "minecraft:copper_ingot", "count": 8}],
   "stage": "ego_abnormalities:der_freischutz/escape_weapons"

@@ -15,6 +15,7 @@ import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.ObjDoubleConsumer;
 
 /// 可用于任意持有四德属性的生物，属性同步与持久化由引擎负责。
@@ -95,18 +96,28 @@ public class VirtueUtil {
 	}
 
 	/// 只读该四德的固定加成，未同步的属性按服务端同一条派生规则还原。
-	public static void visitBonuses(LivingEntity entity, VirtueType type, ObjDoubleConsumer<Holder<Attribute>> consumer) {
+	public static void visitBonuses(LivingEntity entity, VirtueType type, Consumer<Bonus> consumer) {
 		var id = modifierId(type);
 		forEachBonus(type, points(entity, type), (attribute, amount) -> {
 			var instance = entity.getAttribute(attribute);
 			if (instance == null) return;
 			if (entity.level().isClientSide() && !attribute.value().isClientSyncable()) {
-				consumer.accept(attribute, amount);
+				consumer.accept(new Bonus(attribute, amount, 0, 0, false));
 				return;
 			}
 
 			var modifier = instance.getModifier(id);
-			consumer.accept(attribute, modifier == null ? 0 : modifier.amount());
+			double current = instance.getValue();
+			if (modifier == null) {
+				consumer.accept(new Bonus(attribute, 0, current, current, true));
+				return;
+			}
+
+			// 只修改副本，保留其他来源、原版运算顺序和属性上下限。
+			var before = new AttributeInstance(attribute, ignored -> {});
+			before.replaceFrom(instance);
+			before.removeModifier(id);
+			consumer.accept(new Bonus(attribute, modifier.amount(), before.getValue(), current, true));
 		});
 	}
 
@@ -147,4 +158,7 @@ public class VirtueUtil {
 			instance.addOrUpdateTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
 		}
 	}
+
+	/// 原始修饰值与移除此四德前后的属性值。不同步时只有原始修饰值可用。
+	public record Bonus(Holder<Attribute> attribute, double amount, double before, double current, boolean synced) {}
 }

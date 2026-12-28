@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForgeMod;
+import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
@@ -29,7 +31,8 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 
-import java.text.DecimalFormat;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,6 +42,8 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 	private static final Identifier TEXTURE = Lobecorp.id("textures/gui/player_attribute_v2.png");
 	private static final List<VirtueType> TYPES = List.of(VirtueType.values());
 	private final Player player;
+	private boolean leftShift;
+	private boolean rightShift;
 
 	private PlayerAttributeScreen(Player player) {
 		super(player.inventoryMenu, player.getInventory(), Component.literal("LV"));
@@ -120,29 +125,92 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		}
 	}
 
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		trackShift(event.key(), true);
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent event) {
+		trackShift(event.key(), false);
+		return super.keyReleased(event);
+	}
+
+	private void trackShift(int key, boolean down) {
+		if (key == GLFW.GLFW_KEY_LEFT_SHIFT) {
+			leftShift = down;
+		}
+
+		if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+			rightShift = down;
+		}
+	}
+
 	private List<FormattedCharSequence> virtueDetails(VirtueType type) {
 		var lines = new ArrayList<FormattedCharSequence>();
-		var number = new DecimalFormat("0.######");
-		var signed = new DecimalFormat("+0.######;-0.######");
-		double base = Virtues.basePoints(player, type);
-		double points = Virtues.points(player, type);
+		boolean detailed = leftShift || rightShift || minecraft.hasShiftDown();
 		int limit = width - 32;
 		var title = Component.translatable(type.attribute().value().getDescriptionId())
 				.append(" " + Virtues.rating(player, type)).withStyle(ChatFormatting.GOLD);
 		lines.addAll(font.split(title, limit));
-		var summary = Component.literal(number.format(base) + " " + signed.format(points - base) + " = " + number.format(points));
-		lines.addAll(font.split(summary, limit));
-		VirtueUtil.visitBonuses(player, type, (attribute, amount) -> {
-			var name = Component.translatable(attribute.value().getDescriptionId()).withStyle(ChatFormatting.GRAY);
-			var value = Component.literal(" " + signed.format(amount) + unit(attribute)).withStyle(bonusColor(amount));
-			lines.addAll(font.split(name.append(value), limit));
+		lines.addAll(font.split(equation(Virtues.basePoints(player, type), Virtues.points(player, type), ""), limit));
+		VirtueUtil.visitBonuses(player, type, bonus -> {
+			var name = Component.translatable(bonus.attribute().value().getDescriptionId()).withStyle(ChatFormatting.GRAY);
+			lines.addAll(font.split(name.append(" ").append(bonusValue(bonus, detailed)), limit));
 		});
+		var hint = Component.literal("[Shift] ").append(Component.translatable("selectWorld.experimental.details"))
+				.withStyle(detailed ? ChatFormatting.YELLOW : ChatFormatting.GRAY);
+		lines.addAll(font.split(hint, limit));
 		return lines;
 	}
 
-	private static ChatFormatting bonusColor(double amount) {
-		if (amount == 0) return ChatFormatting.WHITE;
-		return amount > 0 ? ChatFormatting.AQUA : ChatFormatting.RED;
+	private static Component bonusValue(VirtueUtil.Bonus bonus, boolean detailed) {
+		var attribute = bonus.attribute();
+		if (!bonus.synced() || detailed && bonus.amount() != 0) {
+			return signed(decimal(bonus.amount()), unit(attribute));
+		}
+
+		double before = bonus.before();
+		double current = bonus.current();
+		if (detailed || attribute.equals(LcAttributes.WORK_SUCCESS_RATE) || attribute.equals(LcAttributes.WORK_SPEED)) {
+			return equation(before, current, unit(attribute));
+		}
+
+		if (attribute.equals(Attributes.BLOCK_BREAK_SPEED) || attribute.equals(NeoForgeMod.SWIM_SPEED)) {
+			return equation(before * 100, current * 100, "%");
+		}
+
+		// 固定量按该德性生效前的数值归一化，零基准不构造相对增幅。
+		if (before > 0) return equation(100, current / before * 100, "%");
+		return equation(before, current, unit(attribute));
+	}
+
+	private static Component equation(double before, double current, String unit) {
+		var start = decimal(before);
+		var end = decimal(current);
+		var delta = end.subtract(start);
+		var result = Component.literal(end.toPlainString() + unit).withStyle(ChatFormatting.WHITE);
+		if (delta.signum() == 0) return result;
+
+		return Component.literal(start.toPlainString() + unit + " ").withStyle(ChatFormatting.WHITE)
+				.append(signed(delta, unit))
+				.append(Component.literal(" = ").withStyle(ChatFormatting.GRAY))
+				.append(result);
+	}
+
+	private static Component signed(BigDecimal amount, String unit) {
+		int sign = amount.signum();
+		if (sign == 0) return Component.literal("0" + unit).withStyle(ChatFormatting.WHITE);
+
+		var value = Component.literal(amount.abs().stripTrailingZeros().toPlainString() + unit)
+				.withStyle(sign > 0 ? ChatFormatting.AQUA : ChatFormatting.RED);
+		return Component.literal(sign > 0 ? "+ " : "− ").withStyle(ChatFormatting.GRAY).append(value);
+	}
+
+	/// 先统一显示精度再相减，防止等式两侧独立舍入产生差异。
+	private static BigDecimal decimal(double value) {
+		return BigDecimal.valueOf(value).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros();
 	}
 
 	/// 倍率属性的 ADD_VALUE 增加倍率本身，工作成功率按百分点相加。

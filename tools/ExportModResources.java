@@ -8,7 +8,9 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 public final class ExportModResources {
@@ -459,6 +461,7 @@ public final class ExportModResources {
 		entries.addProperty("station.containment.unlock_species", chinese ? "解锁 %s 的下一阶段（%s 研究点）" : "Unlock next stage for %s (%s research points)");
 		entries.addProperty("station.containment.disclosed", chinese ? "已公开档案 · %s" : "Disclosed archive · %s");
 		encounterLanguage(entries, source, chinese);
+		appendOwnedLanguage(owner, locale, entries);
 		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
 	}
 
@@ -501,7 +504,22 @@ public final class ExportModResources {
 			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
 					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
 		}
+		if (namespace.equals("seed_of_light") || namespace.equals("ego_equipment")) {
+			appendOwnedLanguage(owner, locale, result);
+		}
 		write(owner.resolve("assets").resolve(namespace).resolve("lang").resolve(locale + ".json"), result);
+	}
+
+	private static void appendOwnedLanguage(Path owner, String locale, JsonObject entries) throws IOException {
+		var source = Path.of("..").resolve(owner.getFileName()).resolve("src/lang").resolve(locale + ".properties");
+		var translations = new Properties();
+		try (var reader = Files.newBufferedReader(source)) {
+			translations.load(reader);
+		}
+		for (var key : new TreeSet<>(translations.stringPropertyNames())) {
+			if (entries.has(key)) throw new IllegalStateException("Duplicate translation " + key + " in " + source);
+			entries.addProperty(key, translations.getProperty(key));
+		}
 	}
 
 	private static JsonObject read(Path file) throws IOException {

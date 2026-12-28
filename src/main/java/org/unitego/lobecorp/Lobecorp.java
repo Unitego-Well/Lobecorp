@@ -68,7 +68,7 @@ public class Lobecorp {
 		LcMemoryModuleTypes.init(iEventBus);
 		LcSensorTypes.init(iEventBus);
 		LcMobEffects.init(iEventBus);
-		EgoEquipmentEffects.init(iEventBus);
+		EgoEquipmentEffects.init();
 		LcParticleTypes.init(iEventBus);
 		LcSoundEvents.init(iEventBus);
 		LcEntityDataSerializers.init(iEventBus);

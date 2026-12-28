@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -28,7 +29,6 @@ import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.entity.projectile.LoveAndHateStar;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.MultiStageBasicSkill;
@@ -170,12 +170,12 @@ public class LoveAndHateAttack {
 		double side = bounds.getXsize() * (arm == HumanoidArm.LEFT ? 0.5 : -0.5);
 		var origin = bounds.getCenter().add(new Vec3(side, 0, 0).yRot(-yaw * Mth.DEG_TO_RAD));
 		float pitch = EntityFacingUtil.headPitch(player);
-		LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount,
+		MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, Vec3.directionFromRotation(pitch, yaw), amount,
 				resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
 		if (playback.motion == Motion.SPECIAL) {
-			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch - STAR_SPREAD_DEGREES, yaw), amount,
+			MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, Vec3.directionFromRotation(pitch - STAR_SPREAD_DEGREES, yaw), amount,
 					resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
-			LoveAndHateStar.fire(level, player, origin, Vec3.directionFromRotation(pitch + STAR_SPREAD_DEGREES, yaw), amount,
+			MagicStarVirtualEntity.fireLoveAndHate(level, player, origin, Vec3.directionFromRotation(pitch + STAR_SPREAD_DEGREES, yaw), amount,
 					resolveStarColor(source.stack().get(LcDataComponents.WEAPON_DAMAGE_TYPES), player.getRandom()), source.stack());
 		}
 	}

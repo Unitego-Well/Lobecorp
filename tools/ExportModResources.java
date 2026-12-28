@@ -70,8 +70,8 @@ public final class ExportModResources {
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.ego_equipment.")
 					|| key.equals("tag.item.ego_equipment.weapon_type.crossbow")
-					|| key.equals("entity.lobecorp.love_and_hate_star")
-					|| key.startsWith("effect.lobecorp.ego_"));
+					|| key.equals("entity.ego_equipment.love_and_hate_star")
+					|| key.startsWith("effect.ego_equipment.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.ego_abnormalities.the_queen_of_hatred.")
 					|| key.matches("entity\\.ego_abnormalities\\.magic_(normal|homing|burst)_star")
 					|| key.equals("tag.entity_type.lobecorp.boss")

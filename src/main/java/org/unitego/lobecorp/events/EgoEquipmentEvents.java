@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.lobecorp.api.item.ItemHands;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.world.entity.LivingEntity;
+import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import net.minecraft.world.InteractionHand;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
@@ -18,6 +22,18 @@ import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class EgoEquipmentEvents {
+	@SubscribeEvent
+	public static void expireHunting(EntityTickEvent.Post event) {
+		if (!(event.getEntity() instanceof LivingEntity owner) || owner.level().isClientSide()
+				|| !owner.hasEffect(EgoEquipmentEffects.RED_EYES_HUNTING)) {
+			return;
+		}
+		if (!WeaponCatalog.hunting(owner.getMainHandItem())
+				&& !(ItemHands.canUse(owner, InteractionHand.OFF_HAND) && WeaponCatalog.hunting(owner.getOffhandItem()))) {
+			owner.removeEffect(EgoEquipmentEffects.RED_EYES_HUNTING);
+		}
+	}
+
 	@SubscribeEvent
 	public static void checkCast(WeaponSkillEvent.Cast event) {
 		var use = event.use();

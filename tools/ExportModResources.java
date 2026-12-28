@@ -114,7 +114,7 @@ public final class ExportModResources {
 					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
-					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
+					|| key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			var hud = "lobecorp.configuration.client.hud";

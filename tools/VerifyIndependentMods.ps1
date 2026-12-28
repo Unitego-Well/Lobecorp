@@ -2,19 +2,10 @@
 param(
     [ValidateSet('All', 'Integration', 'Pair', 'Providers', 'Worlds', 'Clients', 'Photon', 'Peers')]
     [string] $Suite = 'All',
-    [string] $LegacyWorldCopy,
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+\+neoforge$')]
-    [string] $LegacyJadeVersion,
     [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
-if ($LegacyJadeVersion -and !$LegacyWorldCopy) { throw 'LegacyJadeVersion requires -LegacyWorldCopy' }
-if ($LegacyWorldCopy) {
-    if ($Suite -ne 'Worlds') { throw 'LegacyWorldCopy requires -Suite Worlds' }
-    $LegacyWorldCopy = (Resolve-Path -LiteralPath $LegacyWorldCopy).Path
-    if (!(Test-Path -LiteralPath (Join-Path $LegacyWorldCopy 'level.dat') -PathType Leaf)) { throw 'Missing level.dat' }
-}
 $root = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $root
 $versions = @{}
@@ -51,9 +42,7 @@ try {
             $tasks = @()
             if ($mode -ne 'minimal') {
                 $coordinates = foreach ($name in $providers) { "org.unitego:${name}:$($versions[$name])" }
-                if ($LegacyJadeVersion) { $coordinates += "maven.modrinth:jade:$LegacyJadeVersion" }
                 $tasks += "-PtestModCoordinates=$($coordinates -join ',')"
-                if ($LegacyWorldCopy) { $tasks += "-PlegacyWorldCopy=$LegacyWorldCopy" }
             }
             if ($Suite -eq 'Peers') {
                 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -90,7 +79,7 @@ try {
             foreach ($suiteName in $suites) {
                 $xml = Join-Path $destination.FullName "TEST-org.unitego.containment.$suiteName.xml"
                 $report = [xml](Get-Content -Raw -LiteralPath $xml)
-                $expected = if ($suiteName -eq 'IndependentWorldTest' -and $mode -eq 'full' -and $LegacyWorldCopy) { 2 } else { 1 }
+                $expected = 1
                 if ([int]$report.testsuite.tests - [int]$report.testsuite.skipped -ne $expected) {
                     throw "Incomplete $suiteName in $mode"
                 }

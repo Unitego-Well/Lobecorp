@@ -7,6 +7,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.abnormalities.CatalogProxyType;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
@@ -23,9 +24,8 @@ import java.util.function.UnaryOperator;
 public interface AbnormalitieEntityTypes {
 	DeferredRegister.Entities REGISTER = DeferredRegister.createEntities(Lobecorp.NAMESPACE);
 
-	DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>> STAND_IN_ABNORMALITY = register(
-			"stand_in_abnormality", "Abnormality", "异想体", StandInAbnormalityEntity::new, MobCategory.MISC,
-			builder -> builder.sized(0.6F, 1.4F));
+	DeferredHolder<EntityType<?>, EntityType<StandInAbnormalityEntity>> STAND_IN_ABNORMALITY =
+			CatalogProxyType.register(StandInAbnormalityEntity::new);
 
 	//region ZAYIN
 

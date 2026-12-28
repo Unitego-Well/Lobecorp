@@ -8,7 +8,7 @@
 | `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案及实体、68 个常规工作方案、17 个工具方案，训练兔兔和憎恶皇后使用原模型 |
 | `EGO-Curios` | `ego_curios` | `a29501d` | 72 件饰品、14 种槽位、工作与治疗效果、条件属性及装备联动 |
 | `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲及研发蓝图 |
-| `Containment` | `containment` | `c7500d0` | 门组、设施与员工、工作、工具、提取与封存、研究制作、俯视指挥和旧账本导入 |
+| `Containment` | `containment` | `c7500d0` | 门组、设施与员工、工作、工具、提取与封存、研究制作、俯视指挥和设施恢复 |
 
 整甲仅使用装备模块提供的 Curios 功能主槽 `ego_equipment_suit`，不迁移旧槽内容。饰品通过光之种的 `QueryActiveSuitEvent` 查询生效套装，由装备模块校验主槽、启用状态和当前美德要求。两者都保留 63 个 `*_suit` ID 和对应蓝图。旧胸甲、护腿和靴子不再注册，升级前请备份旧档。装备栏、背包或容器中的旧物品可能丢失，分件蓝图不会转换成整甲。
 
@@ -18,8 +18,8 @@
 - 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容客户端需要 GeckoLib，专用服务端不加载模型。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)默认纳入已检出的同级工程。整合端在客户端和服务端均声明五个必需依赖，缺项时由 NeoForge 拒绝加载。缺少同级源码时需要提供相应制品。真正的隔离测试在各独立工程内运行。
 - `./gradlew verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew runMigrationAudit runVerifyModExports`。
-- 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。加 `-LegacyWorldCopy <离线测试副本目录>` 时，五模组还会再次复制该目录，按旧账本检查主世界核心、主管、余额和重进。要求非空账本且对应核心仍在。不要传入在线世界或正式存档。两组的运行日志和测试结果分别保存在 `build/independent-worlds/<批次>`。缺失物品、附件等可能只写入日志，须复查完整日志。测试不打开客户端或监听网络端口。
-- 若副本含 `jade:max_position_deviation`，可额外传 `-LegacyJadeVersion '26.1.12+neoforge'`，只作用于五模组测试 classpath。旧 Jade 26.1.8 在该无头重载环境报告 `Registry minecraft:loot_table not found`。脚本保留失败日志，不忽略第三方错误，也不修改原规则或生产依赖。
+- 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。测试只验证当前格式的世界重载和组合联动，不提供旧世界导入入口。
+
 - `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。
 - `./tools/VerifyIndependentMods.ps1 -Suite Peers -Offline` 单独运行双人专用服回归，不在 `All` 中执行。须先接受 Minecraft EULA 并授权隔离服务器和隐藏客户端。Windows PowerShell 7 下以 `JAVA_HOME` 指定 JDK 25。脚本在收容工程的 `build/server-smoke` 下为最小与完整组合分别准备专用服和两个隐藏客户端，检查仅监听本机、独立班次、员工名单与退出。未使用在线服务或正式存档。
 - 原工程仍需兼容没有其他检出的任务工作树。默认构建不解析独立仓库。联合模式从 `SeedOfLight` 加载原战斗数据包内的 Java 类，整合侧排除同包副本；测试也不能声明在该包中。旧事件入口、游戏对象和存档只有一个注册者。
@@ -133,7 +133,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 独立版可在总控台招募员工，在终端派遣。`R` 对应四类工作互动，`K` 开关俯视指挥，`Shift+K` 打开快捷面板。指挥家与员工派遣互斥。普通方案的 `risk` 字段支持 `counter`、`escapable`、`retaliation` 和 `rating`。工具在 `data/<命名空间>/containment/tool_programs/<实体路径>.json` 定义，模式为 `INSTANT`、`CHANNELLED` 或 `BORROWED`。具体例子与实机操作步骤见 `Containment` 仓库 README。旧宿主同装时不重复注册员工、按键、网络载荷、工具执行器和单独的设施服务。
 
-独立模式只读原 `lobecorp:containment_facilities`，方块首次加载时按位置和身份导入空核心、已登记活体、主管与余额、研究和蓝图、计数与融毁、可核实的休眠卵和提取候选。已经存在的独立账户优先。终端绑定单元，设施级站点匹配范围内唯一核心，否则由主管手动重新绑定。必须先在完整世界副本上验证，不能把 NBT 单测当作原世界可安全移除宿主的证据。
+收容只使用本模块现行设施账本。旧设施的主管、余额、档案、活体和休眠卵不会自动导入。站点绑定必须包含单元 UUID，旧坐标或旧活体标识不能作为认领凭证。
 
 整合端保留后巷维度 `lobecorp:city/backstreets/midnight_cleanup` 和深宵固定锚。将 `LOBE_BACKSTREETS_WORLD` 指向可恢复的已有开发档，运行 `./gradlew runtimeTest --tests "*BackstreetsHostTest"`，核对无燃料拒绝、进出各耗一罐、固定目的地及返回点清空。测试服会保存世界，测试前保留开发档原状并在结束后恢复。整甲测试使用 `LOBE_SUIT_WORLD` 和 `SuitHostTest`。
 
@@ -147,9 +147,9 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 [资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。光之种、异想体、装备和收容自有的新增译文分别维护在各仓的 `src/lang/<locale>.properties`，导出时按键名排序追加，遇到与整合来源重复的键会报错。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 61 套整甲尚缺图标。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
 
-独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。独立收容可接管有据的在途旧遭遇，合装时保留原事件账本和专属整合演出。
+独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。现行门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。合装时保留原事件账本和专属整合演出。
 
-旧账本明确标记 `pending_shell_spawn` 或 `pending_recovery_drop` 时，由收容写入独立的 `containment:legacy_deliveries` 队列。只在目标区块加载后尝试投放，按原标本、版本、槽位和期限核验。空队列也会保存，重启不重新扫描并补发已处理记录。没有待发标记和可验证实体身份时，不构造替代实体。
+当前补发记录随设施账户持久化。目标区块加载后复核凭证与版本，按确定的掉落 UUID 跨维度查重，投放失败时保留待发记录。
 
 Rendering 属于光之种 Lib，不单独建立 Mod、仓库或业务依赖。通用动画采样、玩家骨架、空间计算和着色器接口由 Lib 提供。业务仓维护专属素材、动作、目标和结算。需要 GeckoLib 的采样入口由安装它的消费者主动调用，客户端适配器不由服务端注册。
 

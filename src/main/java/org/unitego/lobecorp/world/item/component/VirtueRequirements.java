@@ -69,6 +69,11 @@ public record VirtueRequirements(List<Rule> rules) {
 			return Virtues.rating(entity, target.virtue()).wireId();
 		}
 
+		return compositeRating(entity);
+	}
+
+	/// 按当前四德评级计算玩家综合等级，与装备要求共用。
+	public static int compositeRating(LivingEntity entity) {
 		return compositeRating(entity, false);
 	}
 

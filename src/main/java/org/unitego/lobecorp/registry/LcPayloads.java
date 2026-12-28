@@ -31,7 +31,6 @@ import org.unitego.lobecorp.network.ts.ConductorViewPayload;
 import org.unitego.lobecorp.network.ts.containment.ContainmentStationActionPayload;
 import org.unitego.lobecorp.network.ts.containment.ContainmentWorkInputPayload;
 import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
-import org.unitego.lobecorp.network.ts.ComprehensionAttackPayload;
 import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
@@ -50,7 +49,6 @@ public interface LcPayloads {
 	private static void server(PayloadRegistrar registrar) {
 		playToServer(registrar, ItemOperationPayload.TYPE, ItemOperationPayload.STREAM_CODEC);
 		playToServer(registrar, DamageActionPayload.TYPE, DamageActionPayload.STREAM_CODEC);
-		playToServer(registrar, ComprehensionAttackPayload.TYPE, ComprehensionAttackPayload.STREAM_CODEC);
 		playToServer(registrar, ConductorCommandPayload.TYPE, ConductorCommandPayload.STREAM_CODEC);
 		playToServer(registrar, ConductorViewPayload.TYPE, ConductorViewPayload.STREAM_CODEC);
 		playToServer(registrar, HordeSnapshotRequestPayload.TYPE, HordeSnapshotRequestPayload.STREAM_CODEC);

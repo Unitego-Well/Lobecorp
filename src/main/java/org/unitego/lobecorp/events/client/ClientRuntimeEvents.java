@@ -74,9 +74,6 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 import org.unitego.seedoflight.api.control.Stun;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import org.unitego.lobecorp.network.ts.ComprehensionAttackPayload;
-import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 
@@ -420,15 +417,6 @@ public class ClientRuntimeEvents {
 
 	@SubscribeEvent
 	public static void onLeftClickAttack(ClientLeftClickAttackEvent event) {
-		var hit = Minecraft.getInstance().hitResult;
-		if (hit != null && hit.getType() != HitResult.Type.BLOCK) {
-			for (var entity : VirtualEntities.attachedTo(event.player())) {
-				if (entity instanceof ComprehensionBack && !entity.isRemoved()) {
-					ClientPacketDistributor.sendToServer(ComprehensionAttackPayload.INSTANCE);
-					break;
-				}
-			}
-		}
 		if (ItemOperationInput.attack()) {
 			event.consumeVanillaAttack();
 		}

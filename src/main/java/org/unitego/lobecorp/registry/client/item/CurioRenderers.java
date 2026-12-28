@@ -11,7 +11,8 @@ import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.client.item.armor.EgoArmorRenderer;
 import org.unitego.lobecorp.client.item.curio.ComprehensionBackCurioRenderer;
 import org.unitego.lobecorp.client.item.curio.GeoCurioRenderer;
-import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
+import org.unitego.egocurios.GiftRenderers;
+import org.unitego.lobecorp.world.item.curio.ComprehensionBackCurioItem;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
@@ -69,16 +70,10 @@ public interface CurioRenderers {
 				registerArmorSuit(item, EgoArmorRenderer::new);
 			}
 		}
+	}
 
-		var comprehension = EgoCuriosItems.COMPREHENSION_BACK.get();
-		ICurioRenderer.register(comprehension,
-				() -> new ComprehensionBackCurioRenderer(EgoCuriosItems.COMPREHENSION_BACK.getId().getPath()));
-		for (var entry : EgoCuriosItems.REGISTER.getEntries()) {
-			var item = entry.get();
-			var name = entry.getId().getPath();
-			if (item != comprehension && item instanceof EgoCurioItem) {
-				ICurioRenderer.register(item, () -> new GeoCurioRenderer(name));
-			}
-		}
+	static void bindGiftRenderers() {
+		GiftRenderers.register(ComprehensionBackCurioItem.class, ComprehensionBackCurioRenderer::new);
+		GiftRenderers.register(EgoCurioItem.class, GeoCurioRenderer::new);
 	}
 }

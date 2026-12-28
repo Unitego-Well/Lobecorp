@@ -62,6 +62,7 @@ public class LobecorpClientEvents {
 		VisualQualityConfigScreens.register();
 		event.enqueueWork(() -> org.unitego.containment.WarpAnchorRiftClient.setPlayback(
 				org.unitego.lobecorp.client.photon.playback.WarpAnchorRiftPlayback::receive));
+		CurioRenderers.bindGiftRenderers();
 		event.enqueueWork(CurioRenderers::register);
 		event.enqueueWork(VirtualEntityRenderers::registerSuspendedBell);
 		event.enqueueWork(() -> VirtualEntityRenderers.register(

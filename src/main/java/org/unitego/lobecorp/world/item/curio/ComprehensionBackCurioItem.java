@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.world.item.curio;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
@@ -14,6 +15,11 @@ public class ComprehensionBackCurioItem extends EgoCurioItem {
 	public ComprehensionBackCurioItem(Properties properties, GiftItems.Definition definition,
 	                                    List<ICurioComponent> components) {
 		super(properties, definition, components);
+	}
+
+	@Override
+	protected void attack(ServerPlayer player) {
+		ComprehensionBack.onAttackInput(player);
 	}
 
 	@Override

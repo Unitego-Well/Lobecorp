@@ -6,6 +6,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.egocurios.GiftItems;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 
@@ -51,7 +52,7 @@ public interface LcCreativeModeTabs {
 			(_, output) -> addRegistryItem(SpawnEggItems.REGISTER, output));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_CURIOS = register(REGISTER, "ego_curios", "E.G.O Gifts", "E.G.O饰品",
 			b -> b.withSearchBar().icon(() -> EgoCuriosItems.BENEDICTION.get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(EgoCuriosItems.REGISTER, output));
+			(_, _) -> {});
 
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_WEAPONS = register(REGISTER, "ego_weapons", "E.G.O Weapons", "E.G.O武器",
 			b -> b.withSearchBar().icon(() -> EgoWeaponItems.PENITENCE.get().getDefaultInstance()),
@@ -65,6 +66,7 @@ public interface LcCreativeModeTabs {
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
+		GiftItems.creativeTab(EGO_CURIOS::getKey);
 		EgoCreativeTabLayouts.register();
 	}
 

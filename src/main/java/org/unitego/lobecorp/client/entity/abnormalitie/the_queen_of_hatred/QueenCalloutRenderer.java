@@ -17,9 +17,9 @@ import org.unitego.lobecorp.api.client.window.SubWindow;
 import org.unitego.lobecorp.api.client.window.SubWindowOptions;
 import org.unitego.lobecorp.api.client.window.SubWindowLayer;
 import org.unitego.lobecorp.api.client.window.WindowRect;
-import org.unitego.lobecorp.client.particle.text.TextParticleLayout;
-import org.unitego.lobecorp.client.visual.text.FlatGlyphTemplate;
-import org.unitego.lobecorp.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.particle.text.TextParticleLayout;
+import org.unitego.seedoflight.client.visual.text.FlatGlyphTemplate;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
 import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
 
 import java.nio.ByteBuffer;

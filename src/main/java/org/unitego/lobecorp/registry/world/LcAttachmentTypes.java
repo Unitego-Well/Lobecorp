@@ -15,7 +15,6 @@ import org.unitego.lobecorp.conductor.ability.ConductorAbilityState;
 import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
-import org.unitego.lobecorp.particle.text.TextParticleLevelData;
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.entity.combat.CombatMemory;
@@ -112,10 +111,6 @@ public interface LcAttachmentTypes {
 	/// Level 中不持久化的服务端判断框和客户端调试镜像。
 	DeferredHolder<AttachmentType<?>, AttachmentType<HitboxLevelData>> HITBOX_LEVEL_DATA =
 			register("hitbox_level_data", () -> AttachmentType.builder(HitboxLevelData::new).build());
-
-	/// 服务端 Level 中不持久化的可修改文本展示实例。
-	DeferredHolder<AttachmentType<?>, AttachmentType<TextParticleLevelData>> TEXT_PARTICLE_LEVEL_DATA =
-			register("text_particle_level_data", () -> AttachmentType.builder(TextParticleLevelData::new).build());
 
 	/// 实体技能的增删修正，持久化并通过技能数据包同步；新键不读取旧的完整技能集合。
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillState>> ENTITY_SKILLS = register(

@@ -24,7 +24,6 @@ import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
-import org.unitego.lobecorp.network.tc.text.TextParticleStatePayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityEventPayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityStatePayload;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
@@ -80,7 +79,6 @@ public interface LcPayloads {
 		playToClient(registrar, LcAnimationStatePayload.TYPE, LcAnimationStatePayload.STREAM_CODEC);
 		playToClient(registrar, LcAnimationRemovePayload.TYPE, LcAnimationRemovePayload.STREAM_CODEC);
 		playToClient(registrar, LcAttachmentStatePayload.TYPE, LcAttachmentStatePayload.STREAM_CODEC);
-		playToClient(registrar, TextParticleStatePayload.TYPE, TextParticleStatePayload.STREAM_CODEC);
 		playToClient(registrar, DamageParticlePayload.TYPE, DamageParticlePayload.STREAM_CODEC);
 		playToClient(registrar, PlayerDamageFilterPayload.TYPE, PlayerDamageFilterPayload.STREAM_CODEC);
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);

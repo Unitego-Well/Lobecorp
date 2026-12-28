@@ -39,7 +39,6 @@ import org.unitego.lobecorp.registry.client.hud.PlayerHudRegistration;
 import org.unitego.lobecorp.registry.client.item.CurioRenderers;
 import org.unitego.lobecorp.registry.client.particle.RegisterParticleProviders;
 import org.unitego.lobecorp.registry.client.particle.ScreenParticleRegistration;
-import org.unitego.lobecorp.registry.client.particle.TextParticleRegistration;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorCommand;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
 import org.unitego.lobecorp.registry.client.photon.PhotonEffectResourceRegistration;
@@ -129,13 +128,7 @@ public class LobecorpClientEvents {
 	}
 
 	@SubscribeEvent
-	public static void onRegisterParticleGroups(RegisterParticleGroupsEvent event) {
-		TextParticleRegistration.register(event);
-	}
-
-	@SubscribeEvent
 	public static void onAddClientReloadListeners(AddClientReloadListenersEvent event) {
-		TextParticleRegistration.registerReload(event);
 		TextShaderRegistry.registerReload(event);
 		QueenCalloutPlayback.registerReload(event);
 		ScreenParticleRegistration.registerReload(event);

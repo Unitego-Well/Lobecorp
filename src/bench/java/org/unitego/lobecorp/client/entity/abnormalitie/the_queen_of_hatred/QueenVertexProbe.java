@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import org.lwjgl.system.MemoryUtil;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutRenderer.Draw;
-import org.unitego.lobecorp.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

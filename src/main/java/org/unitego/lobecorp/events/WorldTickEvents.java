@@ -19,7 +19,6 @@ import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
-import org.unitego.lobecorp.particle.text.TextParticles;
 import org.unitego.lobecorp.world.containment.room.ContainmentRoomIndex;
 import org.unitego.lobecorp.world.containment.work.WorkSessions;
 import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSkill;
@@ -81,7 +80,6 @@ public class WorldTickEvents {
 				MimicrySkill.afterHitboxTick(player);
 			});
 			LcAnimationSync.sync(serverLevel);
-			TextParticles.tick(serverLevel);
 		}
 	}
 
@@ -116,7 +114,6 @@ public class WorldTickEvents {
 			LcAttachments.clear(event.getServer());
 			LcAttachedItems.clear(event.getServer());
 			LcAnimationSync.clear(event.getServer());
-			TextParticles.clear(event.getServer());
 			HordeRuntime.clear(event.getServer());
 			ContainmentRoomIndex.clear(event.getServer());
 			WorkSessions.clear(event.getServer());

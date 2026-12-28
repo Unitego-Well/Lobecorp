@@ -59,7 +59,7 @@ import org.unitego.lobecorp.client.item.CannedEnkephalinSounds;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.window.SubWindowManager;
-import org.unitego.lobecorp.client.particle.text.TextParticleClient;
+import org.unitego.seedoflight.client.particle.text.TextParticleClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.client.photon.runtime.PhotonOwnedEffectResources;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;

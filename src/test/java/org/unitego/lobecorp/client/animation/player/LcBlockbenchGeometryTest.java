@@ -70,9 +70,9 @@ public class LcBlockbenchGeometryTest {
 
 	@Test
 	public void mimicryUsesBakedPivotAndFaceUvsUnderHandTransform() throws IOException {
-		var source = resource("/assets/lobecorp/geckolib/models/weapon/mimicry_weapon.geo.json");
+		var source = resource("/assets/ego_equipment/geckolib/models/weapon/mimicry_weapon.geo.json");
 		var model = Geometry.GSON.fromJson(source, Geometry.class)
-				.bake(Identifier.fromNamespaceAndPath("lobecorp", "weapon/mimicry_weapon"));
+				.bake(Identifier.fromNamespaceAndPath("ego_equipment", "weapon/mimicry_weapon"));
 		var placement = LcBlockbenchGeometry.renderToPlayer(new Vector3d(5, 22, 0));
 		assertEquals(new Vector3d(4, 20, -3), placement.transformPosition(new Vector3d(1, 2, -3).div(16)));
 		var outliner = new JsonArray();

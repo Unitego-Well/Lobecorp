@@ -18,8 +18,8 @@ class ResourceDataGenPolicyTest {
 	);
 	private static final Pattern MANUAL_ASSET = Pattern.compile(
 			"(?:META-INF/)?lobecorp[^/]*\\.mixins\\.json"
-					+ "|(?:assets|data)/lobecorp/geckolib/(?:models|animations)/.+\\.json"
-					+ "|assets/lobecorp/models/.+\\.json"
+					+ "|(?:assets|data)/(?:lobecorp|ego_equipment|ego_curios|ego_abnormalities|containment)/geckolib/(?:models|animations)/.+\\.json"
+					+ "|assets/(?:lobecorp|ego_equipment)/models/.+\\.json"
 					+ "|assets/lobecorp/shaders/core/[^/]+\\.json"
 					+ "|assets/lobecorp/post_effect/.+\\.json"
 	);
@@ -44,6 +44,8 @@ class ResourceDataGenPolicyTest {
 				"data/lobecorp/geckolib/models/entity/example.geo.json",
 				"assets/lobecorp/geckolib/animations/entity/example.animation.json",
 				"assets/lobecorp/models/item/example.json",
+				"assets/ego_equipment/geckolib/models/weapon/mimicry_weapon.geo.json",
+				"data/containment/geckolib/animations/entity/sweeper_a.animation.json",
 				"assets/lobecorp/shaders/core/example.json",
 				"assets/lobecorp/post_effect/example.json",
 				"assets/lobecorp/post_effect/group/example.json",
@@ -52,7 +54,8 @@ class ResourceDataGenPolicyTest {
 			assertTrue(allowsHandwrittenJson(path), path);
 		}
 		for (var path : Set.of(
-				"data/lobecorp/recipe/anomaly_trace_carrier.json",
+				"data/containment/recipe/anomaly_trace_carrier.json",
+				"assets/ego_equipment/items/mimicry_weapon.json",
 				"data/lobecorp/recipe/foo.json",
 				"data/lobecorp/catalog/foo.json",
 				"assets/lobecorp/lang/zh_cn.json",

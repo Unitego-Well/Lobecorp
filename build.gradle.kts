@@ -306,7 +306,7 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
             "assets/ego_curios/items/", "assets/ego_curios/models/item/curio/"),
         "实体类型标签" to listOf("$data/tags/entity_type/"),
         "实体技能标签" to listOf("$data/tags/$modId/entity_skill/"),
-        "物品标签" to listOf("$data/tags/item/", "data/c/tags/item/", "data/minecraft/tags/item/")
+        "物品标签" to listOf("data/ego_equipment/tags/item/ego.json", "data/ego_equipment/tags/item/ego/weapon.json", "data/c/tags/item/", "data/minecraft/tags/item/")
     )
     val combatData = layout.projectDirectory.dir("../SeedOfLight/src/main/resources/data").asFile
     val equipmentTags = layout.projectDirectory.dir("../EGO-Equipment/src/main/resources/data/ego_equipment/tags/damage_type").asFile

@@ -12,6 +12,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.egocurios.EgoCurios;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.CurioPendingTranslationKeys;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
@@ -530,7 +531,7 @@ public interface EgoCuriosItems {
 					.component(WorkEffectComponent.forEquipment(EquipmentLinks.SANGUINE_DESIRE,
 							-10, -10))
 					.component(new ConditionalAttributeComponent(EquipmentLinks.SANGUINE_DESIRE,
-							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/sanguine_speed"), 0.1))
+							Attributes.ATTACK_SPEED, EgoCurios.id("equipment/sanguine_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SODA = LcItems.register(REGISTER, "soda_curios", "Soda", "美味苏打",
@@ -617,9 +618,9 @@ public interface EgoCuriosItems {
 								"穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),
 						TranslationRegistry.register("item.lobecorp.noise_curios.description.1", "Matching armor enables the rationality and attack speed synergy.", "配套护甲的精神上限与攻速联动已接通。"))
 					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
-							LcAttributes.MAX_RATIONALITY, Lobecorp.id("equipment/noise_spirit"), -10))
+							LcAttributes.MAX_RATIONALITY, EgoCurios.id("equipment/noise_spirit"), -10))
 					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
-							Attributes.ATTACK_SPEED, Lobecorp.id("equipment/noise_speed"), 0.1))
+							Attributes.ATTACK_SPEED, EgoCurios.id("equipment/noise_speed"), 0.1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> LOGGING = LcItems.register(REGISTER, "logging_curios", "Logging", "伐木者",
@@ -909,7 +910,7 @@ public interface EgoCuriosItems {
 
 		private static void add(CurioAttributeModifiers.Builder builder, Holder<Attribute> attribute, double points) {
 			if (points != 0) {
-				builder.addModifier(attribute, new AttributeModifier(Lobecorp.id("ego_curio"), points,
+				builder.addModifier(attribute, new AttributeModifier(EgoCurios.id("ego_curio"), points,
 						AttributeModifier.Operation.ADD_VALUE));
 			}
 		}

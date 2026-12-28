@@ -20,7 +20,8 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.events.LivingEntityEvents;
 import org.unitego.lobecorp.integration.CurioFixture;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.egocurios.HarmonySpeed;
+import org.unitego.egocurios.HealingTimers;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
@@ -91,8 +92,8 @@ class CurioSpecialEffectsTest {
 			tick(item, slot, stack, 99);
 			item.onUnequip(secondSlot, ItemStack.EMPTY, secondStack.copy());
 			item.onUnequip(slot, ItemStack.EMPTY, stack.copy());
-			assertNull(wearer.getExistingDataOrNull(LcAttachmentTypes.CURIO_HEALING));
-			assertNotNull(otherWearer.getExistingDataOrNull(LcAttachmentTypes.CURIO_HEALING));
+			assertNull(wearer.getExistingDataOrNull(HealingTimers.HEALING));
+			assertNotNull(otherWearer.getExistingDataOrNull(HealingTimers.HEALING));
 			tick(item, slot, stack, 1);
 			assertEquals(12, wearer.getHealth());
 			tick(item, slot, stack, 98);
@@ -118,14 +119,14 @@ class CurioSpecialEffectsTest {
 			float initial = LcDamageUtil.getMaxRationality(wearer);
 			LcDamageUtil.setRationality(wearer, initial - 2);
 			assertEquals(initial - 2, LcDamageUtil.getRationality(wearer));
-			assertNull(wearer.getExistingDataOrNull(LcAttachmentTypes.HARMONY_SPEED_UNTIL));
+			assertNull(wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
 			assertEquals(baseline, speed.getValue(), 0.00001);
 
 			var source = level.damageSources().playerAttack(wearer);
 			long now = level.getGameTime();
 			LcDamageUtil.applySpiritDamage(wearer, source, 5);
 			assertEquals(initial - 6, LcDamageUtil.getRationality(wearer));
-			assertEquals(now + 60, wearer.getExistingDataOrNull(LcAttachmentTypes.HARMONY_SPEED_UNTIL));
+			assertEquals(now + 60, wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
 			assertEquals(baseline + 0.10, speed.getValue(), 0.00001);
 			EgoCurioUtil.refreshEquipment(wearer);
 			assertEquals(baseline + 0.10, speed.getValue(), 0.00001);
@@ -133,7 +134,7 @@ class CurioSpecialEffectsTest {
 			server.tick(5);
 			LcDamageUtil.applySpiritDamage(wearer, source, 5);
 			long expires = level.getGameTime() + 60;
-			assertEquals(expires, wearer.getExistingDataOrNull(LcAttachmentTypes.HARMONY_SPEED_UNTIL));
+			assertEquals(expires, wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
 			var context = slot(item.slot(), wearer, 0);
 			var stack = EgoCurioUtil.equipped(wearer).getFirst();
 			server.tick(59);
@@ -142,13 +143,13 @@ class CurioSpecialEffectsTest {
 			server.tick(1);
 			item.curioTick(context, stack);
 			assertEquals(baseline, speed.getValue(), 0.00001);
-			assertNull(wearer.getExistingDataOrNull(LcAttachmentTypes.HARMONY_SPEED_UNTIL));
+			assertNull(wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
 
 			LcDamageUtil.applySpiritDamage(wearer, source, 5);
 			assertEquals(baseline + 0.10, speed.getValue(), 0.00001);
 			item.onUnequip(context, ItemStack.EMPTY, stack);
 			assertEquals(baseline, speed.getValue(), 0.00001);
-			assertNull(wearer.getExistingDataOrNull(LcAttachmentTypes.HARMONY_SPEED_UNTIL));
+			assertNull(wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
 		}
 	}
 

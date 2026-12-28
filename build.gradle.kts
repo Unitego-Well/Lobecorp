@@ -214,7 +214,7 @@ dependencies {
     implementation("org.unitego:SeedOfLight:$seedVersion")
     contentProjects.forEach { name ->
         val dependency = "org.unitego:$name:${contentVersions.getValue(name)}"
-        if (name != "EGO-Curios") implementation(dependency) else runtimeOnly(dependency)
+        implementation(dependency)
     }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {

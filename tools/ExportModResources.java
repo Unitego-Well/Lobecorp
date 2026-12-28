@@ -16,7 +16,6 @@ public final class ExportModResources {
 	private static final Path ASSETS = Path.of("assets/lobecorp");
 	private static final Path SLOT = Path.of("data/lobecorp/curios/slots");
 	private static final Path TAG = Path.of("data/curios/tags/item");
-	private static final String SUIT = "ego_curios_suit.json";
 	private static final List<String> STATIONS = List.of("containment_core", "work_terminal", "facility_console",
 			"ego_research_bench", "airtight_door", "heavy_blast_door", "qliphoth_energy_gate", "qliphoth_suppressor",
 			"blast_observation_window", "containment_gate_part", "custom_door_node", "containment_alarm_lamp", "special_archive_terminal");
@@ -152,10 +151,9 @@ public final class ExportModResources {
 		try (var slots = Files.list(GENERATED.resolve(SLOT))) {
 			for (var slot : slots.filter(path -> path.toString().endsWith(".json")).toList()) {
 				var name = slot.getFileName();
-				boolean suit = name.toString().equals(SUIT);
-				var owner = suit ? equipment : gifts;
-				copy(GENERATED.resolve(TAG).resolve(name), owner.resolve(TAG).resolve(name));
-				copy(slot, owner.resolve(SLOT).resolve(name));
+				if (!name.toString().startsWith("ego_curios_")) continue;
+				copy(GENERATED.resolve(TAG).resolve(name), gifts.resolve(TAG).resolve(name));
+				copy(slot, gifts.resolve(SLOT).resolve(name));
 			}
 		}
 
@@ -219,7 +217,7 @@ public final class ExportModResources {
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
 					|| key.equals("entity.lobecorp.love_and_hate_star")
-					|| key.startsWith("effect.lobecorp.ego_") || key.endsWith(".ego_curios_suit"));
+					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
 					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
 					|| key.equals("effect.lobecorp.queen_damage_reduction") || key.equals("effect.lobecorp.hatred_mark")

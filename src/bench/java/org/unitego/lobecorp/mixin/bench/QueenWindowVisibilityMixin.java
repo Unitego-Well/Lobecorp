@@ -8,16 +8,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.client.window.QueenWindowScenario;
 
-@Mixin(targets = "org.unitego.lobecorp.client.window.NativeSurface", remap = false)
+@Mixin(targets = "org.unitego.seedoflight.client.window.NativeSurface", remap = false)
 abstract class QueenWindowVisibilityMixin {
 	@Unique private static long lobecorp$start;
 
-	@Inject(method = "create(Lorg/unitego/lobecorp/api/client/window/WindowRect;)Lorg/unitego/lobecorp/client/window/NativeSurface;", at = @At("HEAD"))
+	@Inject(method = "create(Lorg/unitego/seedoflight/api/client/window/WindowRect;)Lorg/unitego/seedoflight/client/window/NativeSurface;", at = @At("HEAD"))
 	private static void lobecorp$beginCreate(CallbackInfoReturnable<Object> callback) {
 		lobecorp$start = System.nanoTime();
 	}
 
-	@Inject(method = "create(Lorg/unitego/lobecorp/api/client/window/WindowRect;)Lorg/unitego/lobecorp/client/window/NativeSurface;", at = @At("RETURN"))
+	@Inject(method = "create(Lorg/unitego/seedoflight/api/client/window/WindowRect;)Lorg/unitego/seedoflight/client/window/NativeSurface;", at = @At("RETURN"))
 	private static void lobecorp$endCreate(CallbackInfoReturnable<Object> callback) {
 		QueenWindowScenario.recordCost("create", System.nanoTime() - lobecorp$start);
 	}

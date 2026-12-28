@@ -4,10 +4,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
-import org.unitego.lobecorp.api.client.window.SubWindow;
-import org.unitego.lobecorp.api.client.window.SubWindowOptions;
-import org.unitego.lobecorp.api.client.window.SubWindowLayer;
-import org.unitego.lobecorp.api.client.window.WindowRect;
+import org.unitego.seedoflight.api.client.window.SubWindow;
+import org.unitego.seedoflight.api.client.window.SubWindowOptions;
+import org.unitego.seedoflight.api.client.window.SubWindowLayer;
+import org.unitego.seedoflight.api.client.window.WindowRect;
 import org.unitego.seedoflight.client.particle.text.TextParticleLayout;
 import org.unitego.abnormalities.Abnormalities.Placement;
 

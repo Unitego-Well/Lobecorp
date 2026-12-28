@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.window;
 
+import org.unitego.seedoflight.client.window.SubWindowManager;
+import org.unitego.seedoflight.client.window.WindowLayout;
 import org.unitego.abnormalities.QueenLines;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -22,8 +24,8 @@ import org.lwjgl.opengl.GL45C;
 import org.lwjgl.system.Platform;
 import org.lwjgl.system.windows.User32;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.client.window.SubWindow;
-import org.unitego.lobecorp.api.client.window.WindowRect;
+import org.unitego.seedoflight.api.client.window.SubWindow;
+import org.unitego.seedoflight.api.client.window.WindowRect;
 import org.unitego.lobecorp.client.development.DevelopmentWindowPolicy;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenVertexProbe;
@@ -213,7 +215,7 @@ public final class QueenWindowScenario implements BenchClientScenario {
 		sample.addProperty("requestedRoute", maximized ? "MAXIMIZED" : route.name());
 		sample.addProperty("actualFocus", context.minecraft().getWindow().isFocused());
 		var overlay = field(null, "OVERLAY");
-		var surface = (NativeSurface) field(overlay, "surface");
+		var surface = field(overlay, "surface");
 		boolean presented = (boolean) field(overlay, "presented");
 		sample.addProperty("nativeWindows", surface == null ? 0 : 1);
 		sample.addProperty("presented", presented);
@@ -230,7 +232,7 @@ public final class QueenWindowScenario implements BenchClientScenario {
 			GLFW.glfwGetWindowPos(handle, left, top);
 			GLFW.glfwGetWindowSize(handle, width, height);
 			var actual = new WindowRect(left[0], top[0], width[0], height[0]);
-			if (!layout.workArea().contains(actual) || !actual.equals(surface.bounds()) || texture.getDepthTexture() != null) {
+			if (!layout.workArea().contains(actual) || !actual.equals(field(surface, "bounds")) || texture.getDepthTexture() != null) {
 				throw new AssertionError("Unexpected native area or depth attachment: " + actual + " work=" + layout.workArea());
 			}
 			if (Platform.get() == Platform.WINDOWS) {

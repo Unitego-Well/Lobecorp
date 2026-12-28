@@ -10,7 +10,7 @@
 | `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲及研发蓝图 |
 | `Containment` | `containment` | `c7500d0` | 门组、设施与员工、工作、工具、提取与封存、研究制作、俯视指挥和旧账本导入 |
 
-整甲仅使用 Curios 的 `ego_curios_suit` 主槽。独立运行由装备仓注册，整合运行由宿主注册。两者都保留 63 个 `*_suit` ID 和对应蓝图。旧胸甲、护腿和靴子不再注册，升级前请备份旧档。装备栏、背包或容器中的旧物品可能丢失，分件蓝图不会转换成整甲。
+整甲仅使用装备模块提供的 Curios 功能主槽 `ego_equipment_suit`，不迁移旧槽内容。饰品通过光之种的 `QueryActiveSuitEvent` 查询生效套装，由装备模块校验主槽、启用状态和当前美德要求。两者都保留 63 个 `*_suit` ID 和对应蓝图。旧胸甲、护腿和靴子不再注册，升级前请备份旧档。装备栏、背包或容器中的旧物品可能丢失，分件蓝图不会转换成整甲。
 
 ## 构建与运行
 
@@ -134,6 +134,8 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 独立版可在总控台招募员工，在终端派遣。`R` 对应四类工作互动，`K` 开关俯视指挥，`Shift+K` 打开快捷面板。指挥家与员工派遣互斥。普通方案的 `risk` 字段支持 `counter`、`escapable`、`retaliation` 和 `rating`。工具在 `data/<命名空间>/containment/tool_programs/<实体路径>.json` 定义，模式为 `INSTANT`、`CHANNELLED` 或 `BORROWED`。具体例子与实机操作步骤见 `Containment` 仓库 README。旧宿主同装时不重复注册员工、按键、网络载荷、工具执行器和单独的设施服务。
 
 独立模式只读原 `lobecorp:containment_facilities`，方块首次加载时按位置和身份导入空核心、已登记活体、主管与余额、研究和蓝图、计数与融毁、可核实的休眠卵和提取候选。已经存在的独立账户优先。终端绑定单元，设施级站点匹配范围内唯一核心，否则由主管手动重新绑定。必须先在完整世界副本上验证，不能把 NBT 单测当作原世界可安全移除宿主的证据。
+
+整合端保留后巷维度 `lobecorp:city/backstreets/midnight_cleanup` 和深宵固定锚。将 `LOBE_BACKSTREETS_WORLD` 指向可恢复的已有开发档，运行 `./gradlew runtimeTest --tests "*BackstreetsHostTest"`，核对无燃料拒绝、进出各耗一罐、固定目的地及返回点清空。测试服会保存世界，测试前保留开发档原状并在结束后恢复。整甲测试使用 `LOBE_SUIT_WORLD` 和 `SuitHostTest`。
 
 整合服可将 `LOBE_MARCH_WORLD` 设为已有基准档目录，用 `./gradlew -PcodeTestsOnly=false test --tests "*MarchHostTest"` 核对正式桥、两名模拟玩家、目标分配、实体受击、快照和清场。整合服沿用宿主的事件循环，独立收容由 `ChallengeWaves` 提供行军启停和成员归属查询。两个入口分别验收。
 

@@ -21,6 +21,7 @@ public final class ExportModResources {
 	private static final Path GENERATED = Path.of("src/generated/resources");
 	private static final Path SEED = Path.of("assets/seed_of_light");
 	private static final Path EQUIPMENT = Path.of("assets/ego_equipment");
+	private static final Path CONTAINMENT = Path.of("assets/containment");
 	private static final Path ASSETS = Path.of("assets/lobecorp");
 	private static final Path GIFTS = Path.of("assets/ego_curios");
 	private static final Path SLOT = Path.of("data/ego_curios/curios/slots");
@@ -229,10 +230,10 @@ public final class ExportModResources {
 			copy(Path.of("src/main/resources").resolve(glow), containment.resolve(glow));
 			if (entity.equals("fruit_bullet")) continue;
 			for (var folder : List.of("items", "models/item")) {
-				var file = ASSETS.resolve(folder + "/" + entity + "_spawn_egg.json");
+				var file = CONTAINMENT.resolve(folder + "/" + entity + "_spawn_egg.json");
 				copy(GENERATED.resolve(file), containment.resolve(file));
 			}
-			var egg = ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
+			var egg = CONTAINMENT.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
 			copy(Path.of("src/main/resources").resolve(egg), containment.resolve(egg));
 		}
 		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
@@ -244,20 +245,20 @@ public final class ExportModResources {
 		for (var block : STATIONS) {
 			for (var folder : List.of("items", "blockstates")) {
 				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
-				var path = ASSETS.resolve(folder).resolve(block + ".json");
+				var path = CONTAINMENT.resolve(folder).resolve(block + ".json");
 				copy(GENERATED.resolve(path), containment.resolve(path));
 			}
 		}
 		for (var tool : TOOLS) {
-			var path = ASSETS.resolve("items").resolve(tool + ".json");
+			var path = CONTAINMENT.resolve("items").resolve(tool + ".json");
 			copy(GENERATED.resolve(path), containment.resolve(path));
 		}
-		var carrier = Path.of("data/lobecorp/recipe/anomaly_trace_carrier.json");
+		var carrier = Path.of("data/containment/recipe/anomaly_trace_carrier.json");
 		copy(GENERATED.resolve(carrier), containment.resolve(carrier));
 		for (var tag : List.of("doors", "mineable/pickaxe")) {
 			var path = Path.of("data/minecraft/tags/block/" + tag + ".json");
 			var definition = read(path);
-			definition.getAsJsonArray("values").asList().removeIf(value -> !STATIONS.contains(value.getAsString().replace("lobecorp:", "")));
+			definition.getAsJsonArray("values").asList().removeIf(value -> !STATIONS.contains(value.getAsString().replace("containment:", "")));
 			write(containment.resolve(path), definition);
 		}
 	}
@@ -279,7 +280,7 @@ public final class ExportModResources {
 	}
 
 	private static void encounterResources(Path containment) throws IOException {
-		spawnEgg(containment, ASSETS, "sweeper");
+		spawnEgg(containment, CONTAINMENT, "sweeper");
 		particles(containment, List.of("simple_short_slash", "simple_long_slash", "simple_double_slash", "short_smoke", "blood"));
 		var geometry = Path.of("geckolib/models/entity/sweeper_a_corpse.geo.json");
 		copy(Path.of("src/main/resources/data/lobecorp").resolve(geometry), containment.resolve(ASSETS).resolve(geometry));
@@ -430,30 +431,7 @@ public final class ExportModResources {
 
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
-		for (var key : source.keySet()) {
-			if (key.matches("abnormality\\.ego_abnormalities\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
-				entries.add(key, source.get(key));
-			}
-			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
-					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
-					|| key.matches("(entity|item)\\.lobecorp\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) entries.add(key, source.get(key));
-		}
-		for (var block : STATIONS) {
-			var key = "block.lobecorp." + block;
-			entries.addProperty(key, source.get(key).getAsString());
-		}
-		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign", "train",
-				"visit_disguise", "visit_approve", "visit_reject")) {
-			var key = "screen.lobecorp.containment." + work;
-			entries.addProperty(key, source.get(key).getAsString());
-		}
-		for (var tool : TOOLS) {
-			var key = "item.lobecorp." + tool;
-			entries.addProperty(key, source.get(key).getAsString());
-		}
-		entries.addProperty("entity.lobecorp.facility_employee", source.get("entity.lobecorp.facility_employee").getAsString());
-		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
-		entries.add("entity.lobecorp.abnormality_egg_shell", source.get("entity.lobecorp.abnormality_egg_shell"));
+		stationItems(entries, source);
 		boolean chinese = locale.equals("zh_cn");
 		entries.addProperty("containment.configuration.death_attribute_penalty", chinese ? "死亡四德损失比例" : "Virtue loss on death");
 		entries.addProperty("containment.configuration.death_attribute_penalty.tooltip", chinese
@@ -480,6 +458,66 @@ public final class ExportModResources {
 		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.ego_abnormalities.notes_from_a_crazed_researcher").getAsString());
 		for (var key : List.of("key.category.lobecorp.conductor", "key.lobecorp.conductor.rotate_left", "key.lobecorp.conductor.rotate_right",
 				"key.lobecorp.conductor.follow")) entries.addProperty(key, source.get(key).getAsString());
+		stationLabels(entries, locale);
+		entries.addProperty("commands.containment.challenge.empty", chinese ? "当前没有活动挑战。" : "No active challenges.");
+		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
+		entries.addProperty("commands.containment.encounter.stats", chinese ? "活动遭遇共 %s 个。" : "%s active encounters.");
+		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中融毁考验 %s 个。" : "%s active hordes, including %s ordeals.");
+		entries.addProperty("containment.configuration.migration_cooldown", chinese ? "迁移冷却" : "Relocation cooldown");
+		entries.addProperty("containment.configuration.migration_cooldown.tooltip", chinese ? "从封存时起到允许再次封存的游戏刻数。" : "Ticks between sealing a specimen and allowing it to be sealed again.");
+		entries.addProperty("containment.configuration.meltdown_interval_ticks", chinese ? "融毁间隔" : "Meltdown interval");
+		entries.addProperty("containment.configuration.meltdown_interval_ticks.tooltip", chinese ? "两轮融毁之间的游戏刻数。" : "Ticks between meltdowns.");
+		entries.addProperty("containment.configuration.meltdown_duration_ticks", chinese ? "融毁时限" : "Meltdown duration");
+		entries.addProperty("containment.configuration.meltdown_duration_ticks.tooltip", chinese ? "每轮融毁允许处理的游戏刻数。" : "Ticks available to resolve each meltdown.");
+		entries.addProperty("containment.configuration.meltdown_energy_penalty", chinese ? "融毁能源扣罚" : "Meltdown energy penalty");
+		entries.addProperty("containment.configuration.meltdown_energy_penalty.tooltip", chinese ? "融毁处理失败时扣除的能源。" : "Energy lost when a meltdown expires.");
+		entries.addProperty("containment.configuration.extraction_cost", chinese ? "提取费用" : "Extraction cost");
+		entries.addProperty("containment.configuration.extraction_cost.tooltip", chinese ? "提取休眠卵所需的能源。" : "Energy required to extract a dormant egg.");
+		entries.addProperty("containment.configuration.enable_meltdown_ordeals", chinese ? "启用融毁考验" : "Enable meltdown ordeals");
+		entries.addProperty("containment.configuration.enable_meltdown_ordeals.tooltip", chinese ? "融毁达到指定轮次时允许触发考验。" : "Allow an ordeal when the meltdown threshold is reached.");
+		entries.addProperty("containment.configuration.ordeal_meltdown_threshold", chinese ? "考验触发轮次" : "Ordeal threshold");
+		entries.addProperty("containment.configuration.ordeal_meltdown_threshold.tooltip", chinese ? "触发考验所需的融毁轮次。" : "Meltdown rounds required to trigger an ordeal.");
+		entries.addProperty("containment.configuration.auto_recontain", chinese ? "镇压后自动回收" : "Automatic recontainment");
+		entries.addProperty("containment.configuration.auto_recontain.tooltip", chinese ? "镇压出逃标本后在有效原核心中等待复活。原核心失效时在死亡位置掉落休眠卵。" : "Revive a suppressed escapee at its original core, or drop a dormant egg at the death site if the core is gone.");
+		entries.addProperty("station.containment.unlock_species", chinese ? "解锁 %s 的下一阶段（%s 研究点）" : "Unlock next stage for %s (%s research points)");
+		entries.addProperty("station.containment.disclosed", chinese ? "已公开档案 · %s" : "Disclosed archive · %s");
+		encounterLanguage(entries, source, chinese);
+		appendOwnedLanguage(owner, locale, entries);
+		entries.addProperty("tag.entity_type.containment.ordeal.indigo", chinese ? "靛蓝色的考验" : "Indigo Ordeal");
+		entries.addProperty("tag.entity_type.containment.ordeal.violet", chinese ? "紫罗兰色的考验" : "Violet Ordeal");
+		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
+	}
+
+	private static void stationItems(JsonObject entries, JsonObject source) {
+		for (var key : source.keySet()) {
+			if (key.matches("abnormality\\.ego_abnormalities\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
+				entries.add(key, source.get(key));
+			}
+			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
+					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
+					|| key.matches("(entity|item)\\.(lobecorp|containment)\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) {
+				entries.add(key, source.get(key));
+			}
+		}
+		for (var block : STATIONS) {
+			var key = "block.containment." + block;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign", "train",
+				"visit_disguise", "visit_approve", "visit_reject")) {
+			var key = "screen.lobecorp.containment." + work;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		for (var tool : TOOLS) {
+			var key = "item.containment." + tool;
+			entries.addProperty(key, source.get(key).getAsString());
+		}
+		entries.addProperty("entity.containment.facility_employee", source.get("entity.containment.facility_employee").getAsString());
+		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
+		entries.add("entity.containment.abnormality_egg_shell", source.get("entity.containment.abnormality_egg_shell"));
+	}
+
+	private static void stationLabels(JsonObject entries, String locale) {
 		String[][] labels = {
 				{"hire", "招募员工（%s 颗绿宝石）", "Hire employee (%s emeralds)"},
 				{"extract", "消耗 %s 能源抽取候选，再次打开后选择", "Spend %s energy; reopen to select"},
@@ -525,36 +563,13 @@ public final class ExportModResources {
 				{"enter", "在门外 6 格内预约，30 秒内入室关门后开始工作。", "Reserve within 6 blocks of the airlock. Enter and close the door within 30 seconds."},
 				{"paused", "暂停中　正 %s　负 %s　共 %s", "Paused • +%s / −%s of %s"}, {"working", "工作中　正 %s　负 %s　共 %s", "Working • +%s / −%s of %s"}
 		};
-		for (var label : labels) entries.addProperty("station.containment." + label[0], label[locale.equals("zh_cn") ? 1 : 2]);
-		entries.addProperty("commands.containment.challenge.empty", chinese ? "当前没有活动挑战。" : "No active challenges.");
-		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
-		entries.addProperty("commands.containment.encounter.stats", chinese ? "活动遭遇共 %s 个。" : "%s active encounters.");
-		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中融毁考验 %s 个。" : "%s active hordes, including %s ordeals.");
-		entries.addProperty("containment.configuration.migration_cooldown", chinese ? "迁移冷却" : "Relocation cooldown");
-		entries.addProperty("containment.configuration.migration_cooldown.tooltip", chinese ? "从封存时起到允许再次封存的游戏刻数。" : "Ticks between sealing a specimen and allowing it to be sealed again.");
-		entries.addProperty("containment.configuration.meltdown_interval_ticks", chinese ? "融毁间隔" : "Meltdown interval");
-		entries.addProperty("containment.configuration.meltdown_interval_ticks.tooltip", chinese ? "两轮融毁之间的游戏刻数。" : "Ticks between meltdowns.");
-		entries.addProperty("containment.configuration.meltdown_duration_ticks", chinese ? "融毁时限" : "Meltdown duration");
-		entries.addProperty("containment.configuration.meltdown_duration_ticks.tooltip", chinese ? "每轮融毁允许处理的游戏刻数。" : "Ticks available to resolve each meltdown.");
-		entries.addProperty("containment.configuration.meltdown_energy_penalty", chinese ? "融毁能源扣罚" : "Meltdown energy penalty");
-		entries.addProperty("containment.configuration.meltdown_energy_penalty.tooltip", chinese ? "融毁处理失败时扣除的能源。" : "Energy lost when a meltdown expires.");
-		entries.addProperty("containment.configuration.extraction_cost", chinese ? "提取费用" : "Extraction cost");
-		entries.addProperty("containment.configuration.extraction_cost.tooltip", chinese ? "提取休眠卵所需的能源。" : "Energy required to extract a dormant egg.");
-		entries.addProperty("containment.configuration.enable_meltdown_ordeals", chinese ? "启用融毁考验" : "Enable meltdown ordeals");
-		entries.addProperty("containment.configuration.enable_meltdown_ordeals.tooltip", chinese ? "融毁达到指定轮次时允许触发考验。" : "Allow an ordeal when the meltdown threshold is reached.");
-		entries.addProperty("containment.configuration.ordeal_meltdown_threshold", chinese ? "考验触发轮次" : "Ordeal threshold");
-		entries.addProperty("containment.configuration.ordeal_meltdown_threshold.tooltip", chinese ? "触发考验所需的融毁轮次。" : "Meltdown rounds required to trigger an ordeal.");
-		entries.addProperty("containment.configuration.auto_recontain", chinese ? "镇压后自动回收" : "Automatic recontainment");
-		entries.addProperty("containment.configuration.auto_recontain.tooltip", chinese ? "镇压出逃标本后在有效原核心中等待复活。原核心失效时在死亡位置掉落休眠卵。" : "Revive a suppressed escapee at its original core, or drop a dormant egg at the death site if the core is gone.");
-		entries.addProperty("station.containment.unlock_species", chinese ? "解锁 %s 的下一阶段（%s 研究点）" : "Unlock next stage for %s (%s research points)");
-		entries.addProperty("station.containment.disclosed", chinese ? "已公开档案 · %s" : "Disclosed archive · %s");
-		encounterLanguage(entries, source, chinese);
-		appendOwnedLanguage(owner, locale, entries);
-		write(owner.resolve("assets/containment/lang").resolve(locale + ".json"), entries);
+		for (var label : labels) {
+			entries.addProperty("station.containment." + label[0], label[locale.equals("zh_cn") ? 1 : 2]);
+		}
 	}
 
 	private static void encounterLanguage(JsonObject entries, JsonObject source, boolean chinese) {
-		String egg = "item.lobecorp.sweeper_spawn_egg";
+		String egg = "item.containment.sweeper_spawn_egg";
 		entries.add(egg, source.get(egg));
 		entries.addProperty("commands.containment.challenge.invalid", chinese ? "未知考验或路线无效" : "Unknown challenge or invalid route");
 		entries.addProperty("commands.containment.challenge.launched", chinese ? "已启动考验 %s" : "Started challenge %s");

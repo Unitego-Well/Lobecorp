@@ -25,7 +25,11 @@ public interface LcCreativeModeTabs {
 			(_, output) -> output.accept(FoodItems.CANNED_ENKEPHALIN.get()));
 	DeferredHolder<CreativeModeTab, CreativeModeTab> SPAWN_EGGS = register(REGISTER, "spawn_eggs", "Lobecorp Spawn Eggs", "脑叶公司·刷怪蛋",
 			b -> b.icon(() -> SpawnEggItems.SWEEPER.get().getDefaultInstance()),
-			(_, output) -> addRegistryItem(SpawnEggItems.REGISTER, output));
+			(_, output) -> {
+				output.accept(SpawnEggItems.SWEEPER.get());
+				output.accept(SpawnEggItems.FRUIT_OF_UNDERSTANDING.get());
+				output.accept(SpawnEggItems.GRANT_US_LOVE.get());
+			});
 	DeferredHolder<CreativeModeTab, CreativeModeTab> EGO_CURIOS = register(REGISTER, "ego_curios", "E.G.O Gifts", "E.G.O饰品",
 			b -> b.withSearchBar().icon(() -> EgoCuriosItems.BENEDICTION.get().getDefaultInstance()),
 			(_, _) -> {});

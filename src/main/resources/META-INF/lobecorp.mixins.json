@@ -25,7 +25,6 @@
 		"conductor.entity.WardenConductorMixin",
 		"entity.WitherSkeletonMixin",
 		"SingleTickProfilerMixin",
-		"item.SpawnEggItemMixin",
 		"item.ItemOperationInventoryMixin",
 		"item.ItemOperationMenuMixin",
 		"item.ItemOperationLivingEntityMixin",

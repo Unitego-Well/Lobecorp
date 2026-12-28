@@ -195,7 +195,8 @@ class HeadlessRuntimeIntegrationTest {
 				assertEquals(5, events.size());
 				assertEquals(colors, events.subList(0, 4).stream().map(event -> LcDamageType.resolveExplicit(event.getSource())).toList());
 				assertTrue(events.getLast().getSource().is(LcDamageTypes.SOUL_COMPENSATION));
-				assertEquals(2, events.getLast().getHealthDamage(), 0.001);
+				assertEquals(18, target.getMaxHealth(), 0.001);
+				assertEquals(target.getMaxHealth() / 10, events.getLast().getHealthDamage(), 0.001);
 				assertEquals(0, LcDamageUtil.getTheSoul(target));
 				assertTrue(target.isAlive());
 			} finally {

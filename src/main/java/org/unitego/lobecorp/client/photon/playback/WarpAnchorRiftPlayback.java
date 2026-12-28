@@ -10,8 +10,7 @@ import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.photon.playback.section.SectionedEffectManager;
 import org.unitego.lobecorp.network.tc.SpacetimeRiftPayload;
-import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
-import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
+import org.unitego.containment.WarpAnchorRift;
 
 import java.util.List;
 import java.util.HashMap;
@@ -29,8 +28,8 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 	private boolean settled;
 	private double displayedOpenness = -1;
 
-	private WarpAnchorRiftPlayback(FX definition, Level level, BlockPos pos, WarpAnchorRiftPayload event) {
-		super(definition, level, new SpacetimeRiftPayload(level.dimension(), pos, WarpAnchorItem.CHARGE_TICKS, -1, 11), event.tick());
+	private WarpAnchorRiftPlayback(FX definition, Level level, BlockPos pos, WarpAnchorRift event) {
+		super(definition, level, new SpacetimeRiftPayload(level.dimension(), pos, WarpAnchorRift.CHARGE_TICKS, -1, 11), event.tick());
 		owner = event.owner();
 		chargeStart = event.tick();
 		generation = event.generation();
@@ -39,17 +38,17 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 				(float) (feet.z - pos.getZ() - 0.5)));
 	}
 
-	public static void receive(Level level, WarpAnchorRiftPayload event) {
+	public static void receive(Level level, WarpAnchorRift event) {
 		receive(level, event, () -> startRift(level, event));
 	}
 
-	static void receive(Level level, WarpAnchorRiftPayload event, Runnable start) {
+	static void receive(Level level, WarpAnchorRift event, Runnable start) {
 		if (activeLevel != level) {
 			clear();
 			activeLevel = level;
 		}
 		var highest = HIGHEST_GENERATIONS.get(event.owner());
-		if (event.phase() == WarpAnchorRiftPayload.Phase.OPEN) {
+		if (event.phase() == WarpAnchorRift.Phase.OPEN) {
 			if (highest == null || event.generation() > highest) {
 				HIGHEST_GENERATIONS.put(event.owner(), event.generation());
 				start.run();
@@ -77,7 +76,7 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 		}
 	}
 
-	private static void startRift(Level level, WarpAnchorRiftPayload event) {
+	private static void startRift(Level level, WarpAnchorRift event) {
 		var pos = BlockPos.containing(event.origin());
 		var definition = FXHelper.getFX(RESOURCE);
 		if (definition != null) {
@@ -95,7 +94,7 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 		activeLevel = null;
 	}
 
-	static boolean matchesGeneration(long generation, WarpAnchorRiftPayload event) {
+	static boolean matchesGeneration(long generation, WarpAnchorRift event) {
 		return generation == event.generation();
 	}
 
@@ -112,11 +111,11 @@ public final class WarpAnchorRiftPlayback extends SpacetimeRiftPlayback {
 			return;
 		}
 		settled = true;
-		releaseAtOpeningTick(Math.max(0, openness) * WarpAnchorItem.CHARGE_TICKS);
+		releaseAtOpeningTick(Math.max(0, openness) * WarpAnchorRift.CHARGE_TICKS);
 	}
 
 	static double chargingOpenness(long elapsedTicks) {
-		return Math.clamp(elapsedTicks, 0L, WarpAnchorItem.CHARGE_TICKS - 1L) / (double) WarpAnchorItem.CHARGE_TICKS;
+		return Math.clamp(elapsedTicks, 0L, WarpAnchorRift.CHARGE_TICKS - 1L) / (double) WarpAnchorRift.CHARGE_TICKS;
 	}
 
 	@Override

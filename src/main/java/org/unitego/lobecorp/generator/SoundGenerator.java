@@ -7,7 +7,6 @@ import net.neoforged.neoforge.common.data.SoundDefinition;
 import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.sound.EgoWeaponSoundEvents;
-import org.unitego.lobecorp.registry.sound.EnkephalinSoundEvents;
 import org.unitego.lobecorp.registry.sound.MidnightCleanupSoundEvents;
 import org.unitego.lobecorp.registry.sound.SweeperSoundEvents;
 import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
@@ -29,11 +28,6 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 				EgoWeaponSoundEvents.SOLEMN_WHITE)) {
 			add(event, definition().with(sound(Lobecorp.id("equipment/" + event.getId().getPath()))));
 		}
-		add(EnkephalinSoundEvents.OPEN, definition().with(sound(Lobecorp.id("enkephalin/open")).volume(0.5).pitch(0.5).attenuationDistance(8)));
-		add(EnkephalinSoundEvents.DRINK, definition().with(
-				sound(Lobecorp.id("enkephalin/drink")).volume(0.5).pitch(0.5).attenuationDistance(8),
-				sound(Lobecorp.id("enkephalin/drink1")).volume(0.5).pitch(0.5).attenuationDistance(8)));
-		add(EnkephalinSoundEvents.DRINK_UP, definition().with(sound(Lobecorp.id("enkephalin/drink_up")).volume(0.5).pitch(0.5).attenuationDistance(8)));
 		music(MidnightCleanupSoundEvents.START, "start");
 		music(MidnightCleanupSoundEvents.LOOP, "loop");
 		music(MidnightCleanupSoundEvents.END, "end");

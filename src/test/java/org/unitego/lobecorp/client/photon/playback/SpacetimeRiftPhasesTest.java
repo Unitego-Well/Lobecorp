@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.network.tc.SpacetimeRiftPayload;
-import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
+import org.unitego.containment.WarpAnchorRift;
 import org.unitego.lobecorp.util.photon.playback.PhotonSectionContract;
 
 import java.util.List;
@@ -81,8 +81,8 @@ class SpacetimeRiftPhasesTest {
 
 	@Test
 	void rejectsPriorChargeSettlementEvenAtTheSameTick() {
-		var event = new WarpAnchorRiftPayload(Level.OVERWORLD, UUID.randomUUID(), Vec3.ZERO,
-				WarpAnchorRiftPayload.Phase.CANCEL, 80, 12);
+		var event = new WarpAnchorRift(Level.OVERWORLD, UUID.randomUUID(), Vec3.ZERO,
+				WarpAnchorRift.Phase.CANCEL, 80, 12);
 		assertTrue(WarpAnchorRiftPlayback.matchesGeneration(12, event));
 		assertFalse(WarpAnchorRiftPlayback.matchesGeneration(13, event));
 	}

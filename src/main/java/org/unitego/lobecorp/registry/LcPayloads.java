@@ -90,7 +90,6 @@ public interface LcPayloads {
 		playToClient(registrar, QueenSkillEffectPayload.TYPE, QueenSkillEffectPayload.STREAM_CODEC);
 		playToClient(registrar, QueenCalloutPayload.TYPE, QueenCalloutPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
-		playToClient(registrar, WarpAnchorRiftPayload.TYPE, WarpAnchorRiftPayload.STREAM_CODEC);
 		playToClient(registrar, ContainmentStationPayload.TYPE, ContainmentStationPayload.STREAM_CODEC);
 		playToClient(registrar, ContainmentWorkStatePayload.TYPE, ContainmentWorkStatePayload.STREAM_CODEC);
 	}

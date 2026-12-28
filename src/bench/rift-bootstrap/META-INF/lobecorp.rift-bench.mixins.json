@@ -5,7 +5,6 @@
 	"client": [
 		"BenchWindowPreservationMixin",
 		"ClientAutomationNoScreenshotMixin",
-		"PhotonRiftSamplingMixin",
 		"PhotonRiftFrameEndMixin"
 	],
 	"injectors": {

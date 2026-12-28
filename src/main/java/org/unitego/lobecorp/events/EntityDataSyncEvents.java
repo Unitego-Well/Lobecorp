@@ -8,7 +8,6 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
-import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntitySync;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
@@ -24,10 +23,6 @@ public class EntityDataSyncEvents {
 		ContainmentEvents.onStartTracking(event);
 		if (event.getEntity() instanceof ServerPlayer player) {
 			LcAnimationSync.track(player, event.getTarget());
-			if (event.getTarget() instanceof ServerPlayer user) {
-				WarpAnchorRiftPayload.syncTracking(player, user);
-			}
-
 			if (event.getTarget() instanceof LivingEntity entity) {
 				EntityStateSync.sendBaseline(player, entity);
 				sendInitial(player, entity);

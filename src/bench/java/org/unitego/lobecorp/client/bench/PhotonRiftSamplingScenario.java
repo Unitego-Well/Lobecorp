@@ -16,11 +16,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.Level;
 import org.unitego.lobecorp.client.photon.playback.WarpAnchorRiftPlayback;
-import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload;
+import org.unitego.containment.WarpAnchorRift;
+import org.unitego.containment.WarpAnchorRiftClient;
+import java.util.function.BiConsumer;
 import org.unitego.lobecorp.registry.world.item.FoodItems;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.item.WarpItems;
-import org.unitego.lobecorp.world.item.component.WarpAnchor;
+import org.unitego.containment.WarpAnchor;
 
 import java.util.List;
 import java.util.Set;
@@ -46,6 +47,7 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 	private final long[] openElapsed = new long[CASTS];
 	private final long[] cancel = new long[CASTS];
 	private CompletableFuture<Void> prepared;
+	private BiConsumer<Level, WarpAnchorRift> originalPlayback;
 	private FXRuntime playback;
 	private FXRuntime previousPlayback;
 	private UUID playerId;
@@ -71,7 +73,7 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 		}
 	}
 
-	public static void observe(Level level, WarpAnchorRiftPayload payload, boolean finished) {
+	private static void observe(Level level, WarpAnchorRift payload, boolean finished) {
 		var scenario = active;
 		if (scenario == null || !scenario.sampling || scenario.trial == 0 || !payload.owner().equals(scenario.playerId)) {
 			return;
@@ -133,12 +135,17 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 			player.teleportTo(level, 56.5, y, -89.5,
 					Set.of(), 77.75f, 25.35f, false);
 			var anchor = new ItemStack(WarpItems.WARP_ANCHOR.get());
-			anchor.set(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY.withAnchor(WarpAnchor.Destination.capture(player)));
+			WarpAnchor.recordDeparture(anchor, player);
 			player.setItemInHand(InteractionHand.MAIN_HAND, anchor);
 			player.getInventory().add(new ItemStack(FoodItems.CANNED_ENKEPHALIN.get(), 32));
 			player.inventoryMenu.broadcastChanges();
 		});
 		active = this;
+		originalPlayback = WarpAnchorRiftClient.setPlayback((level, payload) -> {
+			observe(level, payload, false);
+			originalPlayback.accept(level, payload);
+			observe(level, payload, true);
+		});
 		capture.attach();
 		if (mode.equals("full")) {
 			spark = PhotonBenchSpark.start(minecraft, "rift-sampling");
@@ -152,7 +159,7 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 		}
 		prepared.join();
 		var item = context.minecraft().player.getMainHandItem();
-		var anchor = item.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
+		var anchor = WarpAnchor.read(item).orElse(WarpAnchor.EMPTY);
 		if (!item.is(WarpItems.WARP_ANCHOR.get()) || anchor.anchor().isEmpty()) {
 			return BenchClientStepResult.CONTINUE;
 		}
@@ -199,7 +206,7 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 			}
 			return spark == null || spark.poll() ? BenchClientStepResult.COMPLETE : BenchClientStepResult.CONTINUE;
 		}
-		var anchor = minecraft.player.getMainHandItem().getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY);
+		var anchor = WarpAnchor.read(minecraft.player.getMainHandItem()).orElse(WarpAnchor.EMPTY);
 		if (anchor.returnPoint().isPresent()) {
 			throw new IllegalStateException("取消蓄力后不应产生返回点");
 		}
@@ -253,6 +260,10 @@ public final class PhotonRiftSamplingScenario implements BenchClientScenario {
 	@Override
 	public void teardown(BenchClientContext context) {
 		active = null;
+		if (originalPlayback != null) {
+			WarpAnchorRiftClient.setPlayback(originalPlayback);
+			originalPlayback = null;
+		}
 		capture.detach();
 		var minecraft = context.minecraft();
 		if (releaseAt != 0) {

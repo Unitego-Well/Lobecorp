@@ -60,6 +60,8 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void onRegisterConfigScreens(FMLClientSetupEvent event) {
 		VisualQualityConfigScreens.register();
+		event.enqueueWork(() -> org.unitego.containment.WarpAnchorRiftClient.setPlayback(
+				org.unitego.lobecorp.client.photon.playback.WarpAnchorRiftPlayback::receive));
 		event.enqueueWork(CurioRenderers::register);
 		event.enqueueWork(VirtualEntityRenderers::registerSuspendedBell);
 		event.enqueueWork(() -> VirtualEntityRenderers.register(

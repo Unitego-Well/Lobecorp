@@ -58,10 +58,8 @@ import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.state.EntityStateSync;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRuntime;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
-import org.unitego.lobecorp.world.item.component.WarpAnchor;
-import org.unitego.lobecorp.world.item.tool.WarpAnchorItem;
+import org.unitego.containment.WarpAnchor;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class LivingEntityEvents {
@@ -293,8 +291,7 @@ public class LivingEntityEvents {
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);
 		if (entity instanceof Player player) {
 			var used = player.getUseItem();
-			if (used.getItem() instanceof WarpAnchorItem
-					&& used.getOrDefault(LcDataComponents.WARP_ANCHOR.get(), WarpAnchor.EMPTY).chargeOrigin().isPresent()) {
+			if (WarpAnchor.read(used).flatMap(WarpAnchor::origin).isPresent()) {
 				player.stopUsingItem();
 			}
 			LcHeldWeaponAnimations.clear(player);

@@ -65,7 +65,6 @@ public interface LcItems {
 	}
 
 	static void init(IEventBus iEventBus) {
-		FoodItems.init(iEventBus);
 		TestItems.init(iEventBus);
 		WarpItems.init(iEventBus);
 		REGISTER.register(iEventBus);

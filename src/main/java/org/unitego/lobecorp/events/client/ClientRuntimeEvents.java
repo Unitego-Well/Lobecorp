@@ -55,7 +55,6 @@ import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.render.pit.PitTerrainMask;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.particle.weapon.CombatPresentation;
-import org.unitego.lobecorp.client.item.CannedEnkephalinSounds;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.window.SubWindowManager;
@@ -214,7 +213,6 @@ public class ClientRuntimeEvents {
 	@SubscribeEvent
 	public static void onClientLevelUnload(LevelEvent.Unload event) {
 		if (event.getLevel() instanceof ClientLevel level) {
-			CannedEnkephalinSounds.clear();
 			CombatPresentation.clearShotHistory();
 			ClientHitboxDebugSubscription.unload(level);
 			EntityForegroundParticles.clear();
@@ -291,7 +289,6 @@ public class ClientRuntimeEvents {
 				VirtualEntities.updateAttachments(level);
 				VirtualEntities.finishTick(level);
 				CombatPresentation.tick(level);
-				CannedEnkephalinSounds.tick(level);
 			}
 		}
 

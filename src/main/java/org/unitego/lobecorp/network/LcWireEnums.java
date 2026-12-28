@@ -15,7 +15,6 @@ import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.ChangeType
 import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.UnitField;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
-import org.unitego.lobecorp.network.tc.WarpAnchorRiftPayload.Phase;
 import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Tab;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload.Action;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload.TargetSelection;
@@ -85,7 +84,6 @@ public class LcWireEnums {
 			List.of(FacilityStations.Kind.TERMINAL, FacilityStations.Kind.CONTROL_CONSOLE, FacilityStations.Kind.RESEARCH_BENCH,
 					FacilityStations.Kind.SPECIAL_ARCHIVE));
 	public static final Mapping<Tab> STATION_TAB = new Mapping<>(Tab.class, List.of(Tab.OVERVIEW, Tab.EXTRACTION));
-	public static final Mapping<Phase> RIFT_PHASE = new Mapping<>(Phase.class, List.of(Phase.OPEN, Phase.CANCEL, Phase.TRANSFER));
 	public static final Mapping<HitboxPurpose> HITBOX_PURPOSE = new Mapping<>(HitboxPurpose.class,
 			List.of(HitboxPurpose.DAMAGE, HitboxPurpose.DETECTION, HitboxPurpose.MELEE));
 	public static final Mapping<HitboxShapeType> HITBOX_SHAPE = new Mapping<>(HitboxShapeType.class,

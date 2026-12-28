@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.unitego.lobecorp.registry.world.LcLevels;
 import org.unitego.lobecorp.registry.world.item.FoodItems;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.containment.WarpAnchor;
 import org.unitego.lobecorp.registry.world.item.WarpItems;
 
 import java.nio.file.Path;
@@ -25,6 +25,9 @@ class BackstreetsHostTest {
 	@Timeout(180)
 	void fixedAnchorReturnsToDepartureWithoutChangingDestination() throws Exception {
 		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_BACKSTREETS_WORLD")))) {
+			assertEquals("containment:warp_anchor", WarpItems.WARP_ANCHOR.getId().toString());
+			assertEquals("containment:canned_enkephalin", FoodItems.CANNED_ENKEPHALIN.getId().toString());
+			assertEquals("lobecorp:warp_anchor_backstreets_midnight", WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.getId().toString());
 			var city = server.getLevel(LcLevels.MIDNIGHT_CLEANUP);
 			assertNotNull(city);
 			assertEquals("lobecorp:city/backstreets/midnight_cleanup", city.dimension().identifier().toString());
@@ -43,12 +46,11 @@ class BackstreetsHostTest {
 				anchor.finishUsingItem(stack, actor.level(), actor);
 				actor.stopUsingItem();
 				assertSame(expected, actor.level());
-				var data = stack.get(LcDataComponents.WARP_ANCHOR.get());
-				assertNotNull(data);
-				assertFalse(data.anchorEditable());
+				var data = WarpAnchor.read(stack).orElseThrow();
+				assertFalse(data.editable());
 				assertEquals(LcLevels.MIDNIGHT_CLEANUP, data.anchor().orElseThrow().dimension());
 				assertEquals(expected == city, data.returnPoint().isPresent());
-				assertTrue(data.chargeOrigin().isEmpty());
+				assertTrue(data.origin().isEmpty());
 			}
 			assertEquals(origin, actor.position());
 			assertTrue(fuel.isEmpty());

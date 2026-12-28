@@ -13,7 +13,6 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.egocurios.EgoCurios;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.CurioPendingTranslationKeys;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
@@ -31,7 +30,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 public interface EgoCuriosItems {
-	DeferredRegister.Items REGISTER = DeferredRegister.createItems(Lobecorp.NAMESPACE);
+	DeferredRegister.Items REGISTER = DeferredRegister.createItems("ego_curios");
 
 	DeferredItem<EgoCurioItem> SYRINX = LcItems.register(REGISTER, "syrinx_curios", "Syrinx", "泣婴",
 			new CurioBuilder()
@@ -41,7 +40,7 @@ public interface EgoCuriosItems {
 					.prudence(-2)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.syrinx_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.syrinx_curios.description.0",
 								"Lose 5% less Rationality when taking Spirit Damage.", "受到精神伤害时，减少5%的精神损耗。"))
 					.component(new SpiritDamageReductionComponent(0.95F))
 					.factory(EgoCurioItem::new));
@@ -55,7 +54,7 @@ public interface EgoCuriosItems {
 					.work(1.5, 3)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.lamp_curios.description.0", 1.5, 3))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.lamp_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> HORNET = LcItems.register(REGISTER, "hornet_curios", "Hornet", "黄蜂",
@@ -81,7 +80,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.heaven_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.heaven_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DIFFRACTION = LcItems.register(REGISTER, "diffraction_curios", "Diffraction", "虚无衍射体",
@@ -99,7 +98,7 @@ public interface EgoCuriosItems {
 					.prudence(-10)
 					.justice(20, 20, 20)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.discord_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.discord_curios.description.0",
 								"Eligible damage portions have an 8% chance to be negated if they wouldn't kill, trigger panic, or deplete Soul.",
 								"不会致死、触发恐慌或耗尽灵魂的对应伤害段，有 8% 概率被免除。"))
 					.component(new NonlethalImmunityComponent(0.08F))
@@ -112,10 +111,10 @@ public interface EgoCuriosItems {
 					.prudence(5)
 					.justice(0, 0, 5)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.pink_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.pink_curios.description.0",
 								"Wearing the full Pink E.G.O set increases the Pink E.G.O weapon's attack power by 15%.",
 								"装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。"),
-						TranslationRegistry.register("item.lobecorp.pink_curios.description.1", "Weapon and armor synergy is available.", "武器与护甲联动已接通。"))
+						TranslationRegistry.register("item.ego_curios.pink_curios.description.1", "Weapon and armor synergy is available.", "武器与护甲联动已接通。"))
 					.component(new WeaponDamageBonusComponent(EquipmentLinks.PINK.and(EquipmentLinks.PINK_SUIT), 0, 1.15F))
 					.factory(EgoCurioItem::new));
 
@@ -137,7 +136,7 @@ public interface EgoCuriosItems {
 					.work(-2.5, -5)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.adoration_curios.description.0", -2.5, -5))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.adoration_curios.description.0", -2.5, -5))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> STANDARD_TRAINING_EGO = LcItems.register(REGISTER, "standard_training_ego_curios", "Standard Training Ego", "教学用E.G.O",
@@ -154,7 +153,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.penitence_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.penitence_curios.description.0",
 								"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
 								"对异想体“一罪与百善”进行工作的成功率提高10%"))
 					.component(WorkEffectComponent.forSpecies(AbnormalityCatalogEntries.ONE_SIN, 10))
@@ -168,7 +167,7 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(4, 4, 4)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.in_the_name_of_love_and_hate_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.in_the_name_of_love_and_hate_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BEAR_PAWS = LcItems.register(REGISTER, "bear_paws_curios", "Bear Paws", "熊熊抱",
@@ -205,7 +204,7 @@ public interface EgoCuriosItems {
 					.temperance(0, 2)
 					.work(0, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.faint_aroma_curios.description.0", 0, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.faint_aroma_curios.description.0", 0, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SHEEP_IS_CLOTHING = LcItems.register(REGISTER, "sheep_is_clothing_curios", "Sheep Is Clothing", "羊皮",
@@ -214,7 +213,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(9)
 					.prudence(-3)
-					.description(TranslationRegistry.register("item.lobecorp.sheep_is_clothing_curios.description.0",
+					.description(TranslationRegistry.register("item.ego_curios.sheep_is_clothing_curios.description.0",
 							"...That's why I was able to make it back here safely while that wolf went hungry!",
 							"...这就是为什么我能在那匹狼饿着肚子的情况下安全回到这里！"), 0xFF0000)
 					.factory(EgoCurioItem::new));
@@ -225,7 +224,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.inspired_bravery_blue_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.inspired_bravery_blue_curios.description.0",
 								"As courage grows, anything becomes possible!", "勇气愈发强大，一切都成为可能！"))
 					.factory(EgoCurioItem::new));
 
@@ -236,7 +235,7 @@ public interface EgoCuriosItems {
 					.prudence(-5)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_blue_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.reckless_foolishness_blue_curios.description.0",
 								"A brave warrior is always ready to charge into battle!", "充满勇气的战士时刻准备着冲锋陷阵！"))
 					.factory(EgoCurioItem::new));
 
@@ -247,7 +246,7 @@ public interface EgoCuriosItems {
 					.prudence(-10)
 					.justice(15, 15, 15)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_orange_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.reckless_foolishness_orange_curios.description.0",
 								"Too much courage can lead to a terrible mistake.", "过度的勇气可能会铸成大错。"))
 					.factory(EgoCurioItem::new));
 
@@ -258,7 +257,7 @@ public interface EgoCuriosItems {
 					.prudence(-20)
 					.justice(20, 20, 20)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.reckless_foolishness_red_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.reckless_foolishness_red_curios.description.0",
 								"Reckless bravado will cost you everything.", "匹夫之勇，终将葬送一切。"))
 					.factory(EgoCurioItem::new));
 
@@ -271,7 +270,7 @@ public interface EgoCuriosItems {
 					.temperance(10, 10)
 					.work(5, 10)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.black_swan_curios.description.0", 5, 10))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.black_swan_curios.description.0", 5, 10))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ENGULFING_DREAM = LcItems.register(REGISTER, "engulfing_dream_curios", "Engulfing Dream", "迷魂梦境",
@@ -305,7 +304,7 @@ public interface EgoCuriosItems {
 					.temperance(-2, -2)
 					.work(-1, -2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.so_cute_curios.description.0", -1, -2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.so_cute_curios.description.0", -1, -2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> BENEDICTION = LcItems.register(REGISTER, "benediction_curios", "Benediction", "祝福",
@@ -318,7 +317,7 @@ public interface EgoCuriosItems {
 					.work(3, 6)
 					.justice(6, 6, 6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.benediction_curios.description.0", 3, 6))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.benediction_curios.description.0", 3, 6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> COMPREHENSION_EYE = LcItems.register(REGISTER, "comprehension_eye_curios", "Comprehension Eye", "理解",
@@ -331,10 +330,10 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.comprehension_eye_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.comprehension_eye_curios.description.0",
 								"Hits with a main-hand Comprehension weapon deal 5% more damage.",
 								"主手使用理解武器时，命中伤害提高 5%。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_eye_curios.description.1", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.comprehension_eye_curios.description.1", 1, 2))
 					.component(new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_TETH,
 							0, 1.05F, true))
 					.component(new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_HE,
@@ -348,7 +347,7 @@ public interface EgoCuriosItems {
 					.temperance(3, 3)
 					.work(1.5, 3)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solitude_curios.description.0", 1.5, 3))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.solitude_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> DA_CAPO = LcItems.register(REGISTER, "da_capo_curios", "Da Capo", "Da Capo",
@@ -358,11 +357,11 @@ public interface EgoCuriosItems {
 					.temperance(4, 4)
 					.work(2, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.da_capo_curios.description.0",
 								"While wearing the Silent Orchestra's full E.G.O armor set, absorb all Spirit Damage and recover that much Rationality instead.",
 								"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
-						TranslationRegistry.register("item.lobecorp.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.da_capo_curios.description.2", 2, 4))
+						TranslationRegistry.register("item.ego_curios.da_capo_curios.description.1", "Matching armor enables spirit absorption.", "配套护甲的精神吸收已接通。"),
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.da_capo_curios.description.2", 2, 4))
 					.component(new SpiritAbsorptionComponent(EquipmentLinks.DA_CAPO_SUIT))
 					.factory(EgoCurioItem::new));
 
@@ -373,9 +372,9 @@ public interface EgoCuriosItems {
 					.temperance(4, 4)
 					.work(2, 4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.grinder_mk4_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.grinder_mk4_curios.description.0",
 								"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.grinder_mk4_curios.description.2", 2, 4))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.grinder_mk4_curios.description.2", 2, 4))
 					.component(WorkEffectComponent.forWorkType(WorkType.INSIGHT, 3))
 					.factory(EgoCurioItem::new));
 
@@ -386,7 +385,7 @@ public interface EgoCuriosItems {
 					.temperance(3, 3)
 					.work(1.5, 3)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.red_eyes_curios.description.0", 1.5, 3))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.red_eyes_curios.description.0", 1.5, 3))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> JUSTITIA = LcItems.register(REGISTER, "justitia_curios", "Justitia", "正义裁决者",
@@ -395,7 +394,7 @@ public interface EgoCuriosItems {
 					.enderMask(true)
 					.justice(6, 6, 6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.justitia_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.justitia_curios.description.0",
 								"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"))
 					.component(WorkEffectComponent.forWorkType(WorkType.REPRESSION, 6))
 					.factory(EgoCurioItem::new));
@@ -423,7 +422,7 @@ public interface EgoCuriosItems {
 					.temperance(4, 4)
 					.work(2, 4)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.today_is_expression_curios.description.0", 2, 4))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.today_is_expression_curios.description.0", 2, 4))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOUND_OF_A_STAR = LcItems.register(REGISTER, "sound_of_a_star_curios", "Sound Of A Star", "新星之声",
@@ -454,7 +453,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.mimicry_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.mimicry_curios.description.0",
 								"Increases healing received by 5%.", "生命值治疗效果提高5%"))
 					.component(new HealingBonusComponent(1.05F))
 					.factory(EgoCurioItem::new));
@@ -466,8 +465,8 @@ public interface EgoCuriosItems {
 					.fortitude(8)
 					.prudence(-4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.harmony_curios.description.0", "Restores 20% of spirit lost from damage.", "受到精神伤害时，返还实际精神损失的20%。"),
-						TranslationRegistry.register("item.lobecorp.harmony_curios.description.1",
+						TranslationRegistry.register("item.ego_curios.harmony_curios.description.0", "Restores 20% of spirit lost from damage.", "受到精神伤害时，返还实际精神损失的20%。"),
+						TranslationRegistry.register("item.ego_curios.harmony_curios.description.1",
 								"After taking Spirit damage, gain 0.10 attack speed for 3 seconds.",
 								"精神受创后，攻击速度提高 0.10，持续 3 秒。"))
 					.component(new SpiritLossRefundComponent(0.2F))
@@ -480,11 +479,11 @@ public interface EgoCuriosItems {
 					.fortitude(6)
 					.prudence(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.0",
 								"The roses bloom... the palace of snow crumbles...", "玫瑰盛开...雪宫崩塌..."),
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.1",
+						TranslationRegistry.register("item.ego_curios.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.1",
 								"The laughing people never remembered...", "欢笑的人们不曾记得..."),
-						TranslationRegistry.register("item.lobecorp.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.2",
+						TranslationRegistry.register("item.ego_curios.those_who_know_the_cruelty_of_winter_and_the_aroma_of_roses_curios.description.2",
 								"the beauty who lay sleeping there...", "在那有位沉睡的美人..."))
 					.factory(EgoCurioItem::new));
 
@@ -525,7 +524,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(4)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.sanguine_desire_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.sanguine_desire_curios.description.0",
 								"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
 								"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"))
 					.component(WorkEffectComponent.forEquipment(EquipmentLinks.SANGUINE_DESIRE,
@@ -549,10 +548,10 @@ public interface EgoCuriosItems {
 					.prudence(-5)
 					.justice(10, 10, 10)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.magic_bullet_curios.description.0",
 								"Holding the Magic Bullet E.G.O weapon increases both maximum and minimum attack power by 3 points.",
 								"持有“魔弹”E.G.O武器时，提高3点最大与最小攻击力。"),
-						TranslationRegistry.register("item.lobecorp.magic_bullet_curios.description.1", "Magic Bullet weapon damage increases by 3.", "魔弹武器伤害提高3点。"))
+						TranslationRegistry.register("item.ego_curios.magic_bullet_curios.description.1", "Magic Bullet weapon damage increases by 3.", "魔弹武器伤害提高3点。"))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> ECSTASY = LcItems.register(REGISTER, "ecstasy_curios", "Ecstasy", "沉醉",
@@ -576,9 +575,9 @@ public interface EgoCuriosItems {
 					.temperance(3, 3)
 					.work(1.5, 3)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.our_galaxy_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.our_galaxy_curios.description.0",
 								"Restores 1 health every 5 seconds while worn.", "连续佩戴时，每 5 秒恢复 1 点生命值。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.our_galaxy_curios.description.1", 1.5, 3))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.our_galaxy_curios.description.1", 1.5, 3))
 					.component(new PeriodicHealingComponent())
 					.factory(EgoCurioItem::new));
 
@@ -604,7 +603,7 @@ public interface EgoCuriosItems {
 					.temperance(-6, -6)
 					.work(-3, -6)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.pleasure_curios.description.0", -3, -6))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.pleasure_curios.description.0", -3, -6))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> NOISE = LcItems.register(REGISTER, "noise_curios", "Noise", "噪音",
@@ -613,10 +612,10 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.noise_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.noise_curios.description.0",
 								"Wearing the full Noise E.G.O armor set lowers maximum Rationality by 10 points and raises attack speed by 10 points.",
 								"穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),
-						TranslationRegistry.register("item.lobecorp.noise_curios.description.1", "Matching armor enables the rationality and attack speed synergy.", "配套护甲的精神上限与攻速联动已接通。"))
+						TranslationRegistry.register("item.ego_curios.noise_curios.description.1", "Matching armor enables the rationality and attack speed synergy.", "配套护甲的精神上限与攻速联动已接通。"))
 					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
 							LcAttributes.MAX_RATIONALITY, EgoCurios.id("equipment/noise_spirit"), -10))
 					.component(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
@@ -631,7 +630,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.logging_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.logging_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> GREEN_STEM = LcItems.register(REGISTER, "green_stem_curios", "Green Stem", "绿色枝干",
@@ -640,10 +639,10 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.prudence(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.green_stem_curios.description.0",
 								"Holding the Green Stem E.G.O weapon increases both maximum and minimum attack power by 5 points.",
 								"持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。"),
-						TranslationRegistry.register("item.lobecorp.green_stem_curios.description.1", "Green Stem weapon damage increases by 5.", "绿色枝干武器伤害提高5点。"))
+						TranslationRegistry.register("item.ego_curios.green_stem_curios.description.1", "Green Stem weapon damage increases by 5.", "绿色枝干武器伤害提高5点。"))
 					.component(new WeaponDamageBonusComponent(EquipmentLinks.GREEN_STEM, 5, 1))
 					.factory(EgoCurioItem::new));
 
@@ -654,7 +653,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.fragments_from_somewhere_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.fragments_from_somewhere_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> MOONLIGHT = LcItems.register(REGISTER, "moonlight_curios", "Moonlight", "月光",
@@ -667,7 +666,7 @@ public interface EgoCuriosItems {
 					.work(0.5, 1)
 					.justice(1, 1, 1)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.moonlight_curios.description.0", 0.5, 1))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.moonlight_curios.description.0", 0.5, 1))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> GOLD_RUSH = LcItems.register(REGISTER, "gold_rush_curios", "Gold Rush", "闪金冲锋",
@@ -676,7 +675,7 @@ public interface EgoCuriosItems {
 					.enderMask(false)
 					.fortitude(6)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.gold_rush_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.gold_rush_curios.description.0",
 								"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"))
 					.component(WorkEffectComponent.forWorkType(WorkType.INSTINCT, 6))
 					.factory(EgoCurioItem::new));
@@ -696,7 +695,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wrist_cutter_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.wrist_cutter_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SPORE = LcItems.register(REGISTER, "spore_curios", "Spore", "荧光菌孢",
@@ -707,7 +706,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.spore_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.spore_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> EXUVIAE = LcItems.register(REGISTER, "exuviae_curios", "Exuviae", "脱落之皮",
@@ -732,7 +731,7 @@ public interface EgoCuriosItems {
 					.temperance(2, 2)
 					.work(1, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.wingbeat_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.wingbeat_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<ComprehensionBackCurioItem> COMPREHENSION_BACK = LcItems.register(REGISTER, "comprehension_back_curios", "Comprehension Back", "理解",
@@ -746,10 +745,10 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.comprehension_back_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.comprehension_back_curios.description.0",
 								"Attacking can trigger one tentacle for 25% of attack damage as Erosion.",
 								"攻击时可驱动一条触手，造成攻击属性 25% 的侵蚀伤害。"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.comprehension_back_curios.description.1", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.comprehension_back_curios.description.1", 1, 2))
 					.factory(ComprehensionBackCurioItem::new));
 
 	DeferredItem<EgoCurioItem> SOLEMN_LAMENT = LcItems.register(REGISTER, "solemn_lament_curios", "Solemn Lament", "圣宣",
@@ -763,7 +762,7 @@ public interface EgoCuriosItems {
 					.work(1, 2)
 					.justice(2, 2, 2)
 					.descriptions(
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.solemn_lament_curios.description.0", 1, 2))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.solemn_lament_curios.description.0", 1, 2))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> THROUGH_THE_DARK_TWILIGHT = LcItems.register(REGISTER, "through_the_dark_twilight_curios", "Through The Dark Twilight", "破晓",
@@ -777,12 +776,12 @@ public interface EgoCuriosItems {
 					.work(3.5, 7)
 					.justice(7, 7, 7)
 					.descriptions(
-						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.0",
+						TranslationRegistry.register("item.ego_curios.through_the_dark_twilight_curios.description.0",
 								"At last the people overcame the darkness of twilight and stood ready to face the light of dawn.",
 								"人们最终战胜了黄昏的黑暗，准备面对黎明的光辉。"),
-						TranslationRegistry.register("item.lobecorp.through_the_dark_twilight_curios.description.1",
+						TranslationRegistry.register("item.ego_curios.through_the_dark_twilight_curios.description.1",
 								"Does birdsong still echo through that shadowy forest?", "而在那片昏暗的森林中，鸟儿的叽喳鸣唱依旧响彻着吗？"),
-						CurioPendingTranslationKeys.registerWorkAttributes("item.lobecorp.through_the_dark_twilight_curios.description.2", 3.5, 7))
+						CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.through_the_dark_twilight_curios.description.2", 3.5, 7))
 					.factory(EgoCurioItem::new));
 
 	DeferredItem<EgoCurioItem> PARADISE_LOST = LcItems.register(REGISTER, "paradise_lost_curios", "Paradise Lost", "失乐园",

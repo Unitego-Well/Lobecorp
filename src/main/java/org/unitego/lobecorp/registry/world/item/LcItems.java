@@ -80,7 +80,7 @@ public interface LcItems {
 			Function<Item.Properties, ? extends I> func, UnaryOperator<Item.Properties> properties
 	) {
 		DeferredItem<I> holder = register.registerItem(name, func, properties);
-		LangHandler.creates(register.getNamespace(), enUs, zhCn,
+		LangHandler.creates(Lobecorp.NAMESPACE, enUs, zhCn,
 				(langSet, txt) -> langSet.itemText(holder, txt));
 		return holder;
 	}

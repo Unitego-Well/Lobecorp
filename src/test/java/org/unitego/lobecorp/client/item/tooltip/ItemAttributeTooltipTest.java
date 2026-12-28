@@ -68,7 +68,7 @@ public class ItemAttributeTooltipTest {
 	@Test
 	public void equalBackSectionsMergeWithoutRemovingFooter() {
 		var name = Component.literal("失乐园");
-		var footer = Component.literal("lobecorp:paradise_lost_curios");
+		var footer = Component.literal("ego_curios:paradise_lost_curios");
 		var value = Component.translatable("neoforge.modifier.plus", "+10", Component.translatable(HEALTH.getDescriptionId()));
 		var tooltip = new ArrayList<Component>(List.of(name, Component.empty(),
 				Component.translatable("curios.modifiers.ego_curios_left_back"), value, Component.empty(),

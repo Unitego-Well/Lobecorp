@@ -22,7 +22,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.egocurios.EgoCurios;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -42,21 +42,21 @@ public class GeoCurioRenderer extends GeoArmorRenderer<EgoCurioItem, HumanoidRen
 		super(new GeoModel<>() {
 			@Override
 			public Identifier getModelResource(GeoRenderState state) {
-				return Lobecorp.id("curio/" + path);
+				return EgoCurios.id("curio/" + path);
 			}
 
 			@Override
 			public Identifier getTextureResource(GeoRenderState state) {
-				return Lobecorp.id("geckolib/textures/curio/" + path + ".png");
+				return EgoCurios.id("geckolib/textures/curio/" + path + ".png");
 			}
 
 			@Override
 			public Identifier getAnimationResource(EgoCurioItem item) {
-				return Lobecorp.id("curio/" + path);
+				return EgoCurios.id("curio/" + path);
 			}
 		});
-		modelFile = Lobecorp.id("geckolib/models/curio/" + path + ".geo.json");
-		textureFile = Lobecorp.id("geckolib/textures/curio/" + path + ".png");
+		modelFile = EgoCurios.id("geckolib/models/curio/" + path + ".geo.json");
+		textureFile = EgoCurios.id("geckolib/textures/curio/" + path + ".png");
 	}
 
 	@Override

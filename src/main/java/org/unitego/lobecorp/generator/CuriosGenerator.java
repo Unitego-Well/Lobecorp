@@ -3,7 +3,6 @@ package org.unitego.lobecorp.generator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -16,7 +15,7 @@ public class CuriosGenerator extends CuriosDataProvider {
 	private static final int SLOT_ORDER_START = 200;
 
 	public CuriosGenerator(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-		super(Lobecorp.NAMESPACE, output, registries);
+		super("ego_curios", output, registries);
 	}
 
 	@Override

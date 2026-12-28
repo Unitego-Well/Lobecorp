@@ -304,11 +304,11 @@ class AbnormalityCatalogTest {
 				{"entries":[
 				  {"id":"empty","source":"fixture","danger_level":"ZAYIN","names":{"en_us":"Empty","zh_cn":"空"}},
 				  {"id":"tool","source":"fixture","danger_level":"HE","kind":"TOOL","names":{"en_us":"Tool","zh_cn":"工具"},
-				   "tool":{"mode":"INSTANT"},"equipment":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["lobecorp:standard_training_ego_curios"]}}
+				   "tool":{"mode":"INSTANT"},"equipment":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
 				]}
 				""");
 		assertRoster(catalog, JsonParser.parseString("""
-				{"empty":{},"tool":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["lobecorp:standard_training_ego_curios"]}}
+				{"empty":{},"tool":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
 				""").getAsJsonObject());
 	}
 
@@ -318,13 +318,13 @@ class AbnormalityCatalogTest {
 				{"entries":[
 				  {"id":"wrong_types","source":"fixture","danger_level":"ZAYIN",
 				   "native_entity":"minecraft:pig","names":{"en_us":"Sample","zh_cn":"示例"},
-				   "equipment":{"weapons":["lobecorp:standard_training_ego_curios","minecraft:stone"],
+				   "equipment":{"weapons":["ego_curios:standard_training_ego_curios","minecraft:stone"],
 				    "armor_suits":["lobecorp:standard_training_ego_boots"]}}
 				]}
 				""");
 		var validation = catalog.validate(Set.of("wrong_types"));
 		assertEquals(Set.of("wrong_types"), validation.invalidDefinitions());
-		assertEquals(Set.of("wrong_types/weapons/lobecorp:standard_training_ego_curios", "wrong_types/weapons/minecraft:stone",
+		assertEquals(Set.of("wrong_types/weapons/ego_curios:standard_training_ego_curios", "wrong_types/weapons/minecraft:stone",
 				"wrong_types/armor_suits/lobecorp:standard_training_ego_boots"), validation.unresolvedEquipment());
 		assertTrue(validation.nativeIndex().isEmpty());
 	}

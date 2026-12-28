@@ -66,7 +66,7 @@
   "abnormality": "lobecorp:der_freischutz",
   "minimum_positive_ratio": 0.5,
   "chance": 0.05,
-  "rewards": [{"item": "lobecorp:magic_bullet_curios", "count": 1, "weight": 1}]
+  "rewards": [{"item": "ego_curios:magic_bullet_curios", "count": 1, "weight": 1}]
 }
 ```
 

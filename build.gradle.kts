@@ -302,7 +302,8 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
         "憎恶皇后台词" to listOf("$assets/callouts/the_queen_of_hatred.json"),
         "异想体配方" to listOf("$data/recipe/anomaly_trace_carrier.json"),
         "城市维度" to listOf("$data/dimension/", "$data/dimension_type/", "$data/worldgen/biome/", "$data/world_clock/", "$data/timeline/"),
-        "Curios" to listOf("$data/curios/slots/", "data/curios/tags/item/"),
+        "Curios" to listOf("data/ego_curios/curios/slots/", "data/curios/tags/item/",
+            "assets/ego_curios/items/", "assets/ego_curios/models/item/curio/"),
         "实体类型标签" to listOf("$data/tags/entity_type/"),
         "实体技能标签" to listOf("$data/tags/$modId/entity_skill/"),
         "物品标签" to listOf("$data/tags/item/", "data/c/tags/item/", "data/minecraft/tags/item/")

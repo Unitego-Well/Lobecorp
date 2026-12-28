@@ -20,7 +20,8 @@ import java.util.function.Predicate;
 public final class ExportModResources {
 	private static final Path GENERATED = Path.of("src/generated/resources");
 	private static final Path ASSETS = Path.of("assets/lobecorp");
-	private static final Path SLOT = Path.of("data/lobecorp/curios/slots");
+	private static final Path GIFTS = Path.of("assets/ego_curios");
+	private static final Path SLOT = Path.of("data/ego_curios/curios/slots");
 	private static final Path TAG = Path.of("data/curios/tags/item");
 	private static final List<String> STATIONS = List.of("containment_core", "work_terminal", "facility_console",
 			"ego_research_bench", "airtight_door", "heavy_blast_door", "qliphoth_energy_gate", "qliphoth_suppressor",
@@ -58,53 +59,8 @@ public final class ExportModResources {
 		var gearIds = new LinkedHashSet<String>();
 		var giftIds = new LinkedHashSet<String>();
 		var missing = new LinkedHashSet<String>();
-		try (var items = Files.list(GENERATED.resolve(ASSETS).resolve("items"))) {
-			for (var item : items.sorted().toList()) {
-				var name = item.getFileName().toString();
-				if (!name.matches("[a-z0-9_]+_(weapon|curios|suit)\\.json") || name.equals("suspended_bell_weapon.json")) continue;
-				var id = name.substring(0, name.length() - 5);
-				boolean gift = id.endsWith("_curios");
-				var owner = gift ? gifts : equipment;
-				(gift ? giftIds : gearIds).add(id);
-				var itemPath = ASSETS.resolve("items").resolve(name);
-				var definition = read(itemPath);
-				var model = definition.getAsJsonObject("model");
-				if (model.get("type").getAsString().equals("minecraft:select")) {
-					var special = model.getAsJsonObject("fallback");
-					var gui = model.getAsJsonArray("cases").asList().stream().map(value -> value.getAsJsonObject())
-							.filter(value -> value.get("when").getAsString().equals("gui")).findFirst().orElseThrow();
-					model = gui.getAsJsonObject("model");
-					if (model.get("type").getAsString().equals("minecraft:condition")) {
-						model = model.getAsJsonObject("on_false");
-					}
-					if (id.endsWith("_weapon") && special != null && special.has("base") && geometry(owner, "weapon", id)) {
-						gui.add("model", model);
-						var transform = asset("models", special.get("base").getAsString(), ".json");
-						copy(Path.of("src/main/resources").resolve(transform), owner.resolve(transform));
-					} else definition.add("model", model);
-					write(owner.resolve(itemPath), definition);
-				} else {
-					copy(item, owner.resolve(itemPath));
-				}
-				if (!model.get("type").getAsString().equals("minecraft:model")) {
-					throw new IllegalArgumentException("Unsupported item model: " + itemPath);
-				}
-				var modelPath = asset("models", model.get("model").getAsString(), ".json");
-				var icon = read(modelPath);
-				var textures = icon.getAsJsonObject("textures");
-				var layer = textures.get("layer0").getAsString();
-				if (!layer.startsWith("minecraft:")) {
-					var texture = asset("textures", layer, ".png");
-					var source = Path.of("src/main/resources").resolve(texture);
-					if (Files.isRegularFile(source)) {
-						if (!Files.exists(owner.resolve(texture))) copy(source, owner.resolve(texture));
-					} else {
-						missing.add(texture.toString());
-					}
-				}
-				copy(GENERATED.resolve(modelPath), owner.resolve(modelPath));
-			}
-		}
+		exportItems(ASSETS, equipment, gearIds, missing);
+		exportItems(GIFTS, gifts, giftIds, missing);
 		for (var locale : List.of("zh_cn", "en_us")) {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
@@ -127,6 +83,64 @@ public final class ExportModResources {
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
 		missing.forEach(path -> System.out.println("Missing source icon: " + path));
+	}
+
+	private static void exportItems(Path assets, Path owner, Set<String> ids, Set<String> missing) throws IOException {
+		var pattern = assets.equals(GIFTS) ? "[a-z0-9_]+_curios\\.json" : "[a-z0-9_]+_(weapon|suit)\\.json";
+		try (var items = Files.list(GENERATED.resolve(assets).resolve("items"))) {
+			for (var item : items.sorted().toList()) {
+				var name = item.getFileName().toString();
+				if (!name.matches(pattern) || name.equals("suspended_bell_weapon.json")) continue;
+
+				var id = name.substring(0, name.length() - 5);
+				ids.add(id);
+				exportItem(GENERATED.relativize(item), owner, id, missing);
+			}
+		}
+	}
+
+	private static void exportItem(Path itemPath, Path owner, String id, Set<String> missing) throws IOException {
+		var definition = read(itemPath);
+		var model = definition.getAsJsonObject("model");
+		if (model.get("type").getAsString().equals("minecraft:select")) {
+			var special = model.getAsJsonObject("fallback");
+			var gui = model.getAsJsonArray("cases").asList().stream().map(value -> value.getAsJsonObject())
+					.filter(value -> value.get("when").getAsString().equals("gui")).findFirst().orElseThrow();
+			model = gui.getAsJsonObject("model");
+			if (model.get("type").getAsString().equals("minecraft:condition")) {
+				model = model.getAsJsonObject("on_false");
+			}
+			if (id.endsWith("_weapon") && special != null && special.has("base") && geometry(owner, "weapon", id)) {
+				gui.add("model", model);
+				var transform = asset("models", special.get("base").getAsString(), ".json");
+				copy(Path.of("src/main/resources").resolve(transform), owner.resolve(transform));
+			} else {
+				definition.add("model", model);
+			}
+			write(owner.resolve(itemPath), definition);
+		} else {
+			copy(GENERATED.resolve(itemPath), owner.resolve(itemPath));
+		}
+		if (!model.get("type").getAsString().equals("minecraft:model")) {
+			throw new IllegalArgumentException("Unsupported item model: " + itemPath);
+		}
+
+		var modelPath = asset("models", model.get("model").getAsString(), ".json");
+		var icon = read(modelPath);
+		var textures = icon.getAsJsonObject("textures");
+		var layer = textures.get("layer0").getAsString();
+		if (!layer.startsWith("minecraft:")) {
+			var texture = asset("textures", layer, ".png");
+			var source = Path.of("src/main/resources").resolve(texture);
+			if (Files.isRegularFile(source)) {
+				if (!Files.exists(owner.resolve(texture))) {
+					copy(source, owner.resolve(texture));
+				}
+			} else {
+				missing.add(texture.toString());
+			}
+		}
+		copy(GENERATED.resolve(modelPath), owner.resolve(modelPath));
 	}
 
 	private static void exportGiftSlots(Path gifts) throws IOException {
@@ -388,17 +402,23 @@ public final class ExportModResources {
 
 	private static boolean geometry(Path owner, String group, String id) throws IOException {
 		var root = Path.of("src/main/resources");
-		var path = ASSETS.resolve("geckolib");
+		var assets = group.equals("curio") ? GIFTS : ASSETS;
+		var path = assets.resolve("geckolib");
+		var data = root.resolve("data").resolve(assets.getFileName()).resolve("geckolib");
 		var texture = path.resolve("textures/" + group + "/" + id + ".png");
 		var model = path.resolve("models/" + group + "/" + id + ".geo.json");
 		var source = root.resolve(model);
-		if (!Files.isRegularFile(source)) source = root.resolve("data/lobecorp/geckolib/models/" + group + "/" + id + ".geo.json");
+		if (!Files.isRegularFile(source)) {
+			source = data.resolve("models/" + group + "/" + id + ".geo.json");
+		}
 		if (!Files.isRegularFile(source) || !Files.isRegularFile(root.resolve(texture))) return false;
 		copy(source, owner.resolve(model));
 		copy(root.resolve(texture), owner.resolve(texture));
 		var motion = path.resolve("animations/" + group + "/" + id + ".animation.json");
 		var animation = root.resolve(motion);
-		if (!Files.isRegularFile(animation)) animation = root.resolve("data/lobecorp/geckolib/animations/" + group + "/" + id + ".animation.json");
+		if (!Files.isRegularFile(animation)) {
+			animation = data.resolve("animations/" + group + "/" + id + ".animation.json");
+		}
 		if (Files.isRegularFile(animation)) copy(animation, owner.resolve(motion));
 		return true;
 	}
@@ -547,12 +567,14 @@ public final class ExportModResources {
 	}
 
 	private static Path asset(String folder, String id, String extension) {
-		if (!id.matches("lobecorp:[a-z0-9_/]+")) throw new IllegalArgumentException(id);
-		return ASSETS.resolve(folder).resolve(id.substring("lobecorp:".length()) + extension);
+		if (!id.matches("(lobecorp|ego_curios):[a-z0-9_/]+")) throw new IllegalArgumentException(id);
+
+		var parts = id.split(":", 2);
+		return Path.of("assets", parts[0], folder, parts[1] + extension);
 	}
 
 	private static boolean itemName(String key, Set<String> items) {
-		return key.startsWith("item.lobecorp.") && items.contains(key.split("\\.", 4)[2]);
+		return (key.startsWith("item.lobecorp.") || key.startsWith("item.ego_curios.")) && items.contains(key.split("\\.", 4)[2]);
 	}
 
 	private static void language(Path owner, String locale, JsonObject entries, Predicate<String> accept) throws IOException {

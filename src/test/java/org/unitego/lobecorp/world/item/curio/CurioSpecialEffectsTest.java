@@ -187,13 +187,13 @@ class CurioSpecialEffectsTest {
 			var lore = stack.get(DataComponents.LORE);
 			assertNotNull(lore);
 			var description = (TranslatableContents) lore.lines().getFirst().getContents();
-			assertEquals("item.lobecorp.comprehension_back_curios.description.0", description.getKey());
+			assertEquals("item.ego_curios.comprehension_back_curios.description.0", description.getKey());
 			try (var stream = getClass().getResourceAsStream("/assets/lobecorp/lang/en_us.json")) {
 				assertNotNull(stream);
 				var lang = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
 				assertEquals("Attacking can trigger one tentacle for 25% of attack damage as Erosion.",
 						lang.get(description.getKey()).getAsString());
-				assertFalse(lang.has("item.lobecorp.comprehension_back_curios.pending.version"));
+				assertFalse(lang.has("item.ego_curios.comprehension_back_curios.pending.version"));
 			}
 
 			var context = slot(EgoCurioSlots.LEFT_BACK, wearer, 0);

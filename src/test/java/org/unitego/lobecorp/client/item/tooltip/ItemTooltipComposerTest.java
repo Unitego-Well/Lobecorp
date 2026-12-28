@@ -18,7 +18,7 @@ public class ItemTooltipComposerTest {
 		var attribute = Component.literal("attribute");
 		var hint = Component.literal("Hold Shift for details");
 		var requirement = Component.literal("requirement");
-		var id = Component.literal("lobecorp:syrinx_curios");
+		var id = Component.literal("ego_curios:syrinx_curios");
 		var count = Component.literal("12 components");
 		var afterIdBlock = Component.literal("third-party footer");
 		var tooltip = new ArrayList<Component>(List.of(name, lore, attribute, id, count, afterIdBlock));
@@ -37,7 +37,7 @@ public class ItemTooltipComposerTest {
 		var first = Component.literal("first description line");
 		var second = Component.literal("second description line");
 		var requirement = Component.literal("requirement");
-		var id = Component.literal("lobecorp:syrinx_curios");
+		var id = Component.literal("ego_curios:syrinx_curios");
 		var count = Component.literal("12 components");
 		var tooltip = new ArrayList<Component>(List.of(name, id, count));
 

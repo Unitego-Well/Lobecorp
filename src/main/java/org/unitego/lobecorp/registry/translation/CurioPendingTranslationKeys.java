@@ -3,7 +3,7 @@ package org.unitego.lobecorp.registry.translation;
 import java.math.BigDecimal;
 
 public interface CurioPendingTranslationKeys {
-	String BEAR_PAWS_WORK = TranslationRegistry.register("item.lobecorp.bear_paws_curios.description.0",
+	String BEAR_PAWS_WORK = TranslationRegistry.register("item.ego_curios.bear_paws_curios.description.0",
 			"Happy Teddy Bear work success rate +10 percentage points.", "对快乐泰迪工作时，成功率 +10 个百分点。");
 
 	static String registerWorkAttributes(String key, double success, double speed) {

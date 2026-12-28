@@ -26,7 +26,7 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.tag.ContinuousDamageTags;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
-import org.unitego.lobecorp.world.entity.damage.LcResourceState;
+import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 
 import java.util.function.BooleanSupplier;
 
@@ -51,14 +51,14 @@ public class LcDamageUtil {
 		}
 	}
 
-	public static LcResourceState fullResources(IAttachmentHolder holder) {
+	public static Balances fullResources(IAttachmentHolder holder) {
 		if (holder instanceof LivingEntity entity) {
 			float rationality = getMaxRationality(entity);
 			float soul = getMaxTheSoul(entity);
-			return new LcResourceState(rationality, soul, rationality, soul);
+			return new Balances(rationality, soul, rationality, soul);
 		}
 
-		return new LcResourceState(0.0F, 0.0F, 0.0F, 0.0F);
+		return new Balances(0.0F, 0.0F, 0.0F, 0.0F);
 	}
 
 	public static float getMaxRationality(LivingEntity entity) {
@@ -78,7 +78,7 @@ public class LcDamageUtil {
 
 	public static float getTheSoul(LivingEntity entity) {
 		refreshResources(entity);
-		return entity.getData(LcAttachmentTypes.LC_RESOURCES).theSoul();
+		return entity.getData(LcAttachmentTypes.LC_RESOURCES).soul();
 	}
 
 	public static void setRationality(LivingEntity entity, float value) {
@@ -156,19 +156,19 @@ public class LcDamageUtil {
 			return;
 		}
 
-		LcResourceState old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
+		Balances old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
 		float rationalityMax = getMaxRationality(entity);
 		float soulMax = getMaxTheSoul(entity);
-		if (old.maxRationality() == rationalityMax && old.maxTheSoul() == soulMax) {
+		if (old.maxRationality() == rationalityMax && old.maxSoul() == soulMax) {
 			return;
 		}
 
-		var updated = new LcResourceState(
+		var updated = new Balances(
 				rescale(old.rationality(), old.maxRationality(), rationalityMax, true),
-				rescale(old.theSoul(), old.maxTheSoul(), soulMax, false), rationalityMax, soulMax);
+				rescale(old.soul(), old.maxSoul(), soulMax, false), rationalityMax, soulMax);
 		entity.setData(LcAttachmentTypes.LC_RESOURCES, updated);
 		notifyChange(entity, LcDamageType.SPIRIT, old.rationality(), updated.rationality(), null);
-		notifyChange(entity, LcDamageType.THE_SOUL, old.theSoul(), updated.theSoul(), null);
+		notifyChange(entity, LcDamageType.THE_SOUL, old.soul(), updated.soul(), null);
 	}
 
 	/// 旧上限为零时没有可保留的比例，重新获得上限后仍为空；理智保留正负比例。
@@ -183,17 +183,17 @@ public class LcDamageUtil {
 		}
 
 		refreshResources(entity);
-		LcResourceState old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
+		Balances old = entity.getData(LcAttachmentTypes.LC_RESOURCES);
 		boolean spirit = type == LcDamageType.SPIRIT;
-		float maximum = spirit ? old.maxRationality() : old.maxTheSoul();
+		float maximum = spirit ? old.maxRationality() : old.maxSoul();
 		float updatedValue = (float) Math.clamp(value, spirit ? -maximum : 0.0F, maximum);
-		float oldValue = spirit ? old.rationality() : old.theSoul();
+		float oldValue = spirit ? old.rationality() : old.soul();
 		if (updatedValue == oldValue) {
 			return 0;
 		}
 
-		var updated = new LcResourceState(spirit ? updatedValue : old.rationality(),
-				spirit ? old.theSoul() : updatedValue, old.maxRationality(), old.maxTheSoul());
+		var updated = new Balances(spirit ? updatedValue : old.rationality(),
+				spirit ? old.soul() : updatedValue, old.maxRationality(), old.maxSoul());
 		entity.setData(LcAttachmentTypes.LC_RESOURCES, updated);
 		var event = new LivingResourceChangeEvent(entity, type, oldValue, updatedValue, source);
 		if (context != null) {

@@ -12,7 +12,10 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
+import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.DangerRating;
+import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import top.theillusivec4.curios.api.CuriosApi;
 
@@ -30,6 +33,12 @@ class SuitHostTest {
 			var catalyst = new ItemStack(LcItems.HE_CATALYST.get());
 			assertEquals(DangerRating.Grade.HE, DangerRating.get(catalyst).orElseThrow());
 			var wearer = server.createDamageablePlayer("SuitTester");
+			float mind = LcDamageUtil.getMaxRationality(wearer);
+			assertTrue(mind > 0);
+			LcDamageUtil.setRationality(wearer, mind / 2);
+			assertEquals(mind / 2, CombatResources.balance(wearer, Resource.SPIRIT));
+			CombatResources.restore(wearer, Resource.SPIRIT, mind / 2);
+			assertEquals(mind, LcDamageUtil.getRationality(wearer));
 			var inventory = CuriosApi.getCuriosInventory(wearer).orElseThrow();
 			var slot = EgoCurioSlots.SUIT_IDENTIFIER;
 			if (inventory.getStacksHandler(slot).isEmpty()) {

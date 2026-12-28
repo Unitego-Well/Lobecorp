@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -219,7 +220,7 @@ public class SingleColorDamageTest {
 		when(target.level()).thenReturn(mock(ServerLevel.class));
 		when(target.getAttribute(LcAttributes.MAX_RATIONALITY)).thenReturn(rationality);
 		when(target.hasData(LcAttachmentTypes.LC_RESOURCES)).thenReturn(true);
-		when(target.getData(LcAttachmentTypes.LC_RESOURCES)).thenReturn(new LcResourceState(20, 0, 20, 0));
+		when(target.getData(LcAttachmentTypes.LC_RESOURCES)).thenReturn(new Balances(20, 0, 20, 0));
 
 		try (var curios = mockStatic(EgoCurioUtil.class, withSettings().mockMaker(MockMakers.INLINE));
 		     var particles = mockStatic(DamageParticles.class, withSettings().mockMaker(MockMakers.INLINE))) {

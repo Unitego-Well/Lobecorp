@@ -16,10 +16,9 @@ import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.registry.LcCodecs;
-import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.entity.combat.CombatMemory;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
-import org.unitego.lobecorp.world.entity.damage.LcResourceState;
+import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
@@ -78,10 +77,7 @@ public interface LcAttachmentTypes {
 					.sync(WeaponUseState.STREAM_CODEC).build());
 
 	/// 当前精神与灵魂值持久化并沿用 Neo 附件同步，死亡重生不复制，其他正常复制沿用附件机制。
-	DeferredHolder<AttachmentType<?>, AttachmentType<LcResourceState>> LC_RESOURCES = register(
-			"lc_resources", () -> AttachmentType.builder(LcDamageUtil::fullResources)
-					.serialize(LcResourceState.CODEC.fieldOf("resources"))
-					.sync(LcResourceState.STREAM_CODEC).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<Balances>> LC_RESOURCES = CombatAttachments.RESOURCES;
 
 	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceBreakState>> RESOURCE_BREAK = register(
 			"resource_break", () -> AttachmentType.builder(() -> ResourceBreakState.EMPTY)

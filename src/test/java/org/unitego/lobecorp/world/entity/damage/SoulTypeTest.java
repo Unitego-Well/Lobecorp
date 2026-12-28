@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -98,7 +99,7 @@ public class SoulTypeTest {
 		var soul = mock(AttributeInstance.class);
 		var maxHealth = mock(AttributeInstance.class);
 		var health = new AtomicReference<>(60F);
-		var resources = new AtomicReference<>(new LcResourceState(0, current, 0, maximum));
+		var resources = new AtomicReference<>(new Balances(0, current, 0, maximum));
 		var compensations = new ArrayList<Float>();
 		when(target.level()).thenReturn(level);
 		when(target.isAlive()).thenAnswer(call -> health.get() > 0);
@@ -120,9 +121,9 @@ public class SoulTypeTest {
 			return null;
 		}).when(target).setHealth(anyFloat());
 		doAnswer(call -> {
-			resources.set(call.getArgument(1, LcResourceState.class));
+			resources.set(call.getArgument(1, Balances.class));
 			return null;
-		}).when(target).setData(eq(LcAttachmentTypes.LC_RESOURCES), any(LcResourceState.class));
+		}).when(target).setData(eq(LcAttachmentTypes.LC_RESOURCES), any(Balances.class));
 		try (var armor = mockStatic(EgoArmorSuitUtil.class, settings);
 		     var curios = mockStatic(EgoCurioUtil.class, settings);
 		     var particles = mockStatic(DamageParticles.class, settings);
@@ -146,10 +147,10 @@ public class SoulTypeTest {
 			var context = LcDamageUtil.context(container);
 			context.prepare(target, source, 0);
 			assertEquals(0, LcDamageUtil.afterDamagePre(target, container, damage));
-			assertEquals(current, resources.get().theSoul());
+			assertEquals(current, resources.get().soul());
 			context.settleSoul(target, source);
 			context.settleSoul(target, source);
-			return new Settlement(resources.get().theSoul(), health.get(), context.healthLoss(), compensations);
+			return new Settlement(resources.get().soul(), health.get(), context.healthLoss(), compensations);
 		}
 	}
 

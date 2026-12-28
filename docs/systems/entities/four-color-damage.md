@@ -148,7 +148,7 @@ HUD、护盾容量／生命周期、破盾免伤配置及资源迁移边界见[�
 `MAX_RATIONALITY`／`max_rationality` 和 `MAX_THE_SOUL`／`max_the_soul` 是独立、可同步的上限属性，默认均为 20，最小为
 0。首次建立资源时填满；当前值始终限制在 0 与上限之间，不自然恢复。
 
-当前值和上次上限保存在 `LcResourceState`，使用实体附件 `lobecorp:lc_resources` 持久化并通过 Neo 附件自动同步，不新增
+当前值和上次上限保存在 `CombatAttachments.Balances`，使用实体附件 `seed_of_light:lc_resources` 持久化并通过 Neo 附件自动同步，不新增
 Payload。加载已有数据保持原值，上限变化按原百分比缩放；旧上限为 0 时没有可延续的比例，新上限出现后仍保持空值。死亡重生不复制该附件，重新填满；正常非死亡实体复制沿用
 Neo 附件机制。
 

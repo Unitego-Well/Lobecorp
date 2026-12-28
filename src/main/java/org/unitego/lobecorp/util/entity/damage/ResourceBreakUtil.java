@@ -131,10 +131,10 @@ public class ResourceBreakUtil {
 
 		var old = state(entity);
 		boolean panic = panicBroken(old.panicBroken(), resources.rationality(), resources.maxRationality());
-		boolean soul = broken(old.soulBroken(), resources.theSoul(), resources.maxTheSoul());
+		boolean soul = broken(old.soulBroken(), resources.soul(), resources.maxSoul());
 		var soulType = old.soulType().filter(Holder::isBound).map(Holder::value).orElse(null);
 		double penalty = soulType == null ? 0
-				: soulType.healthPenaltyRatio(resources.theSoul(), resources.maxTheSoul());
+				: soulType.healthPenaltyRatio(resources.soul(), resources.maxSoul());
 		var next = new ResourceBreakState(old.panicType(), old.soulType(), panic, soul, penalty);
 		if (!next.equals(old)) {
 			entity.setData(LcAttachmentTypes.RESOURCE_BREAK, next);

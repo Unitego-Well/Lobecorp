@@ -21,6 +21,8 @@ import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefiniti
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.sound.LcSoundEvents;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.util.entity.damage.ResourceLifecycle;
+import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.block.LcBlockEntities;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
@@ -56,6 +58,7 @@ public class Lobecorp {
 		PanicTypes.init(iEventBus);
 		SoulTypes.init(iEventBus);
 		LcAttachmentTypes.init(iEventBus);
+		CombatResources.bind(new ResourceLifecycle());
 		VirtualEntityTypes.init(iEventBus);
 		LcDataComponents.init(iEventBus);
 		LcTags.init();

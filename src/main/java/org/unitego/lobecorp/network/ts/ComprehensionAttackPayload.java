@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
 
 public final class ComprehensionAttackPayload implements IToServerPayload {
@@ -24,7 +24,7 @@ public final class ComprehensionAttackPayload implements IToServerPayload {
 
 	@Override
 	public void work(IPayloadContext context, ServerPlayer player) {
-		if (!ResourceBreakUtil.preventsCombat(player) && !StunMobEffect.preventsActions(player)) {
+		if (!ResourceBreakUtil.preventsCombat(player) && !Stun.preventsActions(player)) {
 			ComprehensionBack.onAttackInput(player);
 		}
 	}

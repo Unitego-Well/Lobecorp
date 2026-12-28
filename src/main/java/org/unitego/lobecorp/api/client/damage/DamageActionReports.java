@@ -10,7 +10,7 @@ import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 
 /// 其他GUI可显式接入；只发送行为、详情标识与字符数量，不发送文本正文。
@@ -34,7 +34,7 @@ public class DamageActionReports {
 		if (minecraft.player != null && minecraft.screen == null && minecraft.options.keyAttack.isDown()
 				&& minecraft.hitResult instanceof BlockHitResult
 				&& !EgoWeaponUtil.attackReplacesMining(minecraft.player)
-				&& !StunMobEffect.preventsActions(minecraft.player)) {
+				&& !Stun.preventsActions(minecraft.player)) {
 			report(DamageActions.DIG, "", 1);
 		}
 	}
@@ -43,7 +43,7 @@ public class DamageActionReports {
 		var minecraft = Minecraft.getInstance();
 		if (attack && minecraft.player != null && minecraft.hitResult != null
 				&& minecraft.hitResult.getType() == HitResult.Type.MISS
-				&& !StunMobEffect.preventsActions(minecraft.player)) {
+				&& !Stun.preventsActions(minecraft.player)) {
 			if (MeleeControlUtil.usesNativeMelee(minecraft.player)) {
 				ClientPacketDistributor.sendToServer(new DamageActionPayload(DamageActions.ATTACK.getId(), "", 1));
 			} else {

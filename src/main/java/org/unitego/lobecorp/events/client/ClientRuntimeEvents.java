@@ -73,7 +73,7 @@ import org.unitego.lobecorp.event.client.ClientLeftClickAttackEvent;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.network.ts.ComprehensionAttackPayload;
 import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
@@ -385,7 +385,7 @@ public class ClientRuntimeEvents {
 		boolean block = hit != null && hit.getType() == HitResult.Type.BLOCK;
 		boolean weaponAttack = player != null && !player.isSpectator() && EgoWeaponUtil.attackReplacesMining(player);
 		if (!event.isCanceled() && event.isAttack() && player != null && !player.isSpectator()
-				&& !StunMobEffect.preventsActions(player) && (weaponAttack || hit != null && !block)) {
+				&& !Stun.preventsActions(player) && (weaponAttack || hit != null && !block)) {
 			var attack = NeoForge.EVENT_BUS.post(new ClientLeftClickAttackEvent(player));
 			if (attack.isVanillaAttackConsumed()) {
 				event.setCanceled(true);
@@ -405,7 +405,7 @@ public class ClientRuntimeEvents {
 		}
 		DamageActionReports.attackMiss(event.isAttack());
 
-		if (minecraft.player == null || !StunMobEffect.preventsActions(minecraft.player)
+		if (minecraft.player == null || !Stun.preventsActions(minecraft.player)
 				|| !event.isAttack() && !event.isUseItem()) {
 			return;
 		}

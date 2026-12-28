@@ -22,7 +22,7 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.EntitySkillDefaults;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkillGroups;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.entity.skill.*;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 
@@ -320,7 +320,7 @@ public class EntitySkillUtil {
 	/// @return 所有施放条件均满足时返回 {@code true}
 	public static <T extends LivingEntity> boolean canCast(T entity, IEntitySkill<T> skill) {
 		// 眩晕检查先于附件初始化，保持与 cast 一致的拒绝顺序。
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+		if (Stun.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return false;
 		}
 
@@ -334,7 +334,7 @@ public class EntitySkillUtil {
 	}
 
 	public static <T extends LivingEntity> boolean canRequest(T entity, EntitySkillCastRequest<T> request) {
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+		if (Stun.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return false;
 		}
 		var skill = request.skill();
@@ -429,7 +429,7 @@ public class EntitySkillUtil {
 		if (!activeRuntimeData(entity).acceptRequest(entity.tickCount)) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
 		}
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+		if (Stun.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
 		}
 
@@ -461,7 +461,7 @@ public class EntitySkillUtil {
 			}
 		}
 
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+		if (Stun.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			return new EntitySkillCastResult<>(EntitySkillCastResult.Status.SKILL_REJECTED, null);
 		}
 
@@ -556,7 +556,7 @@ public class EntitySkillUtil {
 
 	/// 当前技能阶段是否允许开始新施放；与真正施放复用同一互斥和覆盖判定。
 	public static boolean canBeginCast(LivingEntity entity, IEntitySkill<?> skill) {
-		return !StunMobEffect.preventsActions(entity) && !ResourceBreakUtil.preventsCombat(entity)
+		return !Stun.preventsActions(entity) && !ResourceBreakUtil.preventsCombat(entity)
 				&& getGroups(entity).containsKey(skill.group()) && replacementsFor(entity, skill) != null;
 	}
 
@@ -833,7 +833,7 @@ public class EntitySkillUtil {
 			return;
 		}
 
-		if (StunMobEffect.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
+		if (Stun.preventsActions(entity) || ResourceBreakUtil.preventsCombat(entity)) {
 			forceCancelSkill(entity);
 			return;
 		}

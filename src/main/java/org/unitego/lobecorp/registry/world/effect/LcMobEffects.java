@@ -12,7 +12,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.world.effect.BasicMobEffect;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 
 import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
@@ -24,15 +24,7 @@ public interface LcMobEffects {
 	/// 减伤效果将既有受伤倍率乘以 50%。
 	double REDUCTION_DAMAGE_MULTIPLIER = -0.5;
 
-	DeferredHolder<MobEffect, StunMobEffect> STUN = register("stun", "Stun", "眩晕", MobEffectCategory.HARMFUL, 0xFFFFFF,
-			StunMobEffect::new, s -> s
-					.addAttributeModifier(Attributes.MOVEMENT_SPEED, Lobecorp.id("effect.stun_movement_speed"),
-							Operation.ADD_MULTIPLIED_TOTAL, amplifier -> Math.max(-1.0, -0.5 * (amplifier + 1)))
-					.addAttributeModifier(Attributes.ATTACK_SPEED, Lobecorp.id("effect.stun_attack_speed"),
-							Operation.ADD_MULTIPLIED_TOTAL, StunMobEffect::speedModifier)
-					.addAttributeModifier(LcAttributes.ENTITY_SKILL_COOLDOWN_SPEED, Lobecorp.id("effect.stun_cooldown_speed"),
-							Operation.ADD_MULTIPLIED_TOTAL, StunMobEffect::speedModifier));
-
+	DeferredHolder<MobEffect, MobEffect> STUN = Stun.EFFECT;
 	DeferredHolder<MobEffect, BasicMobEffect> HATRED_MARK = register("hatred_mark", "Hatred Mark", "憎恶标记", MobEffectCategory.HARMFUL, 0xFF69B4, effect -> effect
 			.addAttributeModifier(LcAttributes.DAMAGE_TAKEN_MULTIPLIER, Lobecorp.id("effect.hatred_mark_damage_taken"),
 					Operation.ADD_MULTIPLIED_TOTAL, _ -> MARK_DAMAGE_MULTIPLIER));

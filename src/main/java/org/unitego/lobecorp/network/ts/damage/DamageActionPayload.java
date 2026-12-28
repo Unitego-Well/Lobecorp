@@ -12,7 +12,7 @@ import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 
 public record DamageActionPayload(Identifier action, String detail, int units) implements IToServerPayload {
 	public static final Type<DamageActionPayload> TYPE = new Type<>(Lobecorp.id("damage_action"));
@@ -35,7 +35,7 @@ public record DamageActionPayload(Identifier action, String detail, int units) i
 		}
 
 		if (player.isAlive() && action.equals(DamageActions.ATTACK.getId()) && detail.isEmpty()
-				&& !StunMobEffect.preventsActions(player) && !ResourceBreakUtil.preventsCombat(player)) {
+				&& !Stun.preventsActions(player) && !ResourceBreakUtil.preventsCombat(player)) {
 			MeleeControlUtil.startNativeSwing(player);
 		}
 	}

@@ -9,7 +9,7 @@ import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.network.ts.item.ItemOperationPayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.item.operation.*;
 
 import java.util.ArrayList;
@@ -104,7 +104,7 @@ public class ItemOperationInput {
 		return minecraft.player != null && minecraft.level != null && !minecraft.isPaused() && minecraft.isWindowActive()
 				&& minecraft.screen == null && minecraft.player.isAlive() && !minecraft.player.isSpectator()
 				&& !PlayerInteractionControl.keyboardBlocked() && !PlayerInteractionControl.mouseBlocked()
-				&& !StunMobEffect.preventsActions(minecraft.player);
+				&& !Stun.preventsActions(minecraft.player);
 	}
 
 	private static boolean press(ItemOperation operation) {

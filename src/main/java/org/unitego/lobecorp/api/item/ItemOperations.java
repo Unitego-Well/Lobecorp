@@ -12,7 +12,7 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.operation.*;
 
@@ -57,7 +57,7 @@ public interface ItemOperations {
 				return;
 			}
 			if (sequence <= state.sequences().getOrDefault(key, 0L) || !player.isAlive() || player.isSpectator()
-					|| StunMobEffect.preventsActions(player)) {
+					|| Stun.preventsActions(player)) {
 				return;
 			}
 			state.sequences().put(key, sequence);
@@ -161,7 +161,7 @@ public interface ItemOperations {
 			var item = (IItemOperations) session.source.stack.getItem();
 			var binding = session.binding;
 			if (binding == null || !player.isAlive() || player.isSpectator()
-					|| StunMobEffect.preventsActions(player)
+					|| Stun.preventsActions(player)
 					|| now - session.refreshedAt > ItemOperationState.SESSION_TIMEOUT_TICKS) {
 				receive(player, hand, operation, ItemOperationPhase.CANCEL, session.sequence);
 				continue;

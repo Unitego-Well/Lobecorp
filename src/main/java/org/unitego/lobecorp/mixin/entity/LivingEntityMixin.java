@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.mixin.entity;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -32,13 +31,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
-import org.unitego.lobecorp.world.effect.StunMobEffect;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.containment.room.ContainmentSight;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags.Lease;
@@ -235,7 +233,7 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 	@Inject(method = "stabAttack", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$preventStunnedStabAttack(EquipmentSlot weaponSlot, Entity target, float baseDamage,
 	                                               boolean dealsDamage, boolean dealsKnockback, boolean dismounts, CallbackInfoReturnable<Boolean> cir) {
-		if (StunMobEffect.preventsActions(lobecorp$getLivingEntity()) || ResourceBreakUtil.preventsCombat(lobecorp$getLivingEntity())) {
+		if (Stun.preventsActions(lobecorp$getLivingEntity()) || ResourceBreakUtil.preventsCombat(lobecorp$getLivingEntity())) {
 			cir.setReturnValue(false);
 		}
 	}
@@ -264,15 +262,6 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 		for (MobEffectInstance effect : entity.getActiveEffects()) {
 			effect.getEffect().value().removeAttributeModifiers(entity.getAttributes());
 		}
-	}
-
-	@ModifyExpressionValue(
-			method = "aiStep",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;isEffectiveAi()Z", ordinal = 1)
-	)
-	private boolean lobecorp$allowStunnedMobTravel(boolean effectiveAi) {
-		LivingEntity entity = lobecorp$getLivingEntity();
-		return effectiveAi || entity instanceof Mob mob && LcMobEffects.STUN.get().isAiDisabledMob(mob);
 	}
 
 	/// 只清除步行输入驱动，保留按键、重力、击退和主动位移。

@@ -4,7 +4,7 @@
 
 目录、语言、标签、配方、战利品、维度、伤害类型、Curios 和常规物品定义等结构化运行 JSON，以 Java 强类型声明为真源，由 `runData` 生成到 `src/generated/resources`。`ResourceDataGenPolicyTest` 检查 `src/main/resources`，禁止新增手写结构化运行 JSON。根目录 `lang/` 是语言生成输入。
 
-模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据可以继续保留为源码资源。后处理着色器声明位于 `assets/lobecorp/post_effect/`，`assets/minecraft/atlases/particles.json` 是客户端图集拼接声明。痕迹载体的无序配方由 `LcRecipeGenerator` 生成，沿用原有材料、产出和配方解锁行为。
+模型、动画、着色器、特效、贴图、音频及加载器和 Mixin 元数据可以继续保留为源码资源。后处理着色器声明位于 `assets/lobecorp/post_effect/`，异想体模块的 `assets/minecraft/atlases/particles.json` 由 ExportModResources 生成，将原版下界之星映射为汇聚粒子星图。痕迹载体的无序配方由 `LcRecipeGenerator` 生成，沿用原有材料、产出和配方解锁行为。
 
 ## 玩家骨架与贴图归位（2026-11-15）
 

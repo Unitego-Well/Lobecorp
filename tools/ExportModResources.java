@@ -1,4 +1,5 @@
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -304,21 +305,31 @@ public final class ExportModResources {
 		write(owner.resolve(path), catalog);
 	}
 
+	private static void exportQueenAtlas(Path owner) throws IOException {
+		var star = new JsonObject();
+		star.addProperty("type", "minecraft:single");
+		star.addProperty("resource", "minecraft:item/nether_star");
+		star.addProperty("sprite", "ego_abnormalities:queen_convergent_star");
+		var sources = new JsonArray();
+		sources.add(star);
+		var atlas = new JsonObject();
+		atlas.add("sources", sources);
+		write(owner.resolve("assets/minecraft/atlases/particles.json"), atlas);
+	}
+
 	private static void particles(Path owner, List<String> types) throws IOException {
 		var files = new LinkedHashSet<Path>();
 		for (var type : types) {
 			var path = ASSETS.resolve("particles/" + type + ".json");
 			var definition = read(path);
 			var textures = definition.getAsJsonArray("textures");
+			copy(GENERATED.resolve(path), owner.resolve(path));
 			if (type.equals("queen_convergent")) {
-				// 汇聚技能只注册冲击波图集。星形源图缺失，不能把冲击波当作星形绘制。
-				if (!textures.get(0).getAsString().equals("lobecorp:queen_convergent_star")) {
+				exportQueenAtlas(owner);
+				if (!textures.get(0).getAsString().equals("ego_abnormalities:queen_convergent_star")
+						|| !textures.get(1).getAsString().equals("lobecorp:the_queen_of_hatred/shock_wave")) {
 					throw new IOException("Unexpected convergent texture order");
 				}
-				textures.remove(0);
-				write(owner.resolve(path), definition);
-			} else {
-				copy(GENERATED.resolve(path), owner.resolve(path));
 			}
 			for (var entry : textures) {
 				if (entry.getAsString().startsWith("lobecorp:")) {

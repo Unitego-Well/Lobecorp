@@ -2,49 +2,23 @@ package org.unitego.lobecorp.util.item.equipment;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
+import org.unitego.egoequipment.api.SuitSlot;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
-import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.SlotResult;
-import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 
 import java.util.Optional;
 
 public class EgoArmorSuitUtil {
-	private static final int PRIMARY_INDEX = 0;
-
 	public static boolean isPrimary(SlotContext context) {
-		return org.unitego.egoequipment.api.SuitSlot.isPrimary(context);
-	}
-
-	private static Optional<ICurioStacksHandler> handler(LivingEntity wearer) {
-		return CuriosApi.getCuriosInventory(wearer)
-				.flatMap(inventory -> inventory.getStacksHandler(EgoCurioSlots.SUIT_IDENTIFIER));
-	}
-
-	private static ItemStack primaryStack(ICurioStacksHandler handler) {
-		var stacks = handler.getStacks();
-		return stacks.getSlots() > PRIMARY_INDEX ? stacks.getStackInSlot(PRIMARY_INDEX) : ItemStack.EMPTY;
+		return SuitSlot.isPrimary(context);
 	}
 
 	public static boolean isCurrentPrimary(SlotContext context, ItemStack stack) {
-		return isPrimary(context) && handler(context.entity()).map(EgoArmorSuitUtil::primaryStack).orElse(ItemStack.EMPTY) == stack;
+		return SuitSlot.current(context, stack).isPresent();
 	}
 
 	public static Optional<SlotResult> equipped(LivingEntity wearer) {
-		return handler(wearer).flatMap(handler -> {
-			var stack = primaryStack(handler);
-			var active = handler.getActiveStates();
-			if (!(stack.getItem() instanceof EgoArmorSuitItem)
-					|| (active.size() > PRIMARY_INDEX && !active.get(PRIMARY_INDEX))) {
-				return Optional.empty();
-			}
-
-			var renders = handler.getRenders();
-			boolean visible = renders.size() > PRIMARY_INDEX && renders.get(PRIMARY_INDEX);
-			return Optional.of(new SlotResult(new SlotContext(EgoCurioSlots.SUIT_IDENTIFIER, wearer,
-					PRIMARY_INDEX, false, visible), stack));
-		});
+		return SuitSlot.equipped(wearer).filter(result -> result.stack().getItem() instanceof EgoArmorSuitItem);
 	}
 }

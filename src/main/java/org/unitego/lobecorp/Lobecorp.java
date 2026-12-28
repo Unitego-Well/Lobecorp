@@ -70,7 +70,6 @@ public class Lobecorp {
 		EgoEquipmentEffects.init(iEventBus);
 		LcParticleTypes.init(iEventBus);
 		LcSoundEvents.init(iEventBus);
-		LcAttributes.init(iEventBus);
 		LcEntityDataSerializers.init(iEventBus);
 		LcEntityTypes.init(iEventBus);
 		LcEntitySkills.init(iEventBus);

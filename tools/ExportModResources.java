@@ -210,9 +210,6 @@ public final class ExportModResources {
 		for (var locale : List.of("zh_cn", "en_us")) {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
-			entries.addProperty("attribute.name.lobecorp.damage_taken_multiplier", locale.equals("zh_cn") ? "承伤倍率" : "Damage Taken Multiplier");
-			entries.addProperty("attribute.name.lobecorp.entity_skill_cooldown_multiplier",
-					locale.equals("zh_cn") ? "实体技能冷却倍率" : "Entity Skill Cooldown Multiplier");
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
@@ -227,7 +224,7 @@ public final class ExportModResources {
 			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
 					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
 			language(seed, locale, entries, key -> statusKeys.contains(key) || key.startsWith("tooltip.lobecorp.equipment_requirements.")
-					|| key.startsWith("attribute.name.lobecorp.") || key.startsWith("death.attack.lobecorp.")
+					|| key.startsWith("death.attack.lobecorp.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("effect.lobecorp.stun")

@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.seedoflight.api.combat.CombatAttributes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
@@ -120,6 +122,18 @@ class IndependentModsTest {
 		var blueprints = NeoForge.EVENT_BUS.post(new GatherBlueprintsEvent()).defaults();
 		assertEquals(129, blueprints.size());
 		if (!blueprints.isEmpty()) assertEquals(48, blueprints.get(EgoWeaponItems.MAGIC_BULLET.getId()).energy());
+	}
+
+	@Test
+	void combatAttributesHaveOnlyOneOwner() {
+		assertSame(CombatAttributes.MAX_RATIONALITY, LcAttributes.MAX_RATIONALITY);
+		assertSame(CombatAttributes.ATTACK_SPEED_OFF_HAND, LcAttributes.ATTACK_SPEED_OFF_HAND);
+		var owned = BuiltInRegistries.ATTRIBUTE.keySet().stream()
+				.filter(id -> id.getNamespace().equals("seed_of_light")).toList();
+		assertEquals(29, owned.size());
+		for (var id : owned) {
+			assertFalse(BuiltInRegistries.ATTRIBUTE.containsKey(Lobecorp.id(id.getPath())));
+		}
 	}
 
 	@Test

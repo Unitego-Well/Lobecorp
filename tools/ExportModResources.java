@@ -67,10 +67,12 @@ public final class ExportModResources {
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
+					|| key.equals("tag.item.lobecorp.weapon_type.crossbow")
 					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.ego_abnormalities.the_queen_of_hatred.")
 					|| key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
+					|| key.equals("tag.entity_type.lobecorp.boss")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			var hud = "lobecorp.configuration.client.hud";
@@ -589,9 +591,7 @@ public final class ExportModResources {
 			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
 					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
 		}
-		if (namespace.equals("seed_of_light") || namespace.equals("ego_equipment") || namespace.equals("ego_abnormalities")) {
-			appendOwnedLanguage(owner, locale, result);
-		}
+		appendOwnedLanguage(owner, locale, result);
 		write(owner.resolve("assets").resolve(namespace).resolve("lang").resolve(locale + ".json"), result);
 	}
 

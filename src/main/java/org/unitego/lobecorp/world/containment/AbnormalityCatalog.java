@@ -343,7 +343,7 @@ public final class AbnormalityCatalog {
 			stateTag = optionalText(tool, "state_tag").map(Identifier::parse).orElse(null);
 			healing = number(tool, "heal", 0).floatValue();
 			var loot = object(value, "equipment");
-			equipment = new AbnormalityEquipment(ids(loot, "weapons"), ids(loot, "armor_pieces"),
+			equipment = new AbnormalityEquipment(ids(loot, "weapons"),
 					ids(loot, "armor_suits"), ids(loot, "curios"));
 			researchStages = readResearch(value);
 			var items = new LinkedHashSet<Identifier>();

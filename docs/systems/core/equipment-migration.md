@@ -58,14 +58,14 @@
 - `EgoWeaponItem.Builder` 必须显式声明等级、伤害、攻速、需求、伤害类型，使用 `attack` 声明独立攻击定义；伤害计划、目标筛选与表现仍使用各自定义。缺项或重复核心声明在构建时报错。2026-11-14 接入的通用输入、技能与虚拟实体见[当前执行契约](../entities/virtual-entities.md)。
 - `HandAttackAttributeUtil` 统一读取各手攻击属性。伤害与攻速分别采用原版实体属性当前值加对应手的附加实体属性当前值，四项附加属性默认值均为 0。武器加成按来源手装备槽应用。只有圣宣声明双手可用。双持瞄准采用两手较慢的倍率，射击动画和开火时序采用两手倍率的算术平均，各次射击独立读取来源手伤害。
 - 武器使用规则只有主手与双手两种。任一手都能放置武器；主手型武器位于副手时，隐藏持物模型并暂停操作、物品 tick、装备属性和附魔。双手型武器在任一手都能生效。
-- `SuitBuilder` 必须声明等级和四项抗性；具名 `Resistance` 构造原版属性，不再经原始数组传递。护甲只直接保存套装身份与部位，等级不重复保存在字段中。
+- `SuitBuilder` 必须声明等级和四项抗性；整甲以 `EgoArmorSuitSpec` 保存套装身份、等级、四色承伤倍率和可选外观。主槽整甲一次提供对应等级的护甲、韧性与击退抗性。
 - `CurioBuilder` 必须声明栏位与 `enderMask`，具名 `Bonus` 构造Curios修饰符；未声明属性不增加修饰符，说明文字可以省略。
 
 注册仍保留原有命名Holder、物品ID与翻译归属，不改变延迟注册时机。
 
 ### 2026-11-16 类型化注册与视觉声明
 
-以下依据当前注册、组件及渲染源码核对；按用户“不需要兼容性 不需要兼容之前的”维护现行契约，不保留旧参数格式、旧包别名或错误 ID 别名。主代码和 Bench 编译、资源处理及 Data 通过；已只读核对两套 GEO 护甲图标及普通铁护甲占位生成输出，游戏及视觉未验证。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
+以下依据当前注册、组件及渲染源码核对；按用户“不需要兼容性 不需要兼容之前的”维护现行契约，不保留旧参数格式、旧包别名或错误 ID 别名。主代码和 Bench 编译、资源处理及 Data 通过；当时的护甲资源核验已由下文的整甲规则取代。验证详情见[修改记录](../../records/changes.md#2026-11-16注册引用配置能力与客户端归属整改)。
 
 - 饰品装备条件通过 `Supplier<? extends Item>` 与 `IArmorSuit` 引用武器和套装，避免以字符串反查。
 - `WeaponAttackSkill` 消费 `IWeaponAttackAnimation` 组件，由 `FixedWeaponAnimation`／`PairedWeaponAnimation` 选择动画；成对武器复用共享组件对象，不在通用技能内按具体武器集中分支。
@@ -94,7 +94,7 @@
 ### 装备资源接入
 
 - 武器 GUI 统一使用 `textures/item/weapon/<物品ID>.png`。内置资源有 `models/item/weapon/<物品ID>_special.json` 时，非 GUI 场景用该文件的变换和 GeckoLib 模型；缺省时全场景使用原版平面手持模型。Geo 的模型、纹理和动画在 `geckolib/` 对应资源目录的 `weapon/` 下按完整物品 ID 查找。红眼狩猎独立切换图标和纹理，并保留发光层。悬钟的纹理和武器动画由悬钟专用逻辑提供。
-- 护甲图标统一使用 `textures/item/armor/<部位物品ID>.png`。穿戴模型由客户端的 `EgoArmorRenderProvider` 按套装手动绑定，资源使用 `geckolib/models/armor/<套装ID>.geo.json` 和 `geckolib/textures/armor/<套装ID>.png`。
+- 整甲图标使用 `textures/item/armor/<整甲物品ID>.png`，两套现有图标在外观声明中复用。穿戴模型由客户端 `CurioRenderers` 按整甲外观绑定，资源使用 `geckolib/models/armor/<套装ID>.geo.json` 和 `geckolib/textures/armor/<套装ID>.png`。
 - 饰品图标统一使用 `textures/item/curio/<物品ID>.png`。`CurioRenderers` 按完整物品 ID 查找内置的 `geckolib/models/curio/<物品ID>.geo.json`，存在时自动绑定，纹理从 `geckolib/textures/curio/<物品ID>.png` 加载。理解背饰由专用渲染器处理。
 - 上述纯表现资源均以 `src/main/resources/assets/lobecorp/` 为根。服务端使用的玩家动作、离手悬钟及理解背饰模型和动画保留在 `data/lobecorp/geckolib/`。新增武器变换或修改物品模型生成规则后，运行 `runData` 更新物品定义。
 - `/lobecorp player_model export <名称>` 输出 Blockbench `4.10 / free` 工程。公共玩家骨架按 Bedrock 原生导入规则转换，保留可编辑方块、枢轴和 UV。左右手读取第三人称物品图层，使用原版或 GeckoLib 烘焙面及贴图，挂到 `left_item` 与 `right_item`。空手和失效手位保持空节点。
@@ -150,7 +150,7 @@ Pink增伤15%、Magic伤害+3、Green伤害+5、Noise精神上限-10与攻速+0.
 
 ## 标签与表现接入
 
-装备分类、护甲部位、来源工具与附魔标签由 `EquipmentItemTagGenerator` 生成；保留来源自定义工厂与普通模板的分类差别，不将未迁物品加入清单。
+`ItemTagGenerator` 生成装备分类、工具与附魔标签，护甲仅将整甲写入 `lobecorp:ego/armour`。`CuriosGenerator` 生成整甲主槽与可用物品标签。
 
 武器和护甲总清单直接遍历注册器，不再在生成器重复维护68／63项列表。旧剑附魔集合映射到当前有真实消费者的 `MELEE_WEAPON_ENCHANTABLE` 和 `SWEEPING_ENCHANTABLE`，其他适用附魔沿原版标签关系生效；不生成无消费者的旧 `enchantable/sword`，也不把全部E.G.O物品改成原版剑分类。
 
@@ -160,8 +160,8 @@ Pink增伤15%、Magic伤害+3、Green伤害+5、Noise精神上限-10与攻速+0.
 
 来源模块共有13个几何文件：10个武器、2个护甲、1个失乐园尖刺。当前文件均已迁入且与来源SHA-256一致；文件存在与实际渲染接入分别核对。
 
-- 以爱与恨之名、魔弹两套完整护甲模型与纹理已接入 `EgoArmorRenderer`／`EgoArmorRenderProvider`，胸甲、护腿、靴子按部位提交，并适配粗细手臂及 `armorPants`。此前两套文件虽已复制，`EgoArmorItem` 未提供Geo穿戴渲染，不能算资源接入完成。
-- 魔弹、以爱与恨之名各有胸甲、护腿、靴子三张 GUI 图标。其余 61 套共缺 183 张部位图标。穿戴几何独立选择，两套通过 `EgoArmorRenderProvider` 绑定专用模型，其余使用默认穿戴提供器。
+- 以爱与恨之名、魔弹通过 `EgoArmorRenderer` 使用同一整甲栈按身体、腿和脚提交模型，保留粗细手臂和 `armorPants`。整甲可见且模型与纹理都可用时才隐藏原版护甲层。
+- 两套 Geo 整甲复用原胸甲图标，其余 61 套缺少专属图标。无整甲模型时保留普通护甲层，不虚构穿戴物品。
 - 镇暴棍已注册，有 GUI 图标、Geo 模型、Geo 纹理和 `_special.json`。粉红军备有 Geo 模型及 `_special.json`，缺 GUI 图标和武器 Geo 纹理。失乐园有 GUI 图标和 Geo 模型，缺武器 Geo 纹理及 `_special.json`，物品定义选择平面模型。
 - 旧项目7份手持模型的 `display` 配置已逐项保留，补入遗漏的pink；现代special基础模型不继承通用 `item/handheld`，避免来源未声明的视角被额外套用铁剑变换。没有原始display的资源使用空基础模型，不自行编排姿态。
 - 割腕者的 GUI 使用 `textures/item/weapon/wrist_cutter_weapon.png`，其他视角使用其 `_special.json`。装备 GUI 模型总是引用自己的图标路径，后续补入原图或安装资源包即可生效。当前各类别缺图数与完整路径的复算方法见[装备图标缺口](resources-datagen.md#装备图标缺口)。
@@ -176,6 +176,6 @@ Pink增伤15%、Magic伤害+3、Green伤害+5、Noise精神上限-10与攻速+0.
 
 框架重构阶段Java编译、Data和生成后资源处理通过。Data新清单771项，最后一轮写入4项并清理1项旧标签；日志56条WARN、0条ERROR/FATAL。
 
-静态逐项核对：68件武器基础数据、63套护甲等级／抗性、72件饰品栏位／七项属性／末影人屏蔽均与来源一致；329件物品定义和两种语言名称无缺失。生成武器标签含68件，护甲标签含189件。IDE检查因该项目未在IDEA打开而不可用。未运行测试、游戏、旧档、多人或视觉验收，未打包或提交。
+静态逐项核对：68件武器基础数据、63套护甲等级／抗性、72件饰品栏位／七项属性／末影人屏蔽均与来源一致；329件物品定义和两种语言名称无缺失。该阶段生成武器标签含68件，护甲标签统计已由当前 63 套整甲取代。IDE检查因该项目未在IDEA打开而不可用。未运行测试、游戏、旧档、多人或视觉验收，未打包或提交。
 
 后续资源补接入阶段也通过编译、Data及生成后资源处理：Data清单仍为771项，写入1项（割腕者GUI改用Geo）；56条WARN、0条ERROR/FATAL。13个几何和核心纹理／图标共40文件与来源逐SHA-256一致，7份来源手持模型的display配置语义一致。两套护甲的粗细手臂、姿态与部位切分仅经源码接线检查，尚未进游戏视觉验收。

@@ -16,15 +16,9 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.resources.model.EquipmentAssetManager;
-import net.minecraft.client.resources.model.EquipmentClientInfo.LayerType;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.ClientHooks;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -33,8 +27,7 @@ import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.animation.LcEquipmentPose;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
-import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
+import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec.Appearance;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
@@ -42,59 +35,29 @@ import top.theillusivec4.curios.api.client.ICurioRenderer;
 import java.util.List;
 import java.util.Map;
 
-public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRenderState> implements ICurioRenderer {
+public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorSuitItem, HumanoidRenderState> implements ICurioRenderer {
 	private static final ContextKey<Boolean> SLIM_ARMS = new ContextKey<>(Lobecorp.id("ego_armor_slim_arms"));
 	private static final List<String> ARMOR_BONES = List.of(
 			"armorHead", "armorBody", "armorPants",
 			"armorRightArm", "armorLeftArm", "armorFineRightArm", "armorFineLeftArm",
 			"armorRightLeg", "armorLeftLeg", "armorRightBoot", "armorLeftBoot");
-	private static @Nullable EquipmentAssetManager equipmentAssets;
 
-	public static void captureEquipmentAssets(EntityRenderersEvent.AddLayers event) {
-		equipmentAssets = event.getContext().getEquipmentAssets();
-	}
-
-	public static boolean canDrawLegacyPiece(ItemStack stack, LayerType type) {
-		var equippable = stack.get(DataComponents.EQUIPPABLE);
-		if (equipmentAssets == null || equippable == null || equippable.assetId().isEmpty()) {
-			return false;
-		}
-
-		var layers = equipmentAssets.get(equippable.assetId().orElseThrow()).getLayers(type);
-		var resources = Minecraft.getInstance().getResourceManager();
-		var extensions = IClientItemExtensions.of(stack);
-		int dyeColor = extensions.getDefaultDyeColor(stack);
-		boolean drawable = false;
-		for (int index = 0; index < layers.size(); index++) {
-			var layer = layers.get(index);
-			if (extensions.getArmorLayerTintColor(stack, layer, index, dyeColor) == 0) {
-				continue;
-			}
-			var texture = ClientHooks.getArmorTexture(stack, type, layer, layer.getTextureLocation(type));
-			if (resources.getResource(texture).isEmpty()) {
-				return false;
-			}
-			drawable = true;
-		}
-		return drawable;
-	}
-
-	public EgoArmorRenderer(String suit) {
+	public EgoArmorRenderer(Appearance appearance) {
 		super(new GeoModel<>() {
 			@Override
 			public Identifier getModelResource(GeoRenderState state) {
-				return Lobecorp.id("armor/" + suit);
+				return appearance.geometry();
 			}
 
 			@Override
 			public Identifier getTextureResource(GeoRenderState state) {
-				return Lobecorp.id("geckolib/textures/armor/" + suit + ".png");
+				return appearance.texture();
 			}
 
 			@Override
-			public Identifier getAnimationResource(EgoArmorItem item) {
+			public Identifier getAnimationResource(EgoArmorSuitItem item) {
 				// 来源护甲没有动画；该资源仅为空 animations 元数据适配。
-				return Lobecorp.id("armor/" + suit);
+				return appearance.geometry();
 			}
 		});
 	}
@@ -139,21 +102,19 @@ public class EgoArmorRenderer extends GeoArmorRenderer<EgoArmorItem, HumanoidRen
 			ItemStack stack, SlotContext slot, PoseStack poses, SubmitNodeCollector collector, int light,
 			S state, RenderLayerParent<S, M> parent, EntityRendererProvider.Context context, float yaw, float pitch) {
 		if (!(parent.getModel() instanceof HumanoidModel<?> model)
-				|| !(stack.getItem() instanceof EgoArmorSuitItem item)
-				|| !(item.spec().synergySuit() instanceof Suit suit)) {
+				|| !(stack.getItem() instanceof EgoArmorSuitItem item)) {
 			return;
 		}
 
 		var captured = LcEquipmentPose.capture(model);
 		var camera = Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
 		float partialTick = Math.clamp(state.ageInTicks - slot.entity().tickCount, 0, 1);
-		for (var piece : suit.legacyPieces()) {
-			var armor = piece.get();
-			var data = new RenderData(armor.getDefaultInstance(), armor.armorType().getSlot(), slot.entity(), model);
+		for (var segment : List.of(EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+			var data = new RenderData(stack, segment, slot.entity(), model);
 			var renderState = new HumanoidRenderState();
 			renderState.ageInTicks = state.ageInTicks;
 			renderState.setRenderData(SLIM_ARMS, usesSlimArms(state));
-			fillRenderState(armor, data, renderState, partialTick);
+			fillRenderState(item, data, renderState, partialTick);
 			renderState.addGeckolibData(LcDataTickets.EQUIPMENT_POSE, captured);
 			renderState.addGeckolibData(DataTickets.PACKED_LIGHT, light);
 			poses.pushPose();

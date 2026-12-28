@@ -67,21 +67,14 @@ public class EgoArmorSuitSpec {
 		void update(LivingEntity wearer, ItemStack stack, boolean active);
 	}
 
-	public static class Appearance {
-		private final Identifier model;
-		private final Identifier texture;
-
-		public Appearance(Identifier model, Identifier texture) {
-			this.model = Objects.requireNonNull(model);
-			this.texture = Objects.requireNonNull(texture);
-		}
-
+	/** Geo 模型标识和可复用的物品图标，均不含扩展名。 */
+	public record Appearance(Identifier geometry, Identifier icon) {
 		public Identifier model() {
-			return model;
+			return geometry.withPath(path -> "geckolib/models/" + path + ".geo.json");
 		}
 
 		public Identifier texture() {
-			return texture;
+			return geometry.withPath(path -> "geckolib/textures/" + path + ".png");
 		}
 	}
 }

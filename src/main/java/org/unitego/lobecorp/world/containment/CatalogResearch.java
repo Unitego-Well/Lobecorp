@@ -12,7 +12,6 @@ import java.util.List;
 
 public final class CatalogResearch {
 	public static final long TOOL_OBSERVATION_LIMIT = 2;
-	private static final int LEGACY_ARMOR_PIECE_COUNT = 3;
 
 	private CatalogResearch() {}
 
@@ -39,29 +38,15 @@ public final class CatalogResearch {
 		}
 
 		var blueprints = new JsonArray();
-		var material = switch (danger) {
-			case ZAYIN, TETH -> "minecraft:iron_ingot";
-			case HE -> "minecraft:copper_ingot";
-			case WAW -> "minecraft:gold_ingot";
-			case ALEPH -> "minecraft:diamond";
+		var price = switch (danger) {
+			case ZAYIN -> new Price("minecraft:iron_ingot", 12, 3, 12, 2);
+			case TETH -> new Price("minecraft:iron_ingot", 24, 6, 24, 4);
+			case HE -> new Price("minecraft:copper_ingot", 48, 12, 48, 8);
+			case WAW -> new Price("minecraft:gold_ingot", 81, 9, 80, 6);
+			case ALEPH -> new Price("minecraft:diamond", 120, 3, 120, 2);
 		};
-		int count = switch (danger) {
-			case ZAYIN, ALEPH -> 1;
-			case TETH -> 2;
-			case HE -> 4;
-			case WAW -> 3;
-		};
-		int armorCost = switch (danger) {
-			case ZAYIN -> 4;
-			case TETH -> 8;
-			case HE -> 16;
-			case WAW -> 27;
-			case ALEPH -> 40;
-		};
-		int weaponCost = danger == DangerLevel.WAW ? 80 : armorCost * 3;
-		armor.forEach(item -> blueprints.add(blueprint(item, armorCost * LEGACY_ARMOR_PIECE_COUNT,
-				material, count * LEGACY_ARMOR_PIECE_COUNT)));
-		weapons.forEach(item -> blueprints.add(blueprint(item, weaponCost, material, count * 2)));
+		armor.forEach(item -> blueprints.add(blueprint(item, price.suitEnergy(), price.material(), price.suitCount())));
+		weapons.forEach(item -> blueprints.add(blueprint(item, price.weaponEnergy(), price.material(), price.weaponCount())));
 		entry.add("research_stages", stages);
 		entry.add("blueprints", blueprints);
 	}
@@ -100,4 +85,6 @@ public final class CatalogResearch {
 		blueprint.add("ingredients", ingredients);
 		return blueprint;
 	}
+
+	private record Price(String material, int suitEnergy, int suitCount, int weaponEnergy, int weaponCount) {}
 }

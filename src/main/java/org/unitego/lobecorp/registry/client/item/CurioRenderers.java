@@ -65,8 +65,8 @@ public interface CurioRenderers {
 
 	public static void register() {
 		for (var entry : EgoArmorItems.SUITS.getEntries()) {
-			if (entry.get() instanceof EgoArmorSuitItem item && item.spec().synergySuit() instanceof EgoArmorItems.Suit suit) {
-				registerArmorSuit(item, appearance -> new EgoArmorRenderer(suit.chestplate().get().suit()));
+			if (entry.get() instanceof EgoArmorSuitItem item) {
+				registerArmorSuit(item, EgoArmorRenderer::new);
 			}
 		}
 

@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.world.item.equipment.armor;
 
+import com.geckolib.animatable.GeoItem;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 import com.google.common.collect.ImmutableMultimap;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
@@ -7,7 +11,6 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems.Suit;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
@@ -23,13 +26,22 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.event.CurioAttributeModifierEvent;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
-public class EgoArmorSuitItem extends Item implements ICurioItem {
+public class EgoArmorSuitItem extends Item implements ICurioItem, GeoItem {
+	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final EgoArmorSuitSpec spec;
 
 	public EgoArmorSuitItem(Properties properties, EgoArmorSuitSpec spec) {
 		super(DangerLevelUtil.withLevel(properties.stacksTo(1).fireResistant(), spec.dangerLevel()));
 		this.spec = spec;
 	}
+
+	@Override
+	public AnimatableInstanceCache getAnimatableInstanceCache() {
+		return cache;
+	}
+
+	@Override
+	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {}
 
 	public EgoArmorSuitSpec spec() {
 		return spec;
@@ -38,7 +50,7 @@ public class EgoArmorSuitItem extends Item implements ICurioItem {
 	@Override
 	public CurioAttributeModifiers getDefaultCurioAttributeModifiers(ItemStack stack) {
 		return spec.synergySuit() instanceof Suit suit
-				? suit.nativeModifiers(spec.dangerLevel(), null) : ICurioItem.super.getDefaultCurioAttributeModifiers(stack);
+				? suit.nativeModifiers(spec.dangerLevel()) : ICurioItem.super.getDefaultCurioAttributeModifiers(stack);
 	}
 
 	public boolean isActive(LivingEntity wearer, ItemStack stack) {
@@ -96,17 +108,13 @@ public class EgoArmorSuitItem extends Item implements ICurioItem {
 
 	private ImmutableMultimap<Holder<Attribute>, AttributeModifier> nativeModifiers(SlotContext context, ItemStack stack) {
 		var builder = ImmutableMultimap.<Holder<Attribute>, AttributeModifier>builder();
-		resolveNativeModifiers(stack, context.entity()).forEach(context, builder::put);
+		resolveNativeModifiers(stack).forEach(context, builder::put);
 		return builder.build();
 	}
 
-	public CurioAttributeModifiers resolveNativeModifiers(ItemStack stack, @Nullable LivingEntity wearer) {
+	public CurioAttributeModifiers resolveNativeModifiers(ItemStack stack) {
 		var modifiers = CuriosDataComponents.getCurioAttributeModifiersOrEmpty(stack);
-		if (modifiers.modifiers().isEmpty()) {
-			return spec.synergySuit() instanceof Suit suit
-					? suit.nativeModifiers(spec.dangerLevel(), wearer) : getDefaultCurioAttributeModifiers(stack);
-		}
-		return modifiers;
+		return modifiers.modifiers().isEmpty() ? getDefaultCurioAttributeModifiers(stack) : modifiers;
 	}
 
 	private static void updateNativeModifiers(LivingEntity wearer, ImmutableMultimap<Holder<Attribute>, AttributeModifier> next) {

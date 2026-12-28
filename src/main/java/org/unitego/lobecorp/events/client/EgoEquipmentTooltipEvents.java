@@ -30,7 +30,6 @@ import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.item.component.ItemSkills;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
@@ -59,9 +58,9 @@ public class EgoEquipmentTooltipEvents {
 				.orElse(null);
 		var item = stack.getItem();
 		var supportsDetails = item instanceof EgoCurioItem || item instanceof IEgoWeapon
-				|| item instanceof EgoArmorItem || item instanceof EgoArmorSuitItem;
+				|| item instanceof EgoArmorSuitItem;
 		if (supportsDetails && ItemTooltipKeyMappings.detailed()) {
-			var details = item instanceof EgoArmorSuitItem suit ? armorSuitLines(stack, suit, event.getEntity()) : skillLines(stack);
+			var details = item instanceof EgoArmorSuitItem suit ? armorSuitLines(stack, suit) : skillLines(stack);
 			ItemTooltipComposer.detailed(tooltip, tooltip.getFirst(), danger, details,
 					requirementsLines(stack, event.getEntity(), false));
 		} else {
@@ -76,10 +75,10 @@ public class EgoEquipmentTooltipEvents {
 		}
 	}
 
-	private static List<Component> armorSuitLines(ItemStack stack, EgoArmorSuitItem suit, @Nullable Player wearer) {
+	private static List<Component> armorSuitLines(ItemStack stack, EgoArmorSuitItem suit) {
 		var lines = new ArrayList<Component>();
 		var totals = new LinkedHashMap<Holder<Attribute>, AttributeModifier>();
-		for (var entry : suit.resolveNativeModifiers(stack, wearer).modifiers()) {
+		for (var entry : suit.resolveNativeModifiers(stack).modifiers()) {
 			if (!entry.slotType().matches(EgoCurioSlots.SUIT_IDENTIFIER)) {
 				continue;
 			}

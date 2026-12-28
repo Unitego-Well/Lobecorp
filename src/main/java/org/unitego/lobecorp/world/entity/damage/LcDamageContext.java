@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.world.entity.damage;
 
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,7 +25,6 @@ import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorSuitSpec;
 
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.Set;
 
 /// 单次命中的运行态；由 DamageContainer 持有，嵌套命中使用各自容器，不持久化。
 public class LcDamageContext {
@@ -151,43 +149,37 @@ public class LcDamageContext {
 		var equipment = EgoArmorSuitUtil.equipped(entity);
 		var equippedStack = equipment.map(result -> result.stack()).orElse(ItemStack.EMPTY);
 		if (equippedStack.getItem() instanceof EgoArmorSuitItem item && item.isActive(entity, equippedStack)) {
-			return new ArmorResistance(equippedStack, item.spec(), EgoArmorSuitUtil.legacyResistanceModifiers(entity));
+			return new ArmorResistance(equippedStack, item.spec());
 		}
-		return new ArmorResistance(ItemStack.EMPTY, null, Set.of());
+		return new ArmorResistance(ItemStack.EMPTY, null);
 	}
 
 	private static class ArmorResistance {
 		private final ItemStack activeStack;
 		private final @Nullable EgoArmorSuitSpec spec;
-		private final Set<Identifier> suppressed;
 
-		private ArmorResistance(ItemStack activeStack, @Nullable EgoArmorSuitSpec spec, Set<Identifier> suppressed) {
+		private ArmorResistance(ItemStack activeStack, @Nullable EgoArmorSuitSpec spec) {
 			this.activeStack = activeStack;
 			this.spec = spec;
-			this.suppressed = suppressed;
 		}
 
 		private double coefficient(LivingEntity entity, LcDamageType type) {
 			var vulnerable = entity.getAttribute(type.getVulnerable());
 			double baseline = type.getVulnerable().value().getDefaultValue();
 			double suitDelta = spec == null ? 0.0 : spec.multiplier(type) - baseline;
-			return vulnerable == null ? baseline + suitDelta : resistance(vulnerable, suitDelta, suppressed);
+			return vulnerable == null ? baseline + suitDelta : resistance(vulnerable, suitDelta);
 		}
 	}
 
-	private static double resistance(AttributeInstance vulnerable, double suitDelta, Set<Identifier> suppressed) {
-		if (suppressed.isEmpty() && suitDelta == 0.0) {
+	private static double resistance(AttributeInstance vulnerable, double suitDelta) {
+		if (suitDelta == 0.0) {
 			return vulnerable.getValue();
 		}
 
-		var filtered = new AttributeInstance(vulnerable.getAttribute(), instance -> {});
-		filtered.setBaseValue(vulnerable.getBaseValue() + suitDelta);
-		for (var modifier : vulnerable.getModifiers()) {
-			if (!suppressed.contains(modifier.id())) {
-				filtered.addTransientModifier(modifier);
-			}
-		}
-		return filtered.getValue();
+		var combined = new AttributeInstance(vulnerable.getAttribute(), instance -> {});
+		combined.setBaseValue(vulnerable.getBaseValue() + suitDelta);
+		vulnerable.getModifiers().forEach(combined::addTransientModifier);
+		return combined.getValue();
 	}
 
 	private static double dangerMultiplier(LivingEntity entity, DamageSource source, LcDamageType type,

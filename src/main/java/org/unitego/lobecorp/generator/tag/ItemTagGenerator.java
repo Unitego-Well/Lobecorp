@@ -15,7 +15,6 @@ import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponType;
 import org.unitego.lobecorp.registry.world.tag.EquipmentItemTags;
-import org.unitego.lobecorp.world.item.equipment.armor.EgoArmorItem;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -48,28 +47,6 @@ public class ItemTagGenerator extends TagsProvider<Item> {
 	private void addArmorTags() {
 		var armor = tag(EquipmentItemTags.EGO_ARMOUR);
 		EgoArmorItems.SUITS.getEntries().forEach(entry -> armor.add(entry.getKey()));
-		var chest = tag(ItemTags.CHEST_ARMOR);
-		var legs = tag(ItemTags.LEG_ARMOR);
-		var feet = tag(ItemTags.FOOT_ARMOR);
-		var head = tag(ItemTags.HEAD_ARMOR);
-		for (var armorEntry : EgoArmorItems.REGISTER.getEntries()) {
-			if (!(armorEntry.get() instanceof EgoArmorItem item)) {
-				continue;
-			}
-
-			armor.add(armorEntry.getKey());
-			var target = switch (item.armorType()) {
-				case CHESTPLATE -> chest;
-				case LEGGINGS -> legs;
-				case BOOTS -> feet;
-				case HELMET -> head;
-				default -> null;
-			};
-			if (target != null) {
-				target.add(armorEntry.getKey());
-			}
-		}
-
 		tag(Tags.Items.ARMORS)
 				.addTag(EquipmentItemTags.EGO_ARMOUR);
 	}

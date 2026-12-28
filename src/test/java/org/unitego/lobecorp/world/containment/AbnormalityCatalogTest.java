@@ -113,7 +113,6 @@ class AbnormalityCatalogTest {
 			addUnique(weapons, equipment.weapons());
 			addUnique(armor, equipment.armorSuits());
 			addUnique(curios, equipment.curios());
-			assertTrue(equipment.armorPieces().isEmpty(), entry.id());
 		}
 		assertEquals(66, weapons.size());
 		assertEquals(63, armor.size());
@@ -121,7 +120,13 @@ class AbnormalityCatalogTest {
 		assertEquals(registeredExcept(EgoWeaponItems.REGISTER, Set.of(
 				"detonating_baton_weapon", "comprehension_teth_weapon", "comprehension_he_weapon")), weapons);
 		assertEquals(registeredExcept(EgoArmorItems.SUITS, Set.of()), armor);
-		assertEquals(189, EgoArmorItems.REGISTER.getEntries().size());
+		for (var id : armor) {
+			assertTrue(id.getPath().endsWith("_suit"));
+			for (var suffix : List.of("chestplate", "leggings", "boots")) {
+				var removed = id.withPath(path -> path.substring(0, path.length() - 4) + suffix);
+				assertTrue(BuiltInRegistries.ITEM.getOptional(removed).isEmpty(), removed.toString());
+			}
+		}
 		assertEquals(registeredExcept(EgoCuriosItems.REGISTER, Set.of("comprehension_eye_curios", "comprehension_back_curios")), curios);
 		assertFalse(weapons.contains(TestItems.SUSPENDED_BELL.getId()));
 	}
@@ -172,11 +177,11 @@ class AbnormalityCatalogTest {
 				assertEquals(!weapon, entry.equipment().armorSuits().contains(id));
 				var ingredient = blueprint.ingredients().getFirst();
 				switch (definition.dangerLevel()) {
-					case ZAYIN -> assertPrice(blueprint, ingredient, weapon, 4, 12, Items.IRON_INGOT, 1);
-					case TETH -> assertPrice(blueprint, ingredient, weapon, 8, 24, Items.IRON_INGOT, 2);
-					case HE -> assertPrice(blueprint, ingredient, weapon, 16, 48, Items.COPPER_INGOT, 4);
-					case WAW -> assertPrice(blueprint, ingredient, weapon, 27, 80, Items.GOLD_INGOT, 3);
-					case ALEPH -> assertPrice(blueprint, ingredient, weapon, 40, 120, Items.DIAMOND, 1);
+					case ZAYIN -> assertPrice(blueprint, ingredient, 12, Items.IRON_INGOT, weapon ? 2 : 3);
+					case TETH -> assertPrice(blueprint, ingredient, 24, Items.IRON_INGOT, weapon ? 4 : 6);
+					case HE -> assertPrice(blueprint, ingredient, 48, Items.COPPER_INGOT, weapon ? 8 : 12);
+					case WAW -> assertPrice(blueprint, ingredient, weapon ? 80 : 81, Items.GOLD_INGOT, weapon ? 6 : 9);
+					case ALEPH -> assertPrice(blueprint, ingredient, 120, Items.DIAMOND, weapon ? 2 : 3);
 				}
 			});
 		}
@@ -185,27 +190,27 @@ class AbnormalityCatalogTest {
 	}
 
 	@Test
-	void oldArmorBlueprintOrManagementStageUnlocksOneSuit() {
+	void onlyCurrentSuitBlueprintAuthorizesManufacture() {
 		var definition = AbnormalityCatalog.builtIn().entries().stream()
 				.filter(entry -> entry.id().equals("training_rabbits")).findFirst().orElseThrow().definition();
 		var management = definition.researchStages().get(2);
-		var armor = EgoArmorItems.STANDARD_TRAINING_EGO_SUIT;
-		var suitId = armor.item().getId();
-		var oldBlueprint = new AbnormalityDefinition.ResearchStage(Identifier.withDefaultNamespace("old_armor_blueprint"),
-				0, Set.of(armor.boots().getId()));
-		var oldManagement = new AbnormalityDefinition.ResearchStage(management.id(), 0, Set.of());
-		assertFalse(FacilityResearch.EMPTY.canManufacture(definition, suitId));
-		assertTrue(FacilityResearch.EMPTY.unlock(oldBlueprint).canManufacture(definition, suitId));
-		assertTrue(FacilityResearch.EMPTY.unlock(oldManagement).canManufacture(definition, suitId));
-		assertFalse(FacilityResearch.EMPTY.unlock(oldBlueprint).canManufacture(definition, armor.boots().getId()));
+		var suitId = EgoArmorItems.STANDARD_TRAINING_EGO_SUIT.item().getId();
+		var removed = Identifier.parse("lobecorp:standard_training_ego_boots");
+		var oldStage = new AbnormalityDefinition.ResearchStage(management.id(), 0, Set.of(removed));
+		var legacy = FacilityResearch.EMPTY.unlock(oldStage);
+		assertFalse(legacy.canManufacture(definition, suitId));
+		assertFalse(legacy.canManufacture(definition, removed));
+		var current = FacilityResearch.EMPTY.award(management.requiredPoints()).unlock(management);
+		assertTrue(current.canManufacture(definition, suitId));
+		assertFalse(current.canManufacture(definition, removed));
 	}
 
 	private static void assertPrice(AbnormalityDefinition.Blueprint blueprint, AbnormalityDefinition.Ingredient ingredient,
-	                                boolean weapon, int armorPrice, int weaponPrice, Item material, int count) {
-		assertEquals(weapon ? weaponPrice : armorPrice * 3, blueprint.energyCost());
+	                                int energy, Item material, int count) {
+		assertEquals(energy, blueprint.energyCost());
 		assertEquals(1, blueprint.ingredients().size());
 		assertSame(material, ingredient.item());
-		assertEquals(weapon ? count * 2 : count * 3, ingredient.count());
+		assertEquals(count, ingredient.count());
 	}
 
 	@Test
@@ -274,7 +279,7 @@ class AbnormalityCatalogTest {
 				  {"id":"duplicate","source":"fixture","danger_level":"ZAYIN","names":{"en_us":"Sample","zh_cn":"示例"}},
 				  {"id":"invalid_tool","source":"fixture","danger_level":"TETH","kind":"TOOL","parent_id":"bad_parent",
 				   "names":{"en_us":"Unknown mode"},"linked_ids":["missing_link"],"tool":{"mode":"UNKNOWN"},
-				   "equipment":{"weapons":["lobecorp:missing_weapon"],"armor_pieces":["lobecorp:missing_piece"],
+				   "equipment":{"weapons":["lobecorp:missing_weapon"],
 				    "armor_suits":["lobecorp:missing_suit"],"curios":["lobecorp:missing_curio"]}},
 				  {"id":"unreachable_tool","source":"fixture","danger_level":"TETH","kind":"TOOL",
 				   "names":{"en_us":"Missing duration","zh_cn":"缺少时长"},"tool":{"mode":"BORROWED"}}
@@ -286,7 +291,7 @@ class AbnormalityCatalogTest {
 		assertEquals(Set.of("invalid_tool", "unreachable_tool"), validation.extra());
 		assertEquals(Set.of("duplicate"), validation.duplicates());
 		assertEquals(Set.of("invalid_tool/parent_id/bad_parent", "invalid_tool/linked_ids/missing_link"), validation.danglingLinks());
-		assertEquals(Set.of("invalid_tool/weapons/lobecorp:missing_weapon", "invalid_tool/armor_pieces/lobecorp:missing_piece",
+		assertEquals(Set.of("invalid_tool/weapons/lobecorp:missing_weapon",
 				"invalid_tool/armor_suits/lobecorp:missing_suit", "invalid_tool/curios/lobecorp:missing_curio"),
 				validation.unresolvedEquipment());
 		assertEquals(Set.of("invalid_tool", "unreachable_tool"), validation.invalidTools());
@@ -299,13 +304,11 @@ class AbnormalityCatalogTest {
 				{"entries":[
 				  {"id":"empty","source":"fixture","danger_level":"ZAYIN","names":{"en_us":"Empty","zh_cn":"空"}},
 				  {"id":"tool","source":"fixture","danger_level":"HE","kind":"TOOL","names":{"en_us":"Tool","zh_cn":"工具"},
-				   "tool":{"mode":"INSTANT"},"equipment":{"armor_pieces":["lobecorp:standard_training_ego_boots"],
-				   "armor_suits":[],"curios":["lobecorp:standard_training_ego_curios"]}}
+				   "tool":{"mode":"INSTANT"},"equipment":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["lobecorp:standard_training_ego_curios"]}}
 				]}
 				""");
 		assertRoster(catalog, JsonParser.parseString("""
-				{"empty":{},"tool":{"armor_pieces":["lobecorp:standard_training_ego_boots"],
-				 "armor_suits":[],"curios":["lobecorp:standard_training_ego_curios"]}}
+				{"empty":{},"tool":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["lobecorp:standard_training_ego_curios"]}}
 				""").getAsJsonObject());
 	}
 
@@ -367,7 +370,6 @@ class AbnormalityCatalogTest {
 			assertEquals(Optional.ofNullable(target.get("native_entity")).map(value -> Identifier.parse(value.getAsString())),
 					entry.nativeEntity(), entry.id());
 			assertEquipment(target, "weapons", entry.equipment().weapons());
-			assertEquipment(target, "armor_pieces", entry.equipment().armorPieces());
 			assertEquipment(target, "armor_suits", entry.equipment().armorSuits());
 			assertEquipment(target, "curios", entry.equipment().curios());
 		}

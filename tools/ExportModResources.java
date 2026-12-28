@@ -165,7 +165,7 @@ public final class ExportModResources {
 		try (var items = Files.list(GENERATED.resolve(ASSETS).resolve("items"))) {
 			for (var item : items.sorted().toList()) {
 				var name = item.getFileName().toString();
-				if (!name.matches("[a-z0-9_]+_(weapon|curios|suit|chestplate|leggings|boots)\\.json") || name.equals("suspended_bell_weapon.json")) continue;
+				if (!name.matches("[a-z0-9_]+_(weapon|curios|suit)\\.json") || name.equals("suspended_bell_weapon.json")) continue;
 				var id = name.substring(0, name.length() - 5);
 				boolean gift = id.endsWith("_curios");
 				var owner = gift ? gifts : equipment;
@@ -254,8 +254,7 @@ public final class ExportModResources {
 			mainAsset(seed, "textures/gui/filter/" + layer + ".png");
 		}
 		for (var tag : List.of("c/tags/item/tools/crossbow", "lobecorp/tags/item/weapon_type/crossbow",
-				"minecraft/tags/item/enchantable/crossbow", "minecraft/tags/item/chest_armor",
-				"minecraft/tags/item/leg_armor", "minecraft/tags/item/foot_armor")) {
+				"minecraft/tags/item/enchantable/crossbow")) {
 			var file = Path.of("data", tag + ".json");
 			copy(GENERATED.resolve(file), equipment.resolve(file));
 		}

@@ -7,8 +7,10 @@
 | `SeedOfLight` | `seed_of_light` | `038fefc` | 四色承伤、阵营与战斗记忆、联动事件、可选设施服务、骨架采样、渲染和可选 Photon 后端 |
 | `EGO-Abnormalities` | `ego_abnormalities` | `5a93a79` | 85 份档案及实体、68 个常规工作方案、17 个工具方案，训练兔兔和憎恶皇后使用原模型 |
 | `EGO-Curios` | `ego_curios` | `a29501d` | 72 件饰品、14 种槽位、工作与治疗效果、条件属性及装备联动 |
-| `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲、189 件旧分件及研发蓝图 |
+| `EGO-Equipment` | `ego_equipment` | `c27f38d` | 69 件武器、24 个主动动作入口、63 套整甲及研发蓝图 |
 | `Containment` | `containment` | `c7500d0` | 门组、设施与员工、工作、工具、提取与封存、研究制作、俯视指挥和旧账本导入 |
+
+整甲仅使用 Curios 的 `ego_curios_suit` 主槽。独立运行由装备仓注册，整合运行由宿主注册。两者都保留 63 个 `*_suit` ID 和对应蓝图。旧胸甲、护腿和靴子不再注册，升级前请备份旧档。装备栏、背包或容器中的旧物品可能丢失，分件蓝图不会转换成整甲。
 
 ## 构建与运行
 
@@ -141,7 +143,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。整合端通过正式接口调用已迁移的能力。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
-[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 183 件分件尚缺图标，分件也缺 `lobecorp:ego` 穿戴资源。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
+[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 61 套整甲尚缺图标。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
 
 独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。旧门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。独立收容可接管有据的在途旧遭遇，合装时保留原事件账本和专属整合演出。
 

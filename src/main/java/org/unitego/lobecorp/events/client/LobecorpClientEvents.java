@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import com.geckolib.GeckoLibClientServices;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -12,8 +13,6 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.containment.ContainmentKeys;
-import org.unitego.lobecorp.client.containment.ContainmentWorkHud;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
@@ -148,9 +147,9 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
+		ContainmentKeys.register(event);
 		ConductorKeyMappings.register(event);
 		ItemTooltipKeyMappings.register(event);
-		ContainmentKeys.register(event);
 	}
 
 	@SubscribeEvent
@@ -163,6 +162,5 @@ public class LobecorpClientEvents {
 		ConductorHudRegistration.register(event);
 		ScreenParticleRegistration.register(event);
 		PlayerHudRegistration.register(event);
-		ContainmentWorkHud.register(event);
 	}
 }

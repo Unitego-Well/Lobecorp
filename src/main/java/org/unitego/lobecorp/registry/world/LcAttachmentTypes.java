@@ -1,7 +1,5 @@
 package org.unitego.lobecorp.registry.world;
 
-import org.unitego.lobecorp.world.containment.PortraitBond;
-import java.util.Optional;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
@@ -136,9 +134,6 @@ public interface LcAttachmentTypes {
 					.serialize(HordeParticipant.CODEC.fieldOf("participant"))
 					.sync(HordeParticipant.STREAM_CODEC).build());
 
-	DeferredHolder<AttachmentType<?>, AttachmentType<Optional<PortraitBond>>> PORTRAIT_BOND = register(
-			"portrait_bond", () -> AttachmentType.builder(Optional::<PortraitBond>empty)
-					.serialize(PortraitBond.CODEC.optionalFieldOf("bond")).build());
 
 	private static <T> DeferredHolder<AttachmentType<?>, AttachmentType<T>> register(
 			String name, Supplier<AttachmentType<T>> factory) {

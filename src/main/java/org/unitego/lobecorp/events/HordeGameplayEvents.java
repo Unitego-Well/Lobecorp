@@ -46,7 +46,6 @@ public class HordeGameplayEvents {
 
 	@SubscribeEvent
 	public static void onHordeStopped(HordeStoppedEvent event) {
-		ContainmentEvents.onOrdealStopped(event);
 		Encounters.finish(event.server(), event.instance());
 	}
 

@@ -9,7 +9,6 @@ import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
-import org.unitego.lobecorp.world.entity.employee.FacilityEmployee;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.training_rabbits.TrainingRabbits;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
@@ -21,8 +20,6 @@ import java.util.List;
 
 public interface EntityAttributeCreation {
 	static void registry(EntityAttributeCreationEvent event) {
-		event.put(LcEntityTypes.FACILITY_EMPLOYEE.get(), FacilityEmployee.createMobAttributes()
-				.add(Attributes.MOVEMENT_SPEED, 0.29).build());
 		event.put(AbnormalitieEntityTypes.STAND_IN_ABNORMALITY.get(), Mob.createMobAttributes().build());
 		for (var holder : AbnormalitieEntityTypes.CATALOG_STAND_INS.values()) {
 			event.put(holder.get(), Mob.createMobAttributes().build());
@@ -63,7 +60,7 @@ public interface EntityAttributeCreation {
 				}
 			}
 
-			if (type == EntityType.PLAYER || type == LcEntityTypes.FACILITY_EMPLOYEE.get()) {
+			if (type == EntityType.PLAYER || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).equals(net.minecraft.resources.Identifier.parse("containment:facility_employee"))) {
 				for (var attribute : List.of(LcAttributes.FORTITUDE_POINTS, LcAttributes.PRUDENCE_POINTS,
 						LcAttributes.TEMPERANCE_POINTS, LcAttributes.JUSTICE_POINTS, LcAttributes.WORK_SUCCESS_RATE, LcAttributes.WORK_SPEED)) {
 					if (!event.has(type, attribute)) {

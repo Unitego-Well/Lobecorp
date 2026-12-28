@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.generator;
 
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
@@ -13,7 +15,6 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
-import org.unitego.lobecorp.registry.world.item.LcItems;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -25,8 +26,8 @@ public final class LcRecipeGenerator extends RecipeProvider {
 
 	@Override
 	protected void buildRecipes() {
-		var traceCarrier = LcItems.ANOMALY_TRACE_CARRIER;
-		var echoShard = Ingredient.of(LcItems.ECHO_SHARD.get());
+		var traceCarrier = DeferredItem.createItem(Identifier.parse("containment:anomaly_trace_carrier"));
+		var echoShard = Ingredient.of(DeferredItem.createItem(Identifier.parse("containment:echo_shard")).get());
 		var recipe = new ShapelessRecipe(new Recipe.CommonInfo(true),
 				new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""),
 				new ItemStackTemplate(traceCarrier.get()), List.of(Ingredient.of(Items.PAPER), echoShard, echoShard));

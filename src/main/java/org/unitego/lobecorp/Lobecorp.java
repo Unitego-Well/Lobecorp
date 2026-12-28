@@ -23,8 +23,6 @@ import org.unitego.lobecorp.registry.sound.LcSoundEvents;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.util.entity.damage.ResourceLifecycle;
 import org.unitego.seedoflight.api.combat.CombatResources;
-import org.unitego.lobecorp.registry.world.block.LcBlocks;
-import org.unitego.lobecorp.registry.world.block.LcBlockEntities;
 import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.damage.ContinuousDamageTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
@@ -74,8 +72,6 @@ public class Lobecorp {
 		LcEntityDataSerializers.init(iEventBus);
 		LcEntityTypes.init(iEventBus);
 		LcEntitySkills.init(iEventBus);
-		LcBlocks.init(iEventBus);
-		LcBlockEntities.init(iEventBus);
 		LcItems.init(iEventBus);
 		LcCreativeModeTabs.init(iEventBus);
 	}

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.generator.model;
 
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelOutput;
 import net.minecraft.client.data.models.MultiVariant;
@@ -12,10 +14,6 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import org.unitego.lobecorp.registry.world.block.LcBlocks;
-import org.unitego.lobecorp.registry.world.item.LcItems;
-import org.unitego.lobecorp.world.containment.room.AirtightDoorBlock;
-import org.unitego.lobecorp.world.containment.room.ContainmentGatePartBlock;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,43 +21,44 @@ import java.util.Optional;
 
 public class ContainmentModelGenerator {
 	public static void generate(BlockModelGenerators blocks, ItemModelOutput items) {
-		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(LcBlocks.CONTAINMENT_CORE.get(),
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block("containment_core"),
 				BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/iron_block"))));
-		items.accept(LcItems.CONTAINMENT_CORE.get(),
+		items.accept(item("containment_core"),
 				ItemModelUtils.plainModel(Identifier.withDefaultNamespace("block/iron_block")));
-		station(blocks, items, LcBlocks.WORK_TERMINAL.get(), "observer");
-		station(blocks, items, LcBlocks.FACILITY_CONSOLE.get(), "iron_block");
-		station(blocks, items, LcBlocks.EGO_RESEARCH_BENCH.get(), "smithing_table");
-		station(blocks, items, LcBlocks.SPECIAL_ARCHIVE_TERMINAL.get(), "chiseled_bookshelf");
-		station(blocks, items, LcBlocks.QLIPHOTH_SUPPRESSOR.get(), "lodestone");
-		var window = LcBlocks.BLAST_OBSERVATION_WINDOW.get();
+		station(blocks, items, block("work_terminal"), "observer");
+		station(blocks, items, block("facility_console"), "iron_block");
+		station(blocks, items, block("ego_research_bench"), "smithing_table");
+		station(blocks, items, block("special_archive_terminal"), "chiseled_bookshelf");
+		station(blocks, items, block("qliphoth_suppressor"), "lodestone");
+		var window = block("blast_observation_window");
 		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(window,
 				BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/glass")))
 				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
 		items.accept(window.asItem(), ItemModelUtils.plainModel(Identifier.withDefaultNamespace("block/glass")));
 		alarm(blocks, items);
-		standardDoor(blocks, items, LcBlocks.HEAVY_BLAST_DOOR.get(), "large", "iron_block");
-		standardDoor(blocks, items, LcBlocks.QLIPHOTH_ENERGY_GATE.get(), "large", "iron_block");
-		standardDoor(blocks, items, LcBlocks.CUSTOM_DOOR_NODE.get(), "node", "observer");
-		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(LcBlocks.CONTAINMENT_GATE_PART.get())
-				.with(PropertyDispatch.initial(ContainmentGatePartBlock.OPEN)
+		standardDoor(blocks, items, block("heavy_blast_door"), "large", "iron_block");
+		standardDoor(blocks, items, block("qliphoth_energy_gate"), "large", "iron_block");
+		standardDoor(blocks, items, block("custom_door_node"), "node", "observer");
+		blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block("containment_gate_part"))
+				.with(PropertyDispatch.initial(BlockStateProperties.OPEN)
 						.select(false, BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/iron_block")))
 						.select(true, door("iron_door", "_bottom_left_open")))
 				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
 		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
 			@Override
 			public Block block() {
-				return LcBlocks.AIRTIGHT_DOOR.get();
+				return ContainmentModelGenerator.block("airtight_door");
 			}
 
 			@Override
 			public BlockStateModelDispatcher create() {
 				var variants = new LinkedHashMap<String, BlockStateModel.Unbaked>();
-				for (var lamp : AirtightDoorBlock.Lamp.values()) {
+				for (var lamp : java.util.List.of("standby", "working", "alert")) {
 					String top = switch (lamp) {
-						case STANDBY -> "warped_door";
-						case WORKING -> "bamboo_door";
-						case ALERT -> "crimson_door";
+						case "standby" -> "warped_door";
+						case "working" -> "bamboo_door";
+						case "alert" -> "crimson_door";
+						default -> throw new IllegalStateException(lamp);
 					};
 					var definition = BlockModelGenerators.createDoor(block(),
 							door("iron_door", "_bottom_left"), door("iron_door", "_bottom_left_open"),
@@ -67,7 +66,7 @@ public class ContainmentModelGenerator {
 							door(top, "_top_left"), door(top, "_top_left_open"),
 							door(top, "_top_right"), door(top, "_top_right_open")).create();
 					definition.simpleModels().orElseThrow().models().forEach((variant, model) ->
-							variants.put(variant + ",lamp=" + lamp.getSerializedName(), model));
+							variants.put(variant + ",lamp=" + lamp, model));
 				}
 
 				return new BlockStateModelDispatcher(Optional.of(new BlockStateModelDispatcher.SimpleModelSelectors(variants)),
@@ -75,20 +74,20 @@ public class ContainmentModelGenerator {
 			}
 		});
 
-		item(items, LcItems.AIRTIGHT_DOOR.get(), "iron_door");
-		item(items, LcItems.DORMANT_EGG.get(), "egg");
-		item(items, LcItems.BORROWED_ABNORMALITY_TOOL.get(), "paper");
-		item(items, LcItems.CONTAINMENT_ENCAPSULATOR.get(), "shears");
-		item(items, LcItems.RELOCATION_SEALER.get(), "brush");
-		item(items, LcItems.FACILITY_LINKER.get(), "compass_00");
-		item(items, LcItems.ZAYIN_CATALYST.get(), "quartz");
-		item(items, LcItems.TETH_CATALYST.get(), "copper_ingot");
-		item(items, LcItems.HE_CATALYST.get(), "gold_ingot");
-		item(items, LcItems.WAW_CATALYST.get(), "amethyst_shard");
-		item(items, LcItems.ALEPH_CATALYST.get(), "nether_star");
-		item(items, LcItems.REPRESSION_SUPPRESSOR.get(), "blaze_rod");
-		item(items, LcItems.ANOMALY_TRACE_CARRIER.get(), "paper");
-		item(items, LcItems.ECHO_SHARD.get(), "echo_shard");
+		item(items, item("airtight_door"), "iron_door");
+		item(items, item("dormant_egg"), "egg");
+		item(items, item("borrowed_abnormality_tool"), "paper");
+		item(items, item("containment_encapsulator"), "shears");
+		item(items, item("relocation_sealer"), "brush");
+		item(items, item("facility_linker"), "compass_00");
+		item(items, item("awakening_catalyst_zayin"), "quartz");
+		item(items, item("awakening_catalyst_teth"), "copper_ingot");
+		item(items, item("awakening_catalyst_he"), "gold_ingot");
+		item(items, item("awakening_catalyst_waw"), "amethyst_shard");
+		item(items, item("awakening_catalyst_aleph"), "nether_star");
+		item(items, item("repression_suppressor"), "blaze_rod");
+		item(items, item("anomaly_trace_carrier"), "paper");
+		item(items, item("echo_shard"), "echo_shard");
 	}
 
 	private static void standardDoor(BlockModelGenerators blocks, ItemModelOutput items, Block block, String flag, String modern) {
@@ -124,7 +123,7 @@ public class ContainmentModelGenerator {
 		blocks.blockStateOutput.accept(new BlockModelDefinitionGenerator() {
 			@Override
 			public Block block() {
-				return LcBlocks.CONTAINMENT_ALARM_LAMP.get();
+				return ContainmentModelGenerator.block("containment_alarm_lamp");
 			}
 
 			@Override
@@ -135,7 +134,7 @@ public class ContainmentModelGenerator {
 						Optional.empty());
 			}
 		});
-		items.accept(LcItems.CONTAINMENT_ALARM_LAMP.get(), ItemModelUtils.plainModel(off));
+		items.accept(item("containment_alarm_lamp"), ItemModelUtils.plainModel(off));
 	}
 
 	private static MultiVariant door(String door, String suffix) {
@@ -150,5 +149,13 @@ public class ContainmentModelGenerator {
 
 	private static void item(ItemModelOutput output, Item item, String model) {
 		output.accept(item, ItemModelUtils.plainModel(Identifier.withDefaultNamespace("item/" + model)));
+	}
+
+	private static Block block(String path) {
+		return BuiltInRegistries.BLOCK.getOptional(Identifier.fromNamespaceAndPath("containment", path)).orElseThrow();
+	}
+
+	private static Item item(String path) {
+		return BuiltInRegistries.ITEM.getOptional(Identifier.fromNamespaceAndPath("containment", path)).orElseThrow();
 	}
 }

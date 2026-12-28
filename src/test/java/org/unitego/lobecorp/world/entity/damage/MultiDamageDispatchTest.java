@@ -36,7 +36,6 @@ import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.lobecorp.events.LivingEntityEvents;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
-import org.unitego.lobecorp.world.containment.work.WorkRetaliation;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -472,8 +471,10 @@ public class MultiDamageDispatchTest {
 			return true;
 		});
 		var damage = Map.of(LcDamageType.PHYSICS, 10F);
-		WorkRetaliation.apply(worker, specimen, damage);
-		WorkRetaliation.apply(worker, null, damage);
+		MultiDamageUtil.dispatchRegistered(level, worker,
+				color -> LcDamageTypes.source(level, LcDamageTypes.WORK_RETALIATION.key(color), specimen, specimen), MultiDamageUtil.parts(damage), false);
+		MultiDamageUtil.dispatchRegistered(level, worker,
+				color -> LcDamageTypes.source(level, LcDamageTypes.UNOWNED_WORK_RETALIATION.key(color), null, null), MultiDamageUtil.parts(damage), false);
 		assertEquals(List.of(15F, 10F), results);
 	}
 

@@ -1,5 +1,12 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.seedoflight.api.combat.EquipmentComponents;
+import org.unitego.seedoflight.api.containment.FacilityService;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
@@ -23,7 +30,6 @@ import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
-import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.DangerRating;
@@ -41,11 +47,55 @@ import static org.junit.jupiter.api.Assertions.*;
 class SuitHostTest {
 	@Test
 	@Timeout(180)
+	void containmentCoreKeepsItsOwnerAndUnitAfterWorldReload() throws Exception {
+		var world = Path.of(System.getenv("LOBE_SUIT_WORLD"));
+		var id = Identifier.parse("containment:containment_core");
+		var block = BuiltInRegistries.BLOCK.getOptional(id).orElseThrow();
+		var type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getOptional(id).orElseThrow();
+		BlockPos pos;
+		java.util.UUID owner;
+		java.util.UUID unit;
+		try (var server = HeadlessTestServer.startExisting(world)) {
+			var level = server.overworld();
+			var supervisor = server.createDamageablePlayer("CoreOwner");
+			owner = supervisor.getUUID();
+			pos = new BlockPos(supervisor.getBlockX(), level.getMaxY() - 8, supervisor.getBlockZ());
+			server.loadTickingChunk(pos);
+			assertTrue(level.isEmptyBlock(pos));
+			var state = block.defaultBlockState();
+			assertTrue(level.setBlock(pos, state, Block.UPDATE_ALL));
+			block.setPlacedBy(level, pos, state, supervisor, new ItemStack(block));
+			var core = level.getBlockEntity(pos);
+			assertNotNull(core);
+			assertSame(type, core.getType());
+			var tag = core.saveWithoutMetadata(level.registryAccess());
+			assertEquals(owner, tag.read("supervisor", UUIDUtil.CODEC).orElseThrow());
+			unit = tag.read("unit", UUIDUtil.CODEC).orElseThrow();
+			assertTrue(FacilityService.find(server).isPresent());
+			assertTrue(server.saveEverything(true, true, true));
+		}
+		try (var server = HeadlessTestServer.startExisting(world)) {
+			server.loadTickingChunk(pos);
+			var level = server.overworld();
+			var core = level.getBlockEntity(pos);
+			assertNotNull(core);
+			assertSame(type, core.getType());
+			var tag = core.saveWithoutMetadata(level.registryAccess());
+			assertEquals(owner, tag.read("supervisor", UUIDUtil.CODEC).orElseThrow());
+			assertEquals(unit, tag.read("unit", UUIDUtil.CODEC).orElseThrow());
+			assertTrue(level.removeBlock(pos, false));
+			assertNull(level.getBlockEntity(pos));
+		}
+	}
+
+	@Test
+	@Timeout(180)
 	void primarySuitSlotAppliesOneSetAndRestoresBaseAttributes() throws Exception {
 		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_SUIT_WORLD")))) {
 			verifyCatalogEggs();
 			verifyEquipment();
-			var catalyst = new ItemStack(LcItems.HE_CATALYST.get());
+			checkCatalysts();
+			var catalyst = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("containment:awakening_catalyst_he")));
 			assertEquals(DangerRating.Grade.HE, DangerRating.get(catalyst).orElseThrow());
 			var wearer = server.createDamageablePlayer("SuitTester");
 			float mind = LcDamageUtil.getMaxRationality(wearer);
@@ -89,6 +139,16 @@ class SuitHostTest {
 			assertEquals(0, wearer.getArmorValue());
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
 			verifyGiftLoss(wearer);
+		}
+	}
+
+	private static void checkCatalysts() {
+		for (var grade : DangerRating.Grade.values()) {
+			var name = grade.getSerializedName();
+			var key = Identifier.parse("containment:awakening_catalyst_" + name);
+			var stack = new ItemStack(BuiltInRegistries.ITEM.getOptional(key).orElseThrow());
+			assertEquals(name, stack.get(EquipmentComponents.DANGER_LEVEL.get()), key.toString());
+			assertEquals(grade, DangerRating.get(stack).orElseThrow(), key.toString());
 		}
 	}
 

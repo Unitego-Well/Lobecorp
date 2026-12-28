@@ -13,7 +13,7 @@ import java.util.UUID;
 import static net.minecraft.util.ExtraCodecs.NON_NEGATIVE_LONG;
 
 public final class SpecimenBehaviorState {
-	private static final Codec<Set<UUID>> BLESSINGS = UUIDUtil.CODEC.listOf(0, FacilitySpecialEvents.BLESSING_LIMIT)
+	private static final Codec<Set<UUID>> BLESSINGS = UUIDUtil.CODEC.listOf(0, 12)
 			.validate(ids -> new LinkedHashSet<>(ids).size() == ids.size()
 					? DataResult.success(ids) : DataResult.error(() -> "Duplicate blessed worker"))
 			.xmap(Set::copyOf, ids -> ids.stream().sorted().toList());
@@ -95,7 +95,7 @@ public final class SpecimenBehaviorState {
 	}
 
 	public SpecimenBehaviorState bless(UUID worker) {
-		if (blessedWorkers.contains(worker) || blessedWorkers.size() >= FacilitySpecialEvents.BLESSING_LIMIT) {
+		if (blessedWorkers.contains(worker) || blessedWorkers.size() >= 12) {
 			return this;
 		}
 		var next = new LinkedHashSet<>(blessedWorkers);

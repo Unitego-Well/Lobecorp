@@ -29,15 +29,12 @@ import org.unitego.lobecorp.registry.world.item.WarpItems;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.registry.world.item.SpawnEggItems;
-import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.DangerRating;
 import org.unitego.seedoflight.api.combat.DangerRating.Grade;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
-import org.unitego.lobecorp.registry.world.block.LcBlocks;
-import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.egocurios.GiftItems;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
@@ -133,7 +130,7 @@ class IndependentModsTest {
 		assertSame(EquipmentComponents.DANGER_LEVEL, LcDataComponents.DANGER_LEVEL);
 		assertEquals("seed_of_light", CombatAttachments.DANGER_LEVEL.getId().getNamespace());
 		assertEquals(Grade.WAW, DangerRating.get(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get()).orElseThrow());
-		var catalyst = new ItemStack(Holder.direct(LcItems.HE_CATALYST.get(), DataComponentMap.EMPTY));
+		var catalyst = new ItemStack(Holder.direct(BuiltInRegistries.ITEM.getValue(Identifier.parse("containment:awakening_catalyst_he")), DataComponentMap.EMPTY));
 		DangerLevelUtil.set(catalyst, DangerLevel.HE);
 		assertEquals(Grade.HE, DangerRating.get(catalyst).orElseThrow());
 		DangerLevelUtil.clear(catalyst);
@@ -257,8 +254,13 @@ class IndependentModsTest {
 
 	@Test
 	void containmentProvidesTheFacilityService() {
-		assertSame(LcEntityTypes.FACILITY_EMPLOYEE.get(), BuiltInRegistries.ENTITY_TYPE.getOptional(Lobecorp.id("facility_employee")).orElseThrow());
-		assertSame(LcBlocks.CONTAINMENT_CORE.get(), BuiltInRegistries.BLOCK.getOptional(Lobecorp.id("containment_core")).orElseThrow());
+		assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse("containment:facility_employee")));
+		assertFalse(BuiltInRegistries.ENTITY_TYPE.containsKey(Lobecorp.id("facility_employee")));
+		var core = Identifier.parse("containment:containment_core");
+		assertTrue(BuiltInRegistries.BLOCK.containsKey(core));
+		assertTrue(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(core));
+		assertFalse(BuiltInRegistries.BLOCK.containsKey(Lobecorp.id("containment_core")));
+		assertFalse(BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(Lobecorp.id("containment_core")));
 		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
 		doReturn(true).when(server).isSameThread();
 		assertTrue(FacilityService.find(server).isPresent());

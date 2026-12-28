@@ -20,7 +20,6 @@ import org.unitego.lobecorp.world.hitbox.HitboxDebugSync;
 public class EntityDataSyncEvents {
 	@SubscribeEvent
 	public static void onStartTracking(PlayerEvent.StartTracking event) {
-		ContainmentEvents.onStartTracking(event);
 		if (event.getEntity() instanceof ServerPlayer player) {
 			LcAnimationSync.track(player, event.getTarget());
 			if (event.getTarget() instanceof LivingEntity entity) {
@@ -53,7 +52,6 @@ public class EntityDataSyncEvents {
 
 	@SubscribeEvent
 	public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-		ContainmentEvents.onDimensionChange(event);
 		if (event.getEntity() instanceof ServerPlayer player) {
 			HitboxDebugSync.clear(player);
 		}

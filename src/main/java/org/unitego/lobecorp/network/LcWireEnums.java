@@ -15,13 +15,10 @@ import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.ChangeType
 import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.UnitField;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
-import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload.Tab;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload.Action;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload.TargetSelection;
 import org.unitego.lobecorp.util.serialization.EnumStreamCodecUtil.Mapping;
 import org.unitego.lobecorp.world.containment.WorkType;
-import org.unitego.lobecorp.world.containment.room.FacilityStations;
-import org.unitego.lobecorp.world.containment.work.WorkSnapshot;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime.SkillState;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxShapeType;
@@ -77,13 +74,6 @@ public class LcWireEnums {
 			List.of(Result.RECEIVED, Result.ACCEPTED, Result.WAITING, Result.REJECTED, Result.INVALIDATED));
 	public static final Mapping<WorkType> WORK = new Mapping<>(WorkType.class,
 			List.of(WorkType.INSTINCT, WorkType.INSIGHT, WorkType.ATTACHMENT, WorkType.REPRESSION));
-	public static final Mapping<WorkSnapshot.Phase> WORK_PHASE = new Mapping<>(WorkSnapshot.Phase.class,
-			List.of(WorkSnapshot.Phase.QUEUED, WorkSnapshot.Phase.ACTIVE, WorkSnapshot.Phase.COMPLETED, WorkSnapshot.Phase.LEFT,
-					WorkSnapshot.Phase.CANCELLED, WorkSnapshot.Phase.DIED, WorkSnapshot.Phase.SHIFT_ENDED));
-	public static final Mapping<FacilityStations.Kind> STATION = new Mapping<>(FacilityStations.Kind.class,
-			List.of(FacilityStations.Kind.TERMINAL, FacilityStations.Kind.CONTROL_CONSOLE, FacilityStations.Kind.RESEARCH_BENCH,
-					FacilityStations.Kind.SPECIAL_ARCHIVE));
-	public static final Mapping<Tab> STATION_TAB = new Mapping<>(Tab.class, List.of(Tab.OVERVIEW, Tab.EXTRACTION));
 	public static final Mapping<HitboxPurpose> HITBOX_PURPOSE = new Mapping<>(HitboxPurpose.class,
 			List.of(HitboxPurpose.DAMAGE, HitboxPurpose.DETECTION, HitboxPurpose.MELEE));
 	public static final Mapping<HitboxShapeType> HITBOX_SHAPE = new Mapping<>(HitboxShapeType.class,

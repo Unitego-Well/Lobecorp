@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.registry.translation;
 
-import org.unitego.lobecorp.world.containment.work.WorkSnapshot.Phase;
 
 import org.unitego.lobecorp.world.containment.WorkType;
 
@@ -99,15 +98,6 @@ public interface ContainmentUiTranslationKeys {
 	String WORK_DIED = register("hud.lobecorp.containment.died", "Work ended on death", "工作因死亡中止");
 	String WORK_SHIFT_ENDED = register("hud.lobecorp.containment.shift_ended", "Shift ended", "班次结束");
 
-	static String employeePhase(Phase phase) {
-		return switch (phase) {
-			case COMPLETED -> WORK_COMPLETED;
-			case LEFT -> WORK_LEFT;
-			case DIED -> WORK_DIED;
-			case SHIFT_ENDED -> WORK_SHIFT_ENDED;
-			default -> WORK_CANCELLED;
-		};
-	}
 	String WORK_GRADE = register("hud.lobecorp.containment.grade", "%s · %s", "%s · %s");
 	String GRADE_GOOD = register("hud.lobecorp.containment.good", "Good", "优");
 	String GRADE_NORMAL = register("hud.lobecorp.containment.normal", "Normal", "良");

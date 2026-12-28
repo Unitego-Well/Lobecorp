@@ -1,6 +1,5 @@
 package org.unitego.lobecorp.registry.world.item;
 
-import org.unitego.lobecorp.world.item.component.BorrowedToolData;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
@@ -11,8 +10,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.item.component.DormantEggData;
-import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 import org.unitego.lobecorp.world.item.component.*;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
 
@@ -20,8 +17,6 @@ import java.util.UUID;
 
 public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
-	DeferredHolder<DataComponentType<?>, DataComponentType<BorrowedToolData>> BORROWED_ABNORMALITY_TOOL = register(
-			"borrowed_abnormality_tool", BorrowedToolData.CODEC, BorrowedToolData.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> EGO_REINFORCEMENT = EquipmentComponents.REINFORCEMENT;
 	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
@@ -34,10 +29,6 @@ public interface LcDataComponents {
 			"weapon_damage_types", WeaponDamageTypes.CODEC, WeaponDamageTypes.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<EquipmentPending>> EQUIPMENT_PENDING = register(
 			"equipment_pending", EquipmentPending.CODEC, EquipmentPending.STREAM_CODEC);
-	DeferredHolder<DataComponentType<?>, DataComponentType<DormantEggData>> DORMANT_EGG = register(
-			"dormant_egg", DormantEggData.CODEC, DormantEggData.STREAM_CODEC);
-	DeferredHolder<DataComponentType<?>, DataComponentType<FacilityLinkerData>> FACILITY_LINKER = register(
-			"facility_linker", FacilityLinkerData.CODEC, FacilityLinkerData.STREAM_CODEC);
 
 	static void init(IEventBus bus) {
 		REGISTER.register(bus);

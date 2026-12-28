@@ -1,15 +1,9 @@
 package org.unitego.lobecorp.events;
 
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockMakers;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -76,38 +70,5 @@ class EventRoutingTest {
 				};
 			}
 		};
-	}
-
-	@Test
-	void gateQueueDropsUnloadedReplacedAndStoppedLevelsBeforeReadingSavedData() {
-		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
-		var tick = mock(ServerTickEvent.Post.class, withSettings().mockMaker(MockMakers.INLINE));
-		when(tick.getServer()).thenReturn(server);
-		var level = mock(ServerLevel.class);
-		when(level.getServer()).thenReturn(server);
-		when(level.dimension()).thenReturn(Level.OVERWORLD);
-		var replacement = mock(ServerLevel.class);
-		when(server.getLevel(Level.OVERWORLD)).thenReturn(replacement);
-		var chunk = mock(LevelChunk.class);
-		when(chunk.getPos()).thenReturn(new ChunkPos(1, 2));
-		var load = mock(ChunkEvent.Load.class, withSettings().mockMaker(MockMakers.INLINE));
-		when(load.getLevel()).thenReturn(level);
-		when(load.getChunk()).thenReturn(chunk);
-		try {
-			ContainmentEvents.onGateChunkLoad(load);
-			ContainmentEvents.clearGateChunks(level);
-			ContainmentEvents.reconcileLoadedGateChunks(tick);
-			verify(server, never()).getLevel(Level.OVERWORLD);
-
-			ContainmentEvents.onGateChunkLoad(load);
-			ContainmentEvents.reconcileLoadedGateChunks(tick);
-			ContainmentEvents.onGateChunkLoad(load);
-			ContainmentEvents.clearGateChunks(server);
-			ContainmentEvents.reconcileLoadedGateChunks(tick);
-			verify(server).getLevel(Level.OVERWORLD);
-			verify(server, never()).overworld();
-		} finally {
-			ContainmentEvents.clearGateChunks(server);
-		}
 	}
 }

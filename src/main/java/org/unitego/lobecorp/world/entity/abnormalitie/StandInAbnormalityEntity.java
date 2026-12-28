@@ -8,11 +8,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -24,7 +21,6 @@ import org.unitego.lobecorp.registry.world.containment.LcAbnormalities;
 import org.unitego.lobecorp.registry.world.entity.LcEntityDataSerializers;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.StandInAppearance;
-import org.unitego.lobecorp.world.containment.data.FacilitySavedData;
 
 import java.util.List;
 
@@ -84,24 +80,6 @@ public final class StandInAbnormalityEntity extends Mob implements IAbnormalitie
 	@Override
 	public Component getDisplayName() {
 		return entityData.get(ARCHIVE_NAME);
-	}
-
-	@Override
-	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-		if (!(player instanceof ServerPlayer worker)) {
-			return super.mobInteract(player, hand);
-		}
-		var ledger = FacilitySavedData.get(worker.level().getServer());
-		var specimenId = ledger.findSpecimenByEntity(getUUID()).orElse(null);
-		var facilityId = ledger.findSpecimenFacility(specimenId).orElse(null);
-		if (ledger.facility(facilityId).filter(facility -> facility.shiftActive()
-				&& facility.supervisor().equals(worker.getUUID())).isEmpty()) {
-			return InteractionResult.PASS;
-		}
-		var specimen = ledger.specimen(facilityId, specimenId).orElse(null);
-		return specimen != null && ledger.definition(specimen).flatMap(AbnormalityDefinition::toolBehavior)
-				.filter(tool -> tool.use(worker, facilityId, specimenId, specimen)).isPresent()
-				? InteractionResult.SUCCESS : InteractionResult.PASS;
 	}
 
 	@Override

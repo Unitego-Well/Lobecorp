@@ -14,8 +14,6 @@ import org.unitego.lobecorp.network.ts.animation.LcAnimationContentRequestPayloa
 import org.unitego.lobecorp.network.tc.animation.LcAnimationRemovePayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationStatePayload;
 import org.unitego.lobecorp.network.tc.attachment.LcAttachmentStatePayload;
-import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
-import org.unitego.lobecorp.network.tc.containment.ContainmentWorkStatePayload;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
@@ -26,8 +24,6 @@ import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityEventPayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityStatePayload;
 import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
 import org.unitego.lobecorp.network.ts.ConductorViewPayload;
-import org.unitego.lobecorp.network.ts.containment.ContainmentStationActionPayload;
-import org.unitego.lobecorp.network.ts.containment.ContainmentWorkInputPayload;
 import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
 import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
@@ -52,8 +48,6 @@ public interface LcPayloads {
 		playToServer(registrar, HordeSnapshotRequestPayload.TYPE, HordeSnapshotRequestPayload.STREAM_CODEC);
 		playToServer(registrar, LcAnimationContentRequestPayload.TYPE, LcAnimationContentRequestPayload.STREAM_CODEC);
 		playToServer(registrar, EncounterSkipPayload.TYPE, EncounterSkipPayload.STREAM_CODEC);
-		playToServer(registrar, ContainmentStationActionPayload.TYPE, ContainmentStationActionPayload.STREAM_CODEC);
-		playToServer(registrar, ContainmentWorkInputPayload.TYPE, ContainmentWorkInputPayload.STREAM_CODEC);
 	}
 
 	private static void client(PayloadRegistrar registrar) {
@@ -82,8 +76,6 @@ public interface LcPayloads {
 		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
 		playToClient(registrar, CombatPresentationPayload.TYPE, CombatPresentationPayload.STREAM_CODEC);
 		playToClient(registrar, SpacetimeRiftPayload.TYPE, SpacetimeRiftPayload.STREAM_CODEC);
-		playToClient(registrar, ContainmentStationPayload.TYPE, ContainmentStationPayload.STREAM_CODEC);
-		playToClient(registrar, ContainmentWorkStatePayload.TYPE, ContainmentWorkStatePayload.STREAM_CODEC);
 	}
 
 	private static void clientAndServer(PayloadRegistrar registrar) {

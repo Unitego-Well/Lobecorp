@@ -60,11 +60,11 @@ class WorkCuriosTest {
 	}
 
 	@Test
-	void curioWorkAttributesStackOnceWithBaseTemperanceAndRespectDurationLimits(@TempDir Path world) throws Exception {
+	void curioWorkAttributesStackOnceWithBaseTemperance(@TempDir Path world) throws Exception {
 		try (var server = HeadlessTestServer.start(world)) {
 			var player = server.createPlayer("TemperanceWorker");
 			server.loadTickingChunk(BlockPos.ZERO);
-			var profile = new PlayerWorkerProfile(player);
+
 			Virtues.setPoints(player, VirtueType.TEMPERANCE, 10);
 			assertWorkAttributes(player, 5, 10);
 			CurioFixture.equip(player, EgoCuriosItems.FAINT_AROMA.get(), true);
@@ -76,10 +76,6 @@ class WorkCuriosTest {
 			CurioFixture.equip(player, EgoCuriosItems.PLEASURE.get(), true);
 			assertWorkAttributes(player, 2, 4);
 			assertEquals(10, Virtues.basePoints(player, VirtueType.TEMPERANCE));
-			player.getAttribute(LcAttributes.WORK_SPEED).setBaseValue(100);
-			assertEquals(200, profile.duration());
-			player.getAttribute(LcAttributes.WORK_SPEED).setBaseValue(-100);
-			assertEquals(360, profile.duration());
 		}
 	}
 
@@ -88,7 +84,7 @@ class WorkCuriosTest {
 		try (var server = HeadlessTestServer.start(world)) {
 			var player = server.createPlayer("LeaseWorker");
 			server.loadTickingChunk(BlockPos.ZERO);
-			var profile = new PlayerWorkerProfile(player);
+
 			var species = species("training_rabbits");
 			CurioFixture.equip(player, EgoCuriosItems.GOLD_RUSH.get(), true);
 			CurioFixture.equip(player, EgoCuriosItems.SANGUINE_DESIRE.get(), true);
@@ -100,16 +96,13 @@ class WorkCuriosTest {
 				assertEquals(6, WorkCurios.success(player, WorkType.INSTINCT, species));
 				assertEquals(0, WorkCurios.success(player, WorkType.INSIGHT, species));
 				assertEquals(0, WorkCurios.speed(player));
-				assertEquals(274, profile.duration());
 				player.getInventory().setItem(0, ItemStack.EMPTY);
 				assertEquals(16, WorkCurios.success(player, WorkType.INSTINCT, species));
 				assertEquals(10, WorkCurios.speed(player));
-				assertEquals(246, profile.duration());
 			}
 
 			assertEquals(6, WorkCurios.success(player, WorkType.INSTINCT, species));
 			assertEquals(0, WorkCurios.speed(player));
-			assertEquals(274, profile.duration());
 		}
 	}
 

@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
@@ -42,7 +43,6 @@ import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
 import org.unitego.lobecorp.client.horde.HordeGroundCache;
 import org.unitego.lobecorp.client.horde.HordeMeshCache;
 import org.unitego.lobecorp.client.hud.HudLayerManager;
-import org.unitego.lobecorp.client.containment.ContainmentClient;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
 import org.unitego.lobecorp.client.item.operation.ItemOperationInput;
 import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
@@ -265,7 +265,6 @@ public class ClientRuntimeEvents {
 	@SubscribeEvent
 	public static void onClientTick(ClientTickEvent.Post event) {
 		ClientHitboxDebugSubscription.tick(Minecraft.getInstance());
-		ContainmentClient.tick();
 		LcClientAnimations.retryPendingContent();
 		DamageActionReports.digging();
 		ItemOperationInput.tick();
@@ -287,6 +286,7 @@ public class ClientRuntimeEvents {
 		}
 		ScreenParticles.tick();
 		ConductorClient.tick();
+		ContainmentKeys.tick();
 		ConductorControls.onTick(event);
 		MimicryWeaponTrail.tick();
 		MimicryCombatEffects.tick();

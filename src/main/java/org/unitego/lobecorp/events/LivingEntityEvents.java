@@ -2,7 +2,6 @@ package org.unitego.lobecorp.events;
 
 import org.unitego.seedoflight.api.combat.DamageFlash;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -25,7 +24,6 @@ import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.damage.ILcDamageContextHolder;
-import org.unitego.lobecorp.world.containment.FacilitySpecialEvents;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
@@ -48,8 +46,6 @@ import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.containment.work.WorkSessions;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.state.EntityStateSync;
@@ -62,7 +58,6 @@ import org.unitego.containment.WarpAnchor;
 public class LivingEntityEvents {
 	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void onDeath(LivingDeathEvent event) {
-		ContainmentEvents.onDeath(event);
 		HordeGameplayEvents.onDeath(event);
 	}
 
@@ -208,7 +203,6 @@ public class LivingEntityEvents {
 		if (context != null && !compensation && !context.resourceOnly() && DamageParticles.healthAndAbsorption(event) > 0) {
 			DamageFlash.send(event.getEntity(), context.color().filterMask());
 		}
-		FacilitySpecialEvents.retaliate(event);
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
@@ -260,9 +254,6 @@ public class LivingEntityEvents {
 			return;
 		}
 
-		if (entity instanceof ServerPlayer serverPlayer) {
-			WorkSessions.leaveLevel(serverLevel, serverPlayer);
-		}
 
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);
 		if (entity instanceof Player player) {
@@ -291,19 +282,6 @@ public class LivingEntityEvents {
 			}
 		}
 
-		boolean suppressCorpse = ContainmentEvents.confirmDeath(serverLevel, entity);
-		if (entity.getRemovalReason() != Entity.RemovalReason.KILLED || suppressCorpse) {
-			return;
-		}
 
-		if (entity instanceof EntityCorpse<?>) {
-			return;
-		}
-
-		if (!(entity instanceof Mob _)) {
-			return;
-		}
-
-		serverLevel.addFreshEntity(EntityCorpse.createCorpse(entity));
 	}
 }

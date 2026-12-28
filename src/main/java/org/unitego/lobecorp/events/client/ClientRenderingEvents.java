@@ -9,7 +9,6 @@ import net.neoforged.neoforge.client.event.*;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
 import org.unitego.lobecorp.client.conductor.render.ConductorRendering;
-import org.unitego.lobecorp.client.containment.ContainmentTargetRendering;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAtmosphere;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCinematic;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
@@ -33,7 +32,6 @@ public class ClientRenderingEvents {
 	public static void onExtract(ExtractLevelRenderStateEvent event) {
 		LcAnimationDisplays.beginFrame();
 		ConductorRendering.onExtract(event);
-		ContainmentTargetRendering.extract(event);
 		LcAnimationDisplays.onExtract(event);
 		VirtualEntityRenderDispatcher.extract(event);
 		MagicBulletTrail.extract(event);
@@ -50,7 +48,6 @@ public class ClientRenderingEvents {
 	@SubscribeEvent
 	public static void onCustomGeometry(SubmitCustomGeometryEvent event) {
 		ConductorRendering.onCustomGeometry(event);
-		ContainmentTargetRendering.submit(event);
 		LcAnimationDisplays.onSubmit(event);
 		VirtualEntityRenderDispatcher.submit(event);
 		HordeRendering.submit(event);

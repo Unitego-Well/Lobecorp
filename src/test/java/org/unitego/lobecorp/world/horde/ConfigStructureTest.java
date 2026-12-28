@@ -6,7 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.config.client.*;
 import org.unitego.lobecorp.config.server.HordeConfig;
 import org.unitego.lobecorp.config.server.ServerConfig;
-import org.unitego.lobecorp.config.server.ShieldConfig;
+import org.unitego.seedoflight.api.combat.CombatShields;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -40,7 +40,7 @@ public class ConfigStructureTest {
 		try (var config = CommentedFileConfig.builder(serverPath).sync().build()) {
 			config.load();
 			assertEquals(128d, ((Number) config.get("events.midnight_cleanup.wave.width")).doubleValue());
-			assertNotNull(config.get("combat.shields.enable_multi_shield"));
+			assertFalse(config.contains("combat.shields"));
 			assertFalse(config.contains("events.midnight_cleanup.wave.rowSpacing"));
 			assertFalse(config.contains("events.midnight_cleanup.wave.columnSpacing"));
 		}
@@ -110,7 +110,7 @@ public class ConfigStructureTest {
 		var spec = ServerConfig.specification();
 		assertSame(spec, ServerConfig.specification());
 		assertEquals("lobecorp-server.toml", ServerConfig.FILE_NAME);
-		assertEquals(List.of("combat", "shields", "enable_multi_shield"), ShieldConfig.ENABLE_MULTI_SHIELD.getPath());
+		assertEquals(List.of("combat", "shields", "enable_multi_shield"), CombatShields.MULTIPLE.getPath());
 		assertEquals(List.of("events", "midnight_cleanup", "wave", "width"), HordeConfig.WIDTH.getPath());
 		assertEquals(List.of("events", "budget", "spawnWorkPerTick"), HordeConfig.WORK_PER_TICK.getPath());
 		assertEquals(List.of("events", "network", "bytesPerPlayerTick"), HordeConfig.SEND_BYTES.getPath());

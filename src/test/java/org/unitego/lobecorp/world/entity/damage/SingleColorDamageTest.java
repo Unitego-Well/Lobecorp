@@ -21,6 +21,10 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
+import net.minecraft.nbt.CompoundTag;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
+import org.unitego.seedoflight.api.combat.CombatShields;
+import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
@@ -160,8 +164,10 @@ public class SingleColorDamageTest {
 		var target = mock(LivingEntity.class);
 		when(target.level()).thenReturn(mock(ServerLevel.class));
 		when(target.hasEffect(LcShieldUtil.effect(LcDamageType.PHYSICS))).thenReturn(true);
-		var initial = LcShieldState.EMPTY.with(LcDamageType.PHYSICS, new LcShieldState.Pool(10, 10));
-		when(target.getData(LcAttachmentTypes.LC_SHIELDS)).thenReturn(initial);
+		var initial = new CompoundTag();
+		CombatShields.write(initial, Channel.PHYSICS, 10, 10);
+		when(target.getExistingDataOrNull(CombatAttachments.SHIELDS)).thenReturn(initial);
+		when(target.getData(CombatAttachments.SHIELDS)).thenReturn(initial);
 		var source = source();
 		source.lobecorp$add(DamageTypeTags.BYPASSES_ARMOR);
 		var container = new DamageContainer(source, 15);
@@ -170,8 +176,9 @@ public class SingleColorDamageTest {
 
 		assertEquals(0, LcDamageUtil.afterDamagePre(target, container, lateListenerEvent.getNewDamage()));
 		assertEquals(0, container.getNewDamage());
-		verify(target).setData(LcAttachmentTypes.LC_SHIELDS,
-				initial.with(LcDamageType.PHYSICS, new LcShieldState.Pool(7, 10)));
+		var expected = initial.copy();
+		CombatShields.write(expected, Channel.PHYSICS, 7, 10);
+		verify(target).setData(CombatAttachments.SHIELDS, expected);
 		verify(target).lobecorp$setShieldBlocked(true);
 	}
 
@@ -181,8 +188,10 @@ public class SingleColorDamageTest {
 		var level = mock(ServerLevel.class);
 		when(target.level()).thenReturn(level);
 		when(target.hasEffect(LcShieldUtil.effect(LcDamageType.SPIRIT))).thenReturn(true);
-		var initial = LcShieldState.EMPTY.with(LcDamageType.SPIRIT, new LcShieldState.Pool(10, 10));
-		when(target.getData(LcAttachmentTypes.LC_SHIELDS)).thenReturn(initial);
+		var initial = new CompoundTag();
+		CombatShields.write(initial, Channel.SPIRIT, 10, 10);
+		when(target.getExistingDataOrNull(CombatAttachments.SHIELDS)).thenReturn(initial);
+		when(target.getData(CombatAttachments.SHIELDS)).thenReturn(initial);
 		var source = source();
 		source.lobecorp$addLcDamageType(LcDamageType.PHYSICS);
 		source.lobecorp$add(LcDamageTypeTags.UNTYPED_SHIELD);
@@ -196,8 +205,9 @@ public class SingleColorDamageTest {
 		}
 
 		assertEquals(0, LcDamageUtil.afterDamagePre(target, container, 3));
-		verify(target).setData(LcAttachmentTypes.LC_SHIELDS,
-				initial.with(LcDamageType.SPIRIT, new LcShieldState.Pool(7, 10)));
+		var expected = initial.copy();
+		CombatShields.write(expected, Channel.SPIRIT, 7, 10);
+		verify(target).setData(CombatAttachments.SHIELDS, expected);
 	}
 
 	@Test

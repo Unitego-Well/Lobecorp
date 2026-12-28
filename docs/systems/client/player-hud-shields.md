@@ -325,10 +325,10 @@ INSTANCE 的语义引用已核对，状态 HUD 为 5 处、滤镜入口为 7 处
 
 ## 护盾重写与伤害接入
 
-`LcShieldState` 用四个固定 Pool 保存当前量和授予时容量（共八个浮点数）。
-`lc_shields / LC_SHIELDS` 使用 Codec 持久化及 Neo 附件自动同步，死亡重生不复制，不新增护盾状态包。
+光之种用四个固定护盾池 保存当前量和授予时容量（共八个浮点数）。
+`seed_of_light:lc_shields` 使用 Codec 持久化及 Neo 附件自动同步，死亡重生不复制，不新增护盾状态包。
 
-`LcShieldUtil` 统一效果映射、授予、清理与扣除。四个效果注册为
+`CombatShields` 统一效果映射、授予、清理与扣除。整合端通过 `LcShieldUtil` 补充伤害粒子和阻挡标记。配置由光之种服务端的 `combat.shields` 提供，原整合配置不再读取。四个效果使用 `seed_of_light` 命名空间，路径为
 `physics_absorption_shield`、`spirit_absorption_shield`、
 `erosion_absorption_shield`、`soul_absorption_shield`。
 首次施加和相同／更高等级重施按当前配置填满；低等级重施不重置高等级剩余量。

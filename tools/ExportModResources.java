@@ -122,7 +122,6 @@ public final class ExportModResources {
 					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
 			language(seed, locale, entries, key -> statusKeys.contains(key) || key.startsWith("tooltip.lobecorp.equipment_requirements.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
-					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",

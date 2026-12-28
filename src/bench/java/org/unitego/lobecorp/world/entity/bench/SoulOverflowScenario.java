@@ -19,14 +19,13 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.ResourceBreaks;
-import org.unitego.lobecorp.config.server.ShieldConfig;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
+import org.unitego.seedoflight.api.combat.CombatShields;
+import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.SoulTypes;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.world.entity.damage.LcShieldState;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -122,10 +121,11 @@ public class SoulOverflowScenario implements BenchServerScenario {
 		near(10, target.getAbsorptionAmount(), "After depletion: absorption hearts unchanged");
 
 		reset(target, 3);
-		require(!ShieldConfig.ENABLE_SHIELD_DAMAGE_IMMUNITY.get(), "Isolated test uses the default shield break rules");
-		target.addEffect(new MobEffectInstance(LcMobEffects.SOUL_ABSORPTION_SHIELD, 200));
-		var shields = target.getData(LcAttachmentTypes.LC_SHIELDS);
-		target.setData(LcAttachmentTypes.LC_SHIELDS, shields.with(LcDamageType.THE_SOUL, new LcShieldState.Pool(2, 10)));
+		require(!CombatShields.IMMUNITY.get(), "Isolated test uses the default shield break rules");
+		target.addEffect(new MobEffectInstance(CombatShields.effect(Channel.THE_SOUL), 200));
+		var shields = target.getData(CombatAttachments.SHIELDS).copy();
+		CombatShields.write(shields, Channel.THE_SOUL, 2, 10);
+		target.setData(CombatAttachments.SHIELDS, shields);
 		require(target.hurtServer(level, source(target, false), 4), "Soul shield: hit accepted");
 		near(0, LcDamageUtil.getTheSoul(target), "Soul shield: remaining soul consumed");
 		near(76.5F, target.getHealth(), "Soul shield: only 8 - 2 - 3 converts to health damage, with no double mitigation");

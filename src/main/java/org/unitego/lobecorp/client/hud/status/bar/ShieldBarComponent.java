@@ -4,9 +4,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.NullMarked;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.client.hud.TextureLayer;
 import org.unitego.lobecorp.client.hud.status.StatusBarComponent;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 
 /// 四色护盾条按伤害类型选择纹理；当前值为零时跳过条形绘制，数值文本沿用基类。
 @NullMarked
@@ -43,11 +43,11 @@ public class ShieldBarComponent extends StatusBarComponent {
 
 	@Override
 	protected float getValueFromSource() {
-		return player == null ? 0 : player.getData(LcAttachmentTypes.LC_SHIELDS).get(type).amount();
+		return player == null ? 0 : LcShieldUtil.remaining(player, type);
 	}
 
 	@Override
 	protected float getMaximumFromSource() {
-		return player == null ? 0 : player.getData(LcAttachmentTypes.LC_SHIELDS).get(type).maximum();
+		return player == null ? 0 : LcShieldUtil.capacity(player, type);
 	}
 }

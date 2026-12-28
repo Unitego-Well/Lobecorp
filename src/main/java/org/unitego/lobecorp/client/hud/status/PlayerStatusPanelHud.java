@@ -13,7 +13,6 @@ import org.unitego.lobecorp.client.hud.widget.PlayerAvatar;
 import org.unitego.lobecorp.config.client.HealthBarStyle;
 import org.unitego.lobecorp.config.client.HudStyle;
 import org.unitego.lobecorp.config.client.PlayerHudConfig;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 
@@ -66,7 +65,7 @@ public class PlayerStatusPanelHud extends ContainerHudRenderer {
 		var player = Minecraft.getInstance().player;
 		if (player != null && player.hasEffect(LcShieldUtil.effect(LcDamageType.THE_SOUL))) {
 			float maximum = LcDamageUtil.getMaxTheSoul(player);
-			float shield = player.getData(LcAttachmentTypes.LC_SHIELDS).soul().amount();
+			float shield = LcShieldUtil.remaining(player, LcDamageType.THE_SOUL);
 			float ratio = maximum > 0 ? Math.clamp(shield / maximum, 0, 1) : 0;
 			int alpha = Math.round(127 * ratio);
 			if (alpha > 0) {

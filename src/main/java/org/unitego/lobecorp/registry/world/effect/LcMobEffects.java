@@ -24,15 +24,6 @@ public interface LcMobEffects {
 	DeferredHolder<MobEffect, MobEffect> HATRED_MARK = QueenMobEffects.HATRED_MARK;
 	DeferredHolder<MobEffect, MobEffect> QUEEN_DAMAGE_REDUCTION = QueenMobEffects.QUEEN_DAMAGE_REDUCTION;
 
-	DeferredHolder<MobEffect, BasicMobEffect> PHYSICS_ABSORPTION_SHIELD = register(
-			"physics_absorption_shield", "Physical Shield", "物理护盾", MobEffectCategory.BENEFICIAL, 0xFF5555, UnaryOperator.identity());
-	DeferredHolder<MobEffect, BasicMobEffect> SPIRIT_ABSORPTION_SHIELD = register(
-			"spirit_absorption_shield", "Spirit Shield", "精神护盾", MobEffectCategory.BENEFICIAL, 0xFFFFFF, UnaryOperator.identity());
-	DeferredHolder<MobEffect, BasicMobEffect> EROSION_ABSORPTION_SHIELD = register(
-			"erosion_absorption_shield", "Erosion Shield", "侵蚀护盾", MobEffectCategory.BENEFICIAL, 0xAA55AA, UnaryOperator.identity());
-	DeferredHolder<MobEffect, BasicMobEffect> SOUL_ABSORPTION_SHIELD = register(
-			"soul_absorption_shield", "Soul Shield", "灵魂护盾", MobEffectCategory.BENEFICIAL, 0x55FFFF, UnaryOperator.identity());
-
 	DeferredHolder<MobEffect, BasicMobEffect> SKIN_PROPHECY = register("skin_prophecy", "Skin Prophecy", "人皮启示录",
 			MobEffectCategory.NEUTRAL, 0xA57565, effect -> effect
 					.addAttributeModifier(LcAttributes.MAX_RATIONALITY, Lobecorp.id("effect.skin_prophecy_rationality"),

@@ -12,14 +12,14 @@ import net.minecraft.world.level.ChunkPos;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.damage.ResourceBreaks;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
+import org.unitego.seedoflight.api.combat.CombatShields;
+import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.SoulTypes;
 import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.world.entity.damage.LcShieldState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -170,11 +170,12 @@ public class SoulRecoveryChecks {
 		require(soulTarget.hurtServer(level, resourceHit(soulTarget, LcDamageType.THE_SOUL), 4), "Regular mob takes soul damage");
 		checkPausedTargets(0, 0);
 
-		shielded.addEffect(new MobEffectInstance(LcMobEffects.SOUL_ABSORPTION_SHIELD, 100));
-		var shields = shielded.getData(LcAttachmentTypes.LC_SHIELDS);
-		shielded.setData(LcAttachmentTypes.LC_SHIELDS, shields.with(LcDamageType.THE_SOUL, new LcShieldState.Pool(10, 10)));
+		shielded.addEffect(new MobEffectInstance(CombatShields.effect(Channel.THE_SOUL), 100));
+		var shields = shielded.getData(CombatAttachments.SHIELDS).copy();
+		CombatShields.write(shields, Channel.THE_SOUL, 10, 10);
+		shielded.setData(CombatAttachments.SHIELDS, shields);
 		shielded.hurtServer(level, resourceHit(shielded, LcDamageType.THE_SOUL), 4);
-		near(2, shielded.getData(LcAttachmentTypes.LC_SHIELDS).get(LcDamageType.THE_SOUL).amount(),
+		near(2, CombatShields.remaining(shielded, Channel.THE_SOUL),
 				"Shield absorbs 8 soul damage");
 		expectResources(shielded, 50, 50, "Shield blocks all resource damage");
 

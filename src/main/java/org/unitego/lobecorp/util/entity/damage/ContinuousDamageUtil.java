@@ -14,6 +14,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.event.damage.ContinuousDamageEvent;
 import org.unitego.lobecorp.registry.LcRegistries;
+import org.unitego.seedoflight.api.combat.CombatShields;
+import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
@@ -285,10 +287,9 @@ public class ContinuousDamageUtil {
 	}
 
 	private static float[] pools(LivingEntity entity) {
-		var shields = entity.getData(LcAttachmentTypes.LC_SHIELDS);
 		return new float[]{entity.getHealth(), entity.getAbsorptionAmount(), LcDamageUtil.getRationality(entity),
-				LcDamageUtil.getTheSoul(entity), shields.physics().amount(), shields.spirit().amount(),
-				shields.erosion().amount(), shields.soul().amount()};
+				LcDamageUtil.getTheSoul(entity), CombatShields.remaining(entity, Channel.PHYSICS), CombatShields.remaining(entity, Channel.SPIRIT),
+				CombatShields.remaining(entity, Channel.EROSION), CombatShields.remaining(entity, Channel.THE_SOUL)};
 	}
 
 	public static boolean isContinuous(DamageSource source) {

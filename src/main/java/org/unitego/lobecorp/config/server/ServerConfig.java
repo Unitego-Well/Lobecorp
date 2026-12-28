@@ -24,7 +24,6 @@ public class ServerConfig {
 		private static final ModConfigSpec SPEC = build();
 
 		private static ModConfigSpec build() {
-			ShieldConfig.init();
 			HordeConfig.init();
 			ContainmentConfig.init();
 			return BUILDER.build();

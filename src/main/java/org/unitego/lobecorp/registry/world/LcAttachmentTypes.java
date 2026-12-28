@@ -20,7 +20,6 @@ import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.entity.combat.CombatMemory;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.lobecorp.world.entity.damage.LcResourceState;
-import org.unitego.lobecorp.world.entity.damage.LcShieldState;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
@@ -93,10 +92,6 @@ public interface LcAttachmentTypes {
 			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new)
 					.serialize(ResourceRecoveryState.CODEC.fieldOf("soul_depleted_until")).build());
 
-	/// 固定四色护盾容量与剩余量持久化并同步，死亡重生不复制。
-	DeferredHolder<AttachmentType<?>, AttachmentType<LcShieldState>> LC_SHIELDS = register(
-			"lc_shields", () -> AttachmentType.builder(() -> LcShieldState.EMPTY)
-					.serialize(LcShieldState.CODEC.fieldOf("shields")).sync(LcShieldState.STREAM_CODEC).build());
 
 	/// 尸体上临时存储的重组进度
 	DeferredHolder<AttachmentType<?>, AttachmentType<Float>> REASSEMBLY_PROGRESS =

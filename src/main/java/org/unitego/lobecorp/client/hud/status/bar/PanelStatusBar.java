@@ -17,7 +17,6 @@ import org.unitego.lobecorp.client.hud.TextureHudRenderer;
 import org.unitego.lobecorp.client.hud.TextureLayer;
 import org.unitego.lobecorp.client.hud.status.StatusBarComponent;
 import org.unitego.lobecorp.config.client.PlayerHudConfig;
-import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 
@@ -191,9 +190,8 @@ public class PanelStatusBar extends StatusBarComponent {
 			segments[index].clear();
 			return 0;
 		}
-		var pool = player.getData(LcAttachmentTypes.LC_SHIELDS).get(type);
-		float amount = player.hasEffect(LcShieldUtil.effect(type)) ? pool.amount() : 0;
-		return segments[index].update(amount, pool.maximum(), row, true, frameDelta);
+		float amount = LcShieldUtil.remaining(player, type);
+		return segments[index].update(amount, LcShieldUtil.capacity(player, type), row, true, frameDelta);
 	}
 
 	@Override

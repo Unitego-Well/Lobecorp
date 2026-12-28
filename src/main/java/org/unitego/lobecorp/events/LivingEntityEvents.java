@@ -134,7 +134,6 @@ public class LivingEntityEvents {
 			LcDamageUtil.refreshResources(livingEntity);
 			ResourceRecoveryUtil.tick(livingEntity);
 			ResourceBreakUtil.tick(livingEntity);
-			LcShieldUtil.tick(livingEntity);
 			IEntitySkillAccess access = IEntitySkillAccess.get(livingEntity);
 
 			if (access != null) {

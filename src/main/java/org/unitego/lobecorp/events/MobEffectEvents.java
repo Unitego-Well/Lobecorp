@@ -3,7 +3,6 @@ package org.unitego.lobecorp.events;
 import net.minecraft.world.InteractionHand;
 
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.neoforged.bus.api.EventPriority;
@@ -20,7 +19,6 @@ import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
@@ -35,7 +33,6 @@ import org.unitego.lobecorp.world.level.CityDimensions;
 public class MobEffectEvents {
 	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void onMobEffectAdded(MobEffectEvent.Added event) {
-		LcShieldUtil.added(event);
 		var effect = event.getEffectInstance();
 		var target = event.getEntity();
 		if (target.level().isClientSide() || !effect.getEffect().equals(LcMobEffects.STUN) || effect.getAmplifier() < 2) return;
@@ -43,21 +40,6 @@ public class MobEffectEvents {
 		EntitySkillUtil.getCooldowns(target);
 		if (!EntitySkillUtil.getActiveSkills(target).isEmpty()) {
 			EntitySkillUtil.require(target).cancelAll(true);
-		}
-	}
-
-	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onMobEffectRemoved(MobEffectEvent.Remove event) {
-		if (!event.isCanceled()) {
-			LcShieldUtil.removed(event.getEntity(), event.getEffect());
-		}
-	}
-
-	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onMobEffectExpired(MobEffectEvent.Expired event) {
-		MobEffectInstance effect = event.getEffectInstance();
-		if (!event.isCanceled() && effect != null) {
-			LcShieldUtil.removed(event.getEntity(), effect.getEffect());
 		}
 	}
 

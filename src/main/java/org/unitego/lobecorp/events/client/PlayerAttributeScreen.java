@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -7,8 +8,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -16,12 +21,16 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
+import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 
+import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.List;
 
 /// 只改变玩家背包的显示，所有点击仍由原版菜单处理。
@@ -102,17 +111,46 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		if (y < top || y >= top + 18) return;
 
 		if (x >= 7 && x < 44) {
-			double base = Virtues.basePoints(player, type);
-			double points = Virtues.points(player, type);
-			var details = Component.translatable(type.attribute().value().getDescriptionId())
-					.append(" " + rating + "  " + base + " " + "%+.2f".formatted(points - base) + " = " + points);
-			graphics.setTooltipForNextFrame(details, leftPos + x, topPos + y);
+			graphics.setTooltipForNextFrame(virtueDetails(type), leftPos + x, topPos + y);
 		}
 
 		if (x >= 132 && x < 169) {
 			var details = Component.translatable(resistance.value().getDescriptionId()).append(" ×" + factor);
 			graphics.setTooltipForNextFrame(details, leftPos + x, topPos + y);
 		}
+	}
+
+	private List<FormattedCharSequence> virtueDetails(VirtueType type) {
+		var lines = new ArrayList<FormattedCharSequence>();
+		var number = new DecimalFormat("0.######");
+		var signed = new DecimalFormat("+0.######;-0.######");
+		double base = Virtues.basePoints(player, type);
+		double points = Virtues.points(player, type);
+		int limit = width - 32;
+		var title = Component.translatable(type.attribute().value().getDescriptionId())
+				.append(" " + Virtues.rating(player, type)).withStyle(ChatFormatting.GOLD);
+		lines.addAll(font.split(title, limit));
+		var summary = Component.literal(number.format(base) + " " + signed.format(points - base) + " = " + number.format(points));
+		lines.addAll(font.split(summary, limit));
+		VirtueUtil.visitBonuses(player, type, (attribute, amount) -> {
+			var name = Component.translatable(attribute.value().getDescriptionId()).withStyle(ChatFormatting.GRAY);
+			var value = Component.literal(" " + signed.format(amount) + unit(attribute)).withStyle(bonusColor(amount));
+			lines.addAll(font.split(name.append(value), limit));
+		});
+		return lines;
+	}
+
+	private static ChatFormatting bonusColor(double amount) {
+		if (amount == 0) return ChatFormatting.WHITE;
+		return amount > 0 ? ChatFormatting.AQUA : ChatFormatting.RED;
+	}
+
+	/// 倍率属性的 ADD_VALUE 增加倍率本身，工作成功率按百分点相加。
+	private static String unit(Holder<Attribute> attribute) {
+		if (attribute.equals(LcAttributes.WORK_SUCCESS_RATE)) return " pp";
+		if (attribute.equals(Attributes.ATTACK_SPEED)) return " /s";
+		if (attribute.equals(Attributes.BLOCK_BREAK_SPEED) || attribute.equals(NeoForgeMod.SWIM_SPEED)) return "×";
+		return "";
 	}
 
 	private static int resistanceRow(double factor) {

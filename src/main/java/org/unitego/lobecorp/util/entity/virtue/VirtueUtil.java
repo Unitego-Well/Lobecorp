@@ -15,6 +15,7 @@ import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 
 import java.util.Locale;
+import java.util.function.ObjDoubleConsumer;
 
 /// 可用于任意持有四德属性的生物，属性同步与持久化由引擎负责。
 public class VirtueUtil {
@@ -89,21 +90,44 @@ public class VirtueUtil {
 	}
 
 	private static void refresh(LivingEntity entity, VirtueType type) {
-		double points = points(entity, type);
-		var id = Lobecorp.id("virtue/" + type.name().toLowerCase(Locale.ROOT));
+		var id = modifierId(type);
+		forEachBonus(type, points(entity, type), (attribute, amount) -> apply(entity, attribute, id, amount));
+	}
+
+	/// 只读该四德的固定加成，未同步的属性按服务端同一条派生规则还原。
+	public static void visitBonuses(LivingEntity entity, VirtueType type, ObjDoubleConsumer<Holder<Attribute>> consumer) {
+		var id = modifierId(type);
+		forEachBonus(type, points(entity, type), (attribute, amount) -> {
+			var instance = entity.getAttribute(attribute);
+			if (instance == null) return;
+			if (entity.level().isClientSide() && !attribute.value().isClientSyncable()) {
+				consumer.accept(attribute, amount);
+				return;
+			}
+
+			var modifier = instance.getModifier(id);
+			consumer.accept(attribute, modifier == null ? 0 : modifier.amount());
+		});
+	}
+
+	private static Identifier modifierId(VirtueType type) {
+		return Lobecorp.id("virtue/" + type.name().toLowerCase(Locale.ROOT));
+	}
+
+	private static void forEachBonus(VirtueType type, double points, ObjDoubleConsumer<Holder<Attribute>> consumer) {
 		switch (type) {
-			case FORTITUDE -> apply(entity, Attributes.MAX_HEALTH, id, points);
-			case PRUDENCE -> apply(entity, LcAttributes.MAX_RATIONALITY, id, points);
+			case FORTITUDE -> consumer.accept(Attributes.MAX_HEALTH, points);
+			case PRUDENCE -> consumer.accept(LcAttributes.MAX_RATIONALITY, points);
 			case TEMPERANCE -> {
-				apply(entity, Attributes.BLOCK_BREAK_SPEED, id, points * 0.02);
-				apply(entity, Attributes.ATTACK_KNOCKBACK, id, points * 0.015);
-				apply(entity, LcAttributes.WORK_SUCCESS_RATE, id, points * WORK_SUCCESS_PERCENTAGE_POINTS_PER_TEMPERANCE);
-				apply(entity, LcAttributes.WORK_SPEED, id, points);
+				consumer.accept(Attributes.BLOCK_BREAK_SPEED, points * 0.02);
+				consumer.accept(Attributes.ATTACK_KNOCKBACK, points * 0.015);
+				consumer.accept(LcAttributes.WORK_SUCCESS_RATE, points * WORK_SUCCESS_PERCENTAGE_POINTS_PER_TEMPERANCE);
+				consumer.accept(LcAttributes.WORK_SPEED, points);
 			}
 			case JUSTICE -> {
-				apply(entity, Attributes.MOVEMENT_SPEED, id, points * 0.001);
-				apply(entity, Attributes.ATTACK_SPEED, id, points * 0.01);
-				apply(entity, NeoForgeMod.SWIM_SPEED, id, points * 0.01);
+				consumer.accept(Attributes.MOVEMENT_SPEED, points * 0.001);
+				consumer.accept(Attributes.ATTACK_SPEED, points * 0.01);
+				consumer.accept(NeoForgeMod.SWIM_SPEED, points * 0.01);
 			}
 		}
 	}

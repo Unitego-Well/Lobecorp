@@ -17,6 +17,7 @@ import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoEquipmentSynergyUtil;
+import org.unitego.egoequipment.api.SuitSlot;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.CurioAttributeModifiers;
@@ -26,7 +27,7 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.event.CurioAttributeModifierEvent;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
-public class EgoArmorSuitItem extends Item implements ICurioItem, GeoItem {
+public class EgoArmorSuitItem extends Item implements ICurioItem, GeoItem, SuitSlot.Suit {
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final EgoArmorSuitSpec spec;
 
@@ -53,6 +54,7 @@ public class EgoArmorSuitItem extends Item implements ICurioItem, GeoItem {
 				? suit.nativeModifiers(spec.dangerLevel()) : ICurioItem.super.getDefaultCurioAttributeModifiers(stack);
 	}
 
+	@Override
 	public boolean isActive(LivingEntity wearer, ItemStack stack) {
 		return stack.getOrDefault(LcDataComponents.VIRTUE_REQUIREMENTS.get(), VirtueRequirements.NONE).canUse(wearer);
 	}

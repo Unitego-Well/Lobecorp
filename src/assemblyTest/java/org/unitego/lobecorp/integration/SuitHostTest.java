@@ -17,6 +17,7 @@ import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.DangerRating;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
+import org.unitego.seedoflight.api.combat.QueryActiveSuitEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.nio.file.Path;
@@ -56,6 +57,7 @@ class SuitHostTest {
 				NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
 				NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
 				assertTrue(suit.matches(wearer));
+				assertTrue(QueryActiveSuitEvent.matches(wearer, suit.item().getId()));
 				assertFalse(EgoArmorItems.PENITENCE_SUIT.matches(wearer));
 				assertEquals(22, wearer.getArmorValue());
 				assertEquals(12, wearer.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
@@ -69,6 +71,7 @@ class SuitHostTest {
 				NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
 			}
 			assertFalse(EgoArmorItems.MIMICRY_SUIT.matches(wearer));
+			assertFalse(QueryActiveSuitEvent.matches(wearer, EgoArmorItems.MIMICRY_SUIT.item().getId()));
 			assertEquals(0, wearer.getArmorValue());
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
 		}

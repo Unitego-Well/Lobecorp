@@ -21,7 +21,7 @@ public interface EgoCurioSlots {
 	String RIGHT_BACK = "right_back";
 	String BACK = "back";
 	String PREFIX = "ego_curios_";
-	String SUIT_IDENTIFIER = PREFIX + "suit";
+	String SUIT_IDENTIFIER = org.unitego.egoequipment.api.SuitSlot.ID;
 	String IDENTIFIER_TRANSLATION_PREFIX = "curios.identifier.";
 	String MODIFIER_TRANSLATION_PREFIX = "curios.modifiers.";
 	Identifier TAG_VALIDATOR = Identifier.fromNamespaceAndPath("curios", "tag");

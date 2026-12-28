@@ -212,7 +212,10 @@ repositories {
 
 dependencies {
     implementation("org.unitego:SeedOfLight:$seedVersion")
-    contentProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
+    contentProjects.forEach { name ->
+        val dependency = "org.unitego:$name:${contentVersions.getValue(name)}"
+        if (name == "EGO-Equipment") implementation(dependency) else runtimeOnly(dependency)
+    }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {
         isTransitive = false

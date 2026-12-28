@@ -15,8 +15,7 @@ public class EgoArmorSuitUtil {
 	private static final int PRIMARY_INDEX = 0;
 
 	public static boolean isPrimary(SlotContext context) {
-		return EgoCurioSlots.SUIT_IDENTIFIER.equals(context.identifier())
-				&& context.index() == PRIMARY_INDEX && !context.cosmetic();
+		return org.unitego.egoequipment.api.SuitSlot.isPrimary(context);
 	}
 
 	private static Optional<ICurioStacksHandler> handler(LivingEntity wearer) {

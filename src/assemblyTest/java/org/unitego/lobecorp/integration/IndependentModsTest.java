@@ -22,6 +22,8 @@ import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
+import org.unitego.seedoflight.api.combat.EquipmentComponents;
 import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
@@ -45,6 +47,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
+
+	@Test
+	void weaponIdentityAndReinforcementHaveOneProvider() {
+		assertSame(EquipmentComponents.SOURCE, LcDataComponents.WEAPON_SOURCE_ID);
+		assertSame(EquipmentComponents.REINFORCEMENT, LcDataComponents.EGO_REINFORCEMENT);
+		for (var component : List.of(EquipmentComponents.SOURCE, EquipmentComponents.REINFORCEMENT)) {
+			var id = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.get());
+			assertNotNull(id);
+			assertEquals("seed_of_light", id.getNamespace());
+			assertFalse(BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(Lobecorp.id(id.getPath())));
+		}
+	}
 
 	@Test
 	void assemblyCommandChangesOnlyTheSelectedSharedDiagnostic() {

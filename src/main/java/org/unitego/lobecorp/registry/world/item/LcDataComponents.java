@@ -3,11 +3,9 @@ package org.unitego.lobecorp.registry.world.item;
 import org.unitego.lobecorp.world.item.component.BorrowedToolData;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -17,6 +15,7 @@ import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 import org.unitego.lobecorp.world.item.component.*;
+import org.unitego.seedoflight.api.combat.EquipmentComponents;
 
 import java.util.UUID;
 
@@ -24,12 +23,10 @@ public interface LcDataComponents {
 	DeferredRegister<DataComponentType<?>> REGISTER = Lobecorp.register(Registries.DATA_COMPONENT_TYPE);
 	DeferredHolder<DataComponentType<?>, DataComponentType<BorrowedToolData>> BORROWED_ABNORMALITY_TOOL = register(
 			"borrowed_abnormality_tool", BorrowedToolData.CODEC, BorrowedToolData.STREAM_CODEC);
-	DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> EGO_REINFORCEMENT = register(
-			"ego_reinforcement", Codec.intRange(0, 3), ByteBufCodecs.VAR_INT);
+	DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> EGO_REINFORCEMENT = EquipmentComponents.REINFORCEMENT;
 	DeferredHolder<DataComponentType<?>, DataComponentType<ItemSkills>> ITEM_SKILLS = register(
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
-	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = register(
-			"weapon_source_id", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC.cast());
+	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = EquipmentComponents.SOURCE;
 	/// 物品危险等级；组件缺失即为无等级。实体危险等级使用附件。
 	DeferredHolder<DataComponentType<?>, DataComponentType<DangerLevel>> DANGER_LEVEL = register(
 			"danger_level", DangerLevel.CODEC, DangerLevel.STREAM_CODEC);

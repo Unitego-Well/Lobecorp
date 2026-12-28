@@ -5,6 +5,7 @@ import org.unitego.seedoflight.api.combat.PanicTypes;
 import org.unitego.seedoflight.api.combat.SoulTypes;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatResources;
+import org.unitego.seedoflight.api.combat.DamageFlash;
 import org.unitego.seedoflight.api.combat.SoulType;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import net.minecraft.core.Holder;
@@ -135,6 +136,7 @@ public class SoulTypeTest {
 		try (var armor = mockStatic(EgoArmorSuitUtil.class, settings);
 		     var curios = mockStatic(EgoCurioUtil.class, settings);
 		     var particles = mockStatic(DamageParticles.class, settings);
+		     var flashes = mockStatic(DamageFlash.class, settings);
 		     var weapons = mockStatic(EgoWeaponEventUtil.class, settings);
 		     var continuous = mockStatic(ContinuousDamages.class, settings);
 		     var dispatch = mockStatic(LcDamageUtil.class, withSettings().mockMaker(MockMakers.INLINE).defaultAnswer(call -> {
@@ -157,6 +159,10 @@ public class SoulTypeTest {
 			assertEquals(current, resources.get().soul());
 			context.settleSoul(target, source);
 			context.settleSoul(target, source);
+			if (resources.get().soul() < current || context.healthLoss() > 0) {
+				flashes.verify(() -> DamageFlash.send(target, LcDamageType.THE_SOUL.filterMask()));
+			}
+			flashes.verifyNoMoreInteractions();
 			return new Settlement(resources.get().soul(), health.get(), context.healthLoss(), compensations);
 		}
 	}

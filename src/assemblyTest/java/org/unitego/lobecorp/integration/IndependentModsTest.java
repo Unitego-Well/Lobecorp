@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
+import java.util.Set;
+import java.util.EnumSet;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
@@ -41,7 +44,6 @@ import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
-import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.seedoflight.api.combat.CombatParticipant;
@@ -162,19 +164,21 @@ class IndependentModsTest {
 	}
 
 	@Test
-	void assemblyCommandChangesOnlyTheSelectedSharedDiagnostic() {
-		assertNotNull(ModContributions.active());
-		var previous = LcDebugUtil.snapshot();
-		try {
-			LcDebugUtil.setAllEnabled(false);
-			LcDebugUtil.setEnabled(LcDebugUtil.Category.ANIMATION, true);
-			assertEquals(LcDebugUtil.isEnabled(LcDebugUtil.Category.ANIMATION), DevelopmentLog.ANIMATION.enabled());
-			assertFalse(DevelopmentLog.SKILL.enabled());
-		} finally {
-			LcDebugUtil.setAllEnabled(false);
-			for (var category : previous) {
-				LcDebugUtil.setEnabled(category, true);
+	void animationDiagnosticUsesSharedState() {
+		var previous = EnumSet.noneOf(DevelopmentLog.class);
+		for (var log : DevelopmentLog.values()) {
+			if (log.enabled()) {
+				previous.add(log);
 			}
+		}
+		try {
+			DevelopmentLog.configure(Set.of(DevelopmentLog.ANIMATION));
+			assertTrue(LcAnimationDebugUtil.isEnabled());
+			assertFalse(DevelopmentLog.SKILL.enabled());
+			DevelopmentLog.ANIMATION.setEnabled(false);
+			assertFalse(LcAnimationDebugUtil.isEnabled());
+		} finally {
+			DevelopmentLog.configure(previous);
 		}
 	}
 

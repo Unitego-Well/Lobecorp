@@ -41,7 +41,7 @@
 | `CombatUtil`、`LcDamageContext` | `CombatTargeting`、`CombatResources.mitigate` | 光之种判断盟友、友伤、同组目标及抗性和固定防御。整合项目保留套装、危险等级与受击记忆的原生命周期 |
 | `HordeCommand`、`EncounterCommand`、`SweeperAi`、`HordePresenceUtil`、`HordeInstance` | `HordeSamplingUtil`、`HordeFormation` | 共用折点、地面速度、走廊边界和潮头潮尾站程。事件所有权由当前运行路径决定 |
 | `SolemnMuzzleParticles` | `MuzzleSpray.velocities` | 共用喷射方向。整合端使用枪口和枪膛定位点，独立装备按射击手和朝向定位 |
-| `LcDebugUtil` | `DevelopmentLog.configure` | 合装时复用原命令，独立版由光之种注册 `/lobecorp debug`。技能、动画、附着三类日志只在开发进程生效 |
+| `DevelopmentLog` | `DevelopmentLog.enabled` | 由光之种统一注册 `/seed_of_light debug`。技能、动画、附着三类日志只在开发进程生效 |
 | 工作奖励、研究蓝图、武器修正 | `WorkCompletedEvent`、`QueryBlueprintsEvent`、`EquipmentDamageEvent` | 收容发起工作，异想体提供方案，饰品和装备按已安装内容响应。整合端负责把旧工作、研发及伤害入口接入这些事件 |
 
 独立收容通过 `CommandSkills.Lookup` 为监守者提供音爆指令，通过 `RemainsRenderer.registerModel` 为清道夫注册专属倒卧网格、贴图和发光遮罩。整合端 `EntityCorpse` 通过 `ModContributions.restingRemains` 调用光之种的静止判定。实体类型、战区保护和重组归属由业务模块维护。指挥令牌、可用性、距离和目标检查留在服务端。

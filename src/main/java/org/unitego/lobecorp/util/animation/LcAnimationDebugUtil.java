@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.animation;
 
+import org.unitego.seedoflight.api.debug.DevelopmentLog;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
@@ -7,7 +8,6 @@ import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
-import org.unitego.lobecorp.util.debug.LcDebugUtil;
 
 import java.util.UUID;
 
@@ -21,7 +21,7 @@ public class LcAnimationDebugUtil {
 	private static final String SAMPLE_FAILURE_LOG = "[LC Animation Debug] event=SAMPLE_FAILURE instance={} entity={} definition={} model={} animation={} content={} revision={} timeSeconds={}";
 
 	public static boolean isEnabled() {
-		return LcDebugUtil.isEnabled(LcDebugUtil.Category.ANIMATION);
+		return DevelopmentLog.ANIMATION.enabled();
 	}
 
 	public static void state(Event event, UUID instanceId, int ownerEntityId, Identifier definitionId,

@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.integration;
 
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +11,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.util.debug.LcDebugUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.containment.data.FacilityResearch;
@@ -34,8 +32,6 @@ public abstract class ModContributions {
 	public abstract Map<Identifier, AbnormalityDefinition.Blueprint> recipes(ServerLevel level, Identifier species,
 	                                                                       AbnormalityDefinition definition,
 	                                                                       FacilityResearch research);
-
-	public abstract void configureDebug(Set<LcDebugUtil.Category> categories);
 
 	public abstract List<Vec3> muzzleVelocities(Vec3 axis, RandomSource random);
 

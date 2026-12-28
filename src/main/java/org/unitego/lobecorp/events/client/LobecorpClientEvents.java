@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import org.unitego.seedoflight.api.debug.DevelopmentLog;
 import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import com.geckolib.GeckoLibClientServices;
 import net.neoforged.api.distmarker.Dist;
@@ -7,7 +8,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
@@ -38,10 +38,7 @@ import org.unitego.lobecorp.registry.client.photon.LcPhotonEditorCommand;
 import org.unitego.lobecorp.registry.client.photon.LcPhotonMcpCommands;
 import org.unitego.lobecorp.registry.client.photon.PhotonEffectResourceRegistration;
 import org.unitego.lobecorp.registry.client.virtualentity.VirtualEntityRenderers;
-import org.unitego.lobecorp.registry.command.LcDebugCommand;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
-import org.unitego.lobecorp.util.debug.LcDebugUtil;
-import org.unitego.lobecorp.util.debug.LcDebugUtil.Category;
 
 import java.util.Objects;
 
@@ -65,7 +62,7 @@ public class LobecorpClientEvents {
 				VirtualEntityTypes.QUEEN_HELIX_BEAM.get(), new QueenHelixBeamRenderer()));
 
 		event.enqueueWork(() -> {
-			boolean diagnostic = LcDebugUtil.isEnabled(Category.ANIMATION);
+			boolean diagnostic = DevelopmentLog.ANIMATION.enabled();
 			long startedNs = diagnostic ? System.nanoTime() : 0;
 			Objects.requireNonNull(GeckoLibClientServices.EVENTS);
 			Objects.requireNonNull(GeckoLibClientServices.ITEM_RENDERING);
@@ -79,9 +76,6 @@ public class LobecorpClientEvents {
 	public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
 		LcPlayerCompositeCommand.register(event.getDispatcher());
 		LcPhotonEditorCommand.register(event.getDispatcher());
-		if (!FMLEnvironment.isProduction()) {
-			LcDebugCommand.registerClient(event.getDispatcher());
-		}
 	}
 
 	@SubscribeEvent

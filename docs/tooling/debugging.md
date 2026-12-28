@@ -4,19 +4,19 @@
 
 ## 统一类别开关
 
-`org.unitego.lobecorp.util.debug.LcDebugUtil` 是技能、动画、附着三类开发日志的唯一开关。默认全部关闭，生产环境始终关闭，不依赖客户端类、不写配置文件、不跨 JVM 同步。
+`org.unitego.seedoflight.api.debug.DevelopmentLog` 是技能、动画、附着三类开发日志的唯一开关。默认全部关闭，生产环境始终关闭，不依赖客户端类、不写配置文件、不跨 JVM 同步。
 
 | 类别 | 日志 | 属性 |
 |---|---|---|
-| 技能 | `EntitySkillDebugUtil` | `lobecorp.debug.skill` |
-| 动画 | `LcAnimationDebugUtil` | `lobecorp.debug.animation` |
-| 附着 | `LcAttachmentDebugUtil` | `lobecorp.debug.attachment` |
+| 技能 | `EntitySkillDebugUtil` | `seed_of_light.debug.skill` |
+| 动画 | `LcAnimationDebugUtil` | `seed_of_light.debug.animation` |
+| 附着 | `LcAttachmentDebugUtil` | `seed_of_light.debug.attachment` |
 
 启动属性：
 
-- `lobecorp.debug=true`：三类默认全部开启，例如 `-Dlobecorp.debug=true`。
-- 单类别属性：只覆盖对应类别的默认值，例如 `-Dlobecorp.debug.skill=true`。
-- 单类别显式 `false` 覆盖全局 `true`，例如 `-Dlobecorp.debug=true -Dlobecorp.debug.animation=false` 只关闭动画。
+- `seed_of_light.debug=true`：三类默认全部开启，例如 `-Dseed_of_light.debug=true`。
+- 单类别属性：只覆盖对应类别的默认值，例如 `-Dseed_of_light.debug.skill=true`。
+- 单类别显式 `false` 覆盖全局 `true`，例如 `-Dseed_of_light.debug=true -Dseed_of_light.debug.animation=false` 只关闭动画。
 - 属性解析使用标准 `Boolean.parseBoolean`：缺失时全局为 false、分项继承全局；存在空串或非 `true` 文本为 false。
 
 日志级别沿用现有实现：技能、动画、附着正常边沿为 INFO；动画服务初始化耗时也纳入 ANIMATION 类别，默认不打印。动画采样失败保留 ERROR。动画状态日志仍只在 revision 或 stopped 变化时输出，不逐帧刷屏。
@@ -26,12 +26,12 @@
 仅开发环境注册，生产环境不注册。
 
 ```text
-/lobecorp debug
-/lobecorp debug status
-/lobecorp debug skill on|off
-/lobecorp debug animation on|off
-/lobecorp debug attachment on|off
-/lobecorp debug all on|off
+/seed_of_light debug
+/seed_of_light debug status
+/seed_of_light debug skill on|off
+/seed_of_light debug animation on|off
+/seed_of_light debug attachment on|off
+/seed_of_light debug all on|off
 ```
 
 - 服务端命令要求 `GAMEMASTERS`，影响当前服务端 JVM。

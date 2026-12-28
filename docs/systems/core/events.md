@@ -108,7 +108,7 @@ Mob 创建，不能因迁移入口而重复生成。
 ClientRuntimeEvents 在 tick 先推进当前客户端世界的本地附着，再推进玩家动画运行态、指挥家客户端、输入控制和 Photon Geo 效果；登录、注销和世界卸载清理本地附着、物品描述及渲染缓存，继续沿用原控制、特效和动画内容清理。客户端订阅限制
 Dist.CLIENT，不能加载到专用服务器。文本实例缓存同样在登录、注销和世界卸载时清理；逐字与单字动画由客户端粒子 tick 推进。文本自定义 `ParticleGroup` 和资源重载监听统一经 `LobecorpClientEvents` 委托 `TextParticleRegistration` 登记，不新增平行订阅入口。
 
-`CommandEvents.onRegisterCommands` 委托 `LcAnimationCommand` 注册 `/lobecorp animation player|attachment|item`，沿用管理员权限，不增加第二个命令事件订阅。同一入口追加 `LcDebugCommand.registerServer`，注册 `/lobecorp debug`；客户端命令由 `LobecorpClientEvents.onRegisterClientCommands` 同一入口追加 `LcDebugCommand.registerClient`，不新增订阅。旧命令及 DemoClient 已移除；真实玩家附着与独立物品显示由通用绑定、物品描述及现有提取／提交事件维护，命令参数和结束时序见[动画调试命令](../animation/animation-runtime.md#动画调试命令)，统一调试入口见[非 Photon 调试开关](../../tooling/debugging.md)。
+`CommandEvents.onRegisterCommands` 委托 `LcAnimationCommand` 注册 `/lobecorp animation player|attachment|item`，沿用管理员权限，不增加第二个命令事件订阅。光之种统一注册服务端与客户端的 /seed_of_light debug。旧命令及 DemoClient 已移除；真实玩家附着与独立物品显示由通用绑定、物品描述及现有提取／提交事件维护，命令参数和结束时序见[动画调试命令](../animation/animation-runtime.md#动画调试命令)，统一调试入口见[非 Photon 调试开关](../../tooling/debugging.md)。
 
 ## 修改前检查与复用
 

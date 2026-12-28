@@ -302,10 +302,19 @@ public final class ExportModResources {
 		}
 	}
 
+	private static JsonObject enkephalinSounds() throws IOException {
+		var file = Path.of("../Containment/src/sounds/enkephalin.json");
+		var sounds = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+		if (!sounds.keySet().equals(Set.of("enkephalin.drink", "enkephalin.drink_up", "enkephalin.open"))) {
+			throw new IOException("Unexpected enkephalin sound catalog: " + file);
+		}
+		return sounds;
+	}
+
 	private static void sounds(Path owner, Predicate<String> accepts) throws IOException {
 		var path = ASSETS.resolve("sounds.json");
 		var source = read(path);
-		var catalog = new JsonObject();
+		var catalog = owner.endsWith("Containment") ? enkephalinSounds() : new JsonObject();
 		var files = new LinkedHashSet<Path>();
 		for (var key : source.keySet().stream().filter(accepts).sorted().toList()) {
 			var event = source.getAsJsonObject(key);
@@ -441,23 +450,27 @@ public final class ExportModResources {
 		entries.addProperty("containment.configuration.emergency_settled_energy_penalty.tooltip", chinese
 				? "紧急终止班次时扣除的已结算能源，最多扣至零。"
 				: "Settled energy lost on emergency shutdown, limited to the current balance.");
-		entries.addProperty("challenge.lobecorp.special_archive.memory", chinese ? "回忆档案" : "Memory archive");
-		entries.addProperty("challenge.lobecorp.special_archive.trace", chinese ? "痕迹追踪 · 消耗 1 个痕迹载体" : "Trace archive • 1 trace carrier");
-		entries.addProperty("challenge.lobecorp.special_archive.mirror", chinese ? "镜世界挑战" : "Mirror challenge");
-		for (var key : List.of("key.category.lobecorp.containment", "key.lobecorp.containment.work", "hud.lobecorp.containment.instinct",
-				"hud.lobecorp.containment.insight", "hud.lobecorp.containment.attachment", "hud.lobecorp.containment.repression")) {
+		entries.addProperty("challenge.containment.special_archive.memory", chinese ? "回忆档案" : "Memory archive");
+		entries.addProperty("challenge.containment.special_archive.trace", chinese ? "痕迹追踪 · 消耗 1 个痕迹载体" : "Trace archive • 1 trace carrier");
+		entries.addProperty("challenge.containment.special_archive.mirror", chinese ? "镜世界挑战" : "Mirror challenge");
+		for (var key : List.of("key.category.containment.containment", "key.containment.containment.work", "hud.containment.containment.instinct",
+				"hud.containment.containment.insight", "hud.containment.containment.attachment", "hud.containment.containment.repression")) {
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		for (var key : List.of("key.lobecorp.conductor.toggle", "screen.lobecorp.conductor.title", "screen.lobecorp.conductor.attack",
-				"screen.lobecorp.conductor.release", "screen.lobecorp.conductor.move", "screen.lobecorp.conductor.order_return",
-				"screen.lobecorp.conductor.stop")) entries.addProperty(key, source.get(key).getAsString());
+		for (var key : List.of("key.containment.conductor.toggle", "screen.containment.conductor.title", "screen.containment.conductor.attack",
+				"screen.containment.conductor.release", "screen.containment.conductor.move", "screen.containment.conductor.order_return",
+				"screen.containment.conductor.stop")) {
+			entries.addProperty(key, source.get(key).getAsString());
+		}
 		for (var effect : List.of("skin_prophecy", "must_be_happy", "happiness_exhaustion", "behavior_adjustment")) {
-			var key = "effect.lobecorp." + effect;
+			var key = "effect.containment." + effect;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.ego_abnormalities.notes_from_a_crazed_researcher").getAsString());
-		for (var key : List.of("key.category.lobecorp.conductor", "key.lobecorp.conductor.rotate_left", "key.lobecorp.conductor.rotate_right",
-				"key.lobecorp.conductor.follow")) entries.addProperty(key, source.get(key).getAsString());
+		entries.addProperty("effect.containment.research_notes", source.get("entity.ego_abnormalities.notes_from_a_crazed_researcher").getAsString());
+		for (var key : List.of("key.category.containment.conductor", "key.containment.conductor.rotate_left", "key.containment.conductor.rotate_right",
+				"key.containment.conductor.follow")) {
+			entries.addProperty(key, source.get(key).getAsString());
+		}
 		stationLabels(entries, locale);
 		entries.addProperty("commands.containment.challenge.empty", chinese ? "当前没有活动挑战。" : "No active challenges.");
 		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
@@ -493,9 +506,9 @@ public final class ExportModResources {
 			if (key.matches("abnormality\\.ego_abnormalities\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
 				entries.add(key, source.get(key));
 			}
-			if (key.startsWith("sound.containment.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
-					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
-					|| key.matches("(entity|item)\\.(lobecorp|containment)\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) {
+			if (key.startsWith("sound.containment.entity.violet.") || key.startsWith("entity_skill.containment.fruit_")
+					|| key.equals("entity_skill.containment.sweeper_sweep") || key.equals("entity_skill.containment.sweeper_reassemble")
+					|| key.matches("(entity|item)\\.containment\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) {
 				entries.add(key, source.get(key));
 			}
 		}
@@ -505,7 +518,7 @@ public final class ExportModResources {
 		}
 		for (var work : List.of("instinct", "insight", "attachment", "repression", "employee_hire", "employee_assign", "train",
 				"visit_disguise", "visit_approve", "visit_reject")) {
-			var key = "screen.lobecorp.containment." + work;
+			var key = "screen.containment.containment." + work;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
 		for (var tool : TOOLS) {
@@ -513,7 +526,7 @@ public final class ExportModResources {
 			entries.addProperty(key, source.get(key).getAsString());
 		}
 		entries.addProperty("entity.containment.facility_employee", source.get("entity.containment.facility_employee").getAsString());
-		entries.add("entity.lobecorp.sweeper", source.get("entity.lobecorp.sweeper"));
+		entries.add("entity.containment.sweeper", source.get("entity.containment.sweeper"));
 		entries.add("entity.containment.abnormality_egg_shell", source.get("entity.containment.abnormality_egg_shell"));
 	}
 
@@ -575,10 +588,10 @@ public final class ExportModResources {
 		entries.addProperty("commands.containment.challenge.launched", chinese ? "已启动考验 %s" : "Started challenge %s");
 		entries.addProperty("commands.containment.challenge.stopped", chinese ? "已停止考验 %s" : "Stopped challenge %s");
 		entries.addProperty("commands.containment.challenge.unknown", chinese ? "找不到该考验" : "Challenge not found");
-		for (var key : List.of("entity_skill.lobecorp.sweeper_attack", "entity_skill.lobecorp.sweeper_leap")) {
+		for (var key : List.of("entity_skill.containment.sweeper_attack", "entity_skill.containment.sweeper_leap")) {
 			entries.add(key, source.get(key));
 		}
-		entries.addProperty("entity_skill.lobecorp.warden_sonic_boom", chinese ? "监守者音爆" : "Warden Sonic Boom");
+		entries.addProperty("entity_skill.containment.warden_sonic_boom", chinese ? "监守者音爆" : "Warden Sonic Boom");
 		appendLanguage(entries, source, key -> key.startsWith("sound.containment.entity.sweeper."));
 	}
 

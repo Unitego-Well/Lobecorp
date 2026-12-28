@@ -20,8 +20,8 @@ public interface ContainmentUiTranslationKeys {
 			"Apocalypse Bird event settled. Apocalypse Bird research +30.", "终末鸟事件已结算，终末鸟研究点 +30。");
 	String ORDEAL_ENDED = register("containment.lobecorp.ordeal.ended", "Ordeal ended this shift", "本班考验已结束");
 	String PROFILE_KEY = register("key.lobecorp.containment.profile", "Supervisor profile", "主管档案");
-	String WORK_KEY = register("key.lobecorp.containment.work", "Work interaction", "工作互动");
-	String CATEGORY = register("key.category.lobecorp.containment", "Containment", "收容管理");
+	String WORK_KEY = register("key.containment.containment.work", "Work interaction", "工作互动");
+	String CATEGORY = register("key.category.containment.containment", "Containment", "收容管理");
 	String PROFILE = register("screen.lobecorp.containment.profile", "Supervisor profile", "主管档案");
 	String UNIT = register("screen.lobecorp.containment.unit", "Containment unit", "单元工作终端");
 	String CONTROL = register("screen.lobecorp.containment.control", "Facility control", "设施总控");
@@ -53,11 +53,11 @@ public interface ContainmentUiTranslationKeys {
 	String ARCHIVE_MIRROR = register("screen.lobecorp.containment.archive_mirror", "Enter mirror world", "进入镜世界");
 	String EXCHANGE_EMERALDS = register("screen.lobecorp.containment.exchange_emeralds", "Exchange 16 emeralds for a dormant egg", "用 16 颗绿宝石兑换休眠卵");
 	String EXCHANGE_TRACE = register("screen.lobecorp.containment.exchange_trace", "Exchange a trace carrier for a dormant egg", "用痕迹载体兑换休眠卵");
-	String VISIT_DISGUISE = register("screen.lobecorp.containment.visit_disguise", "A visitor is requesting a temporary guest room.", "一名来访者申请临时客房。");
-	String VISIT_APPROVE = register("screen.lobecorp.containment.visit_approve", "Approve visit", "批准造访");
-	String VISIT_REJECT = register("screen.lobecorp.containment.visit_reject", "Reject visit", "拒绝造访");
-	String EMPLOYEE_HIRE = register("screen.lobecorp.containment.employee_hire", "Hire employee (8 emeralds)", "招募员工（8 颗绿宝石）");
-	String EMPLOYEE_ASSIGN = register("screen.lobecorp.containment.employee_assign", "Assign %s · %s", "分配 %s · %s");
+	String VISIT_DISGUISE = register("screen.containment.containment.visit_disguise", "A visitor is requesting a temporary guest room.", "一名来访者申请临时客房。");
+	String VISIT_APPROVE = register("screen.containment.containment.visit_approve", "Approve visit", "批准造访");
+	String VISIT_REJECT = register("screen.containment.containment.visit_reject", "Reject visit", "拒绝造访");
+	String EMPLOYEE_HIRE = register("screen.containment.containment.employee_hire", "Hire employee (8 emeralds)", "招募员工（8 颗绿宝石）");
+	String EMPLOYEE_ASSIGN = register("screen.containment.containment.employee_assign", "Assign %s · %s", "分配 %s · %s");
 	String EMPLOYEE_LOG = register("screen.lobecorp.containment.employee_log", "%s · %s · %s positive boxes · %s", "%s · %s · %s 个正能量盒 · %s");
 	String WORK_CURIO_GIFT = register("screen.lobecorp.containment.work_curio_gift",
 			"%s granted you %s.", "%s 赐予了你 %s。");
@@ -78,14 +78,14 @@ public interface ContainmentUiTranslationKeys {
 	String UNLOCK = register("screen.lobecorp.containment.unlock", "Unlock next record · %s research points", "解锁下一条档案 · %s 研究点");
 	String NO_BLUEPRINTS = register("screen.lobecorp.containment.no_blueprints", "No unlocked blueprints", "暂无已解锁蓝图");
 	String NO_SHIFT = register("screen.lobecorp.containment.no_shift", "No active shift", "尚未开班");
-	String TRAIN = register("screen.lobecorp.containment.train", "Train %s · %s points · %s energy",
+	String TRAIN = register("screen.containment.containment.train", "Train %s · %s points · %s energy",
 			"培训%s · 当前 %s 点 · 消耗 %s 能量");
 	String RECIPE = register("screen.lobecorp.containment.recipe", "Produce %s · %s energy", "研发%s · 消耗 %s 能量");
 	String MATERIAL = register("screen.lobecorp.containment.material", "  %s × %s", "  %s × %s");
-	String INSTINCT = register("screen.lobecorp.containment.instinct", "Instinct", "本能");
-	String INSIGHT = register("screen.lobecorp.containment.insight", "Insight", "洞察");
-	String ATTACHMENT = register("screen.lobecorp.containment.attachment", "Attachment", "沟通");
-	String REPRESSION = register("screen.lobecorp.containment.repression", "Repression", "压迫");
+	String INSTINCT = register("screen.containment.containment.instinct", "Instinct", "本能");
+	String INSIGHT = register("screen.containment.containment.insight", "Insight", "洞察");
+	String ATTACHMENT = register("screen.containment.containment.attachment", "Attachment", "沟通");
+	String REPRESSION = register("screen.containment.containment.repression", "Repression", "压迫");
 	String RESERVE = register("screen.lobecorp.containment.reserve", "Reserve · %s", "预约 · %s");
 	String WORK_PROGRESS = register("hud.lobecorp.containment.work_progress", "%s · PE %s / NE %s · %s boxes",
 			"%s · 正能量 %s / 负能量 %s · 共 %s 盒");
@@ -102,13 +102,13 @@ public interface ContainmentUiTranslationKeys {
 	String GRADE_GOOD = register("hud.lobecorp.containment.good", "Good", "优");
 	String GRADE_NORMAL = register("hud.lobecorp.containment.normal", "Normal", "良");
 	String GRADE_BAD = register("hud.lobecorp.containment.bad", "Bad", "差");
-	String WORK_INSTINCT = register("hud.lobecorp.containment.instinct", "Approach with an empty hand or meat and press %s",
+	String WORK_INSTINCT = register("hud.containment.containment.instinct", "Approach with an empty hand or meat and press %s",
 			"空手或持肉靠近目标，按 %s");
-	String WORK_INSIGHT = register("hud.lobecorp.containment.insight", "Aim at the marked point and press %s",
+	String WORK_INSIGHT = register("hud.containment.containment.insight", "Aim at the marked point and press %s",
 			"瞄准标记点，按 %s");
-	String WORK_ATTACHMENT = register("hud.lobecorp.containment.attachment", "Empty hands · 2–5 blocks away · Time your %s press",
+	String WORK_ATTACHMENT = register("hud.containment.containment.attachment", "Empty hands · 2–5 blocks away · Time your %s press",
 			"双手空置 · 距离目标 2–5 格 · 找准时机按 %s");
-	String WORK_REPRESSION = register("hud.lobecorp.containment.repression", "Aim while sneaking with a stick · Hold %s",
+	String WORK_REPRESSION = register("hud.containment.containment.repression", "Aim while sneaking with a stick · Hold %s",
 			"手持木棍，潜行瞄准目标 · 按住 %s");
 	String WORK_TARGET = register("hud.lobecorp.containment.work_target", "Target %s · %s, %s, %s · %s m",
 			"目标%s · %s，%s，%s · %s 米");

@@ -30,5 +30,19 @@ public interface StationTranslationKeys {
 		TranslationRegistry.register("item.containment.awakening_catalyst_aleph", "ALEPH Awakening Catalyst", "ALEPH 唤醒触媒");
 		TranslationRegistry.register("entity.containment.facility_employee", "Facility Employee", "设施员工");
 		TranslationRegistry.register("entity.containment.abnormality_egg_shell", "Abnormality Egg Shell", "异想体卵壳");
+		TranslationRegistry.register("effect.containment.behavior_adjustment", "Behavior Adjustment", "行为矫正");
+		TranslationRegistry.register("effect.containment.happiness_exhaustion", "Happiness Exhaustion", "幸福透支");
+		TranslationRegistry.register("effect.containment.must_be_happy", "You Must Be Happy", "你必须要幸福");
+		TranslationRegistry.register("effect.containment.skin_prophecy", "Skin Prophecy", "人皮启示录");
+		TranslationRegistry.register("entity.containment.fruit_of_understanding", "Fruit of Understanding", "理解的果实");
+		TranslationRegistry.register("entity.containment.grant_us_love", "Grant Us Love", "请给我们爱！！！");
+		TranslationRegistry.register("entity.containment.sweeper", "Sweeper", "清道夫");
+		TranslationRegistry.register("entity_skill.containment.fruit_attack", "Normal Attack", "普通攻击");
+		TranslationRegistry.register("entity_skill.containment.fruit_bullets", "Fruit Barrage", "果实弹幕");
+		TranslationRegistry.register("entity_skill.containment.fruit_self_destruct", "Self Destruction", "自爆");
+		TranslationRegistry.register("entity_skill.containment.sweeper_attack", "Normal Attack", "普通攻击");
+		TranslationRegistry.register("entity_skill.containment.sweeper_leap", "Leap", "飞扑");
+		TranslationRegistry.register("entity_skill.containment.sweeper_reassemble", "Reassemble", "重组");
+		TranslationRegistry.register("entity_skill.containment.sweeper_sweep", "Sweep", "清扫");
 	}
 }

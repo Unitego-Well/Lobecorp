@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
-import org.unitego.lobecorp.network.tc.weapon.MagicBulletCutPayload;
+import org.unitego.egoequipment.MagicBulletCutPayload;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
@@ -39,7 +39,6 @@ public class MagicBulletEffect extends DynamicVirtualEntity {
 	public static final double RADIUS = 0.14;
 	public static final double SPEED = 3.0;
 	public static final double RANGE = LIFETIME * SPEED;
-	public static final int CUT_LIFETIME = 60;
 	public static final int TRAIL_LIFETIME = 60;
 	private static final SphereSize BORE_SWEEP = new SphereSize(RADIUS);
 	private final Set<UUID> struck = new HashSet<>();

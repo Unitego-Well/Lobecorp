@@ -51,8 +51,6 @@ import org.unitego.lobecorp.client.item.operation.ItemOperationInput;
 import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
 import org.unitego.lobecorp.client.item.weapon.MimicryCombatEffects;
 import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
-import org.unitego.lobecorp.client.render.pit.PitRendering;
-import org.unitego.lobecorp.client.render.pit.PitTerrainMask;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.particle.weapon.CombatPresentation;
 import org.unitego.lobecorp.client.particle.screen.ScreenParticles;
@@ -223,7 +221,6 @@ public class ClientRuntimeEvents {
 
 		if (event.getLevel() instanceof ClientLevel level) {
 			clearHud();
-			PitRendering.clear();
 			MagicBulletTrail.clear();
 			ScreenParticles.clear();
 			TextParticleClient.clear();
@@ -254,7 +251,6 @@ public class ClientRuntimeEvents {
 		QueenCalloutPlayback.clear();
 		SubWindowManager.stop();
 		EntityForegroundParticles.clear();
-		PitTerrainMask.close();
 		HordeGpuRenderer.clear();
 		HordeGpuRenderer.clearModels();
 		HordeMeshCache.clear();
@@ -281,7 +277,6 @@ public class ClientRuntimeEvents {
 		if (level != null) {
 			LcAttachments.tick(level);
 			if (!Minecraft.getInstance().isPaused()) {
-				PitRendering.tick(level);
 				VirtualEntities.tick(level);
 				VirtualEntities.updateAttachments(level);
 				VirtualEntities.finishTick(level);

@@ -19,7 +19,6 @@ import org.unitego.lobecorp.network.tc.containment.ContainmentWorkStatePayload;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
-import org.unitego.lobecorp.network.tc.weapon.MagicBulletCutPayload;
 import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
 import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
@@ -81,7 +80,6 @@ public interface LcPayloads {
 		playToClient(registrar, PlayerDamageFilterPayload.TYPE, PlayerDamageFilterPayload.STREAM_CODEC);
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);
 		playToClient(registrar, EncounterStatePayload.TYPE, EncounterStatePayload.STREAM_CODEC);
-		playToClient(registrar, MagicBulletCutPayload.TYPE, MagicBulletCutPayload.STREAM_CODEC);
 		playToClient(registrar, MimicryEffectPayload.TYPE, MimicryEffectPayload.STREAM_CODEC);
 		playToClient(registrar, SolemnShotPayload.TYPE, SolemnShotPayload.STREAM_CODEC);
 		playToClient(registrar, CombatPresentationPayload.TYPE, CombatPresentationPayload.STREAM_CODEC);

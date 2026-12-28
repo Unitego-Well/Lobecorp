@@ -1,7 +1,5 @@
 package org.unitego.lobecorp.events.client;
 
-import com.geckolib.event.entity.CompileEntityRenderStateEvent;
-import com.geckolib.event.replacedentity.CompileReplacedEntityRenderStateEvent;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -21,22 +19,11 @@ import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
 import org.unitego.lobecorp.client.item.weapon.MimicryWeaponTrail;
 import org.unitego.lobecorp.client.particle.EntityForegroundParticles;
 import org.unitego.lobecorp.client.render.IrisRenderBridge;
-import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderDispatcher;
 import org.unitego.lobecorp.client.visual.camera.CameraControl;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class ClientRenderingEvents {
-	@SubscribeEvent
-	public static void onGeoEntityState(CompileEntityRenderStateEvent<?, ?> event) {
-		PitRendering.extractEntity(event.getAnimatable(), event.getRenderState());
-	}
-
-	@SubscribeEvent
-	public static void onGeoReplacedEntityState(CompileReplacedEntityRenderStateEvent<?, ?, ?> event) {
-		PitRendering.extractEntity(event.getReplacedEntity(), event.getRenderState());
-	}
-
 	@SubscribeEvent
 	public static void onNameTag(RenderNameTagEvent.CanRender event) {
 		ConductorRendering.onNameTag(event);
@@ -49,7 +36,6 @@ public class ClientRenderingEvents {
 		ContainmentTargetRendering.extract(event);
 		LcAnimationDisplays.onExtract(event);
 		VirtualEntityRenderDispatcher.extract(event);
-		PitRendering.extract(event);
 		MagicBulletTrail.extract(event);
 		MimicryWeaponTrail.extract(event);
 		HordeRendering.extract(event);
@@ -85,7 +71,6 @@ public class ClientRenderingEvents {
 		MidnightCleanupSky.draw(event, true);
 		EntityForegroundParticles.renderAfterLevel(event.getModelViewMatrix());
 		if (IrisRenderBridge.active()) {
-			PitRendering.render(event.getModelViewMatrix());
 			MagicBulletTrail.render(event.getModelViewMatrix());
 			MimicryWeaponTrail.render(event.getModelViewMatrix());
 		}
@@ -105,7 +90,6 @@ public class ClientRenderingEvents {
 	public static void onTranslucentFeatures(RenderLevelStageEvent.AfterTranslucentFeatures event) {
 		EntityForegroundParticles.renderWorldStage();
 		if (!IrisRenderBridge.active()) {
-			PitRendering.render(null);
 			MagicBulletTrail.render(null);
 			MimicryWeaponTrail.render(null);
 		}

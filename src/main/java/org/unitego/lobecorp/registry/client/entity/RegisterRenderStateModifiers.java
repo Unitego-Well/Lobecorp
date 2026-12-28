@@ -18,7 +18,6 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
-import org.unitego.lobecorp.client.render.pit.PitRendering;
 import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
@@ -29,7 +28,6 @@ public interface RegisterRenderStateModifiers {
 	public static void onRegister(RegisterRenderStateModifiersEvent event) {
 		event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
 		}, (entity, state) -> {
-			PitRendering.extractEntity(entity, state);
 			if (entity instanceof LivingEntity wearer && state instanceof HumanoidRenderState) {
 				var result = EgoArmorSuitUtil.equipped(wearer).orElse(null);
 				boolean geo = result != null && CurioRenderers.canDrawArmorSuit(result.slotContext(), result.stack());

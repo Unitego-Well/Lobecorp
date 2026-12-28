@@ -19,8 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.render.pit.PitModelBuffer;
-import org.unitego.lobecorp.client.render.pit.PitRendering;
+import org.unitego.seedoflight.api.client.pit.PitModelBuffer;
+import org.unitego.seedoflight.api.client.pit.PitRendering;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -56,7 +56,7 @@ public class DynamicCubeGeoLayer<T extends GeoAnimatable, O, R extends GeoRender
 	                                                              boolean buildWalls) {
 		var cuts = renderPassInfo.renderState() instanceof EntityRenderState state ? state.getRenderData(PitRendering.ENTITY_BORES) : null;
 		renderTasks.submitCustomGeometry(renderPassInfo.poseStack(), renderPass.renderType(), (pose, vertexConsumer) -> {
-			var output = cuts != null && !cuts.bores().isEmpty() ? new PitModelBuffer(vertexConsumer, cuts, buildWalls) : vertexConsumer;
+			var output = cuts != null && cuts.hasBores() ? new PitModelBuffer(vertexConsumer, cuts, buildWalls) : vertexConsumer;
 			var poseStack = renderPassInfo.poseStack();
 			poseStack.pushPose();
 			poseStack.last().set(pose);

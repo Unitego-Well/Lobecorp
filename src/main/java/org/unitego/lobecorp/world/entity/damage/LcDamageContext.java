@@ -5,7 +5,6 @@ import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.LcDamageType;
@@ -167,20 +166,12 @@ public class LcDamageContext {
 		private double coefficient(LivingEntity entity, LcDamageType type) {
 			var vulnerable = entity.getAttribute(type.getVulnerable());
 			double baseline = type.getVulnerable().value().getDefaultValue();
-			double suitDelta = spec == null ? 0.0 : spec.multiplier(type) - baseline;
-			return vulnerable == null ? baseline + suitDelta : resistance(vulnerable, suitDelta);
+			// 装备模块已把整甲抗性施加到实体属性，只有缺少属性的实体需要回退到套装规格。
+			if (vulnerable != null) {
+				return vulnerable.getValue();
+			}
+			return spec == null ? baseline : spec.multiplier(type);
 		}
-	}
-
-	private static double resistance(AttributeInstance vulnerable, double suitDelta) {
-		if (suitDelta == 0.0) {
-			return vulnerable.getValue();
-		}
-
-		var combined = new AttributeInstance(vulnerable.getAttribute(), instance -> {});
-		combined.setBaseValue(vulnerable.getBaseValue() + suitDelta);
-		vulnerable.getModifiers().forEach(combined::addTransientModifier);
-		return combined.getValue();
 	}
 
 	private static double dangerMultiplier(LivingEntity entity, DamageSource source, LcDamageType type,

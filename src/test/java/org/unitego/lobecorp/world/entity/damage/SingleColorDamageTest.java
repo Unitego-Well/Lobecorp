@@ -18,6 +18,7 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
@@ -145,7 +146,7 @@ public class SingleColorDamageTest {
 	private static Set<String> generatedTag(String tag) throws IOException {
 		var path = "/data/minecraft/tags/damage_type/" + tag + ".json";
 		var values = new HashSet<String>();
-		var stream = Objects.requireNonNull(SingleColorDamageTest.class.getResourceAsStream(path), path);
+		var stream = Objects.requireNonNull(SeedOfLight.class.getResourceAsStream(path), path);
 		try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
 			for (var value : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("values")) {
 				values.add(value.getAsString());

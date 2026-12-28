@@ -9,7 +9,6 @@ import org.unitego.lobecorp.registry.translation.LangHandler;
 public interface LcTags {
 	static void init() {
 		LcEntityTypeTags.init();
-		LcDamageTypeTags.init();
 		LcEntitySkillTags.init();
 	}
 

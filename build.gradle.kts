@@ -303,15 +303,28 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
         "异想体配方" to listOf("$data/recipe/anomaly_trace_carrier.json"),
         "城市维度" to listOf("$data/dimension/", "$data/dimension_type/", "$data/worldgen/biome/", "$data/world_clock/", "$data/timeline/"),
         "Curios" to listOf("$data/curios/slots/", "data/curios/tags/item/"),
-        "伤害类型" to listOf("$data/damage_type/"),
         "实体类型标签" to listOf("$data/tags/entity_type/"),
-        "伤害类型标签" to listOf("$data/tags/damage_type/", "data/minecraft/tags/damage_type/"),
         "实体技能标签" to listOf("$data/tags/$modId/entity_skill/"),
         "物品标签" to listOf("$data/tags/item/", "data/c/tags/item/", "data/minecraft/tags/item/")
     )
+    val combatData = layout.projectDirectory.dir("../SeedOfLight/src/main/resources/data").asFile
+    val equipmentTags = layout.projectDirectory.dir("../EGO-Equipment/src/main/resources/data/ego_equipment/tags/damage_type").asFile
     inputs.files(generatedResources.asFileTree)
+    inputs.dir(combatData)
+    inputs.dir(equipmentTags)
     doLast {
         val missing = linkedSetOf<String>()
+        val damageGroups = mapOf(
+            combatData.resolve("seed_of_light/damage_type") to 30,
+            combatData.resolve("seed_of_light/tags/damage_type") to 7,
+            combatData.resolve("minecraft/tags/damage_type") to 11,
+            equipmentTags to 2
+        )
+        for ((directory, minimum) in damageGroups) {
+            if (directory.listFiles().orEmpty().count { it.isFile && it.extension == "json" } < minimum) {
+                missing.add("伤害类型或标签缺失 ($directory)")
+            }
+        }
         for ((provider, groups) in providerOutputs) {
             for (group in groups) {
                 val output = root.resolve(group)

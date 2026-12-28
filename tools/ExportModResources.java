@@ -43,13 +43,6 @@ public final class ExportModResources {
 			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
 		}
 		exportShaders(seed);
-		for (var folder : List.of("data/lobecorp/damage_type", "data/minecraft/tags/damage_type")) {
-			try (var definitions = Files.list(GENERATED.resolve(folder))) {
-				for (var file : definitions.filter(path -> path.toString().endsWith(".json")).toList()) {
-					copy(file, seed.resolve(GENERATED.relativize(file)));
-				}
-			}
-		}
 		var mark = ASSETS.resolve("textures/mob_effect/hatred_mark.png");
 		copy(Path.of("src/main/resources").resolve(mark), abnormalities.resolve(mark));
 		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
@@ -205,7 +198,6 @@ public final class ExportModResources {
 			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
 					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
 			language(seed, locale, entries, key -> statusKeys.contains(key) || key.startsWith("tooltip.lobecorp.equipment_requirements.")
-					|| key.startsWith("death.attack.lobecorp.")
 					|| key.startsWith("jade.lobecorp.") || key.equals("config.jade.plugin_lobecorp.entity_information")
 					|| key.startsWith("effect.lobecorp.") && key.endsWith("_absorption_shield")
 					|| key.equals("effect.lobecorp.stun")
@@ -222,10 +214,6 @@ public final class ExportModResources {
 	}
 
 	private static void combatResources(Path equipment, Path seed) throws IOException {
-		for (var tag : List.of("can_hurt_allies", "untyped_shield", "physics", "spirit", "erosion", "the_soul")) {
-			var file = Path.of("data/lobecorp/tags/damage_type", tag + ".json");
-			copy(GENERATED.resolve(file), seed.resolve(file));
-		}
 		for (var layer : List.of("rationality", "rationality1", "rationality2", "physics", "spirit", "erosion", "the_soul")) {
 			mainAsset(seed, "textures/gui/filter/" + layer + ".png");
 		}

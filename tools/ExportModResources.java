@@ -5,6 +5,9 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,84 +36,10 @@ public final class ExportModResources {
 		var gifts = output.resolve("EGO-Curios");
 		var abnormalities = output.resolve("EGO-Abnormalities");
 		var seed = output.resolve("SeedOfLight");
-		for (var channel : List.of("physics", "spirit", "erosion", "the_soul")) {
-			var icon = ASSETS.resolve("textures/gui/sprites/jade/" + channel + ".png");
-			copy(Path.of("src/main/resources").resolve(icon), seed.resolve(icon));
-		}
-		exportStatusHud(seed);
-		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
-		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
-		for (var action : List.of("mimicry_weapon", "love_and_hate", "life_for_a_daredevil", "magic_bullet", "solemn_lament")) {
-			var file = action + ".animation.json";
-			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
-		}
-		exportShaders(seed);
-		var mark = ASSETS.resolve("textures/mob_effect/hatred_mark.png");
-		copy(Path.of("src/main/resources").resolve(mark), abnormalities.resolve(mark));
-		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
-		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
-		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
-		copy(GENERATED.resolve(bosses), abnormalities.resolve(bosses));
-		var gecko = ASSETS.resolve("geckolib");
-		for (var armor : List.of("in_the_name_of_love_and_hate", "magic_bullet")) {
-			if (!geometry(equipment, "armor", armor)) throw new IOException("Missing suit geometry: " + armor);
-		}
-		for (var gift : List.of("in_the_name_of_love_and_hate_curios", "magic_bullet_curios", "paradise_lost_curios", "comprehension_back_curios")) {
-			if (!geometry(gifts, "curio", gift)) throw new IOException("Missing gift geometry: " + gift);
-		}
-		for (var entity : List.of("training_rabbits", "the_queen_of_hatred", "the_queen_of_hatred_snake")) {
-			for (var path : List.of("models/entity/" + entity + ".geo.json", "animations/entity/" + entity + ".animation.json")) {
-				copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), abnormalities.resolve(gecko).resolve(path));
-			}
-			var texture = gecko.resolve("textures/entity/" + entity + ".png");
-			copy(Path.of("src/main/resources").resolve(texture), abnormalities.resolve(texture));
-		}
-		var hysterical = gecko.resolve("textures/entity/the_queen_of_hatred_hysterical.png");
-		copy(Path.of("src/main/resources").resolve(hysterical), abnormalities.resolve(hysterical));
 		var containment = output.resolve("Containment");
-		for (var path : List.of("models/entity/sweeper_a.geo.json", "animations/entity/sweeper_a.animation.json")) {
-			copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), containment.resolve(gecko).resolve(path));
-		}
-		for (var path : List.of("sweeper_a.png", "sweeper_a_glowmask.png")) {
-			var texture = gecko.resolve("textures/entity").resolve(path);
-			copy(Path.of("src/main/resources").resolve(texture), containment.resolve(texture));
-		}
-		sounds(containment, key -> key.startsWith("entity.violet.")
-				|| key.startsWith("entity.sweeper."));
-		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon.attack."));
-		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
-			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
-			var glow = gecko.resolve("textures/entity/" + entity + "_glowmask.png");
-			copy(Path.of("src/main/resources").resolve(glow), containment.resolve(glow));
-			if (entity.equals("fruit_bullet")) continue;
-			for (var folder : List.of("items", "models/item")) {
-				var file = ASSETS.resolve(folder + "/" + entity + "_spawn_egg.json");
-				copy(GENERATED.resolve(file), containment.resolve(file));
-			}
-			var egg = ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
-			copy(Path.of("src/main/resources").resolve(egg), containment.resolve(egg));
-		}
-		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
-				containment.resolve("data/containment/animations/player/canned_enkephalin.animation.json"));
-		for (var block : STATIONS) {
-			for (var folder : List.of("items", "blockstates")) {
-				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
-				var path = ASSETS.resolve(folder).resolve(block + ".json");
-				copy(GENERATED.resolve(path), containment.resolve(path));
-			}
-		}
-		for (var tool : TOOLS) {
-			var path = ASSETS.resolve("items").resolve(tool + ".json");
-			copy(GENERATED.resolve(path), containment.resolve(path));
-		}
-		var carrier = Path.of("data/lobecorp/recipe/anomaly_trace_carrier.json");
-		copy(GENERATED.resolve(carrier), containment.resolve(carrier));
-		for (var tag : List.of("doors", "mineable/pickaxe")) {
-			var path = Path.of("data/minecraft/tags/block/" + tag + ".json");
-			var definition = read(path);
-			definition.getAsJsonArray("values").asList().removeIf(value -> !STATIONS.contains(value.getAsString().replace("lobecorp:", "")));
-			write(containment.resolve(path), definition);
-		}
+
+		exportVisuals(seed, equipment, gifts, abnormalities);
+		exportFacilityResources(containment, equipment);
 		var catalog = Path.of("data/lobecorp/catalog/abnormalities.json");
 		copy(GENERATED.resolve(catalog), abnormalities.resolve("data/ego_abnormalities/catalog/abnormalities.json"));
 		var profiles = new LinkedHashSet<String>();
@@ -124,15 +53,7 @@ public final class ExportModResources {
 		particles(equipment, List.of("solemn_lament_butterfly_black", "solemn_lament_butterfly_white"));
 		combatResources(equipment, seed);
 
-		try (var slots = Files.list(GENERATED.resolve(SLOT))) {
-			for (var slot : slots.filter(path -> path.toString().endsWith(".json")).toList()) {
-				var name = slot.getFileName();
-				if (!name.toString().startsWith("ego_curios_")) continue;
-				copy(GENERATED.resolve(TAG).resolve(name), gifts.resolve(TAG).resolve(name));
-				copy(slot, gifts.resolve(SLOT).resolve(name));
-			}
-		}
-
+		exportGiftSlots(gifts);
 		var gearIds = new LinkedHashSet<String>();
 		var giftIds = new LinkedHashSet<String>();
 		var missing = new LinkedHashSet<String>();
@@ -193,7 +114,6 @@ public final class ExportModResources {
 					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
 					|| key.equals("entity.lobecorp.stand_in_abnormality") || key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
-					|| key.equals("effect.lobecorp.queen_damage_reduction") || key.equals("effect.lobecorp.hatred_mark")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
 			var hud = "lobecorp.configuration.client.hud";
@@ -207,6 +127,121 @@ public final class ExportModResources {
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
 		missing.forEach(path -> System.out.println("Missing source icon: " + path));
+	}
+
+	private static void exportGiftSlots(Path gifts) throws IOException {
+		try (var slots = Files.list(GENERATED.resolve(SLOT))) {
+			for (var slot : slots.filter(path -> path.toString().endsWith(".json")).toList()) {
+				var name = slot.getFileName();
+				if (!name.toString().startsWith("ego_curios_")) continue;
+				copy(GENERATED.resolve(TAG).resolve(name), gifts.resolve(TAG).resolve(name));
+				copy(slot, gifts.resolve(SLOT).resolve(name));
+			}
+		}
+	}
+
+	private static void exportVisuals(Path seed, Path equipment, Path gifts, Path abnormalities) throws IOException {
+		for (var channel : List.of("physics", "spirit", "erosion", "the_soul")) {
+			var icon = ASSETS.resolve("textures/gui/sprites/jade/" + channel + ".png");
+			copy(Path.of("src/main/resources").resolve(icon), seed.resolve(icon));
+		}
+		exportStatusHud(seed);
+		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
+		copy(animations.resolve("models/entity/player/player.geo.json"), seed.resolve("data/seed_of_light/rig/player.geo.json"));
+		for (var action : List.of("mimicry_weapon", "love_and_hate", "life_for_a_daredevil", "magic_bullet", "solemn_lament")) {
+			var file = action + ".animation.json";
+			copy(animations.resolve("animations/entity/player").resolve(file), equipment.resolve("data/ego_equipment/animations/player").resolve(file));
+		}
+		exportShaders(seed);
+		exportMark(abnormalities);
+		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
+		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
+		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
+		copy(GENERATED.resolve(bosses), abnormalities.resolve(bosses));
+		var gecko = ASSETS.resolve("geckolib");
+		for (var armor : List.of("in_the_name_of_love_and_hate", "magic_bullet")) {
+			if (!geometry(equipment, "armor", armor)) throw new IOException("Missing suit geometry: " + armor);
+		}
+		for (var gift : List.of("in_the_name_of_love_and_hate_curios", "magic_bullet_curios", "paradise_lost_curios", "comprehension_back_curios")) {
+			if (!geometry(gifts, "curio", gift)) throw new IOException("Missing gift geometry: " + gift);
+		}
+		for (var entity : List.of("training_rabbits", "the_queen_of_hatred", "the_queen_of_hatred_snake")) {
+			for (var path : List.of("models/entity/" + entity + ".geo.json", "animations/entity/" + entity + ".animation.json")) {
+				copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), abnormalities.resolve(gecko).resolve(path));
+			}
+			var texture = gecko.resolve("textures/entity/" + entity + ".png");
+			copy(Path.of("src/main/resources").resolve(texture), abnormalities.resolve(texture));
+		}
+		var hysterical = gecko.resolve("textures/entity/the_queen_of_hatred_hysterical.png");
+		copy(Path.of("src/main/resources").resolve(hysterical), abnormalities.resolve(hysterical));
+	}
+
+	private static void exportMark(Path abnormalities) throws IOException {
+		var mark = Path.of("assets/ego_abnormalities/textures/mob_effect/hatred_mark.png");
+		var original = Path.of("../EGO-Abnormalities/src/main/resources").resolve(mark);
+		byte[] digest;
+		try {
+			digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(original));
+		} catch (NoSuchAlgorithmException error) {
+			throw new IOException(error);
+		}
+		if (!HexFormat.of().formatHex(digest).equals("8af860db07d81fd39617c6c3fefa70315291adc9a1f05672d6c2fe5c0910e7f3")) {
+			throw new IOException("Changed original Queen mark texture: " + original);
+		}
+
+		copy(original, abnormalities.resolve(mark));
+	}
+
+	private static void exportFacilityResources(Path containment, Path equipment) throws IOException {
+		var gecko = ASSETS.resolve("geckolib");
+		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
+		for (var path : List.of("models/entity/sweeper_a.geo.json", "animations/entity/sweeper_a.animation.json")) {
+			copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), containment.resolve(gecko).resolve(path));
+		}
+		for (var path : List.of("sweeper_a.png", "sweeper_a_glowmask.png")) {
+			var texture = gecko.resolve("textures/entity").resolve(path);
+			copy(Path.of("src/main/resources").resolve(texture), containment.resolve(texture));
+		}
+		sounds(containment, key -> key.startsWith("entity.violet.")
+				|| key.startsWith("entity.sweeper."));
+		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon.attack."));
+		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
+			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
+			var glow = gecko.resolve("textures/entity/" + entity + "_glowmask.png");
+			copy(Path.of("src/main/resources").resolve(glow), containment.resolve(glow));
+			if (entity.equals("fruit_bullet")) continue;
+			for (var folder : List.of("items", "models/item")) {
+				var file = ASSETS.resolve(folder + "/" + entity + "_spawn_egg.json");
+				copy(GENERATED.resolve(file), containment.resolve(file));
+			}
+			var egg = ASSETS.resolve("textures/item/spawn_egg/" + entity + "_spawn_egg.png");
+			copy(Path.of("src/main/resources").resolve(egg), containment.resolve(egg));
+		}
+		copy(animations.resolve("animations/entity/player/canned_enkephalin.animation.json"),
+				containment.resolve("data/containment/animations/player/canned_enkephalin.animation.json"));
+		exportStationDefinitions(containment);
+	}
+
+	private static void exportStationDefinitions(Path containment) throws IOException {
+		for (var block : STATIONS) {
+			for (var folder : List.of("items", "blockstates")) {
+				if (block.equals("containment_gate_part") && folder.equals("items")) continue;
+				var path = ASSETS.resolve(folder).resolve(block + ".json");
+				copy(GENERATED.resolve(path), containment.resolve(path));
+			}
+		}
+		for (var tool : TOOLS) {
+			var path = ASSETS.resolve("items").resolve(tool + ".json");
+			copy(GENERATED.resolve(path), containment.resolve(path));
+		}
+		var carrier = Path.of("data/lobecorp/recipe/anomaly_trace_carrier.json");
+		copy(GENERATED.resolve(carrier), containment.resolve(carrier));
+		for (var tag : List.of("doors", "mineable/pickaxe")) {
+			var path = Path.of("data/minecraft/tags/block/" + tag + ".json");
+			var definition = read(path);
+			definition.getAsJsonArray("values").asList().removeIf(value -> !STATIONS.contains(value.getAsString().replace("lobecorp:", "")));
+			write(containment.resolve(path), definition);
+		}
 	}
 
 	private static void mainAsset(Path owner, String path) throws IOException {
@@ -504,7 +539,7 @@ public final class ExportModResources {
 			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
 					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
 		}
-		if (namespace.equals("seed_of_light") || namespace.equals("ego_equipment")) {
+		if (namespace.equals("seed_of_light") || namespace.equals("ego_equipment") || namespace.equals("ego_abnormalities")) {
 			appendOwnedLanguage(owner, locale, result);
 		}
 		write(owner.resolve("assets").resolve(namespace).resolve("lang").resolve(locale + ".json"), result);

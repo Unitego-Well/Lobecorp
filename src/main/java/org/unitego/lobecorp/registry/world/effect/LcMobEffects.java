@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.abnormalities.QueenMobEffects;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
@@ -19,20 +20,9 @@ import java.util.function.UnaryOperator;
 
 public interface LcMobEffects {
 	DeferredRegister<MobEffect> REGISTER = Lobecorp.register(BuiltInRegistries.MOB_EFFECT);
-	/// 标记使伤害处理前的受伤倍率增加 50%，不随效果等级叠加。
-	double MARK_DAMAGE_MULTIPLIER = 0.5;
-	/// 减伤效果将既有受伤倍率乘以 50%。
-	double REDUCTION_DAMAGE_MULTIPLIER = -0.5;
-
 	DeferredHolder<MobEffect, MobEffect> STUN = Stun.EFFECT;
-	DeferredHolder<MobEffect, BasicMobEffect> HATRED_MARK = register("hatred_mark", "Hatred Mark", "憎恶标记", MobEffectCategory.HARMFUL, 0xFF69B4, effect -> effect
-			.addAttributeModifier(LcAttributes.DAMAGE_TAKEN_MULTIPLIER, Lobecorp.id("effect.hatred_mark_damage_taken"),
-					Operation.ADD_MULTIPLIED_TOTAL, _ -> MARK_DAMAGE_MULTIPLIER));
-
-	DeferredHolder<MobEffect, BasicMobEffect> QUEEN_DAMAGE_REDUCTION = register("queen_damage_reduction", "Damage Reduction", "减伤",
-			MobEffectCategory.BENEFICIAL, 0xFF69B4, effect -> effect
-					.addAttributeModifier(LcAttributes.DAMAGE_TAKEN_MULTIPLIER, Lobecorp.id("effect.queen_damage_reduction"),
-							Operation.ADD_MULTIPLIED_TOTAL, _ -> REDUCTION_DAMAGE_MULTIPLIER));
+	DeferredHolder<MobEffect, MobEffect> HATRED_MARK = QueenMobEffects.HATRED_MARK;
+	DeferredHolder<MobEffect, MobEffect> QUEEN_DAMAGE_REDUCTION = QueenMobEffects.QUEEN_DAMAGE_REDUCTION;
 
 	DeferredHolder<MobEffect, BasicMobEffect> PHYSICS_ABSORPTION_SHIELD = register(
 			"physics_absorption_shield", "Physical Shield", "物理护盾", MobEffectCategory.BENEFICIAL, 0xFF5555, UnaryOperator.identity());

@@ -34,7 +34,7 @@ public interface LcEntityTypes {
 
 	static void init(IEventBus iEventBus) {
 		REGISTER.register(iEventBus);
-		AbnormalitieEntityTypes.init(iEventBus);
+		AbnormalitieEntityTypes.init();
 		OrdealEntityTypes.init(iEventBus);
 		iEventBus.addListener((EntityAttributeCreationEvent _) -> EntityDangerLevels.declare());
 	}

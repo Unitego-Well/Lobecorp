@@ -3,6 +3,10 @@ package org.unitego.lobecorp.integration;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.entity.EntityType;
+import org.unitego.abnormalities.CatalogTypes;
+import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.junit.jupiter.api.Tag;
@@ -34,6 +38,7 @@ class SuitHostTest {
 	@Timeout(180)
 	void primarySuitSlotAppliesOneSetAndRestoresBaseAttributes() throws Exception {
 		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_SUIT_WORLD")))) {
+			verifyCatalogEggs();
 			var catalyst = new ItemStack(LcItems.HE_CATALYST.get());
 			assertEquals(DangerRating.Grade.HE, DangerRating.get(catalyst).orElseThrow());
 			var wearer = server.createDamageablePlayer("SuitTester");
@@ -79,6 +84,19 @@ class SuitHostTest {
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
 			verifyGiftLoss(wearer);
 		}
+	}
+
+	private static void verifyCatalogEggs() {
+		assertEquals(83, AbnormalitieEntityTypes.CATALOG_STAND_INS.size());
+		AbnormalitieEntityTypes.CATALOG_STAND_INS.forEach((name, type) -> verifyEgg(name, type.get()));
+		verifyEgg("training_rabbits", AbnormalitieEntityTypes.TRAINING_RABBITS.get());
+		verifyEgg("the_queen_of_hatred", AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get());
+	}
+
+	private static void verifyEgg(String name, EntityType<?> type) {
+		var egg = CatalogTypes.egg(name).get();
+		assertSame(egg, SpawnEggItem.byId(type).orElseThrow().value(), name);
+		assertSame(type, SpawnEggItem.getType(egg.getDefaultInstance()), name);
 	}
 
 	private static void verifyGiftLoss(ServerPlayer wearer) {

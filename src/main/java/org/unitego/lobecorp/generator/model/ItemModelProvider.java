@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.item.spawn.LcSpawnEggItem;
+import net.minecraft.world.item.SpawnEggItem;
 
 import java.util.function.BiConsumer;
 
@@ -31,7 +31,7 @@ public class ItemModelProvider extends ModelProvider {
 		return new Material(id.withPath(path -> "item/" + prefix + path + suffix));
 	}
 
-	public static void generateSpawnEggItem(ItemModelOutput itemModelOutput, DeferredItem<LcSpawnEggItem> grantUsLove, BiConsumer<Identifier, ModelInstance> modelOutput, String texturePrefix) {
+	public static void generateSpawnEggItem(ItemModelOutput itemModelOutput, DeferredItem<? extends SpawnEggItem> grantUsLove, BiConsumer<Identifier, ModelInstance> modelOutput, String texturePrefix) {
 		generateFlatItem(itemModelOutput, grantUsLove.get(), modelOutput, "", "", texturePrefix, "", ModelTemplates.FLAT_ITEM);
 	}
 

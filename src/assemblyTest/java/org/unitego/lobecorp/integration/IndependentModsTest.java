@@ -25,6 +25,8 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
+import org.unitego.abnormalities.CatalogTypes;
+import org.unitego.lobecorp.registry.world.item.SpawnEggItems;
 import org.unitego.lobecorp.registry.world.item.LcItems;
 import org.unitego.lobecorp.util.entity.DangerLevelUtil;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
@@ -63,6 +65,21 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
+
+	@Test
+	void allCatalogTypesAndEggsUseTheModuleFactory() {
+		assertSame(CatalogTypes.ENTITIES, AbnormalitieEntityTypes.REGISTER);
+		assertEquals(88, CatalogTypes.ENTITIES.getEntries().size());
+		assertEquals(83, SpawnEggItems.CATALOG_ABNORMALITIES.size());
+		assertSame(CatalogTypes.egg("the_queen_of_hatred"), SpawnEggItems.THE_QUEEN_OF_HATRED);
+		assertSame(CatalogTypes.egg("training_rabbits"), SpawnEggItems.TRAINING_RABBITS);
+		SpawnEggItems.CATALOG_ABNORMALITIES.forEach((id, egg) -> {
+			assertSame(CatalogTypes.egg(id), egg);
+			var type = AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).get();
+			assertSame(type, BuiltInRegistries.ENTITY_TYPE.getValue(AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).getId()));
+			assertSame(egg.get(), BuiltInRegistries.ITEM.getValue(egg.getId()));
+		});
+	}
 
 	@Test
 	void integratedGiftsShareTheModuleRegistryAndKeepTheirComponents() {

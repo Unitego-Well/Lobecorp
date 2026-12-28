@@ -18,7 +18,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.containment.Containment;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
@@ -65,8 +65,9 @@ public class FacilitySavedData extends SavedData {
 			ENTITY_IDS.optionalFieldOf("retired_entities", Set.of()).forGetter(data -> data.retiredEntities),
 			GateCleanup.CODEC.listOf().optionalFieldOf("gate_cleanup", List.of()).forGetter(data -> List.copyOf(data.gateCleanup.values()))
 	).apply(instance, FacilitySavedData::new));
-	private static final SavedDataType<FacilitySavedData> TYPE =
-			new SavedDataType<>(Lobecorp.id("containment_facilities"), FacilitySavedData::new, CODEC);
+	static final SavedDataType<FacilitySavedData> TYPE =
+			new SavedDataType<>(Identifier.fromNamespaceAndPath(Containment.ID, "integrated_facilities"),
+					FacilitySavedData::new, CODEC);
 
 	private final Map<UUID, Facility> facilities;
 	private @Nullable Map<UUID, UUID> specimenOwners;

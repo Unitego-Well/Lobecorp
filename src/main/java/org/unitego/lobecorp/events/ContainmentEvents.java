@@ -60,8 +60,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class ContainmentEvents {
-	private static final String DEATH_CANDIDATE = "lobecorp_containment_death_candidate";
-	private static final String LIVE_SPECIMEN = "lobecorp_containment_live_specimen";
+	private static final String DEATH_CANDIDATE = "containment:death_candidate";
+	private static final String LIVE_SPECIMEN = "containment:specimen";
 	private static final int MAINTENANCE_INTERVAL = 100;
 	private static final ConcurrentLinkedQueue<GateChunk> LOADED_GATE_CHUNKS = new ConcurrentLinkedQueue<>();
 

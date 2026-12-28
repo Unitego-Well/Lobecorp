@@ -17,7 +17,6 @@ import org.unitego.lobecorp.network.tc.attachment.LcAttachmentStatePayload;
 import org.unitego.lobecorp.network.tc.containment.ContainmentStationPayload;
 import org.unitego.lobecorp.network.tc.containment.ContainmentWorkStatePayload;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
-import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.network.tc.encounter.EncounterStatePayload;
 import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.MimicryEffectPayload;
@@ -77,7 +76,6 @@ public interface LcPayloads {
 		playToClient(registrar, LcAnimationRemovePayload.TYPE, LcAnimationRemovePayload.STREAM_CODEC);
 		playToClient(registrar, LcAttachmentStatePayload.TYPE, LcAttachmentStatePayload.STREAM_CODEC);
 		playToClient(registrar, DamageParticlePayload.TYPE, DamageParticlePayload.STREAM_CODEC);
-		playToClient(registrar, PlayerDamageFilterPayload.TYPE, PlayerDamageFilterPayload.STREAM_CODEC);
 		playToClient(registrar, HordeStatePayload.TYPE, HordeStatePayload.STREAM_CODEC);
 		playToClient(registrar, EncounterStatePayload.TYPE, EncounterStatePayload.STREAM_CODEC);
 		playToClient(registrar, MimicryEffectPayload.TYPE, MimicryEffectPayload.STREAM_CODEC);

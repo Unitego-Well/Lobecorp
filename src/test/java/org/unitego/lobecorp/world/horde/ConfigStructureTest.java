@@ -54,22 +54,14 @@ public class ConfigStructureTest {
 				HordeVisualConfig.ROW_SPACING.getPath());
 		assertEquals(List.of("events", "midnight_cleanup", "wave", "display", "columnSpacing"),
 				HordeVisualConfig.COLUMN_SPACING.getPath());
-		assertEquals(List.of("hud", "filters", "enable_low_rationality_filter"),
-				PlayerHudConfig.ENABLE_LOW_RATIONALITY_FILTER.getPath());
 		assertEquals(List.of("damageParticles", "merge", "mergeRadius"), DamageParticleConfig.MERGE_RADIUS.getPath());
 	}
 
 	@Test
 	public void hudStyleKeysDefaultsAndEnumClassesAreStable() {
 		assertNotNull(ClientConfig.specification());
-		assertEquals(List.of("hud", "statusBars", "healthStyle"), PlayerHudConfig.HEALTH_STYLE.getPath());
-		assertEquals(List.of("hud", "statusBars", "rationalityStyle"), PlayerHudConfig.RATIONALITY_STYLE.getPath());
 		assertEquals(List.of("hud", "events", "midnight_cleanup", "timerStyle"), PlayerHudConfig.TIMER_STYLE.getPath());
-		assertEquals(HealthBarStyle.VANILLA, PlayerHudConfig.HEALTH_STYLE.getDefault());
-		assertEquals(HudStyle.DEFAULT, PlayerHudConfig.RATIONALITY_STYLE.getDefault());
 		assertEquals(HudStyle.DEFAULT, PlayerHudConfig.TIMER_STYLE.getDefault());
-		assertEquals(HealthBarStyle.class, PlayerHudConfig.HEALTH_STYLE.getSpec().getClazz());
-		assertEquals(HudStyle.class, PlayerHudConfig.RATIONALITY_STYLE.getSpec().getClazz());
 		assertEquals(HudStyle.class, PlayerHudConfig.TIMER_STYLE.getSpec().getClazz());
 	}
 
@@ -78,20 +70,15 @@ public class ConfigStructureTest {
 		var clientPath = directory.resolve(ClientConfig.FILE_NAME);
 		try (var config = CommentedFileConfig.builder(clientPath).sync().build()) {
 			ClientConfig.specification().correct(config);
-			config.set("hud.statusBars.healthStyle", "DEFAULT");
-			config.set("hud.statusBars.rationalityStyle", "NEW");
 			config.set("hud.events.midnight_cleanup.timerStyle", "NEW");
 			config.save();
 		}
 		try (var config = CommentedFileConfig.builder(clientPath).sync().build()) {
 			config.load();
-			assertEquals(HealthBarStyle.DEFAULT, config.getEnum("hud.statusBars.healthStyle", HealthBarStyle.class));
 			assertFalse(config.contains("queenCalloutPlacement"));
-			assertEquals(HudStyle.NEW, config.getEnum("hud.statusBars.rationalityStyle", HudStyle.class));
+			assertFalse(config.contains("hud.statusBars"));
+			assertFalse(config.contains("hud.filters"));
 			assertEquals(HudStyle.NEW, config.getEnum("hud.events.midnight_cleanup.timerStyle", HudStyle.class));
-			assertFalse(config.contains("hud.statusBars.enable_new_health_bar"));
-			assertTrue(config.contains("hud.filters.enable_low_rationality_filter"));
-			assertTrue(config.contains("hud.filters.enable_lobotomy_corporation_damage_filter"));
 		}
 	}
 

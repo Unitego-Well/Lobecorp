@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.seedoflight.api.combat.DamageFlash;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -20,7 +21,6 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.item.ItemOperations;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
@@ -34,7 +34,6 @@ import org.unitego.lobecorp.conductor.control.ConductorController;
 import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.network.tc.ConductorSnapshotPayload;
-import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
@@ -206,13 +205,8 @@ public class LivingEntityEvents {
 			}
 		}
 		DamageParticles.onDamage(event);
-		if (compensation) {
-			if (healthDamage > 0) {
-				PlayerDamageFilterPayload.send(event.getEntity(), LcDamageType.THE_SOUL);
-			}
-		} else if ((context == null || !context.resourceOnly()) && DamageParticles.healthAndAbsorption(event) > 0) {
-			var color = context == null ? LcDamageType.PHYSICS : context.color();
-			PlayerDamageFilterPayload.send(event.getEntity(), color);
+		if (context != null && !compensation && !context.resourceOnly() && DamageParticles.healthAndAbsorption(event) > 0) {
+			DamageFlash.send(event.getEntity(), context.color().filterMask());
 		}
 		FacilitySpecialEvents.retaliate(event);
 	}

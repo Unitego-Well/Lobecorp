@@ -43,10 +43,7 @@ import org.unitego.lobecorp.client.horde.HordeGroundCache;
 import org.unitego.lobecorp.client.horde.HordeMeshCache;
 import org.unitego.lobecorp.client.hud.HudLayerManager;
 import org.unitego.lobecorp.client.containment.ContainmentClient;
-import org.unitego.lobecorp.client.hud.PlayerStatusHud;
 import org.unitego.lobecorp.client.hud.TopLeftHud;
-import org.unitego.lobecorp.client.hud.filter.DamageFilter;
-import org.unitego.lobecorp.client.hud.filter.RationalityFilter;
 import org.unitego.lobecorp.client.item.operation.ItemOperationInput;
 import org.unitego.lobecorp.client.item.weapon.MagicBulletTrail;
 import org.unitego.lobecorp.client.item.weapon.MimicryCombatEffects;
@@ -289,8 +286,6 @@ public class ClientRuntimeEvents {
 			LcClientHeldWeaponAnimations.tick();
 		}
 		ScreenParticles.tick();
-		DamageFilter.INSTANCE.tick();
-		RationalityFilter.INSTANCE.tick();
 		ConductorClient.tick();
 		ConductorControls.onTick(event);
 		MimicryWeaponTrail.tick();
@@ -443,9 +438,6 @@ public class ClientRuntimeEvents {
 		landingPower = 0;
 		landingDimension = null;
 		HudLayerManager.INSTANCE.clear();
-		PlayerStatusHud.INSTANCE.clear();
 		TopLeftHud.INSTANCE.clear();
-		DamageFilter.INSTANCE.resetSession();
-		RationalityFilter.INSTANCE.resetSession();
 	}
 }

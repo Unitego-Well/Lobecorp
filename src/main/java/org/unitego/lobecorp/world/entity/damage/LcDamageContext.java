@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.seedoflight.api.combat.DamageFlash;
 import org.unitego.egoequipment.api.SuitSlot;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +13,6 @@ import org.unitego.lobecorp.api.damage.DangerDamagePolicy;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
-import org.unitego.lobecorp.network.tc.damage.PlayerDamageFilterPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
@@ -258,11 +258,12 @@ public class LcDamageContext {
 		boolean paysCompensation = compensation > 0 && entity.isAlive() && !entity.isRemoved() && entity.level() == level;
 		DamageParticles.soulHit(entity, source, healthLoss, result.change(),
 				!recoveringResource && result.requested() >= 0 && !paysCompensation);
-		if (result.consumed() || healthLoss > 0) {
-			PlayerDamageFilterPayload.send(entity, color);
-		}
+		float before = entity.getHealth() + entity.getAbsorptionAmount();
 		if (paysCompensation) {
 			LcDamageUtil.applySoulCompensation(level, entity, source, compensation);
+		}
+		if (result.consumed() || healthLoss > 0 || entity.getHealth() + entity.getAbsorptionAmount() < before) {
+			DamageFlash.send(entity, color.filterMask());
 		}
 	}
 
@@ -284,7 +285,7 @@ public class LcDamageContext {
 		if (resourceOnly && color == LcDamageType.SPIRIT) {
 			var result = LcDamageUtil.applySpiritDamage(entity, source, resourceAmount);
 			if (result.consumed()) {
-				PlayerDamageFilterPayload.send(entity, color);
+				DamageFlash.send(entity, color.filterMask());
 			}
 		}
 	}

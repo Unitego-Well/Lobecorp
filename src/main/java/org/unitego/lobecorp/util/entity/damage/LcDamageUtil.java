@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.entity.damage;
 
+import org.unitego.seedoflight.api.combat.CombatShields;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import net.minecraft.core.registries.Registries;
@@ -225,7 +226,13 @@ public class LcDamageUtil {
 			return;
 		}
 
+		if (CombatShields.resolved(event)) {
+			return;
+		}
 		var context = LcDamageContext.create(event.getSource());
+		if (context != null) {
+			CombatShields.setResolved(event, event.getAmount());
+		}
 		((ILcDamageContainer) event.getContainer()).lobecorp$setDamageContext(context);
 	}
 

@@ -1052,11 +1052,7 @@ public interface EgoWeaponItems {
 	}
 
 	static void init(IEventBus bus) {
-		EquipmentLinks.PINK.bind((wearer, weapon) -> weapon.is(PINK.get()));
-		EquipmentLinks.COMPREHENSION_TETH.bind((wearer, weapon) -> weapon.is(COMPREHENSION_TETH.get()));
-		EquipmentLinks.COMPREHENSION_HE.bind((wearer, weapon) -> weapon.is(COMPREHENSION_HE.get()));
 		EquipmentLinks.SANGUINE_DESIRE.bind((wearer, weapon) -> weapon.is(SANGUINE_DESIRE.get()));
-		EquipmentLinks.GREEN_STEM.bind((wearer, weapon) -> weapon.is(GREEN_STEM.get()));
 		REGISTER.register(bus);
 	}
 }

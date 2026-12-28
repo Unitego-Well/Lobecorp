@@ -20,19 +20,11 @@ public interface ICurioComponent {
 		return damage;
 	}
 
-	default float healing(LivingEntity wearer, float amount) {
-		return amount;
-	}
-
 	default boolean avoidsHealthDamage(LivingEntity wearer, float damage) {
 		return false;
 	}
 
 	default void resourceChanged(LivingResourceChangeEvent event) {
-	}
-
-	default float weaponDamage(LivingEntity wearer, ItemStack weapon, float amount) {
-		return amount;
 	}
 
 	/// 装备变更后的脏刷新，由统一装备联动入口调用。

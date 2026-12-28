@@ -12,7 +12,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
+import org.unitego.lobecorp.world.containment.WorkType;
+import org.unitego.lobecorp.world.containment.work.WorkCurios;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.MockMakers;
@@ -69,7 +74,7 @@ class IndependentModsTest {
 			assertInstanceOf(EgoCurioItem.class, gift.get());
 			assertFalse(BuiltInRegistries.ITEM.containsKey(Lobecorp.id(gift.getId().getPath())));
 		}
-		assertFalse(assertInstanceOf(EgoCurioItem.class, EgoCuriosItems.PENITENCE.get()).functionalComponents().isEmpty());
+		assertFalse(assertInstanceOf(EgoCurioItem.class, EgoCuriosItems.HARMONY.get()).functionalComponents().isEmpty());
 	}
 
 	@Test
@@ -231,7 +236,30 @@ class IndependentModsTest {
 	}
 
 	@Test
-	void magicBulletRequiresEquippedCurioAndDoesNotStackWithLegacyDamage() {
+	void giftsApplyWorkHealingAndWeaponBonusesOnce() {
+		var wearer = mock(LivingEntity.class);
+		var level = mock(ServerLevel.class);
+		when(wearer.level()).thenReturn(level);
+		var inventory = mock(ICuriosItemHandler.class);
+		var weapon = new ItemStack(Holder.direct(EgoWeaponItems.GREEN_STEM.get(), DataComponentMap.EMPTY));
+		var gifts = List.of(EgoCuriosItems.GREEN_STEM, EgoCuriosItems.MIMICRY, EgoCuriosItems.BEAR_PAWS,
+				EgoCuriosItems.GRINDER_MK4).stream()
+				.map(gift -> new ItemStack(Holder.direct(gift.get(), DataComponentMap.EMPTY))).toList();
+		try (var api = mockStatic(CuriosApi.class, withSettings().mockMaker(MockMakers.INLINE))) {
+			api.when(() -> CuriosApi.getCuriosInventory(wearer)).thenReturn(Optional.of(inventory));
+			when(inventory.isEquipped(ArgumentMatchers.<Predicate<ItemStack>>any())).thenAnswer(call -> {
+				Predicate<ItemStack> predicate = call.getArgument(0);
+				return gifts.stream().anyMatch(predicate);
+			});
+			assertEquals(13, WorkCurios.success(wearer, WorkType.INSIGHT, AbnormalityCatalogEntries.HAPPY_TEDDY_BEAR));
+			assertEquals(0, WorkCurios.speed(wearer));
+			assertEquals(21, NeoForge.EVENT_BUS.post(new LivingHealEvent(wearer, 20)).getAmount());
+			assertEquals(15, EgoCurioUtil.weaponDamage(wearer, weapon, 10));
+		}
+	}
+
+	@Test
+	void magicBulletRequiresEquippedCurioAndAppliesOnce() {
 		var wearer = mock(LivingEntity.class);
 		var inventory = mock(ICuriosItemHandler.class);
 		var charm = assertInstanceOf(EgoCurioItem.class, EgoCuriosItems.MAGIC_BULLET.get());
@@ -247,10 +275,8 @@ class IndependentModsTest {
 				return predicate.test(equipped);
 			});
 			assertEquals(10, EgoCurioUtil.weaponDamage(wearer, other, 10));
-			float base = 10;
-			for (var component : charm.functionalComponents()) base = component.weaponDamage(wearer, weapon, base);
-			assertEquals(10, base);
-			assertEquals(13, EgoCurioUtil.weaponDamage(wearer, weapon, base));
+			assertTrue(charm.functionalComponents().isEmpty());
+			assertEquals(13, EgoCurioUtil.weaponDamage(wearer, weapon, 10));
 		}
 	}
 }

@@ -14,7 +14,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
@@ -86,13 +85,6 @@ public class LivingEntityEvents {
 		}
 
 		VirtueUtil.refresh(event.getEntity());
-	}
-
-	@SubscribeEvent
-	public static void onLivingHeal(LivingHealEvent event) {
-		if (!event.getEntity().level().isClientSide()) {
-			event.setAmount(EgoCurioUtil.healing(event.getEntity(), event.getAmount()));
-		}
 	}
 
 	@SubscribeEvent

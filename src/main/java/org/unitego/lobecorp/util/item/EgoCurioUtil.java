@@ -42,14 +42,6 @@ public class EgoCurioUtil {
 		return damage;
 	}
 
-	public static float healing(LivingEntity entity, float amount) {
-		for (var component : components(entity)) {
-			amount = component.healing(entity, amount);
-		}
-
-		return amount;
-	}
-
 	public static void resourceChanged(LivingResourceChangeEvent event) {
 		components(event.getEntity()).forEach(component -> component.resourceChanged(event));
 	}
@@ -67,9 +59,6 @@ public class EgoCurioUtil {
 
 	/// 供统一装备联动入口调用；不得与旧武器上的同一饰品伤害回调叠加。
 	public static float weaponDamage(LivingEntity entity, ItemStack weapon, float amount) {
-		for (var component : components(entity)) {
-			amount = component.weaponDamage(entity, weapon, amount);
-		}
 		return ModContributions.active().equipmentDamage(entity, weapon, amount);
 	}
 

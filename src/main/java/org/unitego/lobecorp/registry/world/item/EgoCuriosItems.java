@@ -8,9 +8,7 @@ import org.unitego.egocurios.GiftItems;
 import org.unitego.egocurios.GiftItems.Gift;
 import org.unitego.lobecorp.registry.translation.CurioPendingTranslationKeys;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
-import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.item.component.curio.*;
 import org.unitego.lobecorp.world.item.curio.ComprehensionBackCurioItem;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -50,7 +48,7 @@ public interface EgoCuriosItems {
 						"不会致死、触发恐慌或耗尽灵魂的对应伤害段，有 8% 概率被免除。"));
 
 	DeferredItem<Gift> PINK = bind("pink_curios", "Pink", "粉红军备",
-			List.of(new WeaponDamageBonusComponent(EquipmentLinks.PINK.and(EquipmentLinks.PINK_SUIT), 0, 1.15F)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.pink_curios.description.0",
 						"Wearing the full Pink E.G.O set increases the Pink E.G.O weapon's attack power by 15%.",
 						"装备全套“粉红军备”E.G.O时，E.G.O武器“粉红军备”的攻击力将提高15%。"),
@@ -67,7 +65,7 @@ public interface EgoCuriosItems {
 			List.of());
 
 	DeferredItem<Gift> PENITENCE = bind("penitence_curios", "Penitence", "忏悔",
-			List.of(WorkEffectComponent.forSpecies(AbnormalityCatalogEntries.ONE_SIN, 10)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.penitence_curios.description.0",
 						"Increases the work success rate with One Sin and Hundreds of Good Deeds by 10%.",
 						"对异想体“一罪与百善”进行工作的成功率提高10%"));
@@ -77,7 +75,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.in_the_name_of_love_and_hate_curios.description.0", 1, 2));
 
 	DeferredItem<Gift> BEAR_PAWS = bind("bear_paws_curios", "Bear Paws", "熊熊抱",
-			List.of(WorkEffectComponent.forSpecies(AbnormalityCatalogEntries.HAPPY_TEDDY_BEAR, 10)),
+			List.of(),
 				CurioPendingTranslationKeys.BEAR_PAWS_WORK);
 
 	DeferredItem<Gift> HORN = bind("horn_curios", "Horn", "犄角",
@@ -138,10 +136,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.benediction_curios.description.0", 3, 6));
 
 	DeferredItem<Gift> COMPREHENSION_EYE = bind("comprehension_eye_curios", "Comprehension Eye", "理解",
-			List.of(new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_TETH,
-							0, 1.05F, true),
-					new WeaponDamageBonusComponent(EquipmentLinks.COMPREHENSION_HE,
-							0, 1.05F, true)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.comprehension_eye_curios.description.0",
 						"Hits with a main-hand Comprehension weapon deal 5% more damage.",
 						"主手使用理解武器时，命中伤害提高 5%。"),
@@ -160,7 +155,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.da_capo_curios.description.2", 2, 4));
 
 	DeferredItem<Gift> GRINDER_MK4 = bind("grinder_mk4_curios", "Grinder Mk4", "粉碎机Mk4",
-			List.of(WorkEffectComponent.forWorkType(WorkType.INSIGHT, 3)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.grinder_mk4_curios.description.0",
 						"Increases the success rate of Insight work by 3%.", "洞察工作的成功率提高3%"),
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.grinder_mk4_curios.description.2", 2, 4));
@@ -170,7 +165,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.red_eyes_curios.description.0", 1.5, 3));
 
 	DeferredItem<Gift> JUSTITIA = bind("justitia_curios", "Justitia", "正义裁决者",
-			List.of(WorkEffectComponent.forWorkType(WorkType.REPRESSION, 6)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.justitia_curios.description.0",
 						"Increases the success rate of Repression work by 6%.", "压迫工作的成功率提高6%"));
 
@@ -194,7 +189,7 @@ public interface EgoCuriosItems {
 			List.of());
 
 	DeferredItem<Gift> MIMICRY = bind("mimicry_curios", "Mimicry", "拟态",
-			List.of(new HealingBonusComponent(1.05F)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.mimicry_curios.description.0",
 						"Increases healing received by 5%.", "生命值治疗效果提高5%"));
 
@@ -227,9 +222,7 @@ public interface EgoCuriosItems {
 			List.of());
 
 	DeferredItem<Gift> SANGUINE_DESIRE = bind("sanguine_desire_curios", "Sanguine Desire", "血之渴望",
-			List.of(WorkEffectComponent.forEquipment(EquipmentLinks.SANGUINE_DESIRE,
-							-10, -10),
-					new ConditionalAttributeComponent(EquipmentLinks.SANGUINE_DESIRE,
+			List.of(new ConditionalAttributeComponent(EquipmentLinks.SANGUINE_DESIRE,
 							Attributes.ATTACK_SPEED, EgoCurios.id("equipment/sanguine_speed"), 0.1)),
 				TranslationRegistry.register("item.ego_curios.sanguine_desire_curios.description.0",
 						"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
@@ -282,7 +275,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.logging_curios.description.0", 1, 2));
 
 	DeferredItem<Gift> GREEN_STEM = bind("green_stem_curios", "Green Stem", "绿色枝干",
-			List.of(new WeaponDamageBonusComponent(EquipmentLinks.GREEN_STEM, 5, 1)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.green_stem_curios.description.0",
 						"Holding the Green Stem E.G.O weapon increases both maximum and minimum attack power by 5 points.",
 						"持有“绿色枝干”E.G.O武器时，最大与最小攻击力会提高5点。"),
@@ -297,7 +290,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.moonlight_curios.description.0", 0.5, 1));
 
 	DeferredItem<Gift> GOLD_RUSH = bind("gold_rush_curios", "Gold Rush", "闪金冲锋",
-			List.of(WorkEffectComponent.forWorkType(WorkType.INSTINCT, 6)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.gold_rush_curios.description.0",
 						"Increases the success rate of Instinct work by 6%.", "本能工作的成功率提高6%"));
 

@@ -26,6 +26,8 @@
 
 [CI 工作流](../../.github/workflows/build.yml)在 `push` 和 `pull_request` 时保留 `Build / build` 检查。推送比较上一次提交与当前检出，PR 比较目标分支基线与合并结果。只有非空差异全部属于根目录 `README.md`、`AGENTS.md` 或 `docs/` 下的 Markdown 时才省略构建。重命名同时检查新旧路径。[Photon 基线](../systems/photon-resource-baseline-20261019.json)是测试输入，仍走完整构建。标签、首次推送、缺少基线或空差异也走完整构建。
 
+[Photon 资源清单测试](../../src/test/java/org/unitego/lobecorp/util/photon/compat/PhotonResourceBaselineTest.java)要求源码资源和测试用 FXPack 目录存在、非空且扫描成功。`run/client` 下的开发资源、开发包、包缓存与编辑器布局由客户端生成。只有确认某个目录不存在时才记录 `R0_ROOT_ABSENT`，不创建目录。已有目录逐项扫描，路径类型错误或资源损坏仍会导致测试失败。历史基线的归档哈希与往返校验由 `PhotonResourceAcceptanceInputsTest` 负责。
+
 完整 CI 按工作流中 `Checkout required module revisions` 固定的提交，将 SeedOfLight、EGO-Abnormalities、EGO-Curios、EGO-Equipment 和 Containment 检出到 Lobecorp 的同级目录，供 [Gradle 组合构建](../../settings.gradle.kts)使用。制品版本相同也可能有 API 差异。更新依赖时核对本地联调所用的完整提交号，先让五仓的对应提交在远端可取，再同步主仓。取不到指定提交或目录与模块标识不符时 CI 直接报错，不回退到分支最新版本。
 
 普通 Java 编译不生成 Data。完整 CI 分两次调用 Gradle，先运行 `runData`，再运行 `build`。Data 启动前会处理已有资源，第二次调用才能把新生成的资源作为输入重新处理。CI 的 Data 步骤在 Linux 虚拟显示环境运行，构建使用 Java 25。

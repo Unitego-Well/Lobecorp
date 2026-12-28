@@ -157,13 +157,6 @@ public class LivingEntityEvents {
 		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
 		boolean resourceOnly = context != null && context.resourceOnly();
 		float healthDamage = resourceOnly ? 0 : event.getNewDamage();
-		if (EgoCurioUtil.avoidsHealthDamage(event.getEntity(), healthDamage)) {
-			healthDamage = 0;
-			if (!resourceOnly) {
-				event.setNewDamage(healthDamage);
-			}
-		}
-
 		if (event.getEntity() instanceof Sweeper sweeper) {
 			sweeper.markCombat();
 			float remainingDamage = sweeper.absorbDamageWithBiomass(healthDamage);

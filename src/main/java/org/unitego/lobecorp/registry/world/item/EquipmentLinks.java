@@ -7,7 +7,7 @@ import org.unitego.lobecorp.world.item.component.curio.CurioEquipmentCondition;
 import java.util.Objects;
 
 enum EquipmentLinks implements CurioEquipmentCondition {
-	DA_CAPO_SUIT, SANGUINE_DESIRE, NOISE_SUIT;
+	SANGUINE_DESIRE, NOISE_SUIT;
 
 	private volatile CurioEquipmentCondition condition = (wearer, weapon) -> false;
 

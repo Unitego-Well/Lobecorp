@@ -20,7 +20,7 @@ public interface EgoCuriosItems {
 	DeferredRegister.Items REGISTER = GiftItems.ITEMS;
 
 	DeferredItem<Gift> SYRINX = bind("syrinx_curios", "Syrinx", "泣婴",
-			List.of(new SpiritDamageReductionComponent(0.95F)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.syrinx_curios.description.0",
 						"Lose 5% less Rationality when taking Spirit Damage.", "受到精神伤害时，减少5%的精神损耗。"));
 
@@ -42,7 +42,7 @@ public interface EgoCuriosItems {
 			List.of());
 
 	DeferredItem<Gift> DISCORD = bind("discord_curios", "Discord", "不和",
-			List.of(new NonlethalImmunityComponent(0.08F)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.discord_curios.description.0",
 						"Eligible damage portions have an 8% chance to be negated if they wouldn't kill, trigger panic, or deplete Soul.",
 						"不会致死、触发恐慌或耗尽灵魂的对应伤害段，有 8% 概率被免除。"));
@@ -147,7 +147,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.solitude_curios.description.0", 1.5, 3));
 
 	DeferredItem<Gift> DA_CAPO = bind("da_capo_curios", "Da Capo", "Da Capo",
-			List.of(new SpiritAbsorptionComponent(EquipmentLinks.DA_CAPO_SUIT)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.da_capo_curios.description.0",
 						"While wearing the Silent Orchestra's full E.G.O armor set, absorb all Spirit Damage and recover that much Rationality instead.",
 						"穿戴“沉默乐团”的E.G.O全套护甲时，能够吸收精神伤害。（免疫所有精神伤害并将之转化为恢复精神值）"),
@@ -194,7 +194,7 @@ public interface EgoCuriosItems {
 						"Increases healing received by 5%.", "生命值治疗效果提高5%"));
 
 	DeferredItem<Gift> HARMONY = bind("harmony_curios", "Harmony", "谐奏放射器",
-			List.of(new SpiritLossRefundComponent(0.2F)),
+			List.of(new SpiritLossRefundComponent()),
 				TranslationRegistry.register("item.ego_curios.harmony_curios.description.0", "Restores 20% of spirit lost from damage.", "受到精神伤害时，返还实际精神损失的20%。"),
 				TranslationRegistry.register("item.ego_curios.harmony_curios.description.1",
 						"After taking Spirit damage, gain 0.10 attack speed for 3 seconds.",

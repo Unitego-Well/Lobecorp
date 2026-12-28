@@ -2,6 +2,9 @@ package org.unitego.lobecorp.util.item;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.NeoForge;
+import org.unitego.egocurios.GiftEffects;
+import org.unitego.seedoflight.api.combat.ResourceDamageEvent;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.integration.ModContributions;
@@ -19,42 +22,24 @@ public class EgoCurioUtil {
 	}
 
 	public static float resourceDamage(LivingEntity entity, LcDamageType type, float damage) {
-		if (damage <= 0) {
-			return damage;
-		}
+		if (damage <= 0 || !Float.isFinite(damage)) return damage;
 
-		var active = components(entity);
-		for (var component : active) {
-			damage = component.transformResourceDamage(entity, type, damage);
-			if (damage <= 0) {
-				return damage;
-			}
-		}
-
-		float current = type == LcDamageType.SPIRIT ? LcDamageUtil.getRationality(entity) : LcDamageUtil.getTheSoul(entity);
-		for (var component : active) {
-			damage = component.resourceDamage(entity, type, damage, current);
-			if (damage <= 0) {
-				return damage;
-			}
-		}
-
-		return damage;
+		boolean spirit = type == LcDamageType.SPIRIT;
+		var resource = spirit ? ResourceDamageEvent.Resource.SPIRIT : ResourceDamageEvent.Resource.SOUL;
+		float current = spirit ? LcDamageUtil.getRationality(entity) : LcDamageUtil.getTheSoul(entity);
+		return NeoForge.EVENT_BUS.post(new ResourceDamageEvent(entity, resource, current, damage)).damage();
 	}
 
 	public static void resourceChanged(LivingResourceChangeEvent event) {
-		components(event.getEntity()).forEach(component -> component.resourceChanged(event));
+		if (event.getSource() != null && event.getDamageType() == LcDamageType.SPIRIT) {
+			GiftEffects.refundSpirit(event.getEntity(), event.getOldValue() - event.getNewValue());
+		}
 	}
 
 	public static List<ICurioComponent> components(LivingEntity entity) {
 		return equipped(entity).stream()
 				.flatMap(stack -> ((EgoCurioItem) stack.getItem()).functionalComponents().stream())
 				.toList();
-	}
-
-	public static boolean avoidsHealthDamage(LivingEntity entity, float damage) {
-		return components(entity).stream()
-				.anyMatch(component -> component.avoidsHealthDamage(entity, damage));
 	}
 
 	/// 供统一装备联动入口调用；不得与旧武器上的同一饰品伤害回调叠加。

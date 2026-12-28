@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.integration;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.unitego.egocurios.HarmonySpeed;
+import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
@@ -74,6 +77,27 @@ class SuitHostTest {
 			assertFalse(QueryActiveSuitEvent.matches(wearer, EgoArmorItems.MIMICRY_SUIT.item().getId()));
 			assertEquals(0, wearer.getArmorValue());
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
+			verifyGiftLoss(wearer);
+		}
+	}
+
+	private static void verifyGiftLoss(ServerPlayer wearer) {
+		var gift = EgoCuriosItems.HARMONY.get();
+		CurioFixture.equip(wearer, gift, true);
+		float maximum = LcDamageUtil.getMaxRationality(wearer);
+		double speed = wearer.getAttributeValue(Attributes.ATTACK_SPEED);
+		try {
+			LcDamageUtil.setRationality(wearer, maximum - 2);
+			assertEquals(maximum - 2, LcDamageUtil.getRationality(wearer));
+			assertNull(wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
+			var level = wearer.level();
+			LcDamageUtil.applySpiritDamage(wearer, level.damageSources().playerAttack(wearer), 5);
+			assertEquals(maximum - 6, LcDamageUtil.getRationality(wearer));
+			assertEquals(level.getGameTime() + 60, wearer.getExistingDataOrNull(HarmonySpeed.HARMONY_UNTIL));
+			assertEquals(speed + 0.1, wearer.getAttributeValue(Attributes.ATTACK_SPEED), 1e-6);
+		} finally {
+			CurioFixture.equip(wearer, gift, false);
+			LcDamageUtil.setRationality(wearer, maximum);
 		}
 	}
 }

@@ -21,6 +21,7 @@ import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.events.LivingEntityEvents;
 import org.unitego.lobecorp.integration.CurioFixture;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
+import org.unitego.egocurios.GiftEffects;
 import org.unitego.egocurios.HarmonySpeed;
 import org.unitego.egocurios.HealingTimers;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
@@ -243,8 +244,8 @@ class CurioSpecialEffectsTest {
 			assertEquals(5, EgoCurioUtil.resourceDamage(wearer, LcDamageType.THE_SOUL, 5));
 			assertEquals(0, EgoCurioUtil.resourceDamage(wearer, LcDamageType.THE_SOUL, 4));
 			wearer.setHealth(10);
-			assertFalse(EgoCurioUtil.avoidsHealthDamage(wearer, 10));
-			assertTrue(EgoCurioUtil.avoidsHealthDamage(wearer, 9));
+			assertFalse(GiftEffects.avoidsHealthDamage(wearer, 10));
+			assertTrue(GiftEffects.avoidsHealthDamage(wearer, 9));
 			clearInvocations(random);
 			var source = LcDamageTypes.source(server.overworld(), LcDamageTypes.SOUL_COMPENSATION, wearer, wearer);
 			var event = new LivingDamageEvent.Pre(wearer, new DamageContainer(source, 9));

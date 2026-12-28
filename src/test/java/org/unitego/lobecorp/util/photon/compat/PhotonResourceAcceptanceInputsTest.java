@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /// 只准备隔离验收副本与逐项来源清单；本测试通过不代表原生制作或独立运行已通过。
 @Tag("external-runtime")
 public class PhotonResourceAcceptanceInputsTest {
-	private static final String COMMIT = "af77096";
+	private static final String COMMIT = "019227ff5c03d12e9b0f31ebc5bbebfcc0e9efed";
 	private static final Path BASELINE = Path.of("docs/systems/photon-resource-baseline-20261019.json");
 	@TempDir
 	private Path game;

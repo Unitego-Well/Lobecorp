@@ -5,6 +5,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -47,6 +48,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
+
+	@Test
+	void queenEffectsAndParticlesBelongToAbnormalities() {
+		for (var path : List.of("queen_laser", "queen_channel_laser", "queen_magic_circle", "queen_convergent")) {
+			assertTrue(BuiltInRegistries.PARTICLE_TYPE.containsKey(Identifier.fromNamespaceAndPath("ego_abnormalities", path)));
+			assertFalse(BuiltInRegistries.PARTICLE_TYPE.containsKey(Lobecorp.id(path)));
+		}
+		for (var path : List.of("hatred_mark", "queen_damage_reduction")) {
+			assertTrue(BuiltInRegistries.MOB_EFFECT.containsKey(Identifier.fromNamespaceAndPath("ego_abnormalities", path)));
+			assertFalse(BuiltInRegistries.MOB_EFFECT.containsKey(Lobecorp.id(path)));
+		}
+	}
 
 	@Test
 	void weaponIdentityAndReinforcementHaveOneProvider() {

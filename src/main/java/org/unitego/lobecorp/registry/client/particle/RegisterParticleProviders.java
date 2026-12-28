@@ -20,9 +20,5 @@ public interface RegisterParticleProviders {
 		event.registerSpriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK.get(), ButterflyParticle.Provider::new);
 		event.registerSpriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(), ButterflyParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), QueenRepelWaveParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.QUEEN_LASER.get(), QueenLaserParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.QUEEN_CHANNEL_LASER.get(), QueenChannelLaserParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.QUEEN_MAGIC_CIRCLE.get(), QueenMagicCircleParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.QUEEN_CONVERGENT.get(), QueenConvergentParticle.Provider::new);
 	}
 }

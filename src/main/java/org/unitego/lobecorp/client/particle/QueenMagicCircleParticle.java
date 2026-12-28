@@ -13,7 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.NullMarked;
-import org.unitego.lobecorp.particle.QueenMagicCircleParticleOptions;
+import org.unitego.abnormalities.QueenMagicCircleParticleOptions;
 
 /// 迟缓、星陨区域和光柱共用的固定落点、发光双面法阵。
 @NullMarked

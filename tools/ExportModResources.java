@@ -50,7 +50,7 @@ public final class ExportModResources {
 		for (var profile : profiles) {
 			spawnEgg(abnormalities, profile);
 		}
-		particles(abnormalities, List.of("queen_laser", "queen_channel_laser", "queen_magic_circle", "queen_convergent"));
+		queenParticles(abnormalities);
 		particles(equipment, List.of("solemn_lament_butterfly_black", "solemn_lament_butterfly_white"));
 		combatResources(equipment, seed);
 
@@ -317,6 +317,31 @@ public final class ExportModResources {
 		write(owner.resolve("assets/minecraft/atlases/particles.json"), atlas);
 	}
 
+	private static void queenParticles(Path owner) throws IOException {
+		exportQueenAtlas(owner);
+		var assets = owner.resolve("assets/ego_abnormalities");
+		var folder = "the_queen_of_hatred/";
+		for (var name : List.of("laser_tail", "magic_circle", "shock_wave")) {
+			var file = folder + name + ".png";
+			copy(Path.of("resources/ldlib2/assets/lobecorp").resolve(file), assets.resolve("textures/particle").resolve(file));
+		}
+		for (var name : List.of("laser", "channel_laser", "magic_circle", "convergent")) {
+			var textures = new JsonArray();
+			if (name.equals("convergent")) {
+				textures.add("ego_abnormalities:queen_convergent_star");
+			}
+			var texture = switch (name) {
+				case "convergent" -> "shock_wave";
+				case "magic_circle" -> "magic_circle";
+				default -> "laser_tail";
+			};
+			textures.add("ego_abnormalities:" + folder + texture);
+			var definition = new JsonObject();
+			definition.add("textures", textures);
+			write(assets.resolve("particles/queen_" + name + ".json"), definition);
+		}
+	}
+
 	private static void particles(Path owner, List<String> types) throws IOException {
 		var files = new LinkedHashSet<Path>();
 		for (var type : types) {
@@ -324,13 +349,6 @@ public final class ExportModResources {
 			var definition = read(path);
 			var textures = definition.getAsJsonArray("textures");
 			copy(GENERATED.resolve(path), owner.resolve(path));
-			if (type.equals("queen_convergent")) {
-				exportQueenAtlas(owner);
-				if (!textures.get(0).getAsString().equals("ego_abnormalities:queen_convergent_star")
-						|| !textures.get(1).getAsString().equals("lobecorp:the_queen_of_hatred/shock_wave")) {
-					throw new IOException("Unexpected convergent texture order");
-				}
-			}
 			for (var entry : textures) {
 				if (entry.getAsString().startsWith("lobecorp:")) {
 					files.add(asset("textures/particle", entry.getAsString(), ".png"));

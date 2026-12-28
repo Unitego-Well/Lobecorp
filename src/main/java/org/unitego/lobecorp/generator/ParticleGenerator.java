@@ -27,11 +27,7 @@ public class ParticleGenerator extends ParticleDescriptionProvider {
 				Lobecorp.id("equipment/solemn_lament/butterfly_white"));
 		spriteSet(LcParticleTypes.SHORT_SMOKE.get(), Identifier.withDefaultNamespace("big_smoke"), 12, false);
 		spriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), Lobecorp.id("purple_vortex/frame"), VortexParticleTypes.FRAME_COUNT, false);
-		spriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), Lobecorp.id("the_queen_of_hatred/shock_wave"));
-		spriteSet(LcParticleTypes.QUEEN_LASER.get(), Lobecorp.id("the_queen_of_hatred/laser_tail"));
-		spriteSet(LcParticleTypes.QUEEN_CHANNEL_LASER.get(), Lobecorp.id("the_queen_of_hatred/laser_tail"));
-		spriteSet(LcParticleTypes.QUEEN_MAGIC_CIRCLE.get(), Lobecorp.id("the_queen_of_hatred/magic_circle"));
-		spriteSet(LcParticleTypes.QUEEN_CONVERGENT.get(), Identifier.fromNamespaceAndPath("ego_abnormalities", "queen_convergent_star"), Lobecorp.id("the_queen_of_hatred/shock_wave"));
+		spriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), Identifier.fromNamespaceAndPath("ego_abnormalities", "the_queen_of_hatred/shock_wave"));
 	}
 
 	protected void spriteSet(DeferredHolder<ParticleType<?>, ParticleType<?>> type, int numOfTextures, boolean reverse) {

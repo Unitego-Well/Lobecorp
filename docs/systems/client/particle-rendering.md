@@ -71,9 +71,9 @@ StreamCodec。原版 sendParticles 已发送粒子数据，不为同一效果再
 - GeckoLib 动画/模型资源位于 assets/lobecorp/geckolib，locator 必须在模型中真实定义。
 - src/generated/resources 是 Data 输出，不能直接写生成 JSON 或语言文件。
 
-有持续绑定需求时，[QueenChannelLaserParticleOptions](../../../src/main/java/org/unitego/lobecorp/particle/QueenChannelLaserParticleOptions.java)
+有持续绑定需求时，[QueenChannelLaserParticleOptions](../../../../EGO-Abnormalities/src/main/java/org/unitego/abnormalities/QueenChannelLaserParticleOptions.java)
 包含
-entityId、runtimeId、startGameTime、durationTicks；[QueenConvergentParticleOptions](../../../src/main/java/org/unitego/lobecorp/particle/QueenConvergentParticleOptions.java)
+entityId、runtimeId、startGameTime、durationTicks；[QueenConvergentParticleOptions](../../../../EGO-Abnormalities/src/main/java/org/unitego/abnormalities/QueenConvergentParticleOptions.java)
 还包含 pulseTicks、star。接收端以 startGameTime 补偿已过去的游戏 tick，再检查当前运行实例，避免把旧消息绑定到新一次技能。
 
 ## 世界空间纯文本展示

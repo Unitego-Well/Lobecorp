@@ -4,6 +4,6 @@
 
 *Face the Fear, Build the Future.*
 
-本仓库保留原版整合模组，用于五个独立模组的联调。
+Lobecorp 需要同时安装光之种、收容、异想体、装备和饰品五个模块，提供整合联动及后巷深夜清扫。
 
 [独立模组与依赖](docs/architecture/independent-mods.md) · [开发入门](docs/getting-started.md) · [全部文档](docs/README.md)

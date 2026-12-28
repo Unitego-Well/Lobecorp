@@ -43,6 +43,34 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
+modId = "containment"
+type = "required"
+versionRange = "[${containment_version},0.2.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "ego_abnormalities"
+type = "required"
+versionRange = "[${ego_abnormalities_version},0.2.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "ego_equipment"
+type = "required"
+versionRange = "[${ego_equipment_version},0.2.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "ego_curios"
+type = "required"
+versionRange = "[${ego_curios_version},0.2.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft_version}]"

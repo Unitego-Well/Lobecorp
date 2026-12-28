@@ -36,7 +36,6 @@ import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -44,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
-	private static final List<String> ENABLED = List.of(System.getProperty("lobecorp.test.contentMods").split(","));
 
 	@Test
 	void assemblyCommandChangesOnlyTheSelectedSharedDiagnostic() {
@@ -102,18 +100,17 @@ class IndependentModsTest {
 	@Test
 	void registrationsAreAvailableWithoutStartingAWorld() {
 		assertTrue(ModList.get().isLoaded("seed_of_light"));
-		Map.of("EGO-Abnormalities", "ego_abnormalities", "EGO-Curios", "ego_curios",
-				"EGO-Equipment", "ego_equipment", "Containment", "containment").forEach((project, id) ->
-				assertEquals(ENABLED.contains(project), ModList.get().isLoaded(id), id));
+		for (var id : List.of("ego_abnormalities", "ego_curios", "ego_equipment", "containment")) {
+			assertTrue(ModList.get().isLoaded(id), id);
+		}
 		assertInstanceOf(IndependentMods.class, ModContributions.active());
-		boolean catalog = ENABLED.contains("EGO-Abnormalities");
-		assertEquals(catalog ? 85 : 0, GatherAbnormalitiesEvent.collect().size());
-		assertEquals(catalog ? 68 : 0, NeoForge.EVENT_BUS.post(new GatherWorkProgramsEvent()).defaults().size());
+		assertEquals(85, GatherAbnormalitiesEvent.collect().size());
+		assertEquals(68, NeoForge.EVENT_BUS.post(new GatherWorkProgramsEvent()).defaults().size());
 		var tools = NeoForge.EVENT_BUS.post(new GatherToolProgramsEvent());
-		assertEquals(catalog ? 17 : 0, tools.defaults().size());
+		assertEquals(17, tools.defaults().size());
 		assertTrue(tools.effects().isEmpty());
 		var rewards = NeoForge.EVENT_BUS.post(new GatherWorkRewardsEvent()).defaults();
-		assertEquals(catalog && ENABLED.contains("EGO-Curios") ? 66 : 0, rewards.size());
+		assertEquals(66, rewards.size());
 		if (!rewards.isEmpty()) {
 			var magic = rewards.get(Lobecorp.id("der_freischutz"));
 			assertEquals(0.05, magic.chance());
@@ -121,7 +118,7 @@ class IndependentModsTest {
 			assertEquals(EgoCuriosItems.MAGIC_BULLET.getId(), magic.rewards().getFirst().item());
 		}
 		var blueprints = NeoForge.EVENT_BUS.post(new GatherBlueprintsEvent()).defaults();
-		assertEquals(catalog && ENABLED.contains("EGO-Equipment") ? 129 : 0, blueprints.size());
+		assertEquals(129, blueprints.size());
 		if (!blueprints.isEmpty()) assertEquals(48, blueprints.get(EgoWeaponItems.MAGIC_BULLET.getId()).energy());
 	}
 
@@ -168,8 +165,7 @@ class IndependentModsTest {
 			float base = 10;
 			for (var component : charm.functionalComponents()) base = component.weaponDamage(wearer, weapon, base);
 			assertEquals(10, base);
-			boolean paired = ENABLED.contains("EGO-Curios") && ENABLED.contains("EGO-Equipment");
-			assertEquals(paired ? 13 : 10, EgoCurioUtil.weaponDamage(wearer, weapon, base));
+			assertEquals(13, EgoCurioUtil.weaponDamage(wearer, weapon, base));
 		}
 	}
 }

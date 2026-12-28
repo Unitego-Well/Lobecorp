@@ -152,11 +152,7 @@ val seedVersion = "0.1.9"
 val contentVersions = mapOf("EGO-Abnormalities" to "0.1.8", "EGO-Curios" to "0.1.6",
     "EGO-Equipment" to "0.1.6", "Containment" to "0.1.11")
 val contentProjects = contentVersions.keys.toList()
-val selectedProjects = providers.gradleProperty("contentMods").orNull?.split(',')
-    ?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: contentProjects
-require(selectedProjects.all { it in contentProjects }) { "未知内容仓库，可选：$contentProjects" }
 sourceSets.test { java.srcDir("src/assemblyTest/java") }
-tasks.test { systemProperty("lobecorp.test.contentMods", selectedProjects.joinToString(",")) }
 sourceSets.main {
     java.srcDir("src/assembly/java")
     resources {
@@ -216,7 +212,7 @@ repositories {
 
 dependencies {
     implementation("org.unitego:SeedOfLight:$seedVersion")
-    selectedProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
+    contentProjects.forEach { name -> runtimeOnly("org.unitego:$name:${contentVersions.getValue(name)}") }
     compileOnly(minecraftMcpJar)
     add("benchCompileOnly", "com.github.zhongbai2333.BenchMod:bench-runtime-neoforge-26.1:${libs.versions.benchmod.get()}") {
         isTransitive = false
@@ -907,6 +903,10 @@ tasks.processResources {
     val replaceProperties = mapOf(
         "minecraft_version" to minecraftVersion,
         "seed_version" to seedVersion,
+        "ego_curios_version" to contentVersions.getValue("EGO-Curios"),
+        "ego_equipment_version" to contentVersions.getValue("EGO-Equipment"),
+        "ego_abnormalities_version" to contentVersions.getValue("EGO-Abnormalities"),
+        "containment_version" to contentVersions.getValue("Containment"),
         "neoforge_version" to neoforgeVersion,
         "geckolib_version" to libs.versions.geckolib.get(),
         "curios_version" to libs.versions.curios.get(),

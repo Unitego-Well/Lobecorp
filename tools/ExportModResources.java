@@ -80,27 +80,8 @@ public final class ExportModResources {
 			var texture = gecko.resolve("textures/entity").resolve(path);
 			copy(Path.of("src/main/resources").resolve(texture), containment.resolve(texture));
 		}
-		for (var folder : List.of("world_clock", "dimension", "dimension_type", "worldgen/biome")) {
-			var path = Path.of("data/lobecorp", folder, "city/backstreets/midnight_cleanup.json");
-			copy(GENERATED.resolve(path), containment.resolve(path));
-		}
-		for (var clock : List.of("day", "moon", "villager_schedule")) {
-			var path = Path.of("data/lobecorp/timeline/city/backstreets/midnight_cleanup", clock + ".json");
-			copy(GENERATED.resolve(path), containment.resolve(path));
-		}
-		for (var name : List.of("items/canned_enkephalin", "items/warp_anchor", "items/warp_anchor_backstreets_midnight",
-				"models/item/warp_anchor", "models/item/canned_enkephalin_gui")) {
-			var path = ASSETS.resolve(name + ".json");
-			copy(GENERATED.resolve(path), containment.resolve(path));
-		}
-		for (var name : List.of("models/item/canned_enkephalin_3d.json", "textures/item/warp_anchor.png",
-				"textures/item/canned_enkephalin.png", "textures/item/canned_enkephalin_gui.png")) {
-			var path = ASSETS.resolve(name);
-			copy(Path.of("src/main/resources").resolve(path), containment.resolve(path));
-		}
-		sounds(containment, key -> key.startsWith("enkephalin.") || key.startsWith("entity.violet.")
-				|| key.startsWith("entity.sweeper.") || key.startsWith("event.midnight_cleanup.")
-				|| key.startsWith("encounter.midnight_cleanup."));
+		sounds(containment, key -> key.startsWith("entity.violet.")
+				|| key.startsWith("entity.sweeper."));
 		sounds(equipment, key -> key.startsWith("item.solemn_lament_weapon.attack."));
 		for (var entity : List.of("fruit_of_understanding", "grant_us_love", "fruit_bullet")) {
 			if (!geometry(containment, "entity", entity)) throw new IOException("Missing violet model: " + entity);
@@ -262,13 +243,6 @@ public final class ExportModResources {
 		copy(Path.of("src/main/resources/data/lobecorp").resolve(geometry), containment.resolve(ASSETS).resolve(geometry));
 		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse.png");
 		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse_glowmask.png");
-		for (var style : List.of("hud", "newhud")) {
-			var directory = "textures/gui/sprites/" + style + "/event/midnight_cleanup/";
-			mainAsset(containment, directory + "digits.png");
-			mainAsset(containment, directory + (style.equals("hud") ? "timer.png" : "timer_box.png"));
-		}
-		mainAsset(containment, "textures/gui/sprites/hud/event/midnight_cleanup/text_box.png");
-		mainAsset(containment, "textures/gui/sprites/hud/event/midnight_cleanup/text_box.png.mcmeta");
 	}
 
 	private static void spawnEgg(Path owner, String profile) throws IOException {
@@ -336,9 +310,7 @@ public final class ExportModResources {
 	private static void exportShaders(Path seed) throws IOException {
 		var source = Path.of("src/main/resources").resolve(ASSETS).resolve("shaders");
 		var target = seed.resolve("assets/seed_of_light/shaders");
-		for (var shader : List.of("include/sdf_volume.glsl", "include/horde_data.glsl", "include/horde_split.glsl",
-				"core/text_stack.vsh", "core/text_stack.fsh", "core/text_scanline.vsh", "core/text_scanline.fsh",
-				"text/gradient.glsl", "text/shine.glsl", "text/wave.glsl", "text/scanline.glsl", "text/amber.glsl")) {
+		for (var shader : List.of("include/sdf_volume.glsl", "include/horde_data.glsl", "include/horde_split.glsl")) {
 			copy(source.resolve(shader), target.resolve(shader));
 		}
 	}
@@ -388,10 +360,6 @@ public final class ExportModResources {
 			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
 					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
 					|| key.matches("(entity|item)\\.lobecorp\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) entries.add(key, source.get(key));
-			if (key.startsWith("item.lobecorp.warp_anchor") || key.equals("item.lobecorp.canned_enkephalin")
-					|| key.startsWith("sound.lobecorp.enkephalin.") || key.equals("dimension.lobecorp.city.backstreets.midnight_cleanup")) {
-				entries.add(key, source.get(key));
-			}
 		}
 		for (var block : STATIONS) {
 			var key = "block.lobecorp." + block;
@@ -484,7 +452,7 @@ public final class ExportModResources {
 		entries.addProperty("commands.containment.challenge.empty", chinese ? "当前没有活动挑战。" : "No active challenges.");
 		entries.addProperty("commands.containment.challenge.entry", chinese ? "%s %s，已进行 %s 刻" : "%s %s, active for %s ticks");
 		entries.addProperty("commands.containment.encounter.stats", chinese ? "活动遭遇共 %s 个。" : "%s active encounters.");
-		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中深夜清扫 %s 个。" : "%s active hordes, including %s midnight cleanups.");
+		entries.addProperty("commands.containment.horde.stats", chinese ? "活动浪潮共 %s 个，其中融毁考验 %s 个。" : "%s active hordes, including %s ordeals.");
 		entries.addProperty("containment.configuration.migration_cooldown", chinese ? "迁移冷却" : "Relocation cooldown");
 		entries.addProperty("containment.configuration.migration_cooldown.tooltip", chinese ? "从封存时起到允许再次封存的游戏刻数。" : "Ticks between sealing a specimen and allowing it to be sealed again.");
 		entries.addProperty("containment.configuration.meltdown_interval_ticks", chinese ? "融毁间隔" : "Meltdown interval");
@@ -518,9 +486,7 @@ public final class ExportModResources {
 			entries.add(key, source.get(key));
 		}
 		entries.addProperty("entity_skill.lobecorp.warden_sonic_boom", chinese ? "监守者音爆" : "Warden Sonic Boom");
-		appendLanguage(entries, source, key -> key.startsWith("sound.lobecorp.entity.sweeper.")
-				|| key.startsWith("sound.lobecorp.encounter.midnight_cleanup."));
-		appendLanguage(entries, source, key -> key.startsWith("horde.lobecorp.banner."));
+		appendLanguage(entries, source, key -> key.startsWith("sound.lobecorp.entity.sweeper."));
 	}
 
 	private static void appendLanguage(JsonObject entries, JsonObject source, Predicate<String> accepts) {

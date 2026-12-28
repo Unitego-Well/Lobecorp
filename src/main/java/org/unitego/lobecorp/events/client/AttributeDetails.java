@@ -26,6 +26,8 @@ class AttributeDetails {
 	private static final int LINE = 10;
 	private final Section entries = new Section(AttributePanelTranslationKeys.ENTRIES);
 	private final Section bonuses = new Section(AttributePanelTranslationKeys.BONUSES);
+	private Section active = entries;
+	private int tabsY;
 	private int selected = -1;
 	private int left;
 	private int top;
@@ -51,6 +53,7 @@ class AttributeDetails {
 
 	void toggle(int target) {
 		selected = selected == target ? -1 : target;
+		active = entries;
 		entries.offset = 0;
 		bonuses.offset = 0;
 	}
@@ -74,11 +77,16 @@ class AttributeDetails {
 		return selected >= 0 && x >= left && x < left + width && y >= top && y < top + 166;
 	}
 
+	void click(double x, double y) {
+		if (!contains(x, y) || y < tabsY || y >= tabsY + 13 || x < left + 6 || x >= left + width - 6) return;
+
+		active = x < left + width / 2 ? entries : bonuses;
+	}
+
 	boolean scroll(double x, double y, double delta) {
 		if (!contains(x, y)) return false;
 
-		entries.scroll(y, delta);
-		bonuses.scroll(y, delta);
+		active.scroll(y, delta);
 		return true;
 	}
 
@@ -121,10 +129,11 @@ class AttributeDetails {
 			});
 		}
 
-		int start = y + 7;
-		int half = (top + 160 - start) / 2;
-		entries.draw(graphics, font, start, half);
-		bonuses.draw(graphics, font, start + half, half);
+		tabsY = y + 5;
+		int middle = left + width / 2;
+		entries.tab(graphics, font, left + 6, middle);
+		bonuses.tab(graphics, font, middle, left + width - 6);
+		active.draw(graphics, font, tabsY + 13, top + 147 - tabsY);
 	}
 
 	private void frame(GuiGraphicsExtractor graphics) {
@@ -153,6 +162,12 @@ class AttributeDetails {
 		var id = modifier.id();
 		var key = id.toLanguageKey("attribute.modifier");
 		var source = Component.translatableWithFallback(key, id.toString());
+		if (id.getNamespace().equals("ego_curios") && id.getPath().startsWith("slot/")) {
+			var parts = id.getPath().split("/");
+			if (parts.length == 3) {
+				source = Component.translatableWithFallback("tag.item.curios." + parts[1], parts[1]);
+			}
+		}
 		double amount = modifier.amount();
 		String sign = amount < 0 ? "−" : "+";
 		var operation = switch (modifier.operation()) {
@@ -185,6 +200,13 @@ class AttributeDetails {
 			}
 		}
 
+		void tab(GuiGraphicsExtractor graphics, Font font, int x, int end) {
+			var title = Component.translatable(label);
+			graphics.fill(x, tabsY, end, tabsY + 13, active == this ? 0xFF424242 : 0xFFAAAAAA);
+			graphics.text(font, title, (x + end - font.width(title)) / 2, tabsY + 2,
+					active == this ? 0xFFFFFFFF : INK, false);
+		}
+
 		void draw(GuiGraphicsExtractor graphics, Font font, int y, int size) {
 			start = y;
 			height = size;
@@ -192,12 +214,11 @@ class AttributeDetails {
 				add(font, Component.translatable(AttributePanelTranslationKeys.EMPTY));
 			}
 
-			int rows = Math.max(1, (size - 18) / LINE);
+			int rows = Math.max(1, (size - 7) / LINE);
 			maximum = Math.max(0, lines.size() - rows);
 			offset = Math.min(offset, maximum);
-			graphics.text(font, Component.translatable(label), left + 7, y, INK, false);
 			int right = left + width - 6;
-			int body = y + 11;
+			int body = y;
 			int bottom = y + size - 3;
 			graphics.fill(left + 6, body, right, bottom, 0xFFFFFFFF);
 			graphics.fill(left + 6, body, right - 1, bottom - 1, 0xFF424242);

@@ -133,7 +133,10 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		panelClick = details.contains(event.x(), event.y()) || target >= 0;
 		if (!panelClick) return super.mouseClicked(event, doubleClick);
 
-		if (target >= 0 && event.button() == 0 && menu.getCarried().isEmpty()) {
+		if (event.button() != 0 || !menu.getCarried().isEmpty()) return true;
+		if (target < 0) {
+			details.click(event.x(), event.y());
+		} else {
 			details.toggle(target);
 			leftPos = details.layout(width, topPos);
 		}

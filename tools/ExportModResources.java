@@ -78,12 +78,12 @@ public final class ExportModResources {
 					|| key.equals("tag.entity_type.lobecorp.boss")
 					|| key.startsWith("entity_skill.ego_abnormalities.the_queen_of_hatred_")
 					|| key.startsWith("entity.ego_abnormalities.") && profiles.contains(key.substring("entity.ego_abnormalities.".length())));
-			var hud = "lobecorp.configuration.client.hud";
+			var hud = "seed_of_light.configuration.client.hud";
 			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
 					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
 			language(seed, locale, entries, key -> statusKeys.contains(key) || key.startsWith("tooltip.seed_of_light.equipment_requirements.")
 					|| key.startsWith("jade.seed_of_light.") || key.equals("config.jade.plugin_seed_of_light.entity_information")
-					|| key.equals("entity.lobecorp.entity_corpse") || key.equals("entity.lobecorp.entity_corpse.display_name"));
+					|| key.equals("entity.seed_of_light.entity_corpse") || key.equals("entity.seed_of_light.entity_corpse.display_name"));
 		}
 		System.out.printf("Profiles: %d; equipment: %d; gifts: %d; missing source icons: %d%n",
 				profiles.size(), gearIds.size(), giftIds.size(), missing.size());
@@ -212,10 +212,10 @@ public final class ExportModResources {
 	}
 
 	private static void exportFacilityResources(Path containment, Path equipment) throws IOException {
-		var gecko = ASSETS.resolve("geckolib");
+		var gecko = CONTAINMENT.resolve("geckolib");
 		var animations = Path.of("src/main/resources/data/lobecorp/geckolib");
 		for (var path : List.of("models/entity/sweeper_a.geo.json", "animations/entity/sweeper_a.animation.json")) {
-			copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), containment.resolve(gecko).resolve(path));
+			copy(Path.of("src/main/resources/data/containment/geckolib").resolve(path), containment.resolve(gecko).resolve(path));
 		}
 		for (var path : List.of("sweeper_a.png", "sweeper_a_glowmask.png")) {
 			var texture = gecko.resolve("textures/entity").resolve(path);
@@ -264,7 +264,7 @@ public final class ExportModResources {
 	}
 
 	private static void mainAsset(Path owner, String path) throws IOException {
-		var relative = (owner.endsWith("SeedOfLight") ? SEED : ASSETS).resolve(path);
+		var relative = (owner.endsWith("SeedOfLight") ? SEED : CONTAINMENT).resolve(path);
 		copy(Path.of("src/main/resources").resolve(relative), owner.resolve(relative));
 	}
 
@@ -283,7 +283,7 @@ public final class ExportModResources {
 		spawnEgg(containment, CONTAINMENT, "sweeper");
 		particles(containment, List.of("simple_short_slash", "simple_long_slash", "simple_double_slash", "short_smoke", "blood"));
 		var geometry = Path.of("geckolib/models/entity/sweeper_a_corpse.geo.json");
-		copy(Path.of("src/main/resources/data/lobecorp").resolve(geometry), containment.resolve(ASSETS).resolve(geometry));
+		copy(Path.of("src/main/resources/data/containment").resolve(geometry), containment.resolve(CONTAINMENT).resolve(geometry));
 		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse.png");
 		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse_glowmask.png");
 	}
@@ -321,7 +321,7 @@ public final class ExportModResources {
 		for (var file : files) {
 			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
 		}
-		write(owner.resolve(owner.endsWith("EGO-Equipment") ? EQUIPMENT.resolve("sounds.json") : path), catalog);
+		write(owner.resolve(owner.endsWith("EGO-Equipment") ? EQUIPMENT.resolve("sounds.json") : CONTAINMENT.resolve("sounds.json")), catalog);
 	}
 
 	private static void exportQueenAtlas(Path owner) throws IOException {
@@ -364,7 +364,7 @@ public final class ExportModResources {
 	private static void particles(Path owner, List<String> types) throws IOException {
 		var files = new LinkedHashSet<Path>();
 		for (var type : types) {
-			var path = (owner.endsWith("EGO-Equipment") ? EQUIPMENT : ASSETS).resolve("particles/" + type + ".json");
+			var path = (owner.endsWith("EGO-Equipment") ? EQUIPMENT : CONTAINMENT).resolve("particles/" + type + ".json");
 			var definition = read(path);
 			var textures = definition.getAsJsonArray("textures");
 			copy(GENERATED.resolve(path), owner.resolve(path));
@@ -408,7 +408,7 @@ public final class ExportModResources {
 
 	private static boolean geometry(Path owner, String group, String id) throws IOException {
 		var root = Path.of("src/main/resources");
-		var assets = group.equals("curio") ? GIFTS : owner.endsWith("EGO-Equipment") ? EQUIPMENT : ASSETS;
+		var assets = group.equals("curio") ? GIFTS : owner.endsWith("EGO-Equipment") ? EQUIPMENT : CONTAINMENT;
 		var path = assets.resolve("geckolib");
 		var data = root.resolve("data").resolve(assets.getFileName()).resolve("geckolib");
 		var texture = path.resolve("textures/" + group + "/" + id + ".png");
@@ -493,7 +493,7 @@ public final class ExportModResources {
 			if (key.matches("abnormality\\.ego_abnormalities\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
 				entries.add(key, source.get(key));
 			}
-			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
+			if (key.startsWith("sound.containment.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
 					|| key.equals("entity_skill.lobecorp.sweeper_sweep") || key.equals("entity_skill.lobecorp.sweeper_reassemble")
 					|| key.matches("(entity|item)\\.(lobecorp|containment)\\.(fruit_of_understanding|grant_us_love)(_spawn_egg)?")) {
 				entries.add(key, source.get(key));
@@ -579,7 +579,7 @@ public final class ExportModResources {
 			entries.add(key, source.get(key));
 		}
 		entries.addProperty("entity_skill.lobecorp.warden_sonic_boom", chinese ? "监守者音爆" : "Warden Sonic Boom");
-		appendLanguage(entries, source, key -> key.startsWith("sound.lobecorp.entity.sweeper."));
+		appendLanguage(entries, source, key -> key.startsWith("sound.containment.entity.sweeper."));
 	}
 
 	private static void appendLanguage(JsonObject entries, JsonObject source, Predicate<String> accepts) {

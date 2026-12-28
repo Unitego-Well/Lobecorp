@@ -1475,7 +1475,7 @@
       },
       "sound_effects": {
         "0.3333": {
-          "effect": "lobecorp:entity.sweeper.attack|0.8|1"
+          "effect": "containment:entity.sweeper.attack|0.8|1"
         }
       }
     },
@@ -2074,7 +2074,7 @@
       },
       "sound_effects": {
         "0.3333": {
-          "effect": "lobecorp:entity.sweeper.attack|0.8|1"
+          "effect": "containment:entity.sweeper.attack|0.8|1"
         }
       }
     },
@@ -2643,7 +2643,7 @@
       },
       "sound_effects": {
         "0.375": {
-          "effect": "lobecorp:entity.sweeper.attack|0.8|1"
+          "effect": "containment:entity.sweeper.attack|0.8|1"
         }
       }
     },
@@ -3989,7 +3989,7 @@
       },
       "sound_effects": {
         "0.0": {
-          "effect": "lobecorp:entity.sweeper.clear_start|0.7|1"
+          "effect": "containment:entity.sweeper.clear_start|0.7|1"
         }
       }
     },
@@ -4178,10 +4178,10 @@
       },
       "sound_effects": {
         "0.0833": {
-          "effect": "lobecorp:entity.sweeper.clear_loop|0.7|1"
+          "effect": "containment:entity.sweeper.clear_loop|0.7|1"
         },
         "0.25": {
-          "effect": "lobecorp:entity.sweeper.clear_loop|0.7|1"
+          "effect": "containment:entity.sweeper.clear_loop|0.7|1"
         }
       }
     },
@@ -4364,7 +4364,7 @@
       },
       "sound_effects": {
         "0.0": {
-          "effect": "lobecorp:entity.sweeper.clear_end|0.7|1"
+          "effect": "containment:entity.sweeper.clear_end|0.7|1"
         }
       }
     }

@@ -9,11 +9,6 @@ public interface RegisterParticleProviders {
 	public static void registry(RegisterParticleProvidersEvent event) {
 		// 保留旧粒子 ID，兼容已有命令和资源引用。
 		event.registerSpecial(LcParticleTypes.HORDE_CLEANUP.get(), (_, _, _, _, _, _, _, _, _) -> null);
-		event.registerSpriteSet(LcParticleTypes.SIMPLE_DOUBLE_SLASH.get(), SweeperStrikeParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.SIMPLE_LONG_SLASH.get(), SweeperStrikeParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.SIMPLE_SHORT_SLASH.get(), SweeperStrikeParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.BLOOD.get(), BloodParticle.Provider::new);
-		event.registerSpriteSet(LcParticleTypes.SHORT_SMOKE.get(), ShortSmokeParticle.Provider::new);
 		event.registerSpriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), PurpleVortexParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), QueenRepelWaveParticle.Provider::new);
 	}

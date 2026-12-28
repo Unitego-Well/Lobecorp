@@ -54,7 +54,7 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 	private SoundDefinition variants(String name, int count, int attenuationDistance) {
 		var definition = definition();
 		for (var index = 1; index <= count; index++) {
-			definition.with(sound(Lobecorp.id("sweeper/" + name + index)).attenuationDistance(attenuationDistance));
+			definition.with(sound(Identifier.fromNamespaceAndPath("containment", "sweeper/" + name + index)).attenuationDistance(attenuationDistance));
 		}
 
 		return definition;

@@ -17,10 +17,10 @@ public class ParticleGenerator extends ParticleDescriptionProvider {
 
 	@Override
 	protected void addDescriptions() {
-		spriteSet(LcParticleTypes.SIMPLE_SHORT_SLASH.get(), Lobecorp.id("simple/short_slash"), 6, false);
-		spriteSet(LcParticleTypes.SIMPLE_LONG_SLASH.get(), Lobecorp.id("simple/long_slash"), 6, false);
-		spriteSet(LcParticleTypes.SIMPLE_DOUBLE_SLASH.get(), Lobecorp.id("simple/double_slash"), 6, false);
-		spriteSet(LcParticleTypes.BLOOD.get(), Lobecorp.id("blood"));
+		spriteSet(LcParticleTypes.SIMPLE_SHORT_SLASH.get(), Identifier.fromNamespaceAndPath("containment", "simple/short_slash"), 6, false);
+		spriteSet(LcParticleTypes.SIMPLE_LONG_SLASH.get(), Identifier.fromNamespaceAndPath("containment", "simple/long_slash"), 6, false);
+		spriteSet(LcParticleTypes.SIMPLE_DOUBLE_SLASH.get(), Identifier.fromNamespaceAndPath("containment", "simple/double_slash"), 6, false);
+		spriteSet(LcParticleTypes.BLOOD.get(), Identifier.fromNamespaceAndPath("containment", "blood"));
 		spriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK.get(),
 				Identifier.parse("ego_equipment:equipment/solemn_lament/butterfly_black"));
 		spriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(),

@@ -17,7 +17,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.config.server.HordeConfig;
 import org.unitego.lobecorp.event.HordeStoppedEvent;
-import org.unitego.lobecorp.util.entity.EntityGrabUtil;
+import org.unitego.seedoflight.api.control.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;

@@ -25,7 +25,7 @@ import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.item.TestItems;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponSkillUtil;
-import org.unitego.lobecorp.world.entity.skill.EntitySkillCooldownClock;
+import org.unitego.seedoflight.api.combat.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillParameters;
 import org.unitego.lobecorp.world.entity.skill.weapon.AimedWeaponSkill;

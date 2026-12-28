@@ -2,7 +2,6 @@ package org.unitego.lobecorp.registry;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import org.unitego.lobecorp.serialization.codecs.SetCodec;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
@@ -17,8 +16,6 @@ public interface LcCodecs {
 	Codec<Set<IEntitySkill<?>>> ENTITY_SKILL_SET_CODEC = LcCodecs.set(LcRegistries.ENTITY_SKILL.byNameCodec());
 	Codec<Map<EntitySkillGroup, Integer>> ENTITY_SKILL_GROUP_MAP_CODEC = Codec.dispatchedMap(
 			LcRegistries.ENTITY_SKILL_GROUP.byNameCodec(), _ -> Codec.INT);
-	Codec<Map<Identifier, Long>> ENTITY_SKILL_COOLDOWN_MAP_CODEC =
-			Codec.unboundedMap(Identifier.CODEC, Codec.LONG);
 
 	static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
 		return Codec.STRING.comapFlatMap(value -> {

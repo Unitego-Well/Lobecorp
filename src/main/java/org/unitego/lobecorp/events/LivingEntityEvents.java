@@ -41,7 +41,6 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.util.entity.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.damage.*;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
@@ -149,7 +148,6 @@ public class LivingEntityEvents {
 
 			MeleeControlUtil.tick(livingEntity);
 			LcServerAnimations.tick(livingEntity);
-			EntityGrabUtil.tick(livingEntity);
 			var states = livingEntity.getExistingDataOrNull(LcAttachmentTypes.ENTITY_STATES);
 			if (states != null && states.takeDirty()) {
 				EntityStateSync.send(livingEntity, states);
@@ -300,7 +298,6 @@ public class LivingEntityEvents {
 		if (entity instanceof LivingEntity living) {
 			CombatUtil.clearRuntime(living);
 			EntitySkillUtil.clearRuntimeState(living);
-			EntityGrabUtil.clear(living);
 		}
 
 		ConductorData data = ConductorData.get(serverLevel.getServer());

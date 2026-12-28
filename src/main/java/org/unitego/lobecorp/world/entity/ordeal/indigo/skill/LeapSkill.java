@@ -24,7 +24,7 @@ import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
 import org.unitego.lobecorp.registry.world.entity.state.SweeperStates;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
-import org.unitego.lobecorp.util.entity.EntityGrabUtil;
+import org.unitego.seedoflight.api.control.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil;
 import org.unitego.lobecorp.util.entity.EntityLeapUtil.Trajectory;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;

@@ -18,14 +18,14 @@ import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttac
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.world.entity.combat.CombatMemory;
-import org.unitego.lobecorp.world.entity.control.EntityGrabState;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.lobecorp.world.entity.damage.LcResourceState;
 import org.unitego.lobecorp.world.entity.damage.LcShieldState;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 import org.unitego.lobecorp.world.entity.level.EntityDangerLevelState;
-import org.unitego.lobecorp.world.entity.skill.EntitySkillCooldownClock;
+import org.unitego.seedoflight.api.combat.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntimeData;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillState;
@@ -128,20 +128,8 @@ public interface LcAttachmentTypes {
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillRuntimeData>> ACTIVE_ENTITY_SKILLS = register(
 			"active_entity_skills", () -> AttachmentType.builder(EntitySkillRuntimeData::new).build());
 
-	/// 技能冷却，持久化并通过技能数据包同步。
-	DeferredHolder<AttachmentType<?>, AttachmentType<Map<Identifier, Long>>> ENTITY_SKILL_COOLDOWNS = register(
-			"entity_skill_cooldowns", () -> AttachmentType.builder(Map::<Identifier, Long>of)
-					.serialize(LcCodecs.ENTITY_SKILL_COOLDOWN_MAP_CODEC.fieldOf("cooldowns"))
-					.copyOnDeath()
-					.build());
-
-	/// 技能冷却的速度计时基准与小数进度，仅持久化；显示沿用冷却到期时间。
-	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillCooldownClock>> ENTITY_SKILL_COOLDOWN_CLOCK = register(
-			"entity_skill_cooldown_clock", () -> AttachmentType.builder(EntitySkillCooldownClock::new).build());
-
-	/// 实体临时抓取关系，只同步当前移动限制，不持久化，也不随死亡复制。
-	DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = register(
-			"entity_grab", () -> AttachmentType.builder(EntityGrabState::new).sync(EntityGrabState.STREAM_CODEC).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<Map<Identifier, Long>>> ENTITY_SKILL_COOLDOWNS = CombatAttachments.SKILL_COOLDOWNS;
+	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillCooldownClock>> ENTITY_SKILL_COOLDOWN_CLOCK = CombatAttachments.SKILL_CLOCK;
 
 	/// 实体持有的指挥家能力资格，持久化并通过指挥家数据包同步。
 	DeferredHolder<AttachmentType<?>, AttachmentType<ConductorAbilityState>> CONDUCTOR_ABILITIES = register(

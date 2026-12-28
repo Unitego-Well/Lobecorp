@@ -1,7 +1,11 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import net.minecraft.nbt.CompoundTag;
+import org.unitego.seedoflight.api.combat.PanicTypes;
+import org.unitego.seedoflight.api.combat.SoulTypes;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
+import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.SoulType;
-import org.unitego.seedoflight.api.combat.ResourceBreakState;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -22,14 +26,12 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceRecoveryUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,11 +67,11 @@ public class SoulTypeTest {
 
 	@Test
 	public void overflowUsesSoulCapacityAndEffectiveHealth() {
-		assertEquals(12.5F, LcDamageContext.convertSoulOverflow(5, 20, 50));
-		assertEquals(25.0F, LcDamageContext.convertSoulOverflow(5, 20, 100));
-		assertEquals(20.0F, LcDamageContext.convertSoulOverflow(8, 20, 50));
-		assertEquals(0, LcDamageContext.convertSoulOverflow(0, 20, 50));
-		assertEquals(0, LcDamageContext.convertSoulOverflow(8, 0, 50));
+		assertEquals(12.5F, CombatResources.compensation(5, 20, 50));
+		assertEquals(25.0F, CombatResources.compensation(5, 20, 100));
+		assertEquals(20.0F, CombatResources.compensation(8, 20, 50));
+		assertEquals(0, CombatResources.compensation(0, 20, 50));
+		assertEquals(0, CombatResources.compensation(8, 0, 50));
 	}
 
 	@Test
@@ -116,8 +118,12 @@ public class SoulTypeTest {
 		when(target.hasData(LcAttachmentTypes.LC_RESOURCES)).thenReturn(true);
 		when(target.getData(LcAttachmentTypes.LC_RESOURCES)).thenAnswer(call -> resources.get());
 		when(target.getExistingDataOrNull(LcAttachmentTypes.LC_RESOURCES)).thenAnswer(call -> resources.get());
-		when(target.getExistingDataOrNull(LcAttachmentTypes.RESOURCE_BREAK)).thenReturn(
-				new ResourceBreakState(Optional.empty(), Optional.of(Holder.direct(new SoulType(0.5, -1))), false, true, 0));
+		when(target.getAttributeValue(LcAttributes.MAX_THE_SOUL)).thenReturn((double) maximum);
+		var state = new CompoundTag();
+		state.putString("soul_type", SoulTypes.FRACTURED_ECHO.getId().toString());
+		state.putString("panic_type", PanicTypes.PANIC.getId().toString());
+		state.putBoolean("soul_broken", true);
+		when(target.getExistingDataOrNull(CombatAttachments.BREAK)).thenReturn(state);
 		doAnswer(call -> {
 			health.set(call.getArgument(0, Float.class));
 			return null;
@@ -129,7 +135,6 @@ public class SoulTypeTest {
 		try (var armor = mockStatic(EgoArmorSuitUtil.class, settings);
 		     var curios = mockStatic(EgoCurioUtil.class, settings);
 		     var particles = mockStatic(DamageParticles.class, settings);
-		     var recovery = mockStatic(ResourceRecoveryUtil.class, settings);
 		     var weapons = mockStatic(EgoWeaponEventUtil.class, settings);
 		     var continuous = mockStatic(ContinuousDamages.class, settings);
 		     var dispatch = mockStatic(LcDamageUtil.class, withSettings().mockMaker(MockMakers.INLINE).defaultAnswer(call -> {

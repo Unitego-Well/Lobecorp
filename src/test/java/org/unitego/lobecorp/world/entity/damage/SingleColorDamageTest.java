@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
@@ -47,6 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -167,6 +171,7 @@ public class SingleColorDamageTest {
 		when(target.hasEffect(LcShieldUtil.effect(LcDamageType.PHYSICS))).thenReturn(true);
 		var initial = new CompoundTag();
 		CombatShields.write(initial, Channel.PHYSICS, 10, 10);
+		when(target.hasData(CombatAttachments.SHIELDS)).thenReturn(true);
 		when(target.getExistingDataOrNull(CombatAttachments.SHIELDS)).thenReturn(initial);
 		when(target.getData(CombatAttachments.SHIELDS)).thenReturn(initial);
 		var source = source();
@@ -174,13 +179,15 @@ public class SingleColorDamageTest {
 		var container = new DamageContainer(source, 15);
 		var lateListenerEvent = new LivingDamageEvent.Pre(target, container);
 		lateListenerEvent.setNewDamage(3);
+		assertEquals(3, LcDamageUtil.afterDamagePre(target, container, 3));
+		NeoForge.EVENT_BUS.post(lateListenerEvent);
 
 		assertEquals(0, LcDamageUtil.afterDamagePre(target, container, lateListenerEvent.getNewDamage()));
 		assertEquals(0, container.getNewDamage());
 		var expected = initial.copy();
 		CombatShields.write(expected, Channel.PHYSICS, 7, 10);
 		verify(target).setData(CombatAttachments.SHIELDS, expected);
-		verify(target).lobecorp$setShieldBlocked(true);
+		verify(target, times(1)).setData(eq(CombatAttachments.SHIELDS), any(CompoundTag.class));
 	}
 
 	@Test

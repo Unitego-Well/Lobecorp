@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.item.curio;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.egocurios.GiftItems.Gift;
 import com.google.gson.JsonParser;
@@ -29,7 +30,6 @@ import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
@@ -233,13 +233,13 @@ class CurioSpecialEffectsTest {
 			assertEquals(0, EgoCurioUtil.resourceDamage(wearer, LcDamageType.SPIRIT, 3));
 			assertEquals(3, EgoCurioUtil.resourceDamage(wearer, LcDamageType.SPIRIT, 3));
 			LcDamageUtil.setRationality(wearer, -max);
-			assertTrue(ResourceBreakUtil.state(wearer).panicBroken());
+			assertTrue(ResourceBreaks.snapshot(wearer).panicBroken());
 			LcDamageUtil.setRationality(wearer, -max + 4);
 			clearInvocations(random);
 			assertEquals(3, EgoCurioUtil.resourceDamage(wearer, LcDamageType.SPIRIT, 3));
 			verify(random, never()).nextFloat();
 			LcDamageUtil.setRationality(wearer, 0);
-			assertFalse(ResourceBreakUtil.state(wearer).panicBroken());
+			assertFalse(ResourceBreaks.snapshot(wearer).panicBroken());
 			LcDamageUtil.setTheSoul(wearer, 5);
 			assertEquals(5, EgoCurioUtil.resourceDamage(wearer, LcDamageType.THE_SOUL, 5));
 			assertEquals(0, EgoCurioUtil.resourceDamage(wearer, LcDamageType.THE_SOUL, 4));

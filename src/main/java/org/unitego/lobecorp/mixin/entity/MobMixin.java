@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.mixin.entity;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -18,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 
@@ -49,7 +49,7 @@ public abstract class MobMixin extends LivingEntity implements Targeting, Equipm
 
 	@Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$preventStunnedAttack(ServerLevel level, Entity target, CallbackInfoReturnable<Boolean> cir) {
-		if (Stun.preventsActions((Mob) (Object) this) || ResourceBreakUtil.preventsCombat((Mob) (Object) this)) {
+		if (Stun.preventsActions((Mob) (Object) this) || ResourceBreaks.preventsCombat((Mob) (Object) this)) {
 			cir.setReturnValue(false);
 		}
 	}

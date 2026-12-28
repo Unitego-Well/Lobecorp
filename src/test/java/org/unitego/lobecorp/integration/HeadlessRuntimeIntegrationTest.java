@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import java.util.UUID;
 import org.unitego.containment.Employee;
 import org.unitego.seedoflight.api.containment.GatherToolProgramsEvent;
@@ -47,7 +48,6 @@ import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
@@ -179,7 +179,7 @@ class HeadlessRuntimeIntegrationTest {
 		target.setPos(5.5, -59, 0.5);
 		assertTrue(level.addFreshEntity(target));
 		try {
-			ResourceBreakUtil.setSoulType(target, Holder.direct(new SoulType(0, -1)));
+			ResourceBreaks.setSoulType(target, Holder.direct(new SoulType(0, -1)));
 			target.getAttribute(LcAttributes.MAX_THE_SOUL).setBaseValue(20);
 			target.getAttribute(LcAttributes.THE_SOUL_VULNERABLE).setBaseValue(1);
 			LcDamageUtil.setTheSoul(target, 1);

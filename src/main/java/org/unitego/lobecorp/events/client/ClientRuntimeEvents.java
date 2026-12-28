@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events.client;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.unitego.lobecorp.config.ConductorRules;
 import org.unitego.lobecorp.network.ts.ConductorViewPayload;
@@ -64,7 +65,6 @@ import org.unitego.lobecorp.client.visual.input.PlayerInteractionControl;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.event.EntitySkillEvent;
 import org.unitego.lobecorp.event.client.ClientLeftClickAttackEvent;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 import org.unitego.seedoflight.api.control.Stun;
@@ -353,7 +353,7 @@ public class ClientRuntimeEvents {
 	@SubscribeEvent
 	public static void onInteractionKeyMapping(InputEvent.InteractionKeyMappingTriggered event) {
 		if (Minecraft.getInstance().player != null && event.isAttack()
-				&& ResourceBreakUtil.preventsCombat(Minecraft.getInstance().player)) {
+				&& ResourceBreaks.preventsCombat(Minecraft.getInstance().player)) {
 			event.setCanceled(true);
 			event.setSwingHand(false);
 			return;

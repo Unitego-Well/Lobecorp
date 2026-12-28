@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.containment;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import org.unitego.egoequipment.api.SuitSlot;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -9,7 +10,6 @@ import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
 import org.unitego.lobecorp.registry.translation.EquipmentRequirementTranslationKeys;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.equipment.EgoArmorSuitUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
 
@@ -17,7 +17,7 @@ public class SupervisorProfilePanel {
 	public static ContainmentPanel create(LocalPlayer player) {
 		var panel = ContainmentPanel.create(Component.translatable(ContainmentUiTranslationKeys.PROFILE));
 		var suit = EgoArmorSuitUtil.equipped(player).orElse(null);
-		var panic = ResourceBreakUtil.state(player).panicBroken() ? ContainmentUiTranslationKeys.PANIC_ACTIVE
+		var panic = ResourceBreaks.snapshot(player).panicBroken() ? ContainmentUiTranslationKeys.PANIC_ACTIVE
 				: ContainmentUiTranslationKeys.PANIC_CLEAR;
 		panel.replaceContent(content -> {
 			content.addChild(ContainmentPanel.label(Component.translatable(ContainmentUiTranslationKeys.PROFILE_BINDINGS,

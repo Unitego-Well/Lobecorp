@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.bench;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
@@ -18,14 +19,12 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.api.damage.ResourceBreaks;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatShields;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.seedoflight.api.combat.SoulTypes;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -100,7 +99,7 @@ public class SoulOverflowScenario implements BenchServerScenario {
 		require(target.hurtServer(level, source(target, false), 4), "Exact depletion: hit accepted");
 		near(0, LcDamageUtil.getTheSoul(target), "Exact depletion: soul reaches zero");
 		near(90, target.getHealth(), "Exact depletion: health is reduced only by the lower maximum");
-		require(ResourceBreakUtil.state(target).soulBroken(), "Exact depletion: soul depletion state entered");
+		require(ResourceBreaks.snapshot(target).soulBroken(), "Exact depletion: soul depletion state entered");
 
 		reset(target, 3);
 		target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 4));

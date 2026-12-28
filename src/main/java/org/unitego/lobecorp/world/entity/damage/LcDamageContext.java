@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.DamageFlash;
 import org.unitego.egoequipment.api.SuitSlot;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
@@ -30,7 +31,6 @@ import java.util.Map;
 public class LcDamageContext {
 	private static final float SPIRIT_HEALTH_MULTIPLIER = 0.5F;
 	private static final float SOUL_HEALTH_MULTIPLIER = 1.5F;
-	private static final double SOUL_OVERFLOW_HEALTH_RATIO = 1.0;
 	private final LcDamageType color;
 	private final boolean implicitPhysics;
 	private final boolean untypedShield;
@@ -66,14 +66,6 @@ public class LcDamageContext {
 
 	private static float finiteDamage(double amount) {
 		return (float) Math.min(amount, Float.MAX_VALUE);
-	}
-
-	protected static float convertSoulOverflow(float overflow, float maxSoul, float maxHealth) {
-		if (!(overflow > 0) || !Float.isFinite(maxSoul) || maxSoul <= 0 || !Float.isFinite(maxHealth) || maxHealth <= 0) {
-			return 0;
-		}
-
-		return finiteDamage((double) overflow / maxSoul * SOUL_OVERFLOW_HEALTH_RATIO * maxHealth);
 	}
 
 	public LcDamageType color() {
@@ -254,7 +246,7 @@ public class LcDamageContext {
 		}
 
 		var result = LcDamageUtil.applySoulDamage(entity, source, pendingAmount, this);
-		float compensation = convertSoulOverflow(result.overflow(), LcDamageUtil.getMaxTheSoul(entity), entity.getMaxHealth());
+		float compensation = CombatResources.compensation(result.overflow(), LcDamageUtil.getMaxTheSoul(entity), entity.getMaxHealth());
 		boolean paysCompensation = compensation > 0 && entity.isAlive() && !entity.isRemoved() && entity.level() == level;
 		DamageParticles.soulHit(entity, source, healthLoss, result.change(),
 				!recoveringResource && result.requested() >= 0 && !paysCompensation);

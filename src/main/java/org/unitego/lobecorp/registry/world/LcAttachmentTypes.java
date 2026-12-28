@@ -14,8 +14,6 @@ import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.seedoflight.api.combat.CombatMemory;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
-import org.unitego.seedoflight.api.combat.ResourceBreakState;
-import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 import org.unitego.seedoflight.api.combat.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
@@ -67,15 +65,6 @@ public interface LcAttachmentTypes {
 
 	/// 当前精神与灵魂值持久化并沿用 Neo 附件同步，死亡重生不复制，其他正常复制沿用附件机制。
 	DeferredHolder<AttachmentType<?>, AttachmentType<Balances>> LC_RESOURCES = CombatAttachments.RESOURCES;
-
-	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceBreakState>> RESOURCE_BREAK = register(
-			"resource_break", () -> AttachmentType.builder(() -> ResourceBreakState.EMPTY)
-					.serialize(ResourceBreakState.CODEC.fieldOf("state"))
-					.sync(ResourceBreakState.STREAM_CODEC).build());
-
-	DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecoveryState>> RESOURCE_RECOVERY = register(
-			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new)
-					.serialize(ResourceRecoveryState.CODEC.fieldOf("soul_depleted_until")).build());
 
 	/// Level 中不持久化的服务端判断框和客户端调试镜像。
 	DeferredHolder<AttachmentType<?>, AttachmentType<HitboxLevelData>> HITBOX_LEVEL_DATA =

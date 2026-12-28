@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.seedoflight.api.combat.CombatShields;
+import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
+import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
+import org.unitego.seedoflight.api.combat.CombatResources;
 import org.unitego.seedoflight.api.combat.DamageFlash;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -79,8 +84,19 @@ public class LivingEntityEvents {
 	@SubscribeEvent
 	public static void onResourceChange(LivingResourceChangeEvent event) {
 		DamageParticles.onResourceChanged(event);
-		ResourceRecoveryUtil.changed(event);
-		ResourceBreakUtil.changed(event);
+		var entity = event.getEntity();
+		if (!entity.level().isClientSide()) {
+			var resource = event.getDamageType() == LcDamageType.SPIRIT ? Resource.SPIRIT : Resource.SOUL;
+			if (event.getNewValue() < event.getOldValue()) {
+				if (event.getSource() == null) {
+					CombatResources.pauseRecovery(entity, resource);
+				} else {
+					CombatResources.pauseRecovery(entity);
+				}
+			}
+			var context = LcDamageUtil.context(entity.lobecorp$getDamageContainer());
+			ResourceBreaks.changed(entity, resource, context != null && context.ownsSoulEvent(event) ? context::addHealthLoss : null);
+		}
 		EgoCurioUtil.resourceChanged(event);
 		EgoWeaponEventUtil.resourceChanged(event);
 		if (event.getSource() != null && event.getNewValue() < event.getOldValue()
@@ -113,8 +129,6 @@ public class LivingEntityEvents {
 			}
 			EgoWeaponUtil.tick(livingEntity);
 			LcDamageUtil.refreshResources(livingEntity);
-			ResourceRecoveryUtil.tick(livingEntity);
-			ResourceBreakUtil.tick(livingEntity);
 			IEntitySkillAccess access = IEntitySkillAccess.get(livingEntity);
 
 			if (access != null) {
@@ -148,8 +162,8 @@ public class LivingEntityEvents {
 		boolean compensation = event.getSource().is(LcDamageTypes.SOUL_COMPENSATION);
 		float healthDamage = compensation && context != null ? context.healthLoss() : event.getHealthDamage();
 		CombatEvents.onDamagePost(event);
-		if (healthDamage > 0) {
-			ResourceRecoveryUtil.onDamage(event.getEntity());
+		if (compensation && event.getHealthDamage() == 0 && healthDamage > 0) {
+			CombatResources.pauseRecovery(event.getEntity());
 		}
 
 		if (!compensation) {
@@ -189,6 +203,9 @@ public class LivingEntityEvents {
 
 	@SubscribeEvent
 	public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+		if (event.isCanceled() || CombatShields.resolved(event) || !LcDamageUtil.ownsIncoming(event)) {
+			return;
+		}
 		if (event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
 			LcDamageUtil.incoming(event);
 			return;
@@ -196,19 +213,22 @@ public class LivingEntityEvents {
 
 		LivingEntity entity = event.getEntity();
 		if (event.getSource().getEntity() instanceof LivingEntity attacker && attacker != entity
-				&& ResourceBreakUtil.preventsCombat(attacker)
+				&& ResourceBreaks.preventsCombat(attacker)
 				&& (event.getSource().getDirectEntity() == attacker || event.getSource().getDirectEntity() instanceof Projectile)) {
 			event.setCanceled(true);
 			return;
 		}
 		EgoWeaponEventUtil.incoming(event);
+		if (event.isCanceled()) {
+			return;
+		}
 		if (HordeParticipant.isEvent(entity) && HordeParticipant.get(entity).fading()) {
 			event.setCanceled(true);
 			return;
 		}
 		float multiplier = (float) entity.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER);
 		if (event.getSource().getEntity() instanceof LivingEntity attacker) {
-			multiplier *= ResourceBreakUtil.outgoingMultiplier(attacker);
+			multiplier *= ResourceBreaks.outgoing(attacker);
 		}
 		event.setAmount(event.getAmount() * multiplier);
 		CombatEvents.onIncomingDamage(event);

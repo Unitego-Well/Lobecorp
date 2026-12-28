@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.bench;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -11,7 +12,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.api.damage.ResourceBreaks;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatShields;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
@@ -19,7 +19,6 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.seedoflight.api.combat.SoulTypes;
 import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -70,7 +69,7 @@ public class SoulRecoveryChecks {
 		bossUnderFire = spawn(level, EntityType.WITHER);
 		require(!EntityUtil.isBoss(ordinary) && EntityUtil.isBoss(boss) && EntityUtil.isBoss(bossUnderFire),
 				"Regular mobs and bosses are classified by actual tags");
-		require(ResourceBreakUtil.state(boss).soulType().orElseThrow().value() == SoulTypes.FRACTURED_ECHO.get(),
+		require(ResourceBreaks.snapshot(boss).soulType().orElseThrow().value() == SoulTypes.FRACTURED_ECHO.get(),
 				"Bosses receive Echo by default");
 
 		LcDamageUtil.setTheSoul(ordinary, 80);
@@ -122,7 +121,7 @@ public class SoulRecoveryChecks {
 				near(1.05F, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER),
 						"Echo: the 5% damage vulnerability persists after partial soul recovery");
 				LcDamageUtil.setTheSoul(ordinary, 80);
-				require(!ResourceBreakUtil.state(ordinary).soulBroken(), "Echo: full soul recovery clears depletion");
+				require(!ResourceBreaks.snapshot(ordinary).soulBroken(), "Echo: full soul recovery clears depletion");
 				near(1, (float) ordinary.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER), "Echo: full soul recovery removes damage vulnerability");
 			}
 			case DEPLETION_DELAY + 4 -> {

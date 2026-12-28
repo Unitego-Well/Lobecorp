@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.mixin.entity;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -31,7 +32,6 @@ import org.unitego.lobecorp.api.ILivingEntityExpand;
 import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.MultiDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.seedoflight.api.control.Stun;
@@ -225,7 +225,7 @@ public abstract class LivingEntityMixin extends Entity implements Attackable, Wa
 	@Inject(method = "stabAttack", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$preventStunnedStabAttack(EquipmentSlot weaponSlot, Entity target, float baseDamage,
 	                                               boolean dealsDamage, boolean dealsKnockback, boolean dismounts, CallbackInfoReturnable<Boolean> cir) {
-		if (Stun.preventsActions(lobecorp$getLivingEntity()) || ResourceBreakUtil.preventsCombat(lobecorp$getLivingEntity())) {
+		if (Stun.preventsActions(lobecorp$getLivingEntity()) || ResourceBreaks.preventsCombat(lobecorp$getLivingEntity())) {
 			cir.setReturnValue(false);
 		}
 	}

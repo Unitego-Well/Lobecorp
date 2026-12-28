@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
 import net.minecraft.world.InteractionHand;
 
@@ -20,7 +21,6 @@ import org.unitego.lobecorp.api.item.ItemHands;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.seedoflight.api.control.Stun;
@@ -46,7 +46,7 @@ public class MobEffectEvents {
 
 	@SubscribeEvent
 	public static void onAttackEntity(AttackEntityEvent event) {
-		if (Stun.preventsActions(event.getEntity()) || ResourceBreakUtil.preventsCombat(event.getEntity())) {
+		if (Stun.preventsActions(event.getEntity()) || ResourceBreaks.preventsCombat(event.getEntity())) {
 			event.setCanceled(true);
 		}
 
@@ -74,7 +74,7 @@ public class MobEffectEvents {
 
 	@SubscribeEvent
 	public static void onItemUseStart(LivingEntityUseItemEvent.Start event) {
-		if (ResourceBreakUtil.preventsCombat(event.getEntity()) && event.getItem().getItem() instanceof ProjectileWeaponItem) {
+		if (ResourceBreaks.preventsCombat(event.getEntity()) && event.getItem().getItem() instanceof ProjectileWeaponItem) {
 			event.setCanceled(true);
 		}
 

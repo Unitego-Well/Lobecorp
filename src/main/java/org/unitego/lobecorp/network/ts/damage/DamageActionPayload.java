@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network.ts.damage;
 
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,7 +11,6 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.network.ts.IToServerPayload;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
 import org.unitego.lobecorp.util.entity.damage.ContinuousDamageUtil;
-import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.seedoflight.api.control.Stun;
 
@@ -35,7 +35,7 @@ public record DamageActionPayload(Identifier action, String detail, int units) i
 		}
 
 		if (player.isAlive() && action.equals(DamageActions.ATTACK.getId()) && detail.isEmpty()
-				&& !Stun.preventsActions(player) && !ResourceBreakUtil.preventsCombat(player)) {
+				&& !Stun.preventsActions(player) && !ResourceBreaks.preventsCombat(player)) {
 			MeleeControlUtil.startNativeSwing(player);
 		}
 	}

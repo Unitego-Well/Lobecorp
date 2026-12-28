@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.util.entity.damage;
 
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.seedoflight.api.combat.CombatShields;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
@@ -221,6 +222,12 @@ public class LcDamageUtil {
 		return container == null ? null : ((ILcDamageContainer) container).lobecorp$getDamageContext();
 	}
 
+	public static boolean ownsIncoming(LivingIncomingDamageEvent event) {
+		var source = event.getSource();
+		return source.is(LcDamageTypes.SOUL_COMPENSATION) || LcDamageType.resolve(source) != null
+				|| event.getEntity().level() instanceof ServerLevel && EgoWeaponEventUtil.isNativeCandidate(source);
+	}
+
 	public static void incoming(LivingIncomingDamageEvent event) {
 		if (event.isCanceled()) {
 			return;
@@ -265,7 +272,10 @@ public class LcDamageUtil {
 		}
 
 		var context = context(container);
-		float remaining = context == null || !context.isPrepared()
+		if (context == null) {
+			return damage;
+		}
+		float remaining = !context.isPrepared()
 				? LcShieldUtil.absorbUntyped(entity, Math.max(0, damage))
 				: context.combineHealth(entity, damage);
 		container.setNewDamage(remaining);

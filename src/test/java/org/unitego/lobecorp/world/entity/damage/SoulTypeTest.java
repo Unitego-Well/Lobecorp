@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.entity.damage;
 
+import org.unitego.seedoflight.api.combat.SoulType;
+import org.unitego.seedoflight.api.combat.ResourceBreakState;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;

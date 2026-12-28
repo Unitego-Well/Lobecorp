@@ -55,8 +55,6 @@ public class Lobecorp {
 
 		ContinuousDamageTypes.init(iEventBus);
 		DamageActions.init(iEventBus);
-		PanicTypes.init(iEventBus);
-		SoulTypes.init(iEventBus);
 		LcAttachmentTypes.init(iEventBus);
 		CombatResources.bind(new ResourceLifecycle());
 		VirtualEntityTypes.init(iEventBus);

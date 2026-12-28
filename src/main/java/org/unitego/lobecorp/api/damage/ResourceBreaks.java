@@ -3,9 +3,9 @@ package org.unitego.lobecorp.api.damage;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
-import org.unitego.lobecorp.world.entity.damage.PanicType;
-import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
-import org.unitego.lobecorp.world.entity.damage.SoulType;
+import org.unitego.seedoflight.api.combat.PanicType;
+import org.unitego.seedoflight.api.combat.ResourceBreakState;
+import org.unitego.seedoflight.api.combat.SoulType;
 
 public class ResourceBreaks {
 	public static void setPanicType(LivingEntity entity, Holder<PanicType> type) {

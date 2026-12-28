@@ -16,7 +16,7 @@ import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatShields;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.registry.world.entity.SoulTypes;
+import org.unitego.seedoflight.api.combat.SoulTypes;
 import org.unitego.lobecorp.util.entity.EntityUtil;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;

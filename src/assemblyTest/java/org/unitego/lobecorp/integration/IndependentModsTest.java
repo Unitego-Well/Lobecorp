@@ -58,6 +58,14 @@ import static org.mockito.Mockito.*;
 class IndependentModsTest {
 
 	@Test
+	void depletionRegistriesBelongToSeedOfLight() {
+		for (var path : List.of("panic_type", "soul_type")) {
+			assertTrue(BuiltInRegistries.REGISTRY.containsKey(Identifier.fromNamespaceAndPath("seed_of_light", path)));
+			assertFalse(BuiltInRegistries.REGISTRY.containsKey(Lobecorp.id(path)));
+		}
+	}
+
+	@Test
 	void dangerAndCombatMemoryAreSharedAcrossTheAssembly() {
 		assertSame(CombatAttachments.COMBAT_MEMORY, LcAttachmentTypes.COMBAT_MEMORY);
 		assertSame(EquipmentComponents.DANGER_LEVEL, LcDataComponents.DANGER_LEVEL);

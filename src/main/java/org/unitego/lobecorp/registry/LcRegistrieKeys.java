@@ -5,8 +5,6 @@ import net.minecraft.resources.ResourceKey;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.encounter.EncounterDefinition;
-import org.unitego.lobecorp.world.entity.damage.PanicType;
-import org.unitego.lobecorp.world.entity.damage.SoulType;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageType;
 import org.unitego.lobecorp.world.entity.damage.continuous.DamageActionType;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
@@ -15,8 +13,6 @@ import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
 
 public interface LcRegistrieKeys {
-	ResourceKey<Registry<PanicType>> PANIC_TYPE = ResourceKey.createRegistryKey(Lobecorp.id("panic_type"));
-	ResourceKey<Registry<SoulType>> SOUL_TYPE = ResourceKey.createRegistryKey(Lobecorp.id("soul_type"));
 	ResourceKey<Registry<ISkillEffect>> SKILL_EFFECT =
 			ResourceKey.createRegistryKey(Lobecorp.id("skill_effect"));
 	ResourceKey<Registry<VirtualEntityType<?>>> VIRTUAL_ENTITY_TYPE =

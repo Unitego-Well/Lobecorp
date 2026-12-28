@@ -83,7 +83,7 @@ import org.unitego.lobecorp.world.containment.room.ObservationWindowBlock;
 import org.unitego.lobecorp.world.containment.room.QliphothSuppressorBlock;
 import org.unitego.lobecorp.world.containment.work.PlayerWorkerProfile;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
-import org.unitego.lobecorp.world.entity.damage.SoulType;
+import org.unitego.seedoflight.api.combat.SoulType;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 

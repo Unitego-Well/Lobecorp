@@ -19,7 +19,7 @@ import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.lobecorp.world.entity.combat.CombatMemory;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
-import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
+import org.unitego.seedoflight.api.combat.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
 import org.unitego.seedoflight.api.combat.EntitySkillCooldownClock;

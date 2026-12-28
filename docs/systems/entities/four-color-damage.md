@@ -17,14 +17,14 @@
 
 ## 2026-11-15 恐慌与灵魂类型
 
-`LcRegistries.PANIC_TYPE` 与 `LcRegistries.SOUL_TYPE` 是同步 ID 的 NeoForge 常规注册表，键分别为 `lobecorp:panic_type`、`lobecorp:soul_type`，不是枚举或数据包注册表。声明入口为 `registry.world.entity.PanicTypes`、`SoulTypes`，实体可通过 `api.damage.ResourceBreaks` 显式分配类型。未显式分配的生物在入场时按首领、怪物、其他实体的优先级分别默认采用躁动／残响、萎缩／终幕、失神／终幕；已有显式分配不覆盖。首领识别使用 `c:bosses` 和 `lobecorp:boss` 实体类型标签，后者默认包含女皇，数据包可扩展。
+`ResourceBreaks.PANIC_TYPE` 与 `ResourceBreaks.SOUL_TYPE` 是同步 ID 的 NeoForge 常规注册表，键分别为 `seed_of_light:panic_type`、`seed_of_light:soul_type`，不是枚举或数据包注册表。声明入口为 `org.unitego.seedoflight.api.combat.PanicTypes`、`SoulTypes`，实体可通过 `api.damage.ResourceBreaks` 显式分配类型。未显式分配的生物在入场时按首领、怪物、其他实体的优先级分别默认采用躁动／残响、萎缩／终幕、失神／终幕；已有显式分配不覆盖。首领识别使用 `c:bosses` 和 `lobecorp:boss` 实体类型标签，后者默认包含女皇，数据包可扩展。
 
 灵魂内置条目：
 
 | 注册 ID | 名称 | 当前灵魂损失比例对应的生命上限削减比例 | 灵魂归零时 |
 |---|---|---|---|
-| `lobecorp:final_curtain` | 终幕 | `(1 − 当前灵魂值 / 最大灵魂值) × 0.1` | 耗尽期间全伤害承伤 +10% |
-| `lobecorp:fractured_echo` | 残响 | `(1 − 当前灵魂值 / 最大灵魂值) × 0.5` | 耗尽期间全伤害承伤 +5% 并维持原版虚弱 I |
+| `seed_of_light:final_curtain` | 终幕 | `(1 − 当前灵魂值 / 最大灵魂值) × 0.1` | 耗尽期间全伤害承伤 +10% |
+| `seed_of_light:fractured_echo` | 残响 | `(1 − 当前灵魂值 / 最大灵魂值) × 0.5` | 耗尽期间全伤害承伤 +5% 并维持原版虚弱 I |
 
 类型与耗尽标记存于 `RESOURCE_BREAK` 附件，持久化并同步，死亡重生不复制。理智范围为负上限至正上限：低于零进入低落，达到负上限进入恐慌，恐慌后恢复至零才解除；部分恢复仍保留恐慌。灵魂仍在零至上限之间，归零时标记耗尽，恢复至上限才解除。上限变化时保留理智的正负比例；耗尽期间不能通过替换已分配类型来绕过恢复条件。玩家理智条使用双倍量程、中央零点刻度，Jade 使用实际带符号数值。
 
@@ -32,7 +32,7 @@
 
 最大灵魂值 20、未受本惩罚影响的生命上限 100 时，灵魂剩余 10 点，终幕生命上限为 95，残响为 75；恢复到 15 点后分别为 97.5、87.5。结果只取决于当前比例，不受此前扣值次数影响。
 
-`SoulType.healthPenaltyRatio` 计算当前削减比例，通过同一个 `lobecorp:soul_fracture_health` 临时最大生命倍率修饰器应用，操作为 `ADD_MULTIPLIED_TOTAL`、修饰量为负削减比例；改变比例时更新同 ID，不新增叠加项。最终有效上限仍受原版属性范围限制。上限降低时将当前生命限制到新上限，恢复上限不自动补血。归零的虚弱用两刻短效持续维持，满恢复后停止维持并在至多两刻内自然结束，保留其他来源的虚弱效果。
+`SoulType.healthPenaltyRatio` 计算当前削减比例，通过同一个 `seed_of_light:soul_fracture_health` 临时最大生命倍率修饰器应用，操作为 `ADD_MULTIPLIED_TOTAL`、修饰量为负削减比例；改变比例时更新同 ID，不新增叠加项。最终有效上限仍受原版属性范围限制。上限降低时将当前生命限制到新上限，恢复上限不自动补血。归零的虚弱用两刻短效持续维持，满恢复后停止维持并在至多两刻内自然结束，保留其他来源的虚弱效果。
 
 沿用 `ResourceBreakState.soulHealthPenaltyRatio` 存储与同步当前派生比例，不再作为历史累计输入；资源变化或实体更新时依据当前值重算，旧存档的累计数值会被当前比例替代。卸载重载后重建同 ID 的临时修饰器，数据字段与网络格式保持现状。
 

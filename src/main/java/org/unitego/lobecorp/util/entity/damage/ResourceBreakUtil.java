@@ -11,24 +11,24 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.seedoflight.api.combat.ResourceBreaks;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
-import org.unitego.lobecorp.registry.world.entity.PanicTypes;
-import org.unitego.lobecorp.registry.world.entity.SoulTypes;
+import org.unitego.seedoflight.api.combat.PanicTypes;
+import org.unitego.seedoflight.api.combat.SoulTypes;
 import org.unitego.lobecorp.util.entity.EntityUtil;
-import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
+import org.unitego.seedoflight.api.combat.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
-import org.unitego.lobecorp.world.entity.damage.PanicType;
-import org.unitego.lobecorp.world.entity.damage.SoulType;
+import org.unitego.seedoflight.api.combat.PanicType;
+import org.unitego.seedoflight.api.combat.SoulType;
 
 import java.util.Optional;
 
 public class ResourceBreakUtil {
-	private static final Identifier SOUL_HEALTH_PENALTY = Lobecorp.id("soul_fracture_health");
-	private static final Identifier SOUL_DAMAGE_VULNERABILITY = Lobecorp.id("soul_fracture_damage_taken");
+	private static final Identifier SOUL_HEALTH_PENALTY = ResourceBreaks.HEALTH;
+	private static final Identifier SOUL_DAMAGE_VULNERABILITY = ResourceBreaks.VULNERABILITY;
 	private static final int WEAKNESS_REFRESH_TICKS = 2;
 
 	public static ResourceBreakState state(LivingEntity entity) {
@@ -58,7 +58,7 @@ public class ResourceBreakUtil {
 				? PanicTypes.ATROPHIED : PanicTypes.PANIC;
 		Holder<SoulType> soul = boss ? SoulTypes.FRACTURED_ECHO : SoulTypes.FINAL_CURTAIN;
 		var previousPanic = old.panicType().filter(holder -> holder.isBound()
-				|| holder.unwrapKey().filter(key -> !key.identifier().getNamespace().equals(Lobecorp.NAMESPACE)).isPresent());
+				|| holder.unwrapKey().filter(key -> !key.identifier().getNamespace().equals(ResourceBreaks.PANIC_TYPE.identifier().getNamespace())).isPresent());
 		var next = new ResourceBreakState(previousPanic.isPresent() ? previousPanic : Optional.of(panic),
 				old.soulType().isPresent() ? old.soulType() : Optional.of(soul), old.panicBroken(), old.soulBroken(),
 				old.soulHealthPenaltyRatio());

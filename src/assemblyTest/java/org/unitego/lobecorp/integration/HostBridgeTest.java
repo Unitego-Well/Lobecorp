@@ -16,9 +16,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,9 @@ import org.unitego.seedoflight.api.combat.PanicTypes;
 import org.unitego.seedoflight.api.combat.ResourceBreaks;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -149,6 +153,43 @@ class HostBridgeTest {
 			assertNull(LcDamageUtil.context(resolved.getContainer()));
 			var compensation = LcDamageTypes.source(server.overworld(), LcDamageTypes.SOUL_COMPENSATION, actor, actor);
 			assertEquals(10, post(target, compensation).getAmount());
+		}
+	}
+
+	@Test
+	void overflowPreservesDirectAndCausingEntitiesOnce() throws Exception {
+		try (var server = start()) {
+			var level = server.overworld();
+			server.loadTickingChunk(new BlockPos(8, 180, 8));
+			var target = spawn(level, EntityType.VILLAGER);
+			var actor = server.createDamageablePlayer("SoulOrigin");
+			var arrow = Objects.requireNonNull(EntityType.ARROW.create(level, EntitySpawnReason.COMMAND));
+			var source = new DamageSource(level.damageSources().generic().typeHolder(), arrow, actor);
+			source.lobecorp$setLcDamageType(LcDamageType.THE_SOUL);
+			Objects.requireNonNull(target.getAttribute(CombatAttributes.MAX_SOUL)).setBaseValue(20);
+			Objects.requireNonNull(target.getAttribute(CombatAttributes.SOUL)).setBaseValue(1);
+			LcDamageUtil.setTheSoul(target, 1);
+			var events = new ArrayList<LivingDamageEvent.Post>();
+			Consumer<LivingDamageEvent.Post> observer = event -> {
+				if (event.getEntity() == target) {
+					events.add(event);
+				}
+			};
+			NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, observer);
+			try {
+				assertTrue(target.hurtServer(level, source, 3));
+				assertEquals(2, events.size());
+				assertSame(source, events.getFirst().getSource());
+				var compensation = events.getLast().getSource();
+				assertTrue(compensation.is(LcDamageTypes.SOUL_COMPENSATION));
+				assertSame(arrow, compensation.getDirectEntity());
+				assertSame(actor, compensation.getEntity());
+				assertEquals(0, LcDamageUtil.getTheSoul(target));
+				assertEquals(target.getMaxHealth() / 10, events.getLast().getHealthDamage(), 0.001);
+			} finally {
+				NeoForge.EVENT_BUS.unregister(observer);
+				target.discard();
+			}
 		}
 	}
 

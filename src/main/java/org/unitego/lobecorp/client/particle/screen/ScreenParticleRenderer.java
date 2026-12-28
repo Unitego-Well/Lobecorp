@@ -3,7 +3,7 @@ package org.unitego.lobecorp.client.particle.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import org.unitego.lobecorp.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;

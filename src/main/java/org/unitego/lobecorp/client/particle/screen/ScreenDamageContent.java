@@ -1,7 +1,7 @@
 package org.unitego.lobecorp.client.particle.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.unitego.lobecorp.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;

@@ -18,7 +18,7 @@ import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.Queen
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.client.item.tooltip.ItemTooltipKeyMappings;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
-import org.unitego.lobecorp.client.visual.text.TextShaderRegistry;
+import org.unitego.seedoflight.client.visual.text.TextShaderRegistry;
 import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
@@ -129,7 +129,8 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void onAddClientReloadListeners(AddClientReloadListenersEvent event) {
-		TextShaderRegistry.registerReload(event);
+		TextShaderRegistry.registerSurfaceLayer(Lobecorp.id("cinematic_dissolve"),
+				Lobecorp.id("shaders/text/cinematic_dissolve.glsl"), 0, 0.28F);
 		QueenCalloutPlayback.registerReload(event);
 		ScreenParticleRegistration.registerReload(event);
 		PhotonEffectResourceRegistration.registerReload(event);

@@ -1,14 +1,18 @@
 package org.unitego.lobecorp.text;
 
+import org.unitego.seedoflight.api.text.ITextEffectStyle;
+import org.unitego.seedoflight.api.text.TextEffect;
+import org.unitego.seedoflight.api.text.TextEffects;
+import org.unitego.seedoflight.api.text.TextLayer;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.client.visual.text.GlyphLayers;
+import org.unitego.seedoflight.client.visual.text.GlyphLayers;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.client.visual.text.MaterialGlyph;
+import org.unitego.seedoflight.client.visual.text.MaterialGlyph;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

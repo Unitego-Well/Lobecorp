@@ -19,8 +19,10 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.MaterialGlyph;
 import org.unitego.lobecorp.client.particle.screen.ScreenTextContent;
-import org.unitego.lobecorp.text.TextLayer;
+import org.unitego.seedoflight.api.text.TextLayer;
 
 import java.util.ArrayList;
 import java.util.List;

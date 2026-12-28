@@ -23,8 +23,8 @@ import org.unitego.lobecorp.client.window.SubWindowManager;
 import org.unitego.lobecorp.config.client.ClientConfig;
 import org.unitego.lobecorp.config.client.QueenCalloutPlacement;
 import org.unitego.seedoflight.client.particle.text.TextParticleRegistration;
-import org.unitego.lobecorp.text.TextEffects;
-import org.unitego.lobecorp.text.TextLayer;
+import org.unitego.seedoflight.api.text.TextEffects;
+import org.unitego.seedoflight.api.text.TextLayer;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
@@ -107,7 +107,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 		});
 		event.addDependency(TextParticleRegistration.RELOAD_ID, reload);
 		event.addDependency(VanillaClientListeners.SHADERS, reload);
-		event.addDependency(Lobecorp.id("text_shader_stack"), reload);
+		event.addDependency(org.unitego.seedoflight.SeedOfLight.id("text_shader_stack"), reload);
 	}
 
 	public static void play(Player player, int entityId, int poolId) {

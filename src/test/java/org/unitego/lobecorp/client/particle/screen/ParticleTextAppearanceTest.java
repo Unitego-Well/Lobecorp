@@ -2,12 +2,12 @@ package org.unitego.lobecorp.client.particle.screen;
 
 import java.util.List;
 import net.minecraft.network.chat.Style;
-import org.unitego.lobecorp.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.client.particle.text.ParticleTextStyle;
-import org.unitego.lobecorp.text.ITextEffectStyle;
-import org.unitego.lobecorp.text.TextEffect;
-import org.unitego.lobecorp.text.TextLayer;
+import org.unitego.seedoflight.client.particle.text.ParticleTextStyle;
+import org.unitego.seedoflight.api.text.ITextEffectStyle;
+import org.unitego.seedoflight.api.text.TextEffect;
+import org.unitego.seedoflight.api.text.TextLayer;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ParticleTextAppearanceTest {

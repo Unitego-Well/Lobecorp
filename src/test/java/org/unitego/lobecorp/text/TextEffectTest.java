@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.text;
 
+import org.unitego.seedoflight.api.text.ITextEffectStyle;
+import org.unitego.seedoflight.api.text.TextEffect;
+import org.unitego.seedoflight.api.text.TextEffects;
+import org.unitego.seedoflight.api.text.TextLayer;
+import org.unitego.seedoflight.api.text.TextBlend;
 import com.mojang.serialization.JsonOps;
 import com.google.gson.JsonParser;
 import io.netty.buffer.Unpooled;
@@ -16,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TextEffectTest {
 	@Test void shaderStackCodecPreservesOrderStrengthAndLegacyDefaults() {
-		var old = TextLayer.SHADER.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"shader\":\"lobecorp:scanline\"}")).getOrThrow();
+		var old = TextLayer.SHADER.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"shader\":\"seed_of_light:scanline\"}")).getOrThrow();
 		assertEquals(TextBlend.REPLACE, old.blend());
 		assertEquals(1F, old.strength());
 		var stack = List.<TextLayer>of(old, new TextLayer.Shader(old.id(), 1, TextBlend.NORMAL, 0.5F));
@@ -26,7 +31,7 @@ class TextEffectTest {
 	}
 	@Test
 	void materialLayersSurviveNetworkAndKeepSourceText() {
-		var shader = new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 3);
+		var shader = new TextLayer.Shader(Identifier.parse("seed_of_light:scanline"), 3);
 		var text = TextEffects.layers(Component.literal("密 文"), TextEffect.MASK, new TextLayer.Outline(0x58cff5), shader);
 		var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
 		try {

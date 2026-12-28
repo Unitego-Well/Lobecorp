@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.client.visual.text;
 
+import org.unitego.seedoflight.client.visual.text.GlyphAttribute;
+import org.unitego.seedoflight.client.visual.text.GlyphAttributeSink;
+import org.unitego.seedoflight.client.visual.text.GlyphFrame;
+import org.unitego.seedoflight.client.visual.text.GlyphVertices;
+import org.unitego.seedoflight.client.visual.text.TextShaderComposer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -22,8 +27,8 @@ import org.joml.Matrix4f;
 import net.minecraft.client.gui.font.TextRenderable;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import static org.mockito.Mockito.*;
-import org.unitego.lobecorp.text.TextBlend;
-import org.unitego.lobecorp.text.TextLayer;
+import org.unitego.seedoflight.api.text.TextBlend;
+import org.unitego.seedoflight.api.text.TextLayer;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GlyphGpuProgramTest {
@@ -60,8 +65,8 @@ class GlyphGpuProgramTest {
 		assertNotEquals(0L, window);
 		try {
 			GLFW.glfwMakeContextCurrent(window); GL.createCapabilities();
-			String root = "/assets/lobecorp/shaders/";
-			var stack = List.of(new TextLayer.Shader(Identifier.parse("lobecorp:gradient"), 0, TextBlend.SCREEN, 0.8F));
+			String root = "/assets/seed_of_light/shaders/";
+			var stack = List.of(new TextLayer.Shader(Identifier.parse("seed_of_light:gradient"), 0, TextBlend.SCREEN, 0.8F));
 			var body = resource(root + "text/gradient.glsl");
 			var fragment = TextShaderComposer.compose(resource(root + "core/text_stack.fsh"), stack, id -> body);
 			var wave = resource(root + "text/wave.glsl");
@@ -80,7 +85,7 @@ class GlyphGpuProgramTest {
 	private static void checkAtlasPixels(String root) throws IOException {
 		int program = GL33C.glCreateProgram();
 		int vertex = compile(GL33C.GL_VERTEX_SHADER, resource(root + "core/text_stack.vsh"), "#define LC_OUTLINE 255");
-		var dissolve = resource(root + "text/cinematic_dissolve.glsl");
+		var dissolve = resource("/assets/lobecorp/shaders/text/cinematic_dissolve.glsl");
 		var fragmentSource = TextShaderComposer.surface(resource(root + "core/text_stack.fsh"), List.of(new TextLayer.Shader(Identifier.parse("lobecorp:cinematic_dissolve"), 0)), id -> dissolve);
 		int fragment = compile(GL33C.GL_FRAGMENT_SHADER, fragmentSource, "#define LC_OUTLINE 255");
 		GL33C.glAttachShader(program, vertex); GL33C.glAttachShader(program, fragment); GL33C.glLinkProgram(program);

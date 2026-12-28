@@ -6,7 +6,7 @@ import com.mojang.blaze3d.opengl.GlRenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import org.spongepowered.asm.mixin.Mixin;
 import org.unitego.lobecorp.client.render.IrisRenderBridge;
-import org.unitego.lobecorp.client.visual.text.WorldGlyphPrograms;
+import org.unitego.seedoflight.client.visual.text.WorldGlyphPrograms;
 
 @Mixin(targets = "com.mojang.blaze3d.opengl.GlDevice")
 abstract class WorldGlyphProgramMixin {

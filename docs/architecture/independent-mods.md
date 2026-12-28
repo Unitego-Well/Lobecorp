@@ -145,7 +145,7 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 
 光之种的空间、碰撞、动画和群体算法从第 60 阶段起由 Lib 正式源码维护。整合端通过正式接口调用已迁移的能力。`java tools/MigrationAudit.java` 检查[功能归属](migration-matrix.md)、独立源码导入与旧生成目录残留。在联调仓执行 `java -cp <Gson-JAR> tools/VerifyModExports.java`，用 JDK 25、Gson 2.13.2 在 `build/mod-exports-*` 重跑历史资源导出，检查目标缺项、内容偏差和重复归属。只对 JSON、GLSL 和 mcmeta 忽略 CRLF 差异；不写兄弟仓，不删除额外资源。
 
-[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。光之种、异想体、装备和收容自有的新增译文分别维护在各仓的 `src/lang/<locale>.properties`，导出时按键名排序追加，遇到与整合来源重复的键会报错。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 61 套整甲尚缺图标。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
+[资源拆分工具](../../tools/ExportModResources.java)以原工程已经生成的目录、模型、标签及语言文件和现有 GeckoLib 素材为输入。光之种、异想体、装备、饰品和收容自有的新增译文分别维护在各仓的 `src/lang/<locale>.properties`，导出时按键名排序追加，遇到与整合来源重复的键会报错。属性修饰符使用 `attribute.modifier.<命名空间>.<路径>`，路径中的斜杠转为点，例如 `lobecorp:virtue/justice` 对应 `attribute.modifier.lobecorp.virtue.justice`。迁移整甲时同步核对 `attribute.modifier.lobecorp.<名称>_suit_bonus` 与当前修饰符 ID。使用 JDK 25、Gson 2.13.2 运行 `java -cp <Gson-JAR> tools/ExportModResources.java build/<新目录>`，只写全新目录，再审核并按仓库归属同步。保留 9 件武器的手持显示配置、两套整甲和四件饰品的穿戴素材。28 件武器、60 件饰品和 61 套整甲尚缺图标。导出保留原始模型路径并列出缺图，补齐源图后重新导出。字节比对只验证导出一致性，源图是否齐全还需核对缺图清单。
 
 独立运行不等于旧工程玩法等价。单选实现 `CommandSkills` 的成员时在指挥家右侧显示技能；女皇接入三阶段技能决策和台词，见[实体技能](../systems/entities/entity-skills.md#独立模组技能边界)。收容已独立提供[档案挑战与融毁考验](../systems/encounters/containment.md#独立设施挑战)。现行门体、报警、休眠与复活状态按身份恢复，转移中的标本只接回原实体。野生槽和卵壳按原身份核验。合装时保留原事件账本和专属整合演出。
 

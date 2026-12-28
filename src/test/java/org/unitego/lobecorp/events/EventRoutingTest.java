@@ -43,8 +43,11 @@ class EventRoutingTest {
 			}
 		}
 
-		for (var event : List.of("LivingDeathEvent", "HordeStoppedEvent", "ChunkEvent$Load", "ServerTickEvent$Post",
-				"PlayerEvent$StartTracking", "PlayerEvent$PlayerChangedDimensionEvent", "CurioAttributeModifierEvent",
+		for (var delegated : List.of("ChunkEvent$Load", "CurioAttributeModifierEvent")) {
+			assertFalse(owners.containsKey(delegated), () -> delegated + ": " + owners.get(delegated));
+		}
+		for (var event : List.of("LivingDeathEvent", "HordeStoppedEvent", "LivingEntityUseItemEvent$Start", "ServerTickEvent$Post",
+				"PlayerEvent$StartTracking", "PlayerEvent$PlayerChangedDimensionEvent",
 				"EntityRenderersEvent$AddLayers")) {
 			var registrations = owners.getOrDefault(event, List.of());
 			assertEquals(1, registrations.size(), () -> event + ": " + registrations);

@@ -1,10 +1,7 @@
 package org.unitego.lobecorp.world.item.animation;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
-import org.unitego.lobecorp.Lobecorp;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
@@ -16,11 +13,9 @@ import org.unitego.lobecorp.registry.world.item.FoodItems;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-@EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class CannedEnkephalinAnimation {
 	private static final Map<ServerPlayer, LcAnimationInstance> PLAYING = new IdentityHashMap<>();
 
-	@SubscribeEvent
 	public static void begin(LivingEntityUseItemEvent.Start event) {
 		if (event.getEntity() instanceof ServerPlayer player && event.getItem().is(FoodItems.CANNED_ENKEPHALIN.get())) {
 			play(player, player.getMainHandItem() == event.getItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);

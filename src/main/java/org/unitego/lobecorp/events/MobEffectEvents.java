@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
 import net.minecraft.world.InteractionHand;
 
 import net.minecraft.world.InteractionResult;
@@ -78,6 +79,7 @@ public class MobEffectEvents {
 		}
 
 		if (!event.isCanceled() && !event.getEntity().level().isClientSide()) {
+			CannedEnkephalinAnimation.begin(event);
 			ContinuousDamages.report(event.getEntity(),
 					DamageActions.ITEM_USE, "", 1);
 			ContinuousDamages.report(event.getEntity(),

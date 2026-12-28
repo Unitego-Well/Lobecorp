@@ -11,7 +11,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.world.item.component.DormantEggData;
 import org.unitego.lobecorp.world.item.component.FacilityLinkerData;
 import org.unitego.lobecorp.world.item.component.*;
@@ -28,8 +27,7 @@ public interface LcDataComponents {
 			"item_skills", ItemSkills.CODEC, ItemSkills.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WEAPON_SOURCE_ID = EquipmentComponents.SOURCE;
 	/// 物品危险等级；组件缺失即为无等级。实体危险等级使用附件。
-	DeferredHolder<DataComponentType<?>, DataComponentType<DangerLevel>> DANGER_LEVEL = register(
-			"danger_level", DangerLevel.CODEC, DangerLevel.STREAM_CODEC);
+	DeferredHolder<DataComponentType<?>, DataComponentType<String>> DANGER_LEVEL = EquipmentComponents.DANGER_LEVEL;
 	DeferredHolder<DataComponentType<?>, DataComponentType<VirtueRequirements>> VIRTUE_REQUIREMENTS = register(
 			"virtue_requirements", VirtueRequirements.CODEC, VirtueRequirements.STREAM_CODEC);
 	DeferredHolder<DataComponentType<?>, DataComponentType<WeaponDamageTypes>> WEAPON_DAMAGE_TYPES = register(

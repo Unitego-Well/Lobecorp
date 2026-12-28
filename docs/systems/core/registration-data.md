@@ -87,7 +87,7 @@ LcDataComponents.WARP_ANCHOR登记lobecorp:warp_anchor，保存可选固定锚�
 ## 2026-11-13：装备数据组件与实体等级附件
 
 - `LcDataComponents` 登记 `danger_level`、`virtue_requirements`、`weapon_damage_types`、`equipment_pending`，均有持久化与网络编解码；分别保存等级、明确比较语义的使用要求、固定／同时／随机伤害类型与待实现翻译键。
-- 业务等级读写统一 `DangerLevelUtil`；物品用组件，实体用同名 `danger_level` 附件。附件保存初始化标志与可空等级，显式清空不会被类型声明覆盖。类型声明由 `EntityDangerLevels` 集中管理，不补ZAYIN。
+- 业务等级读写统一 `DangerLevelUtil`；物品用组件，实体用同名附件，两者均由光之种注册为 `seed_of_light:danger_level`。附件保存初始化标志与可空等级，显式清空不会被类型声明覆盖。类型声明由 `EntityDangerLevels` 集中管理，不补ZAYIN。
 - `weapon_use` 是非持久化同步状态，只在开始／重置／清除时替换；`ego_synergy` 是不持久化的装备变更脏状态。
 - 原 `ego_equipment` 附件ID和 `equipment` 外层字段保留，内容收敛为当日奖励的 `smile_day`／`smile_kills`，不再混合瞄准、联动与动画。
 - 注册期间不能通过 `Item.components()` 读取其他物品的最终组件，26.1在该阶段尚未完成绑定。剑／斧适配直接构造对应原版Tool／Weapon数据；运行时才委派已注册原版物品的使用行为。

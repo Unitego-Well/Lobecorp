@@ -11,6 +11,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.item.EgoArmorItems;
 import org.unitego.lobecorp.registry.world.item.EgoCurioSlots;
+import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.seedoflight.api.combat.DangerRating;
 import org.unitego.lobecorp.world.entity.damage.LcDamageContext;
 import top.theillusivec4.curios.api.CuriosApi;
 
@@ -25,6 +27,8 @@ class SuitHostTest {
 	@Timeout(180)
 	void primarySuitSlotAppliesOneSetAndRestoresBaseAttributes() throws Exception {
 		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_SUIT_WORLD")))) {
+			var catalyst = new ItemStack(LcItems.HE_CATALYST.get());
+			assertEquals(DangerRating.Grade.HE, DangerRating.get(catalyst).orElseThrow());
 			var wearer = server.createDamageablePlayer("SuitTester");
 			var inventory = CuriosApi.getCuriosInventory(wearer).orElseThrow();
 			var slot = EgoCurioSlots.SUIT_IDENTIFIER;

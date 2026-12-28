@@ -17,6 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.DangerLevel;
+import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
+import org.unitego.lobecorp.registry.world.item.LcItems;
+import org.unitego.lobecorp.util.entity.DangerLevelUtil;
+import org.unitego.seedoflight.api.combat.CombatAttachments;
+import org.unitego.seedoflight.api.combat.DangerRating;
+import org.unitego.seedoflight.api.combat.DangerRating.Grade;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
@@ -48,6 +56,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
+
+	@Test
+	void dangerAndCombatMemoryAreSharedAcrossTheAssembly() {
+		assertSame(CombatAttachments.COMBAT_MEMORY, LcAttachmentTypes.COMBAT_MEMORY);
+		assertSame(EquipmentComponents.DANGER_LEVEL, LcDataComponents.DANGER_LEVEL);
+		assertEquals("seed_of_light", CombatAttachments.DANGER_LEVEL.getId().getNamespace());
+		assertEquals(Grade.WAW, DangerRating.get(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get()).orElseThrow());
+		var catalyst = new ItemStack(Holder.direct(LcItems.HE_CATALYST.get(), DataComponentMap.EMPTY));
+		DangerLevelUtil.set(catalyst, DangerLevel.HE);
+		assertEquals(Grade.HE, DangerRating.get(catalyst).orElseThrow());
+		DangerLevelUtil.clear(catalyst);
+		assertTrue(DangerRating.get(catalyst).isEmpty());
+	}
 
 	@Test
 	void queenEffectsAndParticlesBelongToAbnormalities() {

@@ -47,7 +47,7 @@
 - 物品使用 `LcDataComponents.DANGER_LEVEL`，Builder经 `withLevel` 写入。没有组件即无显式等级，不回退ZAYIN。
 - 刷怪蛋优先显式物品等级，否则查询其实际实体类型声明；不重复登记女皇刷怪蛋等级。
 - 实体使用 `LcAttachmentTypes.DANGER_LEVEL`，保存初始化状态及可空等级，持久化并沿用Neo附件同步；客户端不写实体等级。
-- `registry.world.entity.EntityDangerLevels` 集中声明实体类型等级，目前只明确女皇WAW。通过既有实体加入世界入口初始化，已初始化的等级或显式清空不会被覆盖；未声明类型不创建等级附件。女皇不再覆盖 `Entity.get`。
+- `registry.world.entity.EntityDangerLevels` 集中声明实体类型等级，覆盖女皇、训练兔兔、紫罗兰考验和目录实体。由光之种在新实体加入世界时初始化，已初始化的等级或显式清空不会被覆盖；未声明类型不创建等级附件。女皇不再覆盖 `Entity.get`。
 - 用户已确认旧存档不回填等级；跳过 `loadedFromDisk` 的初始化，仅对新实体按已声明的类型等级初始化，已保存的附件照常读取。
 - 旧项目饰品没有等级定义，因此不补饰品等级。非法等级数字转换抛出错误，不自动转换成ZAYIN。
 

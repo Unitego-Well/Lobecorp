@@ -4,6 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
@@ -35,6 +36,7 @@ public interface LcEntityTypes {
 		REGISTER.register(iEventBus);
 		AbnormalitieEntityTypes.init(iEventBus);
 		OrdealEntityTypes.init(iEventBus);
+		iEventBus.addListener((EntityAttributeCreationEvent _) -> EntityDangerLevels.declare());
 	}
 
 	static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> register(

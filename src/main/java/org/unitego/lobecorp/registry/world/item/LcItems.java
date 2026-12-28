@@ -61,7 +61,7 @@ public interface LcItems {
 	private static DeferredItem<AwakeningCatalystItem> registerCatalyst(DangerLevel rating, String english, String chinese) {
 		return register(REGISTER, "awakening_catalyst_" + rating.getSerializedName(), english, chinese,
 				properties -> new AwakeningCatalystItem(properties, rating),
-				properties -> properties.component(LcDataComponents.DANGER_LEVEL.get(), rating));
+				properties -> properties.component(LcDataComponents.DANGER_LEVEL.get(), rating.getSerializedName()));
 	}
 
 	static void init(IEventBus iEventBus) {

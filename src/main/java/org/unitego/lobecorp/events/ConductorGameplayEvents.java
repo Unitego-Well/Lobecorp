@@ -26,7 +26,6 @@ import org.unitego.lobecorp.world.horde.HordeRuntime;
 public class ConductorGameplayEvents {
 	@SubscribeEvent
 	public static void onEntityJoin(EntityJoinLevelEvent event) {
-		EntityDangerLevelEvents.initialize(event);
 		if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
 			ResourceRecoveryUtil.initialize(living, event.loadedFromDisk());
 			ResourceBreakUtil.initializeDefaults(living);

@@ -24,7 +24,6 @@ import org.unitego.lobecorp.world.entity.damage.LcShieldState;
 import org.unitego.lobecorp.world.entity.damage.ResourceBreakState;
 import org.unitego.lobecorp.world.entity.damage.ResourceRecoveryState;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageState;
-import org.unitego.lobecorp.world.entity.level.EntityDangerLevelState;
 import org.unitego.seedoflight.api.combat.EntitySkillCooldownClock;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillGroup;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntimeData;
@@ -56,11 +55,6 @@ public interface LcAttachmentTypes {
 	/// 临时实体状态栈；不持久化，变化通过独立数据包同步。
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntityStateAttachment>> ENTITY_STATES =
 			register("entity_states", () -> AttachmentType.builder(EntityStateAttachment::new).build());
-
-	DeferredHolder<AttachmentType<?>, AttachmentType<EntityDangerLevelState>> DANGER_LEVEL = register(
-			"danger_level", () -> AttachmentType.builder(() -> EntityDangerLevelState.UNINITIALIZED)
-					.serialize(EntityDangerLevelState.CODEC.fieldOf("state"))
-					.sync(EntityDangerLevelState.STREAM_CODEC).build());
 
 	DeferredHolder<AttachmentType<?>, AttachmentType<Long>> HARMONY_SPEED_UNTIL = register(
 			"harmony_speed_until", () -> AttachmentType.builder(() -> 0L).build());
@@ -146,8 +140,7 @@ public interface LcAttachmentTypes {
 			"conductor_control_unit", () -> AttachmentType.serializable(ConductorUnitData::new).build());
 
 	/// 运行期战斗记忆，不持久化也不随附件同步。
-	DeferredHolder<AttachmentType<?>, AttachmentType<CombatMemory>> COMBAT_MEMORY = register(
-			"combat_memory", () -> AttachmentType.builder(CombatMemory::new).build());
+	DeferredHolder<AttachmentType<?>, AttachmentType<CombatMemory>> COMBAT_MEMORY = CombatAttachments.COMBAT_MEMORY;
 	/// 实体指挥控制的运行期上下文，不作为持久化状态保存。
 	DeferredHolder<AttachmentType<?>, AttachmentType<ConductorUnitRuntime>> CONDUCTOR_RUNTIME = register(
 			"conductor_runtime", () -> AttachmentType.builder(ConductorUnitRuntime::new).build());

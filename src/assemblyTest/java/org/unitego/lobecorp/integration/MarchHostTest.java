@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.integration;
 
+import org.unitego.containment.Sweeper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeSavedData;
 import org.unitego.lobecorp.world.horde.HordeStartRequest;

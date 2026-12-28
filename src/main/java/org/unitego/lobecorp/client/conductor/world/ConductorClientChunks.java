@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.conductor.world;
 
+import org.unitego.lobecorp.events.client.ClientRuntimeEvents;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,7 +14,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.client.conductor.ConductorControls;
 
 import java.util.Map;
 import java.util.function.Consumer;
@@ -49,7 +49,7 @@ public class ConductorClientChunks {
 	}
 
 	public boolean handles(int x, int z) {
-		observed |= ConductorControls.active();
+		observed |= ClientRuntimeEvents.observing();
 		return chunks.containsKey(ChunkPos.pack(x, z)) || observed
 				&& (Math.abs(x - centerX) > radius || Math.abs(z - centerZ) > radius);
 	}

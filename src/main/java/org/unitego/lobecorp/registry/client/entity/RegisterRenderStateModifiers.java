@@ -18,9 +18,6 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
-import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
-import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 
 public interface RegisterRenderStateModifiers {
 	ContextKey<Boolean> RENDER_EGO_ARMOR_SUIT = new ContextKey<>(Lobecorp.id("render_ego_armor_suit"));
@@ -37,18 +34,6 @@ public interface RegisterRenderStateModifiers {
 			if (entity instanceof LivingEntity living && !(living instanceof Player)
 					&& state instanceof ArmedEntityRenderState armed && ItemHands.isOffhandBlocked(living)) {
 				hideOffhand(armed);
-			}
-		});
-		event.registerEntityModifier(new TypeToken<EntityCorpseRenderer<EntityCorpse<?>>>(EntityCorpseRenderer.class) {
-		}, (entity, renderState) -> {
-			Entity ownerEntity = entity.getOwnerEntity();
-
-			if (ownerEntity == null) {
-				return;
-			}
-
-			if (EntityCorpseReverseEvent.contains(ownerEntity.getType())) {
-				renderState.setRenderData(EntityCorpseRenderer.IS_REVERSE, false);
 			}
 		});
 	}

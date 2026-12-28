@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.encounter.archive;
 
+import org.unitego.containment.Sweeper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -7,8 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeRules;
 import org.unitego.lobecorp.world.horde.HordeSavedData;
@@ -70,9 +69,9 @@ public final class ArchiveEncounter extends MidnightCleanupEncounter {
 		var participant = super.createParticipant(level, context);
 		if (participant instanceof Sweeper sweeper) {
 			if (mode == Mode.MEMORY) {
-				sweeper.setVariant(SweeperVariant.A);
+				sweeper.setVariant(0);
 			} else if (mode == Mode.MIRROR) {
-				sweeper.setVariant(level.getRandom().nextBoolean() ? SweeperVariant.C : SweeperVariant.D);
+				sweeper.setVariant(level.getRandom().nextBoolean() ? 2 : 3);
 			}
 		}
 		return participant;

@@ -22,7 +22,6 @@ import org.unitego.lobecorp.network.tc.weapon.SolemnShotPayload;
 import org.unitego.lobecorp.network.tc.horde.HordeStatePayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityEventPayload;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityStatePayload;
-import org.unitego.lobecorp.network.ts.ConductorCommandPayload;
 import org.unitego.lobecorp.network.ts.ConductorViewPayload;
 import org.unitego.lobecorp.network.ts.damage.DamageActionPayload;
 import org.unitego.lobecorp.network.ts.encounter.EncounterSkipPayload;
@@ -43,7 +42,6 @@ public interface LcPayloads {
 	private static void server(PayloadRegistrar registrar) {
 		playToServer(registrar, ItemOperationPayload.TYPE, ItemOperationPayload.STREAM_CODEC);
 		playToServer(registrar, DamageActionPayload.TYPE, DamageActionPayload.STREAM_CODEC);
-		playToServer(registrar, ConductorCommandPayload.TYPE, ConductorCommandPayload.STREAM_CODEC);
 		playToServer(registrar, ConductorViewPayload.TYPE, ConductorViewPayload.STREAM_CODEC);
 		playToServer(registrar, HordeSnapshotRequestPayload.TYPE, HordeSnapshotRequestPayload.STREAM_CODEC);
 		playToServer(registrar, LcAnimationContentRequestPayload.TYPE, LcAnimationContentRequestPayload.STREAM_CODEC);
@@ -55,8 +53,6 @@ public interface LcPayloads {
 		playToClient(registrar, ItemOperationResultPayload.TYPE, ItemOperationResultPayload.STREAM_CODEC);
 		playToClient(registrar, VirtualEntityEventPayload.TYPE, VirtualEntityEventPayload.STREAM_CODEC);
 		playToClient(registrar, VirtualEntityStatePayload.TYPE, VirtualEntityStatePayload.STREAM_CODEC);
-		playToClient(registrar, ConductorSnapshotPayload.TYPE, ConductorSnapshotPayload.STREAM_CODEC);
-		playToClient(registrar, ConductorEntityDataSyncPayload.TYPE, ConductorEntityDataSyncPayload.STREAM_CODEC);
 		playToClient(registrar, EntitySkillDataSyncPayload.TYPE, EntitySkillDataSyncPayload.STREAM_CODEC);
 		playToClient(registrar, EntitySkillSyncPayload.TYPE, EntitySkillSyncPayload.STREAM_CODEC);
 		playToClient(registrar, EntityStatePayload.TYPE, EntityStatePayload.STREAM_CODEC);

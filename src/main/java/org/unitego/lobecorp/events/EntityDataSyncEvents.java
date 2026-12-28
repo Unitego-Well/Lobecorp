@@ -10,7 +10,6 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntitySync;
-import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillDataSyncUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.world.entity.state.EntityStateSync;
@@ -72,6 +71,5 @@ public class EntityDataSyncEvents {
 					EntitySkillSyncPayload.snapshot(runtime,
 							EntitySkillSyncPayload.Callback.SNAPSHOT));
 		}
-		ConductorAttachmentUtil.sendInitial(player, entity);
 	}
 }

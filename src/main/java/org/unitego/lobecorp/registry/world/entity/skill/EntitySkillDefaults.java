@@ -2,7 +2,6 @@ package org.unitego.lobecorp.registry.world.entity.skill;
 
 import net.minecraft.world.entity.EntityType;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
-import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 
 import java.util.*;
@@ -29,10 +28,6 @@ public class EntitySkillDefaults {
 	}
 
 	public static void init() {
-		register(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING, () -> List.of(VioletOrdealSkills.FRUIT_ATTACK.get(),
-				VioletOrdealSkills.FRUIT_BULLETS.get(), VioletOrdealSkills.FRUIT_SELF_DESTRUCT.get()));
-		register(OrdealEntityTypes.SWEEPER, () -> List.of(SweeperSkills.ATTACK.get(), SweeperSkills.LEAP.get(),
-				SweeperSkills.SWEEP.get(), SweeperSkills.REASSEMBLE.get()));
 		register(AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED, () -> List.of(TheQueenOfHatredSkills.REPEL.get(),
 				TheQueenOfHatredSkills.SWEEP.get(), TheQueenOfHatredSkills.ATTACK.get(), TheQueenOfHatredSkills.SPIN.get(),
 				TheQueenOfHatredSkills.LASER.get(), TheQueenOfHatredSkills.BLINK.get(), TheQueenOfHatredSkills.TELEPORT.get(),

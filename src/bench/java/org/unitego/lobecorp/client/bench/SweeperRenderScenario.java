@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.bench;
 
+import org.unitego.containment.Sweeper;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.client.*;
@@ -8,8 +9,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,10 +80,10 @@ public class SweeperRenderScenario implements BenchClientScenario {
 			}
 
 			var position = position(index);
-			var sweeper = new Sweeper(OrdealEntityTypes.SWEEPER.get(), context.level());
+			var sweeper = OrdealEntityTypes.createSweeper(context.level());
 			entities.add(sweeper);
 			sweeper.setId(id);
-			sweeper.setVariant(SweeperVariant.values()[index % SweeperVariant.values().length]);
+			sweeper.setVariant(index % 4);
 			sweeper.setNoAi(true);
 			sweeper.setNoGravity(true);
 			sweeper.setInvulnerable(true);

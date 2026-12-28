@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.bench;
 
+import org.unitego.seedoflight.api.client.RemainsRenderer;
+import org.unitego.seedoflight.api.combat.Remains;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -10,14 +12,10 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.unitego.lobecorp.client.entity.corpse.CorpseBatchRenderer;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.client.ClientConfig;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,7 +33,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 	private static final double GPU_SECONDS = 28;
 	private static final BenchMetricDescriptor COUNT = new BenchMetricDescriptor(
 			"lobecorp.corpse_render.entities", "count", MetricDirection.NEUTRAL);
-	private final List<EntityCorpse<?>> corpses = new ArrayList<>();
+	private final List<Remains> corpses = new ArrayList<>();
 	private final int count = LobecorpBenchConfig.corpseRenderCount();
 	private final int columns = (int) Math.ceil(Math.sqrt(count));
 	private BlockPos origin;
@@ -62,7 +60,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 
 	@Override
 	public void setup(BenchClientContext context) {
-		failureBaseline = CorpseBatchRenderer.failures();
+		failureBaseline = RemainsRenderer.failures();
 		originalPose = context.automation().pose();
 		origin = context.player().blockPosition().offset(-columns * GRID_SPACING / 2, 0,
 				-columns * GRID_SPACING / 2);
@@ -92,14 +90,14 @@ public class CorpseRenderScenario implements BenchClientScenario {
 					throw new IllegalStateException("尸体基准实体编号已被占用");
 				}
 				var at = position(index);
-				var owner = new Sweeper(OrdealEntityTypes.SWEEPER.get(), context.level());
-				owner.setVariant(SweeperVariant.values()[index % SweeperVariant.values().length]);
+				var owner = OrdealEntityTypes.createSweeper(context.level());
+				owner.setVariant(index % 4);
 				owner.setNoAi(true);
 				owner.setNoGravity(true);
 				owner.setPos(at.getX() + 0.5, context.level().getHeight(
 						Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()), at.getZ() + 0.5);
 				owner.setYRot(180);
-				var corpse = EntityCorpse.createCorpse(owner);
+				var corpse = Remains.preview(context.level(), owner);
 				var spawn = new RegistryFriendlyByteBuf(Unpooled.buffer(), context.level().registryAccess());
 				try {
 					corpse.writeSpawnData(spawn);
@@ -127,7 +125,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 
 	private void requireOwned(BenchClientContext context) {
 		if (corpses.size() != count || corpses.stream().anyMatch(corpse -> corpse.isRemoved()
-				|| corpse.getOwnerEntity() == null || context.level().getEntity(corpse.getId()) != corpse)) {
+				|| corpse.visual() == null || context.level().getEntity(corpse.getId()) != corpse)) {
 			throw new AssertionError("尸体基准负载或实体归属改变");
 		}
 	}
@@ -169,10 +167,10 @@ public class CorpseRenderScenario implements BenchClientScenario {
 			gpuToken = PhotonFrameCapture.start("corpse_bench_gpu", GPU_SECONDS, () -> true);
 		}
 		context.metrics().record(COUNT, count);
-		var stats = CorpseBatchRenderer.snapshot();
-		context.metrics().record(STATIC_DRAWN, stats.get("static_drawn").getAsLong());
-		context.metrics().record(FALLBACK, stats.get("fallback").getAsLong());
-		context.metrics().record(DRAWS, stats.get("draws").getAsLong());
+		var stats = RemainsRenderer.frame();
+		context.metrics().record(STATIC_DRAWN, stats.instanced());
+		context.metrics().record(FALLBACK, stats.individual());
+		context.metrics().record(DRAWS, stats.draws());
 		if (!measureComplete) {
 			measured++;
 			if (measured >= LobecorpBenchConfig.CORPSE_MEASURE_TICKS) {
@@ -195,7 +193,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 	@Override
 	public void verify(BenchClientContext context) throws Exception {
 		requireOwned(context);
-		if (CorpseBatchRenderer.failures() != failureBaseline) {
+		if (RemainsRenderer.failures() != failureBaseline) {
 			throw new AssertionError("尸体冻结批渲染曾失败，不能仅按实体数量判定通过");
 		}
 		if (!measureComplete || measured < LobecorpBenchConfig.CORPSE_MEASURE_TICKS
@@ -261,7 +259,12 @@ public class CorpseRenderScenario implements BenchClientScenario {
 		environment.close();
 		var snapshot = environment.snapshot();
 		snapshot.addProperty("entities", count);
-		snapshot.add("corpse_renderer", CorpseBatchRenderer.snapshot());
+		var stats = RemainsRenderer.frame();
+		var renderer = new JsonObject();
+		renderer.addProperty("static_drawn", stats.instanced());
+		renderer.addProperty("fallback", stats.individual());
+		renderer.addProperty("draws", stats.draws());
+		snapshot.add("corpse_renderer", renderer);
 		snapshot.addProperty("corpse_batch_enabled", ClientConfig.CORPSE_BATCH.get());
 		snapshot.addProperty("measure_ticks", LobecorpBenchConfig.CORPSE_MEASURE_TICKS);
 		snapshot.addProperty("gpu_seconds", GPU_SECONDS);
@@ -279,7 +282,7 @@ public class CorpseRenderScenario implements BenchClientScenario {
 			var entity = new JsonObject();
 			entity.addProperty("id", corpse.getId());
 			entity.addProperty("uuid", corpse.getUUID().toString());
-			entity.addProperty("owner", corpse.getOwnerEntity() == null ? null : corpse.getOwnerEntity().getType().toString());
+			entity.addProperty("owner", corpse.visual() == null ? null : corpse.visual().getType().toString());
 			entity.addProperty("x", corpse.getX());
 			entity.addProperty("y", corpse.getY());
 			entity.addProperty("z", corpse.getZ());

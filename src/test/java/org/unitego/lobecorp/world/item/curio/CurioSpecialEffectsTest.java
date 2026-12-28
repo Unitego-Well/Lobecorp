@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.item.curio;
 
+import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.egocurios.GiftItems.Gift;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.events.LivingEntityEvents;
 import org.unitego.lobecorp.integration.CurioFixture;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.egocurios.GiftEffects;
@@ -249,7 +249,7 @@ class CurioSpecialEffectsTest {
 			clearInvocations(random);
 			var source = LcDamageTypes.source(server.overworld(), LcDamageTypes.SOUL_COMPENSATION, wearer, wearer);
 			var event = new LivingDamageEvent.Pre(wearer, new DamageContainer(source, 9));
-			LivingEntityEvents.onLivingDamage(event);
+			NeoForge.EVENT_BUS.post(event);
 			assertEquals(9, event.getNewDamage());
 			verify(random, never()).nextFloat();
 		}

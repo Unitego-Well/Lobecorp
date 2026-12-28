@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.horde;
 
+import org.unitego.seedoflight.api.combat.Remains;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -21,7 +22,6 @@ import org.unitego.seedoflight.api.control.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.seedoflight.api.combat.CombatData;
 import org.unitego.seedoflight.api.combat.ICombatant;
 import org.unitego.lobecorp.world.horde.network.HordeSync;
@@ -85,8 +85,8 @@ public class HordeRuntime {
 	}
 
 	private static boolean isDebris(Entity entity) {
-		return entity instanceof ItemEntity || entity instanceof EntityCorpse<?> corpse
-				&& (corpse.eventCleanupAt() >= 0 || HordeParticipant.isEvent(corpse));
+		return entity instanceof ItemEntity || entity instanceof Remains corpse
+				&& HordeParticipant.isEvent(corpse);
 	}
 
 	public static boolean protectedFromCleanup(ServerLevel level, AABB bounds) {
@@ -448,8 +448,8 @@ public class HordeRuntime {
 					if (!covered || protectedByCombat(data, level, entity.getBoundingBox())) {
 						continue;
 					}
-					if (entity instanceof EntityCorpse<?> corpse
-							&& !HordeCleanupUtil.mayClearCorpse(level.getGameTime(), corpse.eventCleanupAt(), false)) {
+					if (entity instanceof Remains corpse
+							&& !HordeCleanupUtil.mayClearCorpse(level.getGameTime(), corpse.cleanupAt(), false)) {
 						continue;
 					}
 					entity.discard();

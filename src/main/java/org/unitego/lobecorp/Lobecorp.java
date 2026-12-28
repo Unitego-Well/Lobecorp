@@ -1,5 +1,6 @@
 package org.unitego.lobecorp;
 
+import org.unitego.lobecorp.events.HordeGameplayEvents;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.Registry;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -30,8 +31,6 @@ import org.unitego.lobecorp.registry.world.effect.EgoEquipmentEffects;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
 import org.unitego.lobecorp.registry.world.entity.*;
-import org.unitego.lobecorp.registry.world.entity.ai.LcMemoryModuleTypes;
-import org.unitego.lobecorp.registry.world.entity.ai.LcSensorTypes;
 import org.unitego.lobecorp.registry.world.entity.skill.LcEntitySkills;
 import org.unitego.lobecorp.registry.world.item.LcCreativeModeTabs;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
@@ -58,13 +57,12 @@ public class Lobecorp {
 		VirtualEntityTypes.init(iEventBus);
 		LcDataComponents.init(iEventBus);
 		LcTags.init();
+		HordeGameplayEvents.registerHorde();
 		LcAnimationExampleDefinitions.init();
 		CannedEnkephalinAnimationDefinitions.init();
 		EgoWeaponAnimationDefinitions.init();
 		EgoCurioAnimationDefinitions.init();
 		TheQueenOfHatredAnimationDefinitions.init();
-		LcMemoryModuleTypes.init(iEventBus);
-		LcSensorTypes.init(iEventBus);
 		LcMobEffects.init(iEventBus);
 		EgoEquipmentEffects.init();
 		LcParticleTypes.init(iEventBus);

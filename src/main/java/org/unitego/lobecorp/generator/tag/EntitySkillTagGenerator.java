@@ -6,9 +6,7 @@ import net.minecraft.data.tags.KeyTagProvider;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
-import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
 import org.unitego.lobecorp.registry.world.entity.skill.TheQueenOfHatredSkills;
-import org.unitego.lobecorp.registry.world.entity.skill.VioletOrdealSkills;
 import org.unitego.lobecorp.registry.world.tag.LcEntitySkillTags;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 
@@ -30,8 +28,6 @@ public class EntitySkillTagGenerator extends KeyTagProvider<IEntitySkill<?>> {
 	@Override
 	protected void addTags(HolderLookup.Provider registries) {
 		tag(LcEntitySkillTags.DAMAGE)
-				.add(VioletOrdealSkills.FRUIT_ATTACK.getKey(), VioletOrdealSkills.FRUIT_BULLETS.getKey(),
-						VioletOrdealSkills.FRUIT_SELF_DESTRUCT.getKey())
 				.add(TheQueenOfHatredSkills.SWEEP.getKey(),
 						TheQueenOfHatredSkills.STAR_BEAM.getKey(),
 						TheQueenOfHatredSkills.LASER.getKey(),
@@ -44,8 +40,7 @@ public class EntitySkillTagGenerator extends KeyTagProvider<IEntitySkill<?>> {
 						TheQueenOfHatredSkills.DAMAGE_REDUCTION.getKey(),
 						TheQueenOfHatredSkills.PURIFICATION.getKey());
 
-		tag(LcEntitySkillTags.HEALING)
-				.add(SweeperSkills.SWEEP.getKey());
+		tag(LcEntitySkillTags.HEALING);
 
 		tag(LcEntitySkillTags.MAGIC)
 				.add(TheQueenOfHatredSkills.STAR_BEAM.getKey(),
@@ -62,19 +57,13 @@ public class EntitySkillTagGenerator extends KeyTagProvider<IEntitySkill<?>> {
 				.add(TheQueenOfHatredSkills.REPEL.getKey(),
 						TheQueenOfHatredSkills.SWEEP.getKey());
 
-		tag(LcEntitySkillTags.MOVEMENT)
-				.add(SweeperSkills.LEAP.getKey());
+		tag(LcEntitySkillTags.MOVEMENT);
 
 		tag(LcEntitySkillTags.PROJECTILE)
-				.add(VioletOrdealSkills.FRUIT_BULLETS.getKey())
 				.add(TheQueenOfHatredSkills.SWEEP.getKey(),
 						TheQueenOfHatredSkills.STARFALL.getKey());
 
-		tag(LcEntitySkillTags.PURE_MELEE)
-				.add(VioletOrdealSkills.FRUIT_ATTACK.getKey())
-				.add(SweeperSkills.ATTACK.getKey(),
-						SweeperSkills.LEAP.getKey(),
-						TheQueenOfHatredSkills.ATTACK.getKey());
+		tag(LcEntitySkillTags.PURE_MELEE).add(TheQueenOfHatredSkills.ATTACK.getKey());
 
 		tag(LcEntitySkillTags.RANGED)
 				.addTag(LcEntitySkillTags.PROJECTILE)
@@ -96,7 +85,6 @@ public class EntitySkillTagGenerator extends KeyTagProvider<IEntitySkill<?>> {
 						TheQueenOfHatredSkills.PILLAR_OF_LIGHT.getKey());
 
 		tag(LcEntitySkillTags.STATIONARY)
-				.add(VioletOrdealSkills.FRUIT_BULLETS.getKey(), VioletOrdealSkills.FRUIT_SELF_DESTRUCT.getKey())
 				.addTag(LcEntitySkillTags.MELEE)
 				.add(TheQueenOfHatredSkills.STAR_BEAM.getKey(),
 						TheQueenOfHatredSkills.LASER.getKey(),

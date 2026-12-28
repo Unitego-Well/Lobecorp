@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.bench;
 
+import org.unitego.containment.Sweeper;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -11,8 +12,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -92,12 +91,12 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 		for (int index = 0; index < count; index++) {
 			int x = gridOrigin.getX() + index % columns * GRID_SPACING;
 			int z = gridOrigin.getZ() + index / columns * GRID_SPACING;
-			int variant = index % SweeperVariant.values().length;
+			int variant = index % 4;
 			var uuid = UUID.nameUUIDFromBytes(("lobecorp-bench:sweeper30:" + context.seed() + ":" + noAi + ":" + index)
 					.getBytes(StandardCharsets.UTF_8));
 			specs.add(new BenchServerWorkload.Spec(uuid, x, z, noAi ? 0 : 32, level -> {
-				var sweeper = new Sweeper(OrdealEntityTypes.SWEEPER.get(), level);
-				sweeper.setVariant(SweeperVariant.values()[variant]);
+				var sweeper = OrdealEntityTypes.createSweeper(level);
+				sweeper.setVariant(variant);
 				sweeper.setNoAi(noAi);
 				if (noAi) {
 					sweeper.setNoGravity(true);
@@ -303,7 +302,7 @@ public class Sweeper30RenderScenario implements BenchClientScenario {
 				entry.addProperty("y", entity.getY());
 				entry.addProperty("z", entity.getZ());
 				if (entity instanceof Sweeper sweeper) {
-					entry.addProperty("variant", sweeper.getVariant().name());
+					entry.addProperty("variant", sweeper.variant());
 					entry.addProperty("no_ai", sweeper.isNoAi());
 				}
 			}

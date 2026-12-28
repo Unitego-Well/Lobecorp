@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.encounter.midnightcleanup;
 
+import org.unitego.seedoflight.api.combat.Remains;
+import org.unitego.containment.Sweeper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,16 +16,11 @@ import net.neoforged.neoforge.event.EventHooks;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.registry.world.entity.skill.SweeperSkills;
 import org.unitego.lobecorp.registry.world.tag.LcEntityTypeTags;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.IEncounterDefinition;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.seedoflight.api.combat.CombatData;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.IIndigoOrdeal;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAi;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.horde.*;
 
@@ -225,9 +222,9 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 	/// 刀光内部检测的行列半径。
 	public static final int SLASH_INTERIOR_PROBE_RADIUS = 1;
 	/// 浪潮虚拟清道夫的模型与动画资源标识。
-	public static final Identifier SWEEPER_MODEL = Lobecorp.id("entity/sweeper_a");
+	public static final Identifier SWEEPER_MODEL = Identifier.parse("containment:entity/sweeper_a");
 	public static final String RUN_ANIMATION = "run";
-	public static final Identifier SWEEPER_TEXTURE = Lobecorp.id("geckolib/textures/entity/sweeper_a.png");
+	public static final Identifier SWEEPER_TEXTURE = Identifier.parse("containment:geckolib/textures/entity/sweeper_a.png");
 	/// 走廊端点判定阈值，单位为格。
 	public static final double CORRIDOR_END_EPSILON = 0.001;
 	/// 曲线键保持原顺序，外部只能采样，不能修改控制点。
@@ -378,18 +375,18 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 
 	@Override
 	public double movementSpeed() {
-		return SweeperAi.runningGroundSpeed();
+		return Sweeper.runningGroundSpeed();
 	}
 
 	@Override
 	public boolean acceptsTarget(HordeTargetContext context, LivingEntity target) {
-		if (!CombatUtil.canTargetInLevel(context.level(), target) || target instanceof EntityCorpse<?>) {
+		if (!CombatUtil.canTargetInLevel(context.level(), target) || target instanceof Remains) {
 			return false;
 		}
 		if (CombatUtil.isIndiscriminate(target)) {
 			return true;
 		}
-		if (target instanceof IIndigoOrdeal || target.is(LcEntityTypeTags.ORDEAL_INDIGO)) {
+		if (target instanceof Sweeper || target.is(LcEntityTypeTags.ORDEAL_INDIGO)) {
 			return false;
 		}
 		var affiliation = CombatData.get(context.level().getServer()).affiliation(target.getUUID());
@@ -427,6 +424,6 @@ public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefini
 
 	@Override
 	public boolean startsCombat(IEntitySkill<?> skill) {
-		return skill == SweeperSkills.ATTACK.get() || skill == SweeperSkills.LEAP.get();
+		return false;
 	}
 }

@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import org.joml.Vector2f;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
-import org.unitego.lobecorp.client.conductor.render.ConductorGeoOutlineLayer;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.model.TheQueenOfHatredModel;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
@@ -18,7 +17,6 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 public class TheQueenOfHatredRenderer extends GeoEntityRenderer<TheQueenOfHatred, LivingEntityRenderState> {
 	public TheQueenOfHatredRenderer(EntityRendererProvider.Context context) {
 		super(context, new TheQueenOfHatredModel());
-		withRenderLayer(new ConductorGeoOutlineLayer<>(this));
 	}
 
 	@Override

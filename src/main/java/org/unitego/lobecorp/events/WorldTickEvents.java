@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.events;
 
+import org.unitego.lobecorp.conductor.world.ConductorView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
@@ -16,7 +17,6 @@ import org.unitego.lobecorp.api.encounter.Encounters;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachments;
-import org.unitego.lobecorp.conductor.world.ConductorChunkLoading;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
 import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.LoveAndHateAttack;
@@ -34,8 +34,6 @@ public class WorldTickEvents {
 			VirtualEntities.clear(level);
 		}
 	}
-
-
 
 	@SubscribeEvent(priority = EventPriority.HIGH)
 	public static void onLevelTick(LevelTickEvent.Post event) {
@@ -65,7 +63,7 @@ public class WorldTickEvents {
 
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
-		ConductorChunkLoading.onServerTick(event);
+		ConductorView.tick(event.getServer());
 		Encounters.tick(event.getServer());
 		HordeRuntime.get(event.getServer()).tick();
 		LcServerAnimations.prune(event.getServer()).forEach(LcAnimationSync::clear);

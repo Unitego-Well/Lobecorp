@@ -10,13 +10,8 @@ import org.unitego.lobecorp.animation.behavior.LcRootMotion.Axis;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.attachment.LcAnchorReference;
-import org.unitego.lobecorp.conductor.data.ConductorData;
-import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.ChangeType;
-import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload.UnitField;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
-import org.unitego.lobecorp.network.ts.ConductorCommandPayload.Action;
-import org.unitego.lobecorp.network.ts.ConductorCommandPayload.TargetSelection;
 import org.unitego.lobecorp.util.serialization.EnumStreamCodecUtil.Mapping;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime.SkillState;
@@ -38,33 +33,6 @@ public class LcWireEnums {
 					ItemDisplayContext.FIRST_PERSON_LEFT_HAND, ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,
 					ItemDisplayContext.HEAD, ItemDisplayContext.GUI, ItemDisplayContext.GROUND, ItemDisplayContext.FIXED,
 					ItemDisplayContext.ON_SHELF));
-	public static final Mapping<Action> CONDUCTOR_ACTION = new Mapping<>(Action.class,
-			List.of(Action.SNAPSHOT, Action.CREATE_TEAM, Action.ASSIGN, Action.RELEASE, Action.SET_MODE, Action.MOVE,
-					Action.ATTACK, Action.HOSTILITY, Action.FORCE_LOAD, Action.CAST, Action.SET_COLOR, Action.SET_ATTACK_MODE,
-					Action.STOP, Action.ATTACK_POINT, Action.SET_COMBAT_BEHAVIOR, Action.AIM, Action.END_MANUAL_CONTROL));
-	public static final Mapping<TargetSelection> TARGET_SELECTION = new Mapping<>(TargetSelection.class,
-			List.of(TargetSelection.NONE, TargetSelection.ENTITY, TargetSelection.POSITION));
-	public static final Mapping<ChangeType> CONDUCTOR_CHANGE = new Mapping<>(ChangeType.class,
-			List.of(ChangeType.FULL, ChangeType.UNIT, ChangeType.REMOVE_UNIT, ChangeType.ABILITIES));
-	public static final Mapping<UnitField> CONDUCTOR_FIELD = new Mapping<>(UnitField.class,
-			List.of(UnitField.TEAM, UnitField.BEHAVIOR, UnitField.ACTIVITY, UnitField.ATTACK, UnitField.ORDER, UnitField.TARGET,
-					UnitField.DESTINATION, UnitField.ORIGIN, UnitField.COMMANDED_SKILL, UnitField.MOVE_RESULT, UnitField.MOVEMENT_SPEED));
-	public static final Mapping<ConductorData.BehaviorState> BEHAVIOR_STATE = new Mapping<>(ConductorData.BehaviorState.class,
-			List.of(ConductorData.BehaviorState.PATROL, ConductorData.BehaviorState.IDLE, ConductorData.BehaviorState.GUARD,
-					ConductorData.BehaviorState.STANDBY));
-	public static final Mapping<ConductorData.CombatBehavior> COMBAT_BEHAVIOR = new Mapping<>(ConductorData.CombatBehavior.class,
-			List.of(ConductorData.CombatBehavior.ACTIVE, ConductorData.CombatBehavior.PASSIVE, ConductorData.CombatBehavior.NEUTRAL));
-	public static final Mapping<ConductorData.FormationMode> FORMATION = new Mapping<>(ConductorData.FormationMode.class,
-			List.of(ConductorData.FormationMode.SCATTERED, ConductorData.FormationMode.FORMATION, ConductorData.FormationMode.UNIFORM));
-	public static final Mapping<ConductorData.AttackState> ATTACK_STATE = new Mapping<>(ConductorData.AttackState.class,
-			List.of(ConductorData.AttackState.AUTO, ConductorData.AttackState.MANUAL));
-	public static final Mapping<ConductorData.OrderType> ORDER = new Mapping<>(ConductorData.OrderType.class,
-			List.of(ConductorData.OrderType.NONE, ConductorData.OrderType.MOVE, ConductorData.OrderType.ATTACK,
-					ConductorData.OrderType.ATTACK_POINT, ConductorData.OrderType.RETURN, ConductorData.OrderType.CLEANUP,
-					ConductorData.OrderType.REASSEMBLE));
-	public static final Mapping<ConductorData.MoveResult> MOVE_RESULT = new Mapping<>(ConductorData.MoveResult.class,
-			List.of(ConductorData.MoveResult.NONE, ConductorData.MoveResult.ARRIVED, ConductorData.MoveResult.UNREACHABLE,
-					ConductorData.MoveResult.CANCELED));
 	public static final Mapping<ItemOperation> ITEM_OPERATION = new Mapping<>(ItemOperation.class,
 			List.of(ItemOperation.ATTACK, ItemOperation.USE));
 	public static final Mapping<ItemOperationPhase> ITEM_PHASE = new Mapping<>(ItemOperationPhase.class,

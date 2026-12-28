@@ -4,7 +4,6 @@ import org.unitego.seedoflight.api.combat.DamageFlash;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
@@ -28,10 +27,7 @@ import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
 import org.unitego.lobecorp.config.server.ContainmentConfig;
-import org.unitego.lobecorp.conductor.control.ConductorController;
-import org.unitego.lobecorp.conductor.data.ConductorData;
 import org.unitego.lobecorp.event.damage.LivingResourceChangeEvent;
-import org.unitego.lobecorp.network.tc.ConductorSnapshotPayload;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
@@ -46,7 +42,6 @@ import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponEventUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.entity.state.EntityStateSync;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
@@ -142,28 +137,6 @@ public class LivingEntityEvents {
 		}
 	}
 
-	@SubscribeEvent
-	public static void onLivingDamage(LivingDamageEvent.Pre event) {
-		if (event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
-			return;
-		}
-
-		var context = ((ILcDamageContextHolder) event).lobecorp$getDamageContext();
-		boolean resourceOnly = context != null && context.resourceOnly();
-		float healthDamage = resourceOnly ? 0 : event.getNewDamage();
-		if (event.getEntity() instanceof Sweeper sweeper) {
-			sweeper.markCombat();
-			float remainingDamage = sweeper.absorbDamageWithBiomass(healthDamage);
-			if (!resourceOnly) {
-				event.setNewDamage(remainingDamage);
-			}
-
-			if (remainingDamage <= 0.0F && event.getSource().getEntity() instanceof LivingEntity attacker) {
-				sweeper.trySetAttackTargetFromDamage(attacker);
-			}
-		}
-	}
-
 	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void onShieldBlock(LivingShieldBlockEvent event) {
 		LcDamageUtil.shieldBlock(event);
@@ -254,7 +227,6 @@ public class LivingEntityEvents {
 			return;
 		}
 
-
 		HordeRuntime.get(serverLevel.getServer()).leave(entity);
 		if (entity instanceof Player player) {
 			var used = player.getUseItem();
@@ -268,20 +240,5 @@ public class LivingEntityEvents {
 			CombatUtil.clearRuntime(living);
 			EntitySkillUtil.clearRuntimeState(living);
 		}
-
-		ConductorData data = ConductorData.get(serverLevel.getServer());
-
-		if (entity instanceof Mob leaving && data.unit(leaving.getUUID()) != null) {
-			boolean permanent = entity.getRemovalReason() == Entity.RemovalReason.KILLED
-					|| entity.getRemovalReason() == Entity.RemovalReason.DISCARDED;
-			ConductorController.stop(leaving);
-			data.detach(leaving, permanent);
-
-			if (permanent) {
-				ConductorSnapshotPayload.sendAll(serverLevel.getServer(), data);
-			}
-		}
-
-
 	}
 }

@@ -11,7 +11,6 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
-import net.neoforged.neoforge.common.NeoForge;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
@@ -21,18 +20,12 @@ import org.unitego.abnormalities.AbnormalitiesClient;
 import org.unitego.lobecorp.client.photon.runtime.QueenSkillEffects;
 import org.unitego.lobecorp.client.virtualentity.QueenHelixBeamRenderer;
 import org.unitego.seedoflight.client.visual.text.TextShaderRegistry;
-import org.unitego.lobecorp.event.EntityCorpseReverseEvent;
 import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.registry.client.animation.LcClientAnimationResourceRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerAnimationRegistration;
 import org.unitego.lobecorp.registry.client.animation.LcPlayerCompositeCommand;
-import org.unitego.lobecorp.registry.client.conductor.ConductorHudRegistration;
-import org.unitego.lobecorp.registry.client.conductor.ConductorKeyMappings;
-import org.unitego.lobecorp.registry.client.conductor.ConductorPortraitRegistration;
-import org.unitego.lobecorp.registry.client.conductor.ConductorRenderStateRegistration;
 import org.unitego.lobecorp.registry.client.config.VisualQualityConfigScreens;
 import org.unitego.lobecorp.registry.client.encounter.resource.MidnightCleanupResources;
-import org.unitego.lobecorp.registry.client.entity.EntityCorpseReverse;
 import org.unitego.lobecorp.registry.client.entity.EntityRenderers;
 import org.unitego.lobecorp.registry.client.entity.LcDebugEntries;
 import org.unitego.lobecorp.registry.client.entity.RegisterRenderStateModifiers;
@@ -93,7 +86,6 @@ public class LobecorpClientEvents {
 
 	@SubscribeEvent
 	public static void onClientSetup(EntityRenderersEvent.AddLayers event) {
-		NeoForge.EVENT_BUS.post(new EntityCorpseReverseEvent());
 		LcPlayerAnimationRegistration.registerFirstPerson(event);
 
 		if (ModList.get().isLoaded(LcPhotonMcpCommands.MOD_ID)) {
@@ -107,14 +99,8 @@ public class LobecorpClientEvents {
 	}
 
 	@SubscribeEvent
-	public static void onRegisterCorpseReverse(EntityCorpseReverseEvent event) {
-		EntityCorpseReverse.onRegister(event);
-	}
-
-	@SubscribeEvent
 	public static void onRegisterRenderStateModifiers(RegisterRenderStateModifiersEvent event) {
 		RegisterRenderStateModifiers.onRegister(event);
-		ConductorRenderStateRegistration.register(event);
 		LcPlayerAnimationRegistration.register(event);
 	}
 
@@ -148,18 +134,11 @@ public class LobecorpClientEvents {
 	@SubscribeEvent
 	public static void registerKeys(RegisterKeyMappingsEvent event) {
 		ContainmentKeys.register(event);
-		ConductorKeyMappings.register(event);
 		ItemTooltipKeyMappings.register(event);
 	}
 
 	@SubscribeEvent
-	public static void registerConductorPortraits(RegisterPictureInPictureRenderersEvent event) {
-		ConductorPortraitRegistration.register(event);
-	}
-
-	@SubscribeEvent
 	public static void registerHud(RegisterGuiLayersEvent event) {
-		ConductorHudRegistration.register(event);
 		ScreenParticleRegistration.register(event);
 		PlayerHudRegistration.register(event);
 	}

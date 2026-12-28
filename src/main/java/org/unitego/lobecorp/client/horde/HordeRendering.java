@@ -5,7 +5,6 @@ import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.client.entity.corpse.CorpseBatchRenderer;
 
 import java.util.List;
 
@@ -33,12 +32,10 @@ public class HordeRendering {
 		var modelView = event.getModelViewMatrix();
 		boolean reverse = HordeIrisShadows.reverseDepth();
 		HordeGpuRenderer.draw(draws, modelView, reverse);
-		CorpseBatchRenderer.draw(modelView, reverse);
 	}
 
 	public static void clear() {
 		pending = List.of();
 		HordeGpuRenderer.clear();
-		CorpseBatchRenderer.clear();
 	}
 }

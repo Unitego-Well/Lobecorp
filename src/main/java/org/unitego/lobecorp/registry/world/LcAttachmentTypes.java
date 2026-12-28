@@ -9,9 +9,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.conductor.ability.ConductorAbilityState;
-import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
-import org.unitego.lobecorp.conductor.data.ConductorUnitData;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.registry.LcCodecs;
 import org.unitego.seedoflight.api.combat.CombatMemory;
@@ -51,7 +48,6 @@ public interface LcAttachmentTypes {
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntityStateAttachment>> ENTITY_STATES =
 			register("entity_states", () -> AttachmentType.builder(EntityStateAttachment::new).build());
 
-
 	/// 保存剩余时间与冷却，死亡不复制；状态变化显式标脏，倒计时推进不发包。
 	DeferredHolder<AttachmentType<?>, AttachmentType<ContinuousDamageState>> CONTINUOUS_DAMAGE = register(
 			"continuous_damage", () -> AttachmentType.builder(() -> new ContinuousDamageState())
@@ -81,11 +77,6 @@ public interface LcAttachmentTypes {
 			"resource_recovery", () -> AttachmentType.builder(ResourceRecoveryState::new)
 					.serialize(ResourceRecoveryState.CODEC.fieldOf("soul_depleted_until")).build());
 
-
-	/// 尸体上临时存储的重组进度
-	DeferredHolder<AttachmentType<?>, AttachmentType<Float>> REASSEMBLY_PROGRESS =
-			register("reassembly_progress", () -> AttachmentType.builder(() -> 0.0F).build());
-
 	/// Level 中不持久化的服务端判断框和客户端调试镜像。
 	DeferredHolder<AttachmentType<?>, AttachmentType<HitboxLevelData>> HITBOX_LEVEL_DATA =
 			register("hitbox_level_data", () -> AttachmentType.builder(HitboxLevelData::new).build());
@@ -109,31 +100,16 @@ public interface LcAttachmentTypes {
 	DeferredHolder<AttachmentType<?>, AttachmentType<Map<Identifier, Long>>> ENTITY_SKILL_COOLDOWNS = CombatAttachments.SKILL_COOLDOWNS;
 	DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillCooldownClock>> ENTITY_SKILL_COOLDOWN_CLOCK = CombatAttachments.SKILL_CLOCK;
 
-	/// 实体持有的指挥家能力资格，持久化并通过指挥家数据包同步。
-	DeferredHolder<AttachmentType<?>, AttachmentType<ConductorAbilityState>> CONDUCTOR_ABILITIES = register(
-			"conductor_ability_patch", () -> AttachmentType.builder(ConductorAbilityState::empty)
-					.serialize(ConductorAbilityState.CODEC.fieldOf("abilities"))
-					.build());
-
 	/// 攻击段数，运行时不持久化但同步。
 	DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> ATTACK_COMBO = register(
 			"attack_combo", () -> AttachmentType.builder(() -> 0).sync(ByteBufCodecs.VAR_INT).build());
 
-	/// 实体指挥控制状态，持久化并通过指挥家数据包同步。
-	DeferredHolder<AttachmentType<?>, AttachmentType<ConductorUnitData>> CONDUCTOR_UNIT = register(
-			"conductor_control_unit", () -> AttachmentType.serializable(ConductorUnitData::new).build());
-
 	/// 运行期战斗记忆，不持久化也不随附件同步。
 	DeferredHolder<AttachmentType<?>, AttachmentType<CombatMemory>> COMBAT_MEMORY = CombatAttachments.COMBAT_MEMORY;
-	/// 实体指挥控制的运行期上下文，不作为持久化状态保存。
-	DeferredHolder<AttachmentType<?>, AttachmentType<ConductorUnitRuntime>> CONDUCTOR_RUNTIME = register(
-			"conductor_runtime", () -> AttachmentType.builder(ConductorUnitRuntime::new).build());
-
 	DeferredHolder<AttachmentType<?>, AttachmentType<HordeParticipant>> HORDE_PARTICIPANT = register(
 			"horde_participant", () -> AttachmentType.builder(() -> HordeParticipant.EMPTY)
 					.serialize(HordeParticipant.CODEC.fieldOf("participant"))
 					.sync(HordeParticipant.STREAM_CODEC).build());
-
 
 	private static <T> DeferredHolder<AttachmentType<?>, AttachmentType<T>> register(
 			String name, Supplier<AttachmentType<T>> factory) {

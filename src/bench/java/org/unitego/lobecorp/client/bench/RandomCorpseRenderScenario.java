@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.client.bench;
 
+import net.minecraft.world.entity.Mob;
+import org.unitego.containment.Sweeper;
+import org.unitego.seedoflight.api.combat.Remains;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -9,11 +12,9 @@ import com.zhongbai233.bench.api.neoforge.client.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +26,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/// 100 具随机生物尸体：服务端生成真实 EntityCorpse（owner 为敌对/中立/被动混合的真实 EntityType），
+/// 100 具随机生物尸体：服务端生成真实 Remains（owner 为敌对/中立/被动混合的真实 EntityType），
 /// 客户端等待同步后测量；未知 owner 类型走原渲染回退路径，因此该场景同时覆盖冻结批渲染和回退渲染。
 public class RandomCorpseRenderScenario implements BenchClientScenario {
 	private static final int GRID_SPACING = 3;
@@ -100,12 +101,12 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 			specs.add(new BenchServerWorkload.Spec(uuid, x, z, 0, level -> {
 				var type = ownerType(ownerIndex);
 				var owner = type.create(level, EntitySpawnReason.COMMAND);
-				if (!(owner instanceof LivingEntity living)) {
+				if (!(owner instanceof Mob living)) {
 					throw new IllegalStateException("随机尸体 owner 创建失败：" + type);
 				}
 				// owner 只作为模板写进尸体 NBT；位置/朝向由 Benchmark 服务端按锚点统一设置到尸体上。
 				living.setYRot((float) (new Random(ownerIndex * 1_000_003L + 17L).nextDouble() * 360.0));
-				var corpse = EntityCorpse.createCorpse(living);
+				var corpse = Remains.capture(level, living);
 				corpse.setNoGravity(true);
 				corpse.setInvulnerable(true);
 				return corpse;
@@ -326,8 +327,8 @@ public class RandomCorpseRenderScenario implements BenchClientScenario {
 			var entry = new JsonObject();
 			entry.addProperty("uuid", uuid.toString());
 			entry.addProperty("client_present", entity != null);
-			if (entity instanceof EntityCorpse<?> corpse) {
-				var owner = corpse.getOwnerEntity();
+			if (entity instanceof Remains corpse) {
+				var owner = corpse.visual();
 				entry.addProperty("owner_type", owner == null ? null : owner.getType().toString());
 				entry.addProperty("owner_category", owner == null ? "unknown" : category(owner.getType()));
 				entry.addProperty("x", corpse.getX());

@@ -54,7 +54,6 @@ public interface VirtualEntityTypes {
 	}
 
 	static void init(IEventBus bus) {
-		VioletVirtualEntityTypes.init(bus);
 		REGISTER.register(bus);
 	}
 }

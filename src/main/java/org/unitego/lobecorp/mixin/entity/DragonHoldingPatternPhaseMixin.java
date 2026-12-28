@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.mixin.entity;
 
+import org.unitego.containment.conductor.ConductorOrders;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.AbstractDragonPhaseInstance;
@@ -10,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.unitego.lobecorp.conductor.control.ConductorController;
 
 @Mixin(DragonHoldingPatternPhase.class)
 public abstract class DragonHoldingPatternPhaseMixin extends AbstractDragonPhaseInstance {
@@ -20,14 +20,14 @@ public abstract class DragonHoldingPatternPhaseMixin extends AbstractDragonPhase
 
 	@Inject(method = "doServerTick", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$keepConductorDestination(ServerLevel level, CallbackInfo callback) {
-		if (ConductorController.commandedDragonDestination(dragon) != null) {
+		if (ConductorOrders.commandedDragonDestination(dragon) != null) {
 			callback.cancel();
 		}
 	}
 
 	@Inject(method = "getFlyTargetLocation", at = @At("HEAD"), cancellable = true)
 	private void lobecorp$conductorFlyTarget(CallbackInfoReturnable<Vec3> callback) {
-		Vec3 destination = ConductorController.commandedDragonDestination(dragon);
+		Vec3 destination = ConductorOrders.commandedDragonDestination(dragon);
 		if (destination != null) {
 			callback.setReturnValue(destination);
 		}

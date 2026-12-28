@@ -1,15 +1,12 @@
 package org.unitego.lobecorp.world.entity.skill.effect;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillFact;
 
@@ -46,28 +43,6 @@ public interface EntitySkillEffects {
 		}
 		var damage = runtime.getData(SNAPSHOT_DAMAGE);
 		return damage != null && fact.target() instanceof LivingEntity target && hurt(runtime, fact, target, level, damage);
-	}
-
-	static boolean sweeperAttack(EntitySkillRuntime<?> runtime, SkillFact fact, double finalMultiplier) {
-		if (!(runtime.owner() instanceof Sweeper owner) || !(owner.level() instanceof ServerLevel level)
-				|| !(fact.target() instanceof LivingEntity target)) {
-			return false;
-		}
-		boolean applied = owner.doHurtTarget(level, target, runtime.sequenceStage() >= 2 ? (float) finalMultiplier : 1, fact.contact());
-		if (applied) {
-			runtime.markSuccessful();
-		}
-		return applied;
-	}
-
-	static boolean sweeperLanding(EntitySkillRuntime<?> runtime, SkillFact fact, double amount) {
-		if (!(runtime.owner() instanceof Sweeper owner) || !(owner.level() instanceof ServerLevel level)
-				|| !(fact.target() instanceof LivingEntity target) || !owner.doHurtTarget(level, target, (float) amount, fact.contact())) {
-			return false;
-		}
-		target.knockback(1, owner.getX() - target.getX(), owner.getZ() - target.getZ());
-		target.addEffect(new MobEffectInstance(LcMobEffects.STUN, 60, 0), owner);
-		return true;
 	}
 
 	private static double attackDamage(EntitySkillRuntime<?> runtime) {

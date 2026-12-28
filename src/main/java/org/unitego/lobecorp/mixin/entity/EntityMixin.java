@@ -7,7 +7,6 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.unitego.lobecorp.conductor.control.ConductorMovement;
 import org.unitego.seedoflight.api.control.EntityGrabUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.world.entity.skill.MeleeApproachUtil;
@@ -30,11 +29,11 @@ public abstract class EntityMixin {
 		return original || CombatUtil.isAllied(entity, other);
 	}
 
-	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, name = "delta")
-	private Vec3 lobecorp$conductorUniformMovement(Vec3 movement, MoverType moverType, Vec3 originalMovement) {
+	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private Vec3 lobecorp$meleeMovement(Vec3 movement, MoverType moverType, Vec3 originalMovement) {
 		Entity entity = (Entity) (Object) this;
 		var velocity = MeleeApproachUtil.consume(entity, moverType, movement);
 		if (EntityGrabUtil.isHeld(entity)) return movement;
-		return ConductorMovement.uniformMovement(entity, moverType, velocity);
+		return velocity;
 	}
 }

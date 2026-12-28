@@ -11,13 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.virtue.VirtueRating;
-import org.unitego.lobecorp.network.tc.ConductorEntityDataSyncPayload;
 import org.unitego.lobecorp.network.tc.HitboxCreatePayload;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationRemovePayload;
 import org.unitego.lobecorp.network.tc.damage.DamageParticlePayload;
 import org.unitego.lobecorp.util.serialization.EnumStreamCodecUtil.Mapping;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredBeamAnimation.Phase;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperVariant;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile.StarSize;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile.StarVariant;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
@@ -59,11 +57,6 @@ public class LegacyWireIdTest {
 	@Test
 	public void protocol64PayloadFixturesDecodeAndEncodeByteForByte() {
 		var uuid = UUID.fromString("00112233-4455-6677-8899-aabbccddeeff");
-		assertFixture("ac02 00112233445566778899aabbccddeeff 02", ConductorEntityDataSyncPayload.STREAM_CODEC, payload -> {
-			assertEquals(300, payload.entityId());
-			assertEquals(uuid, payload.entityUuid());
-			assertEquals(ConductorEntityDataSyncPayload.ChangeType.REMOVE_UNIT, payload.changeType());
-		});
 		assertFixture("00112233445566778899aabbccddeeff 04", LcAnimationRemovePayload.STREAM_CODEC, payload -> {
 			assertEquals(uuid, payload.instanceId());
 			assertEquals(LcAnimationTermination.UNTRACKED, payload.reason());
@@ -85,16 +78,6 @@ public class LegacyWireIdTest {
 		assertIds(LcWireEnums.HAND, "MAIN_HAND OFF_HAND");
 		assertIds(LcWireEnums.ARM, "LEFT RIGHT");
 		assertIds(LcWireEnums.ITEM_DISPLAY, "NONE THIRD_PERSON_LEFT_HAND THIRD_PERSON_RIGHT_HAND FIRST_PERSON_LEFT_HAND FIRST_PERSON_RIGHT_HAND HEAD GUI GROUND FIXED ON_SHELF");
-		assertIds(LcWireEnums.CONDUCTOR_ACTION, "SNAPSHOT CREATE_TEAM ASSIGN RELEASE SET_MODE MOVE ATTACK HOSTILITY FORCE_LOAD CAST SET_COLOR SET_ATTACK_MODE STOP ATTACK_POINT SET_COMBAT_BEHAVIOR AIM END_MANUAL_CONTROL");
-		assertIds(LcWireEnums.TARGET_SELECTION, "NONE ENTITY POSITION");
-		assertIds(LcWireEnums.CONDUCTOR_CHANGE, "FULL UNIT REMOVE_UNIT ABILITIES");
-		assertIds(LcWireEnums.CONDUCTOR_FIELD, "TEAM BEHAVIOR ACTIVITY ATTACK ORDER TARGET DESTINATION ORIGIN COMMANDED_SKILL MOVE_RESULT MOVEMENT_SPEED");
-		assertIds(LcWireEnums.BEHAVIOR_STATE, "PATROL IDLE GUARD STANDBY");
-		assertIds(LcWireEnums.COMBAT_BEHAVIOR, "ACTIVE PASSIVE NEUTRAL");
-		assertIds(LcWireEnums.FORMATION, "SCATTERED FORMATION UNIFORM");
-		assertIds(LcWireEnums.ATTACK_STATE, "AUTO MANUAL");
-		assertIds(LcWireEnums.ORDER, "NONE MOVE ATTACK ATTACK_POINT RETURN CLEANUP REASSEMBLE");
-		assertIds(LcWireEnums.MOVE_RESULT, "NONE ARRIVED UNREACHABLE CANCELED");
 		assertIds(LcWireEnums.ITEM_OPERATION, "ATTACK USE");
 		assertIds(LcWireEnums.ITEM_PHASE, "PRESS SHORT_PRESS LONG_PRESS REPEAT RELEASE CANCEL KEEP_ALIVE");
 		assertIds(LcWireEnums.ITEM_RESULT, "RECEIVED ACCEPTED WAITING REJECTED INVALIDATED");
@@ -119,21 +102,17 @@ public class LegacyWireIdTest {
 		var colors = List.of(LcDamageType.PHYSICS, LcDamageType.SPIRIT, LcDamageType.EROSION, LcDamageType.THE_SOUL);
 		var sizes = List.of(StarSize.TINY, StarSize.SMALL, StarSize.MEDIUM, StarSize.LARGE);
 		var stars = List.of(StarVariant.A, StarVariant.B, StarVariant.C, StarVariant.D);
-		var sweepers = List.of(SweeperVariant.A, SweeperVariant.B, SweeperVariant.C, SweeperVariant.D);
 		for (int id = 0; id < 4; id++) {
 			tag.putInt("channel", id);
 			tag.putInt("StarSize", id);
 			tag.putInt("StarVariant", id);
-			tag.putInt("Variant", id);
 			assertEquals(colors.get(id), LcDamageType.byClampedLegacyId(tag.getIntOr("channel", -1)));
 			assertEquals(sizes.get(id), StarSize.byId(tag.getIntOr("StarSize", -1)));
 			assertEquals(stars.get(id), StarVariant.byId(tag.getIntOr("StarVariant", -1)));
-			assertEquals(sweepers.get(id), SweeperVariant.byStoredId(tag.getIntOr("Variant", -1)));
 			assertEquals(id, colors.get(id).wireId());
 			assertEquals(1 << id, colors.get(id).filterMask());
 			assertEquals(id, sizes.get(id).wireId());
 			assertEquals(id, stars.get(id).wireId());
-			assertEquals(id, sweepers.get(id).wireId());
 		}
 
 		assertNull(LcDamageType.byWireId(-1));
@@ -144,8 +123,6 @@ public class LegacyWireIdTest {
 		assertEquals(StarSize.LARGE, StarSize.byId(5));
 		assertEquals(StarVariant.A, StarVariant.byId(-1));
 		assertEquals(StarVariant.D, StarVariant.byId(5));
-		assertEquals(SweeperVariant.D, SweeperVariant.byStoredId(-1));
-		assertEquals(SweeperVariant.B, SweeperVariant.byStoredId(5));
 		assertEquals(List.of(0, 1, 2), List.of(Phase.CHARGE.wireId(), Phase.OUTPUT.wireId(), Phase.RECOVERY.wireId()));
 		var ratings = List.of(VirtueRating.I, VirtueRating.II, VirtueRating.III, VirtueRating.IV, VirtueRating.V, VirtueRating.EX);
 		for (int id = 1; id <= 6; id++) {

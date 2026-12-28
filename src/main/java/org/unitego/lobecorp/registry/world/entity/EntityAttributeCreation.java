@@ -8,12 +8,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.training_rabbits.TrainingRabbits;
-import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
-import org.unitego.lobecorp.world.entity.ordeal.violet.FruitOfUnderstanding;
-import org.unitego.lobecorp.world.entity.ordeal.violet.GrantUsLove;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillHolder;
 
 import java.util.List;
@@ -24,12 +20,8 @@ public interface EntityAttributeCreation {
 		for (var holder : AbnormalitieEntityTypes.CATALOG_STAND_INS.values()) {
 			event.put(holder.get(), Mob.createMobAttributes().build());
 		}
-		register(event, LcEntityTypes.ENTITY_CORPSE.get(), EntityCorpse.class, EntityCorpse.createAttributes());
 		register(event, AbnormalitieEntityTypes.THE_QUEEN_OF_HATRED.get(), TheQueenOfHatred.class, TheQueenOfHatred.createAttributes());
-		register(event, OrdealEntityTypes.SWEEPER.get(), Sweeper.class, Sweeper.createAttributes());
 		register(event, AbnormalitieEntityTypes.TRAINING_RABBITS.get(), TrainingRabbits.class, TrainingRabbits.createAttributes());
-		register(event, OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(), FruitOfUnderstanding.class, FruitOfUnderstanding.createAttributes());
-		register(event, OrdealEntityTypes.GRANT_US_LOVE.get(), GrantUsLove.class, GrantUsLove.createAttributes());
 	}
 
 	/// 在 NeoForge 属性创建事件中补齐技能持有者属性，保留实体手动注册的值。

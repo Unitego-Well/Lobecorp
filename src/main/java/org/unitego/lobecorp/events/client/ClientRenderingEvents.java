@@ -8,7 +8,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
-import org.unitego.lobecorp.client.conductor.render.ConductorRendering;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAtmosphere;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCinematic;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupSky;
@@ -24,14 +23,8 @@ import org.unitego.lobecorp.client.visual.camera.CameraControl;
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class ClientRenderingEvents {
 	@SubscribeEvent
-	public static void onNameTag(RenderNameTagEvent.CanRender event) {
-		ConductorRendering.onNameTag(event);
-	}
-
-	@SubscribeEvent
 	public static void onExtract(ExtractLevelRenderStateEvent event) {
 		LcAnimationDisplays.beginFrame();
-		ConductorRendering.onExtract(event);
 		LcAnimationDisplays.onExtract(event);
 		VirtualEntityRenderDispatcher.extract(event);
 		MagicBulletTrail.extract(event);
@@ -47,7 +40,6 @@ public class ClientRenderingEvents {
 
 	@SubscribeEvent
 	public static void onCustomGeometry(SubmitCustomGeometryEvent event) {
-		ConductorRendering.onCustomGeometry(event);
 		LcAnimationDisplays.onSubmit(event);
 		VirtualEntityRenderDispatcher.submit(event);
 		HordeRendering.submit(event);
@@ -92,11 +84,6 @@ public class ClientRenderingEvents {
 		}
 	}
 
-	@SubscribeEvent
-	public static void onHand(RenderHandEvent event) {
-		ConductorRendering.onHand(event);
-	}
-
 	/// 演出机位接管总 GUI 入口，保留演出字幕的绘制。
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onGuiPre(RenderGuiEvent.Pre event) {
@@ -109,7 +96,6 @@ public class ClientRenderingEvents {
 	@SubscribeEvent
 	public static void onGui(RenderGuiEvent.Post event) {
 		if (Minecraft.getInstance().level != null) {
-			ConductorRendering.onGui(event.getGuiGraphics());
 		}
 
 		RuntimeOverlayHud.render(event);

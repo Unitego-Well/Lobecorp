@@ -12,7 +12,6 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.api.TypedDataKey;
-import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
@@ -50,20 +49,6 @@ public interface SkillEffects {
 			register("melee", () -> EntitySkillEffects::melee);
 	DeferredHolder<ISkillEffect, ISkillEffect> SNAPSHOT_DAMAGE =
 			register("snapshot_damage", () -> EntitySkillEffects::snapshotDamage);
-	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_ATTACK =
-			register("sweeper_attack", () -> EntitySkillEffects::sweeperAttack);
-	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_LANDING =
-			register("sweeper_landing", () -> EntitySkillEffects::sweeperLanding);
-	DeferredHolder<ISkillEffect, ISkillEffect> SWEEPER_CLEANUP =
-			register("sweeper_cleanup", () -> (runtime, fact, amount) -> {
-				if (runtime.owner().level().isClientSide()) {
-					return false;
-				}
-				var other = runtime.skill().definition() == SweeperSkills.SWEEP.get()
-						? SweeperSkills.REASSEMBLE.get() : SweeperSkills.SWEEP.get();
-				EntitySkillUtil.setCooldown(runtime.owner(), other, (int) amount);
-				return true;
-			});
 	DeferredHolder<ISkillEffect, ISkillEffect> BELL_LINK = register("bell_link", () -> (runtime, fact, amount) -> {
 		if (!(runtime.owner() instanceof Player player) || player.level().isClientSide()
 				|| runtime.weaponSource() == null) {

@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.events.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.unitego.lobecorp.config.ConductorRules;
+import org.unitego.lobecorp.network.ts.ConductorViewPayload;
+import org.unitego.containment.ConductorScreen;
 import org.unitego.lobecorp.client.containment.ContainmentKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -16,7 +20,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -29,14 +32,11 @@ import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.client.animation.player.LcClientHeldWeaponAnimations;
 import org.unitego.lobecorp.client.attachment.LcClientAttachments;
-import org.unitego.lobecorp.client.conductor.ConductorClient;
-import org.unitego.lobecorp.client.conductor.ConductorControls;
 import org.unitego.lobecorp.client.encounter.EncounterClient;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAmbient;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupAtmosphere;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupCinematic;
 import org.unitego.lobecorp.client.encounter.midnightcleanup.MidnightCleanupMusic;
-import org.unitego.lobecorp.client.entity.renderer.EntityCorpseRenderer;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.horde.HordeGpuRenderer;
@@ -69,14 +69,39 @@ import org.unitego.lobecorp.util.entity.damage.ResourceBreakUtil;
 import org.unitego.lobecorp.util.entity.skill.MeleeControlUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupOpening;
 import org.unitego.seedoflight.api.control.Stun;
-import org.unitego.lobecorp.world.entity.EntityCorpse;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE, value = Dist.CLIENT)
 public class ClientRuntimeEvents {
+	private static boolean observing;
+
 	private static double landingAt = Double.NEGATIVE_INFINITY;
 	private static float landingPower;
 	private static ResourceKey<Level> landingDimension;
+
+	public static boolean observing() {
+		return Minecraft.getInstance().screen instanceof ConductorScreen screen && screen.active();
+	}
+
+	private static void syncObservation(Minecraft minecraft) {
+		if (minecraft.player == null || minecraft.level == null || minecraft.getConnection() == null) {
+			observing = false;
+			return;
+		}
+		if (minecraft.screen instanceof ConductorScreen screen && screen.active()) {
+			if (!observing || minecraft.player.tickCount % ConductorRules.VIEW_SYNC_INTERVAL_TICKS == 0) {
+				ClientPacketDistributor.sendToServer(new ConductorViewPayload(true,
+						minecraft.level.dimension().identifier(), screen.frame(1F).eye()));
+			}
+			observing = true;
+			return;
+		}
+		if (observing) {
+			ClientPacketDistributor.sendToServer(new ConductorViewPayload(false,
+					minecraft.level.dimension().identifier(), Vec3.ZERO));
+			observing = false;
+		}
+	}
 
 	@SubscribeEvent
 	public static void onSelectMusic(SelectMusicEvent event) {
@@ -154,7 +179,6 @@ public class ClientRuntimeEvents {
 				+ (float) Math.sin(hitAge * 2.5) * 0.4F * impact, -cap, cap));
 	}
 
-
 	@SubscribeEvent
 	public static void onClientLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
 		ClientHitboxDebugSubscription.clear();
@@ -191,7 +215,7 @@ public class ClientRuntimeEvents {
 		LcClientAttachments.clear();
 		LcPlayerAnimationRuntime.clear();
 		LcClientAnimations.clear();
-		ConductorControls.clearSession();
+		observing = false;
 		CameraControl.clear();
 		PlayerInteractionControl.clear();
 		MimicryWeaponTrail.clear();
@@ -211,7 +235,7 @@ public class ClientRuntimeEvents {
 			HordeClient.clear();
 		}
 		if (event.getLevel().isClientSide()) {
-			ConductorControls.clearSession();
+			observing = false;
 			CameraControl.clear();
 			PlayerInteractionControl.clear();
 		}
@@ -233,13 +257,6 @@ public class ClientRuntimeEvents {
 			LcAttachedItems.clear(level);
 			LcClientAttachments.clear();
 			LcPlayerAnimationRuntime.clear();
-		}
-	}
-
-	@SubscribeEvent
-	public static void onCorpseLeaveLevel(EntityLeaveLevelEvent event) {
-		if (event.getLevel().isClientSide() && event.getEntity() instanceof EntityCorpse<?> corpse) {
-			EntityCorpseRenderer.forget(corpse);
 		}
 	}
 
@@ -285,9 +302,8 @@ public class ClientRuntimeEvents {
 			LcClientHeldWeaponAnimations.tick();
 		}
 		ScreenParticles.tick();
-		ConductorClient.tick();
 		ContainmentKeys.tick();
-		ConductorControls.onTick(event);
+		syncObservation(Minecraft.getInstance());
 		MimicryWeaponTrail.tick();
 		MimicryCombatEffects.tick();
 		QueenBeamEffects.tick();
@@ -335,26 +351,6 @@ public class ClientRuntimeEvents {
 			event.setMouseSensitivity(-0.2F / (double) 0.6F);
 			event.setCinematicCameraEnabled(false);
 		}
-	}
-
-	@SubscribeEvent
-	public static void onMovement(MovementInputUpdateEvent event) {
-		ConductorControls.onMovement(event);
-	}
-
-	@SubscribeEvent
-	public static void onGuiLayer(RenderGuiLayerEvent.Pre event) {
-		ConductorControls.onGuiLayer(event);
-	}
-
-	@SubscribeEvent
-	public static void onScroll(InputEvent.MouseScrollingEvent event) {
-		ConductorControls.onScroll(event);
-	}
-
-	@SubscribeEvent
-	public static void onMouse(InputEvent.MouseButton.Pre event) {
-		ConductorControls.onMouse(event);
 	}
 
 	@SubscribeEvent

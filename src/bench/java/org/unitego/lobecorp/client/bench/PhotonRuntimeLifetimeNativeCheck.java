@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.bench;
 
+import org.unitego.lobecorp.events.client.ClientRuntimeEvents;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lowdragmc.photon.client.fx.FX;
@@ -8,7 +9,6 @@ import com.lowdragmc.photon.client.fx.FXRuntime;
 import com.zhongbai233.bench.api.neoforge.client.BenchClientContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.client.conductor.ConductorControls;
 import org.unitego.lobecorp.client.photon.runtime.QueenBeamEffects;
 
 import java.lang.management.ManagementFactory;
@@ -55,11 +55,8 @@ public class PhotonRuntimeLifetimeNativeCheck {
 	private void clearControls() {
 		var minecraft = Minecraft.getInstance();
 		boolean grabbed = minecraft.mouseHandler.isMouseGrabbed();
-		ConductorControls.clearSession();
 		equal(grabbed, minecraft.mouseHandler.isMouseGrabbed());
-		equal(false, ConductorControls.active());
-		equal(true, ConductorControls.selected().isEmpty());
-		ConductorControls.clearSession();
+		equal(false, ClientRuntimeEvents.observing());
 		equal(grabbed, minecraft.mouseHandler.isMouseGrabbed());
 	}
 
@@ -75,7 +72,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		QueenBeamEffects.clear();
 		equal(state, QueenBeamEffects.retentionStatistics());
 	}
-
 
 	private void runtimes() {
 		var baseline = collect();
@@ -109,7 +105,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 			throw new AssertionError("owned runtime objects still reachable after destroy:" + (state.references.size() - collected));
 		}
 	}
-
 
 	private static FX effect() {
 		return Objects.requireNonNull(FXHelper.getFX(Identifier.parse("lobecorp:the_queen_of_hatred/laser_spell")),
@@ -164,7 +159,6 @@ public class PhotonRuntimeLifetimeNativeCheck {
 		result.addProperty("gc_count", value.gcCount());
 		return result;
 	}
-
 
 	private void runCase(String name, CaseBody body) {
 		var result = new JsonObject();

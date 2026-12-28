@@ -11,10 +11,6 @@ import java.util.function.Consumer;
 
 /// 饰品功能的执行入口；组件无穿戴者状态，临时效果由穿戴与卸下回调管理。
 public interface ICurioComponent {
-	default boolean canEquip(SlotContext context, ItemStack stack) {
-		return true;
-	}
-
 	/// 吸收等损耗转化先于减伤和免伤，避免把恢复再次当作伤害处理。
 	default float transformResourceDamage(LivingEntity wearer, LcDamageType type, float damage) {
 		return damage;

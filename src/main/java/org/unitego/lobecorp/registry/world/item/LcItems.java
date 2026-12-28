@@ -68,7 +68,7 @@ public interface LcItems {
 		TestItems.init(iEventBus);
 		WarpItems.init(iEventBus);
 		REGISTER.register(iEventBus);
-		EgoCuriosItems.init(iEventBus);
+		EgoCuriosItems.init();
 		EgoWeaponItems.init(iEventBus);
 		EgoArmorItems.init(iEventBus);
 		SpawnEggItems.init(iEventBus);
@@ -80,7 +80,7 @@ public interface LcItems {
 			Function<Item.Properties, ? extends I> func, UnaryOperator<Item.Properties> properties
 	) {
 		DeferredItem<I> holder = register.registerItem(name, func, properties);
-		LangHandler.creates(Lobecorp.NAMESPACE, enUs, zhCn,
+		LangHandler.creates(register.getNamespace(), enUs, zhCn,
 				(langSet, txt) -> langSet.itemText(holder, txt));
 		return holder;
 	}

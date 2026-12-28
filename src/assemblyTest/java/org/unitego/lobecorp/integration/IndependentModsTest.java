@@ -29,6 +29,8 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
 import org.unitego.lobecorp.registry.world.block.LcBlocks;
 import org.unitego.lobecorp.registry.world.entity.LcEntityTypes;
+import org.unitego.egocurios.GiftItems;
+import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 import org.unitego.lobecorp.registry.world.item.EgoCuriosItems;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
@@ -56,6 +58,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class IndependentModsTest {
+
+	@Test
+	void integratedGiftsShareTheModuleRegistryAndKeepTheirComponents() {
+		assertSame(GiftItems.ITEMS, EgoCuriosItems.REGISTER);
+		assertEquals(72, GiftItems.ITEMS.getEntries().size());
+		for (var gift : GiftItems.ITEMS.getEntries()) {
+			assertEquals("ego_curios", gift.getId().getNamespace());
+			assertSame(gift.get(), BuiltInRegistries.ITEM.getValue(gift.getId()));
+			assertInstanceOf(EgoCurioItem.class, gift.get());
+			assertFalse(BuiltInRegistries.ITEM.containsKey(Lobecorp.id(gift.getId().getPath())));
+		}
+		assertFalse(assertInstanceOf(EgoCurioItem.class, EgoCuriosItems.PENITENCE.get()).functionalComponents().isEmpty());
+	}
 
 	@Test
 	void depletionRegistriesBelongToSeedOfLight() {
@@ -219,7 +234,7 @@ class IndependentModsTest {
 	void magicBulletRequiresEquippedCurioAndDoesNotStackWithLegacyDamage() {
 		var wearer = mock(LivingEntity.class);
 		var inventory = mock(ICuriosItemHandler.class);
-		var charm = EgoCuriosItems.MAGIC_BULLET.get();
+		var charm = assertInstanceOf(EgoCurioItem.class, EgoCuriosItems.MAGIC_BULLET.get());
 		var weapon = new ItemStack(Holder.direct(EgoWeaponItems.MAGIC_BULLET.get(), DataComponentMap.EMPTY));
 		var other = new ItemStack(Holder.direct(EgoWeaponItems.PINK.get(), DataComponentMap.EMPTY));
 		try (var api = mockStatic(CuriosApi.class, withSettings().mockMaker(MockMakers.INLINE))) {

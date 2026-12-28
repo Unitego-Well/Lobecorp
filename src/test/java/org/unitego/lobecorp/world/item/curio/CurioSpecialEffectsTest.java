@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.item.curio;
 
+import org.unitego.egocurios.GiftItems.Gift;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -257,7 +258,7 @@ class CurioSpecialEffectsTest {
 		return new SlotContext(EgoCurioSlots.identifier(name), wearer, index, false, true);
 	}
 
-	private static void tick(EgoCurioItem item, SlotContext slot, ItemStack stack, int ticks) {
+	private static void tick(Gift item, SlotContext slot, ItemStack stack, int ticks) {
 		for (int elapsed = 0; elapsed < ticks; elapsed++) {
 			item.curioTick(slot, stack);
 		}

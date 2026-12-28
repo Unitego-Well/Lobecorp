@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.containment.work;
 
+import org.unitego.egocurios.GiftItems.Gift;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +22,6 @@ import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.entity.state.EntityStateTags;
-import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 
 import java.nio.file.Path;
 
@@ -117,7 +117,7 @@ class WorkCuriosTest {
 		return ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(name));
 	}
 
-	private static void assertBonus(ServerPlayer player, EgoCurioItem curio,
+	private static void assertBonus(ServerPlayer player, Gift curio,
 	                               WorkType work, double bonus, ResourceKey<AbnormalityDefinition> species) {
 		CurioFixture.equip(player, curio, true);
 		assertEquals(bonus, WorkCurios.success(player, work, species));

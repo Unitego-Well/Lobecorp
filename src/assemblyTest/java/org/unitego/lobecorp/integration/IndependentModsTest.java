@@ -24,6 +24,8 @@ import org.mockito.MockMakers;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
+import org.unitego.lobecorp.registry.world.LcLevels;
+import org.unitego.lobecorp.registry.world.item.WarpItems;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
 import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.registry.world.item.SpawnEggItems;
@@ -70,17 +72,38 @@ class IndependentModsTest {
 	void allCatalogTypesAndEggsUseTheModuleFactory() {
 		assertSame(CatalogTypes.ENTITIES, AbnormalitieEntityTypes.REGISTER);
 		assertEquals(88, CatalogTypes.ENTITIES.getEntries().size());
+		for (var type : CatalogTypes.ENTITIES.getEntries()) {
+			assertEquals("ego_abnormalities", type.getId().getNamespace());
+			assertSame(type.get(), BuiltInRegistries.ENTITY_TYPE.getValue(type.getId()));
+			assertFalse(BuiltInRegistries.ENTITY_TYPE.containsKey(Lobecorp.id(type.getId().getPath())));
+		}
+		for (var egg : List.of(SpawnEggItems.THE_QUEEN_OF_HATRED, SpawnEggItems.TRAINING_RABBITS)) {
+			assertEquals("ego_abnormalities", egg.getId().getNamespace());
+			assertSame(egg.get(), BuiltInRegistries.ITEM.getValue(egg.getId()));
+			assertFalse(BuiltInRegistries.ITEM.containsKey(Lobecorp.id(egg.getId().getPath())));
+		}
 		assertEquals(83, SpawnEggItems.CATALOG_ABNORMALITIES.size());
 		assertSame(CatalogTypes.egg("the_queen_of_hatred"), SpawnEggItems.THE_QUEEN_OF_HATRED);
 		assertSame(CatalogTypes.egg("training_rabbits"), SpawnEggItems.TRAINING_RABBITS);
 		SpawnEggItems.CATALOG_ABNORMALITIES.forEach((id, egg) -> {
 			assertSame(CatalogTypes.egg(id), egg);
 			assertFalse(BuiltInRegistries.ITEM.containsKey(Lobecorp.id(id + "_spawn_egg")));
-			assertFalse(BuiltInRegistries.ENTITY_TYPE.containsKey(Lobecorp.id(id)));
+			assertEquals("ego_abnormalities", egg.getId().getNamespace());
 			var type = AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).get();
 			assertSame(type, BuiltInRegistries.ENTITY_TYPE.getValue(AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).getId()));
 			assertSame(egg.get(), BuiltInRegistries.ITEM.getValue(egg.getId()));
 		});
+	}
+
+	@Test
+	void onlyTheHostOwnsTheBackstreetsDestinationAndFixedAnchor() {
+		assertEquals(Lobecorp.id("city/backstreets/midnight_cleanup"), LcLevels.MIDNIGHT_CLEANUP.identifier());
+		var path = "warp_anchor_backstreets_midnight";
+		assertSame(WarpItems.WARP_ANCHOR_BACKSTREETS_MIDNIGHT.get(), BuiltInRegistries.ITEM.getValue(Lobecorp.id(path)));
+		for (var namespace : List.of("containment", "ego_equipment", "ego_abnormalities", "ego_curios", "seed_of_light")) {
+			assertFalse(BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath(namespace, path)));
+		}
+		assertSame(org.unitego.containment.WarpItems.anchorItem(), WarpItems.WARP_ANCHOR);
 	}
 
 	@Test

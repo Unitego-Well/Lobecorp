@@ -86,3 +86,9 @@ __pycache__/
 
 # ai-lint private local lists
 .ai-lint/*.local.json
+
+# Local AI workflow records
+/.ai-workflow/archive/
+/.ai-workflow/plans/
+/.ai-workflow/memory/
+/.ai-workflow/index/

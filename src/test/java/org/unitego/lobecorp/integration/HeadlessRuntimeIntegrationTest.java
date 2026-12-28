@@ -10,7 +10,6 @@ import net.minecraft.world.item.CrossbowItem;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import com.google.common.util.concurrent.Uninterruptibles;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
@@ -52,7 +51,7 @@ import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.entity.abnormalitie.StandInAbnormalityEntity;
-import org.unitego.seedoflight.api.combat.SoulType;
+import org.unitego.seedoflight.api.combat.SoulTypes;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -179,7 +178,7 @@ class HeadlessRuntimeIntegrationTest {
 		target.setPos(5.5, -59, 0.5);
 		assertTrue(level.addFreshEntity(target));
 		try {
-			ResourceBreaks.setSoulType(target, Holder.direct(new SoulType(0, -1)));
+			ResourceBreaks.setSoulType(target, SoulTypes.FINAL_CURTAIN);
 			target.getAttribute(LcAttributes.MAX_THE_SOUL).setBaseValue(20);
 			target.getAttribute(LcAttributes.THE_SOUL_VULNERABLE).setBaseValue(1);
 			LcDamageUtil.setTheSoul(target, 1);

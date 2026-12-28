@@ -47,7 +47,7 @@ public final class MigrationAudit {
 			var old = root.resolve(obsolete);
 			if (Files.isDirectory(old) && !sources(old).isEmpty()) errors.add("Obsolete generated sources: " + old);
 		}
-		for (var sourceSet : List.of("main/java", "test/java", "headless/java", "clientSmoke/java")) {
+		for (var sourceSet : List.of("main/java", "test/java", "assemblyTest/java", "headless/java", "clientSmoke/java")) {
 			var directory = root.resolve(sourceSet);
 			if (!Files.isDirectory(directory)) continue;
 			for (var file : sources(directory)) {

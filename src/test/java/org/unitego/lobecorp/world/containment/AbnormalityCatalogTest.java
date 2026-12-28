@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AbnormalityCatalogTest {
 	@Test
 	void generatedCatalogMatchesJavaDefinitions() throws IOException {
-		var path = SourceTree.resolve(Path.of("src/generated/resources/data/lobecorp/catalog/abnormalities.json"));
+		var path = SourceTree.resolve(Path.of("src/generated/resources/data/ego_abnormalities/catalog/abnormalities.json"));
 		assertTrue(Files.isRegularFile(path), "Run DataGen to generate " + path);
 		try (var reader = Files.newBufferedReader(path)) {
 			var generated = JsonParser.parseReader(reader).getAsJsonObject();

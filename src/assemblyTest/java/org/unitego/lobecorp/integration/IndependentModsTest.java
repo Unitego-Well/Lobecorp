@@ -75,6 +75,8 @@ class IndependentModsTest {
 		assertSame(CatalogTypes.egg("training_rabbits"), SpawnEggItems.TRAINING_RABBITS);
 		SpawnEggItems.CATALOG_ABNORMALITIES.forEach((id, egg) -> {
 			assertSame(CatalogTypes.egg(id), egg);
+			assertFalse(BuiltInRegistries.ITEM.containsKey(Lobecorp.id(id + "_spawn_egg")));
+			assertFalse(BuiltInRegistries.ENTITY_TYPE.containsKey(Lobecorp.id(id)));
 			var type = AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).get();
 			assertSame(type, BuiltInRegistries.ENTITY_TYPE.getValue(AbnormalitieEntityTypes.CATALOG_STAND_INS.get(id).getId()));
 			assertSame(egg.get(), BuiltInRegistries.ITEM.getValue(egg.getId()));
@@ -207,7 +209,7 @@ class IndependentModsTest {
 		var rewards = NeoForge.EVENT_BUS.post(new GatherWorkRewardsEvent()).defaults();
 		assertEquals(66, rewards.size());
 		if (!rewards.isEmpty()) {
-			var magic = rewards.get(Lobecorp.id("der_freischutz"));
+			var magic = rewards.get(CatalogTypes.id("der_freischutz"));
 			assertEquals(0.05, magic.chance());
 			assertEquals(0.5, magic.minimumPositiveRatio());
 			assertEquals(EgoCuriosItems.MAGIC_BULLET.getId(), magic.rewards().getFirst().item());

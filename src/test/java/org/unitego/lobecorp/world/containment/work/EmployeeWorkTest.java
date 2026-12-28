@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockMakers;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.integration.ModContributions;
@@ -104,7 +104,7 @@ class EmployeeWorkTest {
 		var server = mock(MinecraftServer.class);
 		var player = mock(ServerPlayer.class);
 		var supervisor = UUID.randomUUID();
-		var species = Lobecorp.id("training_rabbits");
+		var species = CatalogTypes.id("training_rabbits");
 		when(level.getServer()).thenReturn(server);
 		var bridge = ModContributions.active();
 		var delivered = new ArrayList<ItemStack>();

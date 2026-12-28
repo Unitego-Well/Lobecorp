@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.integration.HeadlessTestServer;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.LcRegistries;
@@ -100,7 +100,7 @@ public class FacilityResearchTest {
 			var facility = UUID.randomUUID();
 			ledger.createFacility(facility, player.getUUID());
 			assertInstanceOf(FacilityStationBlockEntity.class, level.getBlockEntity(bench)).bind(facility);
-			var species = ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("training_rabbits"));
+			var species = ResourceKey.create(LcRegistrieKeys.ABNORMALITY, CatalogTypes.id("training_rabbits"));
 			var definition = LcRegistries.ABNORMALITY.getValue(species.identifier());
 			var stages = definition.researchStages();
 			var armor = stages.get(2).blueprints().stream().sorted().findFirst().orElseThrow();

@@ -3,7 +3,7 @@ package org.unitego.lobecorp.world.containment;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition.ArchiveSection;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog.Kind;
@@ -16,7 +16,7 @@ public final class CatalogResearch {
 	private CatalogResearch() {}
 
 	public static String archiveKey(String species, String stage, String entry) {
-		return "abnormality.lobecorp." + species + ".research." + stage + "." + entry;
+		return "abnormality.ego_abnormalities." + species + ".research." + stage + "." + entry;
 	}
 
 	public static void write(JsonObject entry, String species, Kind kind, DangerLevel danger, int boxes, long identityPoints,
@@ -24,7 +24,7 @@ public final class CatalogResearch {
 		var stages = new JsonArray();
 		boolean safeArchive = species.equals("dont_touch_me");
 		stages.add(stage(species, "identity", safeArchive || kind == Kind.TOOL ? 0 : identityPoints,
-				ArchiveSection.NAME, List.of("abnormality.lobecorp." + species + ".name"), List.of()));
+				ArchiveSection.NAME, List.of("abnormality.ego_abnormalities." + species + ".name"), List.of()));
 		if (kind == Kind.TOOL) {
 			stages.add(archive(species, "usage", 1, ArchiveSection.MANAGEMENT, List.of("title", "details"), List.of()));
 			stages.add(archive(species, "risk", 1, ArchiveSection.MANAGEMENT, List.of("title", "details"), List.of()));
@@ -59,7 +59,7 @@ public final class CatalogResearch {
 	private static JsonObject stage(String species, String id, long points, ArchiveSection section, List<String> entries,
 	                                List<Identifier> blueprints) {
 		var stage = new JsonObject();
-		stage.addProperty("id", Lobecorp.id(species + "/" + id).toString());
+		stage.addProperty("id", CatalogTypes.id(species + "/" + id).toString());
 		stage.addProperty("points", points);
 		var entriesJson = new JsonArray();
 		entries.forEach(entriesJson::add);

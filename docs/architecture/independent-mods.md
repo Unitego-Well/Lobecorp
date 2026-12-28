@@ -59,11 +59,11 @@
 | `GatherBlueprintsEvent` | 注册 `ResearchBlueprint`，声明能量、材料、产物、解锁档案阶段 |
 | `QueryBlueprintsEvent.lookup` | 获取服务端当前蓝图快照；[研发台展示](../../src/main/java/org/unitego/lobecorp/network/containment/StationRows.java)和[实际制作](../../src/main/java/org/unitego/lobecorp/world/containment/room/FacilityStations.java)共同通过 `availableBlueprints` 查询 |
 
-`data/lobecorp/containment/work_rewards/der_freischutz.json` 替换对应默认工作礼物，`chance` 为零时关闭同 ID 的 Java 规则。`work_type` 可省略。每个池按剩余有效条目的权重抽取一个，`count` 不能超过物品的堆叠上限。
+`data/ego_abnormalities/containment/work_rewards/der_freischutz.json` 替换对应默认工作礼物，`chance` 为零时关闭同 ID 的 Java 规则。`work_type` 可省略。每个池按剩余有效条目的权重抽取一个，`count` 不能超过物品的堆叠上限。
 
 ```json
 {
-  "abnormality": "lobecorp:der_freischutz",
+  "abnormality": "ego_abnormalities:der_freischutz",
   "minimum_positive_ratio": 0.5,
   "chance": 0.05,
   "rewards": [{"item": "ego_curios:magic_bullet_curios", "count": 1, "weight": 1}]
@@ -74,11 +74,11 @@
 
 ```json
 {
-  "abnormality": "lobecorp:der_freischutz",
+  "abnormality": "ego_abnormalities:der_freischutz",
   "output": "lobecorp:magic_bullet_weapon",
   "energy": 48,
   "ingredients": [{"item": "minecraft:copper_ingot", "count": 8}],
-  "stage": "lobecorp:der_freischutz/escape_weapons"
+  "stage": "ego_abnormalities:der_freischutz/escape_weapons"
 }
 ```
 

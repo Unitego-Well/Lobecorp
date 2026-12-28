@@ -6,7 +6,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog;
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 public class LcAbnormalities {
-	private static final DeferredRegister<AbnormalityDefinition> REGISTER = Lobecorp.register(LcRegistries.ABNORMALITY);
+	private static final DeferredRegister<AbnormalityDefinition> REGISTER = DeferredRegister.create(LcRegistries.ABNORMALITY, CatalogTypes.ID);
 
 	public static void init(IEventBus eventBus) {
 		var catalog = AbnormalityCatalog.builtIn();

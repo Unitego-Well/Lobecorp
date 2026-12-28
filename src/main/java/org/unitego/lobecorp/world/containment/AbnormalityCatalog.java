@@ -12,7 +12,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.data.loading.DatagenModLoader;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.world.entity.AbnormalitieEntityTypes;
@@ -43,7 +43,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public final class AbnormalityCatalog {
-	public static final String RESOURCE = "/data/lobecorp/catalog/abnormalities.json";
+	public static final String RESOURCE = "/data/ego_abnormalities/catalog/abnormalities.json";
 
 	private final List<Entry> entries;
 
@@ -156,7 +156,7 @@ public final class AbnormalityCatalog {
 					if (type == null) {
 						definitions.add(entry.id);
 					} else {
-						nativeIndex.put(type, ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(entry.id)));
+						nativeIndex.put(type, ResourceKey.create(LcRegistrieKeys.ABNORMALITY, CatalogTypes.id(entry.id)));
 					}
 				}
 			});
@@ -292,7 +292,7 @@ public final class AbnormalityCatalog {
 		private final Set<Identifier> blueprintItems;
 
 		private Entry(JsonObject value) {
-			id = Lobecorp.id(value.get("id").getAsString()).getPath();
+			id = CatalogTypes.id(value.get("id").getAsString()).getPath();
 			code = optionalText(value, "code");
 			parentId = optionalText(value, "parent_id");
 			source = text(value, "source", "");
@@ -379,7 +379,7 @@ public final class AbnormalityCatalog {
 		public float healing() { return healing; }
 
 		public String key(String field) {
-			return "abnormality.lobecorp." + id + "." + field;
+			return "abnormality.ego_abnormalities." + id + "." + field;
 		}
 
 		private boolean validTool() {
@@ -410,7 +410,7 @@ public final class AbnormalityCatalog {
 
 		private List<ResearchStage> readResearch(JsonObject entry) {
 			if (!entry.has("research_stages")) {
-				return List.of(new ResearchStage(Lobecorp.id(id + "/identity"), revealPoints, Set.of(),
+				return List.of(new ResearchStage(CatalogTypes.id(id + "/identity"), revealPoints, Set.of(),
 						Map.of(ArchiveSection.NAME, List.of(key("name")))));
 			}
 			var stages = new ArrayList<ResearchStage>();
@@ -461,7 +461,7 @@ public final class AbnormalityCatalog {
 					invalid.add(id + "/research_stages/" + stage.id());
 				}
 			});
-			if (researchStages.isEmpty() || !researchStages.getFirst().id().equals(Lobecorp.id(id + "/identity"))) {
+			if (researchStages.isEmpty() || !researchStages.getFirst().id().equals(CatalogTypes.id(id + "/identity"))) {
 				invalid.add(id + "/identity");
 			}
 			if (checkRegistries) {

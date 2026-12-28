@@ -298,7 +298,7 @@ val verifyGeneratedResources = tasks.register("verifyGeneratedResources") {
         "粒子描述" to listOf("$assets/particles/"),
         "声音定义" to listOf("$assets/sounds.json"),
         "物品定义与模型" to listOf("$assets/items/", "$assets/models/item/"),
-        "异想体目录" to listOf("$data/catalog/abnormalities.json"),
+        "异想体目录" to listOf("data/ego_abnormalities/catalog/abnormalities.json"),
         "憎恶皇后台词" to listOf("assets/ego_abnormalities/callouts/the_queen_of_hatred.json"),
         "异想体配方" to listOf("$data/recipe/anomaly_trace_carrier.json"),
         "城市维度" to listOf("$data/dimension/", "$data/dimension_type/", "$data/worldgen/biome/", "$data/world_clock/", "$data/timeline/"),

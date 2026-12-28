@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.jspecify.annotations.Nullable;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
@@ -36,9 +37,9 @@ import java.util.Objects;
 
 public final class AbnormalityCatalogEntries {
 	public static final ResourceKey<AbnormalityDefinition> ONE_SIN =
-			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("one_sin_and_hundreds_of_good_deeds"));
+			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, CatalogTypes.id("one_sin_and_hundreds_of_good_deeds"));
 	public static final ResourceKey<AbnormalityDefinition> HAPPY_TEDDY_BEAR =
-			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id("happy_teddy_bear"));
+			ResourceKey.create(LcRegistrieKeys.ABNORMALITY, CatalogTypes.id("happy_teddy_bear"));
 	public static final ResourceKey<AbnormalityDefinition> PUNISHING_BIRD = key("punishing_bird");
 	public static final ResourceKey<AbnormalityDefinition> BIG_BIRD = key("big_bird");
 	public static final ResourceKey<AbnormalityDefinition> JUDGEMENT_BIRD = key("judgement_bird");
@@ -51,7 +52,7 @@ public final class AbnormalityCatalogEntries {
 	}
 
 	private static ResourceKey<AbnormalityDefinition> key(String path) {
-		return ResourceKey.create(LcRegistrieKeys.ABNORMALITY, Lobecorp.id(path));
+		return ResourceKey.create(LcRegistrieKeys.ABNORMALITY, CatalogTypes.id(path));
 	}
 
 	public static JsonObject createJson() {
@@ -819,7 +820,7 @@ public final class AbnormalityCatalogEntries {
 			entry.add("names", names);
 			entry.addProperty("danger_level", dangerLevel.name());
 			entry.addProperty("kind", kind.name());
-			entry.addProperty("native_entity", nativeEntity != null ? nativeEntity.getId().toString() : Lobecorp.id(id).toString());
+			entry.addProperty("native_entity", nativeEntity != null ? nativeEntity.getId().toString() : CatalogTypes.id(id).toString());
 			if (standInType != null) {
 				var standIn = new JsonObject();
 				standIn.addProperty("entity_type", BuiltInRegistries.ENTITY_TYPE.getKey(standInType).toString());

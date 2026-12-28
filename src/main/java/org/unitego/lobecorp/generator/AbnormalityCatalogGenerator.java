@@ -3,7 +3,7 @@ package org.unitego.lobecorp.generator;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import org.unitego.lobecorp.Lobecorp;
+import org.unitego.abnormalities.CatalogTypes;
 import org.unitego.lobecorp.registry.world.containment.AbnormalityCatalogEntries;
 import org.unitego.lobecorp.world.containment.AbnormalityCatalog;
 
@@ -15,7 +15,7 @@ public final class AbnormalityCatalogGenerator implements DataProvider {
 	private final Path output;
 
 	public AbnormalityCatalogGenerator(PackOutput packOutput) {
-		output = packOutput.getOutputFolder(PackOutput.Target.DATA_PACK).resolve(Lobecorp.NAMESPACE)
+		output = packOutput.getOutputFolder(PackOutput.Target.DATA_PACK).resolve(CatalogTypes.ID)
 				.resolve("catalog/abnormalities.json");
 	}
 

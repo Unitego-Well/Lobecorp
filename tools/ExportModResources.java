@@ -42,14 +42,14 @@ public final class ExportModResources {
 
 		exportVisuals(seed, equipment, gifts, abnormalities);
 		exportFacilityResources(containment, equipment);
-		var catalog = Path.of("data/lobecorp/catalog/abnormalities.json");
+		var catalog = Path.of("data/ego_abnormalities/catalog/abnormalities.json");
 		copy(GENERATED.resolve(catalog), abnormalities.resolve("data/ego_abnormalities/catalog/abnormalities.json"));
 		var profiles = new LinkedHashSet<String>();
 		for (var entry : read(catalog).getAsJsonArray("entries")) profiles.add(entry.getAsJsonObject().get("id").getAsString());
 
 		encounterResources(containment);
 		for (var profile : profiles) {
-			spawnEgg(abnormalities, profile);
+			spawnEgg(abnormalities, Path.of("assets/ego_abnormalities"), profile);
 		}
 		queenParticles(abnormalities);
 		particles(equipment, List.of("solemn_lament_butterfly_black", "solemn_lament_butterfly_white"));
@@ -71,10 +71,10 @@ public final class ExportModResources {
 					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.ego_abnormalities.the_queen_of_hatred.")
-					|| key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
+					|| key.matches("entity\\.ego_abnormalities\\.magic_(normal|homing|burst)_star")
 					|| key.equals("tag.entity_type.lobecorp.boss")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
-					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
+					|| key.startsWith("entity.ego_abnormalities.") && profiles.contains(key.substring("entity.ego_abnormalities.".length())));
 			var hud = "lobecorp.configuration.client.hud";
 			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
 					hud + ".shieldStyle", hud + ".style.default", hud + ".style.vanilla", hud + ".style.new");
@@ -277,7 +277,7 @@ public final class ExportModResources {
 	}
 
 	private static void encounterResources(Path containment) throws IOException {
-		spawnEgg(containment, "sweeper");
+		spawnEgg(containment, ASSETS, "sweeper");
 		particles(containment, List.of("simple_short_slash", "simple_long_slash", "simple_double_slash", "short_smoke", "blood"));
 		var geometry = Path.of("geckolib/models/entity/sweeper_a_corpse.geo.json");
 		copy(Path.of("src/main/resources/data/lobecorp").resolve(geometry), containment.resolve(ASSETS).resolve(geometry));
@@ -285,15 +285,15 @@ public final class ExportModResources {
 		mainAsset(containment, "geckolib/textures/entity/sweeper_a_corpse_glowmask.png");
 	}
 
-	private static void spawnEgg(Path owner, String profile) throws IOException {
+	private static void spawnEgg(Path owner, Path assets, String profile) throws IOException {
 		var name = profile + "_spawn_egg.json";
-		var item = ASSETS.resolve("items").resolve(name);
-		var model = ASSETS.resolve("models/item").resolve(name);
+		var item = assets.resolve("items").resolve(name);
+		var model = assets.resolve("models/item").resolve(name);
 		write(owner.resolve(item), read(item));
 		var definition = read(model);
 		write(owner.resolve(model), definition);
 		var texture = definition.getAsJsonObject("textures").get("layer0").getAsString();
-		if (texture.startsWith("lobecorp:")) {
+		if (texture.startsWith(assets.getFileName() + ":")) {
 			var file = asset("textures", texture, ".png");
 			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
 		}
@@ -428,7 +428,7 @@ public final class ExportModResources {
 	private static void stationLanguage(Path owner, String locale, JsonObject source) throws IOException {
 		var entries = new JsonObject();
 		for (var key : source.keySet()) {
-			if (key.matches("abnormality\\.lobecorp\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
+			if (key.matches("abnormality\\.ego_abnormalities\\.[^.]+\\.(code|research\\.[^.]+\\.(title|details|relations))")) {
 				entries.add(key, source.get(key));
 			}
 			if (key.startsWith("sound.lobecorp.entity.violet.") || key.startsWith("entity_skill.lobecorp.fruit_")
@@ -474,7 +474,7 @@ public final class ExportModResources {
 			var key = "effect.lobecorp." + effect;
 			entries.addProperty(key, source.get(key).getAsString());
 		}
-		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.lobecorp.notes_from_a_crazed_researcher").getAsString());
+		entries.addProperty("effect.lobecorp.research_notes", source.get("entity.ego_abnormalities.notes_from_a_crazed_researcher").getAsString());
 		for (var key : List.of("key.category.lobecorp.conductor", "key.lobecorp.conductor.rotate_left", "key.lobecorp.conductor.rotate_right",
 				"key.lobecorp.conductor.follow")) entries.addProperty(key, source.get(key).getAsString());
 		String[][] labels = {
@@ -569,7 +569,7 @@ public final class ExportModResources {
 	}
 
 	private static Path asset(String folder, String id, String extension) {
-		if (!id.matches("(lobecorp|ego_curios):[a-z0-9_/]+")) throw new IllegalArgumentException(id);
+		if (!id.matches("(lobecorp|ego_curios|ego_abnormalities):[a-z0-9_/]+")) throw new IllegalArgumentException(id);
 
 		var parts = id.split(":", 2);
 		return Path.of("assets", parts[0], folder, parts[1] + extension);
@@ -588,8 +588,8 @@ public final class ExportModResources {
 			case "seed_of_light" -> result.addProperty("commands.seed_of_light.debug", locale.equals("zh_cn")
 					? "本进程调试开关  技能=%s  动画=%s  附着=%s" : "Local diagnostics  Skills=%s  Animation=%s  Attachments=%s");
 			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.lobecorp.item.solemn_lament_weapon.attack."));
-			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.lobecorp.") && key.endsWith("_spawn_egg")
-					&& result.has(key.replace("item.lobecorp.", "entity.lobecorp.").replace("_spawn_egg", "")));
+			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.ego_abnormalities.") && key.endsWith("_spawn_egg")
+					&& result.has(key.replace("item.ego_abnormalities.", "entity.ego_abnormalities.").replace("_spawn_egg", "")));
 		}
 		appendOwnedLanguage(owner, locale, result);
 		write(owner.resolve("assets").resolve(namespace).resolve("lang").resolve(locale + ".json"), result);

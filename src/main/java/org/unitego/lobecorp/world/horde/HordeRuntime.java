@@ -22,8 +22,8 @@ import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
-import org.unitego.lobecorp.world.entity.combat.ICombatant;
+import org.unitego.seedoflight.api.combat.CombatData;
+import org.unitego.seedoflight.api.combat.ICombatant;
 import org.unitego.lobecorp.world.horde.network.HordeSync;
 
 import java.util.*;

@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.Mob;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatData;
 
 import java.util.ArrayList;
 import java.util.List;

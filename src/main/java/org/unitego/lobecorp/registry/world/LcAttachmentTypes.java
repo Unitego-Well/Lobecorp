@@ -16,7 +16,7 @@ import org.unitego.lobecorp.conductor.control.ConductorUnitRuntime;
 import org.unitego.lobecorp.conductor.data.ConductorUnitData;
 import org.unitego.lobecorp.world.entity.damage.continuous.ContinuousDamageAttachmentSync;
 import org.unitego.lobecorp.registry.LcCodecs;
-import org.unitego.lobecorp.world.entity.combat.CombatMemory;
+import org.unitego.seedoflight.api.combat.CombatMemory;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.CombatAttachments.Balances;
 import org.unitego.seedoflight.api.combat.ResourceBreakState;

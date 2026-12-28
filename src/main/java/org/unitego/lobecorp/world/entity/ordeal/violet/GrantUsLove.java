@@ -19,8 +19,8 @@ import org.jspecify.annotations.NonNull;
 import org.unitego.lobecorp.registry.sound.VioletOrdealSoundEvents;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
-import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
-import org.unitego.lobecorp.world.entity.combat.ICombatant;
+import org.unitego.seedoflight.api.combat.CombatPolicy;
+import org.unitego.seedoflight.api.combat.ICombatant;
 
 public class GrantUsLove extends PathfinderMob implements IVioletOrdeal, Enemy, GeoEntity, ICombatant {
 	private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);

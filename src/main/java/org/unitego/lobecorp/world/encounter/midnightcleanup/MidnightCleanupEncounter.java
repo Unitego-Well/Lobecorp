@@ -20,7 +20,7 @@ import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.IEncounterDefinition;
 import org.unitego.lobecorp.world.entity.EntityCorpse;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatData;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.IIndigoOrdeal;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.Sweeper;
 import org.unitego.lobecorp.world.entity.ordeal.indigo.SweeperAi;

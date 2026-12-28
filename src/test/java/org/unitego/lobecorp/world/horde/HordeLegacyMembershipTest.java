@@ -21,7 +21,7 @@ import org.mockito.MockMakers;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatData;
 
 import java.nio.file.Path;
 import java.util.HashMap;

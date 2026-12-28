@@ -32,8 +32,8 @@ import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.registry.world.entity.skill.VioletOrdealSkills;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
-import org.unitego.lobecorp.world.entity.combat.ICombatant;
+import org.unitego.seedoflight.api.combat.CombatPolicy;
+import org.unitego.seedoflight.api.combat.ICombatant;
 import org.unitego.lobecorp.world.entity.ordeal.violet.skill.FruitSelfDestructSkill;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillHolder;
 

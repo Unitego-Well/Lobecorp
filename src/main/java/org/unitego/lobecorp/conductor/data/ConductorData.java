@@ -17,7 +17,7 @@ import org.unitego.lobecorp.conductor.world.ConductorWorldRuntime;
 import org.unitego.lobecorp.util.conductor.ConductorAttachmentUtil;
 import org.unitego.lobecorp.util.conductor.ConductorUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatData;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 
 import java.util.*;

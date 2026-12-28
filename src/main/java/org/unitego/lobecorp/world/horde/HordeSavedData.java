@@ -8,7 +8,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.entity.combat.CombatData.Affiliation;
+import org.unitego.seedoflight.api.combat.CombatData.Affiliation;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -4,7 +4,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatData;
 
 import java.util.UUID;
 

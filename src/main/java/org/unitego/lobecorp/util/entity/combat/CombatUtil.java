@@ -10,9 +10,9 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.integration.ModContributions;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.world.entity.combat.CombatData;
-import org.unitego.lobecorp.world.entity.combat.CombatPolicy;
-import org.unitego.lobecorp.world.entity.combat.ICombatant;
+import org.unitego.seedoflight.api.combat.CombatData;
+import org.unitego.seedoflight.api.combat.CombatPolicy;
+import org.unitego.seedoflight.api.combat.ICombatant;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 
 import java.util.UUID;

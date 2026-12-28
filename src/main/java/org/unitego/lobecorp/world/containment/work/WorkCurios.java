@@ -1,9 +1,9 @@
 package org.unitego.lobecorp.world.containment.work;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.LivingEntity;
 import org.unitego.egocurios.GiftEffects;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 import org.unitego.lobecorp.world.containment.ToolBehavior;
 import org.unitego.lobecorp.world.containment.WorkType;
@@ -15,7 +15,7 @@ public class WorkCurios {
 	private static final double RESEARCH_NOTES_BONUS = 10;
 
 	public static double success(LivingEntity worker, WorkType type, ResourceKey<AbnormalityDefinition> species) {
-		var workType = Lobecorp.id(type.name().toLowerCase(Locale.ROOT));
+		var workType = Identifier.fromNamespaceAndPath("containment", type.name().toLowerCase(Locale.ROOT));
 		return researchNotesBonus(worker) + GiftEffects.workSuccess(worker, species.identifier(), workType);
 	}
 

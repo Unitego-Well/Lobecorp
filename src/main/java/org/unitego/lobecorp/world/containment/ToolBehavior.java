@@ -9,7 +9,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
@@ -38,7 +37,7 @@ public final class ToolBehavior {
 	private static final int CONVERSION_INTERVAL = 40;
 	private static final int ADJUSTMENT_LEASE_TICKS = 2;
 	private static final int HAPPINESS_EXHAUSTION_TICKS = 200;
-	public static final Identifier RESEARCH_NOTES_TAG = Lobecorp.id("state.notes_from_a_crazed_researcher");
+	public static final Identifier RESEARCH_NOTES_TAG = Identifier.parse("containment:state.notes_from_a_crazed_researcher");
 
 	public enum Mode {
 		INSTANT, CHANNELLED, BORROWED

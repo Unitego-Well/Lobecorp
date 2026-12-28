@@ -228,7 +228,8 @@ class IndependentModsTest {
 		assertEquals(68, NeoForge.EVENT_BUS.post(new GatherWorkProgramsEvent()).defaults().size());
 		var tools = NeoForge.EVENT_BUS.post(new GatherToolProgramsEvent());
 		assertEquals(17, tools.defaults().size());
-		assertTrue(tools.effects().isEmpty());
+		assertEquals(9, tools.effects().size());
+		assertTrue(tools.effects().keySet().stream().allMatch(id -> id.getNamespace().equals("containment")));
 		var rewards = NeoForge.EVENT_BUS.post(new GatherWorkRewardsEvent()).defaults();
 		assertEquals(66, rewards.size());
 		if (!rewards.isEmpty()) {
@@ -255,12 +256,12 @@ class IndependentModsTest {
 	}
 
 	@Test
-	void legacyHostRemainsTheOnlyFacilityOwner() {
+	void containmentProvidesTheFacilityService() {
 		assertSame(LcEntityTypes.FACILITY_EMPLOYEE.get(), BuiltInRegistries.ENTITY_TYPE.getOptional(Lobecorp.id("facility_employee")).orElseThrow());
 		assertSame(LcBlocks.CONTAINMENT_CORE.get(), BuiltInRegistries.BLOCK.getOptional(Lobecorp.id("containment_core")).orElseThrow());
 		var server = mock(MinecraftServer.class, withSettings().mockMaker(MockMakers.INLINE));
 		doReturn(true).when(server).isSameThread();
-		assertTrue(FacilityService.find(server).isEmpty());
+		assertTrue(FacilityService.find(server).isPresent());
 	}
 
 	@Test

@@ -1,5 +1,5 @@
 {
-	"textures": {"particle": "lobecorp:item/weapon/mimicry_weapon"},
+	"textures": {"particle": "ego_equipment:item/weapon/mimicry_weapon"},
 	"texture_size": [
 		48,
 		48

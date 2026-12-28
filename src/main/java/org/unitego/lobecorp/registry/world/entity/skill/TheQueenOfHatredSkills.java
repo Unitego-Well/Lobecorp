@@ -1,11 +1,10 @@
 package org.unitego.lobecorp.registry.world.entity.skill;
 
+import org.unitego.lobecorp.registry.translation.TranslationRegistry;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
-import org.unitego.lobecorp.registry.translation.LangHandler;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.AttackSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.BlinkSkill;
@@ -39,7 +38,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public interface TheQueenOfHatredSkills {
-	DeferredRegister<IEntitySkill<?>> REGISTER = Lobecorp.register(LcRegistrieKeys.ENTITY_SKILL);
+	DeferredRegister<IEntitySkill<?>> REGISTER = DeferredRegister.create(LcRegistrieKeys.ENTITY_SKILL, "ego_abnormalities");
 	int FAILED_SPELL_COOLDOWN = 60;
 	/// 每段普通攻击的前摇时长，单位为 tick。
 	int ATTACK_WINDUP_TICKS = 9;
@@ -257,7 +256,7 @@ public interface TheQueenOfHatredSkills {
 			var configuration = properties.apply(new EntitySkill.Properties()).id(id);
 			return configuration.wrap(factory.apply(configuration));
 		});
-		LangHandler.creates(REGISTER.getNamespace(), LangHandler.translationKey("entity_skill", name), enUs, zhCn);
+		TranslationRegistry.register(holder.getId().toLanguageKey("entity_skill"), enUs, zhCn);
 		return holder;
 	}
 }

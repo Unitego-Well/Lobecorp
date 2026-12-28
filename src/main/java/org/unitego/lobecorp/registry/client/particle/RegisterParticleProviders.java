@@ -2,8 +2,6 @@ package org.unitego.lobecorp.registry.client.particle;
 
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import org.unitego.lobecorp.client.particle.*;
-import org.unitego.lobecorp.client.particle.weapon.ButterflyParticle;
-import org.unitego.lobecorp.registry.particle.EgoWeaponParticleTypes;
 import org.unitego.lobecorp.registry.particle.LcParticleTypes;
 import org.unitego.lobecorp.registry.particle.VortexParticleTypes;
 
@@ -17,8 +15,6 @@ public interface RegisterParticleProviders {
 		event.registerSpriteSet(LcParticleTypes.BLOOD.get(), BloodParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.SHORT_SMOKE.get(), ShortSmokeParticle.Provider::new);
 		event.registerSpriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), PurpleVortexParticle.Provider::new);
-		event.registerSpriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK.get(), ButterflyParticle.Provider::new);
-		event.registerSpriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(), ButterflyParticle.Provider::new);
 		event.registerSpriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), QueenRepelWaveParticle.Provider::new);
 	}
 }

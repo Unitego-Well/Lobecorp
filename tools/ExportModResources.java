@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 
 public final class ExportModResources {
 	private static final Path GENERATED = Path.of("src/generated/resources");
+	private static final Path EQUIPMENT = Path.of("assets/ego_equipment");
 	private static final Path ASSETS = Path.of("assets/lobecorp");
 	private static final Path GIFTS = Path.of("assets/ego_curios");
 	private static final Path SLOT = Path.of("data/ego_curios/curios/slots");
@@ -59,21 +60,21 @@ public final class ExportModResources {
 		var gearIds = new LinkedHashSet<String>();
 		var giftIds = new LinkedHashSet<String>();
 		var missing = new LinkedHashSet<String>();
-		exportItems(ASSETS, equipment, gearIds, missing);
+		exportItems(EQUIPMENT, equipment, gearIds, missing);
 		exportItems(GIFTS, gifts, giftIds, missing);
 		for (var locale : List.of("zh_cn", "en_us")) {
 			var path = ASSETS.resolve("lang").resolve(locale + ".json");
 			var entries = read(path);
 			stationLanguage(containment, locale, entries);
 			language(gifts, locale, entries, key -> itemName(key, giftIds) || key.contains(".ego_curios_") && !key.endsWith("_suit"));
-			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
-					|| key.equals("tag.item.lobecorp.weapon_type.crossbow")
+			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.ego_equipment.")
+					|| key.equals("tag.item.ego_equipment.weapon_type.crossbow")
 					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_"));
 			language(abnormalities, locale, entries, key -> key.startsWith("callout.ego_abnormalities.the_queen_of_hatred.")
 					|| key.matches("entity\\.ego_abnormalities\\.magic_(normal|homing|burst)_star")
 					|| key.equals("tag.entity_type.lobecorp.boss")
-					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
+					|| key.startsWith("entity_skill.ego_abnormalities.the_queen_of_hatred_")
 					|| key.startsWith("entity.ego_abnormalities.") && profiles.contains(key.substring("entity.ego_abnormalities.".length())));
 			var hud = "lobecorp.configuration.client.hud";
 			var statusKeys = Set.of(hud, hud + ".statusBars", hud + ".healthStyle", hud + ".rationalityStyle",
@@ -269,7 +270,7 @@ public final class ExportModResources {
 		for (var layer : List.of("rationality", "rationality1", "rationality2", "physics", "spirit", "erosion", "the_soul")) {
 			mainAsset(seed, "textures/gui/filter/" + layer + ".png");
 		}
-		for (var tag : List.of("c/tags/item/tools/crossbow", "lobecorp/tags/item/weapon_type/crossbow",
+		for (var tag : List.of("c/tags/item/tools/crossbow", "ego_equipment/tags/item/weapon_type/crossbow",
 				"minecraft/tags/item/enchantable/crossbow")) {
 			var file = Path.of("data", tag + ".json");
 			copy(GENERATED.resolve(file), equipment.resolve(file));
@@ -309,15 +310,16 @@ public final class ExportModResources {
 			catalog.add(key, event);
 			for (var entry : event.getAsJsonArray("sounds")) {
 				var id = entry.isJsonObject() ? entry.getAsJsonObject().get("name").getAsString() : entry.getAsString();
-				if (!id.matches("lobecorp:[a-z0-9_]+(?:[./][a-z0-9_]+)*")) throw new IllegalArgumentException(id);
+				if (!id.matches("(?:lobecorp|ego_equipment|containment):[a-z0-9_]+(?:[./][a-z0-9_]+)*")) throw new IllegalArgumentException(id);
 
-				files.add(ASSETS.resolve("sounds").resolve(id.substring("lobecorp:".length()) + ".ogg"));
+				var parts = id.split(":", 2);
+				files.add(Path.of("assets", parts[0], "sounds", parts[1] + ".ogg"));
 			}
 		}
 		for (var file : files) {
 			copy(Path.of("src/main/resources").resolve(file), owner.resolve(file));
 		}
-		write(owner.resolve(path), catalog);
+		write(owner.resolve(owner.endsWith("EGO-Equipment") ? EQUIPMENT.resolve("sounds.json") : path), catalog);
 	}
 
 	private static void exportQueenAtlas(Path owner) throws IOException {
@@ -360,12 +362,12 @@ public final class ExportModResources {
 	private static void particles(Path owner, List<String> types) throws IOException {
 		var files = new LinkedHashSet<Path>();
 		for (var type : types) {
-			var path = ASSETS.resolve("particles/" + type + ".json");
+			var path = (owner.endsWith("EGO-Equipment") ? EQUIPMENT : ASSETS).resolve("particles/" + type + ".json");
 			var definition = read(path);
 			var textures = definition.getAsJsonArray("textures");
 			copy(GENERATED.resolve(path), owner.resolve(path));
 			for (var entry : textures) {
-				if (entry.getAsString().startsWith("lobecorp:")) {
+				if (!entry.getAsString().startsWith("minecraft:")) {
 					files.add(asset("textures/particle", entry.getAsString(), ".png"));
 				}
 			}
@@ -404,7 +406,7 @@ public final class ExportModResources {
 
 	private static boolean geometry(Path owner, String group, String id) throws IOException {
 		var root = Path.of("src/main/resources");
-		var assets = group.equals("curio") ? GIFTS : ASSETS;
+		var assets = group.equals("curio") ? GIFTS : owner.endsWith("EGO-Equipment") ? EQUIPMENT : ASSETS;
 		var path = assets.resolve("geckolib");
 		var data = root.resolve("data").resolve(assets.getFileName()).resolve("geckolib");
 		var texture = path.resolve("textures/" + group + "/" + id + ".png");
@@ -569,14 +571,14 @@ public final class ExportModResources {
 	}
 
 	private static Path asset(String folder, String id, String extension) {
-		if (!id.matches("(lobecorp|ego_curios|ego_abnormalities):[a-z0-9_/]+")) throw new IllegalArgumentException(id);
+		if (!id.matches("(lobecorp|ego_curios|ego_equipment|ego_abnormalities|containment|seed_of_light):[a-z0-9_/]+")) throw new IllegalArgumentException(id);
 
 		var parts = id.split(":", 2);
 		return Path.of("assets", parts[0], folder, parts[1] + extension);
 	}
 
 	private static boolean itemName(String key, Set<String> items) {
-		return (key.startsWith("item.lobecorp.") || key.startsWith("item.ego_curios.")) && items.contains(key.split("\\.", 4)[2]);
+		return (key.startsWith("item.ego_equipment.") || key.startsWith("item.ego_curios.")) && items.contains(key.split("\\.", 4)[2]);
 	}
 
 	private static void language(Path owner, String locale, JsonObject entries, Predicate<String> accept) throws IOException {
@@ -587,7 +589,7 @@ public final class ExportModResources {
 		switch (namespace) {
 			case "seed_of_light" -> result.addProperty("commands.seed_of_light.debug", locale.equals("zh_cn")
 					? "本进程调试开关  技能=%s  动画=%s  附着=%s" : "Local diagnostics  Skills=%s  Animation=%s  Attachments=%s");
-			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.lobecorp.item.solemn_lament_weapon.attack."));
+			case "ego_equipment" -> appendLanguage(result, entries, key -> key.startsWith("sound.ego_equipment.item.solemn_lament_weapon.attack."));
 			case "ego_abnormalities" -> appendLanguage(result, entries, key -> key.startsWith("item.ego_abnormalities.") && key.endsWith("_spawn_egg")
 					&& result.has(key.replace("item.ego_abnormalities.", "entity.ego_abnormalities.").replace("_spawn_egg", "")));
 		}

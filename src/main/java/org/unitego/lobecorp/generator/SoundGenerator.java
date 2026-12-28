@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.generator;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
 import net.minecraft.sounds.SoundEvent;
@@ -26,7 +27,7 @@ public class SoundGenerator extends SoundDefinitionsProvider {
 		}
 		for (var event : List.of(EgoWeaponSoundEvents.SOLEMN_BLACK,
 				EgoWeaponSoundEvents.SOLEMN_WHITE)) {
-			add(event, definition().with(sound(Lobecorp.id("equipment/" + event.getId().getPath()))));
+			add(event, definition().with(sound(Identifier.fromNamespaceAndPath("ego_equipment", "equipment/" + event.getId().getPath()))));
 		}
 		music(MidnightCleanupSoundEvents.START, "start");
 		music(MidnightCleanupSoundEvents.LOOP, "loop");

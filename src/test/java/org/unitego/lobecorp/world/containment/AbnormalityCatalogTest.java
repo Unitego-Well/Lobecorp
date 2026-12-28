@@ -309,11 +309,11 @@ class AbnormalityCatalogTest {
 				{"entries":[
 				  {"id":"empty","source":"fixture","danger_level":"ZAYIN","names":{"en_us":"Empty","zh_cn":"空"}},
 				  {"id":"tool","source":"fixture","danger_level":"HE","kind":"TOOL","names":{"en_us":"Tool","zh_cn":"工具"},
-				   "tool":{"mode":"INSTANT"},"equipment":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
+				   "tool":{"mode":"INSTANT"},"equipment":{"armor_suits":["ego_equipment:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
 				]}
 				""");
 		assertRoster(catalog, JsonParser.parseString("""
-				{"empty":{},"tool":{"armor_suits":["lobecorp:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
+				{"empty":{},"tool":{"armor_suits":["ego_equipment:standard_training_ego_suit"],"curios":["ego_curios:standard_training_ego_curios"]}}
 				""").getAsJsonObject());
 	}
 
@@ -348,10 +348,10 @@ class AbnormalityCatalogTest {
 	void acceptsRegisteredEgoCrossbowAsAWeapon() {
 		var catalog = read("""
 				{"entries":[{"id":"crossbow_sample","source":"fixture","danger_level":"ZAYIN",
-				 "names":{"en_us":"Sample","zh_cn":"示例"},"equipment":{"weapons":["lobecorp:screaming_wedge_weapon"]}}]}
+				 "names":{"en_us":"Sample","zh_cn":"示例"},"equipment":{"weapons":["ego_equipment:screaming_wedge_weapon"]}}]}
 				""");
 		assertRoster(catalog, JsonParser.parseString("""
-				{"crossbow_sample":{"weapons":["lobecorp:screaming_wedge_weapon"]}}
+				{"crossbow_sample":{"weapons":["ego_equipment:screaming_wedge_weapon"]}}
 				""").getAsJsonObject());
 	}
 

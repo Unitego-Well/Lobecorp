@@ -22,9 +22,9 @@ public class ParticleGenerator extends ParticleDescriptionProvider {
 		spriteSet(LcParticleTypes.SIMPLE_DOUBLE_SLASH.get(), Lobecorp.id("simple/double_slash"), 6, false);
 		spriteSet(LcParticleTypes.BLOOD.get(), Lobecorp.id("blood"));
 		spriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_BLACK.get(),
-				Lobecorp.id("equipment/solemn_lament/butterfly_black"));
+				Identifier.parse("ego_equipment:equipment/solemn_lament/butterfly_black"));
 		spriteSet(EgoWeaponParticleTypes.SOLEMN_LAMENT_BUTTERFLY_WHITE.get(),
-				Lobecorp.id("equipment/solemn_lament/butterfly_white"));
+				Identifier.parse("ego_equipment:equipment/solemn_lament/butterfly_white"));
 		spriteSet(LcParticleTypes.SHORT_SMOKE.get(), Identifier.withDefaultNamespace("big_smoke"), 12, false);
 		spriteSet(VortexParticleTypes.PURPLE_VORTEX.get(), Lobecorp.id("purple_vortex/frame"), VortexParticleTypes.FRAME_COUNT, false);
 		spriteSet(LcParticleTypes.QUEEN_REPEL_WAVE.get(), Identifier.fromNamespaceAndPath("ego_abnormalities", "the_queen_of_hatred/shock_wave"));

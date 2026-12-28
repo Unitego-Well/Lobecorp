@@ -12,7 +12,6 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.item.weapon.RedEyesHuntingProperty;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.registry.world.item.TestItems;
@@ -41,7 +40,7 @@ public interface WeaponModelGenerator {
 	private static void generateRedEyes(ItemModelOutput itemModelOutput, BiConsumer<Identifier, ModelInstance> modelOutput,
 	                                    Item item) {
 		var icon = ItemModelProvider.createFlatItemModel(modelOutput, item, "weapon/", "", ModelTemplates.FLAT_HANDHELD_ITEM);
-		var huntingIcon = Lobecorp.id("item/weapon/red_eyes_tachi_hunting_weapon");
+		var huntingIcon = Identifier.parse("ego_equipment:item/weapon/red_eyes_tachi_hunting_weapon");
 		var hunting = ModelTemplates.FLAT_HANDHELD_ITEM.create(huntingIcon,
 				TextureMapping.layer0(new Material(huntingIcon)), modelOutput);
 		var gui = ItemModelUtils.conditional(new RedEyesHuntingProperty(), ItemModelUtils.plainModel(hunting),

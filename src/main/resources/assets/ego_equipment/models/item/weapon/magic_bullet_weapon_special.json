@@ -1,5 +1,5 @@
 {
-	"textures": {"particle": "lobecorp:item/weapon/magic_bullet_weapon"},
+	"textures": {"particle": "ego_equipment:item/weapon/magic_bullet_weapon"},
 	"display": {
 		"thirdperson_righthand": {
 			"rotation": [

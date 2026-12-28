@@ -1,9 +1,9 @@
 package org.unitego.lobecorp.registry.world.tag;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import org.unitego.lobecorp.Lobecorp;
 
 public interface EquipmentItemTags {
 	TagKey<Item> EGO = create("ego");
@@ -29,6 +29,6 @@ public interface EquipmentItemTags {
 	TagKey<Item> CUSTOM_RANGED = create("weapon_type/custom_ranged");
 
 	private static TagKey<Item> create(String path) {
-		return TagKey.create(Registries.ITEM, Lobecorp.id(path));
+		return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("ego_equipment", path));
 	}
 }

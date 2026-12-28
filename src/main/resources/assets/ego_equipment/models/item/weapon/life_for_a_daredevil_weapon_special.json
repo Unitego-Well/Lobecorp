@@ -1,5 +1,5 @@
 {
-	"textures": {"particle": "lobecorp:item/weapon/life_for_a_daredevil_weapon"},
+	"textures": {"particle": "ego_equipment:item/weapon/life_for_a_daredevil_weapon"},
 	"display": {
 		"thirdperson_righthand": {
 			"translation": [

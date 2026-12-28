@@ -7,7 +7,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -23,10 +24,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForgeMod;
-import org.lwjgl.glfw.GLFW;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtue.VirtueType;
 import org.unitego.lobecorp.api.virtue.Virtues;
+import org.unitego.lobecorp.registry.translation.AttributePanelTranslationKeys;
 import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.util.entity.virtue.VirtueUtil;
 import org.unitego.lobecorp.world.item.component.VirtueRequirements;
@@ -42,8 +43,8 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 	private static final Identifier TEXTURE = Lobecorp.id("textures/gui/player_attribute_v2.png");
 	private static final List<VirtueType> TYPES = List.of(VirtueType.values());
 	private final Player player;
-	private boolean leftShift;
-	private boolean rightShift;
+	private final AttributeDetails details = new AttributeDetails();
+	private boolean panelClick;
 
 	private PlayerAttributeScreen(Player player) {
 		super(player.inventoryMenu, player.getInventory(), Component.literal("LV"));
@@ -61,6 +62,7 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 	@Override
 	protected void init() {
 		super.init();
+		leftPos = details.layout(width, topPos);
 		addRenderableWidget(new Toggle(this));
 	}
 
@@ -86,6 +88,7 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos, topPos, 0, 0, 176, 166, 256, 256);
 		InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, leftPos + 62, topPos + 38,
 				leftPos + 113, topPos + 79, 19, 0.0625F, mouseX, mouseY, player);
+		details.draw(graphics, font, player);
 		int level = VirtueRequirements.compositeRating(player);
 		icon(graphics, 80, 19, 194, (level - 1) * 17, 16);
 		int x = mouseX - leftPos;
@@ -101,12 +104,7 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 	private void row(GuiGraphicsExtractor graphics, int index, int x, int y) {
 		var type = TYPES.get(index);
 		var rating = Virtues.rating(player, type);
-		var resistance = switch (type) {
-			case FORTITUDE -> LcAttributes.PHYSICS_VULNERABLE;
-			case PRUDENCE -> LcAttributes.SPIRIT_VULNERABLE;
-			case TEMPERANCE -> LcAttributes.EROSION_VULNERABLE;
-			case JUSTICE -> LcAttributes.THE_SOUL_VULNERABLE;
-		};
+		var resistance = AttributeDetails.resistance(type);
 		double factor = player.getAttributeValue(resistance);
 		int top = 7 + 18 * index;
 		icon(graphics, 7, top, 19 * index, 186, 18);
@@ -120,36 +118,47 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		}
 
 		if (x >= 132 && x < 169) {
-			var details = Component.translatable(resistance.value().getDescriptionId()).append(" ×" + factor);
-			graphics.setTooltipForNextFrame(details, leftPos + x, topPos + y);
+			var value = Component.translatable(resistance.value().getDescriptionId()).append(" " + AttributeDetails.format(factor, true));
+			graphics.setComponentTooltipForNextFrame(font, List.of(value, clickHint()), leftPos + x, topPos + y);
 		}
+	}
+
+	List<Rect2i> detailAreas() {
+		return details.areas();
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent event) {
-		trackShift(event.key(), true);
-		return super.keyPressed(event);
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		int target = AttributeDetails.target((int) event.x() - leftPos, (int) event.y() - topPos);
+		panelClick = details.contains(event.x(), event.y()) || target >= 0;
+		if (!panelClick) return super.mouseClicked(event, doubleClick);
+
+		if (target >= 0 && event.button() == 0 && menu.getCarried().isEmpty()) {
+			details.toggle(target);
+			leftPos = details.layout(width, topPos);
+		}
+		return true;
 	}
 
 	@Override
-	public boolean keyReleased(KeyEvent event) {
-		trackShift(event.key(), false);
-		return super.keyReleased(event);
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (!panelClick) return super.mouseReleased(event);
+
+		panelClick = false;
+		return true;
 	}
 
-	private void trackShift(int key, boolean down) {
-		if (key == GLFW.GLFW_KEY_LEFT_SHIFT) {
-			leftShift = down;
-		}
+	@Override
+	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+		return details.scroll(x, y, vertical) || super.mouseScrolled(x, y, horizontal, vertical);
+	}
 
-		if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
-			rightShift = down;
-		}
+	private static Component clickHint() {
+		return Component.translatable(AttributePanelTranslationKeys.CLICK).withStyle(ChatFormatting.GRAY);
 	}
 
 	private List<FormattedCharSequence> virtueDetails(VirtueType type) {
 		var lines = new ArrayList<FormattedCharSequence>();
-		boolean detailed = leftShift || rightShift || minecraft.hasShiftDown();
 		int limit = width - 32;
 		var title = Component.translatable(type.attribute().value().getDescriptionId())
 				.append(" " + Virtues.rating(player, type)).withStyle(ChatFormatting.GOLD);
@@ -157,23 +166,19 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 		lines.addAll(font.split(equation(Virtues.basePoints(player, type), Virtues.points(player, type), ""), limit));
 		VirtueUtil.visitBonuses(player, type, bonus -> {
 			var name = Component.translatable(bonus.attribute().value().getDescriptionId()).withStyle(ChatFormatting.GRAY);
-			lines.addAll(font.split(name.append(" ").append(bonusValue(bonus, detailed)), limit));
+			lines.addAll(font.split(name.append(" ").append(bonusValue(bonus)), limit));
 		});
-		var hint = Component.literal("[Shift] ").append(Component.translatable("selectWorld.experimental.details"))
-				.withStyle(detailed ? ChatFormatting.YELLOW : ChatFormatting.GRAY);
-		lines.addAll(font.split(hint, limit));
+		lines.addAll(font.split(clickHint(), limit));
 		return lines;
 	}
 
-	private static Component bonusValue(VirtueUtil.Bonus bonus, boolean detailed) {
+	private static Component bonusValue(VirtueUtil.Bonus bonus) {
 		var attribute = bonus.attribute();
-		if (!bonus.synced() || detailed && bonus.amount() != 0) {
-			return signed(decimal(bonus.amount()), unit(attribute));
-		}
+		if (!bonus.synced()) return rawBonus(bonus);
 
 		double before = bonus.before();
 		double current = bonus.current();
-		if (detailed || attribute.equals(LcAttributes.WORK_SUCCESS_RATE) || attribute.equals(LcAttributes.WORK_SPEED)) {
+		if (attribute.equals(LcAttributes.WORK_SUCCESS_RATE) || attribute.equals(LcAttributes.WORK_SPEED)) {
 			return equation(before, current, unit(attribute));
 		}
 
@@ -199,6 +204,10 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 				.append(result);
 	}
 
+	static Component rawBonus(VirtueUtil.Bonus bonus) {
+		return signed(decimal(bonus.amount()), unit(bonus.attribute()));
+	}
+
 	private static Component signed(BigDecimal amount, String unit) {
 		int sign = amount.signum();
 		if (sign == 0) return Component.literal("0" + unit).withStyle(ChatFormatting.WHITE);
@@ -209,7 +218,7 @@ public class PlayerAttributeScreen extends AbstractContainerScreen<InventoryMenu
 	}
 
 	/// 先统一显示精度再相减，防止等式两侧独立舍入产生差异。
-	private static BigDecimal decimal(double value) {
+	static BigDecimal decimal(double value) {
 		return BigDecimal.valueOf(value).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros();
 	}
 

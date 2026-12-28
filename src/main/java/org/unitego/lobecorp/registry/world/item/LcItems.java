@@ -70,7 +70,7 @@ public interface LcItems {
 		REGISTER.register(iEventBus);
 		EgoCuriosItems.init();
 		EgoWeaponItems.init(iEventBus);
-		EgoArmorItems.init(iEventBus);
+		EgoArmorItems.init();
 		SpawnEggItems.init(iEventBus);
 	}
 

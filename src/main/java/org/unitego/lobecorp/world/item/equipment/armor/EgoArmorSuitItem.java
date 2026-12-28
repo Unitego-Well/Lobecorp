@@ -61,13 +61,12 @@ public class EgoArmorSuitItem extends Item implements ICurioItem, GeoItem, SuitS
 
 	@Override
 	public boolean canEquip(SlotContext context, ItemStack stack) {
-		return EgoArmorSuitUtil.isPrimary(context)
-				&& (EgoArmorSuitUtil.isCurrentPrimary(context, stack) || isActive(context.entity(), stack));
+		return SuitSlot.canEquip(context, stack);
 	}
 
 	@Override
 	public boolean canEquipFromUse(SlotContext context, ItemStack stack) {
-		return EgoArmorSuitUtil.isPrimary(context) && isActive(context.entity(), stack);
+		return SuitSlot.canEquipFromUse(context, stack);
 	}
 
 	@Override

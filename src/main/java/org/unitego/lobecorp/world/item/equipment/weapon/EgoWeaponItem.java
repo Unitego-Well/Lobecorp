@@ -25,6 +25,7 @@ import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.egoequipment.WeaponCatalog;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.entity.skill.SkillControls;
@@ -454,6 +455,15 @@ public class EgoWeaponItem extends Item implements GeoItem, IItemOperations, IEg
 		private final Map<ItemOperation, ItemOperationBinding> triggers = new EnumMap<>(ItemOperation.class);
 		private final Map<Trigger, SkillBinding> triggeredSkills = new HashMap<>();
 		private final List<String> pending = new ArrayList<>();
+
+		public Builder(WeaponCatalog definition,
+		               DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> attackSkill,
+		               DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> aimSkill) {
+			this(definition.path(), attackSkill, aimSkill);
+			level = DangerLevel.valueOf(definition.grade().name());
+			damage = (float) definition.damage();
+			speed = definition.speed();
+		}
 
 		public Builder(String id,
 		               DeferredHolder<IEntitySkill<?>, ? extends IEntitySkill<Player>> attackSkill,

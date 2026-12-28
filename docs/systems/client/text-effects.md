@@ -1,11 +1,11 @@
 # 原版组件文字特效
 
-面向 Minecraft 26.1.2。内容生产方使用 `org.unitego.lobecorp.text.TextEffects`，绘制方仍然使用原版 `Component`、`Font` 和界面接口。无需指定特殊字体、修改语言文件或占用点击事件。
+面向 Minecraft 26.1.2。内容生产方使用 `org.unitego.seedoflight.api.text.TextEffects`，绘制方仍然使用原版 `Component`、`Font` 和界面接口。无需指定特殊字体、修改语言文件或占用点击事件。
 
 ```java
 import net.minecraft.network.chat.Component;
-import org.unitego.lobecorp.text.TextEffect;
-import org.unitego.lobecorp.text.TextEffects;
+import org.unitego.seedoflight.api.text.TextEffect;
+import org.unitego.seedoflight.api.text.TextEffects;
 
 var name = TextEffects.with(Component.literal("逆卡巴拉"), TextEffect.GRADIENT, TextEffect.SHINE);
 var line = Component.translatable("chat.type.text", name, Component.literal("正文"));
@@ -15,7 +15,7 @@ var label = TextEffects.with(Component.literal("警告：").append(quiet), TextE
 
 `with` 返回组件副本，不修改传入组件；参数是该片段完整的效果列表，按声明顺序应用。未声明的子片段继承父级；`without` 使用空列表阻断继承。未设置、空列表和非空列表是三种不同状态。效果不改变字形推进量或换行宽度。渐变为周期性的冷色渐变，扫光周期性向白色提亮，波浪只改变垂直位置。字体和交互事件仍属于原版样式。
 
-样式字段 `lobecorp:effects` 存储效果标识列表；没有声明时不写字段。网络组件复用原版组件编解码。客户端和服务端建议使用相同版本；不保证未安装对端、第三方自定义字体引擎或跨版本协议兼容。`getString()` 会主动丢弃样式。渐变、扫光和波浪以原版传入的字序和显卡时间求值；不保证跨行、复杂文字簇和跨片段的相位连续。缓存字形的消费方应保留 `MaterialGlyph`，不要只复制原版位置和 UV 后丢弃它的顶点输入。
+光之种的 `TextStyleCodecMixin` 使用样式字段 `seed_of_light:effects`，通过 `TextLayer.CODEC.listOf()` 存储有序图层；没有声明时不写字段。网络组件复用原版组件编解码。客户端和服务端建议使用相同版本；不保证未安装对端、第三方自定义字体引擎或跨版本协议兼容。`getString()` 会主动丢弃样式。渐变、扫光和波浪以原版传入的字序和显卡时间求值；不保证跨行、复杂文字簇和跨片段的相位连续。缓存字形的消费方应保留 `MaterialGlyph`，不要只复制原版位置和 UV 后丢弃它的顶点输入。
 
 ## 统一着色器后端
 
@@ -26,8 +26,16 @@ var label = TextEffects.with(Component.literal("警告：").append(quiet), TextE
 公开扩展接口保留旧的片段函数注册，也支持一层同时提供顶点和片段函数：
 
 ```java
-TextShaderRegistry.registerLayer(Identifier.parse("example:lift"), null,
+import net.minecraft.resources.Identifier;
+import org.unitego.seedoflight.api.text.TextLayer;
+import org.unitego.seedoflight.api.text.TextBlend;
+import org.unitego.seedoflight.client.visual.text.TextShaderRegistry;
+
+// 客户端注册，资源位于 assets/example/shaders/text/lift.glsl
+var lift = Identifier.parse("example:lift");
+TextShaderRegistry.registerLayer(lift, null,
         Identifier.parse("example:shaders/text/lift.glsl"), 3, 2F);
+var lifted = TextEffects.layers(Component.literal("升起"), new TextLayer.Shader(lift, 3));
 ```
 
 `lift.glsl` 是顶点函数体，例如 `return current + vec3(0.0, -sin(time + glyphIndex) * 0.5 * float(level), 0.0);`。参数为 `vec3 current, vec2 uv, float time, int level`，单位是字形局部像素；`glyphAge` 是消费方提供的显现年龄（世界字幕为刻，未提供时为零）。最后一个 Java 参数是绘制边界需要额外保留的最大位移，不改变换行和命中。顶点层按顺序和强度插值局部位置，`TextBlend` 的六种颜色混合只作用于片段阶段。原始着色源码始终来自客户端注册资源，不随组件发送。
@@ -60,12 +68,12 @@ TextShaderRegistry.registerLayer(Identifier.parse("example:lift"), null,
 
 ```java
 var title = TextEffects.layers(Component.literal("异常警告"),
-        new TextLayer.Shader(Identifier.parse("lobecorp:amber"), 2, TextBlend.REPLACE, 1F),
-        new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 2, TextBlend.SCREEN, 0.45F));
+        new TextLayer.Shader(Identifier.parse("seed_of_light:amber"), 2, TextBlend.REPLACE, 1F),
+        new TextLayer.Shader(Identifier.parse("seed_of_light:scanline"), 2, TextBlend.SCREEN, 0.45F));
 ```
 
 ```mcfunction
-/tellraw @s {text:"异常警告","lobecorp:effects":[{shader:"lobecorp:amber",level:2},{shader:"lobecorp:scanline",level:2,blend:"screen",strength:0.45f}]}
+/tellraw @s {text:"异常警告","seed_of_light:effects":[{shader:"seed_of_light:amber",level:2},{shader:"seed_of_light:scanline",level:2,blend:"screen",strength:0.45f}]}
 ```
 
 交换这两层检查顺序；将最后一层强度改为零应只剩第一层。颜色与位移仍由字形阶段处理。材质栈基于当前几何（打码时是矩形）的像素，每层读取前一层的直通 RGBA，最后只应用一次字形覆盖率和雾。正文只提交一次，不为每层重画。强度为 0 至 1，默认 1。
@@ -79,23 +87,23 @@ var title = TextEffects.layers(Component.literal("异常警告"),
 | `screen` | 反色相乘再反色，柔和提亮。 |
 | `overlay` | 按底色逐通道选用正片叠底或滤色型对比增强。 |
 
-扩展使用 `TextShaderRegistry.registerLayer(id, body, maxLevel)`，例如资源 ID `example:shaders/text/pulse.glsl` 对应 `assets/example/shaders/text/pulse.glsl`。文件只写函数体，参数为 `vec4 current, vec2 uv, float time, int level`，返回直通颜色 `vec4`。例如 `return vec4(current.rgb, 0.0);` 用于检查 `normal` 与 `replace` 的透明差异。参考[琥珀色层](../../../src/main/resources/assets/lobecorp/shaders/text/amber.glsl)与[扫描线层](../../../src/main/resources/assets/lobecorp/shaders/text/scanline.glsl)。这不是后处理接口，不提供邻近像素的中间结果。
+扩展使用 `TextShaderRegistry.registerLayer(id, body, maxLevel)`，例如资源 ID `example:shaders/text/pulse.glsl` 对应 `assets/example/shaders/text/pulse.glsl`。文件只写函数体，参数为 `vec4 current, vec2 uv, float time, int level`，返回直通颜色 `vec4`。例如 `return vec4(current.rgb, 0.0);` 用于检查 `normal` 与 `replace` 的透明差异。参考[琥珀色层](https://github.com/Unitego-Well/SeedOfLight/blob/dev/src/main/resources/assets/seed_of_light/shaders/text/amber.glsl)与[扫描线层](https://github.com/Unitego-Well/SeedOfLight/blob/dev/src/main/resources/assets/seed_of_light/shaders/text/scanline.glsl)。这不是后处理接口，不提供邻近像素的中间结果。
 
 旧两参数构造器和旧组件数据仍有效。原有 `register` 注册的是独立顶点/片段程序，不能自动转换成像素函数；想参与混合时，另用相同 ID 注册 `registerLayer`。未知、缺失或编译无效的函数层被跳过，后续层接着上一个有效结果计算。没有可组合结果时尝试原有满强度替换程序，最后才退回原版几何。每个栈最多采用八个有效函数层；资源重载前每条基础管线缓存至多 256 种前缀（含无效结果），预算满后跳过未缓存变体，避免组件数据驱动无限编译。
 
 ```java
 var secret = TextEffects.layers(Component.literal("机 密"), TextEffect.MASK,
-        new TextLayer.Outline(0x60cfff), new TextLayer.Shader(Identifier.parse("lobecorp:scanline"), 2));
+        new TextLayer.Outline(0x60cfff), new TextLayer.Shader(Identifier.parse("seed_of_light:scanline"), 2));
 ```
 
-在客户端初始化时调用 `TextShaderRegistry.register(id, program, maxLevel)`：例如 `example:pulse` 对应 `example:core/pulse`，将顶点和片段程序放在 `assets/example/shaders/core/pulse.vsh` 和 `pulse.fsh`。等级上限为 0 至 15，包含端点。原版字形图集绑定 `Sampler0`；示例从四边形顶点号生成局部坐标，从 `Globals.GameTime` 读取时间。`LEVEL` 是声明的整数等级，`INTENSITY` 标记单通道字形，`LIT_FOG` 表示需要保留原版光照和雾。完整 GLSL 示例见 [顶点程序](../../../src/main/resources/assets/lobecorp/shaders/core/text_scanline.vsh) 和 [片段程序](../../../src/main/resources/assets/lobecorp/shaders/core/text_scanline.fsh)。组件不传程序源码。
+在客户端初始化时调用 `TextShaderRegistry.register(id, program, maxLevel)`：例如 `example:pulse` 对应 `example:core/pulse`，将顶点和片段程序放在 `assets/example/shaders/core/pulse.vsh` 和 `pulse.fsh`。等级上限为 0 至 15，包含端点。原版字形图集绑定 `Sampler0`；示例从四边形顶点号生成局部坐标，从 `Globals.GameTime` 读取时间。`LEVEL` 是声明的整数等级，`INTENSITY` 标记单通道字形，`LIT_FOG` 表示需要保留原版光照和雾。完整 GLSL 示例见 [顶点程序](https://github.com/Unitego-Well/SeedOfLight/blob/dev/src/main/resources/assets/seed_of_light/shaders/core/text_scanline.vsh) 和 [片段程序](https://github.com/Unitego-Well/SeedOfLight/blob/dev/src/main/resources/assets/seed_of_light/shaders/core/text_scanline.fsh)。组件不传程序源码。
 
 标准界面与世界文字管线沿用原图集、深度和采样状态；非标准管线或没有任何有效材质时，回退到当前几何的原管线。打码后的当前几何是矩形，不是原字形。第三方直接绘制明文或绕过原版字形准备的实现不在保障范围内。
 
 ```mcfunction
-/tellraw @s {text:"机 密","lobecorp:effects":["mask",{outline:6344703},{shader:"lobecorp:scanline",level:2}]}
-/tellraw @s {text:"机 密","lobecorp:effects":["mask",{outline:6344703},{shader:"example:missing"}]}
-/summon minecraft:text_display ~ ~1 ~ {text:{text:"扫描线","lobecorp:effects":[{shader:"lobecorp:scanline",level:2}]}}
+/tellraw @s {text:"机 密","seed_of_light:effects":["mask",{outline:6344703},{shader:"seed_of_light:scanline",level:2}]}
+/tellraw @s {text:"机 密","seed_of_light:effects":["mask",{outline:6344703},{shader:"example:missing"}]}
+/summon minecraft:text_display ~ ~1 ~ {text:{text:"扫描线","seed_of_light:effects":[{shader:"seed_of_light:scanline",level:2}]}}
 ```
 
 比较两行打码文字：空格和宽度应保留，未知材质应只去掉扫描线，不能显示原字。再移除 `mask` 检查正文轮廓；重载资源包，并从不同距离和遮挡关系查看世界文字。显卡着色、边缘及视觉质量需要实机验收。
@@ -105,9 +113,9 @@ var secret = TextEffects.layers(Component.literal("机 密"), TextEffect.MASK,
 在安装同版模组的开发客户端与服务端使用下列命令（需要命令权限）：
 
 ```mcfunction
-/tellraw @s {translate:"chat.type.text",with:[{text:"逆卡巴拉","lobecorp:effects":["gradient","shine"]},{text:"普通正文"}]}
-/give @s minecraft:paper[minecraft:custom_name={text:"波浪名称",underlined:true,"lobecorp:effects":["wave"]}]
-/summon minecraft:text_display ~ ~1 ~ {text:{text:"世界文字","lobecorp:effects":["shine","wave"]}}
+/tellraw @s {translate:"chat.type.text",with:[{text:"逆卡巴拉","seed_of_light:effects":["gradient","shine"]},{text:"普通正文"}]}
+/give @s minecraft:paper[minecraft:custom_name={text:"波浪名称",underlined:true,"seed_of_light:effects":["wave"]}]
+/summon minecraft:text_display ~ ~1 ~ {text:{text:"世界文字","seed_of_light:effects":["shine","wave"]}}
 ```
 
 对照删除效果字段后的同一命令。检查聊天换行、语言和资源包切换、提示框宽度、世界文字遮挡、阴影和下划线；含点击或悬停事件的文本另检查波浪边缘的命中。视觉表现、描边和交互边界需在实际界面验收，编译通过不能替代这些检查。

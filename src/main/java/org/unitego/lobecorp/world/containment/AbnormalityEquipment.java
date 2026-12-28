@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.world.containment;
 
-import org.unitego.egoequipment.WeaponCatalog;
+import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.egoequipment.api.SuitSlot;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,7 +46,7 @@ public final class AbnormalityEquipment {
 
 	private static void check(Set<String> invalid, String group, List<Identifier> ids, Class<?> category) {
 		for (var id : ids) {
-			if (BuiltInRegistries.ITEM.getOptional(id).filter(item -> category == IEgoWeapon.class ? WeaponCatalog.find(item.getDefaultInstance()).isPresent() : category.isInstance(item)).isEmpty()) {
+			if (BuiltInRegistries.ITEM.getOptional(id).filter(item -> category == IEgoWeapon.class ? EgoWeaponItems.BUILDERS.keySet().stream().anyMatch(holder -> holder.getId().equals(id)) : category.isInstance(item)).isEmpty()) {
 				invalid.add(group + "/" + id);
 			}
 		}

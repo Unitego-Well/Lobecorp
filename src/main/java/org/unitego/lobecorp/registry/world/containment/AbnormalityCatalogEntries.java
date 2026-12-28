@@ -12,7 +12,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.jspecify.annotations.Nullable;
 import org.unitego.abnormalities.CatalogTypes;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
@@ -874,7 +873,7 @@ public final class AbnormalityCatalogEntries {
 				tool.addProperty("mode", toolMode.name());
 				tool.addProperty("duration_ticks", durationTicks);
 				if (stateTagPath != null) {
-					tool.addProperty("state_tag", Lobecorp.id(stateTagPath).toString());
+					tool.addProperty("state_tag", Identifier.fromNamespaceAndPath("containment", stateTagPath).toString());
 				}
 				if (toolHeal > 0.0F) {
 					addAmount(tool, "heal", toolHeal);

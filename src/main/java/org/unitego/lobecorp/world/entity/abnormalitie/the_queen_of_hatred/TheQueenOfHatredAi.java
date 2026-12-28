@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred;
 
+import org.unitego.abnormalities.QueenLines;
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
@@ -41,7 +42,6 @@ import org.unitego.lobecorp.registry.world.entity.state.TheQueenOfHatredStates;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.ai.BrainUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.CataclysmBeamSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.ConvergentSkill;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill.HatredChargeSkill;
@@ -155,7 +155,7 @@ public final class TheQueenOfHatredAi {
 					.addSensorTypes(SensorType.NEAREST_LIVING_ENTITIES, SensorType.HURT_BY)
 					.build();
 
-	private final TheQueenOfHatredCallouts callouts = new TheQueenOfHatredCallouts();
+	private final QueenLines callouts = new QueenLines();
 	private long nextIdleStrollGameTime;
 	private long nextIdleActionGameTime;
 	private long idleAnimationEndGameTime;
@@ -276,17 +276,17 @@ public final class TheQueenOfHatredAi {
 			ai.updateCombatMovement(queen, attackTarget, profile, gameTime);
 
 			if (gameTime >= ai.nextCombatMonologueGameTime) {
-				CalloutEvent monologue = switch (queen.getPhase()) {
-					case TheQueenOfHatred.PHASE_TWO -> CalloutEvent.PHASE_TWO_MONOLOGUE;
-					case TheQueenOfHatred.PHASE_THREE -> CalloutEvent.PHASE_THREE_WHISPER;
-					default -> CalloutEvent.PHASE_ONE_MONOLOGUE;
+				QueenLines.Event monologue = switch (queen.getPhase()) {
+					case TheQueenOfHatred.PHASE_TWO -> QueenLines.Event.PHASE_TWO_MONOLOGUE;
+					case TheQueenOfHatred.PHASE_THREE -> QueenLines.Event.PHASE_THREE_WHISPER;
+					default -> QueenLines.Event.PHASE_ONE_MONOLOGUE;
 				};
 				int interval = switch (queen.getPhase()) {
 					case TheQueenOfHatred.PHASE_TWO -> PHASE_TWO_MONOLOGUE_INTERVAL_TICKS;
 					case TheQueenOfHatred.PHASE_THREE -> PHASE_THREE_WHISPER_INTERVAL_TICKS;
 					default -> PHASE_ONE_MONOLOGUE_INTERVAL_TICKS;
 				};
-				ai.callouts.emit(queen, monologue, false);
+				ai.callouts.say(queen, monologue, false);
 				ai.nextCombatMonologueGameTime = gameTime + interval;
 			}
 
@@ -309,7 +309,7 @@ public final class TheQueenOfHatredAi {
 		nextSkillDecisionGameTime = gameTime + 6L;
 		phaseTwoBurstCount = 0;
 		if (queen.getPhase() == TheQueenOfHatred.PHASE_ONE) {
-			callouts.emit(queen, CalloutEvent.ENGAGE, true);
+			callouts.say(queen, QueenLines.Event.ENGAGE, true);
 		}
 	}
 
@@ -460,7 +460,7 @@ public final class TheQueenOfHatredAi {
 			boolean started = EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
 					TheQueenOfHatredSkills.MARK.get(), target, null)).started();
 			if (started) {
-				callouts.emit(queen, CalloutEvent.MARK_VILLAIN, true);
+				callouts.say(queen, QueenLines.Event.MARK_VILLAIN, true);
 			}
 			return started;
 		}
@@ -488,8 +488,8 @@ public final class TheQueenOfHatredAi {
 			boolean started = EntitySkillUtil.cast(queen, new EntitySkillCastRequest<>(
 					TheQueenOfHatredSkills.LASER.get(), target, null)).started();
 			if (started) {
-				callouts.emit(queen, phase == TheQueenOfHatred.PHASE_ONE
-						? CalloutEvent.PHASE_ONE_LASER : CalloutEvent.PHASE_TWO_LASER, true);
+				callouts.say(queen, phase == TheQueenOfHatred.PHASE_ONE
+						? QueenLines.Event.PHASE_ONE_LASER : QueenLines.Event.PHASE_TWO_LASER, true);
 				onOffensiveSkillCast(queen, profile, gameTime);
 			}
 			return started;
@@ -518,7 +518,7 @@ public final class TheQueenOfHatredAi {
 			}
 			if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REPEL.get())) {
 				candidates.add(new SkillCandidate(28, () -> EntitySkillUtil.cast(queen,
-						TheQueenOfHatredSkills.REPEL.get()).started(), CalloutEvent.PHASE_ONE_SPELL));
+						TheQueenOfHatredSkills.REPEL.get()).started(), QueenLines.Event.PHASE_ONE_SPELL));
 			}
 			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
 				candidates.add(new SkillCandidate(24, () -> EntitySkillUtil.cast(queen,
@@ -538,12 +538,12 @@ public final class TheQueenOfHatredAi {
 		if (pullEnemies >= CONVERGENT_PHASE_ONE_TARGET_COUNT
 				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CONVERGENT.get())) {
 			candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
-					TheQueenOfHatredSkills.CONVERGENT.get()).started(), CalloutEvent.PHASE_ONE_SPELL));
+					TheQueenOfHatredSkills.CONVERGENT.get()).started(), QueenLines.Event.PHASE_ONE_SPELL));
 		}
 		if (distance <= StarBeamSkill.RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STAR_BEAM.get())) {
 			candidates.add(new SkillCandidate(targetMarked ? 36 : 26, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STAR_BEAM.get(), target, null)).started(),
-					CalloutEvent.PHASE_ONE_SPELL));
+					QueenLines.Event.PHASE_ONE_SPELL));
 		}
 		if (distance <= RefractionSkill.range() && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REFRACTION.get())) {
 			candidates.add(new SkillCandidate(26, () -> EntitySkillUtil.cast(queen,
@@ -552,12 +552,12 @@ public final class TheQueenOfHatredAi {
 		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get())) {
 			candidates.add(new SkillCandidate(targetMarked ? 32 : 22, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get(), target, null)).started(),
-					CalloutEvent.PHASE_ONE_SPELL));
+					QueenLines.Event.PHASE_ONE_SPELL));
 		}
 		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STARFALL.get())) {
 			candidates.add(new SkillCandidate(20, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STARFALL.get(), target, null)).started(),
-					CalloutEvent.PHASE_ONE_SPELL));
+					QueenLines.Event.PHASE_ONE_SPELL));
 		}
 		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.SLOWNESS.get())) {
 			candidates.add(new SkillCandidate(18, () -> EntitySkillUtil.cast(queen,
@@ -581,18 +581,18 @@ public final class TheQueenOfHatredAi {
 		if (pullEnemies >= CONVERGENT_PHASE_TWO_TARGET_COUNT
 				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CONVERGENT.get())) {
 			candidates.add(new SkillCandidate(34, () -> EntitySkillUtil.cast(queen,
-					TheQueenOfHatredSkills.CONVERGENT.get()).started(), CalloutEvent.PHASE_TWO_ATTACK));
+					TheQueenOfHatredSkills.CONVERGENT.get()).started(), QueenLines.Event.PHASE_TWO_ATTACK));
 		}
 		if (distance > MELEE_RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.DASH.get())) {
 			candidates.add(new SkillCandidate(targetMarked ? 42 : 34, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.DASH.get(), target, null)).started(),
-					CalloutEvent.PHASE_TWO_ATTACK));
+					QueenLines.Event.PHASE_TWO_ATTACK));
 		}
 		if (distance <= MELEE_RANGE) {
 			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SPIN.get())) {
 				candidates.add(new SkillCandidate(meleeEnemies >= SPIN_DEFENSE_TARGET_COUNT ? 40 : 28,
 						() -> EntitySkillUtil.cast(queen, TheQueenOfHatredSkills.SPIN.get()).started(),
-						CalloutEvent.PHASE_TWO_ATTACK));
+						QueenLines.Event.PHASE_TWO_ATTACK));
 			}
 			if (!EntitySkillUtil.isOnCooldown(queen, TheQueenOfHatredSkills.SWEEP.get())) {
 				candidates.add(new SkillCandidate(32, () -> EntitySkillUtil.cast(queen,
@@ -605,7 +605,7 @@ public final class TheQueenOfHatredAi {
 			if (meleeEnemies >= SPIN_DEFENSE_TARGET_COUNT
 					&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.REPEL.get())) {
 				candidates.add(new SkillCandidate(22, () -> EntitySkillUtil.cast(queen,
-						TheQueenOfHatredSkills.REPEL.get()).started(), CalloutEvent.PHASE_TWO_ATTACK));
+						TheQueenOfHatredSkills.REPEL.get()).started(), QueenLines.Event.PHASE_TWO_ATTACK));
 			}
 		}
 		if (EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.PILLAR_OF_LIGHT.get())) {
@@ -617,7 +617,7 @@ public final class TheQueenOfHatredAi {
 				hoverAssistEndGameTime = Math.max(hoverAssistEndGameTime, gameTime + 45L);
 				return EntitySkillUtil.cast(queen,
 						new EntitySkillCastRequest<>(TheQueenOfHatredSkills.STARFALL.get(), target, null)).started();
-			}, CalloutEvent.PHASE_TWO_ATTACK));
+			}, QueenLines.Event.PHASE_TWO_ATTACK));
 		}
 		if (distance <= StarBeamSkill.RANGE && EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.STAR_BEAM.get())) {
 			candidates.add(new SkillCandidate(22, () -> EntitySkillUtil.cast(queen,
@@ -649,19 +649,19 @@ public final class TheQueenOfHatredAi {
 		if (distance <= TailWhipSkill.RADIUS
 				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.TAIL_WHIP.get())) {
 			candidates.add(new SkillCandidate(nearbyEnemies >= 2 ? 48 : 30, () -> EntitySkillUtil.cast(queen,
-					TheQueenOfHatredSkills.TAIL_WHIP.get()).started(), CalloutEvent.PHASE_THREE_WHISPER));
+					TheQueenOfHatredSkills.TAIL_WHIP.get()).started(), QueenLines.Event.PHASE_THREE_WHISPER));
 		}
 		if (distance >= HatredChargeSkill.MINIMUM_RANGE && distance <= HatredChargeSkill.MAXIMUM_RANGE
 				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.HATRED_CHARGE.get())) {
 			candidates.add(new SkillCandidate(44, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.HATRED_CHARGE.get(), target, null)).started(),
-					CalloutEvent.PHASE_THREE_WHISPER));
+					QueenLines.Event.PHASE_THREE_WHISPER));
 		}
 		if (distance <= CataclysmBeamSkill.RANGE
 				&& EntitySkillUtil.canCast(queen, TheQueenOfHatredSkills.CATACLYSM_BEAM.get())) {
 			candidates.add(new SkillCandidate(distance > TailWhipSkill.RADIUS ? 38 : 22, () -> EntitySkillUtil.cast(queen,
 					new EntitySkillCastRequest<>(TheQueenOfHatredSkills.CATACLYSM_BEAM.get(), target, null)).started(),
-					CalloutEvent.PHASE_THREE_WHISPER));
+					QueenLines.Event.PHASE_THREE_WHISPER));
 		}
 
 		return pickAndCast(queen, target, candidates, profile, gameTime);
@@ -683,7 +683,7 @@ public final class TheQueenOfHatredAi {
 				boolean started = candidate.action.get();
 				if (started) {
 					if (candidate.callout != null && queen.getRandom().nextFloat() < 0.85F) {
-						callouts.emit(queen, candidate.callout, false);
+						callouts.say(queen, candidate.callout, false);
 					}
 					onOffensiveSkillCast(queen, profile, gameTime);
 				}
@@ -702,7 +702,7 @@ public final class TheQueenOfHatredAi {
 			phaseTwoBurstCount = 0;
 			breatherEndGameTime = gameTime + profile.breatherTicks;
 			queen.playServerActionAnimation(TheQueenOfHatredAnim.REST);
-			callouts.emit(queen, CalloutEvent.PHASE_TWO_BREATHER, false);
+			callouts.say(queen, QueenLines.Event.PHASE_TWO_BREATHER, false);
 		}
 	}
 
@@ -827,16 +827,16 @@ public final class TheQueenOfHatredAi {
 
 		if (newPhase == TheQueenOfHatred.PHASE_TWO) {
 			pendingPhaseTwoEntryBurst = true;
-			callouts.emit(queen, CalloutEvent.PHASE_TWO_TRANSITION, true);
+			callouts.say(queen, QueenLines.Event.PHASE_TWO_TRANSITION, true);
 		} else if (newPhase == TheQueenOfHatred.PHASE_THREE) {
 			pendingPhaseTwoEntryBurst = false;
 			hoverAssistEndGameTime = 0L;
 			queen.setHovering(false);
-			callouts.emit(queen, CalloutEvent.PHASE_THREE_TRANSITION, true);
+			callouts.say(queen, QueenLines.Event.PHASE_THREE_TRANSITION, true);
 		}
 	}
 
-	public TheQueenOfHatredCallouts callouts() {
+	public QueenLines callouts() {
 		return callouts;
 	}
 
@@ -1316,9 +1316,9 @@ public final class TheQueenOfHatredAi {
 	private static final class SkillCandidate {
 		private final int weight;
 		private final Supplier<Boolean> action;
-		private final @Nullable CalloutEvent callout;
+		private final QueenLines.@Nullable Event callout;
 
-		private SkillCandidate(int weight, Supplier<Boolean> action, @Nullable CalloutEvent callout) {
+		private SkillCandidate(int weight, Supplier<Boolean> action, QueenLines.@Nullable Event callout) {
 			this.weight = weight;
 			this.action = action;
 			this.callout = callout;

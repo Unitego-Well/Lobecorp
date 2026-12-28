@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
+import org.unitego.abnormalities.QueenLines;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,7 +11,6 @@ import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.hitbox.HitboxEffectContext;
@@ -111,7 +111,7 @@ public class CataclysmBeamSkill extends EntitySkill<TheQueenOfHatred> {
 	@Override
 	public void onActivate(TheQueenOfHatred queen, EntitySkillRuntime<TheQueenOfHatred> runtime) {
 		queen.playActionAnimation(TheQueenOfHatredAnim.SNAKE_LASER);
-		queen.emitCallout(CalloutEvent.PHASE_THREE_WHISPER, true);
+		queen.emitCallout(QueenLines.Event.PHASE_THREE_WHISPER, true);
 		if (!(queen.level() instanceof ServerLevel level)) {
 			return;
 		}

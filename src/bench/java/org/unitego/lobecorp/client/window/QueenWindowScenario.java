@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.window;
 
+import org.unitego.abnormalities.QueenLines;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.opengl.GlTexture;
@@ -27,7 +28,6 @@ import org.unitego.lobecorp.client.development.DevelopmentWindowPolicy;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenCalloutPlayback;
 import org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred.QueenVertexProbe;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -141,7 +141,7 @@ public final class QueenWindowScenario implements BenchClientScenario {
 		return BenchClientStepResult.COMPLETE;
 	}
 
-	private void emit(CalloutEvent event) {
+	private void emit(QueenLines.Event event) {
 		long started = System.nanoTime();
 		server.submit(() -> queens.forEach(queen -> queen.emitCallout(event, true))).join();
 		recordCost("serverEmit", System.nanoTime() - started);
@@ -159,15 +159,15 @@ public final class QueenWindowScenario implements BenchClientScenario {
 		switch (ticks++) {
 			case 0 -> {
 				firstFrame = context.frames().sampleCount();
-				emit(CalloutEvent.ENGAGE);
+				emit(QueenLines.Event.ENGAGE);
 			}
 			case 16 -> sample(context, 2, 2);
-			case 20 -> emit(CalloutEvent.PHASE_TWO_TRANSITION);
+			case 20 -> emit(QueenLines.Event.PHASE_TWO_TRANSITION);
 			case 36 -> sample(context, 2, 5);
 			case 40 -> {
 				maximized = true;
 				route = SubWindow.Mode.COMPOSITE;
-				emit(CalloutEvent.PHASE_THREE_TRANSITION);
+				emit(QueenLines.Event.PHASE_THREE_TRANSITION);
 			}
 			case 50 -> sample(context, 2, 7);
 			case 53 -> maximized = false;

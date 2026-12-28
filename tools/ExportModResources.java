@@ -69,7 +69,7 @@ public final class ExportModResources {
 			language(equipment, locale, entries, key -> itemName(key, gearIds) || key.startsWith("armor_suit.lobecorp.")
 					|| key.equals("entity.lobecorp.love_and_hate_star")
 					|| key.startsWith("effect.lobecorp.ego_"));
-			language(abnormalities, locale, entries, key -> key.startsWith("callout.lobecorp.the_queen_of_hatred.")
+			language(abnormalities, locale, entries, key -> key.startsWith("callout.ego_abnormalities.the_queen_of_hatred.")
 					|| key.matches("entity\\.lobecorp\\.magic_(normal|homing|burst)_star")
 					|| key.startsWith("entity_skill.lobecorp.the_queen_of_hatred_")
 					|| key.startsWith("entity.lobecorp.") && profiles.contains(key.substring("entity.lobecorp.".length())));
@@ -168,7 +168,7 @@ public final class ExportModResources {
 		}
 		exportShaders(seed);
 		exportMark(abnormalities);
-		var lines = ASSETS.resolve("callouts/the_queen_of_hatred.json");
+		var lines = Path.of("assets/ego_abnormalities/callouts/the_queen_of_hatred.json");
 		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
 		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
 		copy(GENERATED.resolve(bosses), abnormalities.resolve(bosses));

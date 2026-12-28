@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.client.entity.abnormalitie.the_queen_of_hatred;
 
+import org.unitego.abnormalities.QueenLines;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.serialization.Codec;
@@ -26,8 +27,6 @@ import org.unitego.seedoflight.client.particle.text.TextParticleRegistration;
 import org.unitego.seedoflight.api.text.TextEffects;
 import org.unitego.seedoflight.api.text.TextLayer;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts;
-import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredCallouts.CalloutEvent;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -54,8 +53,8 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 	private static final Map<TheQueenOfHatred, QueenCalloutPlayback> ACTIVE = new IdentityHashMap<>();
 	private static final Random RANDOM = new Random();
 	private static Map<String, List<String>> pools = Map.of();
-	private static final CalloutEvent[] WARMUP = {CalloutEvent.ENGAGE, CalloutEvent.PHASE_TWO_TRANSITION,
-			CalloutEvent.PHASE_THREE_TRANSITION};
+	private static final QueenLines.Event[] WARMUP = {QueenLines.Event.ENGAGE, QueenLines.Event.PHASE_TWO_TRANSITION,
+			QueenLines.Event.PHASE_THREE_TRANSITION};
 	private static final int CACHE_LIMIT = 32;
 	private static final LinkedHashMap<Phrase, QueenCalloutRenderer.Line> TEMPLATES = new LinkedHashMap<>();
 	private static Language language;
@@ -83,7 +82,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 	public static void registerReload(AddClientReloadListenersEvent event) {
 		var reload = Lobecorp.id("queen_callout_pools");
 		event.addListener(reload, (ResourceManagerReloadListener) manager -> {
-			try (var reader = manager.openAsReader(TheQueenOfHatredCallouts.POOLS_FILE)) {
+			try (var reader = manager.openAsReader(QueenLines.FILE)) {
 				pools = POOLS_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
 			} catch (IOException | RuntimeException exception) {
 				Lobecorp.LOGGER.warn("Failed to load Queen of Hatred callout pools", exception);
@@ -110,13 +109,13 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 		event.addDependency(org.unitego.seedoflight.SeedOfLight.id("text_shader_stack"), reload);
 	}
 
-	public static void play(Player player, int entityId, int poolId) {
+	public static void play(Player player, QueenLines.Cue cue) {
 		if (!(player.level() instanceof ClientLevel level)
-				|| !(level.getEntity(entityId) instanceof TheQueenOfHatred queen) || !queen.isAlive()) {
+				|| !(level.getEntity(cue.entityId()) instanceof TheQueenOfHatred queen) || !queen.isAlive()) {
 			return;
 		}
 
-		var event = CalloutEvent.fromPoolId(poolId);
+		var event = cue.event();
 		if (event == null) {
 			return;
 		}
@@ -127,7 +126,7 @@ public final class QueenCalloutPlayback implements SubWindowLayer {
 		}
 		Collections.shuffle(pool, RANDOM);
 		int count = Math.min(event.volleyCount(), pool.size());
-		boolean major = event.major() || CalloutEvent.isPriorityPool(poolId);
+		boolean major = event.major() || cue.priority();
 		var playback = ACTIVE.computeIfAbsent(queen, QueenCalloutPlayback::new);
 		int phase = event.stylePhase(queen.getPhase());
 		double spawnDistance = player.distanceTo(queen);

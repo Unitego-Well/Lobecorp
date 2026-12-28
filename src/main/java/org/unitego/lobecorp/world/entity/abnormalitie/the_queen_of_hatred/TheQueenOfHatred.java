@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred;
 
+import org.unitego.abnormalities.QueenLines;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
@@ -240,8 +241,8 @@ public class TheQueenOfHatred extends PathfinderMob implements GeoEntity, ILcCus
 		hoverWantedVelocity = velocity;
 	}
 
-	public void emitCallout(TheQueenOfHatredCallouts.CalloutEvent event, boolean force) {
-		ai.callouts().emit(this, event, force);
+	public void emitCallout(QueenLines.Event event, boolean force) {
+		ai.callouts().say(this, event, force);
 	}
 
 	public boolean isInPhaseTransitionInvulnerability() {

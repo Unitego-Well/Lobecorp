@@ -3,7 +3,6 @@ package org.unitego.lobecorp.client.jade;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.DangerLevel;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.jade.LcEntityDataProvider;
@@ -38,7 +37,7 @@ public enum LcEntityComponentProvider implements IEntityComponentProvider {
 		if (data.contains(LcDamageType.PHYSICS.name())) {
 			tooltip.add(Component.translatable(JadeTranslationKeys.RESISTANCES));
 			for (var type : LcDamageType.values()) {
-				var icon = Lobecorp.id("jade/" + type.name().toLowerCase(Locale.ROOT));
+				var icon = Identifier.fromNamespaceAndPath("seed_of_light", "jade/" + type.name().toLowerCase(Locale.ROOT));
 				tooltip.add(JadeUI.sprite(icon, 8, 8));
 				tooltip.append(Component.translatable(label(type),
 						String.format(Locale.ROOT, "%.2f", data.getDoubleOr(type.name(), 0))).withColor(color(type)));

@@ -8,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.client.LcColors;
 import org.unitego.lobecorp.client.hud.RectangleHudRenderer;
@@ -78,7 +77,7 @@ public class PanelStatusBar extends StatusBarComponent {
 	private static Identifier[] textures(String group, String... names) {
 		var textures = new Identifier[names.length];
 		for (int index = 0; index < names.length; index++) {
-			textures[index] = Lobecorp.id("newhud/bar/" + group + "/" + names[index]);
+			textures[index] = Identifier.fromNamespaceAndPath("seed_of_light", "newhud/bar/" + group + "/" + names[index]);
 		}
 		return textures;
 	}

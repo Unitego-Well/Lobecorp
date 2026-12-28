@@ -11,7 +11,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.neoforged.neoforge.client.ClientHooks;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.TextureLayer;
 import org.unitego.lobecorp.client.hud.status.StatusBarComponent;
 
@@ -49,7 +48,7 @@ public class HealthBarComponent extends StatusBarComponent {
 	}
 
 	private static Identifier texture(String name) {
-		return Lobecorp.id("hud/bar/health/" + name);
+		return Identifier.fromNamespaceAndPath("seed_of_light", "hud/bar/health/" + name);
 	}
 
 	@Override

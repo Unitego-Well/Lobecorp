@@ -16,7 +16,7 @@ import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
 public class PlayerAvatar extends BasicHudRenderer {
 	private static final RenderPipeline GRAYSCALE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
 			.withLocation(Lobecorp.id("pipeline/avatar_grayscale"))
-			.withFragmentShader(Lobecorp.id("core/avatar_grayscale")).build();
+			.withFragmentShader(Identifier.fromNamespaceAndPath("seed_of_light", "core/avatar_grayscale")).build();
 	private final float hatScale;
 	private @Nullable LocalPlayer player;
 

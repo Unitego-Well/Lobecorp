@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 
 public final class ExportModResources {
 	private static final Path GENERATED = Path.of("src/generated/resources");
+	private static final Path SEED = Path.of("assets/seed_of_light");
 	private static final Path EQUIPMENT = Path.of("assets/ego_equipment");
 	private static final Path ASSETS = Path.of("assets/lobecorp");
 	private static final Path GIFTS = Path.of("assets/ego_curios");
@@ -159,7 +160,7 @@ public final class ExportModResources {
 
 	private static void exportVisuals(Path seed, Path equipment, Path gifts, Path abnormalities) throws IOException {
 		for (var channel : List.of("physics", "spirit", "erosion", "the_soul")) {
-			var icon = ASSETS.resolve("textures/gui/sprites/jade/" + channel + ".png");
+			var icon = SEED.resolve("textures/gui/sprites/jade/" + channel + ".png");
 			copy(Path.of("src/main/resources").resolve(icon), seed.resolve(icon));
 		}
 		exportStatusHud(seed);
@@ -175,7 +176,7 @@ public final class ExportModResources {
 		copy(GENERATED.resolve(lines), abnormalities.resolve(lines));
 		var bosses = Path.of("data/lobecorp/tags/entity_type/boss.json");
 		copy(GENERATED.resolve(bosses), abnormalities.resolve(bosses));
-		var gecko = ASSETS.resolve("geckolib");
+		var gecko = Path.of("assets/ego_abnormalities/geckolib");
 		for (var armor : List.of("in_the_name_of_love_and_hate", "magic_bullet")) {
 			if (!geometry(equipment, "armor", armor)) throw new IOException("Missing suit geometry: " + armor);
 		}
@@ -184,7 +185,7 @@ public final class ExportModResources {
 		}
 		for (var entity : List.of("training_rabbits", "the_queen_of_hatred", "the_queen_of_hatred_snake")) {
 			for (var path : List.of("models/entity/" + entity + ".geo.json", "animations/entity/" + entity + ".animation.json")) {
-				copy(Path.of("src/main/resources/data/lobecorp/geckolib").resolve(path), abnormalities.resolve(gecko).resolve(path));
+				copy(Path.of("src/main/resources/data/ego_abnormalities/geckolib").resolve(path), abnormalities.resolve(gecko).resolve(path));
 			}
 			var texture = gecko.resolve("textures/entity/" + entity + ".png");
 			copy(Path.of("src/main/resources").resolve(texture), abnormalities.resolve(texture));
@@ -262,7 +263,7 @@ public final class ExportModResources {
 	}
 
 	private static void mainAsset(Path owner, String path) throws IOException {
-		var relative = ASSETS.resolve(path);
+		var relative = (owner.endsWith("SeedOfLight") ? SEED : ASSETS).resolve(path);
 		copy(Path.of("src/main/resources").resolve(relative), owner.resolve(relative));
 	}
 
@@ -387,7 +388,7 @@ public final class ExportModResources {
 
 	private static void exportStatusHud(Path seed) throws IOException {
 		var source = Path.of("src/main/resources");
-		var sprites = ASSETS.resolve("textures/gui/sprites");
+		var sprites = SEED.resolve("textures/gui/sprites");
 		for (var folder : List.of("hud/bar", "newhud/bar")) {
 			try (var paths = Files.walk(source.resolve(sprites).resolve(folder))) {
 				for (var file : paths.filter(Files::isRegularFile).toList()) {
@@ -399,7 +400,7 @@ public final class ExportModResources {
 				}
 			}
 		}
-		for (var path : List.of(sprites.resolve("newhud/avatar_box.png"), ASSETS.resolve("shaders/core/avatar_grayscale.fsh"))) {
+		for (var path : List.of(sprites.resolve("newhud/avatar_box.png"), SEED.resolve("shaders/core/avatar_grayscale.fsh"))) {
 			copy(source.resolve(path), seed.resolve(path));
 		}
 	}

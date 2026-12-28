@@ -1,8 +1,8 @@
 package org.unitego.lobecorp.client.hud.status.bar;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.NullMarked;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.util.entity.damage.LcShieldUtil;
 import org.unitego.lobecorp.client.hud.TextureLayer;
@@ -27,9 +27,9 @@ public class ShieldBarComponent extends StatusBarComponent {
 		};
 		String path = "hud/bar/shield/" + name + "_shield_bar";
 		return new StatusGaugeView(
-				new TextureLayer(Lobecorp.id(path + "_bottom"), 0, 0, 93, 11),
-				new TextureLayer(Lobecorp.id(path), 14, 2, 78, 7),
-				new TextureLayer(Lobecorp.id(path + "_light"), 0, 0, 93, 11));
+				new TextureLayer(Identifier.fromNamespaceAndPath("seed_of_light", path + "_bottom"), 0, 0, 93, 11),
+				new TextureLayer(Identifier.fromNamespaceAndPath("seed_of_light", path), 14, 2, 78, 7),
+				new TextureLayer(Identifier.fromNamespaceAndPath("seed_of_light", path + "_light"), 0, 0, 93, 11));
 	}
 
 	@Override

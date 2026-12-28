@@ -4,7 +4,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.TextureLayer;
 import org.unitego.lobecorp.client.hud.status.StatusBarComponent;
 import org.unitego.lobecorp.util.entity.damage.LcDamageUtil;
@@ -49,7 +48,7 @@ public class RationalityBarComponent extends StatusBarComponent {
 	}
 
 	private static Identifier texture(String name) {
-		return Lobecorp.id("hud/bar/rationality/" + name);
+		return Identifier.fromNamespaceAndPath("seed_of_light", "hud/bar/rationality/" + name);
 	}
 
 	@Override

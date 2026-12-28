@@ -10,7 +10,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.joml.Matrix4d;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
@@ -471,7 +470,7 @@ public class LcClientAnimations {
 		}
 		var id = BuiltInRegistries.ENTITY_TYPE.getKey(queen.getType());
 		var excluded = VisualQualityConfig.ANIMATION_EXEMPT.get();
-		if (!id.getNamespace().equals(Lobecorp.NAMESPACE) || !excluded.isEmpty() && excluded.contains(id.toString())
+		if (!LcClientAnimationResourceIndex.ownsAssets(id.getNamespace()) || !excluded.isEmpty() && excluded.contains(id.toString())
 				|| VisualQualityConfig.CONTROLLER_EXEMPT.get().contains("action")) {
 			cache.band = 0;
 			return 0;

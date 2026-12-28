@@ -190,12 +190,19 @@ public record LcClientAnimationResourceIndex(
 				MathParser.createWithDeduplication());
 	}
 
+	public static boolean ownsAssets(String namespace) {
+		return switch (namespace) {
+			case Lobecorp.NAMESPACE, "ego_abnormalities", "ego_equipment", "ego_curios", "containment", "seed_of_light" -> true;
+			default -> false;
+		};
+	}
+
 	private static boolean isModel(Identifier file) {
-		return file.getNamespace().equals(Lobecorp.NAMESPACE) && file.getPath().endsWith(MODEL_SUFFIX);
+		return ownsAssets(file.getNamespace()) && file.getPath().endsWith(MODEL_SUFFIX);
 	}
 
 	private static boolean isAnimation(Identifier file) {
-		return file.getNamespace().equals(Lobecorp.NAMESPACE) && file.getPath().endsWith(ANIMATION_SUFFIX);
+		return ownsAssets(file.getNamespace()) && file.getPath().endsWith(ANIMATION_SUFFIX);
 	}
 
 	private static String read(Resource resource) throws IOException {

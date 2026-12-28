@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.registry.client.entity;
 
+import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.client.entity.abnormalitie.StandInAbnormalityRenderer;
 import org.unitego.lobecorp.client.entity.renderer.FacilityEmployeeRenderer;
 
@@ -27,7 +28,7 @@ public interface EntityRenderers {
 		}
 		event.registerEntityRenderer(LcEntityTypes.FACILITY_EMPLOYEE.get(), FacilityEmployeeRenderer::new);
 		event.registerEntityRenderer(AbnormalitieEntityTypes.TRAINING_RABBITS.get(),
-				context -> new GeoEntityRenderer<>(context, new EntityGeoModel<>(Lobecorp.id("entity/training_rabbits"))));
+				context -> new GeoEntityRenderer<>(context, new EntityGeoModel<>(Identifier.parse("ego_abnormalities:entity/training_rabbits"))));
 		event.registerEntityRenderer(OrdealEntityTypes.FRUIT_OF_UNDERSTANDING.get(),
 				context -> VioletOrdealRenderer.withGlow(context, new EntityGeoModel<>(Lobecorp.id("entity/fruit_of_understanding"))));
 		event.registerEntityRenderer(OrdealEntityTypes.GRANT_US_LOVE.get(),

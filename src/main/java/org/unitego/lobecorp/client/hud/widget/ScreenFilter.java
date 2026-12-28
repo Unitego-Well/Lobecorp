@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.TextureHudRenderer;
 
 /// 可复用的全屏纹理滤镜；透明度作为每份提取状态的颜色，不污染后续 GUI 绘制。
@@ -17,7 +16,7 @@ public class ScreenFilter extends TextureHudRenderer {
 	}
 
 	public static Identifier texture(String name) {
-		return Lobecorp.id("textures/gui/filter/" + name + ".png");
+		return Identifier.fromNamespaceAndPath("seed_of_light", "textures/gui/filter/" + name + ".png");
 	}
 
 	/// 按当前透明度铺满屏幕；缺失资源跳过，不影响后续 GUI。

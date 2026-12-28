@@ -8,7 +8,7 @@ import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 
 public interface TheQueenOfHatredAnimationDefinitions {
 	public static final String UPPER_BODY = "up_body";
-	public static final Identifier RESOURCE = Lobecorp.id("entity/the_queen_of_hatred");
+	public static final Identifier RESOURCE = Identifier.parse("ego_abnormalities:entity/the_queen_of_hatred");
 	public static final String AIM_PITCH = "q.head_x_rotation";
 	public static final LcAnimationDefinitionRef LASER = register("the_queen_of_hatred/laser", "aim", BeamKind.LASER);
 	public static final LcAnimationDefinitionRef LASER_PHASE_TWO = register("the_queen_of_hatred/laser_phase_two", "aim2", BeamKind.LASER);

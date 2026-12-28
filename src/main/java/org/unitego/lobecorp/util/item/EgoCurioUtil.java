@@ -49,7 +49,16 @@ public class EgoCurioUtil {
 
 	public static void refreshEquipment(LivingEntity entity) {
 		if (!entity.level().isClientSide()) {
-			components(entity).forEach(component -> component.refreshEquipment(entity));
+			for (var stack : equipped(entity)) {
+				refreshGift(entity, stack, false);
+				((EgoCurioItem) stack.getItem()).functionalComponents().forEach(component -> component.refreshEquipment(entity));
+			}
+		}
+	}
+
+	public static void refreshGift(LivingEntity wearer, ItemStack stack, boolean removed) {
+		if (GiftEffects.refreshEquipment(wearer, stack, removed)) {
+			LcDamageUtil.refreshResources(wearer);
 		}
 	}
 }

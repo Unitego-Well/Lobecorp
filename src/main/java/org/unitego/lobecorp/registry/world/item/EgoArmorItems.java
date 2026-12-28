@@ -279,7 +279,6 @@ public interface EgoArmorItems {
 					"粉红军服能收纳多种弹药，也能使人安心。"));
 
 	static void init() {
-		EquipmentLinks.NOISE_SUIT.bind((wearer, weapon) -> NOISE_SUIT.matches(wearer));
 	}
 
 	class Suit implements IArmorSuit {

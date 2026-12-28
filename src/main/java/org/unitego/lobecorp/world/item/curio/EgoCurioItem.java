@@ -4,6 +4,7 @@ import com.geckolib.animatable.GeoItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import org.unitego.lobecorp.util.item.EgoCurioUtil;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import org.unitego.egocurios.GiftItems;
@@ -51,6 +52,9 @@ public class EgoCurioItem extends GiftItems.Gift {
 	@Override
 	public void onUnequip(SlotContext context, ItemStack next, ItemStack stack) {
 		if (!context.entity().level().isClientSide()) {
+			if (!context.cosmetic()) {
+				EgoCurioUtil.refreshGift(context.entity(), stack, true);
+			}
 			components.forEach(component -> component.unequip(context, stack));
 		}
 		EgoEquipmentSynergyUtil.markDirty(context.entity());

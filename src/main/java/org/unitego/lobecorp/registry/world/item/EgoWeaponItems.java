@@ -844,6 +844,5 @@ public interface EgoWeaponItems {
 	}
 
 	static void init() {
-		EquipmentLinks.SANGUINE_DESIRE.bind((wearer, weapon) -> weapon.is(SANGUINE_DESIRE.get()));
 	}
 }

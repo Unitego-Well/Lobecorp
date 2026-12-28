@@ -1,14 +1,11 @@
 package org.unitego.lobecorp.registry.world.item;
 
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import org.unitego.egocurios.EgoCurios;
 import org.unitego.egocurios.GiftItems;
 import org.unitego.egocurios.GiftItems.Gift;
 import org.unitego.lobecorp.registry.translation.CurioPendingTranslationKeys;
 import org.unitego.lobecorp.registry.translation.TranslationRegistry;
-import org.unitego.lobecorp.registry.world.entity.LcAttributes;
 import org.unitego.lobecorp.world.item.component.curio.*;
 import org.unitego.lobecorp.world.item.curio.ComprehensionBackCurioItem;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
@@ -222,8 +219,7 @@ public interface EgoCuriosItems {
 			List.of());
 
 	DeferredItem<Gift> SANGUINE_DESIRE = bind("sanguine_desire_curios", "Sanguine Desire", "血之渴望",
-			List.of(new ConditionalAttributeComponent(EquipmentLinks.SANGUINE_DESIRE,
-							Attributes.ATTACK_SPEED, EgoCurios.id("equipment/sanguine_speed"), 0.1)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.sanguine_desire_curios.description.0",
 						"Holding the Red Shoes' E.G.O weapon reduces both work success and work speed by 10 points and raises attack speed by 10 points.",
 						"持有“红舞鞋”E.G.O武器时，降低10点成功率和工作速度，提高10点攻击速度。"));
@@ -261,10 +257,7 @@ public interface EgoCuriosItems {
 				CurioPendingTranslationKeys.registerWorkAttributes("item.ego_curios.pleasure_curios.description.0", -3, -6));
 
 	DeferredItem<Gift> NOISE = bind("noise_curios", "Noise", "噪音",
-			List.of(new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
-							LcAttributes.MAX_RATIONALITY, EgoCurios.id("equipment/noise_spirit"), -10),
-					new ConditionalAttributeComponent(EquipmentLinks.NOISE_SUIT,
-							Attributes.ATTACK_SPEED, EgoCurios.id("equipment/noise_speed"), 0.1)),
+			List.of(),
 				TranslationRegistry.register("item.ego_curios.noise_curios.description.0",
 						"Wearing the full Noise E.G.O armor set lowers maximum Rationality by 10 points and raises attack speed by 10 points.",
 						"穿戴“噪音”E.G.O护甲全套时，减少10点最高精神值并增加10点攻击速度。"),

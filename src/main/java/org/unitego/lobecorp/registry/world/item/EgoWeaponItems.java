@@ -16,6 +16,7 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
 import org.unitego.lobecorp.world.entity.skill.weapon.SolemnLamentSkill;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.EgoWeaponHeldAnimations;
 import org.unitego.lobecorp.registry.particle.EgoWeaponParticleTypes;
 import org.unitego.lobecorp.registry.sound.EgoWeaponSoundEvents;
@@ -60,6 +61,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> PENITENCE = register("Penitence", "忏悔", new EgoWeaponItem.Builder(WeaponCatalog.PENITENCE, EgoWeaponSkills.PENITENCE_ATTACK, EgoWeaponSkills.PENITENCE_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.penitence_weapon.description",
 					"Crowned with thorns, the skull gazes upon sin and offers a little comfort to the just.",
 					"荆冠骷髅凝视罪过，给心怀正义者一丝安慰。"))
@@ -70,6 +72,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> DETONATING_BATON = register("Detonating Baton", "镇暴棍", new EgoWeaponItem.Builder(WeaponCatalog.DETONATING_BATON, EgoWeaponSkills.DETONATING_BATON_ATTACK, EgoWeaponSkills.DETONATING_BATON_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.requirements(VirtueRequirements.NONE)
 			.damageTypes(new WeaponDamageTypes(List.of(LcDamageType.PHYSICS), WeaponDamageTypes.Selection.FIXED))
 			.attack(new MeleeAttackDefinition(2.0))
@@ -77,6 +80,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> WINGBEAT = register("Wingbeat", "翅振", new EgoWeaponItem.Builder(WeaponCatalog.WINGBEAT, EgoWeaponSkills.WINGBEAT_ATTACK, EgoWeaponSkills.WINGBEAT_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.wingbeat_weapon.description",
 					"A fairy's blessing glimmers on the little weapon. It weighs far more than it looks.",
 					"妖精的祝福化为微光，小巧武器却格外沉重。"))
@@ -185,6 +189,7 @@ public interface EgoWeaponItems {
 			.pending(EquipmentMigrationTranslationKeys.ACTION_TIMING));
 
 	DeferredItem<Item> RED_EYES = register("Red Eyes", "赤瞳", new EgoWeaponItem.Builder(WeaponCatalog.RED_EYES, EgoWeaponSkills.RED_EYES_ATTACK, EgoWeaponSkills.RED_EYES_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.red_eyes_weapon.description",
 					"Red light reveals hidden prey. Look into the spider's eyes and it may take control of you.",
 					"红光照出藏匿的猎物，凝视蛛眼却可能被操控。"))
@@ -271,6 +276,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> STANDARD_TRAINING_EGO = register("Standard Training Ego", "教学用E.G.O武器", new EgoWeaponItem.Builder(WeaponCatalog.STANDARD_TRAINING_EGO, EgoWeaponSkills.STANDARD_TRAINING_EGO_ATTACK, EgoWeaponSkills.STANDARD_TRAINING_EGO_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.standard_training_ego_weapon.description",
 					"Issued to new managers for basic training.",
 					"供新任主管进行基础训练。"))
@@ -390,6 +396,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> SANGUINE_DESIRE = register("Sanguine Desire", "血之渴望", new EgoWeaponItem.Builder(WeaponCatalog.SANGUINE_DESIRE, EgoWeaponSkills.SANGUINE_DESIRE_ATTACK, EgoWeaponSkills.SANGUINE_DESIRE_AIM)
+			.component(EgoWeaponAnimationDefinitions.AXE_CHOP)
 			.description(TranslationRegistry.register("item.ego_equipment.sanguine_desire_weapon.description",
 					"The light axe favors those of firm conviction. Desire can still make them lose control.",
 					"轻斧青睐信念坚定的人，欲望会使人失控。"))
@@ -424,6 +431,7 @@ public interface EgoWeaponItems {
 			.component(new SlowOnHitComponent(60)));
 
 	DeferredItem<Item> CHRISTMAS = register("Christmas", "悲惨圣诞", new EgoWeaponItem.Builder(WeaponCatalog.CHRISTMAS, EgoWeaponSkills.CHRISTMAS_ATTACK, EgoWeaponSkills.CHRISTMAS_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.christmas_weapon.description",
 					"Colorful hides stitched together recall holidays long past. They hide the source of the weapon's power.",
 					"彩皮缝出过去的节日，暗藏着力量来源。"))
@@ -687,6 +695,7 @@ public interface EgoWeaponItems {
 			.component(new TargetFilterComponent(TargetFilterComponent.Mode.NORMAL)));
 
 	DeferredItem<Item> DIFFRACTION = register("Diffraction", "虚无衍射体", new EgoWeaponItem.Builder(WeaponCatalog.DIFFRACTION, EgoWeaponSkills.DIFFRACTION_ATTACK, EgoWeaponSkills.DIFFRACTION_AIM)
+			.component(EgoWeaponAnimationDefinitions.CLUB_STRIKE)
 			.description(TranslationRegistry.register("item.ego_equipment.diffraction_weapon.description",
 					"The weapon is nearly invisible. Misjudge its reach and someone may get hurt.",
 					"武器几乎无形，错判挥击距离容易伤人。"))

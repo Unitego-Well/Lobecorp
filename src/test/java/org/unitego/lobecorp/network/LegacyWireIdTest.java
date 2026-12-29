@@ -130,6 +130,23 @@ public class LegacyWireIdTest {
 		}
 	}
 
+	@Test
+	public void virtueRatingKeepsLegacyThresholdsAndInvalidIdHandling() {
+		var ratings = List.of(VirtueRating.I, VirtueRating.II, VirtueRating.III, VirtueRating.IV, VirtueRating.V, VirtueRating.EX);
+		double[] minimums = {1, 30, 45, 65, 85, 101};
+		for (int index = 0; index < minimums.length; index++) {
+			double minimum = minimums[index];
+			assertEquals(ratings.get(Math.max(0, index - 1)), VirtueRating.of(Math.nextDown(minimum)));
+			assertEquals(ratings.get(index), VirtueRating.of(minimum));
+			assertEquals(ratings.get(index), VirtueRating.of(Math.nextUp(minimum)));
+		}
+		assertEquals(VirtueRating.I, VirtueRating.of(Double.NaN));
+		assertEquals(VirtueRating.I, VirtueRating.of(Double.NEGATIVE_INFINITY));
+		assertEquals(VirtueRating.EX, VirtueRating.of(Double.POSITIVE_INFINITY));
+		assertThrows(IllegalArgumentException.class, () -> VirtueRating.byWireId(0));
+		assertThrows(IllegalArgumentException.class, () -> VirtueRating.byWireId(7));
+	}
+
 	private static <T extends Enum<T>> void assertIds(Mapping<T> mapping, String order) {
 		var names = order.split(" ");
 		for (int id = 0; id < names.length; id++) {

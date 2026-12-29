@@ -1,21 +1,24 @@
 package org.unitego.lobecorp.animation.hitbox;
 
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.util.world.ServerLevelUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
-import java.util.*;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 显式绑定已有命中框；位置单位为格，激活窗口单位为动画秒，右边界不包含。
 public class AnimationHitboxRuntime {

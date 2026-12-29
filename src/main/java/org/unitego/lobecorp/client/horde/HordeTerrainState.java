@@ -11,12 +11,12 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import org.lwjgl.system.MemoryUtil;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
-
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
+import org.lwjgl.system.MemoryUtil;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 粗地形样本的高度及横向绕行持续状态；更新、阻尼与采样全部在GPU。
 public class HordeTerrainState implements AutoCloseable {

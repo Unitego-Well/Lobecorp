@@ -2,6 +2,13 @@ package org.unitego.lobecorp.world.horde;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
@@ -9,10 +16,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
-
-import java.util.*;
-import java.util.function.UnaryOperator;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 逻辑站程及XZ中心线固定；未加载样本暂存输入高度，区块就绪或方块更新后按预算校正。
 public class HordeRoute {

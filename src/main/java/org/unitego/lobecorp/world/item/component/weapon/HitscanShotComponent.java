@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.world.item.component.weapon;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -11,21 +16,15 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
+import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponShotEffect;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
-import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
+import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.hitbox.HitboxSweep;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 public record HitscanShotComponent(boolean pierce,
                                    Optional<Supplier<SimpleParticleType>> impactParticle, double hitRadius) implements IWeaponShot.WithSource {

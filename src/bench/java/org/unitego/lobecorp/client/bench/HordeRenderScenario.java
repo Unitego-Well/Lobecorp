@@ -7,6 +7,18 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.zhongbai233.bench.api.BenchMetricDescriptor;
 import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.client.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -24,21 +36,12 @@ import org.unitego.lobecorp.client.horde.HordeClient;
 import org.unitego.lobecorp.client.photon.performance.PhotonFrameCapture;
 import org.unitego.lobecorp.config.bench.LobecorpBenchConfig;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
 import org.unitego.lobecorp.world.horde.HordeStartRequest;
 import org.unitego.lobecorp.world.horde.HordeStopMode;
-
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 开幕镜头诊断共用的合成浪潮夹具，不作为独立性能场景注册。
 public abstract class HordeRenderScenario implements BenchClientScenario {

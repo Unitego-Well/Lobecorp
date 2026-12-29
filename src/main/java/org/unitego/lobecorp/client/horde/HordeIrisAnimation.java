@@ -11,10 +11,10 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.OptionalInt;
 import org.lwjgl.system.MemoryUtil;
 import org.unitego.lobecorp.Lobecorp;
-
-import java.util.OptionalInt;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
 
 /// GPU一次准备Iris帧位置、法线和切线；之后所有实例复用，不新增CPU顶点处理。
 public class HordeIrisAnimation implements AutoCloseable {

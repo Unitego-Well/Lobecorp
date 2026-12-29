@@ -1,13 +1,28 @@
 package org.unitego.lobecorp.client.animation.player;
 
+import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -24,21 +39,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4d;
 import org.joml.Vector2d;
 import org.joml.Vector3d;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.api.item.ItemHands;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.mixin.minecraft.client.ItemRenderLayerAccessor;
 import org.unitego.lobecorp.mixin.minecraft.client.ItemStackRenderStateAccessor;
-
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.*;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
 
 public class LcPlayerCompositeExport {
 

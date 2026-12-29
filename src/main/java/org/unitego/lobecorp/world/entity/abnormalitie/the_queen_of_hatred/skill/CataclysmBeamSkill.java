@@ -1,10 +1,10 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
-import org.unitego.abnormalities.QueenLines;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.unitego.abnormalities.QueenLines;
 import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.QueenSkillUtil;
@@ -20,7 +20,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 三阶段怪物专属终结技：扭曲版「以爱与恨之名」，超宽范围狂暴射线快速横扫追猎。
 public class CataclysmBeamSkill extends EntitySkill<TheQueenOfHatred> {

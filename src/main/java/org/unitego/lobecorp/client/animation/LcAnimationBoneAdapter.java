@@ -4,12 +4,12 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.Map;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import java.util.Map;
 import org.unitego.lobecorp.registry.animation.TheQueenOfHatredAnimationDefinitions;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 /// 公共姿态使用格和向前 +Z；这里只转换 GeckoLib 5.5.2 的动画增量字段。
 public class LcAnimationBoneAdapter {

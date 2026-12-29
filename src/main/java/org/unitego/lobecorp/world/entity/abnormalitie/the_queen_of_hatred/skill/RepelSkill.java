@@ -1,26 +1,26 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
-import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
 import org.unitego.abnormalities.QueenCue;
+import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
-import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
 import org.unitego.lobecorp.world.hitbox.*;
-import org.unitego.lobecorp.world.hitbox.geometry.RingCylinderSize;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
+import org.unitego.seedoflight.api.hitbox.RingCylinderSize;
 
 /// 憎恶皇后的环形退散冲击波。
 public class RepelSkill extends EntitySkill<TheQueenOfHatred> {

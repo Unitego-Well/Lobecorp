@@ -3,17 +3,16 @@ package org.unitego.lobecorp.world.entity.bench;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerScenario;
 import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.bench.GeckoEvaluationFixtures;
 import org.unitego.lobecorp.animation.bench.GeckoNativeEvaluationProbe;
 import org.unitego.lobecorp.animation.bench.GeckoPointEvaluationProbe;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 public class GeckoEvaluationScenario implements BenchServerScenario {
 	private int samples;

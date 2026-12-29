@@ -2,10 +2,10 @@ package org.unitego.lobecorp.world.virtualentity.curio;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

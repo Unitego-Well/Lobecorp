@@ -1,11 +1,15 @@
 package org.unitego.lobecorp.network.tc.attachment;
 
-import org.unitego.lobecorp.network.LcWireEnums;
-import net.minecraft.world.entity.player.Player;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -16,12 +20,11 @@ import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
 import org.unitego.lobecorp.attachment.LcAnchorReference;
 import org.unitego.lobecorp.attachment.LcAttachmentSnapshot;
 import org.unitego.lobecorp.attachment.LcRenderAnchorReference;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.attachment.LcClientAttachments;
+import org.unitego.lobecorp.network.LcWireEnums;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
-
-import java.util.*;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 全量帧仅替换服务端同步分区；物品描述覆盖本次更新的绑定，缺席表示解除该描述。
 public record LcAttachmentStatePayload(boolean full, long serverTick, List<LcAttachmentSnapshot> updates,

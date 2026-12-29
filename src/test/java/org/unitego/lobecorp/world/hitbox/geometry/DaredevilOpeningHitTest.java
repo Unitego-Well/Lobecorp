@@ -1,26 +1,27 @@
 package org.unitego.lobecorp.world.hitbox.geometry;
 
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
-import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.animation.resource.LcGeckoResources;
-import org.unitego.lobecorp.animation.behavior.LcRootMotion;
-import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.behavior.LcRootMotion;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.seedoflight.api.animation.player.LcPlayerItemTransform;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry.Pose;
+import org.unitego.seedoflight.api.hitbox.HitboxSweep;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

@@ -1,19 +1,18 @@
 package org.unitego.lobecorp.animation.demo;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
-
-import java.util.IdentityHashMap;
-import java.util.Map;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
 
 public class LcPlayerAnimationDemo {
 	public static final Identifier MODEL_ID = LcPlayerRig.MODEL_ID;

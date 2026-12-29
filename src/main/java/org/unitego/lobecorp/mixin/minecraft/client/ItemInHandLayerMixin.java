@@ -13,13 +13,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime;
 import org.unitego.lobecorp.client.animation.player.LcPlayerModelPose;
 import org.unitego.lobecorp.registry.animation.CannedEnkephalinAnimationDefinitions;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.registry.world.item.FoodItems;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.seedoflight.api.animation.player.LcPlayerItemTransform;
 
 @Mixin(ItemInHandLayer.class)
 public class ItemInHandLayerMixin {

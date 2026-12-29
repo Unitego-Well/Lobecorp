@@ -1,28 +1,27 @@
 package org.unitego.lobecorp.network.tc.virtualentity;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.world.entity.player.Player;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
-import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHostReference;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public record VirtualEntityStatePayload(Identifier dimension, long serverTick, List<Update> updates, List<Long> removed)
 		implements IToClientPayload {

@@ -1,6 +1,8 @@
 package org.unitego.lobecorp.network.tc;
 
 import io.netty.buffer.Unpooled;
+import java.util.List;
+import java.util.UUID;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,7 +14,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.hitbox.ClientHitboxDebugSubscription;
 import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.network.IToPayload;
@@ -20,10 +21,8 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.hitbox.HitboxLevelData;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
-import java.util.List;
-import java.util.UUID;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;

@@ -1,24 +1,23 @@
 package org.unitego.lobecorp.registry.animation;
 
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.HumanoidArm;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.animation.behavior.LcRootMotion;
-import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
-import org.unitego.lobecorp.animation.LcBoneMask;
-import org.unitego.lobecorp.animation.player.LcPlayerBoneGroups;
 import com.geckolib.constant.dataticket.DataTicket;
-import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.animation.LcBoneMask;
+import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
+import org.unitego.lobecorp.animation.behavior.LcRootMotion;
+import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
+import org.unitego.lobecorp.animation.player.LcPlayerBoneGroups;
+import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 public interface EgoWeaponAnimationDefinitions {
 	DataTicket<Double> MOVEMENT_LEG_WEIGHT = DataTicket.create("lobecorp:movement_leg_weight", Double.class);

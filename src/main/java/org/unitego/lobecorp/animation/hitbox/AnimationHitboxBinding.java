@@ -1,26 +1,25 @@
 package org.unitego.lobecorp.animation.hitbox;
 
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
-import org.unitego.lobecorp.attachment.LcAttachmentAnchors;
-import org.unitego.lobecorp.attachment.LcAttachmentBinding;
-import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
-import org.unitego.lobecorp.world.hitbox.HitboxInstance;
-import org.unitego.lobecorp.world.hitbox.HitboxManager;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
+import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
+import org.unitego.lobecorp.attachment.LcAttachmentAnchors;
+import org.unitego.lobecorp.attachment.LcAttachmentBinding;
+import org.unitego.lobecorp.world.hitbox.HitboxAnimationTarget;
+import org.unitego.lobecorp.world.hitbox.HitboxInstance;
+import org.unitego.lobecorp.world.hitbox.HitboxManager;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 绑定拥有命中框的激活窗口与结束清理；不创建伤害或独立命中记录。
 public class AnimationHitboxBinding implements AutoCloseable {

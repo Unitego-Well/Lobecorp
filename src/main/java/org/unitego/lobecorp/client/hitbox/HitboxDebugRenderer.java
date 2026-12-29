@@ -1,9 +1,8 @@
 package org.unitego.lobecorp.client.hitbox;
 
-import org.unitego.lobecorp.client.animation.LcClientAnimations;
-import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.debug.DebugRenderer;
@@ -11,14 +10,20 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.debug.DebugValueAccess;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
+import org.unitego.lobecorp.client.animation.LcClientAnimations;
+import org.unitego.lobecorp.registry.animation.EgoCurioAnimationDefinitions;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
-import org.unitego.lobecorp.world.hitbox.geometry.*;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
+import org.unitego.seedoflight.api.hitbox.BoxRingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.ConeSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.EllipsoidSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.hitbox.RingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SectorCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 /// F3 判断框线框调试渲染器。
 public class HitboxDebugRenderer implements DebugRenderer.SimpleDebugRenderer {

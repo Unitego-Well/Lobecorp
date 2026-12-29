@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
-import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -13,16 +13,15 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.LcDamageType;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.api.damage.continuous.ContinuousDamages;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.particle.damage.DamageParticles;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.world.damage.DamageActions;
-import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
-import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
 import org.unitego.lobecorp.util.entity.combat.HandAttackAttributeUtil;
@@ -37,10 +36,10 @@ import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.component.WeaponDamageTypes;
-
-import java.util.List;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public class LoveAndHateAttack {
 	private static final TypedDataKey<Playback> PLAYBACK = TypedDataKey.create();

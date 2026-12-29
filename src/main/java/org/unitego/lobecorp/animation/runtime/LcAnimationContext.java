@@ -1,16 +1,15 @@
 package org.unitego.lobecorp.animation.runtime;
 
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import org.unitego.lobecorp.util.entity.EntityFacingUtil;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.util.entity.EntityFacingUtil;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 /// 本次采样的查询与变量上下文；不修改 GeckoLib 的全局变量表。
 public class LcAnimationContext implements ILcAnimationQueries {

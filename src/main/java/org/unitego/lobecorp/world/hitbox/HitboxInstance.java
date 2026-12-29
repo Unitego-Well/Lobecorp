@@ -1,23 +1,22 @@
 package org.unitego.lobecorp.world.hitbox;
 
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
-import org.unitego.lobecorp.api.TypedDataKey;
-import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
-import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
+import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
+import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry.Pose;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.hitbox.IHitboxSize;
 
 /// 位于服务端 Level 中的可变判断框实例。
 public class HitboxInstance {
@@ -101,6 +100,10 @@ public class HitboxInstance {
 	/// @return 创建实例的共享模板
 	public HitboxTemplate template() {
 		return template;
+	}
+
+	public Pose pose() {
+		return new Pose(size(), position(), rotation());
 	}
 
 	/// @return 当前类型化尺寸
@@ -320,7 +323,7 @@ public class HitboxInstance {
 	}
 
 	public void captureSweepHistory() {
-		sweepHistory = swept && active ? HitboxGeometry.Pose.of(this) : null;
+		sweepHistory = swept && active ? pose() : null;
 	}
 
 	/// 使实例从下一次 Level Tick Post 开始处理命中。

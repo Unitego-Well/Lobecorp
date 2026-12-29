@@ -10,15 +10,6 @@ import com.geckolib.loading.definition.animation.ActorAnimations;
 import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.loading.math.MathParser;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-
 import java.io.IOException;
 import java.io.StringWriter;
 import java.util.Collections;
@@ -26,6 +17,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 /// 一个本地资源代次内共享的只读模型、动画、骨架与 LC 关键帧准备结果。
 ///

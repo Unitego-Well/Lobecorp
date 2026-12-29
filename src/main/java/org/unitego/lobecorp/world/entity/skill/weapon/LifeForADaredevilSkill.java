@@ -1,21 +1,19 @@
 package org.unitego.lobecorp.world.entity.skill.weapon;
 
-import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import java.util.Set;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
-import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
-import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.HandedMotion;
-import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
-import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions.HandedMotion;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.util.entity.skill.WeaponTimeScaleUtil;
@@ -28,12 +26,13 @@ import org.unitego.lobecorp.world.entity.state.EntityStates;
 import org.unitego.lobecorp.world.hitbox.HitboxHitMode;
 import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
-import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
+import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.SkillAttackDefinition;
-
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.player.LcPlayerItemTransform;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 复用多段普攻状态机，十tick续段窗口由基类维护；各段命中读取服务端动画骨骼扫掠。
 public class LifeForADaredevilSkill extends MultiStageBasicSkill<Player> {

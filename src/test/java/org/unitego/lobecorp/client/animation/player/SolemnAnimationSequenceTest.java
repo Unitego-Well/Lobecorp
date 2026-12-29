@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.client.animation.player;
 
-import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.attachment.LcTransform;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.*;
 

@@ -4,16 +4,15 @@ import com.geckolib.cache.BakedAnimationCache;
 import com.geckolib.cache.BakedModelCache;
 import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
-import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Test;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 import static org.junit.jupiter.api.Assertions.*;
 

@@ -14,7 +14,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 /// 在锁定位置展开法阵，对圈内全部敌人施加缓慢。
 public class SlownessSkill extends EntitySkill<TheQueenOfHatred> {

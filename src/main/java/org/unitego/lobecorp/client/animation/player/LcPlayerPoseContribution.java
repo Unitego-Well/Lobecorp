@@ -1,14 +1,5 @@
 package org.unitego.lobecorp.client.animation.player;
 
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.LcControllerBlendType;
-import org.unitego.lobecorp.animation.LcRotationTransitionMode;
-import org.unitego.lobecorp.animation.LcTransitionMode;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,6 +7,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcControllerBlendType;
+import org.unitego.lobecorp.animation.LcRotationTransitionMode;
+import org.unitego.lobecorp.animation.LcTransitionMode;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
 
 /// 一层自身的不可变姿态操作；过渡起点不包含其他控制器的合成结果。
 public abstract class LcPlayerPoseContribution {

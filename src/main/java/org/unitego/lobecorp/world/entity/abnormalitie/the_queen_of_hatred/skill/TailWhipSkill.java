@@ -4,8 +4,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.abnormalities.QueenCue;
+import org.unitego.lobecorp.registry.world.effect.LcMobEffects;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatredAnim;
@@ -17,7 +17,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 三阶段怪物专属范围技：大范围贴地尾鞭横扫，附带强击飞与短暂眩晕。
 public class TailWhipSkill extends EntitySkill<TheQueenOfHatred> {

@@ -16,16 +16,16 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.RenderPipelines;
-import org.lwjgl.system.MemoryUtil;
-import org.unitego.lobecorp.Lobecorp;
-
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import net.minecraft.client.renderer.RenderPipelines;
+import org.lwjgl.system.MemoryUtil;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.seedoflight.api.client.horde.HordeCardFacing;
 
 /// 实验性逐像素不同单位深度剥层，随后同步读回可见标志。
 /// 借用的输入资源须在整个选择过程保持有效；不调用原生图形接口。

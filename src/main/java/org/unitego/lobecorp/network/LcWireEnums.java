@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.network;
 
+import java.util.List;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -8,7 +9,6 @@ import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion.Axis;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.attachment.LcAnchorReference;
 import org.unitego.lobecorp.network.tc.EntitySkillSyncPayload.Callback;
 import org.unitego.lobecorp.network.tc.ItemOperationResultPayload.Result;
@@ -16,12 +16,11 @@ import org.unitego.lobecorp.util.serialization.EnumStreamCodecUtil.Mapping;
 import org.unitego.lobecorp.world.containment.WorkType;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime.SkillState;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxShapeType;
 import org.unitego.lobecorp.world.item.operation.ItemOperation;
 import org.unitego.lobecorp.world.item.operation.ItemOperationPhase;
 import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHostReference;
-
-import java.util.List;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.hitbox.HitboxShapeType;
 
 public class LcWireEnums {
 	public static final Mapping<InteractionHand> HAND = new Mapping<>(InteractionHand.class,

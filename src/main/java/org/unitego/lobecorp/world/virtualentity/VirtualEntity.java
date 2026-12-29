@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.virtualentity;
 
+import java.util.Objects;
+import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -7,15 +9,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
-import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
+import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcAttachments;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-
-import java.util.Objects;
-import java.util.UUID;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public abstract class VirtualEntity implements ILcTransformTarget {
 	private static final LcTransform IDENTITY = LcTransform.identity();

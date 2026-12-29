@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.skill;
 
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -14,9 +15,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxHitPolicy;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
-
-import java.util.List;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 前摇最后五刻锁定落点，随后对柱体内全部敌人造成伤害。
 public class PillarOfLightSkill extends EntitySkill<TheQueenOfHatred> {

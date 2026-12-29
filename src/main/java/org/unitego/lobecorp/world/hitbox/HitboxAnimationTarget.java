@@ -1,15 +1,14 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
-import org.unitego.lobecorp.attachment.LcTransform;
-
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 接管选定的判断框空间通道，保留同一实例的来源、寿命、激活状态和命中历史。
 /// 缩放不隐式改变判断框尺寸，尺寸规则仍通过判断框自身接口声明。

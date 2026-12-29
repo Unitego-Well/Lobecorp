@@ -4,7 +4,7 @@ import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 public interface TheQueenOfHatredAnimationDefinitions {
 	public static final String UPPER_BODY = "up_body";

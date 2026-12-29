@@ -5,23 +5,22 @@ import com.zhongbai233.bench.api.MetricDirection;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerScenario;
 import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxRuntime;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.network.tc.HitboxCreatePayload;
 import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
-import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxDebugSync;
+import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public class AnimationTrackingScenario implements BenchServerScenario {
 	public static final String ID = "lobecorp.animation-tracking";

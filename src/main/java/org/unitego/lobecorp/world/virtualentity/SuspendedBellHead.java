@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.virtualentity;
 
+import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -14,21 +16,18 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
+import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
+import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
 import org.unitego.lobecorp.registry.world.item.LcDataComponents;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
-
-import java.util.List;
-import java.util.UUID;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 public class SuspendedBellHead extends DynamicVirtualEntity {
 	private int ownerId = -1;

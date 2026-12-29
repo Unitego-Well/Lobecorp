@@ -3,6 +3,14 @@ package org.unitego.lobecorp.client.horde;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.LongPredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -10,10 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
-
-import java.util.*;
-import java.util.function.Function;
-import java.util.function.LongPredicate;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
 
 /// 按原版方块坐标上传区段光场；GPU 在最终单位位置采样，CPU 不查询逐个单位。
 public class HordeLightField implements AutoCloseable {

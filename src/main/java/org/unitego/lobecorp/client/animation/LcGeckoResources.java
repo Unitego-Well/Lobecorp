@@ -1,20 +1,20 @@
 package org.unitego.lobecorp.client.animation;
 
-import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.BakedAnimationCache;
-import com.geckolib.cache.animation.BakedAnimations;
-import org.unitego.lobecorp.mixin.geckolib.client.GeckoLibResourcesAccessor;
+import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.model.BakedGeoModel;
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.mixin.geckolib.client.GeckoLibResourcesAccessor;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 public class LcGeckoResources {
 	private static @Nullable Object generation;

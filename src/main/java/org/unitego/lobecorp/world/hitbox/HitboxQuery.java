@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import java.util.Comparator;
+import java.util.List;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -7,11 +9,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
-
-import java.util.Comparator;
-import java.util.List;
+import org.unitego.seedoflight.api.hitbox.HitboxSweep;
 
 final class HitboxQuery {
 	private final HitboxInstance instance;
@@ -19,7 +17,7 @@ final class HitboxQuery {
 
 	HitboxQuery(HitboxInstance instance) {
 		this.instance = instance;
-		var current = HitboxGeometry.Pose.of(instance);
+		var current = instance.pose();
 		var previous = instance.isSwept() ? instance.sweepHistory() : null;
 		sweep = HitboxSweep.prepare(previous, current, instance.sampledSweep(), instance.isContinuousSampledSweep());
 	}

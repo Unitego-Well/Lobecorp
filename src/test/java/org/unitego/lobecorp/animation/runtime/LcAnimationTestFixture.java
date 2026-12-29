@@ -1,6 +1,16 @@
 package org.unitego.lobecorp.animation.runtime;
 
 import com.geckolib.cache.animation.BakedAnimations;
+import java.io.ByteArrayInputStream;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackResources;
@@ -19,20 +29,9 @@ import org.unitego.lobecorp.animation.resource.LcAnimationResources;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachments;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
-
-import java.io.ByteArrayInputStream;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;

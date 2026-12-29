@@ -1,36 +1,35 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
+import org.unitego.egoequipment.MagicBulletCutPayload;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.api.virtualentity.SkillVirtualEntities;
-import org.unitego.egoequipment.MagicBulletCutPayload;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxSweep;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.item.component.weapon.IWeaponShot;
-import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
+import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.virtualentity.DynamicVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.hitbox.HitboxSweep;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 public class MagicBulletEffect extends DynamicVirtualEntity {
 	public static final IWeaponShot.WithSource SHOT = (level, owner, weapon, _, sourceStack, plan) ->

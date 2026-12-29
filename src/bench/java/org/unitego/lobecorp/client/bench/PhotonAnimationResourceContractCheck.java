@@ -3,19 +3,18 @@ package org.unitego.lobecorp.client.bench;
 import com.geckolib.cache.GeckoLibResources;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResourceIndex;
-import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
-
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResourceIndex;
+import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
 
 /// D 本地动画资源真实客户端契约检查；必须在已完成资源 reload 的 Minecraft 客户端调用。
 public final class PhotonAnimationResourceContractCheck {

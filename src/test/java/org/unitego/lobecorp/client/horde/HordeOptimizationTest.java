@@ -1,10 +1,10 @@
 package org.unitego.lobecorp.client.horde;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
-
-import java.util.concurrent.atomic.AtomicInteger;
+import org.unitego.seedoflight.api.client.horde.HordeVertexLayout;
 
 import static org.junit.jupiter.api.Assertions.*;
 

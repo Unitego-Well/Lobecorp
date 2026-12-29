@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.server.packs.resources.PreparableReloadListener;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
-
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
 
 /// 只推进公共模型与基础图集；真实世界的 Iris 布局由世界渲染阶段准备。
 public class HordeResourcePrewarm implements PreparableReloadListener {

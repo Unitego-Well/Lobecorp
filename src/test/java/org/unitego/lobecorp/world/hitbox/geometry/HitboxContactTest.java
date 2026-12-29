@@ -1,11 +1,21 @@
 package org.unitego.lobecorp.world.hitbox.geometry;
 
+import java.util.List;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry.Pose;
-
-import java.util.List;
+import org.unitego.seedoflight.api.hitbox.BoxRingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.ConeSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.EllipsoidSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry.Pose;
+import org.unitego.seedoflight.api.hitbox.HitboxSweep;
+import org.unitego.seedoflight.api.hitbox.IHitboxSize;
+import org.unitego.seedoflight.api.hitbox.RingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SectorCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

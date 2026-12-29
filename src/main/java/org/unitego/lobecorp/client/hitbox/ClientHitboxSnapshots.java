@@ -1,19 +1,18 @@
 package org.unitego.lobecorp.client.hitbox;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.function.Predicate;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.world.hitbox.HitboxLevelData;
 import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.function.Predicate;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 解析客户端判断框数据与动画绑定快照，仅供客户端调试渲染消费。
 public class ClientHitboxSnapshots {

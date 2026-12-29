@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.network.tc.animation;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -11,15 +15,10 @@ import org.unitego.lobecorp.attachment.LcAnchorReference;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
 import org.unitego.lobecorp.attachment.LcAttachmentSnapshot;
 import org.unitego.lobecorp.attachment.LcAttachments;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.tc.attachment.LcAttachmentStatePayload;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;

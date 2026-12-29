@@ -1,17 +1,16 @@
 package org.unitego.lobecorp.animation.definition;
 
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-import org.unitego.lobecorp.animation.LcBoneMask;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
-
 import java.util.stream.Collectors;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcBoneMask;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.animation.resource.LcAnimationMirror;
 
 public class LcMirroredAnimationDefinition extends LcAnimationDefinition {
 	private final Identifier derivedAnimation;

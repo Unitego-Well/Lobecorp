@@ -8,21 +8,28 @@ import com.geckolib.util.RenderUtil;
 import com.google.common.io.CharStreams;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.client.animation.LcAnimationBoneAdapter;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
-import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
-
-import java.io.IOException;
-import java.util.*;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
 
 /// 同一资源代际只准备一次烘焙动画帧；GPU 顶点阶段只选帧并读取静态顶点，不再做骨骼变换。
 public class HordeMeshCache {

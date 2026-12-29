@@ -2,6 +2,10 @@ package org.unitego.lobecorp.network;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,12 +23,7 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile.StarSize;
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile.StarVariant;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
-
-import java.util.HexFormat;
-import java.util.List;
-import java.util.UUID;
-import java.util.function.Consumer;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;

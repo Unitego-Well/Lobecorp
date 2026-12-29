@@ -1,7 +1,8 @@
 package org.unitego.lobecorp.world.encounter.midnightcleanup;
 
-import org.unitego.seedoflight.api.combat.Remains;
-import org.unitego.containment.Sweeper;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,19 +15,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jspecify.annotations.Nullable;
+import org.unitego.containment.Sweeper;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.registry.world.tag.LcEntityTypeTags;
 import org.unitego.lobecorp.util.entity.combat.CombatUtil;
-import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.IEncounterDefinition;
-import org.unitego.seedoflight.api.combat.CombatData;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
 import org.unitego.lobecorp.world.horde.*;
-
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
+import org.unitego.seedoflight.api.combat.CombatData;
+import org.unitego.seedoflight.api.combat.Remains;
+import org.unitego.seedoflight.api.text.TimelineUtil;
 
 @SuppressWarnings("resource")
 public class MidnightCleanupEncounter implements IHordeProfile, IEncounterDefinition {

@@ -1,8 +1,8 @@
 package org.unitego.lobecorp.client.animation;
 
-import com.google.gson.JsonParser;
-import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.loading.definition.animation.ActorAnimations;
+import com.geckolib.loading.definition.geometry.Geometry;
+import com.google.gson.JsonParser;
 
 
 import com.geckolib.cache.BakedAnimationCache;
@@ -14,11 +14,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
+import org.unitego.seedoflight.api.animation.resource.LcAnimationMirror;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
 

@@ -1,6 +1,13 @@
 package org.unitego.lobecorp.network.tc.animation;
 
-import org.unitego.lobecorp.network.LcWireEnums;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -18,16 +25,16 @@ import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
+import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
 import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
+import org.unitego.lobecorp.network.LcWireEnums;
 import org.unitego.lobecorp.network.tc.IToClientPayload;
-
-import java.util.*;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 数值帧只引用已分块传输的内容版本，不重复携带模型与动画文本。
 public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEntityId, @Nullable Identifier definitionId,
@@ -318,7 +325,7 @@ public record LcAnimationStatePayload(UUID instanceId, int fields, int ownerEnti
 			bones.add(buffer.readUtf());
 		}
 
-		Set<LcPlayerAnimationPolicy.Channel> channels = EnumSet.noneOf(LcPlayerAnimationPolicy.Channel.class);
+		Set<Channel> channels = EnumSet.noneOf(Channel.class);
 		var channelCount = buffer.readVarInt();
 		for (int index = 0; index < channelCount; index++) {
 			channels.add(LcWireEnums.ANIMATION_CHANNEL.read(buffer));

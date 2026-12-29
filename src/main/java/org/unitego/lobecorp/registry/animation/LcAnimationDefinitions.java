@@ -1,20 +1,19 @@
 package org.unitego.lobecorp.registry.animation;
 
-import org.unitego.lobecorp.Lobecorp;
-import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
-import org.unitego.lobecorp.animation.definition.LcMirroredAnimationDefinition;
-import org.unitego.lobecorp.animation.resource.LcAnimationMirror;
-import org.unitego.lobecorp.animation.resource.LcAnimationResources;
-import org.unitego.lobecorp.animation.resource.LcGeckoResources;
-
-import java.util.LinkedHashMap;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
+import org.unitego.lobecorp.animation.definition.LcMirroredAnimationDefinition;
+import org.unitego.lobecorp.animation.resource.LcAnimationResources;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
+import org.unitego.seedoflight.api.animation.resource.LcAnimationMirror;
 
 /// 仅保存代码定义的延迟入口；世界、资源版本和播放状态不存放在此处。
 public class LcAnimationDefinitions {

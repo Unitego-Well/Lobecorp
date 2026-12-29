@@ -1,20 +1,19 @@
 package org.unitego.lobecorp.client.virtualentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.Objects;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
-import org.unitego.lobecorp.api.client.render.volume.ISdfVolumeSubmitter;
 import org.unitego.lobecorp.api.client.virtualentity.VirtualEntitySdfAdapter.ILocalVolumeProvider;
 import org.unitego.lobecorp.api.client.virtualentity.VirtualEntitySdfAdapter.LocalVolume;
 import org.unitego.lobecorp.client.animation.ILcAnimationDisplay;
-import org.unitego.lobecorp.util.client.render.volume.SdfVolumeUtil;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
-
-import java.util.Objects;
+import org.unitego.seedoflight.api.volume.ISdfVolumeSubmitter;
+import org.unitego.seedoflight.api.volume.util.SdfVolumeUtil;
 
 public class SdfVirtualEntityRenderer<T extends VirtualEntity> implements IVirtualEntityRenderer<T> {
 	private final IVirtualEntityRenderer<? super T> base;

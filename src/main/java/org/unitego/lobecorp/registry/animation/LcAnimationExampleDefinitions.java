@@ -1,9 +1,9 @@
 package org.unitego.lobecorp.registry.animation;
 
-import org.unitego.lobecorp.animation.adapter.geckolib.LcMolangContext;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.util.Map;
+import java.util.function.Supplier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.demo.LcAnimationDemo;
@@ -11,9 +11,7 @@ import org.unitego.lobecorp.animation.demo.LcAnimationDemoSession;
 import org.unitego.lobecorp.animation.demo.LcPlayerAnimationDemo;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
-
-import java.util.Map;
-import java.util.function.Supplier;
+import org.unitego.seedoflight.api.animation.adapter.geckolib.LcMolangContext;
 
 public interface LcAnimationExampleDefinitions {
 	LcAnimationDefinitionRef ATTACHMENT_DRAW = register("example/attachment_draw", LcAnimationExampleDefinitions::create);

@@ -1,10 +1,9 @@
 package org.unitego.lobecorp.world.hitbox;
 
-import net.minecraft.world.entity.Entity;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxShapeType;
-import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
-
 import java.util.function.Predicate;
+import net.minecraft.world.entity.Entity;
+import org.unitego.seedoflight.api.hitbox.HitboxShapeType;
+import org.unitego.seedoflight.api.hitbox.IHitboxSize;
 
 /// 判断框的共享只读模板；模板无需注册，也不会参与网络同步。
 public record HitboxTemplate(IHitboxSize initialSize, Predicate<Entity> targetFilter, IHitboxEffect effect,

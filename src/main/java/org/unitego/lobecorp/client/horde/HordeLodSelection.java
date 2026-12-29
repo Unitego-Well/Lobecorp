@@ -11,15 +11,15 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import org.joml.Matrix4fc;
-import org.lwjgl.system.MemoryUtil;
-import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.config.HordePathVariant;
-
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.OptionalInt;
+import org.joml.Matrix4fc;
+import org.lwjgl.system.MemoryUtil;
+import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.config.HordePathVariant;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
 
 /// 最终运动位置上的全局距离排序与材质紧凑索引；不回读 CPU。
 public class HordeLodSelection implements AutoCloseable {

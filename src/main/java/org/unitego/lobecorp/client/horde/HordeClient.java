@@ -1,6 +1,16 @@
 package org.unitego.lobecorp.client.horde;
 
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
+
 import com.geckolib.cache.GeckoLibResources;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.nbt.CompoundTag;
@@ -17,15 +27,16 @@ import org.unitego.lobecorp.api.horde.Hordes;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.network.ts.horde.HordeSnapshotRequestPayload;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
 import org.unitego.lobecorp.world.horde.HordeInstance;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
 import org.unitego.lobecorp.world.horde.HordeRoute;
 import org.unitego.lobecorp.world.horde.HordeRules;
-import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
-
-import java.util.*;
+import org.unitego.seedoflight.api.client.horde.HordeRenderClock;
+import org.unitego.seedoflight.api.client.horde.HordeTide;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
+import org.unitego.seedoflight.api.client.horde.RegionBox;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 接收事件快照；每tick提交玩家模拟距离内的整数区域，GPU负责分割运动。
 public class HordeClient {
@@ -34,10 +45,6 @@ public class HordeClient {
 	private static final double BLOCK_WIDTH = 16;
 	private static final int BLOCK_SEGMENTS = 16;
 	private static final double MODEL_PADDING = 6 * HordeVisualConfig.MAXIMUM_INSTANCE_SCALE;
-	// 圆核心按水平体型1.5倍，Y仍采用真实高度，避免高处误分割。
-	private static final double VISUAL_GAP_SCALE = 1.5;
-	// 从目标包围盒向外至少三格；GPU另加清道夫模型半径。
-	private static final double MIN_VISUAL_CLEARANCE = 3;
 	private static List<Batch> lastBatches = List.of();
 	private static Object generation;
 	private static int meshSettings = Integer.MIN_VALUE;
@@ -912,61 +919,6 @@ public class HordeClient {
 		}
 
 		private record LingeringGap(RegionBox box, LivingEntity entity, double until) {
-		}
-	}
-
-	/// 圆核心的正方形外包围与真实高度；GPU仅将外包围用于候选索引，窄相位使用圆。
-	public record RegionBox(double x, double y, double z, double sizeX, double sizeY, double sizeZ) {
-		public static RegionBox forEntity(AABB bounds) {
-			double bodyRadius = Math.hypot(bounds.getXsize(), bounds.getZsize()) * 0.5;
-			double radius = Math.max(bodyRadius * VISUAL_GAP_SCALE, bodyRadius + MIN_VISUAL_CLEARANCE);
-			var center = bounds.getCenter();
-			return new RegionBox(center.x - radius, bounds.minY, center.z - radius,
-					radius * 2, bounds.getYsize(), radius * 2);
-		}
-
-		/// 参战成员只按自身水平外接圆取核心，不加三格净空：成员是浪潮里的实体，不该撑出硬禁区。
-		public static RegionBox forMember(AABB bounds) {
-			double radius = Math.max(0.5, Math.hypot(bounds.getXsize(), bounds.getZsize()) * 0.5);
-			var center = bounds.getCenter();
-			return new RegionBox(center.x - radius, bounds.minY, center.z - radius,
-					radius * 2, bounds.getYsize(), radius * 2);
-		}
-
-		public static RegionBox of(AABB bounds, int grid) {
-			int x = Math.floorDiv((int) Math.floor(bounds.minX), grid) * grid;
-			int y = Math.floorDiv((int) Math.floor(bounds.minY), grid) * grid;
-			int z = Math.floorDiv((int) Math.floor(bounds.minZ), grid) * grid;
-			return new RegionBox(x, y, z, Math.ceilDiv((int) Math.ceil(bounds.maxX) - x, grid) * grid,
-					Math.ceilDiv((int) Math.ceil(bounds.maxY) - y, grid) * grid,
-					Math.ceilDiv((int) Math.ceil(bounds.maxZ) - z, grid) * grid);
-		}
-
-		public double radius() {
-			return Math.max(sizeX, sizeZ) * 0.5;
-		}
-
-		public boolean contains(Vec3 point) {
-			double dx = point.x - x - sizeX * 0.5;
-			double dz = point.z - z - sizeZ * 0.5;
-			return point.y >= y && point.y < y + sizeY && dx * dx + dz * dz < radius() * radius();
-		}
-
-		/// 引导外轮廓沿潮方向延长，但不扩大圆核心禁区。
-		public double contourDistance(Vec3 point, Vec3 forward, double speed) {
-			if (radius() <= 0 || point.y < y || point.y >= y + sizeY) {
-				return Double.POSITIVE_INFINITY;
-			}
-			var direction = forward.multiply(1, 0, 1).normalize();
-			double dx = point.x - x - sizeX * 0.5;
-			double dz = point.z - z - sizeZ * 0.5;
-			double along = dx * direction.x + dz * direction.z;
-			double across = -dx * direction.z + dz * direction.x;
-			double influence = HordeSplitState.influence(radius());
-			double radius = radius() + 0.45 * influence;
-			double band = HordeSplitState.band(speed) * influence;
-			double nearest = Math.clamp(along, -band - radius * 0.6, band * 0.6 + radius * 0.5);
-			return Math.hypot(along - nearest, across) - radius;
 		}
 	}
 

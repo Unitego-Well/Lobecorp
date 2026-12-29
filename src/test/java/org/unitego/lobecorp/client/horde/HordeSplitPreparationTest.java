@@ -1,11 +1,13 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.world.phys.Vec3;
-import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
 
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.RegionBox;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,7 +27,7 @@ public class HordeSplitPreparationTest {
 
 	@Test
 	public void duplicateSameTimeGeometryKeepsCircleAndBridgeOrder() {
-		var regions = new TreeMap<String, HordeClient.RegionBox>();
+		var regions = new TreeMap<String, RegionBox>();
 		for (int index = 0; index < 12; index++) {
 			regions.put("target:" + index, box(index * 2));
 		}
@@ -76,7 +78,7 @@ public class HordeSplitPreparationTest {
 
 	@Test
 	public void duplicateSameTimeGeometryKeepsLargestSourcesWhenOverCapacity() {
-		var regions = new TreeMap<String, HordeClient.RegionBox>();
+		var regions = new TreeMap<String, RegionBox>();
 		for (int index = 0; index < 66; index++) {
 			// 距离足够大以排除桥接；后插入的源半径更大，不能靠截断插入顺序通过。
 			regions.put("source:%02d".formatted(index), centeredBox(index * 1000, 0, index + 1));
@@ -142,7 +144,7 @@ public class HordeSplitPreparationTest {
 	}
 
 	private static List<HordeSplitState.Circle> updateAndCompare(HordeSplitState once, HordeSplitState repeated,
-	                                                             Map<String, HordeClient.RegionBox> regions, double time) {
+	                                                             Map<String, RegionBox> regions, double time) {
 		once.updateCircles(regions, Vec3.ZERO, time);
 		repeated.updateCircles(regions, Vec3.ZERO, time);
 		assertEquals(once.circles(), repeated.circles());
@@ -161,8 +163,8 @@ public class HordeSplitPreparationTest {
 				.allMatch(circle -> circle.radius() > 0 && circle.radius() <= 1.5));
 	}
 
-	private static TreeMap<String, HordeClient.RegionBox> squareRegions(int copies) {
-		var regions = new TreeMap<String, HordeClient.RegionBox>();
+	private static TreeMap<String, RegionBox> squareRegions(int copies) {
+		var regions = new TreeMap<String, RegionBox>();
 		for (int corner = 0; corner < 4; corner++) {
 			for (int copy = 0; copy < copies; copy++) {
 				regions.put("source:" + corner + ":" + copy, centeredBox(corner % 2 * 3, corner < 2 ? 0 : 3, 2));
@@ -172,11 +174,11 @@ public class HordeSplitPreparationTest {
 		return regions;
 	}
 
-	private static HordeClient.RegionBox centeredBox(double x, double z, double radius) {
-		return new HordeClient.RegionBox(x - radius, 0, z - radius, radius * 2, 2, radius * 2);
+	private static RegionBox centeredBox(double x, double z, double radius) {
+		return new RegionBox(x - radius, 0, z - radius, radius * 2, 2, radius * 2);
 	}
 
-	private static HordeClient.RegionBox box(double x) {
-		return new HordeClient.RegionBox(x, 0, 0, 4, 2, 4);
+	private static RegionBox box(double x) {
+		return new RegionBox(x, 0, 0, 4, 2, 4);
 	}
 }

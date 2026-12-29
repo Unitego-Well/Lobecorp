@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.horde;
 
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
+
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -15,6 +17,23 @@ import com.mojang.blaze3d.textures.*;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -31,13 +50,13 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.config.HordePathVariant;
 import org.unitego.lobecorp.config.client.HordeVisualConfig;
 import org.unitego.lobecorp.registry.client.horde.HordeClientHooks;
-import org.unitego.lobecorp.util.horde.HordeGpuPackingUtil;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
-import org.unitego.lobecorp.world.horde.HordeVisualDefinition;
-
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.util.*;
+import org.unitego.seedoflight.api.client.horde.HordeCardFacing;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
+import org.unitego.seedoflight.api.client.horde.HordePoseCache;
+import org.unitego.seedoflight.api.client.horde.HordeVertexLayout;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
+import org.unitego.seedoflight.api.horde.HordeGpuPackingUtil;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 常驻模型、线路和骨骼动画；每批只上传时间与编号区间，不上传逐单位变换。
 public class HordeGpuRenderer {
@@ -823,7 +842,7 @@ public class HordeGpuRenderer {
 
 		var data = EVENTS.computeIfAbsent(event.id, _ -> new EventData(event));
 		data.updateHeights(event);
-		event.split.update(event, time);
+		event.split.update(event.regions, event.origin, time);
 		data.terrain.update(event, data.heights, time);
 		data.avoidance.prepare(event, time);
 		int vertices = verticesPerInstance(geometry);

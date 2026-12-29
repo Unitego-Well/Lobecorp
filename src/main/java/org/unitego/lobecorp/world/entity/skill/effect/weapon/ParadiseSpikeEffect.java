@@ -1,5 +1,6 @@
 package org.unitego.lobecorp.world.entity.skill.effect.weapon;
 
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -8,17 +9,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.api.LcDamageType;
-import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload.Kind;
+import org.unitego.lobecorp.network.tc.weapon.CombatPresentationPayload;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
 import org.unitego.lobecorp.world.hitbox.*;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
-
-import java.util.List;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
 
 /// 地面尖刺：八 tick 前摇后开启单 tick、最多一次成功命中的判断框。
 public class ParadiseSpikeEffect extends SkillVirtualEntity {

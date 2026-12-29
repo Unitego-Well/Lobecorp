@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.ILcAttachmentAnchor;
 import org.unitego.lobecorp.attachment.LcAnchorReference;
-import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 动画只是通用附着的一种来源；播放结束后该来源失效。
 public record LcAnimationAnchor(LcAnimationInstance instance, String bone, @Nullable String locator,

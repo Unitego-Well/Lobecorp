@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.client.animation.player;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiFunction;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
@@ -8,15 +12,10 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.BiFunction;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 原版模型的不可变局部姿态，保留像素坐标、弧度及独立缩放。
 public record LcPlayerModelPose(Map<String, PartPose> parts) {

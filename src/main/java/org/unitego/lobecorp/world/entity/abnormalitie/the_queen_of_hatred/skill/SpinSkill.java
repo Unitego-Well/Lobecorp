@@ -7,13 +7,13 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
-import org.unitego.lobecorp.world.hitbox.geometry.SectorCylinderSize;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.SectorCylinderSize;
 
 /// 女皇回旋：结算一圈横扫近战，并向四周发射中型追踪星星。
 public class SpinSkill extends EntitySkill<TheQueenOfHatred> {

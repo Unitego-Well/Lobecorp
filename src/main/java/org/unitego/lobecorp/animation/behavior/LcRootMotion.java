@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.animation.behavior;
 
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-import org.unitego.lobecorp.attachment.LcTransform;
-
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 显式声明根运动通道及执行策略；碰撞裁剪不暂停动画时间，也不补偿受阻位移。
 public record LcRootMotion(String bone, Set<Axis> axes, boolean localSpace, MotionExecutor executor) {

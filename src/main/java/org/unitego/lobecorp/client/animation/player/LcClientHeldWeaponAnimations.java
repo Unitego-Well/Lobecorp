@@ -1,22 +1,5 @@
 package org.unitego.lobecorp.client.animation.player;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.player.Player;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
-import org.unitego.lobecorp.animation.LcMovementAnimationController;
-import org.unitego.lobecorp.animation.LcTransitionMode;
-import org.unitego.lobecorp.animation.player.LcAnimationTermination;
-import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
-import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
-import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.client.animation.LcGeckoResources;
-import org.unitego.lobecorp.client.animation.LcClientAnimations.PlayerFrame;
-import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
-import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +8,22 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
+import org.unitego.lobecorp.animation.LcMovementAnimationController;
+import org.unitego.lobecorp.animation.LcTransitionMode;
+import org.unitego.lobecorp.animation.player.LcAnimationTermination;
+import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
+import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
+import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
+import org.unitego.lobecorp.client.animation.LcClientAnimations.PlayerFrame;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
+import org.unitego.lobecorp.registry.animation.LcAnimationDefinitionRef;
+import org.unitego.lobecorp.world.item.animation.LcHeldWeaponAnimations;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public final class LcClientHeldWeaponAnimations {
 	private static final Map<UUID, Session> SESSIONS = new HashMap<>();

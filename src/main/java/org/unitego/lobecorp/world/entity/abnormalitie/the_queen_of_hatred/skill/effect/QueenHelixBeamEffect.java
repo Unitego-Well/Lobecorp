@@ -21,9 +21,9 @@ import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
 import org.unitego.lobecorp.world.virtualentity.SkillVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.VirtualEntityType;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 憎恶皇后二阶段入场「绿午夜」式 8 道球形 3D 旋转激光：球面均匀 8 方向，爆发期做 3D 360° 复合旋转，默认被实心方块截断。
 public class QueenHelixBeamEffect extends SkillVirtualEntity {

@@ -4,13 +4,13 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import org.lwjgl.system.MemoryUtil;
-
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.BitSet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import org.lwjgl.system.MemoryUtil;
+import org.unitego.seedoflight.api.client.horde.HordeDataTexture;
 
 /// 相机附近逐格地面环形场；准备工作按列预算分摊，GPU按最终位置复用。
 public class HordeNearTerrain {

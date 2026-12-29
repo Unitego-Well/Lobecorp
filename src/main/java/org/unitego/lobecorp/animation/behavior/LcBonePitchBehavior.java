@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.animation.behavior;
 
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.unitego.lobecorp.animation.definition.ILcAnimationBehavior;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
-import org.unitego.lobecorp.attachment.LcTransform;
-
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public class LcBonePitchBehavior implements ILcAnimationBehavior {
 	private final String bone;

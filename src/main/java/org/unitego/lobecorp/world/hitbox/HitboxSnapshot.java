@@ -1,13 +1,22 @@
 package org.unitego.lobecorp.world.hitbox;
 
-import org.unitego.lobecorp.network.LcWireEnums;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.network.LcWireEnums;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
-import org.unitego.lobecorp.world.hitbox.geometry.*;
+import org.unitego.seedoflight.api.hitbox.BoxRingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.ConeSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.EllipsoidSize;
+import org.unitego.seedoflight.api.hitbox.HitboxShapeType;
+import org.unitego.seedoflight.api.hitbox.IHitboxSize;
+import org.unitego.seedoflight.api.hitbox.RingCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SectorCylinderSize;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 /// 客户端调试渲染需要的完整判断框实例快照。
 ///

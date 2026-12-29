@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.registry.world.entity.skill;
 
-import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
+import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -9,23 +9,22 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.lobecorp.Lobecorp;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
-import org.unitego.lobecorp.api.TypedDataKey;
+import org.unitego.lobecorp.registry.world.damage.LcDamageTypes;
 import org.unitego.lobecorp.util.item.weapon.EgoWeaponUtil;
-import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.entity.skill.ConfiguredSkill;
+import org.unitego.lobecorp.world.entity.skill.ISkillEffect;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffects;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.WeaponSkillEffects;
-import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellMotion;
 import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellParameters;
+import org.unitego.lobecorp.world.entity.skill.weapon.SuspendedBellSkill;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
 import org.unitego.lobecorp.world.virtualentity.SuspendedBellHead;
-
-import java.util.function.Supplier;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 public interface SkillEffects {
 	TypedDataKey<Double> BELL_ROPE_LENGTH = TypedDataKey.create();

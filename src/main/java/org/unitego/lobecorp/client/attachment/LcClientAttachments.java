@@ -1,5 +1,13 @@
 package org.unitego.lobecorp.client.attachment;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -10,12 +18,11 @@ import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.client.animation.LcAnimationDisplays;
-import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
+import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItems;
-
-import java.util.*;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 服务端镜像与客户端局部绑定分区；网络全量替换不会释放本地创建的绑定。
 public class LcClientAttachments {

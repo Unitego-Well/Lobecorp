@@ -5,12 +5,11 @@ import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.EasingState;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.loading.definition.animation.ActorAnimations;
-import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 public class GeckoPointEvaluationProbe {
 	private static final Map<String, Compiled> CACHE = new HashMap<>();

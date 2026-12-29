@@ -1,11 +1,13 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.config.client.HordeVisualConfig;
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.world.phys.Vec3;
+import org.unitego.lobecorp.config.client.HordeVisualConfig;
+import org.unitego.seedoflight.api.client.horde.HordeTide;
 
 /// 粒子专用稀疏流场；固定槽位保存短时横移速度，不保存全部单位状态或读回 GPU。
 public class HordeParticleFlow {

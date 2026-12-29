@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.animation.demo;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.HumanoidArm;
@@ -7,7 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcTransitionMode;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
@@ -16,11 +19,8 @@ import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
 import org.unitego.lobecorp.world.item.animation.LcItemAnimationSession;
-
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 真实玩家的附着示例；切锚不重建物品，也不重启物品自身的动画。
 public class LcAnimationDemoSession implements ILcTransformTarget {

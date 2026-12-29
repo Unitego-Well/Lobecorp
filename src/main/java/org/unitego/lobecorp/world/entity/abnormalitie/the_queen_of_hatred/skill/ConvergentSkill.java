@@ -12,7 +12,7 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.hitbox.*;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
 
 /// 聚爆在持续阶段吸引敌人，六次强吸引结束后在女皇位置结算爆炸。
 public class ConvergentSkill extends EntitySkill<TheQueenOfHatred> {

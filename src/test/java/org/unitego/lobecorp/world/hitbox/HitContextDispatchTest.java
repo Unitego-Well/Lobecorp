@@ -1,5 +1,10 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,20 +17,14 @@ import org.joml.Matrix4d;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.attachment.LcAnimationAnchor;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
 import org.unitego.lobecorp.attachment.LcAttachmentBinding;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.particle.damage.DamageParticleHitContext;
 import org.unitego.lobecorp.world.entity.skill.SkillFact;
-import org.unitego.lobecorp.world.hitbox.geometry.SphereSize;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicBoolean;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.hitbox.SphereSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

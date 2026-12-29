@@ -1,5 +1,13 @@
 package org.unitego.lobecorp.client.animation.player;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
@@ -13,20 +21,18 @@ import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.MappedPlayback;
 import org.unitego.lobecorp.client.animation.player.LcPlayerAnimationRuntime.ModelHistory;
 import org.unitego.lobecorp.registry.client.animation.LcDataTickets;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
-
-import java.util.*;
+import org.unitego.seedoflight.api.animation.player.LcPlayerItemTransform;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 原链单次执行并记录明确阶段增量；每层完成自身贡献后，才按优先级叠加和过渡。
 public class LcPlayerPoseBridge {

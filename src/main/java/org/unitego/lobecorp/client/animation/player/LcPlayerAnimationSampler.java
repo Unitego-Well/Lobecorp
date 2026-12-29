@@ -15,23 +15,25 @@ import com.geckolib.loading.math.value.Variable;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.util.ClientUtil;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.adapter.geckolib.LcGeckoPoseEvaluator;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.runtime.LcAnimationSnapshot;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.animation.LcClientAnimationResources;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
-
-import java.util.*;
+import org.unitego.seedoflight.api.animation.adapter.geckolib.LcGeckoPoseEvaluator;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 按服务端快照时间使用 GeckoLib 5.5.2 原生时间线与骨骼处理器求值，不推进独立时钟或回放关键帧事件。
 @SuppressWarnings("UnstableApiUsage")

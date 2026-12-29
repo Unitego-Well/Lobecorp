@@ -1,17 +1,16 @@
 package org.unitego.lobecorp.animation.resource;
 
-import net.minecraft.resources.Identifier;
 import com.geckolib.cache.BakedAnimationCache;
-import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.loading.definition.geometry.Geometry;
-import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.resources.Identifier;
+import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 public class LcGeckoResources {
 	private static final Map<String, LcAnimationContent> SERVER_DERIVED = new HashMap<>();

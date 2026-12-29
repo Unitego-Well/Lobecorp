@@ -1,15 +1,34 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.world.phys.Vec3;
-import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
 
 import java.util.Map;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.RegionBox;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class HordeSplitTransitionTest {
 	private static final Vec3 ORIGIN = new Vec3(100, 60, -100);
-	private static final HordeClient.RegionBox TARGET = new HordeClient.RegionBox(98, 60, -102, 4, 2, 4);
+	private static final RegionBox TARGET = new RegionBox(98, 60, -102, 4, 2, 4);
+
+	@Test
+	public void movingRouteOriginPreservesWorldSpaceGap() {
+		try (var split = new HordeSplitState()) {
+			var regions = Map.of("local", TARGET);
+			split.updateCircles(regions, ORIGIN, 0);
+			split.updateCircles(regions, ORIGIN, 10);
+			var before = split.circles().getFirst().bounds(ORIGIN);
+			var moved = ORIGIN.add(3, 2, -5);
+			split.updateCircles(regions, moved, 10);
+			var after = split.circles().getFirst().bounds(moved);
+			assertEquals(before.x(), after.x(), 1.0e-8);
+			assertEquals(before.y(), after.y(), 1.0e-8);
+			assertEquals(before.z(), after.z(), 1.0e-8);
+			assertEquals(before.radius(), after.radius(), 1.0e-8);
+		}
+	}
 
 	@Test
 	public void everyEntryStartsAtZeroAndOpensContinuously() {

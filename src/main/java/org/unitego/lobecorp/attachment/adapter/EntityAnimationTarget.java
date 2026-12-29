@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.attachment.adapter;
 
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,11 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.attachment.ILcTransformTarget;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
-
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 接收显式选择的实体位置和转向通道，不接管碰撞、导航、速度、重力或尺寸。
 /// 世界由实体生命周期持有，此适配器仅借用创建时所在的世界。

@@ -1,13 +1,13 @@
 package org.unitego.lobecorp.attachment;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
-import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
-
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public class LcAttachmentAnchors {
 	/// 绝对世界锚点：直接使用给定世界变换，不依赖实体或动画实例。

@@ -12,14 +12,14 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.unitego.lobecorp.registry.client.entity.LcDebugEntries;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
 import org.unitego.lobecorp.world.item.curio.EgoCurioItem;
 
 import java.util.function.BiConsumer;
 import org.unitego.lobecorp.client.animation.LcAnimationBoneAdapter;
 import org.unitego.lobecorp.client.animation.LcClientAnimations;
 import org.unitego.lobecorp.client.animation.LcGeckoResources;
-import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.seedoflight.api.transform.LcTransform;
 import org.joml.Matrix4d;
 import org.unitego.lobecorp.world.virtualentity.curio.ComprehensionBack;
 import top.theillusivec4.curios.api.SlotContext;

@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.world.item.animation;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Objects;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,10 +21,7 @@ import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.registry.animation.LcAnimationExampleDefinitions;
-
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Objects;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 独立物品显示对象不注册实体、不写入背包；绑定位置和自身动画分别使用各自的时钟。
 public class LcItemAnimationSession implements ILcTransformTarget {

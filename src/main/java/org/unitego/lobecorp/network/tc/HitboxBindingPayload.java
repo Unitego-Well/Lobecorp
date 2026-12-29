@@ -1,6 +1,6 @@
 package org.unitego.lobecorp.network.tc;
 
-import org.unitego.lobecorp.network.LcWireEnums;
+import java.util.UUID;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,13 +14,12 @@ import org.joml.Quaternionf;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.attachment.LcTransform;
+import org.unitego.lobecorp.network.LcWireEnums;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxSnapshot;
-import org.unitego.lobecorp.world.hitbox.geometry.IHitboxSize;
-
-import java.util.UUID;
+import org.unitego.seedoflight.api.hitbox.IHitboxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public record HitboxBindingPayload(ResourceKey<Level> dimension, int id, UUID animationId, String bone, @Nullable String locator,
                                    LcTransform offset, IHitboxSize size, HitboxPurpose purpose,

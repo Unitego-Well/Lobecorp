@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.world.hitbox;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -7,23 +10,38 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.network.HitboxDebugSubscriptionPayload;
 import org.unitego.lobecorp.network.tc.HitboxBindingPayload;
 import org.unitego.lobecorp.network.tc.HitboxCreatePayload;
 import org.unitego.lobecorp.network.tc.HitboxRemovePayload;
 import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.world.entity.skill.effect.EntitySkillEffectDebugInfo;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 public class HitboxDebugSyncTest {
+	@Test
+	public void sharedGeometryCapturesCurrentPoseWithoutMutatingEarlierSamples() {
+		var original = new BoxSize(1, 2, 3);
+		var template = new HitboxTemplate(original, _ -> false, _ -> false);
+		var instance = new HitboxInstance(template, mock(ServerLevel.class), Vec3.ZERO, 10);
+		var first = instance.pose();
+		var resized = new BoxSize(4, 5, 6);
+		var position = new Vec3(8, 9, 10);
+		var rotation = new Vec3(15, 30, 45);
+		instance.setSize(resized);
+		instance.setPosition(position);
+		instance.setRotation(rotation);
+
+		assertEquals(new HitboxGeometry.Pose(original, Vec3.ZERO, Vec3.ZERO), first);
+		assertEquals(new HitboxGeometry.Pose(resized, position, rotation), instance.pose());
+		assertTrue(HitboxGeometry.boundingBox(instance.pose()).contains(position));
+	}
+
 	@Test
 	public void onlySubscribedObserversReceiveBaselineAndRangeChanges() {
 		var level = mock(ServerLevel.class);

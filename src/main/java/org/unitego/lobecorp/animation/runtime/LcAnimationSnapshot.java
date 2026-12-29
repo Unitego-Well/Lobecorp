@@ -1,17 +1,16 @@
 package org.unitego.lobecorp.animation.runtime;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.attachment.LcTransform;
-
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 完整播放快照不包含 Java 回调；晚追踪直接安装当前结果，不重放历史动作。
 public record LcAnimationSnapshot(UUID instanceId, int ownerEntityId, Identifier definitionId,

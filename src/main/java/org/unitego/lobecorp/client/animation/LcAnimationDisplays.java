@@ -11,6 +11,17 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.util.GeckoLibUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -34,7 +45,6 @@ import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.client.attachment.LcClientAttachments;
 import org.unitego.lobecorp.client.attachment.LcRenderAnchorContext;
 import org.unitego.lobecorp.client.virtualentity.VirtualEntityRenderDispatcher;
@@ -42,10 +52,9 @@ import org.unitego.lobecorp.registry.world.LcAttachmentTypes;
 import org.unitego.lobecorp.registry.world.virtualentity.VirtualEntityTypes;
 import org.unitego.lobecorp.util.animation.LcRotationTransitionUtil;
 import org.unitego.lobecorp.world.item.animation.LcAttachedItemSnapshot;
-import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
 import org.unitego.lobecorp.world.virtualentity.IVirtualEntityHost;
-
-import java.util.*;
+import org.unitego.lobecorp.world.virtualentity.StaticVirtualEntity;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 显示适配必须由调用方显式登记；世界与渲染锚点共用同一份提取结果。
 public class LcAnimationDisplays {

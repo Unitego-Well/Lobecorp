@@ -1,8 +1,8 @@
 package org.unitego.lobecorp.util.encounter;
 
 import net.minecraft.util.Mth;
-import org.unitego.lobecorp.util.visual.TimelineUtil;
 import org.unitego.lobecorp.world.encounter.midnightcleanup.MidnightCleanupEncounter;
+import org.unitego.seedoflight.api.text.TimelineUtil;
 
 /// 深夜清扫运镜与演出时间轴。
 public class MidnightCleanupViewUtil {

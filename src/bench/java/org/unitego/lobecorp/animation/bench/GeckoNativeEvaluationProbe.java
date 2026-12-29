@@ -13,12 +13,15 @@ import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4d;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-
-import java.util.*;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 public class GeckoNativeEvaluationProbe {
 	private static final Map<String, Compiled> CACHE = new HashMap<>();

@@ -3,8 +3,13 @@ package org.unitego.lobecorp.animation.resource;
 import com.geckolib.cache.BakedAnimationCache;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.loading.definition.geometry.Geometry;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.function.BiFunction;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -13,15 +18,9 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.resource.ListenerKey;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.registry.animation.LcAnimationDefinitions;
-
-import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.function.BiFunction;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 /// 仓库归本次服务端资源集所有；活动播放保留已解析内容，不随重载切换版本。
 public class LcAnimationResources extends SimplePreparableReloadListener<LcAnimationResources.Prepared> {

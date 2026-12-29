@@ -1,28 +1,35 @@
 package org.unitego.lobecorp.animation.definition;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.behavior.LcRootMotion;
-import org.unitego.lobecorp.animation.LcBoneMask;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-import org.unitego.lobecorp.animation.resource.LcAnimationContent;
-import org.unitego.lobecorp.animation.resource.LcGeckoResources;
-import org.unitego.lobecorp.animation.resource.LcAnimationSource;
-import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
-import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcBoneMask;
+import org.unitego.lobecorp.animation.behavior.LcRootMotion;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.resource.LcAnimationContent;
+import org.unitego.lobecorp.animation.resource.LcAnimationSource;
+import org.unitego.lobecorp.animation.resource.LcGeckoResources;
+import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
+import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 /// 资源内容的代码包装；定义可共享，回调只修改本次播放的工作数据。
 public class LcAnimationDefinition {

@@ -4,8 +4,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
-import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.abnormalities.QueenCue;
+import org.unitego.lobecorp.api.TypedDataKey;
 import org.unitego.lobecorp.util.entity.EntityFacingUtil;
 import org.unitego.lobecorp.util.entity.skill.EntitySkillUtil;
 import org.unitego.lobecorp.util.entity.skill.SkillContactUtil;
@@ -19,7 +19,7 @@ import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 三阶段怪物专属突进技：贴地高速直线冲撞碾压沿途敌人。
 public class HatredChargeSkill extends EntitySkill<TheQueenOfHatred> {

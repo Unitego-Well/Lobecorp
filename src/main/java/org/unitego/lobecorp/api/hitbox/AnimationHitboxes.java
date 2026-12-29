@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxBinding;
 import org.unitego.lobecorp.animation.hitbox.AnimationHitboxRuntime;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 动画驱动命中框的公开接入入口，窗口按播放实例累计秒数计算。
 public class AnimationHitboxes {

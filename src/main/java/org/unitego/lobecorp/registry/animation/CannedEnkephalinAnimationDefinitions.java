@@ -1,16 +1,15 @@
 package org.unitego.lobecorp.registry.animation;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationSources;
-import org.unitego.lobecorp.animation.player.LcPlayerRig;
 import org.unitego.lobecorp.world.item.animation.CannedEnkephalinAnimation;
-
-import java.util.Set;
-import java.util.Map;
-import java.util.function.Supplier;
+import org.unitego.seedoflight.api.animation.player.LcPlayerRig;
 
 public interface CannedEnkephalinAnimationDefinitions {
 	public static final LcAnimationDefinitionRef RIGHT = register("item/canned_enkephalin", CannedEnkephalinAnimationDefinitions::createRight);

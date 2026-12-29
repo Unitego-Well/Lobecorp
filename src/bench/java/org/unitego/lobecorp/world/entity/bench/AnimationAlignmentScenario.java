@@ -3,6 +3,8 @@ package org.unitego.lobecorp.world.entity.bench;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerContext;
 import com.zhongbai233.bench.api.neoforge.server.BenchServerScenario;
 import com.zhongbai233.bench.api.neoforge.server.BenchStepResult;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
@@ -14,23 +16,20 @@ import org.joml.Vector3f;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.bench.GeckoEvaluationFixtures;
 import org.unitego.lobecorp.animation.bench.GeckoNativeEvaluationProbe;
-import org.unitego.lobecorp.animation.player.LcPlayerItemTransform;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.runtime.LcAnimationClock;
 import org.unitego.lobecorp.animation.runtime.LcServerAnimations;
 import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.attachment.LcAttachments;
-import org.unitego.lobecorp.attachment.LcTransform;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
 import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
-import org.unitego.lobecorp.world.hitbox.geometry.HitboxGeometry;
-
-import java.util.Map;
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.player.LcPlayerItemTransform;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
+import org.unitego.seedoflight.api.hitbox.HitboxGeometry;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 public class AnimationAlignmentScenario implements BenchServerScenario {
 	public static final String ID = "lobecorp.animation-alignment";
@@ -139,8 +138,8 @@ public class AnimationAlignmentScenario implements BenchServerScenario {
 				require(boxAxis.distanceTo(new Vec3(axis.x, axis.y, axis.z)) < .00001, "hitbox axis");
 				require(box.isActive() == (time >= .3 && time < .65), "damage window " + time);
 				victim.setPos(box.position().subtract(0, victim.getBbHeight() / 2, 0));
-				require(HitboxGeometry.intersects(box, victim.getBoundingBox()), "victim overlaps test box");
-				require(context.level().getEntities(owner, HitboxGeometry.boundingBox(box), entity -> entity == victim).size() == 1,
+				require(HitboxGeometry.intersects(box.pose(), victim.getBoundingBox()), "victim overlaps test box");
+				require(context.level().getEntities(owner, HitboxGeometry.boundingBox(box.pose()), entity -> entity == victim).size() == 1,
 						"victim is queryable in loaded chunk");
 				HitboxManager.tick(context.level());
 				require(hits[0] == (time < .3 ? 0 : 1), "damage only in window and once: time=" + time + ", hits=" + hits[0]);

@@ -1,11 +1,10 @@
 package org.unitego.lobecorp.animation.definition;
 
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
 import org.unitego.lobecorp.animation.runtime.LcAnimationContext;
 import org.unitego.lobecorp.animation.runtime.LcAnimationInstance;
-
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 /// 工厂仅创建每次播放的本地状态；资源与附着在 `onStart` 分配，在 `onStop` 释放。
 /// 姿态在启动前及跳转、参数变更或循环边界均可能采样，`modifyPose` 不依赖启动资源，也不执行实际行为或累积状态。

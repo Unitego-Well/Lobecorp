@@ -4,12 +4,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
-import org.unitego.lobecorp.attachment.LcTransform;
-import org.unitego.lobecorp.world.hitbox.geometry.BoxSize;
+import org.unitego.seedoflight.api.transform.LcTransform;
+import org.unitego.seedoflight.api.hitbox.BoxSize;
 
 import java.util.ArrayList;
 import java.util.EnumMap;

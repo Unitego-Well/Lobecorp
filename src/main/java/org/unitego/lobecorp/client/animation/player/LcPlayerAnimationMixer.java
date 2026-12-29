@@ -1,14 +1,5 @@
 package org.unitego.lobecorp.client.animation.player;
 
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
-import org.unitego.lobecorp.animation.LcRotationTransitionMode;
-import org.unitego.lobecorp.animation.LcTransitionMode;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,6 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
+import org.unitego.lobecorp.animation.LcRotationTransitionMode;
+import org.unitego.lobecorp.animation.LcTransitionMode;
+import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
+import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
 
 public class LcPlayerAnimationMixer {
 	private static final Comparator<Identifier> LAYER_ORDER = Comparator.comparingInt(PlayerAnimationLayers::weight)

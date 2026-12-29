@@ -18,7 +18,7 @@ import org.unitego.lobecorp.world.entity.skill.EntitySkillManualControl;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkillAccess;
 import org.unitego.lobecorp.world.hitbox.*;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 从女皇身体中心发射的持续激光；强化只改变转速，接触敌人的累计 tick 与实际伤害成功分开记录。
 public class LaserSkill extends EntitySkill<TheQueenOfHatred> {

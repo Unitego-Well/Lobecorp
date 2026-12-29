@@ -1,14 +1,14 @@
 package org.unitego.lobecorp.animation.player;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.resources.Identifier;
 import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
 import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
-
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
 
 /// 玩家视觉接管策略；空来源表示完全覆盖，空骨骼或通道集合分别表示全部骨骼或通道。
 /// 来源权重只作用于已登记的阶段，不从最终模型姿态推断动作来源。
@@ -106,11 +106,5 @@ public record LcPlayerAnimationPolicy(Map<Identifier, Double> sources, Set<Strin
 
 	public boolean includesChannel(Channel channel) {
 		return channels.isEmpty() || channels.contains(channel);
-	}
-
-	public enum Channel {
-		TRANSLATION,
-		ROTATION,
-		SCALE
 	}
 }

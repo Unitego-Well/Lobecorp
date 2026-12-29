@@ -1,13 +1,13 @@
 package org.unitego.lobecorp.attachment;
 
-import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.util.attachment.LcAttachmentDebugUtil;
-import org.unitego.lobecorp.util.attachment.LcAttachmentDebugUtil.Event;
-
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+import org.unitego.lobecorp.util.attachment.LcAttachmentDebugUtil.Event;
+import org.unitego.lobecorp.util.attachment.LcAttachmentDebugUtil;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 绑定只改变变换来源；解除绑定不移除目标，也不结束目标自己的动画或寿命。
 /// 世界引用由来源与目标借出，绑定只负责释放自身引用，不关闭世界。

@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.world.entity.skill.IEntitySkill;
+import org.unitego.seedoflight.api.client.horde.HordeVisualDefinition;
 
 @SuppressWarnings("UnnecessaryModifier")
 public interface IHordeProfile {

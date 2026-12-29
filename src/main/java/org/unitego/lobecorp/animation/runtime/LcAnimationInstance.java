@@ -1,6 +1,15 @@
 package org.unitego.lobecorp.animation.runtime;
 
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -10,23 +19,21 @@ import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.behavior.LcRootMotion;
-import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
-import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
 import org.unitego.lobecorp.animation.definition.ILcAnimationBehavior;
+import org.unitego.lobecorp.animation.definition.LcAnimationBehaviorKey;
+import org.unitego.lobecorp.animation.definition.LcAnimationDefinition;
 import org.unitego.lobecorp.animation.player.LcAnimationTermination;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeletalPose;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
 import org.unitego.lobecorp.animation.resource.LcAnimationContent;
 import org.unitego.lobecorp.animation.resource.LcGeckoResources;
 import org.unitego.lobecorp.attachment.*;
 import org.unitego.lobecorp.attachment.adapter.EntityAnimationTarget;
-import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
 import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil.Event;
-
-import java.util.*;
-import java.util.function.Consumer;
+import org.unitego.lobecorp.util.animation.LcAnimationDebugUtil;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
+import org.unitego.seedoflight.api.transform.LcTransform;
 
 /// 一次服务端权威播放；固定资源版本，运行期参数与显式内容修改仍可改变本实例。
 public class LcAnimationInstance {

@@ -3,6 +3,7 @@ package org.unitego.lobecorp.client.horde;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.RegionBox;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -10,7 +11,7 @@ public class HordeRegionTest {
 	@Test
 	public void bodyGapKeepsThreeBlockClearanceWithoutExpandingHeight() {
 		var bounds = new AABB(-1, 10, -2, 1, 12, 2);
-		var box = HordeClient.RegionBox.forEntity(bounds);
+		var box = RegionBox.forEntity(bounds);
 		double radius = Math.hypot(2, 4) * 0.5 + 3;
 		assertEquals(-radius, box.x(), 0.000001);
 		assertEquals(radius * 2, box.sizeX(), 0.000001);
@@ -24,7 +25,7 @@ public class HordeRegionTest {
 	public void integerRegionCoversNegativeCoordinatesAtEverySubmissionTier() {
 		var bounds = new AABB(-17.2, 63.8, -0.2, -0.1, 66.1, 1.2);
 		for (int grid : new int[]{1, 8, 16, 32}) {
-			var box = HordeClient.RegionBox.of(bounds, grid);
+			var box = RegionBox.of(bounds, grid);
 			assertTrue(box.x() <= bounds.minX && box.y() <= bounds.minY && box.z() <= bounds.minZ);
 			assertTrue(box.x() + box.sizeX() >= bounds.maxX);
 			assertTrue(box.y() + box.sizeY() >= bounds.maxY);

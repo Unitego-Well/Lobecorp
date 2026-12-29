@@ -14,7 +14,7 @@ import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
 import org.unitego.lobecorp.world.entity.skill.SkillFact;
 import org.unitego.lobecorp.world.hitbox.*;
-import org.unitego.lobecorp.world.hitbox.geometry.CylinderSize;
+import org.unitego.seedoflight.api.hitbox.CylinderSize;
 
 /// 女皇远程瞄准后发射瞬时星束，方块截断而敌人不截断光束。
 public class StarBeamSkill extends EntitySkill<TheQueenOfHatred> {

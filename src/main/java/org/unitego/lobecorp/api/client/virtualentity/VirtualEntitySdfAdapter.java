@@ -1,14 +1,13 @@
 package org.unitego.lobecorp.api.client.virtualentity;
 
-import org.unitego.lobecorp.api.client.render.volume.ISdfVolumeSubmitter;
-import org.unitego.lobecorp.api.client.render.volume.SdfPlacement;
-import org.unitego.lobecorp.api.client.render.volume.SdfProgram;
-import org.unitego.lobecorp.client.virtualentity.SdfVirtualEntityRenderer;
-import org.unitego.lobecorp.client.virtualentity.IVirtualEntityRenderer;
-import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
-
 import java.util.Objects;
 import java.util.Optional;
+import org.unitego.lobecorp.client.virtualentity.IVirtualEntityRenderer;
+import org.unitego.lobecorp.client.virtualentity.SdfVirtualEntityRenderer;
+import org.unitego.lobecorp.world.virtualentity.VirtualEntity;
+import org.unitego.seedoflight.api.volume.ISdfVolumeSubmitter;
+import org.unitego.seedoflight.api.volume.SdfPlacement;
+import org.unitego.seedoflight.api.volume.SdfProgram;
 
 /// 可选的虚拟实体渲染适配入口；两侧核心不保存对方的状态或生命周期。
 public class VirtualEntitySdfAdapter {

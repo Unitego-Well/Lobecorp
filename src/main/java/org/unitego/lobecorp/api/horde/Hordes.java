@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.api.horde;
 
+import java.util.ArrayList;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -7,11 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.registry.world.horde.HordeProfiles;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
 import org.unitego.lobecorp.world.horde.*;
-
-import java.util.ArrayList;
-import java.util.UUID;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 /// 通用浪潮创建、查询与停止API；具体遭遇由调用方编排。
 public class Hordes {

@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.client.animation.player;
 
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.model.geom.PartPose;
 import org.joml.Quaternionf;
 import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
@@ -7,10 +9,7 @@ import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-
-import java.util.Map;
-import java.util.Set;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
 
 /// 玩家姿态与贡献层的独立回归入口，不启动游戏；需要测试源集的 Minecraft 与模组依赖。
 public class LcPlayerRotationRegression {

@@ -11,13 +11,13 @@ import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQue
 import org.unitego.lobecorp.world.entity.projectile.MagicStarProjectile;
 import org.unitego.lobecorp.world.entity.skill.EntitySkill;
 import org.unitego.lobecorp.world.entity.skill.EntitySkillRuntime;
-import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import org.unitego.lobecorp.world.hitbox.HitboxInstance;
 import org.unitego.lobecorp.world.hitbox.HitboxLineOfSightMode;
 import org.unitego.lobecorp.world.hitbox.HitboxManager;
-import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
 import org.unitego.lobecorp.world.hitbox.HitboxPurpose;
-import org.unitego.lobecorp.world.hitbox.geometry.SectorCylinderSize;
+import org.unitego.lobecorp.world.hitbox.HitboxTemplate;
+import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
+import org.unitego.seedoflight.api.hitbox.SectorCylinderSize;
 
 /// 憎恶女皇向前横扫并发射扇形星星。
 public class SweepSkill extends EntitySkill<TheQueenOfHatred> {

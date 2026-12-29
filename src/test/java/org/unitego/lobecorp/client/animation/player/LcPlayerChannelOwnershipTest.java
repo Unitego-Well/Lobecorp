@@ -1,5 +1,9 @@
 package org.unitego.lobecorp.client.animation.player;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.model.geom.PartPose;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.animation.LcAnimationTransitionSettings;
@@ -7,14 +11,9 @@ import org.unitego.lobecorp.animation.LcControllerBlendType;
 import org.unitego.lobecorp.animation.LcRotationTransitionMode;
 import org.unitego.lobecorp.animation.LcTransitionMode;
 import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy;
-import org.unitego.lobecorp.animation.player.LcPlayerAnimationPolicy.Channel;
-
-import java.util.Map;
-import java.util.Set;
-import java.util.List;
-import java.util.UUID;
 import org.unitego.lobecorp.animation.player.PlayerAnimationLayers;
 import org.unitego.lobecorp.registry.animation.EgoWeaponAnimationDefinitions;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip.Channel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

@@ -3,16 +3,15 @@ package org.unitego.lobecorp.animation.resource;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.LcAnimationClip;
-import org.unitego.lobecorp.animation.pose.LcSkeleton;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.unitego.seedoflight.api.animation.pose.LcAnimationClip;
+import org.unitego.seedoflight.api.animation.pose.LcSkeleton;
 
 /// 一次播放锁定的完整模型与动画内容，版本同时包含资源标识和原始内容。
 public record LcAnimationContent(Identifier modelId, Identifier animationId, JsonObject modelDefinition,

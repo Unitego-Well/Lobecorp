@@ -5,19 +5,18 @@ import com.geckolib.loading.math.MathValue;
 import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.loading.math.Operator;
 import com.mojang.datafixers.util.Either;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import org.unitego.lobecorp.animation.pose.ILcAnimationQueries;
-
-import java.util.List;
 import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.unitego.seedoflight.api.animation.pose.ILcAnimationQueries;
 
 /// 复用 GeckoLib 5.5.2 的语法和数学函数，变量叶子只访问本次采样的上下文。
 @NullMarked

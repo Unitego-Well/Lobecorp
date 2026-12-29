@@ -1,11 +1,13 @@
 package org.unitego.lobecorp.client.horde;
 
-import net.minecraft.world.phys.Vec3;
-import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.HordeSplitState;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+import org.unitego.seedoflight.api.client.horde.RegionBox;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -108,7 +110,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void tinySourceCannotLeaveAFullStrengthConnection() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		regions.put("large", box(0, 2, 0, 2));
 		regions.put("small", box(2.0001, 0.0001, 0, 2));
 		try (var split = settled(regions)) {
@@ -120,7 +122,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void chainsKeepLocalBridgesWithoutCoveringTheEmptyInterior() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		regions.put("left", box(0, 2, 0, 2));
 		regions.put("middle", box(5, 2, 0, 2));
 		regions.put("right", box(10, 2, 0, 2));
@@ -140,7 +142,7 @@ public class HordeSplitMergeTest {
 	@Test
 	public void allRealSourcesHavePriorityOverConnectionsAtTheTotalBudget() {
 		for (int size : new int[]{63, 64, 80}) {
-			var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+			var regions = new LinkedHashMap<String, RegionBox>();
 			for (int index = 0; index < size; index++) {
 				regions.put("source:" + index, box(index * 5, 2, 0, 2));
 			}
@@ -158,7 +160,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void realSourcePreemptsBridgeWhenTheTotalBudgetIsFull() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		for (int index = 0; index < 63; index++) {
 			regions.put("source:" + index, box(index < 2 ? index * 5 : index * 100, 2, 0, 2));
 		}
@@ -175,7 +177,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void oversizedInputKeepsTheLargestRealCircles() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		for (int index = 1; index <= 80; index++) {
 			regions.put("source:" + index, box(index * 200, index, 0, 2));
 		}
@@ -203,7 +205,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void freedBudgetAdmitsNewConnectionsFromZeroInsteadOfPoppingIn() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		for (int index = 0; index < 63; index++) {
 			var center = index < 6 ? (index / 2) * 100 + (index % 2) * 5 : index * 100;
 			regions.put("source:" + index, box(center, 2, 0, 2));
@@ -226,7 +228,7 @@ public class HordeSplitMergeTest {
 
 	@Test
 	public void worstCasePairScanStaysWithinTheCircleBudgetWithoutInventingConnections() {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+		var regions = new LinkedHashMap<String, RegionBox>();
 		for (int index = 0; index < 63; index++) {
 			regions.put("source:" + index, box(index * 20, 2, 0, 2));
 		}
@@ -242,22 +244,22 @@ public class HordeSplitMergeTest {
 		}
 	}
 
-	private static HordeSplitState settled(Map<String, HordeClient.RegionBox> regions) {
+	private static HordeSplitState settled(Map<String, RegionBox> regions) {
 		var split = new HordeSplitState();
 		split.updateCircles(regions, ORIGIN, 0);
 		split.updateCircles(regions, ORIGIN, 200);
 		return split;
 	}
 
-	private static Map<String, HordeClient.RegionBox> pair(double distance, double minimumY, double height) {
-		var regions = new LinkedHashMap<String, HordeClient.RegionBox>();
+	private static Map<String, RegionBox> pair(double distance, double minimumY, double height) {
+		var regions = new LinkedHashMap<String, RegionBox>();
 		regions.put("first", box(0, 2, 0, 2));
 		regions.put("second", box(distance, 2, minimumY, height));
 		return regions;
 	}
 
-	private static HordeClient.RegionBox box(double centerX, double radius, double minimumY, double height) {
-		return new HordeClient.RegionBox(ORIGIN.x + centerX - radius, ORIGIN.y + minimumY,
+	private static RegionBox box(double centerX, double radius, double minimumY, double height) {
+		return new RegionBox(ORIGIN.x + centerX - radius, ORIGIN.y + minimumY,
 				ORIGIN.z - radius, radius * 2, height, radius * 2);
 	}
 }

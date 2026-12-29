@@ -1,5 +1,7 @@
 package org.unitego.lobecorp.world.horde;
 
+import java.util.List;
+import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -9,10 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import org.unitego.lobecorp.registry.world.encounter.LcEncounters;
 import org.unitego.lobecorp.registry.world.horde.HordeProfiles;
-import org.unitego.lobecorp.util.horde.HordeSamplingUtil;
-
-import java.util.List;
-import java.util.UUID;
+import org.unitego.seedoflight.api.horde.HordeSamplingUtil;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;

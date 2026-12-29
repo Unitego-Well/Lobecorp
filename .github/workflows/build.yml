@@ -62,7 +62,7 @@ jobs:
           checkout_module EGO-Abnormalities 8f316b3621c9971df501d401cae178186b867098
           checkout_module EGO-Curios 8331c9d1b34dfb0331a17f886e0bbc5c316ab74e
           checkout_module EGO-Equipment fa812f475d997405c43d3c1476c5f6fb06e1efa0
-          checkout_module Containment cc5cde7309399ac575a0cb577ec721786aacd182
+          checkout_module Containment a734dfc5ed4271c400cc04e2d4081046ac2d0bf1
 
       - name: Setup JDK 25
         if: steps.changes.outputs.docs_only != 'true'

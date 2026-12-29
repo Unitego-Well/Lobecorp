@@ -850,7 +850,8 @@ public interface EgoWeaponItems {
 			BINDINGS.put(item, binding);
 			var attack = binding.attackDefinition();
 			boolean skill = attack instanceof SkillAttackDefinition;
-			WeaponIntegration.controls(item, skill || attack instanceof RangedAttackDefinition,
+			boolean shooting = attack instanceof RangedAttackDefinition && !(attack instanceof NativeCrossbowAttackDefinition);
+			WeaponIntegration.controls(item, skill || shooting,
 					skill || attack instanceof RangedAttackDefinition ranged && ranged.aiming());
 			WeaponIntegration.bind(item, weapon -> EgoWeaponRenderProvider.create(weapon));
 		}));

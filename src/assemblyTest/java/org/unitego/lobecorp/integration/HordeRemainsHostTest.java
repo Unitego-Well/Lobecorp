@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.junit.jupiter.api.Tag;
@@ -42,7 +43,7 @@ class HordeRemainsHostTest {
 		};
 		Death death;
 		NeoForge.EVENT_BUS.addListener(reject);
-		try (var server = HeadlessTestServer.startExisting(world)) {
+		try (var server = HeadlessTestServer.startExisting(world); var ignored = loadSite(server, pos)) {
 			death = kill(server, pos);
 			server.tick(23);
 			assertTrue(attempts.size() >= 2);
@@ -52,8 +53,7 @@ class HordeRemainsHostTest {
 		} finally {
 			NeoForge.EVENT_BUS.unregister(reject);
 		}
-		try (var server = HeadlessTestServer.startExisting(world)) {
-			server.loadTickingChunk(pos);
+		try (var server = HeadlessTestServer.startExisting(world); var ignored = loadSite(server, pos)) {
 			var level = server.overworld();
 			server.tick(5);
 			var bodies = level.getEntitiesOfClass(Remains.class, new net.minecraft.world.phys.AABB(pos).inflate(16),
@@ -71,8 +71,25 @@ class HordeRemainsHostTest {
 		}
 	}
 
+	private static AutoCloseable loadSite(HeadlessTestServer server, BlockPos pos) {
+		var chunk = ChunkPos.containing(pos);
+		var level = server.overworld();
+		boolean forced = level.setChunkForced(chunk.x(), chunk.z(), true);
+		try {
+			server.loadTickingChunk(pos);
+		} catch (RuntimeException | Error failure) {
+			if (forced) {
+				level.setChunkForced(chunk.x(), chunk.z(), false);
+			}
+			throw failure;
+		}
+		return () -> {
+			assertEquals(forced, level.setChunkForced(chunk.x(), chunk.z(), !forced));
+			System.out.printf("Horde site forced before/after=%s%n", !forced);
+		};
+	}
+
 	private static Death kill(HeadlessTestServer server, BlockPos pos) {
-		server.loadTickingChunk(pos);
 		var level = server.overworld();
 		var participant = new HordeParticipant(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
 				level.getGameTime(), -1, 5);
@@ -111,10 +128,10 @@ class HordeRemainsHostTest {
 	@Test
 	@Timeout(180)
 	void victimWaitsForNearbyFightWithoutJoiningHorde() throws Exception {
-		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_MARCH_WORLD")))) {
+		var pos = new BlockPos(8, 240, 8);
+		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_MARCH_WORLD")));
+				var ignored = loadSite(server, pos)) {
 			var level = server.overworld();
-			var pos = new BlockPos(8, 240, 8);
-			server.loadTickingChunk(pos);
 			var killer = OrdealEntityTypes.createSweeper(level);
 			HordeParticipant.set(killer, new HordeParticipant(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
 					level.getGameTime(), -1, 5));

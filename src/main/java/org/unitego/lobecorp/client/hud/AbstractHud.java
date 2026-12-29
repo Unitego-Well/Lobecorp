@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 import org.jspecify.annotations.NullMarked;
 import org.unitego.lobecorp.client.hud.host.HudSessionTracker;
+import org.unitego.seedoflight.api.client.hud.ContainerHudRenderer;
 
 /// 游戏 HUD 根节点共用的会话、帧增量与渲染入口。
 @NullMarked

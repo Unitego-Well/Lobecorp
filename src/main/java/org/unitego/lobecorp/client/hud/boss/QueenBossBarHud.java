@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.hud.AbstractHud;
 import org.unitego.lobecorp.client.hud.RectangleHudRenderer;
-import org.unitego.lobecorp.client.hud.TextHudRenderer;
+import org.unitego.seedoflight.api.client.hud.TextHudRenderer;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 
 import java.util.Comparator;

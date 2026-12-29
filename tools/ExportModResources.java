@@ -541,7 +541,7 @@ public final class ExportModResources {
 				{"recovering", "等待旧标本恢复。请保持房间封闭，等待关联实体加载。", "Waiting for the previous specimen. Keep the room sealed and allow linked entities to load."},
 				{"birds", "终末鸟事件 · 待镇压 %s", "Apocalypse Bird • %s remaining"},
 				{"roster", "队员 %s/%s · 点击全选", "Squad %s/%s • All"},
-				{"camera_help", "WASD 平移 · Q/E 旋转 · F 跟随 · 滚轮缩放 · 空格复位", "WASD pan • Q/E turn • F follow • Scroll zoom • Space reset"},
+				{"camera_help", "WASD 平移 · Q/E 旋转 · F 跟随 · 滚轮缩放 · 空格复位 · 左拖框选 · 右键移动", "WASD pan • Q/E turn • F follow • Scroll zoom • Space reset • Left-drag to box-select • Right-click to move"},
 				{"rejected", "指令未执行，请检查成员、距离和视线", "Check squad, distance and visibility"},
 				{"command_move", "移动", "Move"}, {"command_attack", "攻击", "Attack"}, {"command_stop", "停止", "Stop"},
 				{"command_return", "返回", "Return"}, {"command_join", "编入", "Join"}, {"command_release", "释放", "Free"},

@@ -846,7 +846,12 @@ public interface EgoWeaponItems {
 	static void init(IEventBus bus) {
 		bus.addListener((ModifyDefaultComponentsEvent event) -> BUILDERS.forEach((holder, builder) -> {
 			var item = holder.get();
-			BINDINGS.put(item, new Binding(item, builder.attach(event, item)));
+			var binding = new Binding(item, builder.attach(event, item));
+			BINDINGS.put(item, binding);
+			var attack = binding.attackDefinition();
+			boolean skill = attack instanceof SkillAttackDefinition;
+			WeaponIntegration.controls(item, skill || attack instanceof RangedAttackDefinition,
+					skill || attack instanceof RangedAttackDefinition ranged && ranged.aiming());
 			WeaponIntegration.bind(item, weapon -> EgoWeaponRenderProvider.create(weapon));
 		}));
 	}

@@ -5,11 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.Player;
-import org.unitego.lobecorp.animation.runtime.LcHeldItemTrack;
-import org.unitego.lobecorp.world.item.component.weapon.IWeaponAttackAnimation;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.animation.LcBoneMask;
 import org.unitego.lobecorp.animation.behavior.LcBonePitchBehavior;
@@ -122,14 +118,12 @@ public interface EgoWeaponAnimationDefinitions {
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_3 = registerLifeAnimation("3", "attack3", 3, 10);
 	LcAnimationDefinitionRef LIFE_FOR_A_DAREDEVIL_ATTACK_4 = registerLifeAnimation("4", "attack4", 3, 20);
 
-	HandedMotion AXE_CHOP = meleeSwing("axe_chop");
-	HandedMotion CLUB_STRIKE = meleeSwing("club_strike");
-	HandedMotion DAREDEVIL_OPENING = mirrorMotion(LIFE_FOR_A_DAREDEVIL_ATTACK_0);
-	HandedMotion DAREDEVIL_SECOND = mirrorMotion(LIFE_FOR_A_DAREDEVIL_ATTACK_1);
-	HandedMotion DAREDEVIL_THIRD = mirrorMotion(LIFE_FOR_A_DAREDEVIL_ATTACK_2);
-	HandedMotion DAREDEVIL_FOURTH = mirrorMotion(LIFE_FOR_A_DAREDEVIL_ATTACK_3);
-	HandedMotion DAREDEVIL_FIFTH = mirrorMotion(LIFE_FOR_A_DAREDEVIL_ATTACK_4);
-	HandedMotion DAREDEVIL_SPECIAL = mirrorMotion(LIFE_FOR_A_DAREDEVIL_SPECIAL);
+	HandedMotion DAREDEVIL_OPENING = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_0);
+	HandedMotion DAREDEVIL_SECOND = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_1);
+	HandedMotion DAREDEVIL_THIRD = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_2);
+	HandedMotion DAREDEVIL_FOURTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_3);
+	HandedMotion DAREDEVIL_FIFTH = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_ATTACK_4);
+	HandedMotion DAREDEVIL_SPECIAL = mirrorLifeAnimation(LIFE_FOR_A_DAREDEVIL_SPECIAL);
 	List<HandedMotion> DAREDEVIL_COMBO = List.of(DAREDEVIL_OPENING, DAREDEVIL_SECOND, DAREDEVIL_THIRD,
 			DAREDEVIL_FOURTH, DAREDEVIL_FIFTH);
 	List<LcAnimationDefinitionRef> LIFE_FOR_A_DAREDEVIL_ATTACKS = DAREDEVIL_COMBO.stream().map(HandedMotion::right).toList();
@@ -235,14 +229,7 @@ public interface EgoWeaponAnimationDefinitions {
 						.onStop(LcRootMotion::stopVelocity).build());
 	}
 
-	private static HandedMotion meleeSwing(String clip) {
-		return mirrorMotion(LcAnimationDefinitions.register(Lobecorp.id("equipment/weapon_family/" + clip), () ->
-				LcAnimationDefinition.wrap(PLAYER_MODEL, Lobecorp.id("entity/player/weapon_family"), clip)
-						.playerAnimation(weaponPose(PlayerAnimationLayers.ACTION, 1, 2)
-								.withBones(Set.of("right_arm", "right_item"))).build()));
-	}
-
-	private static HandedMotion mirrorMotion(LcAnimationDefinitionRef right) {
+	private static HandedMotion mirrorLifeAnimation(LcAnimationDefinitionRef right) {
 		var left = LcAnimationDefinitions.registerMirrored(right.id().withSuffix("_left"), right, LcAnimationMirrors.PLAYER);
 		return new HandedMotion(right, left);
 	}
@@ -256,12 +243,7 @@ public interface EgoWeaponAnimationDefinitions {
 				.withFirstPersonArms(true);
 	}
 
-	public record HandedMotion(LcAnimationDefinitionRef right, LcAnimationDefinitionRef left) implements IWeaponAttackAnimation {
-		@Override
-		public LcAnimationDefinitionRef select(Player player, InteractionHand hand) {
-			return forArm(LcHeldItemTrack.arm(player, hand));
-		}
-
+	public record HandedMotion(LcAnimationDefinitionRef right, LcAnimationDefinitionRef left) {
 		public LcAnimationDefinitionRef forArm(HumanoidArm arm) {
 			return arm == HumanoidArm.LEFT ? left : right;
 		}

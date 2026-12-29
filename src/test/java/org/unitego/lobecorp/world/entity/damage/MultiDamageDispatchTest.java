@@ -59,6 +59,9 @@ import org.unitego.lobecorp.world.item.component.weapon.RepeatedAttackComponent;
 import org.unitego.lobecorp.world.item.equipment.weapon.IEgoWeapon;
 import org.unitego.lobecorp.world.item.equipment.weapon.WeaponAttackPlan;
 import org.unitego.lobecorp.world.item.equipment.weapon.attack.WeaponAttackDefinition;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import org.unitego.lobecorp.network.tc.virtualentity.VirtualEntityStatePayload;
 import org.unitego.lobecorp.world.virtualentity.MagicStarVirtualEntity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -367,6 +370,16 @@ public class MultiDamageDispatchTest {
 			combat.when(() -> CombatUtil.canTarget(player, target, false)).thenReturn(true);
 			var star = MagicStarVirtualEntity.fireLoveAndHate(level, player, Vec3.ZERO, new Vec3(1, 0, 0),
 					7, LcDamageType.THE_SOUL, original);
+			var state = VirtualEntityStatePayload.State.of(star, true);
+			var mirror = new MagicStarVirtualEntity(star.type(), level);
+			var buffer = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(state.additionalState()), registryAccess);
+			try {
+				mirror.readAdditionalState(buffer);
+				assertTrue(mirror.isWeaponStar());
+				assertEquals(0.5F, mirror.visualScale());
+			} finally {
+				buffer.release();
+			}
 			original.setCount(0);
 			star.tick();
 			var parent = hit.get();

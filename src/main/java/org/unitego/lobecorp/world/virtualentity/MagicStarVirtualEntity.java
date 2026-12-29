@@ -77,6 +77,11 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	}
 
 	@Override
+	public boolean hasAdditionalState() {
+		return isWeaponStar();
+	}
+
+	@Override
 	public void writeAdditionalState(RegistryFriendlyByteBuf buffer) {
 		buffer.writeEnum(mode);
 		buffer.writeFloat(visualScale);

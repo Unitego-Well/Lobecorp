@@ -22,4 +22,4 @@ Gradle 在项目同步阶段就需要解析游戏端口，读取优先级为：�
 
 ## 独立 Mod 联调
 
-在本仓库同级检出 `SeedOfLight`、`EGO-Abnormalities`、`EGO-Curios`、`EGO-Equipment` 和 `Containment`。用 `./gradlew verifyModProjects test` 核对各仓库及整合入口。Lobecorp 必需光之种，默认加载四个业务模块。可用 `-PcontentMods=` 只验证整合端与光之种。依赖关系、数据包与 Java API 见[多仓库开发](architecture/independent-mods.md)。
+在本仓库同级检出 `SeedOfLight`、`EGO-Abnormalities`、`EGO-Curios`、`EGO-Equipment` 和 `Containment`。用 `./gradlew verifyModProjects test` 核对各仓库及整合入口。Lobecorp 在客户端和服务端都需要这五个模块。单独验证某个模块时，在该模块仓库运行 `./gradlew test`。依赖关系、数据包与 Java API 见[多仓库开发](architecture/independent-mods.md)。

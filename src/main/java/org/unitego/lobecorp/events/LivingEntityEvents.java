@@ -201,6 +201,16 @@ public class LivingEntityEvents {
 		MultiDamageUtil.followUp(event.getEntity(), event.getSource());
 	}
 
+	/// 在光之种按伤害来源分派前保护淡出成员，灵魂溢出的内部补偿仍由原流程结算。
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void protectFadingMember(LivingIncomingDamageEvent event) {
+		var entity = event.getEntity();
+		if (HordeParticipant.isEvent(entity) && HordeParticipant.get(entity).fading()
+				&& !event.getSource().is(LcDamageTypes.SOUL_COMPENSATION)) {
+			event.setCanceled(true);
+		}
+	}
+
 	@SubscribeEvent
 	public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
 		if (event.isCanceled() || CombatShields.resolved(event) || !LcDamageUtil.ownsIncoming(event)) {
@@ -220,10 +230,6 @@ public class LivingEntityEvents {
 		}
 		EgoWeaponEventUtil.incoming(event);
 		if (event.isCanceled()) {
-			return;
-		}
-		if (HordeParticipant.isEvent(entity) && HordeParticipant.get(entity).fading()) {
-			event.setCanceled(true);
 			return;
 		}
 		float multiplier = (float) entity.getAttributeValue(LcAttributes.DAMAGE_TAKEN_MULTIPLIER);

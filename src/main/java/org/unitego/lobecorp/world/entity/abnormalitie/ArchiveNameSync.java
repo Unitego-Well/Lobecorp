@@ -4,11 +4,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
 import org.unitego.lobecorp.world.containment.AbnormalityDefinition;
 
@@ -17,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-@EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class ArchiveNameSync {
 	// 追踪关系按连接和实体实例区分，重连后即使 UUID 相同也要重新发基线。
 	private static final Map<ServerPlayer, Map<StandInAbnormalityEntity, String>> SENT = new IdentityHashMap<>();
@@ -38,7 +34,6 @@ public class ArchiveNameSync {
 		}
 	}
 
-	@SubscribeEvent
 	public static void refresh(ServerTickEvent.Post event) {
 		// 实体可能在模拟距离外，仍需对追踪者撤回过期权限。
 		SENT.entrySet().removeIf(entry -> {
@@ -63,7 +58,6 @@ public class ArchiveNameSync {
 		return true;
 	}
 
-	@SubscribeEvent
 	public static void clear(ServerStoppedEvent event) {
 		SENT.clear();
 	}

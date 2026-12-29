@@ -18,6 +18,7 @@ import org.unitego.lobecorp.api.hitbox.AnimationHitboxes;
 import org.unitego.lobecorp.api.virtualentity.VirtualEntities;
 import org.unitego.lobecorp.attachment.LcAttachments;
 import org.unitego.lobecorp.network.tc.animation.LcAnimationSync;
+import org.unitego.lobecorp.world.entity.abnormalitie.ArchiveNameSync;
 import org.unitego.lobecorp.world.entity.skill.weapon.LifeForADaredevilSkill;
 import org.unitego.lobecorp.world.entity.skill.weapon.LoveAndHateAttack;
 import org.unitego.lobecorp.world.entity.skill.weapon.MimicrySkill;
@@ -74,6 +75,7 @@ public class WorldTickEvents {
 		});
 		LcAttachedItems.prune(event.getServer());
 		AnimationHitboxes.prune(event.getServer());
+		ArchiveNameSync.refresh(event);
 	}
 
 	@SubscribeEvent
@@ -81,6 +83,7 @@ public class WorldTickEvents {
 		try {
 			LcServerAnimations.clear(event.getServer());
 		} finally {
+			ArchiveNameSync.clear(event);
 			LcAnimationResources.clear();
 			AnimationHitboxes.clear(event.getServer());
 			LcHeldWeaponAnimations.clear(event.getServer());

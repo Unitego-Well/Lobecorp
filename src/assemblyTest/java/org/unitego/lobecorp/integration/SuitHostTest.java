@@ -1,5 +1,8 @@
 package org.unitego.lobecorp.integration;
 
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.component.CustomData;
+import org.unitego.seedoflight.api.virtue.VirtueRequirements;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
 import org.unitego.seedoflight.api.containment.FacilityService;
 import net.minecraft.world.level.block.Block;
@@ -138,6 +141,7 @@ class SuitHostTest {
 			assertFalse(QueryActiveSuitEvent.matches(wearer, EgoArmorItems.MIMICRY_SUIT.item().getId()));
 			assertEquals(0, wearer.getArmorValue());
 			assertEquals(before, LcDamageContext.effectiveResistance(wearer));
+			verifyNoise(wearer);
 			verifyGiftLoss(wearer);
 		}
 	}
@@ -180,6 +184,45 @@ class SuitHostTest {
 		var egg = CatalogTypes.egg(name).get();
 		assertSame(egg, SpawnEggItem.byId(type).orElseThrow().value(), name);
 		assertSame(type, SpawnEggItem.getType(egg.getDefaultInstance()), name);
+	}
+
+	private static void verifyNoise(ServerPlayer wearer) {
+		var handler = CuriosApi.getCuriosInventory(wearer).orElseThrow()
+				.getStacksHandler(EgoCurioSlots.SUIT_IDENTIFIER).orElseThrow();
+		var stacks = handler.getStacks();
+		var gift = EgoCuriosItems.NOISE.get();
+		var suit = new ItemStack(EgoArmorItems.NOISE_SUIT.item().get());
+		CurioFixture.equip(wearer, gift, true);
+		try {
+			NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
+			float mind = LcDamageUtil.getMaxRationality(wearer);
+			double speed = wearer.getAttributeValue(Attributes.ATTACK_SPEED);
+			stacks.setStackInSlot(0, suit);
+			checkNoise(wearer, mind - 10, speed + 0.1);
+			handler.getActiveStates().set(0, false);
+			checkNoise(wearer, mind, speed);
+			handler.getActiveStates().set(0, true);
+			checkNoise(wearer, mind - 10, speed + 0.1);
+			var requirement = VirtueRequirements.fromLegacy(9999, 0, 0, 0, 0);
+			var encoded = VirtueRequirements.CODEC.encodeStart(NbtOps.INSTANCE, requirement).getOrThrow();
+			stacks.getStackInSlot(0).set(EquipmentComponents.REQUIREMENTS.get(), CustomData.of(encoded.asCompound().orElseThrow()));
+			checkNoise(wearer, mind, speed);
+			stacks.getStackInSlot(0).remove(EquipmentComponents.REQUIREMENTS.get());
+			checkNoise(wearer, mind - 10, speed + 0.1);
+			stacks.setStackInSlot(0, ItemStack.EMPTY);
+			checkNoise(wearer, mind, speed);
+		} finally {
+			handler.getActiveStates().set(0, true);
+			stacks.setStackInSlot(0, ItemStack.EMPTY);
+			CurioFixture.equip(wearer, gift, false);
+		}
+	}
+
+	private static void checkNoise(ServerPlayer wearer, float mind, double speed) {
+		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
+		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(wearer));
+		assertEquals(mind, LcDamageUtil.getMaxRationality(wearer));
+		assertEquals(speed, wearer.getAttributeValue(Attributes.ATTACK_SPEED), 1e-6);
 	}
 
 	private static void verifyGiftLoss(ServerPlayer wearer) {

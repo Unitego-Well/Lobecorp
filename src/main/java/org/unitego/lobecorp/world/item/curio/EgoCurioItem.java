@@ -44,7 +44,9 @@ public class EgoCurioItem extends GiftItems.Gift {
 
 	@Override
 	public void curioTick(SlotContext context, ItemStack stack) {
-		if (!context.entity().level().isClientSide()) {
+		if (!context.cosmetic() && !context.entity().level().isClientSide()) {
+			// 套装槽启停和穿戴资格变化不会触发原版换装事件。只刷新联动，其他效果由组件驱动。
+			EgoCurioUtil.refreshGift(context.entity(), stack, false);
 			components.forEach(component -> component.tick(context, stack));
 		}
 	}

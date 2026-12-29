@@ -27,6 +27,8 @@ import org.unitego.lobecorp.world.horde.HordeSavedData;
 
 @EventBusSubscriber(modid = Lobecorp.NAMESPACE)
 public class HordeGameplayEvents {
+	private static final String TIMED_VICTIM = "lobecorp:horde_timed_victim";
+
 	public static void registerHorde() {
 		SweeperHorde.register(new SweeperHorde() {
 			@Override
@@ -63,6 +65,12 @@ public class HordeGameplayEvents {
 		var participant = HordeParticipant.get(source);
 		if (participant.present()) {
 			HordeParticipant.set(remains, participant);
+		}
+		if (!participant.present() && HordeCleanupUtil.hasTimedCorpse(source)) {
+			// 战区内的受害者只继承清理保护，不获得参战身份。
+			remains.getPersistentData().putBoolean(TIMED_VICTIM, true);
+		}
+		if (participant.present() || remains.getPersistentData().getBooleanOr(TIMED_VICTIM, false)) {
 			remains.expireAt(source.level().getGameTime() + HordeCleanupUtil.CORPSE_RETENTION_TICKS);
 		}
 	}
@@ -70,7 +78,8 @@ public class HordeGameplayEvents {
 	@SubscribeEvent
 	public static void onExpiring(Remains.Expiring event) {
 		var remains = event.remains();
-		if (HordeParticipant.isEvent(remains) && remains.level() instanceof ServerLevel level
+		if ((HordeParticipant.isEvent(remains) || remains.getPersistentData().getBooleanOr(TIMED_VICTIM, false))
+				&& remains.level() instanceof ServerLevel level
 				&& HordeRuntime.protectedFromCleanup(level, remains.getBoundingBox())) {
 			event.setCanceled(true);
 		}

@@ -13,6 +13,9 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.unitego.lobecorp.registry.world.entity.OrdealEntityTypes;
 import org.unitego.lobecorp.util.horde.HordeCleanupUtil;
 import org.unitego.lobecorp.world.horde.HordeParticipant;
+import org.unitego.lobecorp.world.horde.HordeRules;
+import org.unitego.lobecorp.world.horde.HordeSavedData;
+import org.unitego.lobecorp.world.horde.HordeTargetAssignment;
 import org.unitego.seedoflight.api.combat.Remains;
 
 import java.nio.file.Path;
@@ -102,6 +105,45 @@ class HordeRemainsHostTest {
 			assertEquals(participant, HordeParticipant.get(body));
 			assertEquals(level.getGameTime() + HordeCleanupUtil.CORPSE_RETENTION_TICKS, body.cleanupAt());
 			assertNull(level.getEntity(body.getUUID()));
+		}
+	}
+
+	@Test
+	@Timeout(180)
+	void victimWaitsForNearbyFightWithoutJoiningHorde() throws Exception {
+		try (var server = HeadlessTestServer.startExisting(Path.of(System.getenv("LOBE_MARCH_WORLD")))) {
+			var level = server.overworld();
+			var pos = new BlockPos(8, 240, 8);
+			server.loadTickingChunk(pos);
+			var killer = OrdealEntityTypes.createSweeper(level);
+			HordeParticipant.set(killer, new HordeParticipant(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
+					level.getGameTime(), -1, 5));
+			var survivor = EntityType.COW.create(level, EntitySpawnReason.COMMAND);
+			var victim = EntityType.COW.create(level, EntitySpawnReason.COMMAND);
+			assertNotNull(survivor);
+			assertNotNull(victim);
+			survivor.setPos(pos.getCenter());
+			victim.setPos(pos.getCenter());
+			var key = UUID.randomUUID().toString();
+			var targets = HordeSavedData.get(server).targets();
+			assertTrue(level.addFreshEntity(survivor));
+			try {
+				targets.put(key, new HordeTargetAssignment(key, key, level.dimension(), survivor.getUUID(),
+						survivor.position(), HordeRules.configured()));
+				HordeCleanupUtil.markDeath(victim, killer);
+				var body = Remains.capture(level, victim);
+				assertFalse(HordeParticipant.isEvent(body));
+				assertEquals(level.getGameTime() + HordeCleanupUtil.CORPSE_RETENTION_TICKS, body.cleanupAt());
+				body.expireAt(level.getGameTime());
+				body.tick();
+				assertFalse(body.isRemoved());
+				targets.remove(key);
+				body.tick();
+				assertTrue(body.isRemoved());
+			} finally {
+				targets.remove(key);
+				survivor.discard();
+			}
 		}
 	}
 

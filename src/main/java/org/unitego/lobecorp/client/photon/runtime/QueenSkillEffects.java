@@ -203,7 +203,7 @@ public class QueenSkillEffects {
 	private static void tickStars(ClientLevel level) {
 		var seen = new HashSet<Long>();
 		for (var ve : VirtualEntities.data(level).all()) {
-			if (ve instanceof MagicStarVirtualEntity star && !star.isRemoved()) {
+			if (ve instanceof MagicStarVirtualEntity star && !star.isWeaponStar() && !star.isRemoved()) {
 				long id = star.id();
 				seen.add(id);
 				var existing = STARS.get(id);

@@ -3,6 +3,7 @@ package org.unitego.lobecorp.world.virtualentity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -42,7 +43,7 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	private static final int SPLIT_COUNT = 2;
 	private static final double WEAPON_SPEED = 0.6;
 	private static final int WEAPON_LIFETIME = 5 * 20;
-	private static final double WEAPON_RADIUS = 0.35;
+	private static final double WEAPON_RADIUS = 0.25;
 
 	private Mode mode = Mode.QUEEN_NORMAL;
 	private MagicStarProjectile.StarSize starSize = MagicStarProjectile.StarSize.TINY;
@@ -71,6 +72,22 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 		this.mode = mode;
 	}
 
+	public boolean isWeaponStar() {
+		return mode == Mode.LOVE_AND_HATE;
+	}
+
+	@Override
+	public void writeAdditionalState(RegistryFriendlyByteBuf buffer) {
+		buffer.writeEnum(mode);
+		buffer.writeFloat(visualScale);
+	}
+
+	@Override
+	public void readAdditionalState(RegistryFriendlyByteBuf buffer) {
+		mode = buffer.readEnum(Mode.class);
+		visualScale = buffer.readFloat();
+	}
+
 	public float visualScale() {
 		return visualScale;
 	}
@@ -96,7 +113,7 @@ public class MagicStarVirtualEntity extends DynamicVirtualEntity {
 	                                                     Vec3 origin, Vec3 direction, float damage, LcDamageType channel,
 	                                                     ItemStack weapon) {
 		var star = new MagicStarVirtualEntity(level, player, origin, direction.normalize().scale(WEAPON_SPEED),
-				WEAPON_LIFETIME, 0.55F, Mode.LOVE_AND_HATE);
+				WEAPON_LIFETIME, 0.5F, Mode.LOVE_AND_HATE);
 		star.weaponDamage = damage;
 		star.weaponChannel = channel;
 		star.weaponStack = weapon.copy();

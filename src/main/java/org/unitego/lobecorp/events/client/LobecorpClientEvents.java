@@ -57,7 +57,7 @@ public class LobecorpClientEvents {
 		QueenPresentation.bind(QueenSkillEffects::triggerWorldEffect);
 		AbnormalitiesClient.bindCallouts(QueenCalloutPlayback::play);
 		CurioRenderers.bindGiftRenderers();
-		event.enqueueWork(VirtualEntityRenderers::registerSuspendedBell);
+		event.enqueueWork(VirtualEntityRenderers::registerDefaults);
 		event.enqueueWork(() -> VirtualEntityRenderers.register(
 				VirtualEntityTypes.QUEEN_HELIX_BEAM.get(), new QueenHelixBeamRenderer()));
 

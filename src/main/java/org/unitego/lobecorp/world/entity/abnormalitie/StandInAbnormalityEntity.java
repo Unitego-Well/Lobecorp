@@ -14,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
+import org.unitego.containment.SpecimenArchives;
 import org.unitego.lobecorp.registry.LcRegistries;
 import org.unitego.lobecorp.registry.LcRegistrieKeys;
 import org.unitego.lobecorp.registry.translation.ContainmentUiTranslationKeys;
@@ -72,7 +73,29 @@ public final class StandInAbnormalityEntity extends Mob implements IAbnormalitie
 		return entityData.get(APPEARANCE);
 	}
 
-	public void sendArchiveName(ServerPlayer viewer, Component name) {
+	@Override
+	public void startSeenByPlayer(ServerPlayer player) {
+		super.startSeenByPlayer(player);
+		ArchiveNameSync.track(player, this);
+	}
+
+	@Override
+	public void stopSeenByPlayer(ServerPlayer player) {
+		ArchiveNameSync.untrack(player, this);
+		super.stopSeenByPlayer(player);
+	}
+
+	String archiveNameFor(ServerPlayer viewer) {
+		var key = definitionKey;
+		if (key == null || viewer.level() != level()) return ContainmentUiTranslationKeys.UNKNOWN;
+
+		var definition = LcRegistries.ABNORMALITY.getValue(key.identifier());
+		if (definition == null) return ContainmentUiTranslationKeys.UNKNOWN;
+
+		return ArchiveNameSync.name(definition, SpecimenArchives.unlocked(viewer, this, key.identifier()));
+	}
+
+	void sendArchiveName(ServerPlayer viewer, Component name) {
 		viewer.connection.send(new ClientboundSetEntityDataPacket(getId(),
 				List.of(SynchedEntityData.DataValue.create(ARCHIVE_NAME, name))));
 	}

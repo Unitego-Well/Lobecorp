@@ -85,6 +85,41 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: xvfb-run -a ./gradlew runData
 
-      - name: Build and verify the release JAR
+      - name: Test all modules, audit migration and build the release
         if: steps.changes.outputs.docs_only != 'true'
-        run: ./gradlew build
+        run: xvfb-run -a ./gradlew verifyModProjects build
+
+      - name: Verify module test results and packaged dependencies
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+          from xml.etree import ElementTree
+          from zipfile import ZipFile
+
+          # A fresh runner has one host release. Read module versions from the actual JARs.
+          release, = Path("build/libs").glob("lobecorp-*.jar")
+          with ZipFile(release) as jar:
+              host = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
+          required = {dep["modId"]: dep for dep in host["dependencies"]["lobecorp"]}
+          for name in ("SeedOfLight", "Containment", "EGO-Abnormalities", "EGO-Curios", "EGO-Equipment"):
+              root = Path("..") / name
+              suites = [ElementTree.parse(p).getroot() for p in (root / "build/test-results/test").glob("TEST-*.xml")]
+              executed = sum(int(s["tests"]) - int(s["skipped"]) for s in (suite.attrib for suite in suites))
+              if not executed:
+                  raise SystemExit(f"{name}: no executed tests")
+              archive, = (root / "build/libs").glob(f"{name}-*.jar")
+              with ZipFile(archive) as jar:
+                  mod, = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())["mods"]
+                  mod_id, version = mod["modId"], mod["version"]
+                  dep = required[mod_id]
+                  if (dep["type"], dep["side"], dep["versionRange"]) != ("required", "BOTH", f"[{version},0.2.0)"):
+                      raise SystemExit(f"{archive}: incompatible dependency in {release}: {dep}")
+                  resources = root / "src/main/resources"
+                  for folder in ("assets", "data"):
+                      for path in (resources / folder).rglob("*"):
+                          if path.is_file() and jar.read(path.relative_to(resources).as_posix()) != path.read_bytes():
+                              raise SystemExit(f"{archive}: resource mismatch: {path}")
+              print(f"{archive}: {executed} tests, {mod_id} {version} verified against {release}")
+          PY

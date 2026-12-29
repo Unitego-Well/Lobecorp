@@ -277,7 +277,7 @@ tasks.register("verifyModProjects") {
     dependsOn(tasks.named("compileJava"))
     if (availableProjects.containsAll(allProjects)) dependsOn(migrationChecks)
     for (build in gradle.includedBuilds) {
-        dependsOn(build.task(":classes"), build.task(":test"))
+        dependsOn(build.task(":jar"), build.task(":test"))
     }
 }
 

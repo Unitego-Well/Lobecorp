@@ -17,7 +17,7 @@
 - JDK 25、Minecraft 26.1.2、NeoForge 26.1.2.130。各项目分别执行 `./gradlew classes test`。独立运行入口为 `runClient` 和 `runServer`，运行目录互不共享。开发机上 Windows 命令使用 `./gradlew.bat`。
 - 四个业务项目唯一的内部生产依赖为 `org.unitego:SeedOfLight:0.1.9`，只导入 `org.unitego.seedoflight.api` 下的公共接口。异想体、装备、饰品使用 GeckoLib 5.5.3，装备与饰品另需 Curios 15.0.0。前置对 GeckoLib、Curios、Photon 和 LDLib2 均仅编译期引用；收容客户端需要 GeckoLib，专用服务端不加载模型。Gradle 在同级找不到前置源码时，需先发布前置到可访问的 Maven 仓库，例如本机的 `publishToMavenLocal`。尚未发布远程制品。
 - [复合构建](../../settings.gradle.kts)默认纳入已检出的同级工程。整合端在客户端和服务端均声明五个必需依赖，缺项时由 NeoForge 拒绝加载。缺少同级源码时需要提供相应制品。真正的隔离测试在各独立工程内运行。
-- `./gradlew verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 只调度本地已纳入复合构建的工程。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew runMigrationAudit runVerifyModExports`。
+- `./gradlew verifyModProjects test verifyGeneratedResources verifyBenchSelectionContracts` 校验独立测试、联合测试、旧工程 DataGen 输出及基准场景。`verifyModProjects` 调度已纳入复合构建的各分仓的 `jar` 和 `test`。五个同级仓库齐全时还执行 `runMigrationAudit` 和 `runVerifyModExports`，分别检查源码归属和历史资源，缺少同级检出时不执行这两项。单独复查可运行 `./gradlew runMigrationAudit runVerifyModExports`。
 - 获得游戏验证授权后，执行 `./tools/VerifyIndependentMods.ps1 -Suite Worlds -Offline`。仅此模式会启动独立无头世界，先测前置和收容，再测五模组。测试只验证当前格式的世界重载和组合联动，不提供旧世界导入入口。
 
 - `./tools/VerifyIndependentMods.ps1 -Suite Clients -Offline` 仅在获得客户端授权后运行。前置加收容、五模组各启动一次独立隐藏客户端。使用 `Containment` 的 `src/clientSmoke` 测试模组和原版测试世界入口，不加载旧宿主或用户存档。日志位于收容工程的 `build/client-smoke/<批次>-<组合>/game/logs`。默认 `All` 不包含 `Clients`、`Worlds`、`Photon`。

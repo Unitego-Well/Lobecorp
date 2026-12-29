@@ -10,6 +10,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.unitego.egoequipment.WeaponCatalog;
+import org.unitego.egoequipment.WeaponIntegration;
+import org.unitego.lobecorp.client.item.weapon.EgoWeaponRenderProvider;
 import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.api.LcDamageType;
 import org.unitego.lobecorp.world.entity.skill.effect.weapon.MagicBulletEffect;
@@ -845,6 +847,7 @@ public interface EgoWeaponItems {
 		bus.addListener((ModifyDefaultComponentsEvent event) -> BUILDERS.forEach((holder, builder) -> {
 			var item = holder.get();
 			BINDINGS.put(item, new Binding(item, builder.attach(event, item)));
+			WeaponIntegration.bind(item, weapon -> EgoWeaponRenderProvider.create(weapon));
 		}));
 	}
 }

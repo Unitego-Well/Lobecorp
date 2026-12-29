@@ -8,7 +8,6 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.player.Player;
-import org.unitego.lobecorp.Lobecorp;
 import org.unitego.lobecorp.client.particle.weapon.SolemnMuzzleParticles;
 import org.unitego.lobecorp.world.entity.skill.weapon.SolemnLamentSkill;
 import org.unitego.lobecorp.registry.client.item.EgoWeaponModelProperties;
@@ -38,25 +37,25 @@ public class EgoWeaponRenderer<T extends Item & GeoAnimatable> extends GeoItemRe
 	}
 
 	public static class WeaponModel<T extends Item & GeoAnimatable> extends GeoModel<T> {
-		private final String name;
+		private final Identifier name;
 
-		public WeaponModel(String id) {
+		public WeaponModel(Identifier id) {
 			name = id;
 		}
 
 		@Override
 		public Identifier getModelResource(GeoRenderState state) {
-			return Lobecorp.id("weapon/" + name);
+			return name.withPrefix("weapon/");
 		}
 
 		@Override
 		public Identifier getTextureResource(GeoRenderState state) {
-			return Lobecorp.id("geckolib/textures/weapon/" + name + ".png");
+			return name.withPrefix("geckolib/textures/weapon/").withSuffix(".png");
 		}
 
 		@Override
 		public Identifier getAnimationResource(T item) {
-			return Lobecorp.id("weapon/" + name);
+			return name.withPrefix("weapon/");
 		}
 	}
 }

@@ -1,11 +1,12 @@
 package org.unitego.lobecorp.client.item.weapon;
 
+import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.client.GeoRenderProvider;
 import com.geckolib.renderer.GeoItemRenderer;
 import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import org.unitego.lobecorp.world.item.equipment.weapon.EgoWeaponItem;
+import net.minecraft.world.item.Item;
 import org.unitego.lobecorp.registry.world.item.EgoWeaponItems;
 import org.unitego.lobecorp.world.item.equipment.weapon.SuspendedBellItem;
 
@@ -16,10 +17,10 @@ public class EgoWeaponRenderProvider implements GeoRenderProvider {
 		this.renderer = renderer;
 	}
 
-	public static GeoRenderProvider create(EgoWeaponItem item) {
-		var id = BuiltInRegistries.ITEM.getKey(item).getPath();
+	public static <T extends Item & GeoAnimatable> GeoRenderProvider create(Item item) {
+		var id = BuiltInRegistries.ITEM.getKey(item);
 		if (item == EgoWeaponItems.RED_EYES_TACHI.get()) {
-			return new EgoWeaponRenderProvider(new RedEyesTachiRenderer(id));
+			return new EgoWeaponRenderProvider(new RedEyesTachiRenderer<T>(id));
 		}
 		if (item instanceof SuspendedBellItem) {
 			return new EgoWeaponRenderProvider(new EgoWeaponRenderer<SuspendedBellItem>(new EgoWeaponRenderer.WeaponModel<>(id) {
@@ -29,7 +30,7 @@ public class EgoWeaponRenderProvider implements GeoRenderProvider {
 				}
 			}));
 		}
-		return new EgoWeaponRenderProvider(new EgoWeaponRenderer<EgoWeaponItem>(new EgoWeaponRenderer.WeaponModel<>(id)));
+		return new EgoWeaponRenderProvider(new EgoWeaponRenderer<T>(new EgoWeaponRenderer.WeaponModel<>(id)));
 	}
 
 	@Override

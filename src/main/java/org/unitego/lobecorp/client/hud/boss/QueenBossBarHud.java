@@ -1,6 +1,7 @@
 package org.unitego.lobecorp.client.hud.boss;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -13,6 +14,7 @@ import org.unitego.seedoflight.api.client.hud.TextHudRenderer;
 import org.unitego.lobecorp.world.entity.abnormalitie.the_queen_of_hatred.TheQueenOfHatred;
 
 import java.util.Comparator;
+import java.util.function.BiConsumer;
 
 /// 憎恶皇后的程序化占位顶部 Boss 血条，按三阶段切换配色、阶段指示格与副标题。
 @NullMarked
@@ -41,6 +43,7 @@ public final class QueenBossBarHud extends AbstractHud {
 
 	private int trackedEntityId = -1;
 	private float displayedTrailRatio = 1.0F;
+	@Nullable BiConsumer<GuiGraphicsExtractor, Runnable> overlay;
 
 	private QueenBossBarHud() {
 		setFitToScreen(true);
@@ -160,6 +163,15 @@ public final class QueenBossBarHud extends AbstractHud {
 		healthText.setText(Component.literal(String.format("%.0f / %.0f", boss.getHealth(), maxHealth)));
 		healthText.setColor(0xFFEBDCE6);
 		healthText.setPosition(centerX, barTop + BAR_HEIGHT + 2.0F);
+	}
+
+	@Override
+	protected void renderContent(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
+		if (overlay == null) {
+			super.renderContent(graphics, x, y, width, height);
+		} else {
+			overlay.accept(graphics, () -> super.renderContent(graphics, x, y, width, height));
+		}
 	}
 
 	private static @Nullable TheQueenOfHatred findNearestBoss() {

@@ -8,6 +8,16 @@
 - **Data 与兼容性**：生成声明、存档格式或共享接口变更时，按影响检查相关输出、旧数据或调用方。仅在授权范围内运行所需任务；不因普通 Java 改动重跑 Data。
 - **游戏与视觉**：默认限于静态检查或无需启动游戏的测试。启动游戏或无头游戏验证须用户明确要求。视觉效果由用户本人验收，可给出复现步骤；截图、预览按需求与授权选用。
 
+## LDLib2 Live UI Test
+
+先核对[依赖版本](../../gradle/libs.versions.toml)、实际运行包和[客户端配置](../../build.gradle.kts)。LDLib2 的 NeoForge `26.1.2.52` 和 `26.1.2.53` 包有 `UITestRunner`，但没有 `com.lowdragmc.lowdraglib2.uitest.live.LiveServer`。项目也未接入 Live 启动参数。当前不能靠运行中执行 `gradlew build` 更新已加载的类。依赖升级后先重新检查，见[上游实现](https://github.com/Low-Drag-MC/LDLib2/commit/d9b7d9202ef0391f2d590c4c95fb0d1f31a195bb)和[迭代说明](https://github.com/Low-Drag-MC/LDLib2/blob/1.21/uitest.md#iterating)。
+
+仅在运行包包含 Live 实现、Gradle 已转发对应参数且有已注册场景时，按本页的游戏验证和后台操作要求使用以下流程。
+
+1. 首次在后台执行 `./gradlew runClient -PldTestLive -PldTestHeadless`。核对本轮进程、工作目录和 `build/ldlib2-live/port`，用 `GET /` 确认服务就绪。
+2. 每次改动代码或资源后执行 `./gradlew classes`。成功后向该端口的 `POST /run` 提交表单 `scenarios=<场景名>`。保留客户端，检查返回的重载清单、最终状态和报告中的断言。
+3. 若返回 `restart_needed`，本轮没有执行场景。按 `reasons` 重启并重跑。修改 Mixin、静态初始化或注册信息时尤其要核对。结束时用 `POST /quit` 关闭本轮启动的实例。
+
 ## 日志与游戏控制
 - 核实日志所属场景与运行批次，优先读取相关时间段和因果链，证据不足时再扩展。不得用 Data 日志解释游戏运行问题。
 

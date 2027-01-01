@@ -18,5 +18,6 @@
 
 ## 专项操作
 
+- 反复调试 LDLib2 UI 时，先按 [Live UI Test](docs/standards/validation-and-testing.md#ldlib2-live-ui-test) 核对版本与启动参数，支持时复用后台客户端。
 - 大范围修改前按[流程与工作区](docs/standards/workflow-and-workspace.md)核对工作树并备份受影响的已提交和本地内容。任务接续及 DeepSeek-Harness 专项见[协作入口](docs/standards/collaboration/README.md)。
 - 裂缝基准遵循[性能对照与采样开销](docs/standards/validation-and-testing.md#rift-bench-性能对照与采样开销)。

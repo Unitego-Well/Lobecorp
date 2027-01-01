@@ -1028,8 +1028,8 @@ public class PhotonRuntimeFactory {
 			access.lobecorp$setLeaseSimMotionZ(0);
 			access.lobecorp$setLeaseTargetMotionScale(1);
 			access.lobecorp$setLeaseCachedSpawnFrame(null);
-			access.lobecorp$setLeaseCachedFrameEmitterToWorld(null);
-			access.lobecorp$setLeaseCachedFrameSimToWorld(null);
+			access.lobecorp$setLeaseCachedFrameEmitterToFx(null);
+			access.lobecorp$setLeaseCachedFrameSimToFx(null);
 			access.lobecorp$setLeaseActiveForceFields(List.of());
 			access.lobecorp$setLeaseExtractRenderer(null);
 			access.lobecorp$setLeaseTrailExtractRenderer(null);

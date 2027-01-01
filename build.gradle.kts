@@ -233,6 +233,7 @@ dependencies {
     implementation(libs.curios)
     implementation(libs.jeiapi)
     implementation(libs.jei)
+    runtimeOnly(libs.mezzconfig)
     implementation(libs.jade)
     // photon 依赖
     implementation(libs.ldlib2)
@@ -261,7 +262,7 @@ val migrationTools = sourceSets.create("migrationTools") {
     java.srcDir("tools")
     java.include("MigrationAudit.java", "ExportModResources.java", "VerifyModExports.java")
 }
-dependencies.add(migrationTools.implementationConfigurationName, "com.google.code.gson:gson:2.13.2")
+dependencies.add(migrationTools.implementationConfigurationName, "com.google.code.gson:gson:2.15.0")
 val migrationChecks = listOf("MigrationAudit", "VerifyModExports").map { entry ->
     tasks.register<JavaExec>("run$entry") {
         group = "verification"

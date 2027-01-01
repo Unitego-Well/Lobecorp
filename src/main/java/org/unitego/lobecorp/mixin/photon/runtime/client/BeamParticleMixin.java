@@ -14,7 +14,7 @@ public abstract class BeamParticleMixin {
 	@Shadow
 	protected BeamRuntime runtime;
 
-	@ModifyExpressionValue(method = "getRealEnd", at = @At(value = "INVOKE",
+	@ModifyExpressionValue(method = "realEnd", at = @At(value = "INVOKE",
 			target = "Lcom/lowdragmc/photon/client/gameobject/emitter/beam/BeamConfig;getEnd()Lorg/joml/Vector3f;"))
 	private Vector3f lobecorp$overrideLength(Vector3f original) {
 		return ((PhotonBeamLengthAccess) this.runtime).lobecorp$getBeamEnd(original);

@@ -29,11 +29,11 @@ public interface ParticleEmitterLeaseAccessor {
 	@Accessor("cachedSpawnFrame")
 	void lobecorp$setLeaseCachedSpawnFrame(@Nullable SpawnFrame value);
 
-	@Accessor("cachedFrameEmitterToWorld")
-	void lobecorp$setLeaseCachedFrameEmitterToWorld(@Nullable Matrix4f value);
+	@Accessor("cachedFrameEmitterToFx")
+	void lobecorp$setLeaseCachedFrameEmitterToFx(@Nullable Matrix4f value);
 
-	@Accessor("cachedFrameSimToWorld")
-	void lobecorp$setLeaseCachedFrameSimToWorld(@Nullable Matrix4f value);
+	@Accessor("cachedFrameSimToFx")
+	void lobecorp$setLeaseCachedFrameSimToFx(@Nullable Matrix4f value);
 
 	@Accessor("activeForceFields")
 	void lobecorp$setLeaseActiveForceFields(List<ForceFieldObject> value);

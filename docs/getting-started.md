@@ -7,7 +7,7 @@
 | 项目 | 当前值 |
 |---|---|
 | Mod ID | `lobecorp` |
-| 版本 | `0.0.3` |
+| 版本 | 以 [gradle.properties](../gradle.properties) 的 `mod_version` 为准，`-0.dev.N` 表示目标版本的第 N 次内部开发迭代 |
 | Minecraft | `26.1.2` |
 | NeoForge | `26.1.2.130` |
 | Java | `25` |

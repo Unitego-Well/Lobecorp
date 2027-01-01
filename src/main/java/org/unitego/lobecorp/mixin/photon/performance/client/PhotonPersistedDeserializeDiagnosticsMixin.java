@@ -17,64 +17,64 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil;
 import org.unitego.lobecorp.util.photon.performance.PhotonFXLoadDiagnosticsUtil.Stage;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Map;
 import java.util.function.Consumer;
 
 @Mixin(value = PersistedParser.class)
 public abstract class PhotonPersistedDeserializeDiagnosticsMixin {
 	@WrapMethod(method = "deserializeInternal")
-	private static <T> void lobecorp$class(boolean root, MapLike<T> map, DynamicOps<T> op,
-	                                       Map<String, Method> setters, Class<?> clazz, Object object, HolderLookup.Provider provider, Operation<Void> original) {
+	private static <T> void lobecorp$class(MapLike<T> map, DynamicOps<T> op,
+	                                       Class<?> clazz, Object object, HolderLookup.Provider provider, Operation<Void> original) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
-			original.call(root, map, op, setters, clazz, object, provider);
+			original.call(map, op, clazz, object, provider);
 			return;
 		}
 
 		var scope = PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.CLASS_DESERIALIZE,
-				clazz == null ? "null" : clazz.getName(), "", root);
-		PhotonFXLoadDiagnosticsUtil.call(scope, original, root, map, op, setters, clazz, object, provider);
+				clazz == null ? "null" : clazz.getName(), "", true);
+		PhotonFXLoadDiagnosticsUtil.call(scope, original, map, op, clazz, object, provider);
 	}
 
-	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE",
-			target = "Ljava/lang/Class;getDeclaredMethods()[Ljava/lang/reflect/Method;"))
-	private static Method[] lobecorp$methods(Class<?> clazz, Operation<Method[]> original) {
+	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE", ordinal = 0,
+			target = "Ljava/lang/ClassValue;get(Ljava/lang/Class;)Ljava/lang/Object;"))
+	private static Object lobecorp$setters(ClassValue<?> cache, Class<?> clazz, Operation<Object> original) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
-			return original.call(clazz);
+			return original.call(cache, clazz);
 		}
 
 		return PhotonFXLoadDiagnosticsUtil.call(
-				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.DECLARED_METHODS, clazz.getName(), ""), original, clazz);
+				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.SETTER_METADATA, clazz.getName(), ""), original, cache, clazz);
 	}
 
-	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE",
-			target = "Ljava/lang/Class;getDeclaredFields()[Ljava/lang/reflect/Field;"))
-	private static Field[] lobecorp$fields(Class<?> clazz, Operation<Field[]> original) {
+	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE", ordinal = 1,
+			target = "Ljava/lang/ClassValue;get(Ljava/lang/Class;)Ljava/lang/Object;"))
+	private static Object lobecorp$fields(ClassValue<?> cache, Class<?> clazz, Operation<Object> original) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
-			return original.call(clazz);
+			return original.call(cache, clazz);
 		}
 
 		return PhotonFXLoadDiagnosticsUtil.call(
-				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.DECLARED_FIELDS, clazz.getName(), ""), original, clazz);
+				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.FIELD_METADATA, clazz.getName(), ""), original, cache, clazz);
 	}
 
 	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/lowdraglib2/syncdata/ManagedFieldUtils;createKey(Ljava/lang/reflect/Field;)Lcom/lowdragmc/lowdraglib2/syncdata/field/ManagedKey;"))
-	private static ManagedKey lobecorp$key(Field field, Operation<ManagedKey> original) {
+			target = "Lcom/lowdragmc/lowdraglib2/utils/PersistedParser$PersistedField;managedKey()Lcom/lowdragmc/lowdraglib2/syncdata/field/ManagedKey;"))
+	private static ManagedKey lobecorp$key(@Coerce Object persisted, Operation<ManagedKey> original, @Local(name = "field") Field field) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
-			return original.call(field);
+			return original.call(persisted);
 		}
 
 		return PhotonFXLoadDiagnosticsUtil.call(
-				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.FIELD_KEY, field.getDeclaringClass().getName(), field.getName()), original, field);
+				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.FIELD_KEY, field.getDeclaringClass().getName(), field.getName()), original, persisted);
 	}
 
 	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE",
-			target = "Lcom/lowdragmc/lowdraglib2/syncdata/field/ManagedKey;createRef(Ljava/lang/Object;)Lcom/lowdragmc/lowdraglib2/syncdata/ref/IRef;"))
+			target = "Lcom/lowdragmc/lowdraglib2/syncdata/field/ManagedKey;createUntrackedRef(Ljava/lang/Object;)Lcom/lowdragmc/lowdraglib2/syncdata/ref/IRef;"))
 	private static IRef<?> lobecorp$ref(ManagedKey key, Object instance, Operation<IRef<?>> original, @Local(name = "field") Field field) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
 			return original.call(key, instance);
@@ -107,7 +107,7 @@ public abstract class PhotonPersistedDeserializeDiagnosticsMixin {
 				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.FIELD_READ, field.getDeclaringClass().getName(), field.getName()), original, field, obj);
 	}
 
-	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE",
+	@WrapOperation(method = "callSetter", at = @At(value = "INVOKE",
 			target = "Ljava/lang/reflect/Method;invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;"))
 	private static Object lobecorp$setter(Method setter, Object obj, Object[] args, Operation<Object> original, @Local(name = "field") Field field) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
@@ -177,17 +177,18 @@ public abstract class PhotonPersistedDeserializeDiagnosticsMixin {
 				PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.SUB_CONFIG, field.getDeclaringClass().getName(), field.getName()), original, result, consumer);
 	}
 
-	@WrapOperation(method = "deserializeInternal", at = @At(value = "INVOKE", ordinal = 1,
-			target = "Lcom/lowdragmc/lowdraglib2/utils/PersistedParser;deserializeInternal(ZLcom/mojang/serialization/MapLike;Lcom/mojang/serialization/DynamicOps;Ljava/util/Map;Ljava/lang/Class;Ljava/lang/Object;Lnet/minecraft/core/HolderLookup$Provider;)V"))
-	private static <T> void lobecorp$subFlat(boolean root, MapLike<T> map, DynamicOps<T> op,
-	                                         Map<String, Method> setters, Class<?> clazz, Object object, HolderLookup.Provider provider,
+	// 子映射的递归在 ifSuccess 的 lambda 内。方法体唯一的直接递归复用当前 map，只统计扁平字段。
+	@WrapOperation(method = "deserializeInternal", require = 1, allow = 1, at = @At(value = "INVOKE",
+			target = "Lcom/lowdragmc/lowdraglib2/utils/PersistedParser;deserializeInternal(Lcom/mojang/serialization/MapLike;Lcom/mojang/serialization/DynamicOps;Ljava/lang/Class;Ljava/lang/Object;Lnet/minecraft/core/HolderLookup$Provider;)V"))
+	private static <T> void lobecorp$subFlat(MapLike<T> map, DynamicOps<T> op,
+	                                         Class<?> clazz, Object object, HolderLookup.Provider provider,
 	                                         Operation<Void> original, @Local(name = "field") Field field) {
 		if (PhotonFXLoadDiagnosticsUtil.skipDetails()) {
-			original.call(root, map, op, setters, clazz, object, provider);
+			original.call(map, op, clazz, object, provider);
 			return;
 		}
 
 		var scope = PhotonFXLoadDiagnosticsUtil.beginDetail(Stage.SUB_CONFIG, field.getDeclaringClass().getName(), field.getName());
-		PhotonFXLoadDiagnosticsUtil.call(scope, original, root, map, op, setters, clazz, object, provider);
+		PhotonFXLoadDiagnosticsUtil.call(scope, original, map, op, clazz, object, provider);
 	}
 }

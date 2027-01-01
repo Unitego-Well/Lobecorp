@@ -296,7 +296,7 @@ public class PhotonFXLoadDiagnosticsUtilTest {
 		factory.returned("created");
 		factory.finish(3);
 		for (int i = 0; i < 2; i++) {
-			var read = ledger.begin(Stage.DECLARED_FIELDS, null, false, 4 + i * 10L, 3 + i);
+			var read = ledger.begin(Stage.FIELD_METADATA, null, false, 4 + i * 10L, 3 + i);
 			read.describe("Config", "", true);
 			if (i == 0) {
 				read.succeeded();
@@ -309,7 +309,7 @@ public class PhotonFXLoadDiagnosticsUtilTest {
 		var json = capture.finish();
 		for (var element : json.getAsJsonArray("aggregates")) {
 			var row = element.getAsJsonObject();
-			if (row.get("stage").getAsString().equals("DECLARED_FIELDS")) {
+			if (row.get("stage").getAsString().equals("FIELD_METADATA")) {
 				assertEquals(2, row.get("count").getAsLong());
 				assertEquals(12, row.get("inclusiveNs").getAsLong());
 				assertEquals(7, row.get("maxNs").getAsLong());

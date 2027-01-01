@@ -338,8 +338,8 @@ public class PhotonStatePlanUtil {
 
 	private static MethodHandle nativeSerializer() {
 		try {
-			var method = PersistedParser.class.getDeclaredMethod("serializeInternal", boolean.class,
-					RecordBuilder.class, DynamicOps.class, Map.class, Class.class, Object.class, HolderLookup.Provider.class);
+			var method = PersistedParser.class.getDeclaredMethod("serializeInternal",
+					RecordBuilder.class, DynamicOps.class, Class.class, Object.class, HolderLookup.Provider.class);
 			method.setAccessible(true);
 			return MethodHandles.lookup().unreflect(method);
 		} catch (ReflectiveOperationException exception) {
@@ -359,8 +359,7 @@ public class PhotonStatePlanUtil {
 
 		var builder = NbtOps.INSTANCE.mapBuilder();
 		try {
-			serializer.invoke(true, builder, NbtOps.INSTANCE, new HashMap<String, Method>(),
-					declaredType, source, provider);
+			serializer.invoke(builder, NbtOps.INSTANCE, declaredType, source, provider);
 			return ((CompoundTag) builder.build(NbtOps.INSTANCE.empty()).getOrThrow()).copy();
 		} catch (RuntimeException | Error exception) {
 			throw exception;
@@ -556,7 +555,7 @@ public class PhotonStatePlanUtil {
 	private static MethodHandle nativeParser() {
 		try {
 			var method = PersistedParser.class.getDeclaredMethod("deserializeInternal",
-					boolean.class, MapLike.class, DynamicOps.class, Map.class, Class.class,
+					MapLike.class, DynamicOps.class, Class.class,
 					Object.class, HolderLookup.Provider.class);
 			method.setAccessible(true);
 			return MethodHandles.lookup().unreflect(method);
@@ -574,8 +573,8 @@ public class PhotonStatePlanUtil {
 		} else {
 			try {
 				// 原生子组遍历声明类型，不能改用公开入口重新遍历目标的派生类型。
-				parser.invoke(true, NbtOps.INSTANCE.getMap(tag).getOrThrow(), NbtOps.INSTANCE,
-						new HashMap<String, Method>(), declaredType, target, provider);
+				parser.invoke(NbtOps.INSTANCE.getMap(tag).getOrThrow(), NbtOps.INSTANCE,
+						declaredType, target, provider);
 			} catch (RuntimeException | Error exception) {
 				throw exception;
 			} catch (Throwable exception) {

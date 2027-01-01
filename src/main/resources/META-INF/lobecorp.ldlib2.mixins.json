@@ -31,7 +31,6 @@
 		"photon.performance.client.PhotonPersistedDeserializeDiagnosticsMixin",
 		"photon.material.client.ResourceMixin",
 		"photon.material.client.ResourceInstanceMixin",
-		"photon.performance.client.PhotonPersistedMetadataMixin",
 		"photon.profile.client.ModularUIMixin",
 		"photon.editor.client.ResourceProviderContainerMixin",
 		"photon.editor.client.AssetBrowserMixin"

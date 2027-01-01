@@ -165,4 +165,4 @@ Rendering 属于光之种 Lib，不单独建立 Mod、仓库或业务依赖。�
 
 `PlayerClips` 与 `PlayerPoses` 分别负责左右手采样和模型映射。装备以栈身份、物理手、开始时间和攻速同步动作。服务端按原始骨架上的持物挂点计算轨迹，拟态和杖击每个窗口分别最多取五点、四点，复用同一 `HitboxSweep` 查询候选目标。推击仍走短距分支。`FirstPersonHands` 在第一人称动画期间用独立玩家模型提交手臂与物品，地图跟随实际握持手，瞄准镜保留原版。背饰按当前渲染快照提交一次，未播放手部动作时由原版绘制手和物品。
 
-[切割体](../systems/client/sdf-volumes.md#独立光之种接口)可由外部渲染器接管。未接管时按资源包特效、基础轮廓的顺序回退。`./tools/VerifyIndependentMods.ps1 -Suite Photon -Offline` 使用独立隐藏客户端验证 Photon 26.1.2.12、LDLib2 26.1.2.49 和 KilaGraph 26.1.0.18 的原生特效入口。[独立群体管线](../systems/encounters/horde-rendering-implementation.md#独立光之种接口)支持原生 GPU 批量绘制。旧编辑器、命名时间轴和 Iris 专用路径不在这一接口内。保留旧项目，独立运行和旧项目联合运行分别验证。
+[切割体](../systems/client/sdf-volumes.md#独立光之种接口)可由外部渲染器接管。未接管时按资源包特效、基础轮廓的顺序回退。`./tools/VerifyIndependentMods.ps1 -Suite Photon -Offline` 使用独立隐藏客户端验证 Photon 26.1.2.14、LDLib2 26.1.2.53 和 KilaGraph 26.1.0.20 的原生特效入口。[独立群体管线](../systems/encounters/horde-rendering-implementation.md#独立光之种接口)支持原生 GPU 批量绘制。旧编辑器、命名时间轴和 Iris 专用路径不在这一接口内。保留旧项目，独立运行和旧项目联合运行分别验证。

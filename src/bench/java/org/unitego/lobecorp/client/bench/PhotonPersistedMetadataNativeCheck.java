@@ -15,7 +15,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.NotNull;
-import org.unitego.lobecorp.util.photon.performance.PhotonPersistedMetadataUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,18 +61,12 @@ public class PhotonPersistedMetadataNativeCheck {
 			equal(List.of(11, 22, 33, 7, 44, 55, 66), values(state.first));
 			return values(state.first).toString();
 		});
-		runCase("mixin_cache_after_decode", "methods and fields already cached for Child, Parent, Nested, Flat; loader never called", () -> {
+		runCase("native_warm_decode", "repeated decode preserves field values and callback order", () -> {
 			requireDecoded(state);
-			for (var type : List.of(Child.class, Parent.class, Nested.class, Flat.class)) {
-				// 只查询原生 decode 已经触达的槽；不预填缓存、不改写借用数组。
-				PhotonPersistedMetadataUtil.declaredMethods(type, _ -> {
-					throw new AssertionError("native_decode_did_not_cache_methods:" + type.getName());
-				});
-				PhotonPersistedMetadataUtil.declaredFields(type, _ -> {
-					throw new AssertionError("native_decode_did_not_cache_fields:" + type.getName());
-				});
-			}
-			return "all eight cache slots hit";
+			var warm = state.codec.parse(NbtOps.INSTANCE, state.input).getOrThrow();
+			equal(values(state.first), values(warm));
+			equal(state.first.events, warm.events);
+			return warm.events.toString();
 		});
 		runCase("hidden_slots_and_child_setter", "child setter called twice, parent restored before child, parent setter never called", () -> {
 			requireDecoded(state);
@@ -137,26 +130,28 @@ public class PhotonPersistedMetadataNativeCheck {
 			equal(List.of(11, 22, 33, 7, 44, 55, 66), values(restored));
 			return values(restored).toString();
 		});
-		runCase("mixin_cache_after_encode_first", "encode populates both metadata slots before any decode of this type", () -> {
-			var first = new EncodeFirst();
-			first.value = 73;
-			var tag = PersistedParser.serialize(NbtOps.INSTANCE, first, Platform.getFrozenRegistry()).getOrThrow();
-			var expected = new CompoundTag();
-			expected.putInt("value", 73);
-			equal(expected, tag);
-			PhotonPersistedMetadataUtil.declaredMethods(EncodeFirst.class, _ -> {
-				throw new AssertionError("native_encode_did_not_cache_methods");
-			});
-			PhotonPersistedMetadataUtil.declaredFields(EncodeFirst.class, _ -> {
-				throw new AssertionError("native_encode_did_not_cache_fields");
-			});
-			return "encode-first metadata slots hit; tag=" + tag;
-		});
+		runCase("native_encode_first", "warm encode reads the latest value and keeps the first tag independent", PhotonPersistedMetadataNativeCheck::verifyWarmEncode);
 		runCase("original_tag_unchanged", "original input including ignored key remains exactly equal after all native operations", () -> {
 			Objects.requireNonNull(state.original, "input case unavailable");
 			equal(state.original, state.input);
 			return state.input.toString();
 		});
+	}
+
+	private static String verifyWarmEncode() {
+		var first = new EncodeFirst();
+		first.value = 73;
+		var tag = PersistedParser.serialize(NbtOps.INSTANCE, first, Platform.getFrozenRegistry()).getOrThrow();
+		var expected = new CompoundTag();
+		expected.putInt("value", 73);
+		equal(expected, tag);
+		first.value = 91;
+		var warm = PersistedParser.serialize(NbtOps.INSTANCE, first, Platform.getFrozenRegistry()).getOrThrow();
+		var updated = new CompoundTag();
+		updated.putInt("value", 91);
+		equal(updated, warm);
+		equal(expected, tag);
+		return "first=" + tag + ", warm=" + warm;
 	}
 
 	private void runCase(String name, String expected, CaseBody body) {

@@ -2,6 +2,14 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2027-01-02 LDLib2 26.1.2.53 与五个独立模块
+
+- 解决此前 `.53` 的启动失败。运行时使用 LDLib2 原生 `ClassValue`，移除旧的反射缓存 Mixin，旧缓存工具仅供测试和微基准使用。状态复制按 `.53` 的声明类型调用子组编解码，保留构造器创建的嵌套对象。
+- 诊断开关开启时，分别记录字段表和 setter 表读取、字段键和引用创建、回调及子配置。工厂计时包装 `createCodec` 的构造器参数，避免依赖匿名类编号。普通子映射经 `ifSuccess` 进入，扁平字段只匹配方法体中的唯一直接递归。
+- 新解析器对照测试使用同一组输入和各自独立的原生缓存。冷对照在编码读取前清除条目，计量包括清除成本。暖缓存组未重复枚举字段和方法，两组往返结果相同。该结果仅适用于测试样本。
+- SeedOfLight、Containment、EGO-Abnormalities、EGO-Curios、EGO-Equipment 统一使用 Gradle `9.9.4`、ModDevGradle `2.0.152`、NeoForge `26.1.2.132` 和 Minecraft `26.1.2`。各自使用的 Photon、LDLib2、KilaGraph 和 Curios 依赖分别对齐 `26.1.2.14`、`26.1.2.53`、`26.1.0.20`、`15.0.1+26.1.2`。[CI](../../.github/workflows/build.yml) 固定五个模块的提交，发布主仓库前先发布对应模块提交。
+- 主项目 746 项、独立模块 680 项测试通过。后台客户端开启 `lobecorp.photon.diag.cast` 播放时空裂缝，日志记录新诊断阶段，已检查俯视与斜视帧。独立隐藏客户端验证原生特效播放和缺失资源回退。此版本仍不包含 [Live UI Test](../standards/validation-and-testing.md#ldlib2-live-ui-test)。
+
 ## 2027-01-02 Minecraft MCP 0.4.0 与 Photon MCP 1.0.0
 
 通用游戏桥与 [Photon 桥](../tooling/minecraft-mcp/minecraft-mcp-artifacts.md)分开启动，后者通过 `MC_MCP_PORT` 访问 Lobecorp 的特效扩展。迁移 Gradle 探针与命名动画集成测试。后台客户端实测通用桥发现 51 个工具并返回 `pong`，Photon 桥发现 28 个工具，`effect_capabilities` 与 `effect_state` 返回成功。未通过 MCP 执行写入。

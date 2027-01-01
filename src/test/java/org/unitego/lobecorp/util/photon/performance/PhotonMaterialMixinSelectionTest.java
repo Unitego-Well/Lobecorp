@@ -49,10 +49,13 @@ public class PhotonMaterialMixinSelectionTest {
 	}
 
 	@Test
-	public void productionMetadataRemainsInstalledWithoutMaterialDiagnostics() {
-		var plugin = new PhotonMixinPlugin();
-		assertTrue(plugin.shouldApplyMixin("unused",
-				"org.unitego.lobecorp.mixin.photon.performance.client.PhotonPersistedMetadataMixin"));
+	public void productionUsesNativeMetadataWithoutReflectionWrappers() throws IOException {
+		try (var input = getClass().getResourceAsStream("/META-INF/lobecorp.ldlib2.mixins.json")) {
+			var config = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
+			var client = config.getAsJsonArray("client").toString();
+			assertFalse(client.contains("PhotonPersistedMetadataMixin"));
+			assertTrue(client.contains("PhotonPersistedDeserializeDiagnosticsMixin"));
+		}
 	}
 
 	@Test

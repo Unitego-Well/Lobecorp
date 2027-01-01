@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/// 仅保存当前声明类的反射数组；借给原 parser 使用，调用方不得改写数组内容或顺序。
+/// 旧版反射数组缓存，仅供微基准和单元测试对照。正式运行使用 LDLib2 原生元数据。
 public class PhotonPersistedMetadataUtil {
 	private static final ClassValue<Cell<Method[]>> METHODS = new ClassValue<>() {
 		@Override

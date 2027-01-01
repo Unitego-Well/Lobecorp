@@ -278,8 +278,8 @@ public class PhotonPersistedMetadataBenchmark {
 		result.put("jvmArguments", runtime.getInputArguments());
 		result.put("os", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
 		result.put("seedClasses", SEEDS);
-		result.put("compileTimeLockedVersions", Map.of("minecraft", "26.1.2", "neoforge", "26.1.2.100",
-				"photon", "26.1.2.3", "ldlib2", "26.1.2.42"));
+		result.put("compileTimeLockedVersions", Map.of("minecraft", "26.1.2", "neoforge", "26.1.2.132",
+				"photon", "26.1.2.14", "ldlib2", "26.1.2.53"));
 		result.put("versionScope", "锁定版本取自实现时 gradle/libs.versions.toml；实际运行来源见 inputs 的版本、codeSource 和 SHA");
 		result.put("inputPolicy", "固定 seed，按出现顺序加入各父类，Class 身份去重；父类独立，不合并 metadata");
 		var inputs = new ArrayList<Map<String, Object>>();

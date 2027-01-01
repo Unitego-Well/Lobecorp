@@ -8,7 +8,6 @@ import com.lowdragmc.lowdraglib2.syncdata.accessor.direct.PrimitiveAccessor;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.SkipPersistedValue;
 import com.lowdragmc.lowdraglib2.utils.PersistedParser;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
@@ -19,12 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
-import org.objectweb.asm.*;
-import org.objectweb.asm.commons.ClassRemapper;
-import org.objectweb.asm.commons.SimpleRemapper;
 
-import java.io.IOException;
-import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -33,10 +27,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/// 使用依赖中真实 parser 对照，仅替换编码和解码的四处枚举指令，不重写原生算法。
+/// 对照真实 LDLib2 解析器，检查继承、回调和 ClassValue 冷热路径。
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class PhotonPersistedMetadataRegressionTest {
-	private static final int[][] RAW_ENUMERATIONS = new int[2][2];
+	private static int methodScans;
+	private static int fieldScans;
 	private static Method cachedDeserialize;
 	private static Method cachedSerialize;
 	private static Method nativeDeserialize;
@@ -48,8 +43,8 @@ public class PhotonPersistedMetadataRegressionTest {
 			AccessorRegistries.registerAccessor(PrimitiveAccessor.of(Codec.INT, ByteBufCodecs.INT, int.class, Integer.class), -1);
 		}
 
-		var parser = new ParserProbe(true).define();
-		var nativeParser = new ParserProbe(false).define();
+		var parser = PersistedParserProbe.define(PhotonPersistedMetadataRegressionTest.class, false);
+		var nativeParser = PersistedParserProbe.define(PhotonPersistedMetadataRegressionTest.class, true);
 		cachedSerialize = parser.getMethod("serialize", DynamicOps.class, Object.class, HolderLookup.Provider.class);
 		nativeSerialize = nativeParser.getMethod("serialize", DynamicOps.class, Object.class, HolderLookup.Provider.class);
 		nativeDeserialize = nativeParser.getMethod("deserialize", DynamicOps.class, Object.class, Object.class, HolderLookup.Provider.class);
@@ -184,24 +179,20 @@ public class PhotonPersistedMetadataRegressionTest {
 	@Test
 	@Order(0)
 	public void nativeEnumerationCountsCoverColdWarmEncodeDecodeAndSharedCache() throws Throwable {
-		assertEnumerationCounts(nativeSerialize, new EncodeCountFixture(), 0, 1);
-		assertEnumerationCounts(nativeSerialize, new EncodeCountFixture(), 0, 1);
-		assertEnumerationCounts(cachedSerialize, new EncodeCountFixture(), 0, 1);
-		assertEnumerationCounts(cachedSerialize, new EncodeCountFixture(), 0, 0);
-		assertEnumerationCounts(nativeDeserialize, new DecodeCountFixture(), 1, 1);
-		assertEnumerationCounts(nativeDeserialize, new DecodeCountFixture(), 1, 1);
-		assertEnumerationCounts(cachedDeserialize, new DecodeCountFixture(), 1, 1);
-		assertEnumerationCounts(cachedDeserialize, new DecodeCountFixture(), 1, 0);
-		assertEnumerationCounts(cachedDeserialize, new EncodeCountFixture(), 1, 0);
-		assertEnumerationCounts(cachedSerialize, new DecodeCountFixture(), 0, 0);
+		assertEnumerationCounts(nativeSerialize, new EncodeCountFixture(), 0, 1, 1);
+		assertEnumerationCounts(nativeSerialize, new EncodeCountFixture(), 0, 1, 1);
+		assertEnumerationCounts(cachedSerialize, new EncodeCountFixture(), 0, 1, 1);
+		assertEnumerationCounts(cachedSerialize, new EncodeCountFixture(), 0, 0, 0);
+		assertEnumerationCounts(cachedDeserialize, new DecodeCountFixture(), 1, 1, 1);
+		assertEnumerationCounts(cachedDeserialize, new DecodeCountFixture(), 1, 0, 0);
+		// 字段表双向共享，编码跳过条件与解码 setter 分别按需建立。
+		assertEnumerationCounts(cachedDeserialize, new EncodeCountFixture(), 1, 1, 0);
+		assertEnumerationCounts(cachedSerialize, new DecodeCountFixture(), 0, 1, 0);
 	}
 
-	private static void assertEnumerationCounts(Method parser, Object fixture, int direction, int expected) throws Throwable {
-		for (var counts : RAW_ENUMERATIONS) {
-			counts[0] = 0;
-			counts[1] = 0;
-		}
-
+	private static void assertEnumerationCounts(Method parser, Object fixture, int direction, int methods, int fields) throws Throwable {
+		methodScans = 0;
+		fieldScans = 0;
 		if (direction == 0) {
 			var encoded = (DataResult<?>) invokeParser(parser, NbtOps.INSTANCE, fixture, null);
 			var expectedPayload = new CompoundTag();
@@ -225,10 +216,8 @@ public class PhotonPersistedMetadataRegressionTest {
 			assertEquals(17, restored);
 		}
 
-		for (var entry = 0; entry < 2; entry++) {
-			assertEquals(expected, RAW_ENUMERATIONS[direction][entry], parser + " enumeration " + entry);
-			assertEquals(0, RAW_ENUMERATIONS[1 - direction][entry], "other entry must remain idle");
-		}
+		assertEquals(methods, methodScans, "method scans");
+		assertEquals(fields, fieldScans, "field scans");
 	}
 
 	@Test
@@ -281,132 +270,25 @@ public class PhotonPersistedMetadataRegressionTest {
 	}
 
 	@Test
-	public void productionWrapOperationsCoverBothParserEntriesAtOrder900() throws IOException {
-		var path = "/org/unitego/lobecorp/mixin/photon/performance/client/PhotonPersistedMetadataMixin.class";
-		try (var input = PhotonPersistedMetadataRegressionTest.class.getResourceAsStream(path)) {
-			if (input == null) {
-				throw new IOException("缺少生产 Mixin 字节码: " + path);
-			}
+	public void coldEncodeAndNativeDecodeRoundTrip() throws Throwable {
+		var encoded = (DataResult<?>) invokeParser(nativeSerialize, NbtOps.INSTANCE, new EncodeCountFixture(), null);
+		var decoded = new DecodeCountFixture();
+		decoded.value = 0;
+		invokeParser(nativeDeserialize, NbtOps.INSTANCE, encoded.getOrThrow(), decoded, null);
+		assertEquals(17, decoded.value);
+	}
 
-			var targets = new ArrayList<String>();
-			var delegates = new ArrayList<String>();
-			new ClassReader(input).accept(new ClassVisitor(Opcodes.ASM9) {
-				@Override
-				public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-					return new MethodVisitor(Opcodes.ASM9) {
-						@Override
-						public void visitMethodInsn(int opcode, String owner, String called, String signature, boolean isInterface) {
-							if (name.equals("lobecorp$cachedDeclaredMethods") || name.equals("lobecorp$cachedDeclaredFields")) {
-								assertEquals(Opcodes.INVOKESTATIC, opcode);
-								assertEquals(Type.getInternalName(PhotonPersistedMetadataUtil.class), owner);
-								delegates.add(name + ":" + called + signature);
-							}
-						}
-
-						@Override
-						public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-							if (!descriptor.equals("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;")) {
-								return null;
-							}
-
-							return new AnnotationVisitor(Opcodes.ASM9) {
-								private final List<String> entries = new ArrayList<>();
-								private int order;
-								private String target;
-
-								@Override
-								public void visit(String name, Object value) {
-									if (name.equals("order")) {
-										order = (Integer) value;
-									}
-								}
-
-								@Override
-								public AnnotationVisitor visitArray(String name) {
-									return switch (name) {
-										case "method" -> new AnnotationVisitor(Opcodes.ASM9) {
-											@Override
-											public void visit(String name, Object value) {
-												entries.add((String) value);
-											}
-										};
-										case "at" -> new AnnotationVisitor(Opcodes.ASM9) {
-											@Override
-											public AnnotationVisitor visitAnnotation(String name, String descriptor) {
-												return new AnnotationVisitor(Opcodes.ASM9) {
-													@Override
-													public void visit(String name, Object value) {
-														if (name.equals("target")) {
-															target = (String) value;
-														}
-													}
-												};
-											}
-										};
-										default -> null;
-									};
-								}
-
-								@Override
-								public void visitEnd() {
-									assertEquals(List.of("serializeInternal", "deserializeInternal"), entries);
-									assertEquals(900, order);
-									var expectedTarget = switch (name) {
-										case "lobecorp$cachedDeclaredMethods" ->
-												"Ljava/lang/Class;getDeclaredMethods()[Ljava/lang/reflect/Method;";
-										case "lobecorp$cachedDeclaredFields" ->
-												"Ljava/lang/Class;getDeclaredFields()[Ljava/lang/reflect/Field;";
-										default -> throw new AssertionError("unexpected production handler: " + name);
-									};
-									assertEquals(expectedTarget, target);
-									targets.add(target);
-								}
-							};
-						}
-					};
-				}
-			}, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-			assertEquals(List.of("Ljava/lang/Class;getDeclaredMethods()[Ljava/lang/reflect/Method;",
-					"Ljava/lang/Class;getDeclaredFields()[Ljava/lang/reflect/Field;"), targets);
-			var arguments = "(Ljava/lang/Class;" + Type.getDescriptor(Operation.class) + ")";
-			assertEquals(List.of("lobecorp$cachedDeclaredMethods:declaredMethods" + arguments + Type.getDescriptor(Method[].class),
-					"lobecorp$cachedDeclaredFields:declaredFields" + arguments + Type.getDescriptor(Field[].class)), delegates);
+	public static Method[] rawMethods(Class<?> type) {
+		if (type == EncodeCountFixture.class || type == DecodeCountFixture.class) {
+			methodScans++;
 		}
-	}
-
-	public static Method[] encodeMethods(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredMethods(type, args -> rawEncodeMethods((Class<?>) args[0]));
-	}
-
-	public static Field[] encodeFields(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredFields(type, args -> rawEncodeFields((Class<?>) args[0]));
-	}
-
-	public static Method[] decodeMethods(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredMethods(type, args -> rawDecodeMethods((Class<?>) args[0]));
-	}
-
-	public static Field[] decodeFields(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredFields(type, args -> rawDecodeFields((Class<?>) args[0]));
-	}
-
-	public static Method[] rawEncodeMethods(Class<?> type) {
-		RAW_ENUMERATIONS[0][0]++;
 		return type.getDeclaredMethods();
 	}
 
-	public static Field[] rawEncodeFields(Class<?> type) {
-		RAW_ENUMERATIONS[0][1]++;
-		return type.getDeclaredFields();
-	}
-
-	public static Method[] rawDecodeMethods(Class<?> type) {
-		RAW_ENUMERATIONS[1][0]++;
-		return type.getDeclaredMethods();
-	}
-
-	public static Field[] rawDecodeFields(Class<?> type) {
-		RAW_ENUMERATIONS[1][1]++;
+	public static Field[] rawFields(Class<?> type) {
+		if (type == EncodeCountFixture.class || type == DecodeCountFixture.class) {
+			fieldScans++;
+		}
 		return type.getDeclaredFields();
 	}
 
@@ -616,79 +498,5 @@ public class PhotonPersistedMetadataRegressionTest {
 	public static class FlatFixture {
 		@Persisted
 		private int flatValue;
-	}
-
-	/// 同一测试类加载器中的两份重命名解析器分别计数直接枚举与缓存加载。
-	private static final class ParserProbe {
-		private final boolean cached;
-
-		private ParserProbe(boolean cached) {
-			this.cached = cached;
-		}
-
-		private Class<?> define() throws IOException, IllegalAccessException {
-			return MethodHandles.lookup().defineClass(parserBytes());
-		}
-
-		private String bridge(int direction, String kind) {
-			return (cached ? (direction == 0 ? "encode" : "decode") : (direction == 0 ? "rawEncode" : "rawDecode")) + kind;
-		}
-
-		private byte[] parserBytes() throws IOException {
-			var path = "/" + Type.getInternalName(PersistedParser.class) + ".class";
-			try (var input = PersistedParser.class.getResourceAsStream(path)) {
-				if (input == null) {
-					throw new IOException("缺少真实 parser 字节码: " + path);
-				}
-
-				var reader = new ClassReader(input);
-				var writer = new ClassWriter(0);
-				var name = Type.getInternalName(PhotonPersistedMetadataRegressionTest.class)
-						+ (cached ? "$CachedParserProbe" : "$UncachedParserProbe");
-				var remapper = new ClassRemapper(writer, new SimpleRemapper(reader.getClassName(), name));
-				var replacements = new int[2][2];
-				reader.accept(new ClassVisitor(Opcodes.ASM9, remapper) {
-					@Override
-					public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-						var delegate = super.visitMethod(access, name, descriptor, signature, exceptions);
-						var direction = switch (name) {
-							case "serializeInternal" -> 0;
-							case "deserializeInternal" -> 1;
-							default -> -1;
-						};
-						if (direction < 0) {
-							return delegate;
-						}
-
-						return new MethodVisitor(Opcodes.ASM9, delegate) {
-							@Override
-							public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
-								if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals("java/lang/Class")) {
-									if (name.equals("getDeclaredMethods") && descriptor.equals("()[Ljava/lang/reflect/Method;")) {
-										replacements[direction][0]++;
-										super.visitMethodInsn(Opcodes.INVOKESTATIC, Type.getInternalName(PhotonPersistedMetadataRegressionTest.class),
-												bridge(direction, "Methods"), "(Ljava/lang/Class;)[Ljava/lang/reflect/Method;", false);
-										return;
-									}
-									if (name.equals("getDeclaredFields") && descriptor.equals("()[Ljava/lang/reflect/Field;")) {
-										replacements[direction][1]++;
-										super.visitMethodInsn(Opcodes.INVOKESTATIC, Type.getInternalName(PhotonPersistedMetadataRegressionTest.class),
-												bridge(direction, "Fields"), "(Ljava/lang/Class;)[Ljava/lang/reflect/Field;", false);
-										return;
-									}
-								}
-
-								super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
-							}
-						};
-					}
-				}, 0);
-				for (var direction = 0; direction < 2; direction++) {
-					assertEquals(1, replacements[direction][0], "methods direction " + direction);
-					assertEquals(1, replacements[direction][1], "fields direction " + direction);
-				}
-				return writer.toByteArray();
-			}
-		}
 	}
 }

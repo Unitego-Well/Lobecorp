@@ -1,7 +1,6 @@
 package org.unitego.lobecorp.client.bench;
 
 import com.google.gson.GsonBuilder;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigSetter;
 import com.lowdragmc.lowdraglib2.configurator.annotation.Configurable;
 import com.lowdragmc.lowdraglib2.syncdata.AccessorRegistries;
@@ -20,8 +19,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import org.jetbrains.annotations.NotNull;
-import org.objectweb.asm.*;
-import org.unitego.lobecorp.util.photon.performance.PhotonPersistedMetadataUtil;
+import org.unitego.lobecorp.util.photon.performance.PersistedParserProbe;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -41,13 +39,8 @@ public class PhotonPersistedParserBenchmark {
 	private static final int WARMUP_GROUPS = 3;
 	private static final int MEASUREMENT_GROUPS = 6;
 	private static final long BUDGET_NS = 20_000_000_000L;
-	private static final String PARSER = PersistedParser.class.getName();
-	private static final String OWNER = Type.getInternalName(PhotonPersistedParserBenchmark.class);
-	private static final List<String> FIXTURES = List.of(
-			ParentFixture.class.getName(), ChildFixture.class.getName(),
-			NestedFixture.class.getName(), FlatFixture.class.getName());
-	private static final Operation<Method[]> METHOD_LOADER = args -> rawMethods((Class<?>) args[0]);
-	private static final Operation<Field[]> FIELD_LOADER = args -> rawFields((Class<?>) args[0]);
+	private static final List<Class<?>> FIXTURES = List.of(
+			ParentFixture.class, ChildFixture.class, NestedFixture.class, FlatFixture.class);
 	// 单线程入口在 encode/decode dispatch 前选择计数槽，递归原样归入入口。
 	private static final long[][] RAW = new long[2][2];
 	private static int entry;
@@ -71,11 +64,11 @@ public class PhotonPersistedParserBenchmark {
 		var allocation = allocationBean();
 		var rows = new ArrayList<Row>();
 		var report = environment(a, b);
-		report.put("variants", Map.of("A", "真实 parser，仅 deserializeInternal 两调用使用 helper；非纯原始",
-				"B", "真实 parser，serializeInternal + deserializeInternal 四调用使用 helper"));
+		report.put("variants", Map.of("A", "编码前移除当前类的原生字段与跳过条件缓存，计入移除开销",
+				"B", "原生 ClassValue 正常复用，计数方式与 A 相同"));
 		report.put("harness", "相同 Method.invoke dispatch；fresh fixture、Tag copy/toString/hash、状态与回调校验、计数均含在计量内；不是裸 parser 耗时");
 		report.put("coldOrder", List.of("A", "B"));
-		report.put("coldIsolation", "各 loader 独立 fixture Class 身份；共享 helper 按 Class 分缓存；不强制 GC");
+		report.put("coldIsolation", "对同一 fixture 各自加载 PersistedParser 及内部类，ClassValue 相互独立；不强制 GC");
 		report.put("scope", "仅 fixture parser serialize→新实例→deserialize 往返含 dispatch；不含真实 FX 创建/render/FPS/净保留内存");
 		report.put("copiesPerBlock", COPIES);
 		report.put("warmupGroups", WARMUP_GROUPS);
@@ -120,14 +113,6 @@ public class PhotonPersistedParserBenchmark {
 	public static Field[] rawFields(Class<?> type) {
 		RAW[entry][1]++;
 		return type.getDeclaredFields();
-	}
-
-	public static Method[] cachedMethods(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredMethods(type, METHOD_LOADER);
-	}
-
-	public static Field[] cachedFields(Class<?> type) {
-		return PhotonPersistedMetadataUtil.declaredFields(type, FIELD_LOADER);
 	}
 
 	private static Evidence verify(Variant a, Variant b) throws Exception {
@@ -195,14 +180,14 @@ public class PhotonPersistedParserBenchmark {
 
 		if (!phase.equals("cold") && copies > 0) {
 			require(raw[2] == 0 && raw[3] == 0, "warm decode 仍有真实反射");
-			require(variant.both ? raw[0] == 0 && raw[1] == 0
+			require(variant.reuseMetadata ? raw[0] == 0 && raw[1] == 0
 					: raw[0] > 0 && raw[0] == raw[1], "warm encode 原始反射次数异常");
 		}
 
 		String bytes = bytesBefore < 0 || bytesAfter < bytesBefore ? "unknown" : Long.toString(bytesAfter - bytesBefore);
 		String perCopyBytes = bytes.equals("unknown") || copies == 0 ? "unknown"
 				: Double.toString((double) (bytesAfter - bytesBefore) / copies);
-		return new Row(phase, group, position, variant.both ? "B" : "A", copies,
+		return new Row(phase, group, position, variant.reuseMetadata ? "B" : "A", copies,
 				raw[0], raw[1], raw[2], raw[3], bytes, perCopyBytes, elapsed,
 				copies == 0 ? "unknown" : Double.toString((double) elapsed / copies), checksum);
 	}
@@ -249,25 +234,25 @@ public class PhotonPersistedParserBenchmark {
 		result.put("jvmArguments", runtime.getInputArguments());
 		result.put("os", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
 		result.put("threadId", Thread.currentThread().threadId());
-		result.put("lockedVersions", Map.of("minecraft", "26.1.2", "neoforge", "26.1.2.100",
-				"ldlib2", "26.1.2.42", "photon", "26.1.2.3"));
+		result.put("lockedVersions", Map.of("minecraft", "26.1.2", "neoforge", "26.1.2.132",
+				"ldlib2", "26.1.2.53", "photon", "26.1.2.14"));
 		var inputs = new LinkedHashMap<String, Object>();
 		for (var type : List.of(PhotonPersistedParserBenchmark.class, PersistedParser.class,
-				PhotonPersistedMetadataUtil.class, ParentFixture.class, ChildFixture.class, NestedFixture.class, FlatFixture.class)) {
+				PersistedParserProbe.class, ParentFixture.class, ChildFixture.class, NestedFixture.class, FlatFixture.class)) {
 			var codeSource = type.getProtectionDomain().getCodeSource();
 			inputs.put(type.getName(), Map.of("classSha256", hash(bytes(type.getName())),
 					"codeSource", codeSource == null ? "unknown" : codeSource.getLocation().toExternalForm(),
 					"implementationVersion", String.valueOf(type.getPackage().getImplementationVersion())));
 		}
 
-		for (var nested : PhotonPersistedMetadataUtil.class.getDeclaredClasses()) {
+		for (var nested : PersistedParserProbe.class.getDeclaredClasses()) {
 			inputs.put(nested.getName(), Map.of("classSha256", hash(bytes(nested.getName()))));
 		}
 
 		result.put("inputs", inputs);
 		var sourceHashes = new LinkedHashMap<String, String>();
 		for (var file : List.of("src/bench/java/org/unitego/lobecorp/client/bench/PhotonPersistedParserBenchmark.java",
-				"src/main/java/org/unitego/lobecorp/util/photon/performance/PhotonPersistedMetadataUtil.java",
+				"src/check/java/org/unitego/lobecorp/util/photon/performance/PersistedParserProbe.java",
 				"gradle/libs.versions.toml")) {
 			var path = Path.of(file).toAbsolutePath().normalize();
 			sourceHashes.put(path.toString(), Files.isRegularFile(path) ? hash(Files.readAllBytes(path)) : "unknown");
@@ -275,8 +260,6 @@ public class PhotonPersistedParserBenchmark {
 
 		result.put("sourceHashes", sourceHashes);
 		result.put("sourceHashScope", "运行时磁盘源码，不声称与加载字节构建对应；真实 parser 来源另以资源字节 SHA 记录");
-		result.put("transformedParserSha256", Map.of("A", a.loader.parserHash, "B", b.loader.parserHash));
-		result.put("replacementSites", Map.of("A", a.loader.replacements, "B", b.loader.replacements));
 		return result;
 	}
 
@@ -321,8 +304,7 @@ public class PhotonPersistedParserBenchmark {
 	}
 
 	private static class Variant {
-		private final boolean both;
-		private final ParserLoader loader;
+		private final boolean reuseMetadata;
 		private final Method encode;
 		private final Method decode;
 		private final IFixture source;
@@ -330,18 +312,16 @@ public class PhotonPersistedParserBenchmark {
 		private Evidence coldEvidence;
 		private final Map<Class<?>, List<String>> metadata = new LinkedHashMap<>();
 
-		private Variant(boolean both) throws Exception {
-			this.both = both;
-			loader = new ParserLoader(both);
-			var parser = loader.loadClass(PARSER);
+		private Variant(boolean reuseMetadata) throws Exception {
+			this.reuseMetadata = reuseMetadata;
+			var parser = PersistedParserProbe.define(PhotonPersistedParserBenchmark.class, !reuseMetadata);
 			require(parser != PersistedParser.class, "parser 未隔离");
 			encode = parser.getMethod("serialize", DynamicOps.class, Object.class, HolderLookup.Provider.class);
 			decode = parser.getMethod("deserialize", DynamicOps.class, Object.class, Object.class, HolderLookup.Provider.class);
-			source = (IFixture) loader.loadClass(ChildFixture.class.getName()).getConstructor().newInstance();
+			source = new ChildFixture();
 			source.seed();
 			sourceState = source.state();
-			for (var name : FIXTURES) {
-				var type = loader.loadClass(name);
+			for (var type : FIXTURES) {
 				metadata.put(type, signatures(type));
 			}
 		}
@@ -384,8 +364,6 @@ public class PhotonPersistedParserBenchmark {
 		private void checkMetadata() {
 			metadata.forEach((type, before) -> {
 				require(before.equals(signatures(type)), "声明元数据内容或顺序变化");
-				require(Arrays.equals(type.getDeclaredMethods(), cachedMethods(type)), "缓存 methods 被改写");
-				require(Arrays.equals(type.getDeclaredFields(), cachedFields(type)), "缓存 fields 被改写");
 			});
 		}
 	}
@@ -554,93 +532,5 @@ public class PhotonPersistedParserBenchmark {
 	public static class FlatFixture {
 		@Persisted
 		public int flatValue;
-	}
-
-	private static class ParserLoader extends ClassLoader {
-		private final boolean both;
-		private final Map<String, List<Integer>> replacements = new LinkedHashMap<>();
-		private String parserHash;
-
-		private ParserLoader(boolean both) {
-			super(PhotonPersistedParserBenchmark.class.getClassLoader());
-			this.both = both;
-		}
-
-		@Override
-		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-			if (!name.equals(PARSER) && !FIXTURES.contains(name)) {
-				return super.loadClass(name, resolve);
-			}
-
-			synchronized (getClassLoadingLock(name)) {
-				var loaded = findLoadedClass(name);
-				if (loaded == null) {
-					try {
-						var bytecode = bytes(name);
-						if (name.equals(PARSER)) {
-							bytecode = transform(bytecode);
-							parserHash = hash(bytecode);
-						}
-
-						loaded = defineClass(name, bytecode, 0, bytecode.length);
-					} catch (Exception exception) {
-						throw new ClassNotFoundException(name, exception);
-					}
-				}
-
-				if (resolve) {
-					resolveClass(loaded);
-				}
-
-				return loaded;
-			}
-		}
-
-		private byte[] transform(byte[] original) {
-			var writer = new ClassWriter(0);
-			var sites = new LinkedHashMap<String, int[]>();
-			new ClassReader(original).accept(new ClassVisitor(Opcodes.ASM9, writer) {
-				@Override
-				public MethodVisitor visitMethod(int access, String method, String descriptor, String signature, String[] exceptions) {
-					var delegate = super.visitMethod(access, method, descriptor, signature, exceptions);
-					if (!method.equals("serializeInternal") && !method.equals("deserializeInternal")) {
-						return delegate;
-					}
-
-					require(!sites.containsKey(method), "目标方法重载不符合预期");
-					var counts = new int[2];
-					sites.put(method, counts);
-					boolean cached = both || method.equals("deserializeInternal");
-					return new MethodVisitor(Opcodes.ASM9, delegate) {
-						@Override
-						public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean isInterface) {
-							if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals("java/lang/Class")) {
-								if (name.equals("getDeclaredMethods") && desc.equals("()[Ljava/lang/reflect/Method;")) {
-									counts[0]++;
-									super.visitMethodInsn(Opcodes.INVOKESTATIC, OWNER, cached ? "cachedMethods" : "rawMethods",
-											"(Ljava/lang/Class;)[Ljava/lang/reflect/Method;", false);
-									return;
-								}
-
-								if (name.equals("getDeclaredFields") && desc.equals("()[Ljava/lang/reflect/Field;")) {
-									counts[1]++;
-									super.visitMethodInsn(Opcodes.INVOKESTATIC, OWNER, cached ? "cachedFields" : "rawFields",
-											"(Ljava/lang/Class;)[Ljava/lang/reflect/Field;", false);
-									return;
-								}
-							}
-
-							super.visitMethodInsn(opcode, owner, name, desc, isInterface);
-						}
-					};
-				}
-			}, 0);
-			require(sites.size() == 2, "目标方法缺失");
-			sites.forEach((name, count) -> {
-				require(count[0] == 1 && count[1] == 1, name + " 必须恰好一个 methods + 一个 fields");
-				replacements.put(name, List.of(count[0], count[1], both || name.equals("deserializeInternal") ? 2 : 0));
-			});
-			return writer.toByteArray();
-		}
 	}
 }

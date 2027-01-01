@@ -95,10 +95,12 @@ val mixinExtrasCheckRuntime = sourceSets.main.get().compileClasspath.filter {
     it.name.startsWith("mixinextras-")
 }
 sourceSets.test {
+    java.srcDir("src/check/java")
     java.srcDir("src/headless/java")
     runtimeClasspath += mixinExtrasCheckRuntime
 }
 sourceSets.named("bench") {
+    java.srcDir("src/check/java")
     runtimeClasspath += mixinExtrasCheckRuntime
 }
 // 游戏仍由原启动器提供此类库，检查专用补充不进入 FULL 游戏类路径。

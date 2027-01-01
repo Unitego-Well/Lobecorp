@@ -56,15 +56,16 @@ val queenWindowBootstrap = if (providers.gradleProperty("modBench.scenarios").or
         resources.setSrcDirs(listOf("src/bench/queen-bootstrap"))
     }.also { sourceSets["bench"].runtimeClasspath += it.output }
 } else null
-val minecraftMcpJar = files("lib/minecraft-mcp-0.3.0.jar")
+val minecraftMcpJar = files("lib/minecraft-mcp-0.4.0.jar")
 val minecraftMcpBridge = layout.projectDirectory.dir("lib/minecraft-mcp/bridge")
+val photonMcpBridge = layout.projectDirectory.dir("lib/photon-mcp/bridge")
 val minecraftMcpGamePort = providers.environmentVariable("MC_MCP_PORT")
     .orElse(providers.gradleProperty("MC_MCP_PORT")).orElse(
-        providers.fileContents(layout.projectDirectory.file(".codex/config.toml")).asText.map { config ->
+        providers.fileContents(layout.projectDirectory.file(".codex/config.toml")).asText.orElse("").map { config ->
             Regex("""(?m)^MC_MCP_PORT\s*=\s*"(\d+)"""").find(config)?.groupValues?.get(1)
                 ?: error("此工作区的 MCP 客户端需要显式配置 MC_MCP_PORT")
         }
-    ).orElse(providers.provider { error("此工作区的 MCP 客户端需要显式配置 MC_MCP_PORT") })
+    )
 
 val minecraftMcpClient = sourceSets.create("mcpClient") {
     compileClasspath += sourceSets.main.get().output
@@ -1005,11 +1006,14 @@ listOf(
 ).forEach { (taskName, arguments) ->
     tasks.register<Exec>(taskName) {
         group = "minecraft mcp"
-        workingDir(minecraftMcpBridge)
+        workingDir(photonMcpBridge)
         commandLine(listOf("node", "scripts/check-effect-tools.mjs") + arguments)
         val port = minecraftMcpGamePort
         inputs.property("minecraftMcpGamePort", port)
-        doFirst { environment("MC_MCP_PORT", port.get()) }
+        doFirst {
+            environment.remove("PHOTON_MCP_PORT")
+            environment("MC_MCP_PORT", port.get())
+        }
     }
 }
 

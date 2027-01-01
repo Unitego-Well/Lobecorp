@@ -21,20 +21,22 @@ public class PhotonNamedMcpIntegrationTest {
 	public void exercisesTheRealStdioAnimationTools() throws Exception {
 		assumeTrue(Boolean.parseBoolean(System.getenv("LOBECORP_MCP_LIVE")), "仅显式启用时连接游戏。");
 		var root = Path.of("").toAbsolutePath();
-		while (root != null && !Files.isDirectory(root.resolve("lib/minecraft-mcp/bridge"))) {
+		while (root != null && !Files.isDirectory(root.resolve("lib/photon-mcp/bridge"))) {
 			root = root.getParent();
 		}
 
 		assertNotNull(root);
-		var bridge = root.resolve("lib/minecraft-mcp/bridge");
-		assertTrue(Files.isRegularFile(bridge.resolve("dist/cli.js")), "先通过IDEA运行Minecraft MCP Bridge。");
+		var bridge = root.resolve("lib/photon-mcp/bridge");
+		assertTrue(Files.isRegularFile(bridge.resolve("dist/cli.js")), "缺少 Photon MCP 桥接制品。");
 		var evidence = root.resolve("backups/photon-api-mcp-20261020");
 		Files.createDirectories(evidence);
 		var output = evidence.resolve("stdio-animation-" + UUID.randomUUID() + ".log");
 		String mode = Boolean.parseBoolean(System.getenv("LOBECORP_MCP_READONLY")) ? "--animation-readonly" : "--animation";
 		System.out.println("G1_MCP_TEST_MODE=" + mode);
-		var process = new ProcessBuilder("node", "scripts/check-effect-tools.mjs", mode)
-				.directory(bridge.toFile()).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+		var builder = new ProcessBuilder("node", "scripts/check-effect-tools.mjs", mode)
+				.directory(bridge.toFile()).redirectErrorStream(true).redirectOutput(output.toFile());
+		builder.environment().remove("PHOTON_MCP_PORT");
+		var process = builder.start();
 		try {
 			boolean completed = process.waitFor(180, TimeUnit.SECONDS);
 			assertTrue(completed, "MCP验证超时，日志：" + output);

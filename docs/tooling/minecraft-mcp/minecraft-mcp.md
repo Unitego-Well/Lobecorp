@@ -11,8 +11,8 @@ GUI、玩家、实体与方块的 direct / simulate 接口见[操控契约](mine
 
 2026-10-23 当前入口以[外部制品消费说明](minecraft-mcp-artifacts.md)为准；以下源码子项目路径与构建入口属于历史记录。消费者只从 lib 使用发布的 JAR 和桥接制品，不再保留 modules 源码。
 
-- 项目客户端使用 Minecraft `26.1.2`、NeoForge `26.1.2.100` 和 Java `25`，通过 IDEA 的 `Debug` 配置启动。
-- Minecraft MCP 源码由同级独立仓库 `../minecraft-mcp`（相对 Lobecorp 根目录） 维护；消费者只使用 `lib/minecraft-mcp-0.3.0.jar` 和 `lib/minecraft-mcp/bridge`，版本由[制品清单](../../../lib/minecraft-mcp/artifacts.json)固定。普通 client 通过 mcpClient source set 加载，Lobecorp 扩展编译使用 compileOnly；Data、Server、BenchMod 和正式发布包不加载 MCP，不恢复 Gradle 源码子项目。旧快照接入只在[迁移记录](minecraft-mcp-artifacts.md#独立仓库迁移记录历史)追溯。
+- 项目客户端使用 Minecraft `26.1.2` 和 Java `25`，NeoForge 版本见[版本目录](../../../gradle/libs.versions.toml)。
+- Minecraft MCP 和 Photon MCP 已拆成两个 stdio 进程。配置、端口与工具归属见[外部制品](minecraft-mcp-artifacts.md)。下文旧版桥的工具数量和接入记录只用于追溯。
 - 旧源码接入阶段记录：原 `run/client/.mcp-repair-build/` 保持原状，导入其 common、当前 NeoForge 模组、bridge 与四份本地源码修复。旧 JAR 已通过 IDEA 移至 `run/client/mcp-backups/2026-10-13-source-subproject/`，避免与源码重复加载；备份中的 JAR 元数据可读。
 - 旧源码接入阶段记录：bridge 保留原有 46 项工具；原 8 项 `effect_*` 之外补入 7 项工程打开、资源与视角入口，当前共 61 项工具。本轮 IDEA 编译、Data 与 bridge 构建成功，真实 stdio 发现确认 61 项；新增能力尚未游戏验收，详见修改记录。原截图工具同时扩展原生 GPU 读回及工程区域裁剪。接口与限制见 [Photon 特效 MCP](../photon/photon-effect-mcp.md)。已连接的旧 bridge 需重新连接才加载新入口；工具存在不表示游戏场景均已验收。
 

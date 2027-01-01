@@ -1,0 +1,50 @@
+{
+  "repository": "../photon-mcp",
+  "commit": "ed86fa1752e028afa6f3df5c52d6611ccc894a66",
+  "version": "1.0.0",
+  "minecraft": "26.1.2",
+  "java": 25,
+  "artifacts": [
+    {
+      "path": "lib/photon-mcp/bridge/dist/cli.js",
+      "sha256": "6aaf3d1f6f7959c9c8b32e7f1f7bbcf81688b9a0033670715cee399fc265ff02"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/LICENSE-APACHE",
+      "sha256": "6d1d968fb225eca367cb7f0b8831ab012a35d92b547e945e17ef8e7b05c3e5cc"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/LICENSE-CC0",
+      "sha256": "1e76261375d82fd0404a38e007f6e2cc6c27c0a9a7cfe81a6cf14c2e6e19d8c3"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/LICENSE-MIT",
+      "sha256": "ae15d5fe05adeabea2c91a3f5beb09015485c59168ea9bc58acf98dc8c0d7c0b"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/package.json",
+      "sha256": "3ff6da9cfaf09edcea5eeaabb63a2ccc8dae05610450906fb78f399901da0a7b"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/scripts/check-effect-tools.mjs",
+      "sha256": "6873624b5d01e6ef0c39ebd5972bfc1cb8cf7b45a294f81e4f50a3473509e316"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/scripts/check-resource-round-trips.mjs",
+      "sha256": "bb8f104664c3af957955c96530ef6b69c80ecea11043917009be694d8e7a9518"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/scripts/create-reference-effects.mjs",
+      "sha256": "d1e1b5d5e2bc53950867ce35b702d3b0a4bceee250a5092cc338c9bb656158cd"
+    },
+    {
+      "path": "lib/photon-mcp/bridge/scripts/report-resource-acceptance.mjs",
+      "sha256": "9a468d83ba9407c5ab83afb166b2b5721c8321b6a5dcefda9917b0b67ac548a0"
+    },
+    {
+      "path": "lib/photon-mcp/THIRD-PARTY-NOTICES.txt",
+      "sha256": "415736736070e10074552b5abd54a6571fea64c04a6fe4cfe04e5d3226912c32"
+    }
+  ],
+  "sourceWorkingTreeModified": false
+}

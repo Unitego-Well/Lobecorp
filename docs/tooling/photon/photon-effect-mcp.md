@@ -4,6 +4,8 @@
 
 ## 现行边界与使用顺序
 
+- 通过[独立 Photon 桥](../minecraft-mcp/minecraft-mcp-artifacts.md)访问项目的特效扩展。通用游戏桥负责核对实例与后台控制。
+
 - MCP 新建、打开和枚举工程仅使用 `/lobecorp photon_editor` 对应的扩展窗口身份，原生 `/photon_editor` 工程不进入此接口；界面与文件拦截边界见[光子编辑器](../../systems/photon/photon-editor.md#现行入口与菜单)。
 - 连接前先调用 `effect_capabilities` 与 `effect_state` 核对当前能力、工程身份和 `revision`；写入遵循 [API 使用顺序](photon-effect-mcp-api.md#使用顺序)（暂停 → 读取状态与修订 → 批量编辑 → 校验 → 保存或导出）。
 - 保存、导出、运行时加载与实机视觉验收分别核对，不把保存成功等同于游戏内表现正确。

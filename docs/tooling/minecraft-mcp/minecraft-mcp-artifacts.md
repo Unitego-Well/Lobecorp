@@ -1,18 +1,15 @@
 # Minecraft MCP 外部制品消费
 
-更新：2026-10-25（合并迁移资料；未升级制品）。
+更新于 2027-01-02。源码由同级的 `minecraft-mcp` 与 `photon-mcp` 独立仓库维护。消费方跟踪发行制品、许可证、第三方声明及 SHA-256 清单。升级时从各自的 `build/consumer-bridge` 取完整桥，并与发行清单核对。不要在 Lobecorp 安装 npm 依赖、重编桥或添加外部源码子项目。
 
-源码只在独立 Git 仓库 `minecraft-mcp` 维护；默认布局下它与 Lobecorp 主仓库同级。原始 dev 和任务工作区不再保留 `modules/minecraft-mcp`、Gradle 子项目或源码锁文件。
+| 制品 | Lobecorp 接入 |
+|---|---|
+| [Minecraft MCP 0.4.0](../../../lib/minecraft-mcp/artifacts.json) | `lib/minecraft-mcp-0.4.0.jar` 提供编译接口，普通客户端及需要 MCP 的 Photon 基准加载。Data、服务端和内测包排除该 JAR。通用桥入口为 `lib/minecraft-mcp/bridge/dist/cli.js`。 |
+| [Photon MCP 1.0.0](../../../lib/photon-mcp/artifacts.json) | 独立桥入口为 `lib/photon-mcp/bridge/dist/cli.js`。使用项目已注册的 `effect_*` 扩展，保留模型工程和命名动画能力。无需额外加载 Photon MCP 游戏模组或启动代理。 |
 
-通过外部仓库的 IDEA 配置 `Minecraft MCP Distribution` 构建 JAR 与桥接制品。原始仓库跟踪 `lib/minecraft-mcp-0.3.0.jar`、`lib/minecraft-mcp/bridge` 与 [artifacts.json](../../../lib/minecraft-mcp/artifacts.json)。清单固定源码提交、Minecraft/NeoForge/Java 版本及每份制品 SHA256；制品升级后重新生成并审查清单，再提交到 dev，通过 Git 分发。不要在消费者安装 npm、编译 MCP 或添加外部源码子项目。
+在工作区配置中分别用 Node.js 20+ 启动两个入口，参数为 `mcp --no-discover`，工作目录为各自的 `bridge` 目录。两个进程的 `MC_MCP_PORT` 都指向同一目标客户端的 `mcp.port`。不同实例分别分配端口。不要给项目的 Photon 桥设置 `PHOTON_MCP_PORT`，它会优先选择独立原生后端。更新制品后重新连接已有桥进程。
 
-游戏 JAR 通过 compileOnly 提供扩展 API，仅普通 client 的 mcpClient source set 运行类路径加载（26.1.2 已禁用旧 additionalRuntimeClasspathConfiguration 方式）；发布 JAR、Data、Server、BenchMod 与内部测试分发不包含 MCP。JAR 使用 NeoForge Jar-in-Jar 携带固定 Java-WebSocket 1.5.4。桥接为 Node20+ 自包含构建输出，保留动态 chunk 和许可证；不需要 node_modules。
-
-`.codex/config.toml` 指向各自 `lib/minecraft-mcp/bridge/dist/cli.js` 和 cwd。原始、特效、清道夫分别保留 MC_MCP_PORT 19878、19877、19876；游戏配置保留各自 mcp.port、run、build 和存档。不要将一个工作区的配置直接覆盖给另一个。普通源码 Git 同步不代表已加载的旧 MCP 进程已换版本，新聊天按新配置连接。
-
-消费者 `Minecraft MCP Bridge` 只检查已发布 CLI 和 stdio 工具发现；Effect Runtime/Authoring/Reference 使用随制品发布的脚本，显式操作游戏仍需相应授权。图标导入和桥接构建只属于外部仓库。
-
-2026-10-23：外部 IDEA 构建成功；消费方导入、编译及 Data 结果在本次修改记录另行记录，不能用历史结果替代。尚未启动游戏或验证四类操控和鼠标运行表现。
+`checkMinecraftMcpBridge` 检查通用 CLI。显式指定 `MC_MCP_PORT` 或使用本地工作区配置后，`probeBridge` 检查 Photon 工具发现。实机操作前，用通用桥的 `get_minecraft_status` 核对进程、端口和实例，再通过 Photon 桥调用 `effect_capabilities` 与 `effect_state` 核对工程。工具发现成功不能证明已连接游戏。
 
 ## 独立仓库迁移记录（历史）
 

@@ -2,6 +2,10 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2027-01-02 Minecraft MCP 0.4.0 与 Photon MCP 1.0.0
+
+通用游戏桥与 [Photon 桥](../tooling/minecraft-mcp/minecraft-mcp-artifacts.md)分开启动，后者通过 `MC_MCP_PORT` 访问 Lobecorp 的特效扩展。迁移 Gradle 探针与命名动画集成测试。后台客户端实测通用桥发现 51 个工具并返回 `pong`，Photon 桥发现 28 个工具，`effect_capabilities` 与 `effect_state` 返回成功。未通过 MCP 执行写入。
+
 ## 2027-01-02 Minecraft 26.1.2 依赖升级
 
 - NeoForge 升至 `26.1.2.132`，ModDevGradle 升至 `2.0.152`，Gradle 升至 `9.9.4` 并固定发行包 SHA-256。迁移工具使用 Gson `2.15.0`。仅更新 Lobecorp 的版本声明，独立工程仍使用各自的构建配置。

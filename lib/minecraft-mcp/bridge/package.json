@@ -1,6 +1,6 @@
 {
   "name": "minecraft-mod-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MCP server bridge & launcher CLI for Minecraft — connect AI tools to Minecraft via Model Context Protocol, launch and manage instances",
   "type": "module",
   "main": "dist/index.cjs",
@@ -25,11 +25,7 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
-    "check:tools": "node scripts/check-effect-tools.mjs",
-    "check:runtime": "node scripts/check-effect-tools.mjs --runtime",
-    "check:authoring": "node scripts/check-effect-tools.mjs --authoring",
-    "check:animation": "node scripts/check-effect-tools.mjs --animation",
-    "reference:effects": "node scripts/create-reference-effects.mjs",
+    "check:tools": "node scripts/check-tools.mjs",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -47,12 +43,12 @@
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/langyo/minecraft-mod-mcp",
+    "url": "https://github.com/Unitego-Well/minecraft-mcp",
     "directory": "packages/minecraft-mod-mcp"
   },
-  "homepage": "https://github.com/langyo/minecraft-mod-mcp#readme",
+  "homepage": "https://github.com/Unitego-Well/minecraft-mcp#readme",
   "bugs": {
-    "url": "https://github.com/langyo/minecraft-mod-mcp/issues"
+    "url": "https://github.com/Unitego-Well/minecraft-mcp/issues"
   },
   "engines": {
     "node": ">=20"

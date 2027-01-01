@@ -16,7 +16,7 @@ jade = "26.1.12+neoforge"
 reretrodamageindicators = "ldSJzzoV"
 photon = "26.1.2.12"
 # photon 依赖
-ldlib2 = "26.1.2.49"
+ldlib2 = "26.1.2.52"
 kilagraph = "26.1.0.18"
 particlestorm = "1.4.4"
 junit = "6.1.3"

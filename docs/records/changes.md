@@ -2,6 +2,12 @@
 
 路径约定：正文中的项目路径以仓库根目录为基准，Markdown 链接相对所在文档解析。`~` 表示用户主目录，`%TEMP%`、`%LOCALAPPDATA%` 表示本机环境目录；这些历史归档及外部独立工程未随本仓库发布。
 
+## 2027-01-02 LDLib2 26.1.2.52
+
+- LDLib2 从 `26.1.2.49` 升至 `26.1.2.52`。文件对话框改在新版多目录重载完成后为单目录入口安装开发工作区选择器。切换目录时重新打开原生对话框，保留文件过滤器和保存文件名。
+- 试用 `26.1.2.53` 时编译通过，客户端在模组构造阶段失败。新版 `PersistedParser` 使用 `ClassValue` 缓存元数据，原有 `PhotonPersistedMetadataMixin` 的反射调用注入点消失。再次升级前需一并迁移持久化诊断与缓存对照测试。两个版本都未包含 [Live UI Test](../standards/validation-and-testing.md#ldlib2-live-ui-test) 服务。
+- `.52` 的持久化回归、缓存工具和 Mixin 选择测试共 18 项通过。后台 `verifyBenchClient` 在开发世界播放 `lobecorp:prototypes/spacetime_rift` 通过，已检查俯视第 20 帧与斜视第 30 帧。日志确认对话框与持久化 Mixin 均已应用。未实测文件对话框交互和热重载。
+
 ## 2027-01-01 084 全类型特效设计与参考对照
 
 新增[项目技能](../../.agents/skills/lobecorp-084-vfx/SKILL.md)，从动作受力、场地与状态延伸到材料、环境、交互、界面和演出。十二篇专题包含[雾港拦截与中断案例](../../.agents/skills/lobecorp-084-vfx/references/sequence.md)、程序化构造和复审方法。项目技能索引与 Photon 专项均可进入。

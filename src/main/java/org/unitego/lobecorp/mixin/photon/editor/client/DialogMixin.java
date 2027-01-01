@@ -23,7 +23,9 @@ import org.unitego.lobecorp.util.photon.editor.PhotonEditorNotificationUtil;
 import org.unitego.lobecorp.util.resource.DevelopmentResourceUiUtil;
 
 import java.io.File;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 @Mixin(Dialog.class)
@@ -31,12 +33,16 @@ public abstract class DialogMixin {
 	@Unique
 	private boolean lobecorp$timedNotification;
 
-	@Inject(method = "showFileDialog(Ljava/lang/String;Ljava/io/File;ZLjava/io/File;Ljava/util/function/Predicate;ILjava/util/function/Consumer;)Lcom/lowdragmc/lowdraglib2/gui/ui/elements/Dialog;",
+	@Inject(method = "showFileDialog(Ljava/lang/String;Ljava/util/List;Ljava/util/function/Function;ZLjava/io/File;Ljava/util/function/Predicate;ILjava/util/function/Consumer;)Lcom/lowdragmc/lowdraglib2/gui/ui/elements/Dialog;",
 			at = @At(value = "RETURN", ordinal = 1))
-	private static void lobecorp$developmentRoots(String title, File dir, boolean isSelector,
-	                                              File defaultValue, Predicate<FileNode> valid, int features, Consumer<File> result,
-	                                              CallbackInfoReturnable<Dialog> cir, @Local(name = "textField") TextField textField,
-	                                              @Local(name = "navigate") Consumer<File> navigate) {
+	private static void lobecorp$developmentRoots(String title, List<File> roots, Function<File, String> rootName,
+	                                              boolean isSelector, File defaultValue, Predicate<FileNode> valid, int features,
+	                                              Consumer<File> result, CallbackInfoReturnable<Dialog> cir,
+	                                              @Local(name = "textField") TextField textField) {
+		if (roots.size() != 1) {
+			return;
+		}
+
 		var dialog = cir.getReturnValue();
 		boolean[] installed = {false};
 		dialog.addEventListener(UIEvents.ADDED, event -> {
@@ -45,7 +51,17 @@ public abstract class DialogMixin {
 			}
 
 			installed[0] = true;
-			DevelopmentResourceUiUtil.fileDialog(dialog, dir, isSelector, textField, navigate);
+			// 新版只允许在创建时指定的根内导航，切换工作区时由原生对话框重新建立文件树。
+			DevelopmentResourceUiUtil.fileDialog(dialog, roots.getFirst(), isSelector, textField, target -> {
+				var parent = dialog.getParent();
+				if (parent == null) {
+					return;
+				}
+
+				var directory = target.isDirectory() ? target : target.getParentFile();
+				dialog.close();
+				Dialog.showFileDialog(title, directory, isSelector, target, valid, features, result).show(parent);
+			});
 		});
 	}
 
